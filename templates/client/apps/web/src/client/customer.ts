@@ -106,7 +106,7 @@ export type Operations = {
   "me.agreements.get": {
     kind: "query";
     input: { id: string };
-    output: { id: string; documentId: string; title: string; kind: string; versionId: string; versionNumber: number; personId: (string) | (null); by: ("self") | ("guardian") | ("guest") | ("paper"); how: ("typed") | ("drawn") | ("paper"); channel: ("web") | ("app") | ("paper") | ("desk"); acceptedAt: string; agentPersonId: (string) | (null); recordedBy: (string) | (null); signedOn: (string) | (null); counts: boolean; version: { id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; questions: ({ key: string; text: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string }; typedName: (string) | (null); signature: ({ width: number; height: number; strokes: number[][][] }) | (null); answers: ({ key: string; yes: boolean; note?: string }[]) | (null) };
+    output: { id: string; documentId: string; title: string; kind: string; versionId: string; versionNumber: number; personId: (string) | (null); by: ("self") | ("guardian") | ("guest") | ("paper"); how: ("typed") | ("drawn") | ("paper"); channel: ("web") | ("app") | ("paper") | ("desk") | ("link"); acceptedAt: string; agentPersonId: (string) | (null); recordedBy: (string) | (null); signedOn: (string) | (null); counts: boolean; version: { id: string; documentId: string; number: number; kind: string; title: string; body: unknown; tickLabel: string; questions: ({ key: string; text: string; noteOnYes: boolean }[]) | (null); how: ("typed") | ("drawn"); effectiveFrom: string; hash: string }; typedName: (string) | (null); signature: ({ width: number; height: number; strokes: number[][][] }) | (null); answers: ({ key: string; yes: boolean; note?: string }[]) | (null) };
   };
   /**
    * Your agreements, as a signed-in customer, and those of each child linked to you: every acceptance, newest first, with the document, the version, who agreed and how, and whether it is the one that counts now. me.agreements.get reads one. Read-only.
@@ -114,7 +114,7 @@ export type Operations = {
   "me.agreements.list": {
     kind: "query";
     input: Record<string, unknown>;
-    output: { items: ({ id: string; documentId: string; title: string; kind: string; versionId: string; versionNumber: number; personId: (string) | (null); by: ("self") | ("guardian") | ("guest") | ("paper"); how: ("typed") | ("drawn") | ("paper"); channel: ("web") | ("app") | ("paper") | ("desk"); acceptedAt: string; agentPersonId: (string) | (null); recordedBy: (string) | (null); signedOn: (string) | (null); counts: boolean })[] };
+    output: { items: ({ id: string; documentId: string; title: string; kind: string; versionId: string; versionNumber: number; personId: (string) | (null); by: ("self") | ("guardian") | ("guest") | ("paper"); how: ("typed") | ("drawn") | ("paper"); channel: ("web") | ("app") | ("paper") | ("desk") | ("link"); acceptedAt: string; agentPersonId: (string) | (null); recordedBy: (string) | (null); signedOn: (string) | (null); counts: boolean })[] };
   };
   /**
    * The signed PDF of one of your acceptances, as a signed-in customer, or a linked child's: the version as you were shown it and the record of who agreed, how and when, with a health form's answers. The name typed and the signature drawn are in it when you are the one who agreed. Built when asked, never stored. Read-only.
@@ -413,6 +413,22 @@ export type Operations = {
     output: { id: string; state: ("pending") | ("part_paid") | ("paid") | ("cancelled") | ("expired") | ("refunded"); currency: string; total: number; paid: number; balance: number; refunded: number; pay: ("full") | ("deposit"); deposit: (number) | (null); balanceDueAt: (string) | (null); expiresAt: (string) | (null); paidAt: (string) | (null); createdAt: string; taxAmount: number; taxRefunded: number; taxCountry: (string) | (null); discount: number; lines: { id: string; position: number; object: string; recordId: string; title: string; quantity: number; unitPrice: number; total: number; taxAmount: number; discount: number }[]; adjustments?: ({ id: string; lineId: (string) | (null); kind: ("code") | ("automatic") | ("staff") | ("referral"); amount: number; percent: (number) | (null); reason: (string) | (null); givenBy: (string) | (null); approval: (string) | (null); createdAt: string })[]; personId?: (string) | (null); email?: (string) | (null); placedAs?: ("customer") | ("public") | ("staff") };
   };
   /**
+   * Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once. A quote past its valid-until cannot be accepted.
+   */
+  "quote.accept": {
+    kind: "mutation";
+    input: { quoteId: string; token: string; versionId: string; typedName: string; signature?: { width: 1000; height: 400; strokes: [number, number][][] } };
+    output: { quoteId: string; number: (string) | (null); state: ("accepted") | ("declined"); acceptanceId: string; depositInvoice: ({ id: string; number: (string) | (null); total: number }) | (null) };
+  };
+  /**
+   * Decline a quote from its link, as its customer, with your reason if you want to give one. The business is told. A quote past its valid-until has already lapsed.
+   */
+  "quote.decline": {
+    kind: "mutation";
+    input: { quoteId: string; token: string; reason?: string };
+    output: { quoteId: string; number: (string) | (null); state: ("accepted") | ("declined") };
+  };
+  /**
    * How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.
    */
   "stock.get": {
@@ -563,6 +579,8 @@ export const operations = {
   "order.removeCode": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
   "order.start": { kind: "mutation", invalidates: ["order.delivery.get","order.get","order.quote","order.view"] },
   "order.view": { kind: "query", invalidates: [] },
+  "quote.accept": { kind: "mutation", invalidates: [] },
+  "quote.decline": { kind: "mutation", invalidates: [] },
   "stock.get": { kind: "query", invalidates: [] },
   "subscription.cancel": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },
   "subscription.change": { kind: "mutation", invalidates: ["subscription.coolingOff","subscription.get","subscription.list","subscription.offer.mine","subscription.portal"] },

@@ -140,7 +140,7 @@ Declared as `intake: IntakeSpec` on an object. Declared by: [`forms.form`](/pack
 
 ## checklists
 
-A checklist the record's person ticks off (see ChecklistsSpec, ADR 0650): a run of the template its `template` field names, made by the host, ticked by the person (or by someone who rosters, for them), never changed once done, read only by the person and those who roster.
+A checklist the record's person ticks off (see ChecklistsSpec, ADRs 0650 and 0861): a run of the template its `template` field names, made by the host, ticked by the person (or by whoever oversees it, for them), never changed once done, read only by the person and whoever oversees it (its `oversees` permission's holders, else those who roster). It may hold the record out of some states until the run is done (`requiredFor`) and move it on when the run is missed (`onMissed`).
 
 Declared as `checklists: ChecklistsSpec` on an object. Declared by: [`jobs.assignment`](/packs/jobs/data-model/), [`rostering.shift`](/packs/rostering/data-model/).
 

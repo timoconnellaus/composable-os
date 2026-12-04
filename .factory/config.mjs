@@ -52,7 +52,9 @@ export default {
     e2e: "factory browser e2e <spec> --project=desktop --project=phone",
     shoot: "factory browser shoot",
     docs: "factory browser docs",
-    format: "pnpm exec biome format --write",
+    // What the engine runs on the adopted scenario files: `biome check --write`, as `pnpm lint`
+    // checks (`biome check .`), so it also sorts imports; `biome format` doesn't (#763).
+    format: "pnpm exec biome check --write",
   },
 
   scenarios: {

@@ -42,7 +42,20 @@ them): decisions 1 to 10 below. Nothing waits for an interview. Roadmap stage 59
   suites unchanged and green). No migration; ADR 0860 (0500 amended). Left: the plan and
   maintenance objects that use it are step 4's.
 
-- **Step 2** — not built — P2 to P4: overseers, a move that needs its checklist done, the wording
+- **Step 2** — built — PR #757 — P2 to P4: overseers, a move that needs its checklist done, the wording
+  (`factory/s59-2`): `checklists` gains `oversees` (a restricted, grantable permission of the pack;
+  its holders and the admins read, tick for someone, correct, list, change which checklist a record
+  carries, end a started record and approve an AI's change, in place of the rosterers; without it,
+  ADR 0650's rule), `requiredFor` (states the transition engine refuses until the record's run is
+  done, for every writer and path, `checklist_not_done`; the record's person then marks it done)
+  and `onMissed` (the host moves a live record there in the cron's batch that closes its run
+  missed; the overseers told once). Contract checks in `packages/sdk/src/checklists.ts`; the host's
+  in `packages/core/src/checklists/overseers.ts`, `index.ts`, `runs.ts`, `writes.ts`,
+  `records/states.ts`, `operations/checklist.ts`, `staffing/approvals.ts`; the shared operations'
+  words say "the record" and "whoever oversees it". Tests in
+  `packages/sdk/test/checklists-oversees.test.ts` and `apps/runner/test/checklists-oversees.test.ts`
+  (Rostering's, Jobs' and Daily checklists' suites unchanged). No migration; ADR 0861 (0650
+  amended). Left: Equipment's maintenance declaring them is step 4's.
 
 - **Step 3** — built — PRs #491, #502 — The pack's spine: items, faults, states, uniqueness, permissions, staff tools, out of service
   (`feat/stage-59-equipment-pack`): `packs/equipment` with `equipment.item` (the tag `unique`)

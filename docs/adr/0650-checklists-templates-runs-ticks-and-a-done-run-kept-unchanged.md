@@ -220,3 +220,12 @@ operations (`checklist.forRecord`, `.tick`, `.complete`, `.runs`, `.correct`) ne
 and a duty's checklist is unchanged. Its screens are a pack of their own, Daily checklists, so a
 business without Rostering has them (ADR 0651), and its tools are open to every staff account, pack
 roles included (ADR 0652). The "Left out" list above loses "a checklist with no shift".
+
+## Amendment, 2026-12-04 (who oversees a checklist, ADR 0861)
+Stage 59 step 2: "who rosters" above is now "whoever oversees the record's checklist". A
+declaration may name `oversees` (a restricted, grantable permission of its pack, Equipment's
+`equipment:manage`); its holders and the admins then take every place this ADR gives the
+rosterers for that object's runs. Without it, the rule is this ADR's, so Rostering and Jobs are
+unchanged. A declaration may also name `requiredFor` (states a record enters only once its run is
+done, refused by the transition engine for every writer) and `onMissed` (the state the host moves
+a live record to when its run is missed, in the cron's batch). See ADR 0861.

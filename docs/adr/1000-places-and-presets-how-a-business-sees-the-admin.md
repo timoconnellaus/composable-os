@@ -155,3 +155,22 @@ go to Settings → Platform. Home becomes Today (ADR 0874's operations, which no
   `checkProduct` at every change and at Publish, kept as published versions with History, and
   never edited row by row. A business that only adds still never changes its product's menu, and
   the Build link is drawn by the frame, outside any menu.
+
+## Note, 2026-12-04 (stage 81, ADR 1002)
+- **A preset is a product's menu.** Stage 81 step 2 moved `packages/presets` into the products
+  package: the `gym` and `crm` presets are the `menu` of `products/gym/product.ts` and
+  `products/crm/product.ts` (`defineProduct`), beside each product's `packs` (what the preset
+  called `covers`, now with their requirements) and its words. `checkPreset` became `checkProduct`,
+  and `currentPreset` became `currentProduct`. The [Products guide](../guides/products.md) replaces
+  the presets guide.
+- **A client picks its product, not a preset.** `COS_PRESET` is no longer a setting: a client
+  names its product (`COS_PRODUCT`, step 3) and its menu is that product's; a pack it adds
+  (`COS_ADDITIONS`) is placed where it suggests, as an uncovered pack always was. A client added
+  before stage 81 reads its old `COS_PRESET` row until it is moved (step 5). A single-client
+  deployment takes its host's `defaultProduct` (`crm` for the CRM; `preset`, its old name, still
+  read), and its `COS_PRODUCT` var overrides it (step 6).
+- **Decision 3 (no menu stored per client) has one more exception, ADR 1002 decision 5:** a
+  bespoke client's product, `menu` in its own repository's `product.ts` (`cos product copy gym`),
+  checked by `cos deploy` (`checkBespokeProduct`) and pinned by hash beside its own extensions
+  (`COS_PRODUCT_DEFINITION`). It is still code in a reviewed repository, never edited row by row.
+  On a client's own account this is built (step 6); on the shared host it is step 7, not built.

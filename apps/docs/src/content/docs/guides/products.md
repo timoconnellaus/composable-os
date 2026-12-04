@@ -1,27 +1,38 @@
 ---
-title: Presets
-description: How a preset gives a kind of business its menu, record tabs and Settings, how one is written, and how a client picks it.
-order: 7
+title: "Products"
+description: "What a product is (its packs, menu and words), how one is written and changed, how a client names one and adds to it, and a bespoke product in a client repository."
+sidebar:
+  order: 7
+editUrl: false
 ---
 
-A **preset** is the admin as one kind of business sees it, written in code
-([ADR 1000](../adr/1000-places-and-presets-how-a-business-sees-the-admin.md)). Since stage 81 step 2
-([ADR 1002](../adr/1002-products-built-once-added-to-or-bespoke.md)) it is a product's `menu`, in
-`products/<id>/product.ts`.
-It says:
+A **product** is what one kind of business runs, built once in code
+([ADR 1002](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1002-products-built-once-added-to-or-bespoke.md), stage 81): "the gym product"
+is one definition, `products/gym/product.ts`, and every gym client runs it. It holds:
+- its **packs**, the packs the business runs;
+- its **menu**, the admin as that kind of business sees it (stage 79's preset,
+  [ADR 1000](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1000-places-and-presets-how-a-business-sees-the-admin.md));
+- its **words**.
+
+A change to a product reaches every client of it at the next release. A client may have
+**additions** (a pack the product does not list, a part, its own extensions), which only add. A
+client that needs something taken away, renamed or reordered is **bespoke**: it has a product of
+its own, in its own repository. Nothing of a product is copied onto a client.
+
+The menu says:
 - which **places** the menu has, in order;
 - which tabs each place holds;
 - which role sees which places;
 - where each pack's set-up sits in Settings → Your business;
 - the order and labels of a record page's tabs.
 
-Packs offer screens and lists and **suggest** a place for each. The preset arranges them in the
-business's words. Two ship: `gym` (an owner's 14 places, a coach's 6) and `crm`.
+Packs offer screens and lists and **suggest** a place for each. The product's menu arranges them
+in the business's words. Two products ship: `gym` (an owner's 14 places, a coach's 6) and `crm`.
 
 ## What the host does with it
 
 `places.mine` builds each person's menu from:
-- the client's preset;
+- the client's product (its menu);
 - the packs installed;
 - the person's role and what they may open.
 
@@ -31,20 +42,19 @@ account's small shell all render that one answer. Some things drop out:
 - a place left with no tab is dropped;
 - a pack role is given no record list.
 
-Anything offered that the preset does not mention (a screen of a pack the product does not list, an organisation's
-own extension's list) goes where it suggests: the preset's place of that key, the place it
-`absorbs` the key into, or a place of that key added after the preset's.
+Anything offered that the menu does not mention (an addition's screen, an organisation's own
+extension's list) goes where it suggests: the product's place of that key, the place it `absorbs`
+the key into, or a place of that key added after the product's.
 
-With no preset the menu is one place per suggested key, core's pages included:
+With no product the menu is one place per suggested key, core's pages included:
 - Today, Inbox, People and Organisations first;
 - then the packs' places;
 - Payments, Reports and Settings last.
 
 ## Writing one
 
-A preset is a product's `menu`: a file `products/<id>/product.ts`, made with `defineProduct` and
-listed in `PRODUCTS` (`products/src/index.ts`). It is named for a kind of business, never for a
-client.
+A product is a file `products/<id>/product.ts`, made with `defineProduct` and listed in
+`PRODUCTS` (`products/src/index.ts`). It is named for a kind of business, never for a client.
 
 ```ts
 export const studio = defineProduct({
@@ -258,15 +268,24 @@ fails when:
 So a pack that adds a screen fails CI until each product listing it says where it goes. Never
 loosen the check to get a build through: place the screen.
 
-## Choosing one for a client
+## A client's product and its additions
 
 The setting `COS_PRODUCT` names a product by its id (`gym`, `crm`; stage 81 step 3); an id the
-release does not have is refused.
+release does not have is refused. The host derives the client's packs (the product's, its
+additions and the retired packs it has) and its menu from it.
 - **A client on a host of many clients:** `cos client add <client> --product gym` when it is
   added; a running client changes product only by `cos client product set <client> gym`
   (stage 81 step 5), which refuses when anything the client sees would change.
   Each client's menu and packs follow its own product, never another client's. A client added
   before stage 81 reads its old `COS_PRESET` row until it is moved.
+- **Additions:** `cos client add <client> --product gym --add offers`, or later
+  `cos client setting set <client> COS_ADDITIONS offers`, write `COS_ADDITIONS`: packs the release carries
+  beyond the product's, each with what it requires, or a part (`<pack>:<part>`). Additions only
+  widen: one the product already has, one the release does not carry or a list missing a
+  requirement is refused, and none is taken away. What an addition offers lands where it
+  suggests. The client's own extensions (`COS_ORG_EXTENSIONS`) are additions too.
+- **Its name:** `COS_CLIENT_NAME` (`--name`), the business's own name, defaults to the product's
+  label (it was `COS_PRODUCT_LABEL`).
 - **A single-client deployment:** its `COS_PRODUCT` var (`COS_PRESET` still read), else its host's
   default, `defaultProduct` in `hosts/<id>/host.ts` (`crm` for the CRM; `preset`, its old name,
   still read). Its packs follow too: `COS_PACKS="*"` installs that product's packs (stage 81 step 6).
@@ -295,6 +314,9 @@ its shape, and builds every menu from it; one refused leaves the host with no pr
 another's. Take the menu out of `product.ts` and the next deploy clears it: the menu is built from
 the packs' suggestions again. On the shared host this is stage 81 step 7, not built yet.
 
-Nothing of a preset is stored per client, its words included: changing a menu or its words is a
+Nothing of a product is stored per client, its words included: changing a menu or its words is a
 change to the product and a release. A business whose words differ needs a product of its own
 (bespoke, ADR 1002).
+
+
+This guide is [docs/guides/products.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/guides/products.md), written by hand beside the code.

@@ -8007,7 +8007,8 @@
               "web",
               "app",
               "paper",
-              "desk"
+              "desk",
+              "link"
             ]
           },
           "acceptedAt": {
@@ -8504,7 +8505,8 @@
               "web",
               "app",
               "paper",
-              "desk"
+              "desk",
+              "link"
             ]
           },
           "deviceId": {
@@ -8605,7 +8607,8 @@
                     "web",
                     "app",
                     "paper",
-                    "desk"
+                    "desk",
+                    "link"
                   ]
                 },
                 "acceptedAt": {
@@ -11154,7 +11157,8 @@
                     "web",
                     "app",
                     "paper",
-                    "desk"
+                    "desk",
+                    "link"
                   ]
                 },
                 "acceptedAt": {
@@ -11736,7 +11740,8 @@
                     "web",
                     "app",
                     "paper",
-                    "desk"
+                    "desk",
+                    "link"
                   ]
                 },
                 "acceptedAt": {
@@ -25295,7 +25300,7 @@
     },
     {
       "name": "checklist.due",
-      "description": "Platform use only (the minute cron, as the host), in two steps, each its own call: `close` keeps open runs with their shift's person and times and closes those past their close and grace (missed, and the rosterers are told; or cancelled); `make` makes checklist runs for shifts opening within a day. Returns what it did.",
+      "description": "Platform use only (the minute cron, as the host), in two steps, each its own call: `close` keeps open runs with their record's person and times and closes those past their close and grace (missed, whoever oversees each is told once, and the record moves to its declared missed state; or cancelled); `make` makes checklist runs for records opening within a day. Returns what it did.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -83139,6 +83144,166 @@
       "invalidates": []
     },
     {
+      "name": "quote.accept",
+      "description": "Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once. A quote past its valid-until cannot be accepted.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the quote's link, as the customer's email gave it"
+          },
+          "versionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote terms' version you read (agv_…)"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "signature": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "number",
+                "const": 1000
+              },
+              "height": {
+                "type": "number",
+                "const": 400
+              },
+              "strokes": {
+                "minItems": 1,
+                "maxItems": 30,
+                "type": "array",
+                "items": {
+                  "minItems": 1,
+                  "maxItems": 5000,
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 400
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              }
+            },
+            "required": [
+              "width",
+              "height",
+              "strokes"
+            ],
+            "additionalProperties": false,
+            "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+          }
+        },
+        "required": [
+          "quoteId",
+          "token",
+          "versionId",
+          "typedName"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "declined"
+            ]
+          },
+          "acceptanceId": {
+            "type": "string"
+          },
+          "depositInvoice": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "id",
+                  "number",
+                  "total"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deposit invoice issued with the acceptance, when the quote asks for one"
+          }
+        },
+        "required": [
+          "quoteId",
+          "number",
+          "state",
+          "acceptanceId",
+          "depositInvoice"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "quote.get",
+        "quote.list"
+      ]
+    },
+    {
       "name": "quote.addLine",
       "description": "Add a line to a draft quote: a record for sale (item: its object and id), priced by the host from the record, or a typed line (description, quantity, unit, unitPrice in minor units, as the quote's amounts are typed). Each line has a tax rate (a key from the invoice settings; left out, the default; null, no tax) and an optional discount (an amount or a percentage, with why), taken off before the tax. The host works out the line's tax, rounded half up, and the quote's totals by rate. At most 50 lines.",
       "risk": "write",
@@ -83678,6 +83843,44 @@
             ]
           },
           "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptanceId": {
+            "description": "Once accepted: the customer's acceptance of the quote terms (an agreement acceptance)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declinedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declineReason": {
+            "description": "Why the customer declined, as they put it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawnAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiredAt": {
             "type": [
               "string",
               "null"
@@ -84399,6 +84602,44 @@
               "string",
               "null"
             ]
+          },
+          "acceptanceId": {
+            "description": "Once accepted: the customer's acceptance of the quote terms (an agreement acceptance)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declinedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declineReason": {
+            "description": "Why the customer declined, as they put it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawnAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -84424,6 +84665,74 @@
           "deposit",
           "replacesQuoteId",
           "sentAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "quote.get",
+        "quote.list"
+      ]
+    },
+    {
+      "name": "quote.decline",
+      "description": "Decline a quote from its link, as its customer, with your reason if you want to give one. The business is told. A quote past its valid-until has already lapsed.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the quote's link, as the customer's email gave it"
+          },
+          "reason": {
+            "description": "Why, for the business",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "quoteId",
+          "token"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "declined"
+            ]
+          }
+        },
+        "required": [
+          "quoteId",
+          "number",
+          "state"
         ],
         "additionalProperties": false
       },
@@ -84474,6 +84783,38 @@
         "required": [
           "id",
           "deleted"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "quote.get",
+        "quote.list"
+      ]
+    },
+    {
+      "name": "quote.expireDue",
+      "description": "Platform use only: the sent quotes whose valid-until has passed become expired (the minute cron). No input names a quote.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "expired": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "expired"
         ],
         "additionalProperties": false
       },
@@ -84886,6 +85227,44 @@
             ]
           },
           "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptanceId": {
+            "description": "Once accepted: the customer's acceptance of the quote terms (an agreement acceptance)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declinedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declineReason": {
+            "description": "Why the customer declined, as they put it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawnAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiredAt": {
             "type": [
               "string",
               "null"
@@ -85563,6 +85942,1009 @@
               "string",
               "null"
             ]
+          },
+          "acceptanceId": {
+            "description": "Once accepted: the customer's acceptance of the quote terms (an agreement acceptance)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declinedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declineReason": {
+            "description": "Why the customer declined, as they put it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawnAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "number",
+          "currency",
+          "taxMode",
+          "billTo",
+          "siteAddress",
+          "about",
+          "title",
+          "notes",
+          "lines",
+          "netTotal",
+          "taxTotal",
+          "total",
+          "taxByRate",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "validUntil",
+          "deposit",
+          "replacesQuoteId",
+          "sentAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "quote.get",
+        "quote.list"
+      ]
+    },
+    {
+      "name": "quote.reviseAs",
+      "description": "Revise a sent quote: copy it into a new draft that replaces it (\"replaces Q-0041\"), to change and send. The sent quote stands until the new one is sent, which withdraws it in the same step; if the customer accepted it meanwhile, the new one cannot be sent. Returns the new draft.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "sent",
+              "accepted",
+              "declined",
+              "expired",
+              "withdrawn"
+            ]
+          },
+          "number": {
+            "description": "Given when sent or issued; null on a draft",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "taxMode": {
+            "type": "string",
+            "enum": [
+              "exclusive",
+              "inclusive"
+            ]
+          },
+          "billTo": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "organisationId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "printed": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "taxNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "address",
+                      "taxNumber",
+                      "email"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "As printed, fixed when sent or issued"
+              }
+            },
+            "required": [
+              "personId",
+              "organisationId",
+              "printed"
+            ],
+            "additionalProperties": false
+          },
+          "siteAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unitPrice": {
+                  "type": "number",
+                  "description": "For one, in minor units, as the document's amounts are typed"
+                },
+                "taxRate": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "rate": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "rate"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "discount": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "amount",
+                            "percent"
+                          ]
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "description": "What it took off, in minor units"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "reason",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "record",
+                    "custom",
+                    "deduction"
+                  ]
+                },
+                "item": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice",
+                "taxRate",
+                "discount",
+                "net",
+                "tax",
+                "total",
+                "source",
+                "item"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "taxTotal": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "taxByRate": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "rate",
+                "net",
+                "tax",
+                "total"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "version": {
+            "type": "number",
+            "description": "Moves with every write"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deposit": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "amount",
+                  "percent"
+                ]
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "replacesQuoteId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptanceId": {
+            "description": "Once accepted: the customer's acceptance of the quote terms (an agreement acceptance)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declinedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declineReason": {
+            "description": "Why the customer declined, as they put it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawnAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "number",
+          "currency",
+          "taxMode",
+          "billTo",
+          "siteAddress",
+          "about",
+          "title",
+          "notes",
+          "lines",
+          "netTotal",
+          "taxTotal",
+          "total",
+          "taxByRate",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "validUntil",
+          "deposit",
+          "replacesQuoteId",
+          "sentAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "quote.get",
+        "quote.list"
+      ]
+    },
+    {
+      "name": "quote.send",
+      "description": "Send a draft quote: it takes the next number of the quote series (Q-0041), its bill-to as printed, its valid-until (the draft's, or today plus the settings' validity) and the token its link carries, which only the customer's email will show. From then on it is never changed: it is withdrawn, or revised as a new quote. A draft that revises a sent quote withdraws that one in the same step, and is refused if it was accepted meanwhile. Refused without lines, without whom it is for, past its valid-until, and while the business has no quote terms published (Settings, Agreements: the customer accepts them with the quote). An AI assistant can ask; a person approves. Returns the quote.",
+      "risk": "outbound",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The version you read (from quote.get): required, so what is approved is what was asked; one changed since is refused"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "sent",
+              "accepted",
+              "declined",
+              "expired",
+              "withdrawn"
+            ]
+          },
+          "number": {
+            "description": "Given when sent or issued; null on a draft",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "taxMode": {
+            "type": "string",
+            "enum": [
+              "exclusive",
+              "inclusive"
+            ]
+          },
+          "billTo": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "organisationId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "printed": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "taxNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "address",
+                      "taxNumber",
+                      "email"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "As printed, fixed when sent or issued"
+              }
+            },
+            "required": [
+              "personId",
+              "organisationId",
+              "printed"
+            ],
+            "additionalProperties": false
+          },
+          "siteAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unitPrice": {
+                  "type": "number",
+                  "description": "For one, in minor units, as the document's amounts are typed"
+                },
+                "taxRate": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "rate": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "rate"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "discount": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "amount",
+                            "percent"
+                          ]
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "description": "What it took off, in minor units"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "reason",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "record",
+                    "custom",
+                    "deduction"
+                  ]
+                },
+                "item": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice",
+                "taxRate",
+                "discount",
+                "net",
+                "tax",
+                "total",
+                "source",
+                "item"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "taxTotal": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "taxByRate": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "rate",
+                "net",
+                "tax",
+                "total"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "version": {
+            "type": "number",
+            "description": "Moves with every write"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deposit": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "amount",
+                  "percent"
+                ]
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "replacesQuoteId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptanceId": {
+            "description": "Once accepted: the customer's acceptance of the quote terms (an agreement acceptance)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declinedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declineReason": {
+            "description": "Why the customer declined, as they put it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawnAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -86161,6 +87543,44 @@
               "string",
               "null"
             ]
+          },
+          "acceptanceId": {
+            "description": "Once accepted: the customer's acceptance of the quote terms (an agreement acceptance)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declinedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declineReason": {
+            "description": "Why the customer declined, as they put it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawnAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -86692,6 +88112,535 @@
             ]
           },
           "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptanceId": {
+            "description": "Once accepted: the customer's acceptance of the quote terms (an agreement acceptance)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declinedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declineReason": {
+            "description": "Why the customer declined, as they put it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawnAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiredAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "number",
+          "currency",
+          "taxMode",
+          "billTo",
+          "siteAddress",
+          "about",
+          "title",
+          "notes",
+          "lines",
+          "netTotal",
+          "taxTotal",
+          "total",
+          "taxByRate",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "validUntil",
+          "deposit",
+          "replacesQuoteId",
+          "sentAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "quote.get",
+        "quote.list"
+      ]
+    },
+    {
+      "name": "quote.withdraw",
+      "description": "Withdraw a sent quote: the customer can no longer accept or decline it from its link. To offer something different, revise it (quote.reviseAs) and send the new one, which withdraws it for you. Returns the quote.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The version you read (from quote.get): required, so what is approved is what was asked; one changed since is refused"
+          },
+          "reason": {
+            "description": "Why, for the timeline",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "sent",
+              "accepted",
+              "declined",
+              "expired",
+              "withdrawn"
+            ]
+          },
+          "number": {
+            "description": "Given when sent or issued; null on a draft",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "taxMode": {
+            "type": "string",
+            "enum": [
+              "exclusive",
+              "inclusive"
+            ]
+          },
+          "billTo": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "organisationId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "printed": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "taxNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "address",
+                      "taxNumber",
+                      "email"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "As printed, fixed when sent or issued"
+              }
+            },
+            "required": [
+              "personId",
+              "organisationId",
+              "printed"
+            ],
+            "additionalProperties": false
+          },
+          "siteAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unitPrice": {
+                  "type": "number",
+                  "description": "For one, in minor units, as the document's amounts are typed"
+                },
+                "taxRate": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "rate": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "rate"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "discount": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "amount",
+                            "percent"
+                          ]
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "description": "What it took off, in minor units"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "reason",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "record",
+                    "custom",
+                    "deduction"
+                  ]
+                },
+                "item": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice",
+                "taxRate",
+                "discount",
+                "net",
+                "tax",
+                "total",
+                "source",
+                "item"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "taxTotal": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "taxByRate": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "rate",
+                "net",
+                "tax",
+                "total"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "version": {
+            "type": "number",
+            "description": "Moves with every write"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "validUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deposit": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "none",
+                  "amount",
+                  "percent"
+                ]
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "replacesQuoteId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptanceId": {
+            "description": "Once accepted: the customer's acceptance of the quote terms (an agreement acceptance)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "acceptedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declinedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "declineReason": {
+            "description": "Why the customer declined, as they put it",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "withdrawnAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiredAt": {
             "type": [
               "string",
               "null"

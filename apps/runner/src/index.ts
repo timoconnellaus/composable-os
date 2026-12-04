@@ -35,6 +35,7 @@ import {
   runPayoutsDue,
   runProductSetup,
   runPublishDue,
+  runQuotesDue,
   runRecurringDue,
   runReindexDue,
   runStaffingDue,
@@ -705,6 +706,7 @@ export async function minuteTick(env: Env, at: Date) {
       acknowledgements: null,
       agreements: null,
       agreementCopies: null,
+      quotes: null,
       customerSignup: null,
       deferredRuns: null,
       routineMessages: null,
@@ -829,6 +831,14 @@ export async function minuteTick(env: Env, at: Date) {
       clock: () => at,
     }),
   );
+  // Quotes (stage 35 step 6, ADR 0736): sent quotes past their valid-until expire. A quiet minute
+  // is one indexed read.
+  const quotes = await minuteStep("quotes", () =>
+    runQuotesDue(createCrmDb(env.DB), {
+      clock: () => at,
+      floor: parseFloor(env.APPROVAL_FLOOR),
+    }),
+  );
   // Customer sign-in (ADR 0459): admins hear within a minute when a plan going on sale opened
   // sign-up to anyone ("anyone starting a subscription" on). Nothing while the switch is off.
   const customerSignup = await minuteStep("customer sign-up", async () => {
@@ -879,6 +889,7 @@ export async function minuteTick(env: Env, at: Date) {
     acknowledgements,
     agreements,
     agreementCopies,
+    quotes,
     customerSignup,
 
     deferredRuns,

@@ -12,9 +12,11 @@
 // caller (`ctx.extension.tool.calledBy`, ADR 0625), never anything in the input. Each is a
 // person's own, at the screen: the calling tool is `humanOnly` and the caller a person, so no
 // assistant, MCP client or automation reads how a checklist went or ticks it (a tick says a person
-// did the step). The run's person ticks their own; someone who rosters may tick for them, with
+// did the step). The run's person ticks their own; whoever oversees it may tick for them, with
 // why, recorded as theirs for that person; nobody else reads or ticks it, and to anyone else a run
-// is not there. What someone writes on a step, why it was not done and why it was ticked for
+// is not there. Who oversees a record's checklist is its declaration's `oversees` permission's
+// holders and the admins (Equipment's managers), or, where it names none, those who roster (ADR
+// 0861, checklists/overseers.ts). What someone writes on a step, why it was not done and why it was ticked for
 // someone never reaches the audit log, a notice, an error or a stored reply: the inputs are
 // redacted and the writes answer without them.
 
@@ -34,6 +36,7 @@ import {
   templateCopies,
   usable,
 } from "../checklists/index.ts";
+import { checklistObjects, isOverseer, overseenBy } from "../checklists/overseers.ts";
 import {
   checklistDue,
   checklistWorkDue,
@@ -59,7 +62,7 @@ import { defineOperation, type HandlerContext } from "../operation.ts";
 import { availablePackRoles, spells } from "../pack-roles.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { isRosterer, toolCaller } from "../staffing/rosterers.ts";
+import { toolCaller } from "../staffing/rosterers.ts";
 import { titles } from "../staffing/week.ts";
 import { addLocalDays, parseLocalDate, wallClockToInstant } from "../time/local.ts";
 import { SYSTEM_USER } from "../users.ts";
@@ -479,7 +482,7 @@ export async function personAtScreen(ctx: HandlerContext, name: string): Promise
   const tool = ctx.extension?.tool;
   if (tool?.humanOnly !== true || tool.calledBy?.actor !== "human") {
     throw new ForbiddenError(
-      "A checklist is a person's own: only they (or whoever rosters, for them) read or tick it, never an assistant.",
+      "A checklist is a person's own: only they (or whoever oversees it, for them) read or tick it, never an assistant.",
       { rule: "human_only" },
     );
   }
@@ -487,7 +490,11 @@ export async function personAtScreen(ctx: HandlerContext, name: string): Promise
 }
 
 const recordInput = {
-  object: z.string().min(1).max(81).describe("The record's object, e.g. rostering.shift"),
+  object: z
+    .string()
+    .min(1)
+    .max(81)
+    .describe("The record's object, e.g. rostering.shift or equipment.maintenance"),
   id: z.string().min(1).max(64),
 };
 
@@ -503,16 +510,17 @@ interface Standing {
   account: string;
   /** The record's person now, while its run is open (or not made yet): theirs to tick. */
   isPerson: boolean;
+  /** They oversee the record's checklist (ADR 0861): read it whole, tick for its person. */
   rosters: boolean;
   /** Whether they may read the run. */
   reads: boolean;
 }
 
 /**
- * The caller's standing toward a record's run (ADR 0650, the review of PR #298). Who reads it:
- * those who roster; while it is open (or not made yet), the record's person now; once closed, the
- * person it closed for (`account_id`), never whoever is on the shift later; and anyone who made a
- * tick on it, who reads their own ticks' words only (`runViews`).
+ * The caller's standing toward a record's run (ADR 0650, the review of PR #298; ADR 0861). Who
+ * reads it: those who oversee it; while it is open (or not made yet), the record's person now;
+ * once closed, the person it closed for (`account_id`), never whoever is on the record later; and
+ * anyone who made a tick on it, who reads their own ticks' words only (`runViews`).
  */
 async function standing(
   ctx: HandlerContext,
@@ -522,7 +530,7 @@ async function standing(
 ): Promise<Standing> {
   const open = run === null || run.state === "open";
   const isPerson = open && facts.account !== null && facts.account === account;
-  const rosters = await isRosterer(ctx.db, account);
+  const rosters = await isOverseer(ctx.db, account, facts.object);
   let reads = isPerson || rosters || (!open && run?.account_id === account);
   if (!reads && run) {
     const ticked = await ctx.db
@@ -550,12 +558,12 @@ export const tickShape = z.object({
   onBehalfWhy: z.string().nullable(),
   withheld: z
     .boolean()
-    .describe("It has words only its author and those who roster read (a note, why)"),
+    .describe("It has words only its author and whoever oversees it read (a note, why)"),
   by: z.string(),
   byName: z.string(),
   for: z.string(),
   forName: z.string(),
-  onBehalf: z.boolean().describe("Ticked by someone who rosters for the run's person"),
+  onBehalf: z.boolean().describe("Ticked for the run's person by someone who oversees it"),
   at: z.string(),
   label: z
     .string()
@@ -588,7 +596,7 @@ export const runShape = z.object({
       history: z
         .array(tickShape)
         .describe(
-          "Its earlier ticks, the latest 20: every one for someone who rosters, your own otherwise",
+          "Its earlier ticks, the latest 20: every one for whoever oversees it, your own otherwise",
         ),
       historyTruncated: z.boolean().describe("Earlier ticks were left out"),
       missed: z.boolean(),
@@ -610,13 +618,14 @@ export const runShape = z.object({
 export const checklistForRecord = defineOperation({
   name: "checklist.forRecord",
   description:
-    "Tool-only (a shipped pack's tool): a shift's checklist and how it is going, for its person " +
-    "or someone who rosters: each step, its latest tick (who ticked it, and for whom), what was " +
-    "missed, and corrections; what someone wrote on a tick only to its author and those who " +
-    "roster. Before its run is made, the checklist's steps as they are now. `canTick` says " +
-    "whether the caller may tick it now (its person, or someone who rosters for them, from when " +
-    "it opens until 2 hours after it closes). To anyone else it is not there. A person's own " +
-    "read, never an assistant's. Read-only.",
+    "Tool-only (a shipped pack's tool): the record's checklist (a shift's, a maintenance's) and " +
+    "how it is going, for the record's person or whoever oversees it: each step, its latest tick " +
+    "(who ticked it, and for whom), what was missed, and corrections; what someone wrote on a " +
+    "tick only to its author and whoever oversees it. Before its run is made, the checklist's " +
+    "steps as they are now. `canTick` says whether the caller may tick it now (the record's " +
+    "person, or whoever oversees it for them, from when the record opens until 2 hours after it " +
+    "closes). To anyone else it is not there. A person's own read, never an assistant's. " +
+    "Read-only.",
   input: z.object(recordInput),
   output: z.object({
     template: z.object({ id: z.string(), name: z.string() }).nullable(),
@@ -629,11 +638,14 @@ export const checklistForRecord = defineOperation({
     closes: z.string().nullable(),
     tickUntil: z.string().nullable(),
     canTick: z.boolean(),
-    /** Ticking is for someone else (the caller rosters and is not the person). */
+    /** Ticking is for someone else (the caller oversees it and is not the person). */
     onBehalf: z.boolean(),
     forName: z.string().nullable().describe("Whose run it is now"),
     you: z.string().describe("The reader's account"),
-    youRoster: z.boolean().describe("The reader rosters: they may change anyone's tick"),
+    youRoster: z
+      .boolean()
+      .describe("The reader oversees it: they may change anyone's tick (as youOversee)"),
+    youOversee: z.boolean().describe("The reader oversees it: they may change anyone's tick"),
   }),
   permission: "records:read",
   risk: "read",
@@ -691,6 +703,7 @@ export const checklistForRecord = defineOperation({
       forName: names ? names.name || names.email : null,
       you: account,
       youRoster: s.rosters,
+      youOversee: s.rosters,
     };
   },
 });
@@ -699,8 +712,8 @@ export const checklistForRecord = defineOperation({
 
 /**
  * What a tick or a done needs: the record live with someone on it, inside its window, a run (made
- * now from its template if the cron has not yet), open, and the caller its person or someone who
- * rosters (who then says why).
+ * now from its template if the cron has not yet), open, and the caller its person or whoever
+ * oversees it (who then says why).
  */
 async function prepareTick(
   ctx: HandlerContext,
@@ -722,7 +735,7 @@ async function prepareTick(
   if (!s.isPerson && !s.rosters) {
     if (s.reads && run?.state === "open") {
       throw new ForbiddenError(
-        "This checklist is no longer yours to tick: its shift is someone else's now.",
+        "This checklist is no longer yours to tick: its record is someone else's now.",
         { rule: "checklist_not_yours" },
       );
     }
@@ -736,13 +749,13 @@ async function prepareTick(
   }
   if (!facts.live) {
     throw new ConflictError(
-      "This shift is not on (cancelled or removed), so its checklist is not ticked.",
+      "This record is not on (cancelled, ended or removed), so its checklist is not ticked.",
       { rule: "checklist_not_live" },
     );
   }
   if (facts.account === null) {
     throw new ConflictError(
-      "Nobody is on this shift, so there is nobody to tick its checklist for.",
+      "Nobody is on this record, so there is nobody to tick its checklist for.",
       { rule: "checklist_nobody" },
     );
   }
@@ -751,8 +764,8 @@ async function prepareTick(
     const early = facts.opens !== null && now < facts.opens;
     throw new ConflictError(
       early
-        ? "This checklist opens when the shift starts."
-        : "This checklist closed 2 hours after the shift ended.",
+        ? "This checklist opens when its record starts."
+        : "This checklist closed 2 hours after its record ended.",
       { rule: "checklist_window", opens: facts.opens, closes: facts.closes },
     );
   }
@@ -791,13 +804,13 @@ export const PRIVATE_INPUTS = ["note", "why", "forWhy"];
 export const checklistTick = defineOperation({
   name: "checklist.tick",
   description:
-    "Tool-only (a shipped pack's tool): tick one step of a shift's checklist: done (with a note " +
-    "where the step asks for one), not done (with why), or clear it. Every tick is kept: a later " +
-    "one of the same step is added, and the latest counts. The shift's person ticks their own " +
-    "and changes only their own ticks; someone who rosters may tick for them, with why " +
-    "(`forWhy`), kept as ticked by them for that person, never as the person's own. From when " +
-    "the shift starts until 2 hours after it ends; a checklist marked done never changes. A " +
-    "person's own act, never an assistant's.",
+    "Tool-only (a shipped pack's tool): tick one step of the record's checklist (a shift's, a " +
+    "maintenance's): done (with a note where the step asks for one), not done (with why), or " +
+    "clear it. Every tick is kept: a later one of the same step is added, and the latest counts. " +
+    "The record's person ticks their own and changes only their own ticks; whoever oversees it " +
+    "may tick for them, with why (`forWhy`), kept as ticked by them for that person, never as the " +
+    "person's own. From when the record starts until 2 hours after it ends; a checklist marked " +
+    "done never changes. A person's own act, never an assistant's.",
   input: z.object({
     ...recordInput,
     step: z
@@ -849,12 +862,12 @@ export const checklistTick = defineOperation({
     }
     const latest = p.run ? (await latestTicks(ctx.db, [p.run.id])).get(p.run.id) : undefined;
     const current = latest?.get(input.step);
-    // Someone else's tick is changed only by someone who rosters (the review of PR #298): the
-    // person a shift passed to continues it, and never overwrites what the earlier person did.
+    // Someone else's tick is changed only by whoever oversees it (the review of PR #298): the
+    // person a record passed to continues it, and never overwrites what the earlier person did.
     if (current && current.state !== "cleared" && current.ticked_by !== p.account && !p.onBehalf) {
-      if (!(await isRosterer(ctx.db, p.account))) {
+      if (!(await isOverseer(ctx.db, p.account, p.facts.object))) {
         throw new ForbiddenError(
-          "Someone else ticked this step: only whoever rosters changes it.",
+          "Someone else ticked this step: only whoever oversees this checklist changes it.",
           { rule: "checklist_not_your_tick" },
         );
       }
@@ -869,7 +882,7 @@ export const checklistTick = defineOperation({
       : undefined;
     if (Number(count?.n ?? 0) >= TICKS_PER_STEP) {
       throw new ConflictError(
-        `This step has been ticked ${TICKS_PER_STEP} times, the most one step takes. Ask whoever rosters to add a correction once the checklist is closed.`,
+        `This step has been ticked ${TICKS_PER_STEP} times, the most one step takes. Ask whoever oversees this checklist to add a correction once it is closed.`,
         { rule: "checklist_too_many_ticks" },
       );
     }
@@ -919,10 +932,12 @@ export const checklistTick = defineOperation({
 export const checklistComplete = defineOperation({
   name: "checklist.complete",
   description:
-    "Tool-only (a shipped pack's tool): mark a shift's checklist done, once every required step " +
-    "is ticked (done, or not done with why). Done is final: nothing of it changes again, for " +
-    "anyone (a correction is a note someone who rosters adds beside it). The shift's person " +
-    "marks their own; someone who rosters may for them, with why. A person's own act.",
+    "Tool-only (a shipped pack's tool): mark the record's checklist done (a shift's, a " +
+    "maintenance's), once every required step is ticked (done, or not done with why). Done is " +
+    "final: nothing of it changes again, for anyone (a correction is a note whoever oversees it " +
+    "adds beside it). The record's person marks their own; whoever oversees it may for them, " +
+    "with why. Where the record's declaration requires it, the record can be moved on (marked " +
+    "done) only after this. A person's own act.",
   input: z.object({
     ...recordInput,
     forWhy: z.string().trim().max(500).optional().describe("Marking it for someone else: why"),
@@ -968,24 +983,33 @@ export const checklistComplete = defineOperation({
   },
 });
 
-// --- Rosterers -------------------------------------------------------------------------------------
+// --- Whoever oversees ------------------------------------------------------------------------------
 
-async function assertRostererAtScreen(ctx: HandlerContext, name: string): Promise<string> {
+/**
+ * The caller at the screen and the objects whose checklists they oversee (ADR 0861); refused when
+ * they oversee none.
+ */
+async function overseerAtScreen(
+  ctx: HandlerContext,
+  name: string,
+): Promise<{ account: string; objects: Set<string> }> {
   const account = await personAtScreen(ctx, name);
-  if (!(await isRosterer(ctx.db, account))) {
-    throw new ForbiddenError("Only someone who rosters reads everyone's checklists.", {
+  const objects = await overseenBy(ctx.db, account, checklistObjects());
+  if (!objects.size) {
+    throw new ForbiddenError("Only whoever oversees a checklist reads everyone's runs of it.", {
       rule: "rostering",
     });
   }
-  return account;
+  return { account, objects };
 }
 
 export const checklistCorrect = defineOperation({
   name: "checklist.correct",
   description:
     "Tool-only (a shipped pack's tool): add a correction beside a closed checklist run (done, " +
-    "missed or cancelled): a note kept with it, never a change to its ticks. Someone who rosters. " +
-    "A person's own act.",
+    "missed or cancelled): a note kept with it, never a change to its ticks. Whoever oversees the " +
+    "record's checklist (its declaration's overseeing permission, or whoever rosters where it " +
+    "names none). A person's own act.",
   input: z.object({
     run: z.string().min(1).max(64),
     text: z.string().trim().min(1).max(1000),
@@ -999,14 +1023,17 @@ export const checklistCorrect = defineOperation({
   auditForPeople: true,
   auditSummary: (output) => output,
   async handler(input, ctx) {
-    const account = await assertRostererAtScreen(ctx, "checklist.correct");
+    const { account, objects } = await overseerAtScreen(ctx, "checklist.correct");
     const run = await ctx.db
       .selectFrom("core_checklist_run")
       .select(["id", "state", "object_type"])
       .where("id", "=", input.run)
       .executeTakeFirst();
-    // A checklist done on its own (ADR 0651) is not a shift's: whoever rosters has no say in it.
-    if (!run || run.object_type === DAY_OBJECT) throw new NotFoundError("checklist run", input.run);
+    // A checklist done on its own (ADR 0651) is not a record's: its managers' (checklist.days).
+    // A run of a record whose checklist the caller does not oversee is not there for them.
+    if (!run || run.object_type === DAY_OBJECT || !objects.has(run.object_type)) {
+      throw new NotFoundError("checklist run", input.run);
+    }
     if (run.state === "open") {
       throw new ConflictError("This checklist is still open: tick it instead of correcting it.", {
         rule: "checklist_open",
@@ -1035,9 +1062,11 @@ export const checklistRuns = defineOperation({
   description:
     "Tool-only (a shipped pack's tool): how checklists went, by checklist and date: every run " +
     "opening from `from` to `to` (local dates, both included, at most 62 days), each with its " +
-    "shift, its person, whether it is open, done, missed or cancelled, how many steps were " +
-    "ticked, which were missed, and how many were ticked for the person by someone else. " +
-    "Someone who rosters only; a person's own read. Read-only.",
+    "record (a shift, a maintenance), its person, whether it is open, done, missed or " +
+    "cancelled, how many steps were ticked, which were missed, and how many were ticked for the " +
+    "person by someone else. Only the runs of records whose checklist the caller oversees (its " +
+    "declaration's overseeing permission, or whoever rosters where it names none); a person's " +
+    "own read. Read-only.",
   input: z.object({
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -1059,7 +1088,7 @@ export const checklistRuns = defineOperation({
         closes: z.string(),
         steps: z.number().int(),
         ticked: z.number().int(),
-        onBehalf: z.number().int().describe("Ticks made for the person by someone who rosters"),
+        onBehalf: z.number().int().describe("Ticks made for the person by someone who oversees it"),
         missed: z.array(z.string()).describe("The steps nobody ticked, when it was missed"),
         corrections: z.number().int(),
       }),
@@ -1072,7 +1101,7 @@ export const checklistRuns = defineOperation({
   auditForPeople: true,
   mcp: { expose: false },
   async handler(input, ctx) {
-    await assertRostererAtScreen(ctx, "checklist.runs");
+    const { objects } = await overseerAtScreen(ctx, "checklist.runs");
     const from = parseLocalDate(input.from);
     const to = parseLocalDate(input.to);
     if (!from || !to) throw new ValidationError("Not a date", { field: from ? "to" : "from" });
@@ -1100,8 +1129,10 @@ export const checklistRuns = defineOperation({
       ])
       .where("r.opens", ">=", start)
       .where("r.opens", "<", end)
-      // Shifts' runs only: a checklist done on its own is its managers' (checklist.days).
+      // Records' runs the caller oversees: a checklist done on its own is its managers'
+      // (checklist.days), never listed here.
       .where("r.object_type", "!=", DAY_OBJECT)
+      .where("r.object_type", "in", jsonList([...objects]))
       .orderBy("r.opens")
       .limit(RUNS_MAX + 1);
     if (input.template) q = q.where("r.checklist_id", "=", input.template);
@@ -1172,9 +1203,10 @@ export const checklistDueOperation = defineOperation({
   name: "checklist.due",
   description:
     "Platform use only (the minute cron, as the host), in two steps, each its own call: `close` " +
-    "keeps open runs with their shift's person and times and closes those past their close and " +
-    "grace (missed, and the rosterers are told; or cancelled); `make` makes checklist runs for " +
-    "shifts opening within a day. Returns what it did.",
+    "keeps open runs with their record's person and times and closes those past their close and " +
+    "grace (missed, whoever oversees each is told once, and the record moves to its declared " +
+    "missed state; or cancelled); `make` makes checklist runs for records opening within a day. " +
+    "Returns what it did.",
   input: z.object({ step: z.enum(["close", "make"]) }),
   output: z.object({
     made: z.number().int(),

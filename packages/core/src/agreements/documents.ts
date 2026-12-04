@@ -10,7 +10,7 @@ import type { Kysely } from "kysely";
 import { sql } from "kysely";
 import { z } from "zod";
 import { sha256Hex } from "../digest.ts";
-import { listObjects } from "../fields/index.ts";
+import { BASE_OBJECTS, listObjects, type ObjectDefinition } from "../fields/index.ts";
 
 export { AGREEMENT_KINDS };
 export const AGREEMENT_HOW = ["typed", "drawn"] as const;
@@ -306,10 +306,13 @@ export interface AgreementPoint {
   inlineStep: boolean;
 }
 
-/** Every point installed objects declare, each once (objects may share one). */
+/**
+ * Every point installed objects declare, each once (objects may share one), and the platform's own
+ * on its base records (a quote's terms, stage 35 step 6).
+ */
 export function agreementPoints(): AgreementPoint[] {
   const points = new Map<string, AgreementPoint>();
-  for (const object of listObjects()) {
+  for (const object of [...listObjects(), ...(Object.values(BASE_OBJECTS) as ObjectDefinition[])]) {
     const declared = object.agreements;
     if (!declared) continue;
     const point = points.get(declared.point);

@@ -118,7 +118,7 @@ One of your acceptances, or a linked child's, as a signed-in customer: the versi
 | `personId` | string or null | yes |   |   |
 | `by` | `"self"`, `"guardian"`, `"guest"`, `"paper"` | yes |   |   |
 | `how` | `"typed"`, `"drawn"`, `"paper"` | yes |   |   |
-| `channel` | `"web"`, `"app"`, `"paper"`, `"desk"` | yes |   |   |
+| `channel` | `"web"`, `"app"`, `"paper"`, `"desk"`, `"link"` | yes |   |   |
 | `acceptedAt` | string | yes |   |   |
 | `agentPersonId` | string or null | yes |   | The guardian who agreed for a dependant |
 | `recordedBy` | string or null | yes |   | Paper: the staff user who recorded it |
@@ -178,7 +178,7 @@ No fields.
 | `items[].personId` | string or null | yes |   |   |
 | `items[].by` | `"self"`, `"guardian"`, `"guest"`, `"paper"` | yes |   |   |
 | `items[].how` | `"typed"`, `"drawn"`, `"paper"` | yes |   |   |
-| `items[].channel` | `"web"`, `"app"`, `"paper"`, `"desk"` | yes |   |   |
+| `items[].channel` | `"web"`, `"app"`, `"paper"`, `"desk"`, `"link"` | yes |   |   |
 | `items[].acceptedAt` | string | yes |   |   |
 | `items[].agentPersonId` | string or null | yes |   | The guardian who agreed for a dependant |
 | `items[].recordedBy` | string or null | yes |   | Paper: the staff user who recorded it |

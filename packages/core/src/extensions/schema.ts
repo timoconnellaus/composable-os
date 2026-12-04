@@ -1182,6 +1182,9 @@ function checklistsDefinition(
       opens: declared.opens,
       closes: declared.closes,
       live: [...declared.live],
+      ...(declared.oversees ? { oversees: declared.oversees } : {}),
+      ...(declared.requiredFor ? { requiredFor: [...declared.requiredFor] } : {}),
+      ...(declared.onMissed ? { onMissed: declared.onMissed } : {}),
     },
   };
 }

@@ -501,8 +501,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `<pack>.<object>` with an optional saved view, or a core page from `CORE_PAGES`), each role's
   menu by role key, where each pack's settings and set-up lists sit, how a pack's suggested place
   key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
-  (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and `crm` ship; [the presets
-  guide](guides/presets.md) says how one is written and chosen. `checkProduct` holds a product to
+  (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and `crm` ship; [the products
+  guide](guides/products.md) says how one is written and chosen. `checkProduct` holds a product to
   every pack the release carries: its menu names only packs it lists, every listed pack's
   requirements are listed, and every screen and list of a listed pack is held or left to search,
   so a pack that adds a screen fails CI until each product listing it says where it goes. A
@@ -1426,7 +1426,8 @@ packages/
   db/                  core D1 migrations (incl. core_base_* views), typed core schema
   auth/                IdentityProvider interface; better-auth and cloudflare-access adapters
   sdk/                 the extension contract (defineExtension, defineTool), formula language, test harness
-  presets/             the presets (gym, crm) and their check against every carried pack (stage 79, ADR 1000)
+  product/             HostDefinition and defineHost (a host's names), and defineClientProduct for a
+                       client repository (the npm name @composable-os/product is kept, stage 81)
   extension-check/     the source checks of an extension (imports, type check), shared by cos-runner
                        and `cos ext check`; and the Node side of `cos ext check` / `cos ext test`
   ui/                  shared shadcn/ui components and the view-spec renderer
@@ -1448,12 +1449,16 @@ packages/
   gatekeeper-<name>/   gatekeeper Workers `cos-gatekeeper-<name>`: vendored (google, microsoft, slack, mcp,
                        email, zoominfo, websearch) and ours (email-send, slack-post, webhook); bound to
                        cos-runner as GATEKEEPER_<NAME> per deployment (docs/integrations.md)
-products/
-  crm/                 the CRM: its definition (product.ts) and its apps
+hosts/                 what is deployed (stage 81, ADR 1002): @composable-os/hosts, active.ts (COS_HOST)
+  crm/                 the CRM's host: host.ts (its names, defaultProduct crm) and its apps
     apps/control/      hosted SaaS control plane and dispatch Worker (stage 10)  → "crm-control", "crm-dispatch"
-  gym/                 the gym: product.ts, setup.ts and scenarios/ (stage 91)
-  src/                 Product, the check, setup; testing/ the scenario harness (stage 91 Part H)
+  composable/          the host of many clients a fleet is installed as (host.ts)
+products/              what a kind of business runs (stage 81, ADR 1002): @composable-os/products
+  crm/                 the CRM product: product.ts (packs, menu, words) and scenarios/
+  gym/                 the gym product: product.ts, setup.ts and scenarios/ (stage 91)
+  src/                 Product, checkProduct, setup; testing/ the scenario harness (stage 91 Part H)
   test/workerd/        each product's product test, run on cos-runner's test host
+  released.json        every pack, setup key and part each product has released (checkHistory)
 skills/                agent skills for building on the platform (stage 21, ADR 0405) and in client repos (stage 24)
 templates/client/      the client repo `cos create` writes (stage 24): apps/web, apps/mobile, product.ts
 blocks/                the platform's blocks (stage 24, MIT): ui-* (web base layer), native-base, sign-in
@@ -2255,7 +2260,8 @@ window, one statement per declaring object.
 pack composes. Templates (`core_checklist`, `core_checklist_step`) are read by every staff account
 and written with `checklists:write` (a grantable core permission; an AI's save waits for a person
 who holds it); Settings → Your business → Checklists is their admin screen. A `checklist` field names an active
-template; an object declares `checklists: { template, who, opens, closes, live }` (shipped packs and
+template; an object declares `checklists: { template, who, opens, closes, live, oversees?,
+requiredFor?, onMissed? }` (shipped packs and
 the org's own only), as Rostering's duty shift does through `duty.checklist`. Each live record with a
 template gets one **run** (`core_checklist_run`), its steps copied as they were, made by the minute
 cron's `checklist.due` a day before it opens (or by the first tick); the cron keeps an open run's
@@ -2268,6 +2274,14 @@ tool-only operations (`checklist.forRecord`, `.tick`, `.complete`, `.correct`, `
 run's person and people who roster, at the screen, never an AI; the tables are in no `rec_*` view.
 `staffing.week` gives everyone a shift's checklist name and its state only to its person and
 rosterers. Notes and reasons are redacted from the audit log and never answered by a write.
+**Who oversees** ([ADR 0861](adr/0861-who-oversees-a-checklist-and-a-move-that-needs-its-checklist-done.md),
+`checklists/overseers.ts`): a declaration may name `oversees`, a restricted, grantable permission of
+its pack; its holders and the admins then stand where "people who roster" stand above, for that
+object's runs (reads, ticks for someone, corrections, `checklist.runs`, which checklist a record
+carries, ending a started record, approvals, the missed notice). Without it, those who roster.
+`requiredFor` names states the transition engine refuses until the record's run is done
+(`assertChecklistDoneFor`, every writer and path, `checklist_not_done`); `onMissed` names the state
+the cron moves a live record to, as the host, in the batch that closes its run missed.
 **Checklists on their own** ([ADR 0651](adr/0651-checklists-on-their-own-a-schedule-a-run-a-day-and-who-may-do-it.md),
 `checklists/days.ts`, `operations/checklist-days.ts`, migrations 0816 and 0817): a template may carry a
 schedule (weekdays, a due time, who may do it: staff, a role or pack role, or a grant). Each due day
@@ -3610,8 +3624,24 @@ newest payment first: a provider's through the refund approval, a recorded one o
 records it paid back (`order.recordRefund`), each a `core_credit_note_refund` row given back,
 asked or owed; a provider's refund rejected, expired or failed is owed and asked for again
 (`creditNote.askRefundAgain`); never more than was paid, and `order.refund` refuses an invoice's
-applied payments. `invoice.void` is a full credit note on an unpaid invoice. Quotes' acceptance, sending and reminders, the customer's side and the
-Invoicing pack are the later steps (`docs/stages/35-invoices-quotes.md`).
+applied payments. `invoice.void` is a full credit note on an unpaid invoice. **Quotes and
+acceptance** (step 6, [ADR 0736](adr/0736-accepting-a-quote-is-an-agreement-acceptance.md),
+`invoices/quotes.ts`, `operations/quote.ts`): `quote.send` (`invoices:send`; an AI asks, a person
+approves) numbers the quote, fixes its bill-to as printed and its valid-until, logs `sent` and keeps
+only the SHA-256 of a new 256-bit token for its link (`core_quote.token_hash`, migration 1032),
+refused while no quote terms are attached at the platform's `quote` point (`no_wording`).
+`quote.accept` and `quote.decline` are public (reviewed), never queued, rate limited per address
+with wrong tokens counting, `actors: ["human"]`, never staff's: a wrong quote, a wrong token or a
+quote no longer sent is one `not_found`, and only a matching token hears `quote_expired`. Accepting
+is a stage 44 acceptance of the quote terms by the quote's customer (`by: "self"`, channel `link`,
+no account, the bill-to's printed email), with the quote as shown as its `context` under
+`shown_hash`; in the same batch the quote is `accepted`, a deposit invoice is issued by the host
+(the quote's tax by rate in proportion to the deposit), the copy is queued and staff are told.
+`quote.withdraw`, `quote.reviseAs` (sending the revision withdraws the old in its batch, refused
+if it was accepted meanwhile) and `quote.expireDue` (the minute cron's `runQuotesDue`) end a
+quote's link. The `quote` point is never "due" for a person (`PER_DOCUMENT_POINTS`). The PDF and
+the email, reminders, the customer's side and the Invoicing pack are the later steps
+(`docs/stages/35-invoices-quotes.md`).
 
 **Billable records** (stage 39 step 8, [ADR 0757](adr/0757-billable-lines-taken-once-released-on-void.md),
 `packages/core/src/invoices/billable.ts`, SDK `billable.ts`). An object declaring `billable` (a

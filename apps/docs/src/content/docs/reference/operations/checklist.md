@@ -8,7 +8,7 @@ editUrl: false
 
 ## checklist.complete
 
-Tool-only (a shipped pack's tool): mark a shift's checklist done, once every required step is ticked (done, or not done with why). Done is final: nothing of it changes again, for anyone (a correction is a note someone who rosters adds beside it). The shift's person marks their own; someone who rosters may for them, with why. A person's own act.
+Tool-only (a shipped pack's tool): mark the record's checklist done (a shift's, a maintenance's), once every required step is ticked (done, or not done with why). Done is final: nothing of it changes again, for anyone (a correction is a note whoever oversees it adds beside it). The record's person marks their own; whoever oversees it may for them, with why. Where the record's declaration requires it, the record can be moved on (marked done) only after this. A person's own act.
 
 |  |  |
 | --- | --- |
@@ -21,7 +21,7 @@ Tool-only (a shipped pack's tool): mark a shift's checklist done, once every req
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `object` | string | yes | min length 1, max length 81 | The record's object, e.g. rostering.shift |
+| `object` | string | yes | min length 1, max length 81 | The record's object, e.g. rostering.shift or equipment.maintenance |
 | `id` | string | yes | min length 1, max length 64 |   |
 | `forWhy` | string |   | max length 500 | Marking it for someone else: why |
 
@@ -34,7 +34,7 @@ Tool-only (a shipped pack's tool): mark a shift's checklist done, once every req
 
 ## checklist.correct
 
-Tool-only (a shipped pack's tool): add a correction beside a closed checklist run (done, missed or cancelled): a note kept with it, never a change to its ticks. Someone who rosters. A person's own act.
+Tool-only (a shipped pack's tool): add a correction beside a closed checklist run (done, missed or cancelled): a note kept with it, never a change to its ticks. Whoever oversees the record's checklist (its declaration's overseeing permission, or whoever rosters where it names none). A person's own act.
 
 |  |  |
 | --- | --- |
@@ -125,27 +125,27 @@ Tool-only (a shipped pack's tool): one checklist done on its own, on one day: it
 | `item.run.steps[].tick.why` | string or null | yes |   |   |
 | `item.run.steps[].tick.note` | string or null | yes |   |   |
 | `item.run.steps[].tick.onBehalfWhy` | string or null | yes |   |   |
-| `item.run.steps[].tick.withheld` | boolean | yes |   | It has words only its author and those who roster read (a note, why) |
+| `item.run.steps[].tick.withheld` | boolean | yes |   | It has words only its author and whoever oversees it read (a note, why) |
 | `item.run.steps[].tick.by` | string | yes |   |   |
 | `item.run.steps[].tick.byName` | string | yes |   |   |
 | `item.run.steps[].tick.for` | string | yes |   |   |
 | `item.run.steps[].tick.forName` | string | yes |   |   |
-| `item.run.steps[].tick.onBehalf` | boolean | yes |   | Ticked by someone who rosters for the run's person |
+| `item.run.steps[].tick.onBehalf` | boolean | yes |   | Ticked for the run's person by someone who oversees it |
 | `item.run.steps[].tick.at` | string | yes |   |   |
 | `item.run.steps[].tick.label` | string | yes |   | "Ticked by X", or "Ticked by X for Y" for a tick on someone's behalf |
-| `item.run.steps[].history` | array of object | yes |   | Its earlier ticks, the latest 20: every one for someone who rosters, your own otherwise |
+| `item.run.steps[].history` | array of object | yes |   | Its earlier ticks, the latest 20: every one for whoever oversees it, your own otherwise |
 | `item.run.steps[].history[].id` | string | yes |   |   |
 | `item.run.steps[].history[].state` | `"done"`, `"not_done"`, `"cleared"` | yes |   |   |
 | `item.run.steps[].history[].done` | boolean | yes |   |   |
 | `item.run.steps[].history[].why` | string or null | yes |   |   |
 | `item.run.steps[].history[].note` | string or null | yes |   |   |
 | `item.run.steps[].history[].onBehalfWhy` | string or null | yes |   |   |
-| `item.run.steps[].history[].withheld` | boolean | yes |   | It has words only its author and those who roster read (a note, why) |
+| `item.run.steps[].history[].withheld` | boolean | yes |   | It has words only its author and whoever oversees it read (a note, why) |
 | `item.run.steps[].history[].by` | string | yes |   |   |
 | `item.run.steps[].history[].byName` | string | yes |   |   |
 | `item.run.steps[].history[].for` | string | yes |   |   |
 | `item.run.steps[].history[].forName` | string | yes |   |   |
-| `item.run.steps[].history[].onBehalf` | boolean | yes |   | Ticked by someone who rosters for the run's person |
+| `item.run.steps[].history[].onBehalf` | boolean | yes |   | Ticked for the run's person by someone who oversees it |
 | `item.run.steps[].history[].at` | string | yes |   |   |
 | `item.run.steps[].history[].label` | string | yes |   | "Ticked by X", or "Ticked by X for Y" for a tick on someone's behalf |
 | `item.run.steps[].historyTruncated` | boolean | yes |   | Earlier ticks were left out |
@@ -276,7 +276,7 @@ Tool-only (a shipped pack's tool): tick one step of today's run of a checklist d
 
 ## checklist.due
 
-Platform use only (the minute cron, as the host), in two steps, each its own call: `close` keeps open runs with their shift's person and times and closes those past their close and grace (missed, and the rosterers are told; or cancelled); `make` makes checklist runs for shifts opening within a day. Returns what it did.
+Platform use only (the minute cron, as the host), in two steps, each its own call: `close` keeps open runs with their record's person and times and closes those past their close and grace (missed, whoever oversees each is told once, and the record moves to its declared missed state; or cancelled); `make` makes checklist runs for records opening within a day. Returns what it did.
 
 |  |  |
 | --- | --- |
@@ -303,7 +303,7 @@ Platform use only (the minute cron, as the host), in two steps, each its own cal
 
 ## checklist.forRecord
 
-Tool-only (a shipped pack's tool): a shift's checklist and how it is going, for its person or someone who rosters: each step, its latest tick (who ticked it, and for whom), what was missed, and corrections; what someone wrote on a tick only to its author and those who roster. Before its run is made, the checklist's steps as they are now. `canTick` says whether the caller may tick it now (its person, or someone who rosters for them, from when it opens until 2 hours after it closes). To anyone else it is not there. A person's own read, never an assistant's. Read-only.
+Tool-only (a shipped pack's tool): the record's checklist (a shift's, a maintenance's) and how it is going, for the record's person or whoever oversees it: each step, its latest tick (who ticked it, and for whom), what was missed, and corrections; what someone wrote on a tick only to its author and whoever oversees it. Before its run is made, the checklist's steps as they are now. `canTick` says whether the caller may tick it now (the record's person, or whoever oversees it for them, from when the record opens until 2 hours after it closes). To anyone else it is not there. A person's own read, never an assistant's. Read-only.
 
 |  |  |
 | --- | --- |
@@ -316,7 +316,7 @@ Tool-only (a shipped pack's tool): a shift's checklist and how it is going, for 
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `object` | string | yes | min length 1, max length 81 | The record's object, e.g. rostering.shift |
+| `object` | string | yes | min length 1, max length 81 | The record's object, e.g. rostering.shift or equipment.maintenance |
 | `id` | string | yes | min length 1, max length 64 |   |
 
 ### Output
@@ -357,27 +357,27 @@ Tool-only (a shipped pack's tool): a shift's checklist and how it is going, for 
 | `run.steps[].tick.why` | string or null | yes |   |   |
 | `run.steps[].tick.note` | string or null | yes |   |   |
 | `run.steps[].tick.onBehalfWhy` | string or null | yes |   |   |
-| `run.steps[].tick.withheld` | boolean | yes |   | It has words only its author and those who roster read (a note, why) |
+| `run.steps[].tick.withheld` | boolean | yes |   | It has words only its author and whoever oversees it read (a note, why) |
 | `run.steps[].tick.by` | string | yes |   |   |
 | `run.steps[].tick.byName` | string | yes |   |   |
 | `run.steps[].tick.for` | string | yes |   |   |
 | `run.steps[].tick.forName` | string | yes |   |   |
-| `run.steps[].tick.onBehalf` | boolean | yes |   | Ticked by someone who rosters for the run's person |
+| `run.steps[].tick.onBehalf` | boolean | yes |   | Ticked for the run's person by someone who oversees it |
 | `run.steps[].tick.at` | string | yes |   |   |
 | `run.steps[].tick.label` | string | yes |   | "Ticked by X", or "Ticked by X for Y" for a tick on someone's behalf |
-| `run.steps[].history` | array of object | yes |   | Its earlier ticks, the latest 20: every one for someone who rosters, your own otherwise |
+| `run.steps[].history` | array of object | yes |   | Its earlier ticks, the latest 20: every one for whoever oversees it, your own otherwise |
 | `run.steps[].history[].id` | string | yes |   |   |
 | `run.steps[].history[].state` | `"done"`, `"not_done"`, `"cleared"` | yes |   |   |
 | `run.steps[].history[].done` | boolean | yes |   |   |
 | `run.steps[].history[].why` | string or null | yes |   |   |
 | `run.steps[].history[].note` | string or null | yes |   |   |
 | `run.steps[].history[].onBehalfWhy` | string or null | yes |   |   |
-| `run.steps[].history[].withheld` | boolean | yes |   | It has words only its author and those who roster read (a note, why) |
+| `run.steps[].history[].withheld` | boolean | yes |   | It has words only its author and whoever oversees it read (a note, why) |
 | `run.steps[].history[].by` | string | yes |   |   |
 | `run.steps[].history[].byName` | string | yes |   |   |
 | `run.steps[].history[].for` | string | yes |   |   |
 | `run.steps[].history[].forName` | string | yes |   |   |
-| `run.steps[].history[].onBehalf` | boolean | yes |   | Ticked by someone who rosters for the run's person |
+| `run.steps[].history[].onBehalf` | boolean | yes |   | Ticked for the run's person by someone who oversees it |
 | `run.steps[].history[].at` | string | yes |   |   |
 | `run.steps[].history[].label` | string | yes |   | "Ticked by X", or "Ticked by X for Y" for a tick on someone's behalf |
 | `run.steps[].historyTruncated` | boolean | yes |   | Earlier ticks were left out |
@@ -399,7 +399,8 @@ Tool-only (a shipped pack's tool): a shift's checklist and how it is going, for 
 | `onBehalf` | boolean | yes |   |   |
 | `forName` | string or null | yes |   | Whose run it is now |
 | `you` | string | yes |   | The reader's account |
-| `youRoster` | boolean | yes |   | The reader rosters: they may change anyone's tick |
+| `youRoster` | boolean | yes |   | The reader oversees it: they may change anyone's tick (as youOversee) |
+| `youOversee` | boolean | yes |   | The reader oversees it: they may change anyone's tick |
 
 ## checklist.get
 
@@ -476,7 +477,7 @@ The business's checklists (templates of steps staff tick off on a duty: a close-
 
 ## checklist.runs
 
-Tool-only (a shipped pack's tool): how checklists went, by checklist and date: every run opening from `from` to `to` (local dates, both included, at most 62 days), each with its shift, its person, whether it is open, done, missed or cancelled, how many steps were ticked, which were missed, and how many were ticked for the person by someone else. Someone who rosters only; a person's own read. Read-only.
+Tool-only (a shipped pack's tool): how checklists went, by checklist and date: every run opening from `from` to `to` (local dates, both included, at most 62 days), each with its record (a shift, a maintenance), its person, whether it is open, done, missed or cancelled, how many steps were ticked, which were missed, and how many were ticked for the person by someone else. Only the runs of records whose checklist the caller oversees (its declaration's overseeing permission, or whoever rosters where it names none); a person's own read. Read-only.
 
 |  |  |
 | --- | --- |
@@ -513,7 +514,7 @@ Tool-only (a shipped pack's tool): how checklists went, by checklist and date: e
 | `runs[].closes` | string | yes |   |   |
 | `runs[].steps` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `runs[].ticked` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
-| `runs[].onBehalf` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Ticks made for the person by someone who rosters |
+| `runs[].onBehalf` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Ticks made for the person by someone who oversees it |
 | `runs[].missed` | array of string | yes |   | The steps nobody ticked, when it was missed |
 | `runs[].corrections` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `truncated` | boolean | yes |   |   |
@@ -557,7 +558,7 @@ Write a checklist: a new one (no `id`), or a change to one (its name, purpose, w
 
 ## checklist.tick
 
-Tool-only (a shipped pack's tool): tick one step of a shift's checklist: done (with a note where the step asks for one), not done (with why), or clear it. Every tick is kept: a later one of the same step is added, and the latest counts. The shift's person ticks their own and changes only their own ticks; someone who rosters may tick for them, with why (`forWhy`), kept as ticked by them for that person, never as the person's own. From when the shift starts until 2 hours after it ends; a checklist marked done never changes. A person's own act, never an assistant's.
+Tool-only (a shipped pack's tool): tick one step of the record's checklist (a shift's, a maintenance's): done (with a note where the step asks for one), not done (with why), or clear it. Every tick is kept: a later one of the same step is added, and the latest counts. The record's person ticks their own and changes only their own ticks; whoever oversees it may tick for them, with why (`forWhy`), kept as ticked by them for that person, never as the person's own. From when the record starts until 2 hours after it ends; a checklist marked done never changes. A person's own act, never an assistant's.
 
 |  |  |
 | --- | --- |
@@ -570,7 +571,7 @@ Tool-only (a shipped pack's tool): tick one step of a shift's checklist: done (w
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `object` | string | yes | min length 1, max length 81 | The record's object, e.g. rostering.shift |
+| `object` | string | yes | min length 1, max length 81 | The record's object, e.g. rostering.shift or equipment.maintenance |
 | `id` | string | yes | min length 1, max length 64 |   |
 | `step` | integer | yes | ≥ 0, ≤ 49 | The step's position, from 0 |
 | `state` | `"done"`, `"not_done"`, `"clear"` | yes |   |   |
@@ -655,27 +656,27 @@ No fields.
 | `items[].run.steps[].tick.why` | string or null | yes |   |   |
 | `items[].run.steps[].tick.note` | string or null | yes |   |   |
 | `items[].run.steps[].tick.onBehalfWhy` | string or null | yes |   |   |
-| `items[].run.steps[].tick.withheld` | boolean | yes |   | It has words only its author and those who roster read (a note, why) |
+| `items[].run.steps[].tick.withheld` | boolean | yes |   | It has words only its author and whoever oversees it read (a note, why) |
 | `items[].run.steps[].tick.by` | string | yes |   |   |
 | `items[].run.steps[].tick.byName` | string | yes |   |   |
 | `items[].run.steps[].tick.for` | string | yes |   |   |
 | `items[].run.steps[].tick.forName` | string | yes |   |   |
-| `items[].run.steps[].tick.onBehalf` | boolean | yes |   | Ticked by someone who rosters for the run's person |
+| `items[].run.steps[].tick.onBehalf` | boolean | yes |   | Ticked for the run's person by someone who oversees it |
 | `items[].run.steps[].tick.at` | string | yes |   |   |
 | `items[].run.steps[].tick.label` | string | yes |   | "Ticked by X", or "Ticked by X for Y" for a tick on someone's behalf |
-| `items[].run.steps[].history` | array of object | yes |   | Its earlier ticks, the latest 20: every one for someone who rosters, your own otherwise |
+| `items[].run.steps[].history` | array of object | yes |   | Its earlier ticks, the latest 20: every one for whoever oversees it, your own otherwise |
 | `items[].run.steps[].history[].id` | string | yes |   |   |
 | `items[].run.steps[].history[].state` | `"done"`, `"not_done"`, `"cleared"` | yes |   |   |
 | `items[].run.steps[].history[].done` | boolean | yes |   |   |
 | `items[].run.steps[].history[].why` | string or null | yes |   |   |
 | `items[].run.steps[].history[].note` | string or null | yes |   |   |
 | `items[].run.steps[].history[].onBehalfWhy` | string or null | yes |   |   |
-| `items[].run.steps[].history[].withheld` | boolean | yes |   | It has words only its author and those who roster read (a note, why) |
+| `items[].run.steps[].history[].withheld` | boolean | yes |   | It has words only its author and whoever oversees it read (a note, why) |
 | `items[].run.steps[].history[].by` | string | yes |   |   |
 | `items[].run.steps[].history[].byName` | string | yes |   |   |
 | `items[].run.steps[].history[].for` | string | yes |   |   |
 | `items[].run.steps[].history[].forName` | string | yes |   |   |
-| `items[].run.steps[].history[].onBehalf` | boolean | yes |   | Ticked by someone who rosters for the run's person |
+| `items[].run.steps[].history[].onBehalf` | boolean | yes |   | Ticked for the run's person by someone who oversees it |
 | `items[].run.steps[].history[].at` | string | yes |   |   |
 | `items[].run.steps[].history[].label` | string | yes |   | "Ticked by X", or "Ticked by X for Y" for a tick on someone's behalf |
 | `items[].run.steps[].historyTruncated` | boolean | yes |   | Earlier ticks were left out |
