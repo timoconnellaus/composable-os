@@ -926,7 +926,7 @@ The answers for steps 4, 6 and 8 were agreed with the owner in an interview on 2
 - **Step 7** — not built — needs: step 5, stage 47, stage 48, stage 56 step 3 — Blocks and
   screens: office, crew, the My account section and attention kinds, photos, routine and host mail
 
-- **Step 8** — built — PR #NNN — `billable` and invoicing a job's lines (branch
+- **Step 8** — built — PR #728 — `billable` and invoicing a job's lines (branch
   `factory/s39-8`). SDK `billable.ts`: an object declares its records lines an invoice takes once
   (`of`, `billTo`, `invoicedAt`, the line's fields, `claimable` and `billed` states with both
   moves the host's, `takes` by a select of what they belong to, a host-only `invoice` field, a
