@@ -160,13 +160,16 @@ test("the customer approves a change on the business's phone, once", async ({ pa
   });
   expect(variation.values).toMatchObject({ state: "approved", decidedBy: "customer" });
 
-  await scene(device.page, "The same link opens nothing a second time", async () => {
-    await device.page.goto(onPhone(url));
+  await device.context.close();
+  // The same link on another phone (or this one again) opens nothing.
+  const again = await phone(browser);
+  await scene(again.page, "The same link opens nothing a second time", async () => {
+    await again.page.goto(onPhone(url));
     await expect(
-      device.page.getByRole("heading", { name: "This page cannot be opened" }),
+      again.page.getByRole("heading", { name: "This page cannot be opened" }),
     ).toBeVisible();
   });
-  await device.context.close();
+  await again.context.close();
 });
 
 test("a change repriced while shown is looked at again; a newer start ends the older page", async ({

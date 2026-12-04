@@ -286,6 +286,14 @@ export async function handleDesk(
         : rule === "handover_ended"
           ? [setCookie(HANDOVER_COOKIE, null, 0)]
           : [];
-    return reply(errorReply(error, true), clear);
+    const answer = errorReply(error, true);
+    // The hand-over page's refusals (ADR 0753) are answers it shows as screens (the page ended,
+    // the link was opened already, what was shown changed), not failed loads: they come back in
+    // the body with 200, so the customer's browser logs no failure. Internal errors and the rate
+    // limit keep their status, as does a request of the wrong shape.
+    const shown =
+      call?.startsWith("handover.") &&
+      (typed?.code === "not_found" || typed?.code === "conflict" || typed?.code === "forbidden");
+    return reply(shown ? { ...answer, status: 200 } : answer, clear);
   }
 }
