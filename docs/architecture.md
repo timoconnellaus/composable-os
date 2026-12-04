@@ -501,8 +501,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `<pack>.<object>` with an optional saved view, or a core page from `CORE_PAGES`), each role's
   menu by role key, where each pack's settings and set-up lists sit, how a pack's suggested place
   key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
-  (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and `crm` ship; [the presets
-  guide](guides/presets.md) says how one is written and chosen. `checkProduct` holds a product to
+  (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and `crm` ship; [the products
+  guide](guides/products.md) says how one is written and chosen. `checkProduct` holds a product to
   every pack the release carries: its menu names only packs it lists, every listed pack's
   requirements are listed, and every screen and list of a listed pack is held or left to search,
   so a pack that adds a screen fails CI until each product listing it says where it goes. A
@@ -1426,7 +1426,8 @@ packages/
   db/                  core D1 migrations (incl. core_base_* views), typed core schema
   auth/                IdentityProvider interface; better-auth and cloudflare-access adapters
   sdk/                 the extension contract (defineExtension, defineTool), formula language, test harness
-  presets/             the presets (gym, crm) and their check against every carried pack (stage 79, ADR 1000)
+  product/             HostDefinition and defineHost (a host's names), and defineClientProduct for a
+                       client repository (the npm name @composable-os/product is kept, stage 81)
   extension-check/     the source checks of an extension (imports, type check), shared by cos-runner
                        and `cos ext check`; and the Node side of `cos ext check` / `cos ext test`
   ui/                  shared shadcn/ui components and the view-spec renderer
@@ -1448,12 +1449,16 @@ packages/
   gatekeeper-<name>/   gatekeeper Workers `cos-gatekeeper-<name>`: vendored (google, microsoft, slack, mcp,
                        email, zoominfo, websearch) and ours (email-send, slack-post, webhook); bound to
                        cos-runner as GATEKEEPER_<NAME> per deployment (docs/integrations.md)
-products/
-  crm/                 the CRM: its definition (product.ts) and its apps
+hosts/                 what is deployed (stage 81, ADR 1002): @composable-os/hosts, active.ts (COS_HOST)
+  crm/                 the CRM's host: host.ts (its names, defaultProduct crm) and its apps
     apps/control/      hosted SaaS control plane and dispatch Worker (stage 10)  → "crm-control", "crm-dispatch"
-  gym/                 the gym: product.ts, setup.ts and scenarios/ (stage 91)
-  src/                 Product, the check, setup; testing/ the scenario harness (stage 91 Part H)
+  composable/          the host of many clients a fleet is installed as (host.ts)
+products/              what a kind of business runs (stage 81, ADR 1002): @composable-os/products
+  crm/                 the CRM product: product.ts (packs, menu, words) and scenarios/
+  gym/                 the gym product: product.ts, setup.ts and scenarios/ (stage 91)
+  src/                 Product, checkProduct, setup; testing/ the scenario harness (stage 91 Part H)
   test/workerd/        each product's product test, run on cos-runner's test host
+  released.json        every pack, setup key and part each product has released (checkHistory)
 skills/                agent skills for building on the platform (stage 21, ADR 0405) and in client repos (stage 24)
 templates/client/      the client repo `cos create` writes (stage 24): apps/web, apps/mobile, product.ts
 blocks/                the platform's blocks (stage 24, MIT): ui-* (web base layer), native-base, sign-in

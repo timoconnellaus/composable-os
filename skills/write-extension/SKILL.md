@@ -41,10 +41,11 @@ Read these before writing. They are the source of truth; this skill only gives t
    and its name must equal the id. An object may not take a core name (`person`, `task`, ...).
 3. **Create the package.** Copy `package.json`, `tsconfig.json` and `vitest.config.ts` from
    `packs/lifecycle/`, rename the package `@composable-os/pack-<id>`, then run `pnpm install`.
-   Add the id to `packs` in the host's definition (`hosts/<host>/host.ts`): only the
-   packs a host lists are bundled into its release, and each is installed in every deployment
-   of that host at boot. A product (`products/<id>/product.ts`) that should run it lists it in
-   its own `packs` too, and must list it if its menu names it (step 8). Keep `composableOs.optional: true` in `package.json` unless the
+   Every release carries every pack in `packs/` (stage 81, ADR 1002); what a business runs is
+   its product's. A product (`products/<id>/product.ts`) that should run it lists it in its
+   `packs` (and in its `packs` in `products/released.json`), and must list it if its menu names
+   it (step 8); each client of that product installs it at its next request. A client whose
+   product does not list it gets it only as an addition (`COS_ADDITIONS`). Keep `composableOs.optional: true` in `package.json` unless the
    request says everyone gets it: an optional extension does nothing until an admin installs it,
    so say that when you report the work.
    **Declare its tier** in `defineExtension`: `tier: "general"` when a business of a different
@@ -154,7 +155,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    `navigation: "settings"`, with the `place` their list sits under in Settings. `settingsPlace`
    names the place your `settings` are about. `nav`, `navigation: "main"` and `navigationOrder`
    are refused. Where a place sits is the product's **menu** (`menu` in `products/<id>/product.ts`,
-   `docs/guides/presets.md`): for a pack a product lists, add each new screen and list to that
+   `docs/guides/products.md`): for a pack a product lists, add each new screen and list to that
    menu (or its `menu.leaves`) in the same change, or the products' check (`checkProduct`,
    `products/src/check.ts`) fails. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
    records on another record's page: each record tab (and a record screen's `record`) names the

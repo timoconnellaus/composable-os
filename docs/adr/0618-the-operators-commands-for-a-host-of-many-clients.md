@@ -592,3 +592,24 @@ up in the app by its admin. Since ADR 0991 only the first is the operator's (`co
 and `verify`, as before) and the second is gone: the client's host then sends its sign-in codes,
 invites and other host mail from a built-in `no-reply@<domain>` with no admin step. The first admin
 still signs in by the setup link, which needs no mail.
+
+## Note, 2026-12-04 (stage 81, ADR 1002)
+- **A client's packs, menu and name are no longer three hand-set settings.** Stage 81 step 3 made
+  `COS_PRODUCT` (required at `cos client add --product <id>`, one of the release's products) and
+  `COS_ADDITIONS` (packs the release carries beyond the product's, each with what it requires, or
+  `<pack>:<part>`; only wider, `--add` at add) client settings. `COS_PACKS` is no longer a setting:
+  the client's environment derives it from the product and the additions (`clientPacks`), with
+  the product's retired packs it has (`COS_RETIRED_PACKS`, step 4). `COS_PRESET` is no longer a
+  setting: the menu is the product's. `COS_PRODUCT_LABEL` was renamed `COS_CLIENT_NAME` (`--name`;
+  migration 1590 renamed the rows), the business's own name, defaulting to its product's label.
+  So the sections above that set, widen or export `COS_PACKS` and `COS_PRODUCT_LABEL` describe the
+  settings as they were until stage 81: widening a client's packs is now widening its
+  `COS_ADDITIONS`, with the same checks.
+- **A client added before stage 81** keeps its old `COS_PACKS` and `COS_PRESET` rows, still read,
+  until `cos client product set <id> <product>` (step 5; `--dry-run` first, mapped in the fleet
+  workflow with confirm required) moves it: it compares the client's packs, menu and name before
+  and after, refuses on any difference except an addition it lists, and writes `COS_PRODUCT` and
+  `COS_ADDITIONS` and removes `COS_PACKS` and `COS_PRESET` in one registry batch.
+- **`cos fleet upgrade` refuses**, before anything changes, a release that lacks a client's product
+  or one of its additions (step 4). `cos client import --product <id>` reads an export made before
+  one carried its product.
