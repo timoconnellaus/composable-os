@@ -25295,7 +25295,7 @@
     },
     {
       "name": "checklist.due",
-      "description": "Platform use only (the minute cron, as the host), in two steps, each its own call: `close` keeps open runs with their shift's person and times and closes those past their close and grace (missed, and the rosterers are told; or cancelled); `make` makes checklist runs for shifts opening within a day. Returns what it did.",
+      "description": "Platform use only (the minute cron, as the host), in two steps, each its own call: `close` keeps open runs with their record's person and times and closes those past their close and grace (missed, whoever oversees each is told once, and the record moves to its declared missed state; or cancelled); `make` makes checklist runs for records opening within a day. Returns what it did.",
       "risk": "write",
       "audiences": [
         "staff"

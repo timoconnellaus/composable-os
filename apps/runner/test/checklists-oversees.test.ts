@@ -49,7 +49,7 @@ export default defineExtension({
       titleField: "title",
       fields: {
         title: { type: "text", label: "Title", required: true },
-        checklist: { type: "checklist", label: "Checklist" },
+        checklist: { type: "checklist", label: "Checklist", personApproves: true },
         assignee: { type: "user", label: "Assignee" },
         startsAt: { type: "datetime", label: "Starts" },
         dueBy: { type: "datetime", label: "Due by" },
@@ -155,7 +155,10 @@ const staff = (extra: Partial<InvocationContext> = {}): InvocationContext => ({
   extensionHost: shippedHost,
   ...extra,
 });
-const asUser = (user: ActingUser) => staff({ user });
+const asUser = (user: ActingUser, extra: Partial<InvocationContext> = {}) =>
+  staff({ user, ...extra });
+const asAi = (user: ActingUser) =>
+  asUser(user, { actor: "assistant", origin: { surface: "assistant" } });
 const rule = async (promise: Promise<unknown>) => {
   const e = await refusal(promise);
   const details = (e.details ?? {}) as Record<string, unknown>;
@@ -291,6 +294,73 @@ describe("who oversees a visit's checklist (P2)", () => {
       ).toBe("checklist_oversees");
     }
     await run("record.update", { object: VISIT, id, values: { checklist: next } }, asUser(manager));
+  });
+});
+
+describe("ending, binning and an assistant's change of a started visit are its overseers' (P2)", () => {
+  it("cancelling a started visit: its person and a rosterer are refused; a kit:manage holder's cancel closes the run cancelled", async () => {
+    const person = await account(unique("Tech Tx"));
+    const manager = await account(unique("Manager Mx"), ["kit:manage"]);
+    const rosterer = await account(unique("Rosterer Rx"), ["rostering:manage"]);
+    const id = await visit(await template(), person.id, -(2 * HOUR + 55 * MINUTE));
+    await cron();
+    expect((await runRow(id))?.state).toBe("open");
+    for (const who of [person, rosterer]) {
+      expect(
+        await rule(
+          run("record.update", { object: VISIT, id, values: { state: "cancelled" } }, asUser(who)),
+        ),
+      ).toBe("checklist_oversees");
+    }
+    expect(await stateOf(id)).toBe("due");
+    await run(
+      "record.update",
+      { object: VISIT, id, values: { state: "cancelled" } },
+      asUser(manager),
+    );
+    expect(await stateOf(id)).toBe("cancelled");
+    await cron(new Date(Date.now() + 10 * MINUTE));
+    expect((await runRow(id))?.state).toBe("cancelled");
+  });
+
+  it("putting a started visit in the Trash: its person and a rosterer are refused; a kit:manage holder may", async () => {
+    const person = await account(unique("Tech Tt"));
+    const manager = await account(unique("Manager Mt"), ["kit:manage"]);
+    const rosterer = await account(unique("Rosterer Rt"), ["rostering:manage"]);
+    const id = await visit(await template(), person.id, -(2 * HOUR + 55 * MINUTE));
+    await cron();
+    expect((await runRow(id))?.state).toBe("open");
+    for (const who of [person, rosterer]) {
+      expect(await rule(run("record.delete", { object: VISIT, id }, asUser(who)))).toBe(
+        "checklist_oversees",
+      );
+    }
+    await run("record.delete", { object: VISIT, id }, asUser(manager));
+    await cron(new Date(Date.now() + 10 * MINUTE));
+    expect((await runRow(id))?.state).toBe("cancelled");
+  });
+
+  it("an assistant's change of which checklist a visit carries waits; a rosterer's approval is refused, a kit:manage holder's applies it", async () => {
+    const person = await account(unique("Tech Ta"));
+    const manager = await account(unique("Manager Ma"), ["kit:manage"]);
+    const rosterer = await account(unique("Rosterer Ra"), ["rostering:manage"]);
+    const id = await visit(await template(), person.id, 3 * HOUR);
+    const next = await template();
+    const asked = await refusal(
+      run("record.update", { object: VISIT, id, values: { checklist: next } }, asAi(admin)),
+    );
+    expect(asked.code).toBe("pending_approval");
+    const actionId = (asked.details as { actionId: string }).actionId;
+    expect(await rule(run("approval.approve", { actionIds: [actionId] }, asUser(rosterer)))).toBe(
+      "checklist_oversees",
+    );
+    await run("approval.approve", { actionIds: [actionId] }, asUser(manager));
+    const after = await run<{ values: { checklist: string } }>(
+      "record.get",
+      { object: VISIT, id },
+      staff(),
+    );
+    expect(after.values.checklist).toBe(next);
   });
 });
 

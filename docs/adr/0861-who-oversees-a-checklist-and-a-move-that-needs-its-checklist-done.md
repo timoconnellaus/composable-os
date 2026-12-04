@@ -66,7 +66,9 @@ as it was.
 `packages/sdk/test/checklists-oversees.test.ts` (the contract), and
 `apps/runner/test/checklists-oversees.test.ts` on a fixture pack with Rostering installed (an
 overseer reads, ticks for someone, lists, corrects and changes the checklist; a rosterer and
-another member cannot; done refused by the tool, the record page and the admin until the run is
+another member cannot; ending a started record or putting it in the Trash refused to its person
+and a rosterer, an overseer's cancel closing the run cancelled; an assistant's change of the
+checklist waiting, a rosterer's approval refused and an overseer's applying it; done refused by the tool, the record page and the admin until the run is
 done, then the person's own; a record with no checklist unchanged; a missed run moves its record
 and tells the overseers once, not a rosterer). Rostering's, Jobs' and Daily checklists' suites
 unchanged.
