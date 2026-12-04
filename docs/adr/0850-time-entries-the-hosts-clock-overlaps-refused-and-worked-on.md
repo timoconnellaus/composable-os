@@ -63,6 +63,12 @@ races, as the shift claim does.
   `staffed` is. A record keeps no hours of its own: a job's time is the entries against it, read
   through the host (`staffing.time.forRecord`, step 7), never a "time spent" record and never in a
   `rec_*` view.
+  _Amended 2026-12-04 (stage 58 step 7, the Jobs seam, as stage 39 agreed):_ `live` names states
+  on an object with `states`; on an object on `stages` (ADR 0100) it is `["open"]`, so time is
+  recorded against a record while its stage is open, never once won or lost. `partOf` is not only
+  a direct relation: it may be a path of at most three relations from the staffed object to the
+  `workedOn` object (`"visit.job"` on a crew place), by the mine reach's rules (ADR 0755), each
+  relation `personApproves`, followed when the host reads.
 - **Operations** (tool-only, audience staff, `mcp.expose: false`): `staffing.time.clockIn`,
   `clockOut`, `enter`, `edit`, `withdraw` (writes) and `staffing.time.mine` (read). Each is a
   person's own act on their own entries: refused unless the calling tool is `humanOnly` and the
@@ -71,6 +77,11 @@ races, as the shift claim does.
   `enterDays`, 14, and `finishMissingHours`, 4; with no pack declaring it, nobody records). Someone
   else's entry is as if it were not there. Notes are redacted from the audit log, whose rows name
   the entry only.
+  _Amended 2026-12-04 (stage 58 step 7):_ these operations may also be called from the tools of a
+  shipped pack that declares `workedOn` (Jobs), for the verified caller and by the same rules, on
+  that pack's own records or other work. Where no pack declares the roster's rules (Rostering is
+  not installed), recording against a `workedOn` record is on with the default numbers, and other
+  work and shifts with no `workedOn` are not recorded.
 - **Entering and correcting.** Time entered afterwards has finished, is at most 24 hours long,
   starts no more than `enterDays` back (by the organisation's local date), and is never in a locked
   pay period (the locked period's rule, `pay_period_locked`, checked by the operation; step 3 adds
