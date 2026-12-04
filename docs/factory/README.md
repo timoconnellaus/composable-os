@@ -37,7 +37,11 @@ runs it for this project from any checkout or item workspace of this repository.
   --prefer-offline && node scripts/dev-setup.mjs`, since a clean checkout has no `.dev.vars` and
   no local D1.
 - **Before a builder or CI fixer finishes:** `pnpm lint`, `pnpm typecheck`, and the tests for the
-  area changed (`AGENTS.md`, Tooling).
+  area changed (`AGENTS.md`, Tooling). A builder also proves each new test can fail: it breaks
+  the code the way the test guards against, sees the test fail, undoes the break, and lists each
+  test with its break in the PR body, which the verifier checks against the diff
+  ([`roles/builder.md`](roles/builder.md)). This is a brief, not a check: the engine can't know
+  which branch matters, and a mutation tool over every diff would cost too much.
 - **Browser work** (`factory browser`): `e2e <spec> [--project=desktop] [--project=phone]
   [--checks]` runs `pnpm --filter @composable-os/app exec playwright test`; `shoot` runs the
   screens' pictures (`apps/screens`); `docs` generates the docs site (`apps/docs`), which embeds
