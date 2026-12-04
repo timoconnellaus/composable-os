@@ -173,7 +173,7 @@ export interface RecordWriter {
     object: ObjectDefinition,
     id: string,
     values: Record<string, unknown>,
-    options?: { from?: string | undefined },
+    options?: { from?: string | undefined; toolSet?: ReadonlySet<string> },
   ): Promise<boolean>;
   /** Moves a record to Trash with every rule `record.delete` holds. */
   delete(ctx: HandlerContext, object: ObjectDefinition, id: string): Promise<void>;
@@ -452,7 +452,11 @@ export async function updateVisible(
   if (!update) throw new OperationError("internal", `No writer for ${object.name}`);
   // `from` is passed by the tool and judged by the record code: a move made from a current read.
   const from = options.from === undefined ? {} : { from: options.from };
-  await recording(writer, (host) => update(host, object, id, plain, from));
+  // The fields the calling tool lists go to the record code as on a create, which refuses the
+  // read-only ones on an update: a tool sets them once, when it makes the record (ADR 0862).
+  const widened = writer.widened?.get(object.name);
+  const toolSet = new Set(Object.keys(plain).filter((field) => widened?.has(field)));
+  await recording(writer, (host) => update(host, object, id, plain, { ...from, toolSet }));
 }
 
 /**

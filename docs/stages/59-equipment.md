@@ -73,12 +73,14 @@ them): decisions 1 to 10 below. Nothing waits for an interview. Roadmap stage 59
   fault's new `reporter`; one open report per member per item by the report key; an unlisted,
   retired or missing item not found; the item left in service); the item's `signedIn` read (name,
   category, place, state, since; listed items only) for the Out of order list; the fault's
-  `customer` read for My reports (with a new `reportedAt`); `listForMembers` changed after an item
+  `customer` read for My reports (item, description, severity, state, `createdAt`); `listForMembers` changed after an item
   is added only by the manager's `setListed` (`lockedIn`); the automation `memberReport` telling
   the keeper or the admins. Platform: a customer's tool sets the read-only fields it lists in
-  `customerFields` on create, and a read-only customer field is the seam's
-  (`operations/record.ts`, `visibility/writes.ts`). Tests in
-  `apps/runner/test/equipment-members.test.ts` and `packs/equipment/test/`. No migration; ADR 0862
+  `customerFields` on create, never on an update; a read-only customer field is the seam's; a
+  customer declaration's `read` may name the record's `createdAt` and `updatedAt`
+  (`operations/record.ts`, `visibility/writes.ts`, `sdk/src/manifest.ts`). Tests in
+  `apps/runner/test/equipment-members.test.ts`, `packs/equipment/test/`,
+  `packages/core/test/customer-tool-fields.test.ts` and `packages/sdk/test/customer-read.test.ts`. No migration; ADR 0862
   amended. Left: the blocks and the My account section (step 7).
 
 - **Step 6** — not built — needs: step 3 — Automations, dashboard, views

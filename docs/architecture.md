@@ -2639,7 +2639,8 @@ service; a member reports a fault on a listed item with `reportFaultAsMember` (o
 the host setting the reporter, one open report per member per item by its key) and reads their
 own reports (`customer` on the fault); the pack's automation tells the keeper, or the admins. A
 read-only field a customer's tool lists in its `customerFields` is that extension's own to set when
-the tool makes the record through the seam, and a read-only customer field is the seam's.
+the tool makes the record through the seam (never on a change), a read-only customer field is the
+seam's, and a customer declaration's `read` may name the record's own `createdAt` and `updatedAt`.
 
 **The Jobs pack** (stage 39 step 5, [ADR 0756](adr/0756-the-jobs-pack.md), `packs/jobs`). A job
 (`jobs.job`) on `stages` (seeded Trades and Projects pipelines), whose Accepted, Signed off and

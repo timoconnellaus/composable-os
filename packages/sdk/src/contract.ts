@@ -433,7 +433,8 @@ export interface ObjectSpec {
   /**
    * The object's customer (ADR 0402): whose record it is, and what that customer may read and
    * write, field by field. `field` is a relation to one person. A signed-in customer sees only
-   * records where it is their own Person, and of those only the fields in `read`. Fields in
+   * records where it is their own Person, and of those only the fields in `read`; `read` may also
+   * name the record's own `createdAt` and `updatedAt`, which the host sets (ADR 0862). Fields in
    * `write` (a subset of `read`) are the ones they may set. Left out, the object does not exist
    * for customers. Only shipped extensions and an org's own may declare it; a runtime extension
    * fails `check`.
@@ -862,7 +863,9 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
   /**
    * Fields this tool may set on a customer's own records beyond the object's `customer.write`,
    * by object: a cancel tool lists `{ "shop.order": ["status"] }`. Never the customer field and
-   * never `id`. The host allows exactly these, for calls made by this tool (ADR 0414).
+   * never `id`. The host allows exactly these, for calls made by this tool (ADR 0414). A
+   * read-only field listed here the tool sets only when it makes the record, never on a change,
+   * and never a holder's term or a fact a stage waits on (ADR 0862).
    */
   customerFields?: Readonly<Record<string, readonly string[]>>;
   /**

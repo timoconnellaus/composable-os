@@ -205,8 +205,11 @@ member's own records and one customer write.
   and by `retire`, which unlists it.
 - **A member's report** is `reportFaultAsMember` (`audiences: ["customer"]`, write) over
   `my.create`. The fault gains `reporter` (a relation to a Person, read-only: the seam sets it to
-  the caller, and no staff write re-points it at another member) and `reportedAt` (set by every
-  report tool; `createdAt` is not a field a customer declaration may list). The host refuses an
+  the caller, and no staff write re-points it at another member). When it was reported is the
+  record's own `createdAt`: the contract now lets a customer declaration's `read` name the
+  record's `createdAt` and `updatedAt`, which the host sets, so no pack copies them into a field
+  of its own (`packages/sdk/src/manifest.ts`; the seam already read them as fields with a
+  column). The host refuses an
   item the member cannot read (not listed, retired, not there) as not found, as for every pack's
   customer write (ADR 0447). Nothing is taken out of use (decision 3).
 - **Rate limits.** Per member, the host's own limit on a customer's calls of one operation
@@ -218,7 +221,7 @@ member's own records and one customer write.
   keyed by record, which no pack can declare; it was not needed for the floor's case (one broken
   bike, several members), which `duplicate` triage covers.
 - **My reports** is the member's own faults (`customer: { field: "reporter", read: [item,
-  description, severity, state, reportedAt], write: [] }`): nothing of a report is theirs to change
+  description, severity, state, createdAt], write: [] }`, as the spec has it): nothing of a report is theirs to change
   once made; staff's fields (why it was closed, who on the staff reported, the photo) are never
   read.
 - **How the seam's create and the read-only fields fit** (left open above). The spec's
@@ -226,7 +229,8 @@ member's own records and one customer write.
   declaration may not list a read-only field, and those three stay read-only to staff (a safety
   risk is never quietly lowered). Instead the tool lists them in its `customerFields`, and the
   platform now lets a customer's tool set, when it makes the record through the seam, a read-only
-  field it lists there (`record.ts`, `toolSet` from `visibility/writes.ts`): the declaring
+  field it lists there (`record.ts`, `toolSet` from `visibility/writes.ts`, on a create and an
+  update alike, and the record code allows it on a create only): the declaring
   extension's own code writing its own field, as its staff tools do (ADR 0246). Never a holder's
   term or a fact a stage waits on (ADR 0513, 0750), never on an update, and `customerFields` names
   only the declaring extension's objects. The customer field itself is the seam's to set, so it
@@ -243,4 +247,7 @@ Proof: `apps/runner/test/equipment-members.test.ts` (the report made as the memb
 left in service, My reports, one open report per member per item, refused on an unlisted or
 retired item, the reporter and state not the member's to set and not staff's to re-point, the
 keeper or the admins told, the Out of order read's fields and its statements at 500 items, the
-listing a manager's) and `packs/equipment/test/equipment.test.ts`.
+listing a manager's), `packs/equipment/test/equipment.test.ts`, the platform rule's limits in
+`packages/core/test/customer-tool-fields.test.ts` (set on create; refused on an update through the
+same tool, for a read-only field the tool does not list and for a stage's fact; the read-only
+customer field set to the caller) and the contract's in `packages/sdk/test/customer-read.test.ts`.

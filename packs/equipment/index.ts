@@ -329,12 +329,6 @@ export default defineExtension({
           snapshotOf: "reportedBy",
           readOnly: true,
         },
-        reportedAt: {
-          type: "datetime",
-          label: "Reported at",
-          readOnly: true,
-          description: "When it was reported, set by the report.",
-        },
         // A member who reported it (step 5): set by the host to the caller, never given. Not
         // required, so erasing the member clears it and the fault stays as the item's history.
         reporter: {
@@ -375,7 +369,7 @@ export default defineExtension({
         ["item", "state"],
         ["state", "severity"],
         // A member's own reports (My reports), newest first.
-        ["reporter", "reportedAt"],
+        ["reporter", "createdAt"],
       ],
       // A member reads their own reports (My reports, decision 2): which item, what they said, how
       // bad, its state and when. Never who else reported, why it was closed, or the staff's
@@ -383,7 +377,7 @@ export default defineExtension({
       // 0402), which sets what it says; nothing of it is theirs to change after.
       customer: {
         field: "reporter",
-        read: ["item", "description", "severity", "state", "reportedAt"],
+        read: ["item", "description", "severity", "state", "createdAt"],
         write: [],
       },
       // One open fault per report (a retry of a call stopped part way makes no second).

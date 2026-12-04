@@ -173,7 +173,7 @@ describe("a member's report (reportFaultAsMember)", () => {
     const mine = await myList(alex, FAULT);
     expect(mine.items.map((f) => f.id)).toEqual([made.faultId]);
     expect(Object.keys(mine.items[0]?.values ?? {}).sort()).toEqual(
-      ["description", "item", "reportedAt", "severity", "state"].sort(),
+      ["createdAt", "description", "item", "severity", "state"].sort(),
     );
     // Another member reads nothing of it.
     expect((await myList(bea, FAULT)).items).toEqual([]);
@@ -264,11 +264,23 @@ describe("a member's report (reportFaultAsMember)", () => {
     expect(fault.values.closedWhy).toBeNull();
     // A customer never calls my.create or my.update themselves (toolOnly).
     for (const [operation, input] of [
-      ["my.create", { object: FAULT, values: { item: bench, description: "x", severity: "worn" } }],
+      [
+        "my.create",
+        {
+          object: FAULT,
+          values: { item: bench, description: "The seat wobbles", severity: "worn" },
+        },
+      ],
       ["my.update", { object: FAULT, id: made.faultId, values: { severity: "safety_risk" } }],
     ] as const) {
-      expect((await refusal(run(operation, input, outside(alex)))).code).toBeTruthy();
+      // A valid report all the same: what refuses it is that only the tool reaches it.
+      const refused = await refusal(run(operation, input, outside(alex)));
+      expect(refused.code).toBe("unknown_operation");
+      expect(refused.message).toBe(`No operation named "${operation}"`);
     }
+    expect((await myList(alex, FAULT)).items.filter((f) => f.values.item === bench)).toHaveLength(
+      1,
+    );
     // Staff cannot re-point a member's report at another member.
     expect(
       (
@@ -338,23 +350,34 @@ describe("Out of order: the listed items members read", () => {
 
   it("lets only a manager list or unlist an item once it is added", async () => {
     const id = await newItem("Leg press", { listForMembers: "listed" });
+    // Nobody, an admin included, changes it by a record write, in service or out: only setListed
+    // and retire do (lockedIn in every state).
+    const lockedFor = async (who: ActingUser, state: string) => {
+      const refused = await refusal(
+        run(
+          "record.update",
+          { object: ITEM, id, values: { listForMembers: "not_listed" } },
+          staff(who),
+        ),
+      );
+      expect(refused.code).toBe("invalid_input");
+      expect(refused.details).toMatchObject({
+        field: "listForMembers",
+        rule: "field_locked",
+        state,
+      });
+    };
+    await lockedFor(admin, "in_service");
     await run("x.equipment.takeOut", { itemId: id, reason: "Pin missing" }, staff(member));
-    // A member of staff cannot hide it from members by a record write.
-    expect(
-      (
-        await refusal(
-          run(
-            "record.update",
-            { object: ITEM, id, values: { listForMembers: "not_listed" } },
-            staff(member),
-          ),
-        )
-      ).code,
-    ).toBeTruthy();
-    expect(
-      (await refusal(run("x.equipment.setListed", { itemId: id, listed: false }, staff(member))))
-        .code,
-    ).toBeTruthy();
+    await lockedFor(member, "out_of_service");
+    await lockedFor(admin, "out_of_service");
+    // A member of staff without equipment:manage cannot list or unlist it.
+    const notManager = await refusal(
+      run("x.equipment.setListed", { itemId: id, listed: false }, staff(member)),
+    );
+    expect(notManager.code).toBe("forbidden");
+    expect(notManager.details).toMatchObject({ permission: "equipment:manage" });
+    expect((await myList(alex, ITEM)).items.map((i) => i.id)).toContain(id);
     const done = await run<{ listForMembers: string }>(
       "x.equipment.setListed",
       { itemId: id, listed: false },
@@ -375,23 +398,45 @@ describe("Out of order: the listed items members read", () => {
         place: "Studio",
         listForMembers: "listed",
       }));
-    const read = () =>
-      queriesOf(() =>
-        myList(alex, ITEM, {
+    const made = async (n: number, from: number) =>
+      (
+        await run<{ ids: string[] }>(
+          "record.createMany",
+          { object: ITEM, records: batch(n, from) },
+          staff(admin),
+        )
+      ).ids;
+    const takeOut = async (ids: string[]) => {
+      for (const itemId of ids) {
+        await run("x.equipment.takeOut", { itemId, reason: "Torn" }, staff(admin));
+      }
+    };
+    const read = async () => {
+      let rows = -1;
+      const counted = await queriesOf(async () => {
+        const out = await myList(alex, ITEM, {
           and: [
             { field: "state", op: "eq", value: "out_of_service" },
             { field: "category", op: "eq", value: category },
           ],
-        }),
-      );
-    await run("record.createMany", { object: ITEM, records: batch(20, 0) }, staff(admin));
+        });
+        rows = out.items.length;
+      });
+      return { ...counted, rows };
+    };
+    // 20 mats, every one out of order: the read returns all 20.
+    const first = await made(20, 0);
+    await takeOut(first);
     const small = await read();
-    for (let i = 20; i < 500; i += 50) {
-      await run("record.createMany", { object: ITEM, records: batch(50, i) }, staff(admin));
-    }
-    const large = await read();
     expect(small.outcome).toBe("ok");
+    expect(small.rows).toBe(20);
+    // 500 mats, 70 of them out of order: the read returns a full page (50), in as many statements.
+    const rest: string[] = [];
+    for (let i = 20; i < 500; i += 50) rest.push(...(await made(50, i)));
+    await takeOut(rest.slice(0, 50));
+    const large = await read();
     expect(large.outcome).toBe("ok");
+    expect(large.rows).toBe(50);
     expect(large.queries).toBe(small.queries);
-  }, 120_000);
+  }, 300_000);
 });

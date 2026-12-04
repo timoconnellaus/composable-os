@@ -155,7 +155,7 @@ describe("the Equipment pack (test host)", () => {
     expect(tools.reportFaultAsMember?.risk).toBe("write");
     expect(tools.reportFaultAsMember?.permission).toBeUndefined();
     expect(tools.reportFaultAsMember?.customerFields).toEqual({
-      [FAULT]: ["item", "description", "severity", "reportKey", "reportedAt"],
+      [FAULT]: ["item", "description", "severity", "reportKey"],
     });
     // Members read the listed items (name, category, place, state, since), and their own reports.
     const { item, fault } = m.objects;
@@ -166,7 +166,7 @@ describe("the Equipment pack (test host)", () => {
     expect(item?.customer).toBeUndefined();
     expect(fault?.customer).toEqual({
       field: "reporter",
-      read: ["item", "description", "severity", "state", "reportedAt"],
+      read: ["item", "description", "severity", "state", "createdAt"],
       write: [],
     });
     expect(fault?.signedIn).toBeUndefined();

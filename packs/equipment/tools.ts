@@ -441,7 +441,6 @@ async function recordFault(
         description: input.description,
         severity: input.severity,
         reportKey,
-        reportedAt: new Date().toISOString(),
         reportedBy: staff?.userId ?? null,
         reportedByName: staff?.name || null,
       },
@@ -924,7 +923,7 @@ async function memberOpenReport(ctx: ExtensionContext, itemId: string) {
           { field: "state", op: "in", value: OPEN },
         ],
       },
-      sort: { field: "reportedAt", direction: "desc" },
+      sort: { field: "createdAt", direction: "desc" },
       limit: 1,
     })
   ).items[0];
@@ -962,7 +961,7 @@ export const reportFaultAsMember = defineTool({
   audiences: ["customer"],
   // The fields the report sets beyond whose it is (which the host sets to the caller): what it is
   // about and says, read-only to everyone else once made, and the key that makes it once.
-  customerFields: { [FAULT]: ["item", "description", "severity", "reportKey", "reportedAt"] },
+  customerFields: { [FAULT]: ["item", "description", "severity", "reportKey"] },
   async handler(input, ctx) {
     const answer = (fault: HostRecord, again: boolean) => {
       const state = (text(fault.values.state) as (typeof FAULT_STATES)[number] | null) ?? null;
@@ -992,7 +991,6 @@ export const reportFaultAsMember = defineTool({
           description: input.description,
           severity: input.severity,
           reportKey,
-          reportedAt: new Date().toISOString(),
         },
       });
       return answer(made, false);
