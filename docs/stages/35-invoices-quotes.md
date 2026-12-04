@@ -94,7 +94,7 @@ customer's own (`self`) with channel `link`, as stage 39 records one. See "Step 
   invoice's version moves with every money act; REPLACE guarded; a refund that may have reached the
   provider asked again as the same refund; one unconfirmed in five days owed and staff told
 
-- **Step 6** — built — PR #TBD — Quotes and acceptance (migration 1032, ADR 0736, ADRs 0641 and
+- **Step 6** — built — PR #748 — Quotes and acceptance (migration 1032, ADR 0736, ADRs 0641 and
   0642 amended): `quote.send` without the email (number, bill-to as printed, valid-until, the
   link's token kept as a SHA-256 only, `sent` logged; `no_wording` without quote terms; an AI asks),
   the platform's `quote` point on Quote (never due for a person), `quote.accept` and
