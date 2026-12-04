@@ -106,7 +106,7 @@ describe("the Equipment pack (test host)", () => {
     expect(fault?.fields.reportedBy?.readOnly).toBe(true);
   });
 
-  it("reports as every staff member's, manages as a restricted grant, and opens nothing outside", () => {
+  it("reports as every staff member's, manages as a restricted grant, and opens only the member's read and report", () => {
     const { host } = hostWith();
     const m = host.manifest;
     expect(m.grantable).toEqual(["equipment:report", "equipment:manage"]);
@@ -120,6 +120,7 @@ describe("the Equipment pack (test host)", () => {
       "correctFault",
       "correctOutReason",
       "correctTag",
+      "setListed",
     ];
     for (const name of report) expect(tools[name]?.permission, name).toBe("equipment:report");
     for (const name of manage) expect(tools[name]?.permission, name).toBe("equipment:manage");
@@ -132,6 +133,7 @@ describe("the Equipment pack (test host)", () => {
       "correctFault",
       "correctOutReason",
       "correctTag",
+      "setListed",
     ]) {
       expect(tools[name]?.personApproves, name).toBe(true);
     }
@@ -144,14 +146,38 @@ describe("the Equipment pack (test host)", () => {
     expect(tools.register?.risk).toBe("read");
     expect(tools.item?.risk).toBe("read");
     expect(tools.retire?.risk).toBe("destructive");
+    // One tool is open outside the org: the member's report (reviewed, ADR 0402), a write.
     for (const [name, tool] of Object.entries(tools)) {
-      expect(tool.audiences ?? ["staff"], name).toEqual(["staff"]);
+      expect(tool.audiences ?? ["staff"], name).toEqual(
+        name === "reportFaultAsMember" ? ["customer"] : ["staff"],
+      );
     }
-    for (const object of Object.values(m.objects)) {
-      expect(object.customer).toBeUndefined();
-      expect(object.public).toBeUndefined();
-      expect(object.signedIn).toBeUndefined();
-    }
+    expect(tools.reportFaultAsMember?.risk).toBe("write");
+    expect(tools.reportFaultAsMember?.permission).toBeUndefined();
+    expect(tools.reportFaultAsMember?.customerFields).toEqual({
+      [FAULT]: ["item", "description", "severity", "reportKey"],
+    });
+    // Members read the listed items (name, category, place, state, since), and their own reports.
+    const { item, fault } = m.objects;
+    expect(item?.signedIn).toEqual({
+      read: ["name", "category", "place", "state", "outSince"],
+      when: { field: "listForMembers", in: ["listed"] },
+    });
+    expect(item?.customer).toBeUndefined();
+    expect(fault?.customer).toEqual({
+      field: "reporter",
+      read: ["item", "description", "severity", "state", "createdAt"],
+      write: [],
+    });
+    expect(fault?.signedIn).toBeUndefined();
+    expect(fault?.fields.reporter?.readOnly).toBe(true);
+    for (const object of Object.values(m.objects)) expect(object.public).toBeUndefined();
+    // Who may hide an item from members is a manager, once the item is added.
+    expect(item?.fields.listForMembers?.lockedIn).toEqual([
+      "in_service",
+      "out_of_service",
+      "retired",
+    ]);
   });
 });
 
@@ -545,5 +571,160 @@ describe("correctTag", () => {
       code: "conflict",
     });
     expect(rowOf(out, ITEM, "itm_1").tag).toBe("TM-03");
+  });
+});
+
+describe("setListed", () => {
+  it("lists and unlists an item from the state just read", async () => {
+    const { host } = hostWith({ [ITEM]: [treadmill({ listForMembers: "not_listed" })] });
+    const out = await host.runTool("setListed", { itemId: "itm_1", listed: true });
+    expect(out).toEqual({ itemId: "itm_1", listForMembers: "listed" });
+    expect(rowOf(host, ITEM, "itm_1").listForMembers).toBe("listed");
+    await host.runTool("setListed", { itemId: "itm_1", listed: false });
+    expect(rowOf(host, ITEM, "itm_1").listForMembers).toBe("not_listed");
+  });
+
+  it("never lists a retired item", async () => {
+    const { host } = hostWith({ [ITEM]: [treadmill({ state: "retired" })] });
+    await expect(host.runTool("setListed", { itemId: "itm_1", listed: true })).rejects.toThrow(
+      /retired/,
+    );
+  });
+});
+
+describe("memberReport (automation)", () => {
+  const withFault = (item: Record<string, unknown>, fault: Record<string, unknown>) =>
+    hostWith({
+      [ITEM]: [treadmill(item)],
+      [FAULT]: [
+        {
+          id: "flt_1",
+          item: "itm_1",
+          description: "Cable frayed",
+          severity: "safety_risk",
+          state: "reported",
+          ...fault,
+        },
+      ],
+    }).host;
+
+  it("tells the item's keeper of a member's report", async () => {
+    const host = withFault({ keeper: "usr_keeper" }, { reporter: "per_alex" });
+    const run = await host.runAutomation("memberReport", {
+      record: { object: FAULT, id: "flt_1" },
+    });
+    expect(run.matched).toBe(true);
+    expect(run.error).toBeNull();
+    expect(run.notifications).toHaveLength(1);
+    expect(run.notifications[0]?.userIds).toEqual(["usr_keeper"]);
+    expect(run.notifications[0]?.title).toMatch(/Safety risk/);
+  });
+
+  it("tells the admins when the item has no keeper", async () => {
+    const host = withFault({}, { reporter: "per_alex", severity: "not_working" });
+    const run = await host.runAutomation("memberReport", {
+      record: { object: FAULT, id: "flt_1" },
+    });
+    expect(run.notifications).toHaveLength(1);
+    expect(run.notifications[0]?.title).toMatch(/A member reported a fault/);
+  });
+
+  it("does not run for a staff member's report", async () => {
+    const host = withFault({}, { reportedBy: "usr_coach" });
+    const run = await host.runAutomation("memberReport", {
+      record: { object: FAULT, id: "flt_1" },
+    });
+    expect(run.matched).toBe(false);
+  });
+});
+
+const MEMBER = { kind: "customer", customerId: "cus_1", personId: "per_alex" } as const;
+type Mine = { id: string; item: string; state: string };
+function memberHost(mine: Mine[] = []) {
+  const created: Record<string, unknown>[] = [];
+  const at = { same: false };
+  const host = createTestHost(extension, {
+    records: { [ITEM]: [treadmill({ listForMembers: "listed" })] },
+    operations: {
+      "me.family": () => ({ self: { personId: "per_alex", name: "Alex" }, dependants: [] }),
+      "my.list": (input) => {
+        const asked = JSON.stringify(input.filter);
+        return {
+          items: mine
+            .filter((f) => asked.includes(f.item))
+            .map((f) => ({ id: f.id, values: { item: f.item, state: f.state } })),
+          nextCursor: null,
+        };
+      },
+      "my.create": (input) => {
+        const values = input.values as Record<string, unknown>;
+        if (values.item !== "itm_1") {
+          throw Object.assign(new Error("not found"), { code: "not_found" });
+        }
+        if (at.same) {
+          mine.push({ id: "flt_twin", item: "itm_1", state: "reported" });
+          throw Object.assign(new Error("conflict"), { code: "conflict" });
+        }
+        created.push(values);
+        return { object: FAULT, id: "flt_new", values: { ...values, state: "reported" } };
+      },
+    },
+  });
+  return { host, created, at };
+}
+
+describe("reportFaultAsMember", () => {
+  it("makes the member's report through my.create, keyed one open report per member per item", async () => {
+    const { host, created } = memberHost();
+    const out = await host.runTool(
+      "reportFaultAsMember",
+      { itemId: "itm_1", description: "The pedal clicks", severity: "safety_risk" },
+      { caller: MEMBER },
+    );
+    expect(out).toMatchObject({ faultId: "flt_new", alreadyReported: false, state: "reported" });
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      item: "itm_1",
+      description: "The pedal clicks",
+      severity: "safety_risk",
+      reportKey: "m:per_alex:itm_1",
+    });
+    // Whose it is is the host's: never given by the tool.
+    expect(created[0]).not.toHaveProperty("reporter");
+    // A member's report never moves the item.
+    expect(host.calls.some((c) => c.operation === "record.update")).toBe(false);
+  });
+
+  it("answers with the member's open report on the item rather than making a second", async () => {
+    const { host, created } = memberHost([{ id: "flt_1", item: "itm_1", state: "acknowledged" }]);
+    const out = await host.runTool(
+      "reportFaultAsMember",
+      { itemId: "itm_1", description: "Still clicks", severity: "worn" },
+      { caller: MEMBER },
+    );
+    expect(out).toMatchObject({ faultId: "flt_1", alreadyReported: true, state: "acknowledged" });
+    expect(created).toEqual([]);
+  });
+
+  it("finds the report another call made at the same moment", async () => {
+    const { host, at } = memberHost();
+    at.same = true;
+    const out = await host.runTool(
+      "reportFaultAsMember",
+      { itemId: "itm_1", description: "Clicks", severity: "worn" },
+      { caller: MEMBER },
+    );
+    expect(out).toMatchObject({ faultId: "flt_twin", alreadyReported: true });
+  });
+
+  it("passes on the host's refusal of an item the member cannot read", async () => {
+    const { host } = memberHost();
+    await expect(
+      host.runTool(
+        "reportFaultAsMember",
+        { itemId: "itm_unlisted", description: "Broken", severity: "worn" },
+        { caller: MEMBER },
+      ),
+    ).rejects.toThrow();
   });
 });

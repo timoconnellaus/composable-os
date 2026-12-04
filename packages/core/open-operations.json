@@ -753,6 +753,12 @@
       "pack": "courses"
     },
     {
+      "name": "x.equipment.reportFaultAsMember",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "equipment"
+    },
+    {
       "name": "x.forms.form",
       "audiences": ["customer", "public"],
       "risk": "read",

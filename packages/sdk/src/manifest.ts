@@ -122,6 +122,9 @@ export const RESERVED_FIELD_NAMES = new Set([
   "deletedBy",
   "tags",
 ]);
+// The record's own times: fields every record has, set by the host, that a customer
+// declaration's read may list beside its own fields (when their record was made or changed).
+export const CUSTOMER_READ_HOST_FIELDS: ReadonlySet<string> = new Set(["createdAt", "updatedAt"]);
 /** Operation prefixes no extension may be granted. */
 export const FORBIDDEN_OPERATION_PREFIXES = ["extension.", "policy.", "user.", "audit."] as const;
 const TEXT_LIKE: FieldTypeName[] = ["text", "email", "phone", "url", "select"];
@@ -2347,6 +2350,9 @@ function validateWhole(
           contract(`${path}.customer.${key}`, `customer.${key} lists a field twice`);
         }
         for (const fieldName of c[key]) {
+          // The record's own times are fields every record has (the host sets them): a customer
+          // may read when their record was made or last changed, never set it.
+          if (key === "read" && CUSTOMER_READ_HOST_FIELDS.has(fieldName)) continue;
           if (!object.fields[fieldName]) {
             contract(
               `${path}.customer.${key}`,
