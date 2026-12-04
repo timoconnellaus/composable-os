@@ -273,7 +273,7 @@ test("the work is signed off on site by whoever is there for the customer", asyn
       device.page.getByText("Rewired the kitchen and fitted two extra power points."),
     ).toBeVisible();
     await expect(device.page.getByText("12 Fixture Street, Newtown, 2042")).toBeVisible();
-    await expect(device.page.getByText("Two extra power points")).toBeVisible();
+    await expect(device.page.getByText("Two extra power points", { exact: true })).toBeVisible();
     await expect(device.page.getByText(/\$/)).toHaveCount(0);
     await expect(device.page.getByRole("button", { name: "Decline" })).toHaveCount(0);
   });

@@ -20,8 +20,8 @@ import { formatDayTime, formatMajor, formatMinor, NetworkError } from "@composab
 import { Button } from "@composable-os/ui/components/button";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Textarea } from "@composable-os/ui/components/textarea";
-import { createFileRoute } from "@tanstack/react-router";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { deskCall, deskRule } from "#/lib/desk-api";
 import { Agree } from "../../../../blocks/web-agree/agree.tsx";
 
@@ -78,16 +78,17 @@ type Screen =
   | { kind: "decline"; shown: Shown }
   | { kind: "done"; business: string; words: string };
 
-/** The token from the URL's fragment, once: removed from the address bar at once. */
-function takeToken(): string | null {
+/** The token in the URL's fragment, if any. */
+function tokenInUrl(): string | null {
   const token = window.location.hash.replace(/^#/, "").trim();
-  if (!token) return null;
-  window.history.replaceState(null, "", window.location.pathname);
-  return token;
+  return token || null;
 }
 
 function AcceptPage() {
   const [screen, setScreen] = useState<Screen>({ kind: "loading" });
+  const navigate = useNavigate();
+  // The token is sent once, even when the effect runs twice (React's development check).
+  const started = useRef(false);
 
   const failed = useCallback((error: unknown) => {
     if (error instanceof NetworkError) return setScreen({ kind: "offline" });
@@ -113,11 +114,15 @@ function AcceptPage() {
   );
 
   useEffect(() => {
-    const token = takeToken();
+    if (started.current) return;
+    started.current = true;
+    const token = tokenInUrl();
+    // Removed from the address bar at once, without a page transition.
+    if (token) void navigate({ to: "/accept", replace: true, viewTransition: false });
     (token ? deskCall("handover.open", { token }) : Promise.resolve())
       .then(() => show())
       .catch(failed);
-  }, [show, failed]);
+  }, [show, failed, navigate]);
 
   const finished = (shown: Shown, decision: "accepted" | "declined") =>
     setScreen({
