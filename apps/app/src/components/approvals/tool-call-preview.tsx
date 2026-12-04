@@ -17,6 +17,7 @@ export function ToolCallPreview({
   tool = true,
   names,
   objects,
+  currency,
 }: PreviewContext & {
   input: unknown;
   pending: boolean;
@@ -29,7 +30,7 @@ export function ToolCallPreview({
   tool?: boolean;
 }) {
   // Each record named as its page names it, else by its kind: never its id or object key (U14).
-  const inputs = readableInputs(input, { names, objects });
+  const inputs = readableInputs(input, { names, objects, currency });
   return (
     <div className="grid gap-1.5 text-sm" data-testid={tool ? "tool-call-preview" : "call-inputs"}>
       {!tool && (

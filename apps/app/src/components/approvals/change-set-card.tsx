@@ -15,6 +15,7 @@ import { Link } from "@tanstack/react-router";
 import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { type Ref, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useBaseCurrency } from "#/components/fields/field-widgets";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { errorMessage, useOp } from "#/lib/query";
 import { ChangeSetExplanation } from "../ai/summary.tsx";
@@ -368,14 +369,15 @@ function ActionItem({
 }) {
   const [details, setDetails] = useState(false);
   const suggested = useMemo(() => readAgainSuggestion(action.preview), [action.preview]);
+  const currency = useBaseCurrency();
   const groups = useMemo(
-    () => groupPreview(action.preview, { names, objects }),
-    [action.preview, names, objects],
+    () => groupPreview(action.preview, { names, objects, currency }),
+    [action.preview, names, objects, currency],
   );
   // The details' input, in words: never JSON, an id or an object's key (U14).
   const inputs = useMemo(
-    () => readableInputs(action.input, { names, objects }),
-    [action.input, names, objects],
+    () => readableInputs(action.input, { names, objects, currency }),
+    [action.input, names, objects, currency],
   );
   const pending = action.status === "pending";
   const checkboxId = `select-${action.id}`;
@@ -418,6 +420,7 @@ function ActionItem({
             ranAtQueue={action.toolRanAtQueue}
             names={names}
             objects={objects}
+            currency={currency}
           />
         ) : (
           <>
@@ -429,6 +432,7 @@ function ActionItem({
                 ranAtQueue={false}
                 names={names}
                 objects={objects}
+                currency={currency}
                 tool={false}
               />
             )}

@@ -1,15 +1,17 @@
 // Turns a pending action (operation + diff preview) into words a reviewer reads in the Approvals
 // inbox: a title ("Update 38 people"), and per group of records the field changes as added,
 // removed and changed lines, with labels from the field registry. Pure, so it is unit tested.
+import { formatMajor } from "@composable-os/client";
 import {
   actionTitle,
+  FIELD_TYPE_REGISTRY,
   getObject,
   lowerFirst,
   noun,
   outboundTitle,
   type PreviewEntry,
 } from "@composable-os/core/client";
-import { diffValue } from "#/lib/format";
+import { diffValue, formatDate, formatDateTime, formatNumberIn } from "#/lib/format";
 
 export {
   actionTitle,
@@ -43,6 +45,56 @@ export type ObjectLookup = (object: string) => ObjectWords | undefined;
 export interface PreviewContext {
   names?: ReadonlyMap<string, string>;
   objects?: ObjectLookup;
+  /** The deployment's base currency (`useBaseCurrency`), for money fields. */
+  currency?: string;
+}
+
+/** What the formatter reads of a field: its type and options (the core's or an extension's). */
+interface FieldWords {
+  fieldType?: string | null;
+  options?: object | null;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_MOMENT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+
+/**
+ * One field's value as its record page shows it, in text: money in its currency, dates and times
+ * by the display helpers, a choice by its label, a checkbox as Yes or No (U14: never a raw date,
+ * key or code). A value of a field the screen does not know reads as itself, a moment still as a
+ * date.
+ */
+export function fieldText(
+  field: FieldWords | undefined,
+  value: unknown,
+  context: PreviewContext = {},
+): string {
+  if (value === null || value === undefined || value === "") return diffValue(value);
+  const type = (field?.fieldType ?? "") as keyof typeof FIELD_TYPE_REGISTRY;
+  const kind = FIELD_TYPE_REGISTRY[type]?.widget.display;
+  const options = (field?.options ?? {}) as Record<string, unknown>;
+  if (kind === "currency" && typeof value === "number") {
+    const base = context.currency ?? "USD";
+    const currency = typeof options.currency === "string" ? options.currency : base;
+    return formatMajor(value, currency, { among: [base] });
+  }
+  if ((kind === "number" || kind === "percent") && typeof value === "number") {
+    const shown = formatNumberIn(options.format, value) ?? value.toLocaleString("en");
+    return kind === "percent" && shown === value.toLocaleString("en") ? `${shown}%` : shown;
+  }
+  if (kind === "checkbox") return value ? "Yes" : "No";
+  if ((kind === "select" || kind === "multiSelect") && typeof value === "string") {
+    const choices = Array.isArray(options.choices)
+      ? (options.choices as { value?: unknown; label?: unknown }[])
+      : [];
+    const choice = choices.find((c) => c.value === value);
+    return typeof choice?.label === "string" ? choice.label : value;
+  }
+  if (typeof value === "string") {
+    if (kind === "date" || ISO_DATE_RE.test(value)) return formatDate(value);
+    if (kind === "datetime" || ISO_MOMENT_RE.test(value)) return formatDateTime(value);
+  }
+  return diffValue(value);
 }
 
 /**
@@ -157,7 +209,7 @@ function inputText(value: unknown, context: PreviewContext, ids = false, to?: st
   if (typeof value === "string") {
     if (ids || isRecordId(value)) return recordWords(value, context, to);
     if (isObjectName(value, context)) return kindWords(value, context);
-    return diffValue(value);
+    return fieldText(undefined, value, context);
   }
   if (typeof value === "object") {
     if ((value as { $truncated?: unknown }).$truncated === true) return diffValue(value);
@@ -233,10 +285,26 @@ export function readableInputs(
   return inputRows(input as Record<string, unknown>, context);
 }
 
-function asList(value: unknown): string[] {
-  if (!Array.isArray(value)) return isEmpty(value) ? [] : [diffValue(value)];
-  return value.map((item) => diffValue([item]));
+function asList(value: unknown, field?: FieldWords, context: PreviewContext = {}): string[] {
+  if (!Array.isArray(value)) return isEmpty(value) ? [] : [fieldText(field, value, context)];
+  return value.map((item) =>
+    typeof item === "string" ? fieldText(field, item, context) : diffValue([item]),
+  );
 }
+
+/**
+ * Fields a reviewer does not read: the record's id, its bookkeeping times and who wrote it, and
+ * when it went to Trash (the action's own line says that).
+ */
+const UNREAD_FIELDS = new Set([
+  "id",
+  "createdAt",
+  "updatedAt",
+  "createdBy",
+  "updatedBy",
+  "deletedAt",
+  "deletedBy",
+]);
 
 /** A stock movement's kind (ADR 0680), as the line that says it. */
 const STOCK_KINDS: Record<string, string> = {
@@ -301,8 +369,9 @@ export function diffLines(entry: PreviewEntry, context: PreviewContext = {}): Di
   const note = ACTION_NOTES[entry.action];
   if (note)
     lines.push({ kind: entry.action === "restore" ? "add" : "remove", label: "", text: note });
+  const text = (field: string, value: unknown) => fieldText(fieldOf(field), value, context);
   for (const [field, raw] of Object.entries(entry.diff)) {
-    if (field === "id" || field === "updatedAt" || field === "createdAt") continue;
+    if (UNREAD_FIELDS.has(field)) continue;
     const before = readable(raw.before, context, target(field));
     const after = readable(raw.after, context, target(field));
     // A publish request's working-copy fingerprint (ADR 0480): checked on approval, not read.
@@ -310,8 +379,8 @@ export function diffLines(entry: PreviewEntry, context: PreviewContext = {}): Di
     // Its read-again suggestion (ADR 0702) is the approver's choice, shown as its own control.
     if (field === "readAgain") continue;
     if (Array.isArray(before) || Array.isArray(after)) {
-      const was = asList(before);
-      const now = asList(after);
+      const was = asList(before, fieldOf(field), context);
+      const now = asList(after, fieldOf(field), context);
       const added = now.filter((v) => !was.includes(v));
       const removed = was.filter((v) => !now.includes(v));
       if (added.length) lines.push({ kind: "add", label: label(field), text: added.join(", ") });
@@ -321,15 +390,15 @@ export function diffLines(entry: PreviewEntry, context: PreviewContext = {}): Di
       continue;
     }
     if (isEmpty(before) && isEmpty(after)) continue;
-    if (isEmpty(before)) lines.push({ kind: "add", label: label(field), text: diffValue(after) });
+    if (isEmpty(before)) lines.push({ kind: "add", label: label(field), text: text(field, after) });
     else if (isEmpty(after)) {
-      lines.push({ kind: "remove", label: label(field), text: diffValue(before) });
+      lines.push({ kind: "remove", label: label(field), text: text(field, before) });
     } else {
       lines.push({
         kind: "change",
         label: label(field),
-        text: diffValue(after),
-        before: diffValue(before),
+        text: text(field, after),
+        before: text(field, before),
       });
     }
   }

@@ -10,6 +10,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { CheckIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useBaseCurrency } from "#/components/fields/field-widgets";
 import { callOp } from "#/lib/operations";
 import { errorMessage, useOp } from "#/lib/query";
 import { ChangePreview } from "../../approvals/change-preview.tsx";
@@ -304,9 +305,10 @@ function ReviewRow({
   onDecide(decision: "approve" | "reject", confirm?: string): void;
 }) {
   const objects = useObjectWords();
+  const currency = useBaseCurrency();
   const groups = useMemo(
-    () => groupPreview(action.preview, { names, objects }),
-    [action.preview, names, objects],
+    () => groupPreview(action.preview, { names, objects, currency }),
+    [action.preview, names, objects, currency],
   );
   const step = action.secondStep;
   return (

@@ -13,6 +13,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { CheckIcon, XIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useBaseCurrency } from "#/components/fields/field-widgets";
 import { errorMessage, useOp } from "#/lib/query";
 import { ChangePreview, RiskBadge } from "../../approvals/change-preview.tsx";
 import { groupPreview, pendingActionTitle, toolOf } from "../../approvals/describe.ts";
@@ -33,9 +34,10 @@ type Decision = "approve" | "reject";
 
 function ActionDetail({ action, names }: { action: Action; names: Map<string, string> }) {
   const objects = useObjectWords();
+  const currency = useBaseCurrency();
   const groups = useMemo(
-    () => groupPreview(action.preview, { names, objects }),
-    [action.preview, names, objects],
+    () => groupPreview(action.preview, { names, objects, currency }),
+    [action.preview, names, objects, currency],
   );
   return (
     <div className="grid min-w-0 gap-2" data-testid="assistant-pending-action">
@@ -48,6 +50,7 @@ function ActionDetail({ action, names }: { action: Action; names: Map<string, st
           ranAtQueue={action.toolRanAtQueue}
           names={names}
           objects={objects}
+          currency={currency}
         />
       ) : (
         <>
@@ -59,6 +62,7 @@ function ActionDetail({ action, names }: { action: Action; names: Map<string, st
               ranAtQueue={false}
               names={names}
               objects={objects}
+              currency={currency}
               tool={false}
             />
           )}
