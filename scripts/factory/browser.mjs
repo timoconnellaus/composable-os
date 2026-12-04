@@ -36,6 +36,8 @@ export function browserCommand(argv, { home }) {
   const checks = rest.includes("--checks");
   const [command, args] = make(rest.filter((a) => a !== "--checks"));
   return {
+    // e2e and the pictures start Chromium, so they take a browser slot; docs don't.
+    browser: name !== "docs",
     command: "sandbox-exec",
     args: ["-p", profile(home), command, ...args],
     env: checks ? { FACTORY_CHECKS: "1" } : {},
