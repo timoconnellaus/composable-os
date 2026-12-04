@@ -554,8 +554,13 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   stage fields wired to the `stages` behaviour) is taken by Deals and Jobs. The object carries a mark (`archetype: { name, fields }`, its field map) through its
   definition to `schema.objects`. Every shipped object's expanded manifest is snapshot-tested
   (`products/test/__snapshots__/expanded-objects.json`), so an archetype change shows its effect on
-  each object. **Parties** (ADR 1141) are a core record, `core_party`, on any object that declares
-  its roles.
+  each object. **Parties** (ADR 1141) are a core record, `core_party` (migration 1830), on any
+  object that declares its roles (`parties: { roles }`): `party.add`, `party.remove` and
+  `party.list` (`packages/core/src/operations/party.ts`), granted by the object as `record.*` is;
+  merge, erase and the Trash carry them (`packages/core/src/records/parties.ts`). A pack's data
+  step `parties.carry` turns a retired object's records into parties in the upgrade that hides it,
+  counted by the dry run first: Deals' participants moved this way. Jobs declares agency, property
+  manager, landlord and tenant.
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
   `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
   strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's

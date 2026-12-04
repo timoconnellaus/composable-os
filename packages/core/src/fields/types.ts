@@ -277,6 +277,11 @@ export interface ObjectDefinition {
   byHand?: ByHandDefinition;
   /** Extension objects: the archetype it took and its field map (stage 89, ADR 1140), a mark only. */
   archetype?: ArchetypeMark;
+  /**
+   * Extension objects: the roles a person or an organisation can have on its records (stage 89
+   * step 5, ADR 1141). Only an object declaring them has parties (`party.*`).
+   */
+  parties?: { roles: readonly { value: string; label: string }[] };
   /** The date its records are about, which a calendar lays them out by (ADR 1051). */
   calendar?: { date: string; end?: string | undefined } | undefined;
   /**

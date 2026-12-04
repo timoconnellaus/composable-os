@@ -86,6 +86,7 @@ import { notificationDeliveryOperations } from "./notification-delivery.ts";
 import { orderOperations } from "./order.ts";
 import { organisationOperations } from "./organisation.ts";
 import { outsideOperations } from "./outside.ts";
+import { partyOperations } from "./party.ts";
 import { personOperations } from "./person.ts";
 import { personBasicsOperations } from "./person-basics.ts";
 import { personCodeOperations } from "./person-code.ts";
@@ -233,6 +234,7 @@ export const coreOperations = [
   ...mePortalOperations,
   ...personLinkOperations,
   ...noteOperations,
+  ...partyOperations,
   ...noteKindOperations,
   ...fileOperations,
   ...carerOperations,

@@ -29,3 +29,19 @@ conflict search (law) looks across every record, and a party may one day see the
 - The person page shows "On these records" across every object, and the record page its people.
 - Erase, merge and the Trash carry parties with their person and their record.
 - A law product's conflict check can search one table.
+
+## Amendment, 2026-12-04 (stage 89 step 5, the build)
+
+- **The pack data step is declared, not run by hand.** An object names a retired object of its
+  own pack in `parties.carry: { from, record, person | organisation, role, note? }`. The upgrade
+  that hides `from` (the reconciler's plan) carries its live records onto `core_party` in the same
+  batch, once: a fresh install or a later release carries nothing. `extension.check`, the
+  install's dry run, counts them first (`carry_parties`), and a record whose role the object does
+  not declare refuses the upgrade, so every record survives. A carried party's id is `pty_`
+  followed by its record's ULID. The retired object's rows stay hidden for the usual 30 days.
+- **Granted by object.** `party.*` names the record's object in its input, so an extension's
+  grant is decided as `record.*`'s is: `permissions.write` to add or remove, `read` to list.
+- **The screens are their own item.** The record page's people and the person page's "On these
+  records" were split out by the owner (issue #720, after a mockup round); until then Deals has no
+  People tab on a deal and no Deals tab on a person.
+

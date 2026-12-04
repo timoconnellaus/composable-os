@@ -177,6 +177,9 @@ export function extensionLive(
       case "change_type":
         lines.push(`${field} on ${object}: its type changes, its data converted`);
         break;
+      case "carry_parties":
+        lines.push(`${object}: a retired object's records carried onto its parties`);
+        break;
       default:
         break;
     }

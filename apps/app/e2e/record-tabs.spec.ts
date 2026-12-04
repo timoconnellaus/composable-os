@@ -1,10 +1,11 @@
 // Stage 79 step 10 (ADR 1000, U26): a record page's tabs are questions, named by key. The app
 // draws the tabs the host returns (`view.recordViews`' `pageTabs`) in the preset's order, each
 // label once, with sections from several packs under one tab, and a link from before named tabs
-// (`?tab=history`, `?tab=x:deals.personDeals`) opens the tab that now holds it.
+// (`?tab=history`, `?tab=x:leads.personLeads`) opens the tab that now holds it.
 //
 // The e2e server runs hosts/crm, so this is the crm preset's contact page, with the packs the
-// crm installs (Deals and Leads both add to Sales). The gym preset's member page (Overview,
+// crm installs (Leads adds to Sales; a person's deals are parties since stage 89 step 5, drawn
+// on the person page by issue #720). The gym preset's member page (Overview,
 // Bookings, Training, Payments, Messages, Paperwork) is proven at the host
 // (packages/core/test/record-tabs.test.ts) and seen on staging under COS_PRESET=gym.
 import { expect, test } from "@playwright/test";
@@ -30,13 +31,11 @@ test("a contact's page shows the preset's tabs, joined sections and old links", 
   );
   await expect(page.getByRole("form", { name: "Add activity" })).toBeVisible();
 
-  // Sales holds what two packs add: Deals' and Leads' lists, each under its heading.
+  // Sales holds what the packs add: Leads' list, under its heading.
   await page.getByRole("tab", { name: "Sales" }).click();
   await expect(page).toHaveURL(/tab=sales/);
   const sales = page.getByTestId("record-tab-sales");
-  await expect(sales.getByTestId("record-section-deals.personDeals")).toBeVisible();
   await expect(sales.getByTestId("record-section-leads.personLeads")).toBeVisible();
-  await expect(sales.getByRole("heading", { name: "Deals" })).toBeVisible();
   await expect(sales.getByRole("heading", { name: "Leads" })).toBeVisible();
 
   // Overview holds what needs attention; a task added there is counted on the tab.
@@ -57,7 +56,7 @@ test("a contact's page shows the preset's tabs, joined sections and old links", 
     "true",
   );
   await expect(page.getByRole("list", { name: "Change history" })).toBeVisible();
-  await open(page, `/people/${id}?tab=x:deals.personDeals`);
+  await open(page, `/people/${id}?tab=x:leads.personLeads`);
   await expect(page.getByRole("tab", { name: "Sales" })).toHaveAttribute("aria-selected", "true");
   await open(page, `/people/${id}?tab=tasks`);
   await expect(page.getByRole("tab", { name: /Overview/ })).toHaveAttribute(

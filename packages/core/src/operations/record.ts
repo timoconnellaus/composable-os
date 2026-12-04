@@ -2394,6 +2394,13 @@ export const objectInfoSchema = z.object({
    * Null: written by hand.
    */
   archetype: z.object({ name: z.string(), fields: z.record(z.string(), z.string()) }).nullable(),
+  /**
+   * The roles a person or an organisation can have on its records (stage 89 step 5, ADR 1141),
+   * which party.add, party.remove and party.list take. Null: it has no parties.
+   */
+  parties: z
+    .object({ roles: z.array(z.object({ value: z.string(), label: z.string() })) })
+    .nullable(),
 });
 export type ObjectInfo = z.infer<typeof objectInfoSchema>;
 
@@ -2437,6 +2444,9 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
     layouts: objectLayouts(object),
     archetype: object.archetype
       ? { name: object.archetype.name, fields: { ...(object.archetype.fields ?? {}) } }
+      : null,
+    parties: object.parties
+      ? { roles: object.parties.roles.map((r) => ({ value: r.value, label: r.label })) }
       : null,
     byHand: object.byHand
       ? {
@@ -2485,7 +2495,8 @@ export const schemaObjects = defineOperation({
     "List every object in the field registry (core objects and extension objects) with their " +
     "fields: name, label, type, filterability, sortability, whether computed, and type options " +
     "(select choices, relation target, formula expression), and the archetype an object took " +
-    "(staged, held, scheduled) with which of its fields plays each of the archetype's parts. Use " +
+    "(staged, held, scheduled) with which of its fields plays each of the archetype's parts, and " +
+    "the roles parties can have on its records (party.add). Use " +
     "it before record.* and list filters. Read-only.",
   input: z.object({ object: objectName.optional() }),
   output: z.object({ objects: z.array(objectInfoSchema) }),

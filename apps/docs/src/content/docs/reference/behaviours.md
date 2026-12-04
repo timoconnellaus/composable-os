@@ -138,6 +138,12 @@ A checklist the record's person ticks off (see ChecklistsSpec, ADR 0650): a run 
 
 Declared as `checklists: ChecklistsSpec` on an object. Declared by: [`jobs.assignment`](/packs/jobs/data-model/), [`rostering.shift`](/packs/rostering/data-model/).
 
+## parties
+
+The roles a person or an organisation can have on this object's records (see PartiesSpec, ADR 1141): a job's tenant, a deal's decision maker. Parties are a core record, read the same way on every object; `party.add`, `party.remove` and `party.list` run on an object that declares them, with its own read and write permissions. Being a party gives no access.
+
+Declared as `parties: PartiesSpec` on an object. Declared by: [`deals.deal`](/packs/deals/data-model/), [`jobs.job`](/packs/jobs/data-model/).
+
 ## customer
 
 The object's customer (ADR 0402): whose record it is, and what that customer may read and write, field by field. `field` is a relation to one person. A signed-in customer sees only records where it is their own Person, and of those only the fields in `read`. Fields in `write` (a subset of `read`) are the ones they may set. Left out, the object does not exist for customers. Only shipped extensions and an org's own may declare it; a runtime extension fails `check`.

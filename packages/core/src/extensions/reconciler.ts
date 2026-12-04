@@ -47,6 +47,7 @@ import {
   type ThingClashRow,
   clashQuery as thingClashQuery,
 } from "../occupies/sql.ts";
+import { partiesCarries } from "../records/parties.ts";
 import { dropRecurringStatements } from "../recurring/bookkeeping.ts";
 import { loadGeneralSettings, ORG_TIMEZONE_SETTING } from "../settings.ts";
 import {
@@ -101,7 +102,8 @@ export type SchemaChangeKind =
   | "drop_index"
   | "seed_records"
   | "skip_claims"
-  | "fill_main_location";
+  | "fill_main_location"
+  | "carry_parties";
 
 export interface SchemaChange {
   kind: SchemaChangeKind;
@@ -129,7 +131,8 @@ export interface ReconcileIssue {
     | "occupies_conflict"
     | "agree_conflict"
     | "stock_change"
-    | "restricted_change";
+    | "restricted_change"
+    | "parties_carry";
   path: string;
   message: string;
   suggestion?: string;
@@ -251,6 +254,19 @@ export async function planReconcile(
   const current = options.current ?? (await loadSchemaState(db));
   const plan = planFromState(db, current, manifest, options.now, timezone);
   plan.issues.push(...(await dataIssues(db, current, plan.next, manifest.id, options.now, plan)));
+  // A pack's data step (ADR 1141): a retired object's records become parties, in this batch,
+  // counted here so the dry run (extension.check) says how many first.
+  const parties = await partiesCarries(db as Kysely<unknown>, manifest, current);
+  for (const problem of parties.problems) plan.issues.push({ code: "parties_carry", ...problem });
+  for (const carry of parties.carries) {
+    plan.statements.push(carry.statement);
+    plan.changes.push({
+      kind: "carry_parties",
+      object: carry.object,
+      from: carry.from,
+      detail: `${carry.count} ${carry.from} record${carry.count === 1 ? "" : "s"} carried onto ${carry.object}'s parties`,
+    });
+  }
   plan.changes.push(...(await locationFillNotices(db, plan)));
   // Promo code words already there, before their unique index is built (ADR 0940, review of PR
   // #459 F4): folded in place first; two that fold to one word stop the plan, naming them.
@@ -772,6 +788,7 @@ export function planFromState(
       ...(object.byHand ? { byHand: object.byHand } : {}),
       ...(object.calendar ? { calendar: object.calendar } : {}),
       ...(object.archetype ? { archetype: object.archetype } : {}),
+      ...(object.parties ? { parties: { roles: object.parties.roles } } : {}),
     };
     let existing = next.objects.find((o) => o.name === name);
     if (!existing && object.renamedFrom) {
@@ -792,6 +809,8 @@ export function planFromState(
           "core_activity_links",
           "core_task_links",
           "core_record_tags",
+          // Parties follow their record's object (ADR 1141).
+          "core_party",
           "core_search_docs",
           "core_published_text",
           // Restricted values follow their object's name (ADR 0811).

@@ -26,6 +26,10 @@ roster as everyone's shifts.
   **time and materials**), default rate, owner, description and lost reason. It keeps three facts
   the host sets: **accepted** (when, and whether by a quote or by the office on the customer's
   word), **signed off** and **invoiced**.
+- **Parties on a job**: besides its customer, a job can have an **agency**, a **property manager**,
+  a **landlord** and a **tenant** on it, each a Person or an Organisation, with a note. They are
+  the platform's parties (`party.add`, `party.list`), not a Jobs record, and being one gives no
+  access to the job.
 - **Pipeline** and **job stage** (`jobs.pipeline`, `jobs.stage`): a kind of job and its steps,
   edited under Settings. The pipeline, the stage, and the job's pipeline, stage, status, closed
   date, lost reason and owner are the staged archetype's, the shape Deals takes too. Seeded: **Trades** (Enquiry, Site visit, Quoting, Quote sent, Accepted,
@@ -114,7 +118,7 @@ roster as everyone's shifts.
 
 ## What is built
 
-Jobs, pipelines and stages (seeded Trades and Projects), sites, visit types, visits, crew places,
+Jobs, pipelines and stages (seeded Trades and Projects), the four party roles on a job, sites, visit types, visits, crew places,
 lines, variations and rates; the Crew role; `jobs:manage`, `jobs:schedule`, `jobs:crew` and
 `jobs:prices`; the jobs board, open jobs, my jobs, the schedule, upcoming visits and variations
 waiting views (the schedule a calendar of visits); tabs on a job, a visit, a site, a Person and an

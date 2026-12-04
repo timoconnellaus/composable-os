@@ -348,7 +348,10 @@ export function computeImpact(input: {
   }
   // Records filed under the main location on a host with more than one (ADR 0911).
   for (const change of changes) {
-    if (change.kind === "fill_main_location" && change.detail) {
+    if (
+      (change.kind === "fill_main_location" || change.kind === "carry_parties") &&
+      change.detail
+    ) {
       warnings.push(`${change.object}: ${change.detail}.`);
     }
   }

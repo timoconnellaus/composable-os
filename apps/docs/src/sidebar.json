@@ -716,6 +716,30 @@
         ]
       },
       {
+        "label": "Parties",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/parties"
+          },
+          {
+            "slug": "capabilities/parties/operations"
+          },
+          {
+            "slug": "capabilities/parties/permissions"
+          },
+          {
+            "slug": "capabilities/parties/behaviours"
+          },
+          {
+            "slug": "capabilities/parties/screens"
+          },
+          {
+            "slug": "capabilities/parties/decisions"
+          }
+        ]
+      },
+      {
         "label": "Screen versions",
         "collapsed": true,
         "items": [
@@ -988,6 +1012,9 @@
           },
           {
             "slug": "reference/operations/outside"
+          },
+          {
+            "slug": "reference/operations/party"
           },
           {
             "slug": "reference/operations/person"

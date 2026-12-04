@@ -18,6 +18,7 @@ import type { AgreeSpec, LocatedSpec } from "./located.ts";
 import type { MeasureSpec } from "./measures.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
+import type { PartiesSpec } from "./parties.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
 import type { SellableSpec } from "./sellable.ts";
@@ -403,6 +404,13 @@ export interface ObjectSpec {
    * rosters, for them), never changed once done, read only by the person and those who roster.
    */
   checklists?: ChecklistsSpec;
+  /**
+   * The roles a person or an organisation can have on this object's records (see PartiesSpec,
+   * ADR 1141): a job's tenant, a deal's decision maker. Parties are a core record, read the same
+   * way on every object; `party.add`, `party.remove` and `party.list` run on an object that
+   * declares them, with its own read and write permissions. Being a party gives no access.
+   */
+  parties?: PartiesSpec;
   /**
    * The record's owner: a `user` field of this object (ADR 0246, stage 14). Assignment rules set
    * it when a record is created without one, and stage 14's visibility policies read it.

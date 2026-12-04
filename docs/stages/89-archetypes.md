@@ -312,9 +312,12 @@ parallel).
 
 - **Step 4** — not built — needs: step 1 — Scheduled, adopted by Bookings and Jobs
 
-- **Step 5** — not built — Parties, a core record;
-  Deals' participants moved onto it; Jobs' roles (criterion 3, the screens, split out to issue #720,
-  owner 2026-12-04)
+- **Step 5** — built — PR #9999 — Parties, a core record: `core_party` (migration 1830),
+  `parties: { roles }` checked by `validateManifest`, `party.add`, `party.remove` and `party.list`
+  granted by the object, erase, merge and the Trash; Deals' participants carried by the pack data
+  step `parties.carry` (counted by the dry run first) and `deals.participant` retired, Leads'
+  convert adding a party; Jobs' four roles; the parties capability overview; ADR 1141 amended
+  (criterion 3, the screens, split out to issue #720, owner 2026-12-04)
 
 - **Step 6** — not built — needs: step 2, step 3, step 4, stage 86 step 1 — Roles and screen
   bindings named by each archetype
