@@ -74,9 +74,10 @@ type Screen =
   | { kind: "gone" }
   | { kind: "ended" }
   | { kind: "offline" }
-  | { kind: "confirm"; shown: Shown }
   | { kind: "notThem"; shown: Shown }
-  | { kind: "review"; shown: Shown; changed: boolean }
+  // `confirmed` is false while an approval still asks "Are you [the customer]?": the record is
+  // shown with the question, and the capture (the Agree block, Decline) only after "Yes".
+  | { kind: "review"; shown: Shown; changed: boolean; confirmed: boolean }
   | { kind: "decline"; shown: Shown }
   | { kind: "done"; business: string; words: string };
 
@@ -103,11 +104,8 @@ function AcceptPage() {
     async (changed = false) => {
       try {
         const shown = await deskCall<Shown>("handover.show");
-        setScreen(
-          shown.customerName && !changed
-            ? { kind: "confirm", shown }
-            : { kind: "review", shown, changed },
-        );
+        // A changed record is shown again only to someone who already said they are the customer.
+        setScreen({ kind: "review", shown, changed, confirmed: !shown.customerName || changed });
       } catch (error) {
         failed(error);
       }
@@ -173,33 +171,6 @@ function AcceptPage() {
           text="Check the connection and open the page again."
         />
       )}
-      {screen.kind === "confirm" && (
-        <section className="grid gap-4" aria-labelledby="confirm-heading">
-          <p className="text-sm text-muted-foreground">{screen.shown.business}</p>
-          <h1 id="confirm-heading" className="text-2xl font-semibold">
-            Are you {screen.shown.customerName}?
-          </h1>
-          <p>
-            Only {screen.shown.customerName} can approve this change, because it adds to what the
-            work costs.
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="lg"
-              onClick={() => setScreen({ kind: "review", shown: screen.shown, changed: false })}
-            >
-              Yes, I am {screen.shown.customerName}
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              onClick={() => setScreen({ kind: "notThem", shown: screen.shown })}
-            >
-              No
-            </Button>
-          </div>
-        </section>
-      )}
       {screen.kind === "notThem" && (
         <Notice
           heading={`Only ${screen.shown.customerName} can approve this`}
@@ -210,6 +181,9 @@ function AcceptPage() {
         <Review
           shown={screen.shown}
           changed={screen.changed}
+          confirmed={screen.confirmed}
+          onConfirm={() => setScreen({ ...screen, confirmed: true })}
+          onNotThem={() => setScreen({ kind: "notThem", shown: screen.shown })}
           onAgree={async (input) => {
             try {
               await deskCall("handover.accept", {
@@ -234,7 +208,9 @@ function AcceptPage() {
       {screen.kind === "decline" && (
         <Decline
           shown={screen.shown}
-          onBack={() => setScreen({ kind: "review", shown: screen.shown, changed: false })}
+          onBack={() =>
+            setScreen({ kind: "review", shown: screen.shown, changed: false, confirmed: true })
+          }
           onDecline={async (reason) => {
             try {
               await deskCall("handover.decline", {
@@ -344,11 +320,17 @@ function Shown({ snapshot }: { snapshot: Snapshot }) {
 function Review({
   shown,
   changed,
+  confirmed,
+  onConfirm,
+  onNotThem,
   onAgree,
   onDecline,
 }: {
   shown: Shown;
   changed: boolean;
+  confirmed: boolean;
+  onConfirm: () => void;
+  onNotThem: () => void;
   onAgree: (input: AgreeInput) => Promise<void>;
   onDecline: (() => void) | null;
 }) {
@@ -370,13 +352,33 @@ function Review({
         </p>
       ) : null}
       <Shown snapshot={shown.snapshot} />
-      <Agree
-        key={`${shown.wording.id}:${shown.fingerprint}`}
-        version={shown.wording}
-        submitLabel={shown.act === "approve" ? "Approve" : "Sign off"}
-        onAgree={onAgree}
-        {...(onDecline ? { secondary: { label: "Decline", onClick: onDecline } } : {})}
-      />
+      {confirmed ? (
+        <Agree
+          key={`${shown.wording.id}:${shown.fingerprint}`}
+          version={shown.wording}
+          submitLabel={shown.act === "approve" ? "Approve" : "Sign off"}
+          onAgree={onAgree}
+          {...(onDecline ? { secondary: { label: "Decline", onClick: onDecline } } : {})}
+        />
+      ) : (
+        <section className="grid gap-3 rounded-md border p-4" aria-labelledby="confirm-heading">
+          <h2 id="confirm-heading" className="text-xl font-semibold">
+            Are you {shown.customerName}?
+          </h2>
+          <p>
+            Only {shown.customerName} can approve this change, because it adds to what the work
+            costs.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="lg" onClick={onConfirm}>
+              Yes, I am {shown.customerName}
+            </Button>
+            <Button size="lg" variant="outline" onClick={onNotThem}>
+              No
+            </Button>
+          </div>
+        </section>
+      )}
     </section>
   );
 }

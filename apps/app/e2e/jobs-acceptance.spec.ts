@@ -123,26 +123,33 @@ test("the customer approves a change on the business's phone, once", async ({ pa
 
   await scene(
     device.page,
-    "The phone opens the page and asks whether this is the customer",
+    "The phone opens the page: the change, its prices and whether this is the customer",
     async () => {
       await device.page.goto(onPhone(url));
       await expect(
+        device.page.getByRole("heading", { name: "Two extra power points" }),
+      ).toBeVisible();
+      await expect(device.page.getByText("Double power point")).toBeVisible();
+      await expect(device.page.getByText(/Total: \$240\.00/)).toBeVisible();
+      await expect(device.page.getByText(/a copy goes to c•••@e•••\.com/)).toBeVisible();
+      await expect(
         device.page.getByRole("heading", { name: `Are you ${job.name}?` }),
       ).toBeVisible();
+      // Nothing is captured until they say they are the customer.
+      await expect(device.page.locator("form[data-agree]")).toHaveCount(0);
       // The token is gone from the address bar once used.
       expect(new URL(device.page.url()).hash).toBe("");
     },
   );
 
-  await scene(device.page, "The customer reads the change and its prices", async () => {
-    await device.page.getByRole("button", { name: `Yes, I am ${job.name}` }).click();
-    await expect(
-      device.page.getByRole("heading", { name: "Two extra power points" }),
-    ).toBeVisible();
-    await expect(device.page.getByText("Double power point")).toBeVisible();
-    await expect(device.page.getByText(/Total: \$240\.00/)).toBeVisible();
-    await expect(device.page.getByText(/a copy goes to c•••@e•••\.com/)).toBeVisible();
-  });
+  await scene(
+    device.page,
+    "The customer says it is them, and the page asks them to agree",
+    async () => {
+      await device.page.getByRole("button", { name: `Yes, I am ${job.name}` }).click();
+      await expect(device.page.locator("form[data-agree]").getByRole("checkbox")).toBeVisible();
+    },
+  );
 
   await scene(device.page, "The customer types their name and approves", async () => {
     const form = device.page.locator("form[data-agree]");
