@@ -15,7 +15,7 @@ const storageState = "e2e/.auth/user.json";
 // person can follow it, at desktop and phone widths alike.
 const walkthrough = process.env.FACTORY_VIDEO === "1";
 // Recorded at the screen's own size, so its words are readable; the factory shrinks the file
-// before it is uploaded (scripts/factory/scenarios.mjs).
+// before it is uploaded (the factory engine's scenarios.mjs, in Keep it moving).
 const video = (width: number, height: number) =>
   walkthrough ? { video: { mode: "on" as const, size: { width, height } } } : {};
 
