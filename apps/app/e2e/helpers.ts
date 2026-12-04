@@ -260,9 +260,10 @@ export function tableRows(page: Page) {
 /**
  * Drags `source` onto `target`; on phones (touch) uses the card's own "Move to" menu instead.
  *
- * On desktop a native drag can miss when the board re-renders under it (its groups and counts
- * load separately), so it drags again until the card is in `target`. A drop that opens the
- * "missing field" dialog took: it is never dragged again, and the caller answers the dialog.
+ * On desktop it first waits for the board to settle (no column still loading its cards or its
+ * count), since a native drag that starts while the board re-renders can miss. It then drags
+ * with the mouse, and again if the card is not in `target`. A drop that opens the "missing
+ * field" dialog took: it is never dragged again, and the caller answers the dialog.
  */
 export async function moveCard(page: Page, source: Locator, target: Locator, menuChoice: string) {
   if (isPhone(page)) {
@@ -279,31 +280,49 @@ export async function moveCard(page: Page, source: Locator, target: Locator, men
   const title = source.getByRole("link").first();
   await expect(title).toBeVisible();
   const cardText = (await title.textContent())?.trim() ?? "";
+  // An empty filter would match any card already in the target column.
+  expect(cardText, "the card has a title to find it by").not.toBe("");
   const landed = target.getByTestId("board-card").filter({ hasText: cardText });
   const ask = page.getByTestId("missing-field-dialog");
+  const board = page.getByTestId("board");
+  await expect(board.locator("[data-slot=skeleton]")).toHaveCount(0);
+  await expect(board.getByTestId("board-column-count").filter({ hasText: "…" })).toHaveCount(0);
   let tries = 0;
   await expect(async () => {
     if (await ask.isVisible()) return;
     if ((await landed.count()) === 0) {
-      if (tries++ === 0) await source.dragTo(target, { timeout: 5_000 });
+      if (tries++ < 2) await source.dragTo(target, { timeout: 5_000 });
       else await dispatchDrag(page, source, target);
     }
     await expect(landed.or(ask).first()).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 25_000 });
 }
 
 /**
- * A drag as the board's own handlers see it: dragstart on the card, then dragenter, dragover and
- * drop on the column, sharing one DataTransfer. A mouse drag that started while the board
- * re-rendered can leave the browser's drag session stuck, so later mouse drags never start;
- * these events reach the handlers regardless.
+ * The last resort, after two mouse drags missed: a mouse drag that began while the board
+ * re-rendered can leave the browser's drag session stuck, so later ones never start. It sends the
+ * card and the column the events a mouse drag fires, sharing one DataTransfer, and counts only
+ * where a mouse drag could do the same: the card must be draggable, and the column must accept
+ * the card on dragover (its handler calls preventDefault) before the drop is sent.
  */
 async function dispatchDrag(page: Page, source: Locator, target: Locator) {
   await page.mouse.up();
-  const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
-  await source.dispatchEvent("dragstart", { dataTransfer }, { timeout: 5_000 });
-  for (const type of ["dragenter", "dragover", "drop"]) {
-    await target.dispatchEvent(type, { dataTransfer }, { timeout: 5_000 });
-  }
-  await dataTransfer.dispose();
+  await expect(source, "the card can be dragged").toHaveAttribute("draggable", "true");
+  const column = await target.elementHandle({ timeout: 5_000 });
+  const accepted = await source.evaluate((card, to) => {
+    const dataTransfer = new DataTransfer();
+    const fire = (element: Element, type: string) => {
+      const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+      element.dispatchEvent(event);
+      return event;
+    };
+    fire(card, "dragstart");
+    fire(to, "dragenter");
+    const accepts = fire(to, "dragover").defaultPrevented;
+    if (accepts) fire(to, "drop");
+    fire(card, "dragend");
+    return accepts;
+  }, column);
+  await column.dispose();
+  expect(accepted, "the column accepts the dragged card").toBe(true);
 }
