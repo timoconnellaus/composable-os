@@ -233,8 +233,12 @@ export function apply(item, e) {
       return hold(item, "no CI has run on the PR", "ci-silent", e.detail);
 
     case "fixed":
-      // A CI fix is a new commit after the verdict, so it is verified again.
+      // A CI fix is a new commit after the verdict, so it is verified again. A re-run of a flaky
+      // job adds no commit: HEAD is still the verified commit, so the verdict stands and the item
+      // goes back to wait on CI (as `head-moved` skips a commit the verdict already covers).
       expect(item, "ci-fix");
+      if (e.sha && item.verdict?.sha === e.sha)
+        return move(item, "ci", "fixed", { detail: `a re-run of ${e.sha}, no new commit` });
       return move(item, "verify", "fixed", { verdict: null, detail: e.sha });
 
     case "head-moved":
