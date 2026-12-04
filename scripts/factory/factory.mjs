@@ -1237,6 +1237,10 @@ const commands = {
         home: home(),
         git: (...a) => sh("git", a, { cwd: item.worktree }),
         run: (command, args) => {
+          // sandbox-exec exists only on macOS, where the factory runs; elsewhere (CI runs the
+          // factory's tests on Linux) the guard runs plainly, since there is no home to hide.
+          if (command === "sandbox-exec" && process.platform !== "darwin")
+            [command, ...args] = args.slice(2);
           const r = spawnSync(command, args, {
             cwd: item.worktree,
             encoding: "utf8",
