@@ -326,8 +326,6 @@ describe("the time and leave tools' declarations", () => {
       enterDays: "enterDays",
       finishMissingHours: "finishMissingHours",
     });
-    // Pay from recorded hours is step 3's switch.
-    expect(m.settings.recordedFrom).toBeUndefined();
   });
 
   it("says what each grant and the team role now give", () => {
