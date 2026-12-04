@@ -49,6 +49,12 @@ the owner can fill.
 5. **Check they fail now.** Run `factory scenarios <id> --sha main`.
    On today's `main` they should fail for the right reason (the feature is missing), not crash. A
    scenario that passes before the build tests nothing: rewrite it.
+
+   A failure in shared set-up proves nothing about the lines after it. If the examples stop in
+   set-up, even on something this item adds, run a temporary copy on main with the item's new
+   calls taken out, and repeat until every set-up call that main already has passes. Compare the
+   set-up with an existing test of the same area (its `beforeAll`: for quotes and invoices, the
+   currency and tax settings). Restore the real scenarios before `contract-ok`.
 6. Write `examples.md` next to them, in plain words, for the owner and the retro.
 7. **Write `interface.md`** next to them: the interface the examples assume (the operations,
    routes, components or commands the scenarios call, with their inputs and outputs, in the
