@@ -126,7 +126,8 @@ only those files.
   and refuses the event while `packages/core/api/v1/*.json` is stale or has uncommitted changes
   (`scripts/factory/contract.mjs`). A prompt can't scope it away: any change to a tool's or
   operation's schema or description makes it stale, wherever the change is. Only the owner, outside
-  item workspaces, can skip it (`--no-contract`).
+  item workspaces, can skip it (`--no-contract`). Where the factory itself already runs in a sandbox
+  (its tests in a session), which a second sandbox can't be applied inside, the guard runs plainly.
 - **The CI fixer can't edit tests.** If a test is wrong, the item goes back to the owner.
 - **A red `main` stops the line** (`factory line stop`).
 - **Browser work runs through the factory.** Chromium can't start in a session's sandbox (it

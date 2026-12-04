@@ -1239,15 +1239,28 @@ const commands = {
         run: (command, args) => {
           // sandbox-exec exists only on macOS, where the factory runs; elsewhere (CI runs the
           // factory's tests on Linux) the guard runs plainly, since there is no home to hide.
+          const plain = () => args.slice(2);
           if (command === "sandbox-exec" && process.platform !== "darwin")
-            [command, ...args] = args.slice(2);
-          const r = spawnSync(command, args, {
-            cwd: item.worktree,
-            encoding: "utf8",
-            maxBuffer: 64 * 1024 * 1024,
-            env: { ...process.env, PATH: `${dirname(process.execPath)}:${process.env.PATH}` },
-          });
-          return { status: r.status ?? 1, output: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+            [command, ...args] = plain();
+          // Node's own folder goes after the caller's PATH, never ahead of it: it may hold a
+          // pnpm too (Homebrew, corepack), which would shadow the one the caller chose.
+          const go = (c, a) => {
+            const r = spawnSync(c, a, {
+              cwd: item.worktree,
+              encoding: "utf8",
+              maxBuffer: 64 * 1024 * 1024,
+              env: { ...process.env, PATH: `${process.env.PATH}:${dirname(process.execPath)}` },
+            });
+            return { status: r.status ?? 1, output: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+          };
+          let r = go(command, args);
+          // A sandbox can't be applied inside another: when the factory itself already runs in
+          // one (a session's sandbox, as when its tests run in a session), sandbox-exec exits 71
+          // before the guard starts. That sandbox already hides the factory's home, so the
+          // guard runs plainly there. The real call, from outside any sandbox, is unchanged.
+          if (command === "sandbox-exec" && r.status === 71 && /sandbox_apply/.test(r.output))
+            r = go(plain()[0], plain().slice(1));
+          return r;
         },
       });
       if (problem) throw new TransitionError(`not yet: ${problem}`);
