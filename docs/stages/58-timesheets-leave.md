@@ -86,7 +86,7 @@ builds is in [Step 7: the Jobs seam](#step-7-the-jobs-seam-amended-2026-12-04); 
   triggers over leave and leave lines in pay (step 3, migration 1272), Rostering's tools and
   notification words (step 5), the screens (step 6), the `forget` additions (with `staffing.forget`).
 
-- **Step 5** — in progress — branch `factory/s58-5` — Rostering's tools, settings, labels, notification words
+- **Step 5** — built — PR #758 — Rostering's tools, settings, labels, notification words
   (no migration; ADRs 0851 and 0626 amended): Rostering's 26 tools over the host's time and leave
   operations (the team's 11, the rosterers' 11, pay's 4), every one `humanOnly` but `leaveTypes`
   and `saveLeaveType` (`personApproves`), notes, whys, amounts and changed times redacted; the
