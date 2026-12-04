@@ -89,7 +89,7 @@ proved on small fixes: `factory screens proved` lets them in.
 | design | Fable (`roles/design.md`), screens only | `design-pass` or `design-fail` |
 | walkthrough | the owner watches the recorded walkthrough | `walkthrough-approve`, or `walkthrough-comment` (counts as rework) |
 | ci | GitHub Actions; `factory reconcile` reads the result | `ci-passed` on the verified commit, or `ci-failed` |
-| ci-fix | Sonnet (`roles/ci-fixer.md`) | `fixed --sha S`, which goes back to verify |
+| ci-fix | Sonnet (`roles/ci-fixer.md`) | `fixed --sha S`, which goes back to verify; a re-run with no new commit (S is still the verified commit) goes back to ci with the verdict kept |
 | merge | `factory merge` | merged through the merge queue |
 
 **Limits:** ten returns from the verifier and ten from the design check (each its own count), and

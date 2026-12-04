@@ -33,6 +33,9 @@ waits for an interview. Roadmap stage 39, issue
 time spent; built on `stages` and Tasks". It carries the working core of the next vertical, trades
 and services.
 
+Amended 2026-12-04, agreed with the owner in an interview: answers for steps 4, 6 and 8, which the
+software factory held as too thin to test, are in "Steps 4, 6 and 8 in detail" below.
+
 ## Goal
 
 A trades or services business runs its work from first call to invoice in one place. An enquiry
@@ -211,11 +214,11 @@ spent as a record (it is stage 58's time entry).
 | Object | What | Behaviour |
 | --- | --- | --- |
 | `jobs.pipeline`, `jobs.stage` | Kinds of job and their steps, as Deals' (seeded: Trades, Projects) | Settings |
-| `jobs.job` | Title, customer (Person), organisation (optional), site, pipeline, stage, billing basis (`fixed` or `time_and_materials`), default rate, owner, the lead it came from (optional), description, lost reason; host facts: `acceptedAt`, `acceptedBy` (quote, or office on the customer's word), `signedOffAt`, `invoicedAt` | `stages`; `customer`; `workedOn` (live in its open stages, readers `jobs:manage`); `team` (the crew places' people, for notes and files); `timelineLinks: ["organisation"]` |
+| `jobs.job` | Title, customer (Person), organisation (optional), site, pipeline, stage, billing basis (`fixed` or `time_and_materials`), default rate, owner, the lead it came from (optional), description, work done (`workDone`, what the customer signs off), lost reason; host facts: `acceptedAt`, `acceptedBy` (quote, or office on the customer's word), `signedOffAt`, `invoicedAt` | `stages`; `customer`; `workedOn` (live in its open stages, readers `jobs:manage`); `team` (the crew places' people, for notes and files); `timelineLinks: ["organisation"]` |
 | `jobs.site` | Address lines, customer, **access notes** (gate or lockbox codes, pets, parking), hazards | `customer` reads the address only; access notes restricted (Privacy) |
 | `jobs.visitType` | A kind of visit (Site visit, Electrical, Plumbing, Clean): default length, checklist (optional) | The `kind` qualifications are for |
 | `jobs.visit` | A job, a visit type, starts, ends, zone, arrival window shown to the customer, notes for the crew | `states`: `booked`, `on_the_way`, `on_site`, `done`, `missed`, `cancelled` (final) |
-| `jobs.assignment` (crew place) | The visit, the staff account, lead or not | `staffed` (who: the account; live: `booked`, `on_the_way`, `on_site`; `timesFrom: "visit"` copies start, end, zone and visit type); `states.follows` the visit; `checklists` from `visitType.checklist`; `partOf` the visit's job (stage 58) |
+| `jobs.assignment` (crew place) | The visit, the staff account, lead or not, the person's first name as the customer sees it (`firstName`) | `staffed` (who: the account; live: `booked`, `on_the_way`, `on_site`; `timesFrom: "visit"` copies start, end, zone and visit type); `states.follows` the visit; `checklists` from `visitType.checklist`; `partOf` the visit's job (stage 58) |
 | `jobs.line` | The job, kind (`estimate`, `variation`, `material`, `labour`), description, quantity, unit, unit price, cost (optional), the item it names (optional: a Shop variant or an Invoicing price-list item), tax code, the variation it belongs to (for variation lines), the time entries it covers (labour lines) | `states`: `draft`, `approved`, `billed` (host), `void`; `billable` |
 | `jobs.variation` | A change to agreed work: the job, why, who asked, its lines | `states`: `proposed`, `approved` (by the customer, or by the office on their word, recorded as which), `declined`, `withdrawn`; record acceptance |
 | `jobs.rate` | A charge-out rate (Standard, After hours, Apprentice): price per hour | Settings |
@@ -261,13 +264,14 @@ All are Jobs' tools unless named as host operations. Staff audience unless said.
 | `proposeVariation` | a person with a place on the job, or `jobs:manage` | write | Asks the customer by link, account or on the phone |
 | `approveVariation` (office, on the customer's word) | `jobs:manage`, a person only | write; `humanOnly` | Recorded as the office's, never the customer's |
 | `recordAcceptance` (office, before stage 35: a paper estimate or the customer's word) | `jobs:manage`, a person only | write; `humanOnly` | Sets `acceptedAt` with `acceptedBy: office`; with stage 35, a quote's acceptance sets it |
-| `startSignOff` (on the worker's phone) | the crew place's person, or `jobs:manage` | write | Opens a one-time, short-lived customer view (below) |
+| `startSignOff` (on the worker's phone) | the crew place's person, or `jobs:manage`; a person only | write | Opens a one-time, short-lived customer view (below) |
+| `startApproval` (a variation, on the worker's phone) | the crew place's person, or `jobs:manage`; a person only | write | The same view, for a variation (step 4) |
 | `draftLabour`, `approveLine`, `voidLine` | `jobs:prices` | write | Labour lines from approved time |
 | `unbilled { jobId }`, `jobSummary` | `jobs:prices` (totals); `jobs:manage` (the rest) | read | What stage 35 will invoice; the CSV |
 | `exportUnbilled` (CSV) | `jobs:prices`, a person | read (audited) | Until stage 35 (decision 9) |
-| `sendJobLink`, `revokeJobLink` | `jobs:manage` | write | Host mail; rotates on request |
-| Customer: `me.jobs` section reads; `approve`, `decline` a variation; `signOff` | **customer**: the job's Person, by account or link | write | **Opens operations to customers** (reviewed, ADR 0402) |
-| Host: `billable.claim`, `billable.release` | stage 35's invoice operations only | host | Never a tool |
+| `sendJobLink`, `revokeJobLink` | `jobs:manage` | write | Host mail; each email its own token, revoke ends them all (step 6) |
+| Customer: `me.jobs` section reads; `approveChange`, `declineChange` a variation; `signOff` | **customer**: the job's Person, by account or link | write | **Opens operations to customers** (reviewed, ADR 0402) |
+| Host: `billable.claim`, `billable.release` | stage 35's invoice operations only (`invoice.fromRecord`, `.addLine`, `.removeLine`, `.delete`, `.issue`, `.void`, `creditNote.issue`) (step 8) | host | Never a tool |
 
 Permissions: `jobs:manage` (members, admins), `jobs:schedule` (members, admins; with Rostering
 installed, the rosterers' right, decision 7), `jobs:prices` (restricted: admins and by grant,
@@ -283,6 +287,7 @@ browser view, which holds no staff credential, so the customer sees only the job
 variation and the signature or typed-name capture; going back to the staff app needs the app's own
 unlock. The phone can instead show a QR for the customer's own phone. The acceptance records "on
 the business's phone, started by" the crew member, as stage 44's desk session records its device.
+Where the page is served, what it shows and who may sign on it are in "Step 4" below.
 
 ### Screens
 
@@ -303,8 +308,9 @@ the business's phone, started by" the crew member, as stage 44's desk session re
 
 Through host mail and routine mail (ADR 0590), each kind an admin's to turn off:
 
-- To the customer: visit booked or moved, the day before, "on our way" (when the crew marks it),
-  the sign-off copy (stage 44's copy): routine mail, no links. The job link, a variation to approve
+- To the customer: visit booked or moved, the day before, "on our way" (when the crew marks it):
+  routine mail, no links. The copy of an approval or a sign-off is stage 44's copy, host mail with
+  its PDF, sent from step 4. The job link, a variation to approve
   and work to sign off carry a link, so they go as host mail (as Agreements' and orders' do). Email
   now; texts wait for stage 30, whose consent rules govern them.
 - To staff: put on or taken off a visit (the staffing notices), a variation approved or declined, a
@@ -342,6 +348,308 @@ Through host mail and routine mail (ADR 0590), each kind an admin's to turn off:
   billed lines keep the lines and amounts as the business's records, for the business to confirm
   with its accountant or lawyer how long. A staff member leaving keeps their name on past crew
   places and loses future ones through `user.deactivate`.
+
+## Steps 4, 6 and 8 in detail
+
+Agreed with the owner, 2026-12-04 (interview).
+
+The software factory's contract writers held steps 4, 6 and 8 on 2026-12-04: the spec above left
+behaviour that a test would have had to invent. This section gives the answers. The trades brief ([`docs/domains/trades.md`](../domains/trades.md), 2026-12-03) puts
+variations approved by the customer, the customer's sign-off and quotes accepted by link in its
+second wave, and an invoice from the job in its first: so step 8 matters first, and steps 4 and 6
+are not urgent.
+
+ADR numbers: block BJ's 0755 and 0756 are taken (step 3's note), so the ADRs still to write are
+**0753** (acceptance of a record, step 4), **0754** (the customer's record link, step 6), **0757**
+(`billable`, step 8) and **0758** (Jobs in My account, step 7).
+
+### Step 4: acceptance of a record
+
+**What the step builds.** The platform model; the office's record on the customer's word as an
+acceptance; and the hand-over on the business's phone, end to end (its token, its page and its
+calls). The customer's link and My account are step 6's, and use what this step builds. The emailed
+copy is this step's.
+
+**Two points, each asking every time for its record.** Jobs declares two agreement points that ask
+for each record, not once per person: `variation` on `jobs.variation` and `signoff` on `jobs.job`.
+A current acceptance of the same document does not count for another variation or another job.
+
+**The business's wording is required first, as a quote's terms are** (stage 35: "the business
+publishes its quote terms before the first quote is sent"). Until a published document is attached
+at a point, a customer cannot approve or sign off by any path (`no_wording`, naming the point);
+the office can still record a variation on the customer's word. The document's "how" (a typed name
+or a drawn signature) is the capture. No wording ships.
+
+**What a variation's approval covers** (its fingerprint, and what is held once accepted): the
+job's title; the variation's title, why and who asked; each line's description, quantity, unit and
+unit price; and the total.
+
+- **Prices.** On a fixed-price job every line must be priced (by someone with `jobs:prices`) before
+  the customer is asked by any path (`not_priced`, naming the lines): the customer sees each line's
+  price and the total before agreeing. On a time and materials job unpriced lines are allowed and
+  the customer sees "charged at the job's rates" instead of a total. The customer's view shows the
+  prices even on the crew's phone; the crew's own screens still show none (decision 5).
+
+**What a sign-off covers.** A new field on the job, **`workDone`** (long text, "Work done": what
+was done, written by the crew place's person or the office before the sign-off), the job's title,
+the site's address, the dates of its done visits and the titles of its approved variations. **No
+prices, no lines.** Starting a sign-off needs `workDone` (`no_work_done`).
+
+**The record.** An acceptance of a record names the record (object and id), a **fingerprint**
+(SHA-256 of the canonical JSON of what was shown, as listed above), the snapshot shown itself
+(kept with it, so the copy and its PDF show exactly that), the version of the attached document
+(none only for the office's record), who (below), how (`typed`, `drawn`, `office`), the channel
+(`handover`, `link`, `account`, `office`) and the host's time. The database refuses any change to
+it and any delete, as ADR 0642's for a document's acceptance (erase and merge moving or clearing
+who it names). Whether it is a table of its own or columns on `core_agreement_acceptance` is the
+build's.
+
+- **The fingerprint is checked when accepted.** The host recomputes it from the record as it is in
+  the accepting batch; if anything covered changed since the page was shown, the acceptance is
+  refused (`changed`: "This changed since it was shown. Look again.") and nothing is written.
+- **The hold.** Once a variation has an acceptance (any channel, the office's included), its
+  title, why and who asked, and its lines' description, quantity, unit and unit price, refuse every
+  writer: `record.update`, a tool, an import and the host. Once a job is signed off its title and
+  `workDone` are held. The refusal is in the database, by triggers the reconciler builds for an
+  object that declares a record point (as step 2's are), never a migration on an `x_*` table.
+  Voiding an approved variation line stays possible for `jobs:prices` (charging less); the
+  acceptance keeps what was approved.
+- **Once only.** A variation is decided once (its states are final). A job is signed off once
+  (`already_signed_off`); `signedOffAt` is never cleared.
+
+**Who signs on the business's phone: a sign-off and an approval differ.**
+- **A sign-off**: whoever the crew hands the phone to: the customer, or someone present for them (a
+  tenant, a site manager). It is recorded as "Signed on site by [typed name] on the business's
+  phone, started by [crew member]", never as the job's customer's own act or account. The copy goes
+  to the job's customer, so they hear of it.
+- **Approving a variation (extra cost)**: only the job's customer. On the phone, the crew member
+  starting it confirms the person in front of them is the job's customer (`startApproval` requires
+  `customerPresent: true`, refused otherwise with `customer_only`), and the page asks "Are you
+  [the customer's name]?" before the capture. It is recorded as "Approved on site by [the
+  customer's name], typed as [typed name], on the business's phone, started by [crew member], who
+  confirmed it was them", with `decidedBy: customer`. Someone else on site (a tenant, a site
+  manager) cannot approve extra cost: the customer approves by their link or account, or the office
+  records the customer's word from a phone call or an email.
+- On the link and in My account either act is the customer's own (`self`).
+
+**The office's record on the customer's word.** Jobs' `approveVariation` and `declineVariation`
+(built in step 5) also record an acceptance with channel `office`, the staff user and their note,
+shown as "Recorded by [staff] on the customer's word on [date]" (as a paper acceptance is), never
+as the customer's. It takes the hold, and the customer is emailed a copy saying so. There is no
+office sign-off: a sign-off is always the customer's or someone's on site (decision 3).
+
+**The hand-over on the business's phone** (ADR 0649's model, adapted):
+- Jobs' tools **`startApproval { variationId, customerPresent }`** and **`startSignOff { jobId }`** (the crew
+  place's person on the job, or `jobs:manage`; `humanOnly`) ask the host for a one-time token for
+  that record and act, and answer its URL and when it ends. The token is 256 bits, kept as its
+  hash; it opens once, within 15 minutes. Starting another for the same record ends the earlier
+  one.
+- **The page is on the desk origin** (`desk.` before the host's name, ADR 0649), at `/accept`: the
+  origin that holds no staff session and refuses one. Opening the URL exchanges the token for a
+  `__Host-` cookie bound to that page, as `desk.claim` does; the page's calls
+  (`handover.show`, `handover.accept`, and `handover.decline` for a variation) are core operations
+  open to the public, `deskOnly` and `hostInternal`, reached only from that origin's handler, each
+  on its one hand-over. They end at acceptance, at decline, or 15 minutes after the start. A
+  deployment without the desk hostname refuses both tools (`no_handover`); its customers use the
+  link.
+- **On the phone**: the native app opens the URL in the system browser view (no app credential in
+  it; back to the app needs its unlock). The web blocks show it only as a **QR code** for the
+  customer's own phone, never opened in the same browser as the staff sign-in. The native app can
+  show the QR too.
+- **The page shows** the business's name, the record's title, the snapshot (above), the business's
+  wording, the capture, and where the copy goes, masked (`s•••@e•••.com`). Declining a variation
+  takes an optional reason. A sign-off has no decline: closing the page records nothing.
+- **Refused at the start**: a job with no customer (`no_customer`) or a customer with no email
+  address (`no_address`: the office adds one; the crew cannot); a variation not `proposed`; a job
+  already signed off; a sign-off while a variation is `proposed` (`variation_waiting`); a job in a
+  `lost` stage.
+
+**What accepting does, in one batch.** A variation: the acceptance, the variation `approved` (or
+`declined`) with `decidedBy: customer` and `decidedAt`, its lines following it (built), the copy
+queued. A sign-off: the acceptance, the job's `signedOffAt` (a host fact, ADR 0750), the copy
+queued. **The host does not move the job's stage**: the office moves it (the staff notice "job
+signed off" tells them), as `recordAcceptance` moves a job only to a stage a person names.
+
+**The copy is this step's**: stage 44's copy (host mail, ADR 0645), with a PDF of the snapshot and
+the wording, to the job's customer's address, for every acceptance of a record (hand-over, link,
+account and the office's record).
+
+**The AI** may not start a hand-over, accept, decline or record the office's word (all `humanOnly`
+or the customer's).
+
+**Step 4's acceptance criteria**:
+
+1. With no document attached at `variation`, `startApproval` is refused (`no_wording`); attached,
+   it answers a URL on the desk origin and an end 15 minutes on.
+2. On a fixed-price job, a variation with an unpriced line cannot be started (`not_priced`); on a
+   time and materials job it can.
+3. The URL opens once: a second open, or an open after 15 minutes, is the not-found answer. A
+   staff operation called from the page is refused, and the page's calls refuse a staff session.
+4. Accepting with a typed name approves the variation and its lines in one batch, records the
+   acceptance with the fingerprint, the snapshot, the job's customer as who approved (the name
+   typed beside it) and the crew member who started it and confirmed it was them, and queues the
+   copy to the customer's address.
+5. A variation line or the variation's title changed after the page was shown: accepting is
+   refused (`changed`) and nothing is written.
+6. After approval, changing the variation's title, why or who asked, or a line's words or numbers,
+   is refused to `record.update`, a tool, an import and the host; voiding a line by `jobs:prices`
+   is not.
+7. `approveVariation` by the office records an acceptance shown as the office's, holds the same
+   fields and emails the customer a copy; an AI's call is refused.
+8. `startSignOff` is refused with no `workDone`, with a variation proposed, with no customer
+   address, and on a job already signed off.
+9. A sign-off on the phone sets `signedOffAt`, leaves the stage as it was, holds the title and
+   `workDone`, and emails the copy; the Signed off stage then accepts the job.
+10. With no desk hostname, both tools are refused (`no_handover`).
+11. `startApproval` without `customerPresent: true` is refused (`customer_only`); nothing on the
+    phone records an approval as anyone but the job's customer.
+
+### Step 6: the customer's record link and customer scope
+
+**Who gets the link: the job's customer only** (the job's Person). For agency work the job's
+customer is the property manager, with the agency as its organisation. A party on the job (stage 89
+step 5: a landlord, a tenant) gets no link and no reach now (ADR 1141: opening one is a reviewed
+change for a later step).
+
+**The tools.**
+- **`sendJobLink { jobId, reason }`** (`jobs:manage`; outbound: an AI's waits for a person), with
+  `reason` one of `job` ("your job"), `approve` (a variation waiting; names it) or `signOff` (work
+  ready to sign off). The host makes a new token (256 bits, only its hash kept, as ADR 0428's) and
+  sends it as host mail to the customer's primary address. Refused: no customer (`no_customer`), no
+  address (`no_address`), `approve` with no proposed variation, `signOff` when the job cannot be
+  signed off (step 4's refusals), and a job closed more than 90 days.
+- **Each email carries its own token, and earlier ones keep working**, so an older email or one the
+  customer forwarded still opens the job. At most 20 live tokens a job; the oldest is retired
+  first.
+- **`revokeJobLink { jobId }`** (`jobs:manage`) ends every token of the job at once. Rotating is
+  revoking and sending again.
+- **A token opens the job while it is open and for 90 days after it closes** (a `won` or `lost`
+  stage), and stops at erase of the Person, at revoke, and when the job's customer changes.
+
+**What a token opens.** The hosted page `/job/<id>?token=…` on the host's address (as the guest
+order page). Every call from it carries the token; the host resolves it to a **link principal**:
+the customer audience, as the job's Person, narrowed to that one job and what reaches it.
+Customer operations then answer as for a signed-in customer but find nothing else (other jobs,
+orders, agreements, the profile are the not-found answer). A wrong id, a wrong token, a revoked
+and an expired one are one answer. Rate limited per address.
+
+**What a customer reads** (declared on Jobs' objects; the same for the link and a signed-in
+account, which sees all their jobs):
+
+| Object | Reached | Fields |
+| --- | --- | --- |
+| `jobs.job` | `customer` (the job's Person) | title, description, site, `workDone`, `signedOffAt` (not the stage: stage names are the office's words) |
+| `jobs.site` | `customerVia` from the job's `site` (built) | the address lines only |
+| `jobs.visit` | from the job, through the visit's `job` | starts, ends, zone, arrival window, state (never notes for the crew) |
+| `jobs.assignment` | from the job, through `visit.job` | the crew member's first name only, booked places only |
+| `jobs.variation` | from the job, through `job` | title, why, state, decided at |
+| `jobs.line` | from the job, through `variation.job` (variation lines only) | description, quantity, unit, unit price |
+
+- **Reaching through a relation that points back** is new seam design: `customerVia` gains a
+  **`path`**, a chain of at most three relations from this object to one of the customer's own
+  records, with the same rules as the mine reach's `path` (ADR 0755). ADR 0439 said a path could be
+  added "without changing its meaning"; its single forward `field` stays. The isolation suite
+  gains every Jobs object, as a signed-in customer and as a link holder.
+- **A first name** is kept on the crew place when it is made (`firstName`, read-only, from the
+  account's name, as a line keeps who recorded it): no staff account is read by a customer.
+- **Never** time entries, costs, estimate lines (a quote is stage 35's), materials, labour,
+  notes, private files (the client notes stage's sharing decides those), access notes, or anyone's
+  account.
+
+**The customer's moves are in this step**: `approveChange` and `declineChange` (a variation) and
+`signOff` (a job), Jobs' tools open to the customer audience (a reviewed change, ADR 0402, listed in
+`open-operations.json`), each making step 4's acceptance with channel `link` or `account`, as the
+customer's own, with step 4's refusals. So **step 6 needs step 4**.
+
+The My account section, the attention kinds and the screens stay step 7's.
+
+**Step 6's acceptance criteria**:
+
+1. `sendJobLink` emails a link that opens that job's title, address, visits (with crew first
+   names), variations and their lines, and nothing of any other job, order or Person.
+2. Two sends make two tokens that both open the job; `revokeJobLink` ends both; a third send
+   works.
+3. A job with no customer, or a customer with no address, is refused with its reason.
+4. A link holder approves a variation with a typed name: the acceptance is the customer's own
+   (`link`), the variation and its lines are approved, the copy goes.
+5. A link holder reads no notes for the crew, cost, time, estimate or material line, access note
+   or staff account; filtering or sorting on those fields finds nothing (the isolation suite).
+6. A token 91 days after the job closed, after revoke, or after the job's customer changed opens
+   nothing, with the same answer as a wrong token.
+7. A signed-in customer sees each of their jobs the same way, and no one else's.
+
+### Step 8: `billable` and invoicing a job's lines
+
+**Split in two**, because labour lines need time entries (stage 58 step 7, not built): **step 8**
+bills a job's lines and needs only stage 35's issue (step 3, built); **step 8b** covers time
+entries with labour lines once stage 58 step 7 is built. A quote's acceptance moving the job is
+**step 9**, after stage 35 step 6 (quotes).
+
+**`billable`** (ADR 0757): an object declares that its records are lines an invoice can take, which
+of its records may be taken, and the permission that reads their prices. Jobs declares: approved
+lines; on a fixed-price job only `estimate` and `variation` lines, on a time and materials job only
+`labour` and `material` lines (criterion 11); permission `jobs:prices`. Whole lines only: no part
+of a line is billed (progress claims beyond whole lines are out of scope).
+
+**How the office invoices a job**:
+- **`invoice.fromRecord { about: { object, id }, lineIds? }`** ("Invoice this job"; stage 35's
+  `invoices:write` and the declared `jobs:prices`): a draft invoice about the job, holding every
+  claimable unclaimed line (or the ones named), in the job's order. Bill-to: the job's organisation
+  with its customer as contact, else the customer; with neither, refused (`no_bill_to`). Staff may
+  change the bill-to on the draft.
+- **`invoice.addLine`** gains a third source, `{ billable: { object, id } }`, to add one line to a
+  draft.
+- **The line on the invoice** takes the job line's description, quantity and unit, and its unit
+  price (before tax) converted to the document's tax mode as a record line's is; its tax rate is
+  the line's tax code where it names one of the business's rates, else the default. A job line
+  with no price is refused (`not_priced`, naming it). On the draft its words and numbers are not
+  edited (a staff discount may be added); to change one, remove it and correct the job line.
+
+**When a line is claimed, billed and released**:
+- **Claimed when it is put on a draft.** A claim row (`core_billable_claim`, unique per line) is
+  written in the draft's batch, so two drafts can never hold one line: the second is refused
+  (`already_claimed`, naming the document). Removing the line from the draft, or deleting the
+  draft, deletes the claim.
+- **Billed when the invoice is issued.** In `invoice.issue`'s batch the host moves each claimed
+  line `approved` → `billed` and sets the job's `invoicedAt` if it is empty.
+- **Released by a void, or by a credit note that credits the whole line.** The claim is deleted
+  and the line moved `billed` → `approved` in that batch, so it shows as unbilled again (the office
+  bills it again or voids it). A credit note for part of a line releases nothing.
+- **`invoicedAt` is cleared** when no issued invoice that is not void or fully credited still
+  claims a line of the job; the job's stage is not moved back, and the office is told.
+- **A claimed line cannot be voided** or replaced in Jobs (`on_invoice`, naming the document) until
+  it is off the draft or released.
+- **Jobs' `unbilled` and the CSV** leave out billed lines and show a line on a draft as "on a
+  draft invoice".
+
+**Step 8's acceptance criteria**:
+
+1. `invoice.fromRecord` on a fixed-price job makes a draft of its approved estimate and variation
+   lines, priced from them, and leaves material and labour lines off; on a time and materials job
+   the reverse.
+2. The same line on a second draft is refused (`already_claimed`), by the operation and by the
+   database; two drafts at once: exactly one holds it.
+3. Removing the line from the draft, or deleting the draft, makes it claimable again.
+4. Issuing moves its lines to `billed` and sets `invoicedAt`; the Invoiced stage then accepts the
+   job.
+5. Voiding the invoice moves the lines back to `approved`, deletes the claims and clears
+   `invoicedAt` when no other invoice claims the job's lines; the stage is unchanged.
+6. A credit note for a whole line releases it; one for part of a line does not.
+7. An unpriced line is refused; a caller without `jobs:prices` cannot add a job's lines.
+8. Voiding a line that is on a draft is refused in Jobs.
+
+**Step 8b: time on a job and labour from it** (needs stage 58 step 7):
+Jobs declares `workedOn` and `partOf` (Time, above), its `clockIn` and `clockOut` tools, and
+`draftLabour`. When a labour line is approved, the host records each time entry it covers
+(`core_billable_cover`, unique per entry, so an entry is covered once, refused by the database);
+voiding a labour line that is not claimed releases its entries. This is criterion 10's second half
+and criterion 7.
+
+**Step 9: a quote's acceptance moving the job** (needs stage 35 step 6):
+"Quote this job" copies the job's estimate lines into a draft quote about the job (copying is not a
+claim: a quote bills nothing); when the customer accepts a quote about a job, its batch sets the
+job's `acceptedAt` with `acceptedBy: quote` and approves the estimate lines it came from. Built
+once, here or in stage 35 step 6, whichever comes first (stage 35's Overlaps).
 
 ## Out of scope
 
@@ -418,7 +726,9 @@ Through host mail and routine mail (ADR 0590), each kind an admin's to turn off:
   - **Stage 48, My account** (`portal`, `me.attention`): the customer section in step 7.
   - **Stage 47** (pack screens) for the office's web screens.
   - **Stage 44 step 6** (the desk session's model), which the phone hand-over follows.
-  - **Stage 35, Invoices and quotes**: `billable` in step 8; Jobs ships without it (the CSV).
+  - **Stage 35, Invoices and quotes**: `billable` in step 8 (on its step 3, built), a quote's
+    acceptance in step 9 (on its step 6); Jobs ships without it (the CSV).
+  - **Stage 58 step 7** for step 8b (labour lines covering time entries).
 - **Optional**: Rostering (the shared roster; who assigns and approves time); Leads (an enquiry's
   source); Shop (materials from its catalogue, later stock); stage 29 (web enquiries); stage 30
   (texts).
@@ -442,10 +752,11 @@ ADRs the build writes:
    phone without its credential (amends 0641 and 0642).
 5. **0754** The customer's record link (amends 0428; a reviewed customer opening under 0402).
 6. **0755** `billable`: lines taken once, released on void, time covered once (with stage 35).
+   Written as **0757**, since 0755 went to the mine reach.
 7. **0756** The Jobs pack: one record for jobs and projects, crew places, lines and billing bases,
    the crew role, time as stage 58's entry.
 8. **0757** Jobs in My account: the section and the `approve_change` and `sign_off` attention kinds
-   (amends stage 48's ADR on attention when written).
+   (amends stage 48's ADR on attention when written). Written as **0758**.
 
 ## Suggested build order
 
@@ -454,11 +765,13 @@ ADRs the build writes:
 | 1 | Stage rules on host facts | `packages/sdk/src/behaviour.ts`, `packages/core/src/records/transitions.ts` | Steps 2, 3, 6; **collides** with any work on the transition engine (stage 37's `stockMoves`) |
 | 2 | Times that follow (`staffed.timesFrom`) | `packages/sdk/src/staffed.ts`, `packages/core/src/staffing/`, a migration if the claim's triggers change | Steps 1, 3; **collides** with stage 58 step 1 and Rostering follow-ups in `staffing/` |
 | 3 | The "mine" reach for pack roles | `packages/core/src/pack-roles.ts`, `packages/sdk/src/manifest.ts`, the visibility seam | Steps 1, 2; **collides** with anything in `pack-roles.ts` (stage 47 step 1, stage 38 step 2) |
-| 4 | Acceptance of a record (variation approval and sign-off; the phone view) | `packages/core/src/agreements/`, a migration | After stage 44 step 6; **collides** with other Agreements steps and any `core_write_guard` remake |
+| 4 | Acceptance of a record (variation approval and sign-off; the phone view on the desk origin; the copy) | `packages/core/src/agreements/`, `apps/app/src/server/http/desk.ts`, `packs/jobs`, a migration | After stage 44 step 6; **collides** with other Agreements steps, desk origin work and any `core_write_guard` remake |
 | 5 | The Jobs pack's spine: objects, pipelines, crew places, lines, variations (office approval), rates, `workedOn` and `partOf`, tools, settings, views, the CSV | `packs/jobs` (new) | After 1 to 3 merge (or stubbed in tests); time tools after stage 58 steps 1 and 7; beside any other pack |
-| 6 | The customer's record link and customer scope | `packages/core` (visibility seam, HTTP surface, `open-operations.json`) | Step 4; **collides** with other customer-audience work (stage 48 steps 3 and 4) |
+| 6 | The customer's record link and customer scope, and the customer's moves | `packages/core` (visibility seam, `customerVia`'s `path`, HTTP surface, `open-operations.json`), `packs/jobs` | **After step 4**; **collides** with other customer-audience work (stage 48 steps 3 and 4) |
 | 7 | Blocks and screens: office (stage 47), crew (native and web), the My account section and attention kinds, photos through the client notes stage, routine and host mail | `packs/jobs/blocks`, `packs/jobs/client`, `apps/app/e2e`, the site and `SITE.md` | After stage 47, stage 48 and the client notes stage's files; **collides** with stage 48's attention code |
-| 8 | `billable` and the seam with stage 35 | `packages/sdk`, stage 35's `invoices/` area, a migration | With or after stage 35's invoice issuing; **collides** with `orders/` work (stage 34 step 1) |
+| 8 | `billable` and invoicing a job's lines (no time) | `packages/sdk`, stage 35's `invoices/` area, `packs/jobs`, a migration | After stage 35 step 3 (built) and step 5; **collides** with `invoices/` and `orders/` work |
+| 8b | Time on a job and labour from it | `packs/jobs`, `packages/core/src/invoices/`, a migration | After step 8 and stage 58 step 7 |
+| 9 | A quote's acceptance moving the job | `packages/core/src/invoices/`, `packs/jobs` | After step 8 and stage 35 step 6 |
 
 ## Size
 
@@ -490,9 +803,12 @@ stage 35.
 
 ## Questions for the owner
 
-None open. Every question was decided as best practice (decisions 1 to 5 and 7 to 10); the pay
-question was the owner's own answer in the Timesheets and leave interview (decision 6). The owner
-may override any of them.
+None open from the first interview. Every question was decided as best practice (decisions 1 to 5
+and 7 to 10); the pay question was the owner's own answer in the Timesheets and leave interview
+(decision 6). The owner may override any of them.
+
+The answers for steps 4, 6 and 8 were agreed with the owner in an interview on 2026-12-04 ("Steps
+4, 6 and 8 in detail"). Nothing is open.
 
 ## Risks
 
@@ -576,8 +892,8 @@ may override any of them.
   `states.follows` onto the crew place as deciding (ADR 0755, Consequences); prices without `jobs:prices` and
   access notes on the visit's day only (field rules, not the reach).
 
-- **Step 4** — not built — needs: stage 44 step 6 — Acceptance of a record: variation approval
-  and sign-off, the phone view
+- **Step 4** — not built — needs: stage 44 step 6 — Acceptance of a record:
+  variation approval and sign-off, the phone view
 
 - **Step 5** — built — PR #505 — The Jobs pack's spine (branch `feat/stage-39-jobs-pack`):
   `packs/jobs` (`@composable-os/pack-jobs`). Jobs on `stages` with the seeded Trades and Projects
@@ -604,9 +920,17 @@ may override any of them.
   sites, visit types, rates, pipelines and stages (ADR 1050; jobs, visits, crew places, lines and
   variations are the tools'), the visit's calendar (ADR 1051), and the hosted product offers it
 
-- **Step 6** — not built — The customer's record link and customer scope
+- **Step 6** — not built — needs: step 4 — The customer's record link and
+  customer scope
 
 - **Step 7** — not built — needs: step 5, stage 47, stage 48, stage 56 step 3 — Blocks and
   screens: office, crew, the My account section and attention kinds, photos, routine and host mail
 
-- **Step 8** — not built — needs: stage 35 step 3 — `billable` and the seam with stage 35
+- **Step 8** — not built — needs: stage 35 step 3, step 5 — `billable` and
+  invoicing a job's lines
+
+- **Step 8b** — not built — needs: step 8, stage 58 step 7 — Time on a job and
+  labour from it
+
+- **Step 9** — not built — needs: step 8, stage 35 step 6 — A quote's
+  acceptance moving the job

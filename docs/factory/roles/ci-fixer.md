@@ -22,4 +22,6 @@ and send `fixed`. Otherwise:
 3. **Push, then:** `factory event <id> fixed`. It runs the API contract guard first and refuses
    the event while `packages/core/api/v1/*.json` is stale: run `pnpm --filter @composable-os/core
    api-contract`, commit, push, and send it again. The item goes
-   back to the verifier, because a fix is a commit nobody has verified.
+   back to the verifier, because a fix is a commit nobody has verified. After a re-run with no
+   new commit, send `fixed` all the same: HEAD is still the verified commit, so the verdict
+   stands and the item goes straight back to wait on CI.

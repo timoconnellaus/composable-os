@@ -12,18 +12,32 @@ export async function scene(page: Page, example: string, act: () => Promise<void
     const checking = checksOn();
     if (checking) watchConsole(page);
     if (process.env.FACTORY_VIDEO === "1") {
+      // The caption sits in a closed shadow root, marked aria-hidden: Playwright's locators and
+      // `body.innerText` don't see it, so a scene that says some text is nowhere on the screen
+      // isn't failed by its own caption (issue #714). Only the video shows it.
       await page.evaluate((text) => {
-        let el = document.getElementById("factory-caption");
-        if (!el) {
-          el = document.createElement("div");
-          el.id = "factory-caption";
+        // The host keeps the id the checks hide it by (factory-checks.ts).
+        type Host = HTMLElement & { label?: HTMLElement };
+        let host = document.getElementById("factory-caption") as Host | null;
+        if (!host?.label) {
+          host = document.createElement("div") as Host;
+          host.id = "factory-caption";
+          host.setAttribute("aria-hidden", "true");
+          host.setAttribute(
+            "style",
+            "position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;pointer-events:none",
+          );
+          const root = host.attachShadow({ mode: "closed" });
+          const el = document.createElement("div");
           el.setAttribute(
             "style",
-            "position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;padding:10px 14px;border-radius:8px;background:rgba(17,17,17,.88);color:#fff;font:600 15px/1.35 system-ui,sans-serif;pointer-events:none",
+            "padding:10px 14px;border-radius:8px;background:rgba(17,17,17,.88);color:#fff;font:600 15px/1.35 system-ui,sans-serif",
           );
-          document.body.appendChild(el);
+          root.appendChild(el);
+          host.label = el;
+          document.body.appendChild(host);
         }
-        el.textContent = text;
+        if (host.label) host.label.textContent = text;
       }, example);
       await page.waitForTimeout(1200);
     }
