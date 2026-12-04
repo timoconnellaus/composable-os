@@ -1667,7 +1667,8 @@ export interface CoreAgreementAcceptanceTable {
   email: Defaulted<string | null>;
   how: "typed" | "drawn" | "paper";
   typed_name: string | null;
-  channel: "web" | "app" | "paper" | "desk";
+  /** `link`: the quote's customer by its emailed link (stage 35 step 6, migration 1032). */
+  channel: "web" | "app" | "paper" | "desk" | "link";
   desk_session_id: Defaulted<string | null>;
   accepted_at: string;
   signed_on: Defaulted<string | null>;
@@ -2353,6 +2354,8 @@ export interface CoreQuoteTable extends DocumentColumns {
   decline_reason: Defaulted<string | null>;
   withdrawn_at: Defaulted<string | null>;
   expired_at: Defaulted<string | null>;
+  /** Migration 1032: the SHA-256 of the link's token, given at send; never the token itself. */
+  token_hash: Defaulted<string | null>;
 }
 
 /** Migration 1030: an invoice. Once issued, the database refuses any change to what it says. */

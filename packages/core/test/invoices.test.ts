@@ -895,13 +895,14 @@ describe("the database's rules hold for any writer", () => {
     expect(
       await env.DB.prepare("SELECT state, number FROM core_quote WHERE id = ?").bind(quote).first(),
     ).toEqual({ state: "sent", number: sent.number });
-    // And a final state stays final.
+    // And a final state stays final (accepting needs an acceptance, migration 1032, so the final
+    // state here is a decline).
     await env.DB.prepare(
-      "UPDATE core_quote SET state = 'accepted', version = version + 1 WHERE id = ?",
+      "UPDATE core_quote SET state = 'declined', version = version + 1 WHERE id = ?",
     )
       .bind(quote)
       .run();
-    for (const state of ["sent", "declined"]) {
+    for (const state of ["sent", "accepted"]) {
       await expect(
         env.DB.prepare("UPDATE core_quote SET state = ?, version = version + 1 WHERE id = ?")
           .bind(state, quote)

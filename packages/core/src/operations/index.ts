@@ -98,6 +98,7 @@ import { policyOperations } from "./policy.ts";
 import { practitionerOperations } from "./practitioner.ts";
 import { publicReadOperations } from "./public-read.ts";
 import { queryOperations } from "./query.ts";
+import { quoteOperations } from "./quote.ts";
 import { recordOperations } from "./record.ts";
 import { recordImportOperations } from "./record-import.ts";
 import { recordVersionOperations } from "./record-versions.ts";
@@ -277,6 +278,7 @@ export const coreOperations = [
   ...agreementRetentionOperations,
   ...invoiceOperations,
   ...invoiceOrderOperations,
+  ...quoteOperations,
   ...accountingOperations,
   ...journeyOperations,
 ] as const;
