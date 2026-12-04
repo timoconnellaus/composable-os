@@ -57,7 +57,12 @@ approves their own time (decision 12).
   **a held `approver` entry is never withdrawn** by its person, only corrected (`time_held`). The
   claim matched is guarded in the write's batch (`core_staff_guard`): a shift moved or given to
   someone else after the read fails the write whole.
-- **An approver decides** (`rostering:manage`: whoever rosters, decision 12):
+- **An approver decides** (`rostering:manage`: whoever rosters, decision 12).
+  _Amended 2026-12-04 (stage 58 step 7, the Jobs seam, as stage 39 agreed):_ where no pack
+  declares the roster's rules (Rostering is not installed), an entry against a record of an object
+  that declares `workedOn` is decided by a holder of that object's `readers` permission, through
+  the declaring pack's tools, and `waiting` gives them those entries only; every rule below holds
+  for them. Where Rostering is installed, its rosterers decide every entry, as before:
   - **`staffing.time.approve { ids, changes? }`**: up to 100 waiting entries in one batch, each as
     it is or, when `changes` names it, changed (start, finish, break, and a zone for them; a zone
     alone is refused). **Approved changed keeps both**: the times as recorded go to
