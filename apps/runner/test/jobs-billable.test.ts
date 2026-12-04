@@ -261,7 +261,12 @@ beforeAll(async () => {
   customer = (
     await run<{ id: string }>(
       "person.create",
-      { givenName: "Casey", familyName: unique("Customer"), email: `${unique("c")}@example.com` },
+      // An address for the copy of the office's record of a variation (step 4, ADR 0753).
+      {
+        givenName: "Casey",
+        familyName: unique("Customer"),
+        emails: [{ email: `${unique("c")}@example.com` }],
+      },
       staff(admin),
     )
   ).id;

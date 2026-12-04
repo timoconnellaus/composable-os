@@ -180,7 +180,15 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // paper copy reads the child's live guardians (ADR 0648), each then shown only if the seam lets
   // the member of staff see them (`agreement.copy.preview`); the sender checks that a guardian
   // copy's link is still live (an existence check on the link and both People, nothing read).
-  "agreements/copy.ts": [6, WHY.agreements],
+  // Stage 39 step 4 (ADR 0753): the copy of an acceptance of a record names the customer it was
+  // for (their display name, or "erased"), as a document's copy does, after the acceptance.
+  "agreements/copy.ts": [7, WHY.agreements],
+  // Stage 39 step 4 (ADR 0753): acceptance of a record. After the operation established who may
+  // act at the point (staff with its permission, the hand-over's token, the record's own
+  // customer), the host reads the record and its covered children (`viewRow`, 2; the children, 2)
+  // to snapshot what is shown, checks the same rows unchanged inside the accepting batch (the
+  // guard, 4), and reads the customer's name (1). Never answered to a caller beyond the snapshot.
+  "agreements/record.ts": [9, WHY.agreements],
   // Stage 44 step 8 (ADR 0646): erase finds a buyer's unsettled purchases by the erased Person's
   // address or id, and reads the erased Person's names (to find the paper forms that name them),
   // inside person.erase, which only an admin calls.
