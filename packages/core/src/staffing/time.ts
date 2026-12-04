@@ -14,9 +14,10 @@ import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely, type Selectable, sql } from "kysely";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
-import { getObject } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { shiftTitle } from "./changes.ts";
@@ -62,6 +63,21 @@ export interface Against extends AgainstRef {
 
 const column = (object: ObjectDefinition, field: string | undefined) =>
   (field && object.fields.find((f) => f.name === field)?.column) || null;
+
+/**
+ * An object on stages (ADR 0100): its stage relation's column, and the stage object's table and
+ * type column, or null when the registry cannot read them (fail closed: not live).
+ */
+function stageOf(object: ObjectDefinition): { column: string; table: string; type: string } | null {
+  const stages = object.stages;
+  if (!stages) return null;
+  const field = object.fields.find((f) => f.name === stages.field);
+  const to = field?.options?.to ? getObject(field.options.to) : undefined;
+  const table = to ? objectTableOf(to.name) : undefined;
+  const own = column(object, stages.field);
+  const type = to ? column(to, stages.stage.type) : null;
+  return own && table && type ? { column: own, table, type } : null;
+}
 
 /** Unix seconds of an ISO instant. */
 export const secondsOf = (iso: string) => Math.floor(Date.parse(iso) / 1000);
@@ -158,20 +174,25 @@ export async function resolveAgainst(
   }
   const declared = object.workedOn as NonNullable<ObjectDefinition["workedOn"]>;
   const table = objectTableOf(object.name);
-  const state = column(object, object.states?.field);
-  if (!table || !state) throw new NotFoundError(ref.object, ref.id);
   const title = column(object, declared.title);
-  const row = (
-    await sql<{
-      deleted_at: string | null;
-      state: string | null;
-      title: unknown;
-    }>`SELECT deleted_at, ${sql.ref(state)} AS state, ${title ? sql.ref(title) : sql`NULL`} AS title FROM ${sql.table(
-      table,
-    )} WHERE id = ${ref.id}`.execute(ctx.db)
-  ).rows[0];
+  if (!table) throw new NotFoundError(ref.object, ref.id);
+  // Live: in one of its live states, or (an object on stages, step 7) while its stage is open.
+  const stage = object.states ? null : stageOf(object);
+  const state = object.states ? column(object, object.states.field) : null;
+  if (!state && !stage) throw new NotFoundError(ref.object, ref.id);
+  const read = stage
+    ? sql`SELECT r.deleted_at, CASE WHEN s.id IS NULL THEN NULL WHEN s.${sql.ref(stage.type)} IN ('won', 'lost') THEN 'closed' ELSE 'open' END AS state, ${
+        title ? sql.ref(`r.${title}`) : sql`NULL`
+      } AS title FROM ${sql.table(table)} AS r LEFT JOIN ${sql.table(stage.table)} AS s ON s.id = r.${sql.ref(stage.column)} AND s.deleted_at IS NULL WHERE r.id = ${ref.id}`
+    : sql`SELECT deleted_at, ${sql.ref(state as string)} AS state, ${title ? sql.ref(title) : sql`NULL`} AS title FROM ${sql.table(
+        table,
+      )} WHERE id = ${ref.id}`;
+  const row = (await read.execute(ctx.db)).rows[0] as
+    | { deleted_at: string | null; state: string | null; title: unknown }
+    | undefined;
   if (!row || row.deleted_at) throw new NotFoundError(ref.object, ref.id);
-  if (!row.state || !declared.live.includes(row.state)) {
+  const live = stage ? ["open"] : declared.live;
+  if (!row.state || !live.includes(row.state)) {
     throw new ConflictError(
       `This ${object.label.toLowerCase()} is not open for time to be recorded against it.`,
       { rule: "not_live" },
@@ -549,6 +570,8 @@ export async function differencesOf(
     account?: string;
     states?: readonly StoredEntry["state"][];
     notRecorded?: boolean;
+    /** Only entries against these objects (a `readers` holder's, stage 58 step 7). */
+    objects?: readonly string[];
   },
 ): Promise<{ tolerance: number; zone: string; items: Difference[] }> {
   const { from, to, account } = options;
@@ -564,6 +587,7 @@ export async function differencesOf(
     .where("local_date", "<=", to);
   if (account) query = query.where("account_id", "=", account);
   if (options.states) query = query.where("state", "in", [...options.states]);
+  if (options.objects) query = query.where("against_object", "in", jsonList([...options.objects]));
   const rows = await query
     .orderBy("starts")
     .limit(SET_ROWS_MAX + 1)
@@ -616,7 +640,7 @@ export async function differencesOf(
     };
   });
 
-  if (options.notRecorded !== false) {
+  if (options.notRecorded !== false && !options.objects) {
     const bases = await timeBasesOf(ctx, to, account);
     const held = await claimsOf(ctx, [...bases.keys()], range.starts, range.ends);
     const candidates: {
@@ -685,4 +709,114 @@ export async function differencesOf(
   const at = (d: Difference) => d.entry?.startsAt ?? d.shift?.startsAt ?? "";
   items.sort((a, b) => at(a).localeCompare(at(b)) || a.account.localeCompare(b.account));
   return { tolerance, zone, items };
+}
+
+// --- A record's time (stage 58 step 7, ADR 0850's note) -------------------------------------------
+
+/**
+ * A staffed object's `partOf` walked through the registry: each relation's column on the view of
+ * the object before it and the object it names, ending at the `workedOn` object its time counts
+ * to; null when it declares none, or the registry cannot read a step (fail closed: it counts to
+ * nothing). A relation (`"job"`) is a path of one step.
+ */
+export function partOfPath(
+  object: ObjectDefinition,
+): { steps: { column: string; to: ObjectDefinition }[]; target: ObjectDefinition } | null {
+  const declared = object.workedOn?.partOf;
+  if (!declared || !object.staffed) return null;
+  const steps: { column: string; to: ObjectDefinition }[] = [];
+  let current = object;
+  for (const step of declared.split(".")) {
+    const field = current.fields.find((f) => f.name === step);
+    const to = field?.options?.to ? getObject(String(field.options.to)) : undefined;
+    const col = field ? viewColumnOf(field) : null;
+    if (!field || !col || !to || field.options?.many) return null;
+    steps.push({ column: col, to });
+    current = to;
+  }
+  if (!current.workedOn || current.workedOn.partOf) return null;
+  return { steps, target: current };
+}
+
+/** The staffed objects whose `partOf` leads to `target`, each with its path. */
+export function partsOf(target: string) {
+  return listObjects().flatMap((o) => {
+    const path = partOfPath(o);
+    return path && path.target.name === target ? [{ object: o, steps: path.steps }] : [];
+  });
+}
+
+/** One entry of a record's time: who, when, how long, and where it stands. Never a note. */
+export interface RecordTimeItem {
+  id: string;
+  account: string;
+  name: string;
+  localDate: string;
+  /** Whole minutes less the break; null while open. */
+  minutes: number | null;
+  state: StoredEntry["state"];
+  /** What the entry is against: the record itself, or a crew place whose path leads to it. */
+  against: { object: string; id: string };
+}
+
+/** The most entries one read of a record's time answers. */
+export const RECORD_TIME_MAX = 5000;
+
+/**
+ * The entries against the `workedOn` record `id` of `object`, and against each staffed record
+ * whose `partOf` leads to it now (each object on the path read through its view, so a visit in
+ * the Trash leads nowhere and a visit moved to another job takes its time with it), with each
+ * person's name: one statement, its bound values the same whatever the number of crew places.
+ * Undefined when the record is not there to read (in the Trash, or never made), read through its
+ * view first.
+ */
+export async function recordTime(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  id: string,
+): Promise<RecordTimeItem[] | undefined> {
+  const found = (
+    await sql<{ id: string }>`SELECT id FROM ${sql.table(object.source)} WHERE id = ${id}`.execute(
+      db,
+    )
+  ).rows[0];
+  if (!found) return undefined;
+  const via = partsOf(object.name).map(({ object: part, steps }) => {
+    const joins = steps
+      .slice(0, -1)
+      .map(
+        (step, i) =>
+          sql` JOIN ${sql.table(step.to.source)} AS ${sql.raw(`p${i + 1}`)} ON ${sql.ref(`p${i + 1}.id`)} = ${sql.ref(`p${i}.${step.column}`)}`,
+      );
+    const last = steps[steps.length - 1] as { column: string };
+    const ids = sql`SELECT p0.id FROM ${sql.table(part.source)} AS p0${sql.join(joins, sql``)} WHERE ${sql.ref(`p${steps.length - 1}.${last.column}`)} = ${id}`;
+    return sql` OR (e.against_object = ${part.name} AND e.against_record IN (${ids}))`;
+  });
+  const rows = await sql<{
+    id: string;
+    account_id: string;
+    local_date: string;
+    starts: number;
+    ends: number | null;
+    break_minutes: number;
+    state: StoredEntry["state"];
+    against_object: string;
+    against_record: string;
+    name: string | null;
+    email: string | null;
+  }>`
+    SELECT e.id, e.account_id, e.local_date, e.starts, e.ends, e.break_minutes, e.state,
+      e.against_object, e.against_record, u.name, u.email
+    FROM core_time_entry e LEFT JOIN core_user u ON u.id = e.account_id
+    WHERE (e.against_object = ${object.name} AND e.against_record = ${id})${sql.join(via, sql``)}
+    ORDER BY e.starts, e.id LIMIT ${RECORD_TIME_MAX}`.execute(db);
+  return rows.rows.map((r) => ({
+    id: r.id,
+    account: r.account_id,
+    name: r.name || r.email || "Someone",
+    localDate: r.local_date,
+    minutes: minutesOf(r.starts, r.ends, r.break_minutes),
+    state: r.state,
+    against: { object: r.against_object, id: r.against_record },
+  }));
 }

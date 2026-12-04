@@ -2123,6 +2123,22 @@ recorded times kept beside), `reject` (with why), `reopen` (with why, while the 
 `enterFor` (an approver's entry for someone: it always waits) are a person's at the screen; the
 approvers are the rosterers, never deciding their own entries.
 
+**The Jobs seam** (stage 58 step 7, ADRs 0850 and 0851's notes of 2026-12-04,
+`packages/sdk/src/worked-on.ts`, `staffing/time.ts` (`partOfPath`, `recordTime`),
+`operations/staffing-time.ts`, `operations/staffing-time-approve.ts`): `workedOn` on an object on
+stages is live while the record's stage is of type open (`live: ["open"]`), never won or lost. A
+crew place's `partOf` may be a path of up to three relations (`"visit.job"`, each `personApproves`,
+by the mine reach's rules); the host follows it when it reads, never copying it onto an entry. The
+clocking operations are called from Rostering's tools, or from a shipped pack declaring `workedOn`,
+which records against its own pack's records (or other work) only. Where no pack declares the
+roster's rules, time is recorded against `workedOn` records only (no setting), and a holder of the
+object's `readers` permission approves, rejects and reopens it (and reads only those entries
+waiting); where Rostering is installed, its rosterers approve and `readers` only reads. The
+tool-only `staffing.time.forRecord` gives a holder of `readers`, through the declaring pack's tool,
+the entries against a record and the crew places whose path leads to it now (person, date,
+minutes, state; no note or approver) and the total of approved minutes, in one statement whatever
+the number of crew places.
+
 **Pay periods** (stage 45 step 6, [ADR 0627](adr/0627-pay-periods-the-basis-the-totals-the-lock-and-the-export.md),
 `packages/core/src/staffing/pay.ts`, `operations/staffing-pay.ts`, migration 0813): who is counted
 (`core_staff_pay_basis`, by time or by class from a date), the not-worked mark

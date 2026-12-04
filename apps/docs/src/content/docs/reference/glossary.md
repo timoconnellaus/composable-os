@@ -3232,7 +3232,7 @@ _Avoid_: payroll, wages; timesheet (a person's time entries in a period, below, 
 
 ### Time entry
 
-, **Timesheet** and **Worked on** (stage 58, built in steps 1 and 2: ADRs 0850, 0851)
+, **Timesheet** and **Worked on** (stage 58, built in steps 1, 2 and 7: ADRs 0850, 0851)
 
 A **time entry** is one stretch of time a staff member worked: a start and a finish, unpaid break
 minutes they entered, against one of their own shifts, a job (a record whose object declares
@@ -3249,7 +3249,10 @@ someone counted by time with nothing recorded), **unrostered** (time with no shi
 ends, it is marked **finish missing** and its person told; no finish is invented. Two entries of
 one person never overlap, refused by the database. A person's **timesheet** for a pay period is
 their time entries in it: a view, not a record. A job keeps no hours of its own: its time is the
-entries against it. Personal: in no `rec_*` view, read and changed by the person, never an AI.
+entries against it, and against each crew place whose visit's job it is (**part of**), read by
+whoever holds the job's **readers** permission. A job on stages takes time while its stage is open.
+Where no Rostering is installed, those readers are its approvers, and time is recorded against jobs
+only. Personal: in no `rec_*` view, read and changed by the person, never an AI.
 _Avoid_: shift (the plan, not what was worked), clock-in record, time spent
 
 ### Checklist

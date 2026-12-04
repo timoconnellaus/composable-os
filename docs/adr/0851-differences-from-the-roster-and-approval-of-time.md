@@ -135,3 +135,17 @@ approves their own time (decision 12).
   times entered again, would undo that.
 - **Overwriting the recorded times when approved changed**: the person's record of what they
   worked would be lost; both are kept, and pay (step 3) counts the approved ones.
+
+## Amended 2026-12-04 (stage 58 step 7, approval without Rostering)
+
+Where no pack declares the roster's rules (`staffing.rosters`), an entry against a record of an
+object declaring `workedOn` (a crew place counting to a job included, by its own `readers`) is
+approved, approved changed, rejected and reopened by a holder of that object's `readers`
+permission (an admin, a grant, or a pack role holding it), through the declaring pack's tools.
+Every other rule above holds: nobody decides their own entry (an admin may when no other person
+holds the permission), all or none, the recorded times kept beside, the person told. `waiting`
+gives such a holder the entries against the objects whose `readers` they hold and no one else's;
+anyone else reads their own. `enterFor` is theirs too, against such a record only. Where Rostering
+is installed, its rosterers approve every entry, as decision 12 says, and `readers` only reads
+(`forRecord`).
+
