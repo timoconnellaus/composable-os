@@ -21,6 +21,11 @@ You build one item to its spec, in this workspace, as one PR.
   checks. You may not add to the list of known problems.
 - **Run before you finish:** `pnpm lint`, `pnpm typecheck`, and the tests for the area you changed.
   Run e2e only for the specs you touched.
+- **A change to a tool's or operation's schema or description regenerates the API contract**,
+  wherever the change is (a pack's `tools.ts`, an operation, `packages/core/src`): run
+  `pnpm --filter @composable-os/core api-contract` and commit `packages/core/api/v1/*.json`.
+  `factory event <id> built` runs the contract guard (ADR 0417) in your workspace and refuses the
+  event while the committed contract is stale or left uncommitted.
 - **Anything that opens a browser runs through `factory browser`.** Chromium can't start in your
   sandbox, so the factory runs it in your workspace under its own sandbox:
   - e2e tests: `factory browser e2e <spec> [--project=…] [--checks]`;

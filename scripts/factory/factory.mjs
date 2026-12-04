@@ -6,7 +6,8 @@
 //   next                  the item to start next (respects the stopped line and parallelism)
 //   start <id>            create the item's Orca workspace and launch its contract session
 //   launch <id>           launch the session for the item's current station
-//   event <id> <type>     [--sha <sha>] [--pr <n>] [--detail <text>]   (machine.mjs lists the types)
+//   event <id> <type>     [--sha <sha>] [--pr <n>] [--detail <text>]   (machine.mjs lists the types;
+//                         built and fixed run the API contract guard first, contract.mjs)
 //   scenarios <id> [--sha <sha>] [--walkthrough]   run the hidden scenarios from a clean checkout
 //   reconcile             check every open item against GitHub
 //   watch [--merge] [--feed] [--poll [--every <s>]]   the heartbeat: waits on kim's events (the
@@ -51,6 +52,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { readSpecs, summarise } from "../stage-status.mjs";
 import { flags } from "./args.mjs";
 import { browserCommand } from "./browser.mjs";
+import { contractProblem } from "./contract.mjs";
 import {
   closeGate,
   decisionGate,
@@ -1224,6 +1226,28 @@ const commands = {
       repeat: f.repeat === true,
     });
     next = noteLast(next, { summary: summary?.slice(0, 500) });
+    // A build or a CI fix is refused while the committed API contract is stale (contract.mjs,
+    // issue #710). Checked after `apply`, so an event the item's station refuses costs no run.
+    // Only the owner, outside item workspaces, may skip it (`--no-contract`).
+    if (["built", "fixed"].includes(type) && !(f["no-contract"] && !caller)) {
+      if (!item.worktree || !existsSync(item.worktree))
+        throw new TransitionError(`${id} has no workspace to check the API contract in`);
+      console.log("checking the committed API contract (takes under a minute)");
+      const problem = contractProblem({
+        home: home(),
+        git: (...a) => sh("git", a, { cwd: item.worktree }),
+        run: (command, args) => {
+          const r = spawnSync(command, args, {
+            cwd: item.worktree,
+            encoding: "utf8",
+            maxBuffer: 64 * 1024 * 1024,
+            env: { ...process.env, PATH: `${dirname(process.execPath)}:${process.env.PATH}` },
+          });
+          return { status: r.status ?? 1, output: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+        },
+      });
+      if (problem) throw new TransitionError(`not yet: ${problem}`);
+    }
     // A session blocked by the factory itself (its tools, sandbox or manifest), not by the item:
     // a factory-fix issue, which goes first in the queue, and the owner told it is the factory's.
     if (type === "blocked" && f.factory === true) {

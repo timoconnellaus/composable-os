@@ -16,6 +16,7 @@ export const SWITCHES = [
   "--no-launch",
   "--repeat",
   "--factory",
+  "--no-contract",
 ];
 
 export function flags(argv) {

@@ -19,5 +19,7 @@ and send `fixed`. Otherwise:
      re-run with `gh run rerun <run> --failed`. Don't change code for it. Name the test, so the
      retro can fix the flake.
    - **Never raise a rows-read budget, loosen an assertion or skip a test** (`CONTRIBUTING.md`).
-3. **Push, then:** `factory event <id> fixed`. The item goes
+3. **Push, then:** `factory event <id> fixed`. It runs the API contract guard first and refuses
+   the event while `packages/core/api/v1/*.json` is stale: run `pnpm --filter @composable-os/core
+   api-contract`, commit, push, and send it again. The item goes
    back to the verifier, because a fix is a commit nobody has verified.

@@ -120,6 +120,13 @@ only those files.
 - **Only a factory item changes the screen checks** (`apps/app/e2e/factory-checks.ts`,
   `machinery-text.ts`, `factory-known.json`), so a builder can't make a finding pass by listing
   it as known.
+- **A stale API contract can't be built.** `factory event <id> built` (and `fixed`) runs the
+  contract guard (ADR 0417, `pnpm --filter @composable-os/core exec vitest run
+  test/api-contract.test.ts`) in the item's workspace, under the same sandbox as `factory browser`,
+  and refuses the event while `packages/core/api/v1/*.json` is stale or has uncommitted changes
+  (`scripts/factory/contract.mjs`). A prompt can't scope it away: any change to a tool's or
+  operation's schema or description makes it stale, wherever the change is. Only the owner, outside
+  item workspaces, can skip it (`--no-contract`).
 - **The CI fixer can't edit tests.** If a test is wrong, the item goes back to the owner.
 - **A red `main` stops the line** (`factory line stop`).
 - **Browser work runs through the factory.** Chromium can't start in a session's sandbox (it
