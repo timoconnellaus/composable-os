@@ -8,11 +8,9 @@
 //   node scripts/ci-unit-shards.mjs --check            every package's tests run exactly once
 //   node scripts/ci-unit-shards.mjs --matrix           the matrix for .github/workflows/ci.yml
 //
-// A shard marked `critical` runs on CI's fast runner (the Namespace profile, ADR 0630); the others
-// run on GitHub's runners. The profile runs only a few jobs at once, so only the shards that would
-// otherwise finish after the e2e shards go there. On Namespace's 8 vCPU (Nov 2026) core 2/3 took
-// 168 s and the runner 199 s, against 233-388 s and 292-384 s on GitHub's 4; every other shard
-// finishes on GitHub (at most ~290 s) before the e2e shards do on Namespace (~300-320 s).
+// Every shard runs on one of GitHub's 4-vCPU runners (ADR 0630 as amended 2026-12-05). There,
+// on 2026-12-05, core's thirds took 452-797 s, the app's halves 465-760 s, the gatekeepers 120 s
+// and the rest 562 s.
 //
 // Each shard is `turbo run test` over some packages, so a test still gets its `^typecheck` first
 // and nothing is cached between runs (CI keeps no turbo cache). A package's own suite is split
@@ -29,7 +27,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 /**
- * The shards. `critical` sends a shard to the fast runner (above). `filter` is turbo's `--filter` list; `args` go to the package's test script (a
+ * The shards. `filter` is turbo's `--filter` list; `args` go to the package's test script (a
  * sharded package's script must pass them to every vitest run, as apps/app/scripts/test.mjs does);
  * `group` names a package split across several shards; `after` runs once the tests pass.
  * `concurrency` caps how many packages run at once (as `pnpm test --concurrency=2` did).
@@ -40,10 +38,16 @@ const NAMED = [
     group: "core",
     filter: ["@composable-os/core"],
     args: [`--shard=${i}/3`],
-    // Core's second third holds its slowest file (http-isolation).
-    critical: i === 2,
   })),
-  { name: "runner", filter: ["@composable-os/runner"], critical: true },
+  // The runner in two (apps/runner/scripts/test.mjs: its main suite split by file, the products'
+  // suite in the first, the two-client suite and the bundle budget in the second). Whole, it took
+  // 15 to 24 minutes on GitHub's runners (2026-12-05), against 6.5 to 11 on Namespace's 8 vCPU.
+  ...[1, 2].map((i) => ({
+    name: `runner ${i}/2`,
+    group: "runner",
+    filter: ["@composable-os/runner"],
+    args: [`--shard=${i}/2`],
+  })),
   ...[1, 2].map((i) => ({
     name: `app ${i}/2`,
     group: "app",
@@ -69,9 +73,9 @@ export function restShard(named) {
 
 export const SHARDS = [...NAMED, restShard(NAMED)];
 
-/** CI's matrix: each shard by name, and whether it runs on the fast runner. */
+/** CI's matrix: each shard by name. */
 export function matrix(shards = SHARDS) {
-  return { include: shards.map((s) => ({ shard: s.name, critical: Boolean(s.critical) })) };
+  return { include: shards.map((s) => ({ shard: s.name })) };
 }
 
 /** `pnpm` arguments that run `shard`'s tests. */
