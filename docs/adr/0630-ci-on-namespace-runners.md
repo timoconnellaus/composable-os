@@ -147,7 +147,10 @@ shards still run on 4-vCPU GitHub runners.
   times slower there (core 2/3 797 s against 269 s; the runner's suites 910 s against 328 s for
   the main one alone). The runner, whole 15 to 24 minutes on GitHub's runners, is split in two
   (`apps/runner/scripts/test.mjs`: the main suite by file, the products' suite in the first
-  half, the two-client suite and the bundle budget in the second), so nine unit shards. The app's
+  half, the two-client suite and the bundle budget in the second), so nine unit shards. On GitHub's
+  runners the two-client suite crashed its workerd worker when files shared it ("Message is too
+  large", the crash `apps/app/scripts/test.mjs` already works around), so each of its files runs
+  in a vitest of its own there too. The app's
   e2e shards took 13 to 20 minutes on the first run here (9 to 11 on Namespace) and now set a
   run's length; they stay at four, as more shards mean more cold dev-server starts and more of
   the account's concurrent GitHub jobs. That is the next thing to measure.
