@@ -85,7 +85,7 @@ jobs run in parallel, each on its own GitHub runner; the e2e shards wait for Lin
 that fails it does not hold four runners:
 
 - **Lint** and **Typecheck** (the typecheck job also builds the landing page).
-- **Unit tests**, in eight shards: core in three (vitest `--shard`), the runner, the app in two,
+- **Unit tests**, in nine shards: core in three (vitest `--shard`), the runner in two, the app in two,
   the gatekeepers, and every other package together. `scripts/ci-unit-shards.mjs` holds the
   layout, balanced by measured time; CI's matrix is generated from it. The last shard takes every
   package the others don't name, so a new package is tested without touching the layout, and

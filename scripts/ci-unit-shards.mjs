@@ -8,7 +8,9 @@
 //   node scripts/ci-unit-shards.mjs --check            every package's tests run exactly once
 //   node scripts/ci-unit-shards.mjs --matrix           the matrix for .github/workflows/ci.yml
 //
-// Every shard runs on one of GitHub's 4-vCPU runners (ADR 0630 as amended 2026-12-05).
+// Every shard runs on one of GitHub's 4-vCPU runners (ADR 0630 as amended 2026-12-05). There,
+// on 2026-12-05, core's thirds took 452-797 s, the app's halves 465-760 s, the gatekeepers 120 s
+// and the rest 562 s.
 //
 // Each shard is `turbo run test` over some packages, so a test still gets its `^typecheck` first
 // and nothing is cached between runs (CI keeps no turbo cache). A package's own suite is split
@@ -37,7 +39,15 @@ const NAMED = [
     filter: ["@composable-os/core"],
     args: [`--shard=${i}/3`],
   })),
-  { name: "runner", filter: ["@composable-os/runner"] },
+  // The runner in two (apps/runner/scripts/test.mjs: its main suite split by file, the products'
+  // suite in the first, the two-client suite and the bundle budget in the second). Whole, it took
+  // 15 to 24 minutes on GitHub's runners (2026-12-05), against 6.5 to 11 on Namespace's 8 vCPU.
+  ...[1, 2].map((i) => ({
+    name: `runner ${i}/2`,
+    group: "runner",
+    filter: ["@composable-os/runner"],
+    args: [`--shard=${i}/2`],
+  })),
   ...[1, 2].map((i) => ({
     name: `app ${i}/2`,
     group: "app",

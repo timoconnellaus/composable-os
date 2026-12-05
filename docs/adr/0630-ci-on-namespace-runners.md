@@ -137,12 +137,17 @@ shards still run on 4-vCPU GitHub runners.
 - **The lanes are gone.** `ci.yml` names `ubuntu-latest` on every job; the `changes` job no
   longer picks runners, the repository variables `CI_FAST_RUNNER` and `CI_STANDARD_RUNNER` are
   no longer read, and the fork rule is moot (every pull request runs on GitHub's runners).
-  `scripts/ci-unit-shards.mjs` no longer marks shards `critical`; the eight shards are unchanged.
+  `scripts/ci-unit-shards.mjs` no longer marks shards `critical`.
 - **The cache.** The setup action no longer uses `namespacelabs/nscloud-cache-action`. setup-node
   caches the pnpm store in GitHub's cache, and `actions/cache` keeps Playwright's browsers there,
   keyed on Playwright's version.
-- **The knobs.** Nothing relied on 8 vCPU: the app's e2e suite keeps one Playwright worker per
-  shard, vitest sizes its pool to the machine, and the gatekeepers and the rest already ran at
-  `--concurrency=2` for GitHub's 4 vCPU. The slowest GitHub-lane jobs (the app's and "the rest"
-  unit shards, up to about 800 s on 2026-12-04) already set a run's length, so moving the e2e
-  shards, typecheck, core 2/3 and the runner back to GitHub's runners changes it little.
+- **The knobs.** No worker count relied on 8 vCPU: the app's e2e suite keeps one Playwright
+  worker per shard, vitest sizes its pool to the machine, and the gatekeepers and the rest
+  already ran at `--concurrency=2` for GitHub's 4 vCPU. But the work moved back is about 2.5 to 3
+  times slower there (core 2/3 797 s against 269 s; the runner's suites 910 s against 328 s for
+  the main one alone). The runner, whole 15 to 24 minutes on GitHub's runners, is split in two
+  (`apps/runner/scripts/test.mjs`: the main suite by file, the products' suite in the first
+  half, the two-client suite and the bundle budget in the second), so nine unit shards. The app's
+  e2e shards took 13 to 20 minutes on the first run here (9 to 11 on Namespace) and now set a
+  run's length; they stay at four, as more shards mean more cold dev-server starts and more of
+  the account's concurrent GitHub jobs. That is the next thing to measure.
