@@ -81,8 +81,8 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
 branch cancels the run still going for it. A change that touches only documents (`docs/`, the
 docs site `apps/docs/`, or a Markdown file at the root) skips everything but the document checks,
 plus lint and the docs site's check, tests and build when it touches `apps/docs/`. Otherwise these
-jobs run in parallel, each on its own runner (some on Namespace, see below); the e2e shards wait
-for Lint, so a change that fails it does not hold four fast-lane runners:
+jobs run in parallel, each on its own GitHub runner; the e2e shards wait for Lint, so a change
+that fails it does not hold four runners:
 
 - **Lint** and **Typecheck** (the typecheck job also builds the landing page).
 - **Unit tests**, in eight shards: core in three (vitest `--shard`), the runner, the app in two,
@@ -102,34 +102,18 @@ control plane).
 
 ### Where the jobs run
 
-CI uses two lanes ([ADR 0630](docs/adr/0630-ci-on-namespace-runners.md)), chosen in one place:
-the first step of the `changes` job ("What changed") in `ci.yml`.
+Every job runs on GitHub's `ubuntu-latest` (4 vCPU for a public repository;
+[ADR 0630](docs/adr/0630-ci-on-namespace-runners.md) as amended 2026-12-05).
 
-- **The fast lane** is the Namespace runner profile `namespace-profile-composable-os`
-  (8 vCPU, a cache volume that holds Playwright's browsers). It runs the jobs on the critical
-  path: the four e2e shards, typecheck, and the unit shards marked `critical` in
-  `scripts/ci-unit-shards.mjs`. The profile runs only eight runners at once across all runs,
-  so nothing else goes there.
-- **The standard lane** is GitHub's `ubuntu-latest`. It runs every other job (lint, the npm
-  packages, the landing page, the control plane, the other unit shards), plus the small jobs
-  that only pick lanes, check documents or gather results.
-- **Pull requests from forks run everything on `ubuntu-latest`**, always. A stranger's change
-  never spends the project's Namespace minutes and never reaches its cache volume. Pull requests
-  from this repository's branches and pushes to `main` use both lanes.
-- **Only `main` writes the cache volume.** That is set on the runner profile in the Namespace
-  account, not in the workflow. Other branches read it.
+- setup-node caches the pnpm store in GitHub's cache, and the shared setup action
+  (`.github/actions/setup`) caches Playwright's browsers there too, keyed on Playwright's version.
 - Turborepo's remote cache stays off: unit tests cache nothing between runs.
 - `release.yml`, `install-test.yml`, `marketing.yml`, `docs.yml`, `upstream-check.yml`, `cla.yml`,
-  `client-db-proof.yml`, `fleet-operate.yml` and `fleet-staging-check.yml` run on GitHub's runners.
-  npm trusted publishing and provenance need them, and the deploy, test-account and fleet tokens
-  stay there.
+  `client-db-proof.yml`, `fleet-operate.yml` and `fleet-staging-check.yml` run on GitHub's runners
+  too. npm trusted publishing and provenance need them.
 
-**If Namespace is down** (fast-lane jobs sit queued with no runner, or fail before their first
-step), set the repository variable `CI_FAST_RUNNER` to `ubuntu-latest` (Settings → Secrets and
-variables → Actions → Variables) and re-run. Every job then runs on GitHub's runners, with no
-commit. Delete the variable to go back. `CI_STANDARD_RUNNER` does the same for the standard lane.
-A shard that moves lanes, or a new shard on the critical path, is a change to
-`scripts/ci-unit-shards.mjs`: measure it first.
+A new shard, or moving a package between shards, is a change to `scripts/ci-unit-shards.mjs`:
+measure it first.
 
 To run one unit shard locally, exactly as CI does (`turbo run test` with its filters, so its
 packages' dependencies are type-checked first):

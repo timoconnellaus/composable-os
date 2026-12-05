@@ -1,6 +1,6 @@
 # ADR 0630: CI's critical path on Namespace runners; forks, releases and deploys on GitHub's
 
-Status: accepted, 2026-11-23 (`ci/namespace-runners`).
+Status: accepted, 2026-11-23 (`ci/namespace-runners`); amended 2026-12-05 (CI off Namespace, see the note at the end).
 
 ## Context
 CI (`.github/workflows/ci.yml`) ran 19 jobs on GitHub's 4-vCPU runners, and a run took 10 to 11
@@ -129,3 +129,20 @@ shards still run on 4-vCPU GitHub runners.
   template workflow, `templates/client/.github/workflows/app.yml`, the runner a repository
   variable, default the repository host's own). That is the client repository's CI, not this
   one's: the platform's own CI is unchanged and stays on Linux runners.
+
+## Note (2026-12-05): CI is off Namespace
+- **The owner took CI off Namespace.** Every job in `ci.yml` runs on GitHub's `ubuntu-latest`;
+  the decision above to put the critical path on the Namespace profile no longer holds. The text
+  above stays as the record of what was tried and measured.
+- **The lanes are gone.** `ci.yml` names `ubuntu-latest` on every job; the `changes` job no
+  longer picks runners, the repository variables `CI_FAST_RUNNER` and `CI_STANDARD_RUNNER` are
+  no longer read, and the fork rule is moot (every pull request runs on GitHub's runners).
+  `scripts/ci-unit-shards.mjs` no longer marks shards `critical`; the eight shards are unchanged.
+- **The cache.** The setup action no longer uses `namespacelabs/nscloud-cache-action`. setup-node
+  caches the pnpm store in GitHub's cache, and `actions/cache` keeps Playwright's browsers there,
+  keyed on Playwright's version.
+- **The knobs.** Nothing relied on 8 vCPU: the app's e2e suite keeps one Playwright worker per
+  shard, vitest sizes its pool to the machine, and the gatekeepers and the rest already ran at
+  `--concurrency=2` for GitHub's 4 vCPU. The slowest GitHub-lane jobs (the app's and "the rest"
+  unit shards, up to about 800 s on 2026-12-04) already set a run's length, so moving the e2e
+  shards, typecheck, core 2/3 and the runner back to GitHub's runners changes it little.
