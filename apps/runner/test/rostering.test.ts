@@ -29,6 +29,7 @@ import {
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { atLocal } from "./at-local.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
@@ -1308,7 +1309,7 @@ describe("pay (step 6: criteria 8 and 10 on the shipped packs)", () => {
       rosterBeforeMinutes: 15,
       rosterAfterMinutes: 5,
     });
-    const startsAt = new Date(Date.now() - 20 * DAY).toISOString();
+    const startsAt = new Date(atLocal(-20, 12, ZONE)).toISOString();
     const klassId = await create(CLASS, {
       classType: withSetup,
       startsAt,
@@ -1695,8 +1696,8 @@ describe("what pay is totalled from is a rosterer's to change, with Rostering in
           object: CLASS,
           id: future,
           values: {
-            startsAt: new Date(Date.now() - 3 * DAY).toISOString(),
-            endsAt: new Date(Date.now() - 3 * DAY + HOUR).toISOString(),
+            startsAt: new Date(atLocal(-3, 12, ZONE)).toISOString(),
+            endsAt: new Date(atLocal(-3, 12, ZONE) + HOUR).toISOString(),
           },
         },
         asUser(member),

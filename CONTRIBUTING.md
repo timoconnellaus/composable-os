@@ -37,6 +37,9 @@ pnpm lint && pnpm typecheck && pnpm test
   the file and its fix (`scripts/check-generated.mjs`): the expanded-objects snapshot
   (`pnpm --filter @composable-os/products exec vitest run -u`) and the API contract
   (`pnpm --filter @composable-os/core api-contract`). Changing a pack can stale both.
+- A test that takes a local date (`localDate(`) from now plus whole days (`minuteFrom(n * DAY)`,
+  `Date.now() + n * DAY`) fails late in the evening in the organisation's zone; `pnpm lint` refuses
+  it. Use `atLocal(days, hour, zone)` from `apps/runner/test/at-local.ts` (issue #779).
 - Never commit secrets, account IDs or `.dev.vars`.
 - **Signing in locally:** under `pnpm dev` the sign-in page offers one-click buttons, the admin
   (the e2e suite's `e2e@example.com`) and a coach (`coach@example.com`, given the coach role by the
