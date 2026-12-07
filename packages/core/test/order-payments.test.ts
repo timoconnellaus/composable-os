@@ -523,6 +523,7 @@ describe("the confirmation email (criterion 7)", () => {
       await loadOrderRow(db.query, order.id),
       token,
       "https://crm.example.com",
+      "UTC",
     );
     expect(message.text).toContain(`https://crm.example.com/order/${order.id}?token=${token}`);
     // The emailed token opens the order; the start's token still does; neither opens another.

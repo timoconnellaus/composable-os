@@ -42,6 +42,8 @@ import type { Principal } from "../principals.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { applyTransition } from "../records/lifecycle.ts";
 import { callerOf, type Mover } from "../records/transitions.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { addLocalDays, localDateStart, parseLocalDate } from "../time/local.ts";
 import {
   type AnyRow,
   buyableSource,
@@ -183,16 +185,27 @@ function refuseLine(rule: LineRule, line: number, message: string, extra?: objec
 const column = (field: FieldDefinition | undefined) => (field ? viewColumnOf(field) : null);
 
 /**
- * A date or datetime field's value as a moment: a datetime as it is; a date from the start of its
- * day (`start`) or through its end (`end`), in UTC. Null when empty. A sale window's ends, and the
- * moment a balance falls due (a date's last instant).
+ * A date or datetime field's value as a moment: a datetime as it is; a date from the first instant
+ * of that day (`start`) or through its last (`end`) in `timeZone`, the business's (General
+ * settings), across a change of clocks. Null when empty. A sale window's ends, and the moment a
+ * balance falls due (a date's last instant).
  */
-function windowMoment(value: unknown, end: "start" | "end"): string | null {
+export function windowMoment(
+  value: unknown,
+  end: "start" | "end",
+  timeZone: string,
+): string | null {
   if (typeof value !== "string" || value.trim() === "") return null;
-  const text = /^\d{4}-\d{2}-\d{2}$/.test(value)
-    ? `${value}${end === "start" ? "T00:00:00.000Z" : "T23:59:59.999Z"}`
-    : value;
-  const at = new Date(text);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = parseLocalDate(value);
+    if (!date) return null;
+    const at =
+      end === "start"
+        ? localDateStart(date, timeZone)
+        : localDateStart(addLocalDays(date, 1), timeZone) - 1;
+    return new Date(at).toISOString();
+  }
+  const at = new Date(value);
   return Number.isNaN(at.getTime()) ? null : at.toISOString();
 }
 
@@ -239,6 +252,12 @@ export async function priceLines(
   const priced: PricedLine[] = [];
   /** Units on the lines so far whose objects grant something. */
   let granting = 0;
+  /** The business's time zone, read once when a line has a sale window or a deposit. */
+  let zone: string | undefined;
+  const businessZone = async () => {
+    zone ??= (await loadGeneralSettings(db)).timezone;
+    return zone;
+  };
   for (const [index, line] of lines.entries()) {
     const key = `${line.object}\u0000${line.id}`;
     if (seen.has(key)) {
@@ -289,8 +308,9 @@ export async function priceLines(
     if (unitPrice === null) refuseLine("no_price", index, "This has no price yet");
     // The sale window and the most one order may hold (ADR 0435): the record's own fields.
     if (sellable.saleWindow) {
-      const from = windowMoment(read(sellable.saleWindow.from ?? ""), "start");
-      const until = windowMoment(read(sellable.saleWindow.until ?? ""), "end");
+      const tz = await businessZone();
+      const from = windowMoment(read(sellable.saleWindow.from ?? ""), "start", tz);
+      const until = windowMoment(read(sellable.saleWindow.until ?? ""), "end", tz);
       if ((from && now < from) || (until && now > until)) {
         refuseLine(
           "sale_window",
@@ -327,7 +347,11 @@ export async function priceLines(
     let deposit: PricedLine["deposit"] = null;
     if (sellable.deposit) {
       const amount = toMinorUnits(read(sellable.deposit.amount), currency);
-      const balanceDueAt = windowMoment(read(sellable.deposit.balanceDue), "end");
+      const balanceDueAt = windowMoment(
+        read(sellable.deposit.balanceDue),
+        "end",
+        await businessZone(),
+      );
       if (amount !== null && amount > 0 && balanceDueAt) deposit = { amount, balanceDueAt };
     }
     const title = object.titleField ? read(object.titleField) : null;
