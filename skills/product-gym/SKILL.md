@@ -1,0 +1,125 @@
+---
+name: product-gym
+description: What the Gym product is - who it is for, its 12 packs, the gym's words, the owner's 14 places and the coach's menu, the decisions behind them, the known gaps and where its files live. Read before any work that touches the Gym product (products/gym/, its packs, menu, words, setup, demo or scenarios), or a client that runs it.
+---
+
+# The Gym product
+
+Describes extension contract version 1.
+
+## Who it is for
+
+An independent gym or studio that runs classes and appointments, has coaches on a roster, sells
+memberships, passes, programs, courses, event tickets and a small shop, and has a website. The
+owner runs it from the admin, coaches from their own cut-down menu, and members book and train in
+the member app. It is not for big chains or multi-site franchises.
+
+The Gym is one definition, `products/gym/product.ts`, built once; every gym runs it (see
+[Product](../../CONTEXT.md) in `CONTEXT.md`).
+
+## Packs
+
+The 12 packs in `product.ts`. Each is **general** (a business of another kind would install it
+unchanged) or **domain** (serves one kind of business); see
+[General pack and domain pack](../../CONTEXT.md).
+
+| Pack | Tier | What it gives a gym |
+| --- | --- | --- |
+| `bookings` | general | The timetable of classes from weekly series, rooms, coaches, and members' bookings |
+| `content` | general | Blog posts and categories for the website |
+| `courses` | general | Video courses sold singly or in bundles, watched lesson by lesson |
+| `dailychecks` | general | Opening, closing and cleaning checklists, ticked off each day |
+| `equipment` | general | A register of the gym's equipment and the faults reported on it |
+| `forms` | general | Enquiry, sign-up and feedback forms and their answers |
+| `knowledge` | general | Staff procedures read and confirmed, and help pages for members |
+| `memberships` | general | Membership plans paid monthly and class passes bought once |
+| `programs` | domain | The exercise bank, programs and logged training |
+| `rostering` | general | Who works when: duties, shifts, offers, time off |
+| `shop` | general | Things sold online or in person, stock, and shipments to send |
+| `ticketing` | general | Events, ticket types and tickets, with check-in at the door |
+
+## Words
+
+The gym's word next to the platform's. Each row links to its `CONTEXT.md` entry, which is the
+definition; nothing is redefined here.
+
+| Gym says | Platform says | Entry |
+| --- | --- | --- |
+| member | a person with a membership or pass | [Membership](../../CONTEXT.md), [Pass](../../CONTEXT.md) |
+| coach | the `staffmember` pack role | [Coach](../../CONTEXT.md), [Staff member](../../CONTEXT.md) |
+| timetable | classes made by series | [Class](../../CONTEXT.md), [Series](../../CONTEXT.md) |
+| weekly classes | series | [Series](../../CONTEXT.md) |
+| pass | pass (of a pass type) | [Pass](../../CONTEXT.md) |
+| freeze | pause | [Pause](../../CONTEXT.md) |
+| cancelled by the gym | a class cancelled by staff with a reason | [Cancelled by the gym](../../CONTEXT.md) |
+
+`words` in `product.ts` is empty today. The gym's words are the menu labels (for example
+"Timetable", "Weekly classes", "Everyone").
+
+## Screens
+
+The owner's 14 places, in order (the `admin` menu; `member` and `viewer` see the same menu, cut
+down by what they may open):
+
+1. **Today**: what needs doing now: today's page with its checklists, tasks, approvals and the desk.
+2. **Classes**: the timetable, booking someone in, appointments, bookings and weekly classes.
+3. **Members**: everyone, memberships and passes, people to review, recent activity.
+4. **Programs**: programs, the exercise bank, who has what, the builder.
+5. **Courses**: courses, bundles and students.
+6. **Events**: events and their tickets.
+7. **Shop**: what to send, items, stock, suppliers.
+8. **Inbox**: messages in.
+9. **Payments**: orders and recurring payments.
+10. **Team**: roster, time off, pay, procedures, patterns, qualifications, checklists, read status, check history.
+11. **Equipment**: the register and faults.
+12. **Website**: posts, help pages, forms and their answers.
+13. **Reports**: dashboards.
+14. **Settings**: settings, grouped by the places below.
+
+The coach's menu (`staffmember`): **Today**, **Classes**, **Members**, **Programs**, **My shifts**
+(their shifts, shifts on offer, time off, calendar) and **To read** (procedures they must read).
+My shifts and To read are in no owner's menu.
+
+A member's page has six tabs: **Overview**, **Bookings**, **Training**, **Payments**, **Messages**,
+**Paperwork**. A supplier's page has its own five.
+
+`absorbs`: Members absorbs People and Classes absorbs Bookings, so those are not places of their own.
+
+Settings by place: Classes (class types, rooms, coaches, closures, services), Members (plans, pass
+types), Courses, Events (ticket types), Shop (delivery), Team (duties, sections), Website
+(categories, help topics).
+
+## Decisions
+
+The reasons are written elsewhere; read them, do not copy them here.
+
+- [ADR 1000](../../docs/adr/1000-places-and-presets-how-a-business-sees-the-admin.md): places and presets.
+- [ADR 1002](../../docs/adr/1002-products-built-once-added-to-or-bespoke.md): products built once, added to, or bespoke.
+- [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
+- [Stage 79's spec](../../docs/stages/79-places-and-presets.md).
+- The mockups in [`.kim/mockups/`](../../.kim/mockups/).
+
+## Known gaps
+
+`product.ts` names what the mockups drew that has nothing behind it yet, and leaves it to stage 80:
+**Overdue** in Payments, **Mine** and **Unassigned** in Inbox, and Reports' own pages.
+
+## Where things live
+
+- `products/gym/product.ts`: packs, menu, words.
+- `products/gym/setup.ts`: the set-up records every gym starts with (safety and front-desk
+  sections, two help topics, the News category).
+- `packages/demo-data/src/gym`: the demo gym.
+- `products/gym/scenarios/`: scenario tests.
+- `products/released.json`: the release's packs per product; a pack a product drops is retired here.
+
+A client names its product once, `COS_PRODUCT` (`cos client add --product gym`), and adds to it
+with `COS_ADDITIONS`. A client that needs more taken away or renamed starts from a copy:
+`cos product copy gym` (bespoke).
+
+## Rules
+
+- Packs stay general and never know they are in Gym.
+- A change to the Gym product reaches every gym at the next release.
+- A gym that needs something removed or renamed is bespoke; do not edit Gym for one gym.
+- A change to `products/gym/` updates this skill in the same PR.
