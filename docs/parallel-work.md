@@ -113,6 +113,7 @@ here is what made parallel PRs conflict.
 | CV | 1810–1829 | 1130–1139 | Stage 78, General packs, steps 3 to 17 settled (spec `docs/stages/78-general-packs.md`, `timoconnellaus/general-packs`): the Bookings split, neutral identifiers, optional parts, the tier check; ADR 1130 written, amending ADR 0980; migrations only if a step needs one | specced |
 | CW | 1830–1849 | 1140–1149 | Domain briefs and stage 89, Archetypes (`timoconnellaus/archetypes`): `docs/domains/` (trades, insurance, law) and the archetypes spec (`docs/stages/89-archetypes.md`): ADRs 1140 and 1141; migration 1830 for `core_party` | specced |
 | CY | 1870–1889 | 1160–1169 | Stage 91, The product as a whole composition (spec `docs/stages/91-product-composition.md`, `timoconnellaus/product-spec`): setup, features, bindings, demo and scenarios in `products/<id>/`; ADR 1160 written; migration 1870 for step 2's setup ledger; spec agreed 2026-12-03 | specced |
+| CZ | — | 1170–1179 | CI: a quick check on pull requests, the full suite nightly and before a release (`ci/nightly-full-suite`); ADR 1170 written, ADR 0630 amended; no migrations | in flight |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)
@@ -154,7 +155,7 @@ Status section).
 
 ## Local limits
 - One shared Mac. Run only the Playwright specs you touched (CONTRIBUTING.md, End-to-end tests);
-  CI runs the full suite.
+  CI's nightly full suite runs the rest (ADR 1170).
 - Never stop or kill a process you didn't start. The user's dev server is on :5173.
 - Use `pnpm test --concurrency=2`.
 
