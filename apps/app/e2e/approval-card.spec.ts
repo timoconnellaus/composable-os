@@ -74,10 +74,14 @@ test("the approval card counts changes, and becomes its outcome when approved", 
   await approve.click();
   await card.getByRole("button", { name: "Confirm: approve 2 changes" }).click();
   await expect(card.getByTestId("decision-result")).toHaveText("Applied 2 changes.");
+  // Said once, by the card: a toast would show within a moment of it, and none does.
+  await page.waitForTimeout(1_000);
+  // Counted once, not retried: a retried "none" would only wait for a toast to fade.
+  expect(await page.getByText("Applied 2 changes.").count()).toBe(1);
+  expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
   await expect(card.getByRole("button", { name: /^Approve|^Reject/ })).toHaveCount(0);
   await expect(card.getByTestId("change-set-counts")).toHaveText("2 changes · 2 applied");
   await expect(card).not.toContainText("need review");
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
   // The changes are a tap away.
   await card.getByRole("button", { name: "Show changes" }).click();
   await expect(card.getByTestId("status-badge")).toHaveText(["Applied", "Applied"]);
