@@ -85,5 +85,10 @@ test("the approval card counts changes, and becomes its outcome when approved", 
   // The changes are a tap away.
   await card.getByRole("button", { name: "Show changes" }).click();
   await expect(card.getByTestId("status-badge")).toHaveText(["Applied", "Applied"]);
+  // The applied deletion still names its record, now in Trash, and never says its kind twice.
+  const deleted = card.getByTestId("pending-action").filter({ hasText: /^Delete person/ });
+  await expect(deleted).toContainText(`Delete person ${first.people[0]?.name}`);
+  // biome-ignore lint/performance/useDomNodeTextContent: the words as shown
+  expect(await card.innerText()).not.toMatch(/Person\s+Person/);
   await expectNoHorizontalScroll(page);
 });

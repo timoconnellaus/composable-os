@@ -33,6 +33,7 @@ import {
   countsLine,
   type DecisionResultItem,
   groupPreview,
+  keepNames,
   type ObjectLookup,
   pendingActionTitle,
   readAgainSuggestion,
@@ -179,7 +180,13 @@ function ChangeSetView({
   // Decided whole: the card is its outcome, the changes a tap away.
   const decided = outcome !== null && pending.length === 0 && actions !== NO_ACTIONS;
   const [showDecided, setShowDecided] = useState(false);
-  const names = useRecordNames(actions);
+  // Names read before a decision stay: the host no longer names a record it moved to Trash.
+  const fresh = useRecordNames(actions);
+  const [kept, setKept] = useState<ReadonlyMap<string, string>>(fresh);
+  const names = useMemo(() => keepNames(kept, fresh), [kept, fresh]);
+  useEffect(() => {
+    if ([...fresh].some(([id, name]) => kept.get(id) !== name)) setKept(names);
+  }, [fresh, kept, names]);
   const objects = useObjectWords();
   const listFacts = useListFacts(actions);
   const titles = useMemo(

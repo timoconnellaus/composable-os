@@ -579,6 +579,18 @@ export function objectOfPrefix(prefix: string): string {
   return PREFIXES[prefix] ?? prefix;
 }
 
+/**
+ * The names a card shows: those it reads now, over those it read before. A record moved to Trash
+ * by an approved deletion has no name when the set is read again (the host names only records the
+ * reader can see), so the decided card keeps the one it showed (COS-13, Verify on PR #792).
+ */
+export function keepNames(
+  kept: ReadonlyMap<string, string>,
+  fresh: ReadonlyMap<string, string>,
+): Map<string, string> {
+  return new Map([...kept, ...fresh]);
+}
+
 /** A name for a record from its own diff (creates and renames carry one). */
 export function nameFromDiff(entry: PreviewEntry): string | null {
   if (entry.object === "stock_movement") return null;

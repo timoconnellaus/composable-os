@@ -9,6 +9,7 @@ import {
   afterDecision,
   countsLine,
   groupPreview,
+  keepNames,
   listRowFacts,
   type ObjectWords,
   type PreviewEntry,
@@ -308,5 +309,54 @@ describe("a decided card (examples 5 to 7)", () => {
       { actionId: "a2", status: "failed", statusReason: "Failed: gone" },
     ]);
     expect(countsLine(mixed)).toBe("3 changes · 1 needs review · 1 applied · 1 failed");
+  });
+});
+
+// Verify on PR #792: once a deletion applied, the host no longer names a record in Trash, and the
+// decided card read "Delete person" over "Person Person".
+describe("a decided deletion keeps its record's name", () => {
+  it("keeps a name the card has read, when the set is read again without it", () => {
+    const before = new Map([[SAM, "Sam Lee"]]);
+    const kept = keepNames(new Map(), before);
+    // Read again after the deletion applied: the host has no name for the record in Trash.
+    const after = keepNames(kept, new Map());
+    expect(after.get(SAM)).toBe("Sam Lee");
+    expect(
+      pendingActionTitle({ operation: "person.deleteMany", preview: [deleteSam] }, objects, after),
+    ).toBe("Delete person Sam Lee");
+    // A name the host gives now wins over one kept from before (a rename).
+    expect(keepNames(kept, new Map([[SAM, "Samuel Lee"]])).get(SAM)).toBe("Samuel Lee");
+  });
+
+  it("never says a record's kind twice when it has no name to show", () => {
+    const html = renderToStaticMarkup(
+      <ChangePreview
+        groups={groupPreview([deleteSam], { objects, listFacts })}
+        names={new Map()}
+        objects={objects}
+      />,
+    );
+    expect(html.replace(/<[^>]+>/g, " ")).not.toMatch(/Person\s+Person/);
+    const update = renderToStaticMarkup(
+      <ChangePreview
+        groups={groupPreview(
+          [
+            {
+              object: "person",
+              id: SAM,
+              action: "update",
+              diff: { jobTitle: { before: null, after: "CTO" } },
+            },
+          ],
+          { objects },
+        )}
+        names={new Map()}
+        objects={objects}
+      />,
+    );
+    const text = update.replace(/<[^>]+>/g, " ");
+    expect(text).not.toMatch(/Person\s+Person/);
+    expect(text).toContain("Person");
+    expect(text).toContain("CTO");
   });
 });

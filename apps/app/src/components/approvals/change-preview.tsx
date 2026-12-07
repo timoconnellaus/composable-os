@@ -146,18 +146,21 @@ export function ChangePreview({
   /** The title names the one record changed (`titleNamesRecord`): the preview does not repeat it. */
   named?: boolean;
 }) {
-  if (!groups.length) return null;
-  // A deletion with no facts to show, its record named in the title, has nothing to add.
-  if (named && !groups.some((g) => g.lines.length || g.ids.length > 1 || g.about)) return null;
+  // A group with no lines, of one record the screen has no name for, would only repeat the
+  // title's kind ("Delete person" over "Person"); one whose record the title names adds nothing.
+  const shown = groups.filter(
+    (g) => g.lines.length || g.ids.length > 1 || g.about || (!named && names.has(g.ids[0] ?? "")),
+  );
+  if (!shown.length) return null;
   return (
     <div className="grid gap-2" data-testid="change-preview">
-      {groups.map((group) => (
+      {shown.map((group) => (
         <PreviewGroupView
           key={`${group.object}:${group.action}:${group.ids[0]}`}
           group={group}
           names={names}
           objects={objects}
-          labelled={groups.length > 1 || (group.ids.length === 1 && !named)}
+          labelled={shown.length > 1 || (group.ids.length === 1 && !named)}
         />
       ))}
     </div>
@@ -196,11 +199,14 @@ function PreviewGroupView({
           <div className="text-xs text-muted-foreground">
             {many ? (
               `${group.ids.length} ${nounOf(group.object, group.ids.length, objects)}`
-            ) : (
+            ) : names.has(first) ? (
               <>
                 {upperFirst(nounOf(group.object, 1, objects))}{" "}
                 <RecordLink object={group.object} id={first} names={names} objects={objects} />
               </>
+            ) : (
+              // No name to show: its kind, said once ("Person", never "Person Person").
+              unnamed(group.object, first, objects)
             )}
           </div>
         )
