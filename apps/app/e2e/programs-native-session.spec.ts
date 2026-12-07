@@ -62,7 +62,7 @@ test("the training session writes its date as people read it", { tag: "@phone" }
         .getByRole("checkbox", { name: /^Set \d+ done$/, checked: false })
         .first()
         .click();
-      await expect(page.getByText(/\d+s rest/)).toBeVisible();
+      await expect(page.getByText(/\d+ s rest/)).toBeVisible();
       await expect(page.getByText("Strength Base · 8 weeks · 2 Mar 2026")).toBeVisible();
     },
   );

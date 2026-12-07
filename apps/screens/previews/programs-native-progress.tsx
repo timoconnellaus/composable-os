@@ -15,6 +15,9 @@ const programs = createProgramsHooks(
   }),
 );
 
+/** Opens Back squat, so its logged sets (day, set and what was done) show. */
+export const click = "Back squat";
+
 export default function Preview() {
   return <ProgressScreen programs={programs} />;
 }

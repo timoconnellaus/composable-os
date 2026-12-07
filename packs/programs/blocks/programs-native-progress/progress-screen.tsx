@@ -1,6 +1,10 @@
 // History and progress, for the mobile app (stage 41): sessions done per program, and per
 // exercise the sets and bests the host worked out; pressing an exercise shows its sets.
-import type { ProgramsHooks } from "@composable-os/pack-programs/client";
+import {
+  describeDone,
+  exerciseSetTitle,
+  type ProgramsHooks,
+} from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { List } from "../native-base/list.tsx";
 import { Row } from "../native-base/row.tsx";
@@ -68,18 +72,7 @@ export function ProgressScreen({
       {exercise && history.data ? (
         <List>
           {history.data.sets.map((s) => (
-            <Row
-              key={s.id}
-              title={`${s.date ?? ""} · set ${s.setNumber ?? ""}${s.level ? ` · level ${s.level}` : ""}`}
-              detail={[
-                s.actual.reps,
-                s.actual.seconds !== null ? `${s.actual.seconds}s` : null,
-                s.actual.load !== null ? `${s.actual.load}kg` : null,
-                s.rpe !== null ? `RPE ${s.rpe}` : null,
-              ]
-                .filter((x) => x !== null)
-                .join(" ")}
-            />
+            <Row key={s.id} title={exerciseSetTitle(s)} detail={describeDone(s)} />
           ))}
         </List>
       ) : null}
