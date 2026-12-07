@@ -193,10 +193,10 @@ export function SessionScreen({
       ) : null}
       {restFor !== null ? (
         <View style={styles.timer} accessibilityRole="timer" accessibilityLiveRegion="polite">
-          <Text style={styles.timerText}>{restFor}s rest</Text>
+          <Text style={styles.timerText}>{restFor} s rest</Text>
           <Button
             quiet
-            label="+30s"
+            label="+30 s"
             onPress={() => setRestUntil((t) => (t ?? Date.now()) + 30_000)}
           />
           <Button quiet label="Skip" onPress={() => setRestUntil(null)} />
@@ -471,7 +471,7 @@ function NativeSet({
             style={[styles.clock, running ? styles.clockRunning : null]}
           >
             <Text style={running ? styles.tickMarkDone : styles.heading}>
-              {running ? `${secondsBetween(clock?.from ?? now, now)}s ■` : "▶"}
+              {running ? `${secondsBetween(clock?.from ?? now, now)} s ■` : "▶"}
             </Text>
           </Pressable>
         ) : null}

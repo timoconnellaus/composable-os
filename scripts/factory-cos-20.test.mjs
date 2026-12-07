@@ -1,0 +1,55 @@
+// COS-20: the member's History, Progress and training session on a phone write a day in words and
+// an amount with its unit spaced ("57.5 kg", "45 s", "90 s rest", "+30 s"), never a raw
+// `YYYY-MM-DD` or "57.5kg" / "45s" (agreed example 10). These read the three blocks' sources.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const blocks = {
+  "programs-native-history": "history-screen.tsx",
+  "programs-native-progress": "progress-screen.tsx",
+  "programs-native-session": "session-screen.tsx",
+};
+const sources = Object.entries(blocks).map(([block, file]) => ({
+  block,
+  text: readFileSync(join(root, "packs", "programs", "blocks", block, file), "utf8"),
+}));
+
+/** Lines where a number, or a `{…}` / `${…}` that writes one, has "s" or "kg" glued to it. */
+export function gluedUnits(text) {
+  return text
+    .split("\n")
+    .map((line, i) => ({ line: i + 1, text: line.trim() }))
+    .filter((l) => /(\d|\})(s|kg)\b/.test(l.text));
+}
+
+/** Lines that read a record's `date` without passing it through `formatDay`. */
+export function rawDates(text) {
+  return text
+    .split("\n")
+    .map((line, i) => ({ line: i + 1, text: line.trim() }))
+    .filter((l) => /\.date\b/.test(l.text.replace(/formatDay\([^)]*\.date\)/g, "")));
+}
+
+test("the check finds the glued forms the screens used to write", () => {
+  assert.equal(gluedUnits("<Text>{restFor}s rest</Text>").length, 1);
+  assert.equal(gluedUnits('label="+30s"').length, 1);
+  assert.equal(gluedUnits("`${seconds}s ■`").length, 1);
+  assert.equal(gluedUnits("`${s.actual.load}kg`").length, 1);
+  assert.equal(gluedUnits("`${restFor} s rest` · `${load} kg` · +30 s").length, 0);
+  assert.equal(rawDates('title={`${s.date ?? ""} · ${s.name}`}').length, 1);
+  assert.equal(rawDates("[session.programTitle, formatDay(session.date)]").length, 0);
+});
+
+for (const { block, text } of sources) {
+  test(`${block}: no "kg" or "s" glued to its number`, () => {
+    assert.deepEqual(gluedUnits(text), []);
+  });
+  test(`${block}: every date it shows goes through formatDay`, () => {
+    assert.deepEqual(rawDates(text), []);
+  });
+}
