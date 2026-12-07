@@ -1,4 +1,4 @@
-// Factory s89-5 (stage 89 step 5, ADR 1141): `ObjectSpec.parties: { roles }` is checked by
+// s89-5 (stage 89 step 5, ADR 1141): `ObjectSpec.parties: { roles }` is checked by
 // validateManifest: each role named, and no two the same.
 import { describe, expect, it } from "vitest";
 import { validateManifest } from "../src/index.ts";

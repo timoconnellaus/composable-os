@@ -1,4 +1,4 @@
-// Factory item s35-6: stage 35 step 6, quotes and acceptance ("Step 6 in detail", amended
+// s35-6: stage 35 step 6, quotes and acceptance ("Step 6 in detail", amended
 // 2026-12-04). Sending without the email (number, bill-to as printed, the link's token kept only
 // as its hash, event `sent`), accepting and declining by the link's token as the quote's customer
 // (`self`, channel `link`), withdraw, revise, the expiry sweep and the deposit invoice.

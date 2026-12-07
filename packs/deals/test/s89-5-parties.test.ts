@@ -1,4 +1,4 @@
-// Factory s89-5 (stage 89 step 5, ADR 1141): Deals' deal declares parties in the roles its
+// s89-5 (stage 89 step 5, ADR 1141): Deals' deal declares parties in the roles its
 // participants had, and `deals.participant` is retired.
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { scene } from "./factory-scene.ts";
+import { scene } from "./scene.ts";
 
 // A member's training session on a phone (block programs-native-session) as the docs' pictures
 // draw it: through react-native-web, from its preview, on apps/screens' own Vite server

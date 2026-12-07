@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
 import type { Plugin } from "vite";
-import { scene } from "./factory-scene.ts";
+import { scene } from "./scene.ts";
 
 // The member's training session on a phone (block programs-native-session) as the docs' pictures
 // draw it: through react-native-web, from its preview, on apps/screens' own Vite server (issue
@@ -17,7 +17,7 @@ let base = "";
 let close: (() => Promise<void>) | null = null;
 
 const sessionDate: Plugin = {
-  name: "factory-i693-session-date",
+  name: "i693-session-date",
   transform(code, id) {
     if (!id.split("?")[0]?.endsWith("/apps/screens/previews/data/programs.ts")) return null;
     return `${code}

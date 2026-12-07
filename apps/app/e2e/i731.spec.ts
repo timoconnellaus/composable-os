@@ -1,21 +1,21 @@
 import { existsSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { scene } from "./factory-scene.ts";
+import { scene } from "./scene.ts";
 
 // Issue #731: a walkthrough holds on each scene's result long enough to read it. In walkthrough
-// mode (FACTORY_VIDEO=1) a scene's caption is on screen about 2 s before it acts, and its result
+// mode (WALKTHROUGH=1) a scene's caption is on screen about 2 s before it acts, and its result
 // stays on screen, under its caption, about 2.5 s after it acts, before the next caption. Outside
 // walkthrough mode a scene adds no wait. The same file runs in each mode; each test runs only in
-// its own (the manifest runs it plain, with FACTORY_CHECKS=1, and with FACTORY_VIDEO=1).
+// its own (run it plain, with SCREEN_CHECKS=1, and with WALKTHROUGH=1).
 const MODE =
-  process.env.FACTORY_VIDEO === "1"
+  process.env.WALKTHROUGH === "1"
     ? "walkthrough"
-    : process.env.FACTORY_CHECKS === "1"
+    : process.env.SCREEN_CHECKS === "1"
       ? "checks"
       : "plain";
 
 // A small page of its own, so the timings are the scene's and not the app's.
-const ADDRESS = "http://factory-i731.test/";
+const ADDRESS = "http://i731.test/";
 const PAGE = `<!doctype html>
 <html lang="en">
 <head>
@@ -111,7 +111,7 @@ function captionShownFor(tl: Timeline, from: number, to: number) {
 test("walkthrough mode: an 8-scene walkthrough gives each caption time and holds each result", {
   tag: "@phone",
 }, async ({ page }) => {
-  test.skip(MODE !== "walkthrough", "runs only with FACTORY_VIDEO=1");
+  test.skip(MODE !== "walkthrough", "runs only with WALKTHROUGH=1");
   test.setTimeout(240_000);
   await open(page);
   const timings: Timing[] = [];
@@ -176,26 +176,26 @@ test("walkthrough mode: an 8-scene walkthrough gives each caption time and holds
 });
 
 test("plain e2e: a scene adds no caption and no wait", async ({ page }) => {
-  test.skip(MODE !== "plain", "runs only without FACTORY_VIDEO and FACTORY_CHECKS");
+  test.skip(MODE !== "plain", "runs only without WALKTHROUGH and SCREEN_CHECKS");
   await open(page);
   const timings: Timing[] = [];
   for (let k = 1; k <= 3; k++) timings.push(await timed(page, k, 3));
   const tl = await timeline(page);
   test.info().annotations.push({ type: "timings", description: JSON.stringify(timings) });
 
-  await test.step("Given an ordinary e2e run (no FACTORY_VIDEO), when a scene starts, then it acts at once (within 0.5 s) and no caption is shown", async () => {
+  await test.step("Given an ordinary e2e run (no WALKTHROUGH), when a scene starts, then it acts at once (within 0.5 s) and no caption is shown", async () => {
     for (const t of timings) expect(t.actStart - t.start, t.example).toBeLessThan(500);
     expect(tl.captions).toEqual([]);
-    await expect(page.locator("#factory-caption")).toHaveCount(0);
+    await expect(page.locator("#walkthrough-caption")).toHaveCount(0);
   });
 
-  await test.step("Given an ordinary e2e run (no FACTORY_VIDEO), when a scene has acted, then the next scene starts at once (within 0.5 s), so the run takes no longer than before", async () => {
+  await test.step("Given an ordinary e2e run (no WALKTHROUGH), when a scene has acted, then the next scene starts at once (within 0.5 s), so the run takes no longer than before", async () => {
     for (const t of timings) expect(t.end - t.actEnd, t.example).toBeLessThan(500);
   });
 });
 
 test("checks without video: a scene is checked but not held", async ({ page }) => {
-  test.skip(MODE !== "checks", "runs only with FACTORY_CHECKS=1 and no FACTORY_VIDEO");
+  test.skip(MODE !== "checks", "runs only with SCREEN_CHECKS=1 and no WALKTHROUGH");
   test.setTimeout(120_000);
   await open(page);
   const timings: Timing[] = [];
@@ -204,7 +204,7 @@ test("checks without video: a scene is checked but not held", async ({ page }) =
   const width = page.viewportSize()?.width ?? 0;
   test.info().annotations.push({ type: "timings", description: JSON.stringify(timings) });
 
-  await test.step("Given the screen checks on without a walkthrough (FACTORY_CHECKS=1, no FACTORY_VIDEO), when a scene runs, then it shows no caption, acts at once (within 0.5 s) and is not held after its checks (under 2 s from acting to the next scene)", async () => {
+  await test.step("Given the screen checks on without a walkthrough (SCREEN_CHECKS=1, no WALKTHROUGH), when a scene runs, then it shows no caption, acts at once (within 0.5 s) and is not held after its checks (under 2 s from acting to the next scene)", async () => {
     expect(tl.captions).toEqual([]);
     for (const t of timings) {
       expect(t.actStart - t.start, t.example).toBeLessThan(500);

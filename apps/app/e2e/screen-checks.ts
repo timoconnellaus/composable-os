@@ -4,13 +4,12 @@ import type { Page } from "@playwright/test";
 import { test } from "@playwright/test";
 import { machineryText } from "./machinery-text.ts";
 
-// The factory's screen checks (docs/factory/roles/design.md), run after every scene of a
+// The screen checks (SCREEN_CHECKS=1, or with WALKTHROUGH=1), run after every scene of a
 // walkthrough. Each scene leaves a screenshot, its visible text and the findings in the test's
 // output folder, which the walkthrough copies for the design check. A finding fails the scene,
 // naming it, so the builder sees exactly what to fix.
 
-export const checksOn = () =>
-  process.env.FACTORY_VIDEO === "1" || process.env.FACTORY_CHECKS === "1";
+export const checksOn = () => process.env.WALKTHROUGH === "1" || process.env.SCREEN_CHECKS === "1";
 
 const consoleErrors = new WeakMap<Page, string[]>();
 
@@ -57,7 +56,7 @@ function probeLayout(): Layout {
   const doc = document.scrollingElement ?? document.documentElement;
   const clipped: string[] = [];
   for (const el of document.querySelectorAll<HTMLElement>("body *")) {
-    if (el.id === "factory-caption" || !visible(el)) continue;
+    if (el.id === "walkthrough-caption" || !visible(el)) continue;
     const s = getComputedStyle(el);
     const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
     if (
@@ -134,12 +133,12 @@ async function picture(page: Page, path: (part: string) => string) {
         best = el;
     }
     if (!best) return 0;
-    best.setAttribute("data-factory-scroller", "");
+    best.setAttribute("data-checks-scroller", "");
     return Math.min(3, Math.ceil(best.scrollHeight / best.clientHeight) - 1);
   });
   for (let n = 1; n <= pages; n++) {
     await page.evaluate((n) => {
-      const el = document.querySelector<HTMLElement>("[data-factory-scroller]");
+      const el = document.querySelector<HTMLElement>("[data-checks-scroller]");
       if (el) el.scrollTop = n * el.clientHeight * 0.9;
     }, n);
     await page.waitForTimeout(150);
@@ -147,21 +146,21 @@ async function picture(page: Page, path: (part: string) => string) {
   }
   if (pages)
     await page.evaluate(() => {
-      const el = document.querySelector<HTMLElement>("[data-factory-scroller]");
+      const el = document.querySelector<HTMLElement>("[data-checks-scroller]");
       if (el) {
         el.scrollTop = 0;
-        el.removeAttribute("data-factory-scroller");
+        el.removeAttribute("data-checks-scroller");
       }
     });
 }
 
 const LOADING = '[data-slot="skeleton"], [aria-busy="true"], .animate-pulse';
 
-// Problems already on main (factory-known.json), listed so they don't fail every item's
-// walkthrough; each is a factory item to fix, and comes off the list when fixed. A finding is
+// Problems already on main (screen-checks-known.json), listed so they don't fail every item's
+// walkthrough; each is a fix still to make, and comes off the list when fixed. A finding is
 // known when it contains every string in an entry's `match`.
 const KNOWN: string[][] = JSON.parse(
-  readFileSync(new URL("./factory-known.json", import.meta.url), "utf8"),
+  readFileSync(new URL("./screen-checks-known.json", import.meta.url), "utf8"),
 ).map((k: { match: string[] }) => k.match);
 
 export async function checkScene(page: Page, example: string, n: number) {
@@ -192,7 +191,7 @@ export async function checkScene(page: Page, example: string, n: number) {
   const base = `scene-${String(n).padStart(2, "0")}-${width}`;
   // Hide the caption so it isn't read or pictured as part of the screen.
   await page.evaluate(() => {
-    const el = document.getElementById("factory-caption");
+    const el = document.getElementById("walkthrough-caption");
     if (el) el.style.display = "none";
   });
   // biome-ignore lint/performance/useDomNodeTextContent: Playwright's visible text, which is the point
@@ -205,7 +204,7 @@ export async function checkScene(page: Page, example: string, n: number) {
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement;
       const words = n.textContent?.trim();
-      if (!el || !words || el.closest("script, style, #factory-caption")) continue;
+      if (!el || !words || el.closest("script, style, #walkthrough-caption")) continue;
       if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       out.push(words);
     }
@@ -215,7 +214,7 @@ export async function checkScene(page: Page, example: string, n: number) {
 
   const axe = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .exclude("#factory-caption")
+    .exclude("#walkthrough-caption")
     .analyze();
   const layout = await page.evaluate(probeLayout);
   const errors = consoleErrors.get(page)?.splice(0) ?? [];
@@ -246,7 +245,7 @@ export async function checkScene(page: Page, example: string, n: number) {
     JSON.stringify({ example, width, findings, known }, null, 2),
   );
   await page.evaluate(() => {
-    const el = document.getElementById("factory-caption");
+    const el = document.getElementById("walkthrough-caption");
     if (el) el.style.display = "";
   });
   if (findings.length)

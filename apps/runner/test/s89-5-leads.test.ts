@@ -1,4 +1,4 @@
-// Factory s89-5 (stage 89 step 5): with `deals.participant` retired, Leads' convert still puts
+// s89-5 (stage 89 step 5): with `deals.participant` retired, Leads' convert still puts
 // the lead's person on the new deal, now as a party in the role Other, through the real runtime.
 
 import type { ActingUser } from "@composable-os/core";

@@ -3,10 +3,10 @@
 // a variant's new price, the variant moved under another item, and another variant moved to
 // Trash. The admin reads them on Today under "Waiting for you" and on the Approvals page, then approves them.
 import { type APIRequestContext, expect, type Locator, type Page, test } from "@playwright/test";
-import { scene } from "./factory-scene.ts";
 import { open, unique } from "./helpers.ts";
 import { machineryText } from "./machinery-text.ts";
 import { call, connectApp, seedChangeSet } from "./mcp.ts";
+import { scene } from "./scene.ts";
 
 async function op<T>(request: APIRequestContext, name: string, input: unknown, ok = true) {
   const response = await request.post(`/api/v1/op/${name}`, {

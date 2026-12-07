@@ -1,5 +1,5 @@
 // Stage 59 step 2 (P2, P3): what the contract checks of a `checklists` declaration's `oversees`,
-// `requiredFor` and `onMissed`. The host's side is apps/runner/test/factory-s59-2.test.ts.
+// `requiredFor` and `onMissed`. The host's side is apps/runner/test/s59-2.test.ts.
 import { describe, expect, it } from "vitest";
 import { validateManifest } from "../src/index.ts";
 

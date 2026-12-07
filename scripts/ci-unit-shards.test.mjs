@@ -120,7 +120,7 @@ test("a change reaches turbo's affected packages and the packages whose inputs n
 
 test("a script test or the root package.json runs only a package whose inputs name it", () => {
   const reached = affectedTestPackages({
-    files: ["package.json", "scripts/factory-i1.test.mjs", ".factory/config.mjs"],
+    files: ["package.json", "scripts/i1.test.mjs", ".claude/settings.json"],
     packages,
     affected: [],
     turbo: turboJson,

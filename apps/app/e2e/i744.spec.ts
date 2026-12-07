@@ -1,4 +1,4 @@
-// Factory i744 (issue #744): on desktop, moveCard retries the drag until the card is in the target
+// Issue #744: on desktop, moveCard retries the drag until the card is in the target
 // column, and never re-drags a drop that opened the "missing field" dialog. On phones it keeps
 // using the card's "Move to" menu.
 //
