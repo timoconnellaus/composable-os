@@ -56,7 +56,8 @@ test("an outbound email waits for approval and is sent when approved", async ({
     .getByTestId("pending-action")
     .filter({ has: page.getByTestId("outbound-preview").filter({ hasText: subject }) });
   await expect(action).toBeVisible();
-  await expect(action.getByTestId("risk-badge")).toHaveText("outbound");
+  // It sends outside the business, which its title cannot say (COS-13).
+  await expect(action.getByTestId("risk-phrase")).toHaveText("Sends an email");
   const preview = action.getByTestId("outbound-preview");
   await expect(preview.getByTestId("outbound-kind")).toHaveText("Send mail");
   const fields = preview.getByTestId("outbound-fields");
@@ -68,9 +69,15 @@ test("an outbound email waits for approval and is sent when approved", async ({
   await expect(fields).toContainText("**proposal**");
   await expectNoHorizontalScroll(page);
 
-  const set = page.getByTestId("change-set").filter({ has: action });
+  // Held by its id: once decided, the card folds its changes away.
+  const setId = await page
+    .getByTestId("change-set")
+    .filter({ has: action })
+    .getAttribute("data-change-set");
+  const set = page.locator(`[data-change-set="${setId}"]`);
   await set.getByRole("button", { name: "Approve", exact: true }).click();
   await expect(set.getByTestId("decision-result")).toContainText("Applied 1 change");
+  await set.getByRole("button", { name: "Show changes" }).click();
   await expect(action).toHaveAttribute("data-status", "applied");
 
   // It was actually sent.

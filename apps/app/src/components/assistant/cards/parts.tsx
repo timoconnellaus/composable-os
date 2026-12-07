@@ -240,6 +240,7 @@ export function TwoStepButton({
   variant = "default",
   icon,
   testId,
+  className = "max-md:h-8",
 }: {
   label: string;
   confirmLabel: string;
@@ -248,6 +249,8 @@ export function TwoStepButton({
   variant?: ComponentProps<typeof Button>["variant"];
   icon?: ReactNode;
   testId?: string;
+  /** Each button's classes: the chat's compact size by default. */
+  className?: string;
 }) {
   const [armed, setArmed] = useState(false);
   const [ready, setReady] = useState(false);
@@ -268,7 +271,7 @@ export function TwoStepButton({
       <Button
         size="xs"
         variant={variant}
-        className="max-md:h-8"
+        className={className}
         disabled={disabled}
         onClick={() => setArmed(true)}
         data-testid={testId}
@@ -284,7 +287,7 @@ export function TwoStepButton({
         ref={confirm}
         size="xs"
         variant="destructive"
-        className="max-md:h-8"
+        className={className}
         disabled={disabled || !ready}
         onClick={() => {
           setArmed(false);
@@ -297,7 +300,7 @@ export function TwoStepButton({
       <Button
         size="xs"
         variant="outline"
-        className="max-md:h-8"
+        className={className}
         onClick={() => setArmed(false)}
         data-testid={testId ? `${testId}-cancel` : undefined}
       >

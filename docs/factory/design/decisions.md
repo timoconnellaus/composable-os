@@ -4,4 +4,9 @@ One line per decision the owner makes on a mockup or a walkthrough: the screen, 
 changed, and their reason in their own words. A reason that comes up twice becomes a line in
 `rubric.md`, or a check, if it can be one.
 
-- _None yet._
+- 2026-12-07, the approval card (Today's Waiting for you, Approvals' Awaiting review; COS-13):
+  mockup A, a plain card whose outcome shows in place (`.kim/mockups/a-plain-card-decided-card-shows-its-outcome.html`),
+  over B (a risk phrase on every risky change, the card leaving with a toast). "The title already
+  says what will happen, so a risk label repeats it; keeping the decided card in place keeps
+  failures readable and says the outcome once." A risk phrase only where the title can't say it
+  (sending outside, changing set-up); the count is of changes, each approved or rejected on its own.

@@ -7,6 +7,7 @@ import {
   FIELD_TYPE_REGISTRY,
   getObject,
   lowerFirst,
+  mainRecordIds,
   noun,
   outboundTitle,
   type PreviewEntry,
@@ -47,6 +48,11 @@ export interface PreviewContext {
   objects?: ObjectLookup;
   /** The deployment's base currency (`useBaseCurrency`), for money fields. */
   currency?: string;
+  /**
+   * The fields an object's list row shows (`listRowFacts`), by object: a deletion shows only
+   * these (COS-13). Absent, or none for its object: a deletion shows its name only.
+   */
+  listFacts?: (object: string) => readonly string[] | undefined;
 }
 
 /** What the formatter reads of a field: its type and options (the core's or an extension's). */
@@ -107,7 +113,10 @@ export function nounOf(object: string, count = 1, objects?: ObjectLookup): strin
   return lowerFirst(count === 1 ? info.label : (info.plural ?? `${info.label}s`));
 }
 
-/** A pending action's title, as every review screen gives it: its outbound item's, or its own. */
+/**
+ * A pending action's title, as every review screen gives it: its outbound item's, or its own.
+ * Given `names`, a change of one record says which ("Delete variant Red cap, S", COS-13).
+ */
 export function pendingActionTitle(
   action: {
     operation: string;
@@ -117,15 +126,81 @@ export function pendingActionTitle(
     outbound?: Parameters<typeof outboundTitle>[0] | null;
   },
   objects?: ObjectLookup,
+  names?: ReadonlyMap<string, string>,
 ): string {
-  return action.outbound
-    ? outboundTitle(action.outbound)
-    : actionTitle(action.operation, action.preview, action.input, action.bulkSize, (o, n) =>
-        nounOf(o, n, objects),
-      );
+  if (action.outbound) return outboundTitle(action.outbound);
+  const title = actionTitle(
+    action.operation,
+    action.preview,
+    action.input,
+    action.bulkSize,
+    (o, n) => nounOf(o, n, objects),
+  );
+  const ids = action.preview.length
+    ? mainRecordIds(action.operation, action.preview, action.input)
+    : [];
+  const name = ids.length === 1 && ids[0] ? names?.get(ids[0]) : undefined;
+  return name ? `${title} ${name}` : title;
 }
 
-export type LineKind = "add" | "remove" | "change" | "note";
+/** Whether the title names the action's one record, so its preview need not say it again. */
+export function titleNamesRecord(
+  action: { operation: string; preview: readonly PreviewEntry[]; input?: unknown },
+  names: ReadonlyMap<string, string>,
+): boolean {
+  if (!action.preview.length) return false;
+  const ids = mainRecordIds(action.operation, action.preview, action.input);
+  return ids.length === 1 && Boolean(ids[0] && names.has(ids[0]));
+}
+
+/**
+ * A change's risk in a reviewer's words, only where its title cannot say it (COS-13, U14): what
+ * leaves the business, and a change to how the app is set up. Null for the rest: "Change 14
+ * variants" and "Delete variant Red cap, S" already say what will happen. Never a risk class key.
+ */
+export function riskPhrase(action: {
+  risk: string;
+  operation: string;
+  outbound?: {
+    vendor: string;
+    title?: string;
+    actionKind: { tag: string; label: string } | null;
+  } | null;
+}): string | null {
+  if (action.risk === "schema" || action.risk === "extension") {
+    return "Changes how the app is set up";
+  }
+  if (action.risk !== "outbound") return null;
+  if (action.operation === "quote.send") return "Sends an email";
+  const out = action.outbound;
+  const words = out
+    ? `${out.vendor} ${out.actionKind?.tag ?? ""} ${out.actionKind?.label ?? ""} ${out.title ?? ""}`
+    : action.operation;
+  if (/refund/i.test(words)) return "Sends money back";
+  if (/mail|outlook/i.test(words)) return "Sends an email";
+  if (/message|slack|chat|text|sms|post/i.test(words)) return "Sends a message";
+  return "Goes outside the business";
+}
+
+/** At most this many facts of a deleted record are shown: as many as a list row shows. */
+const LIST_FACTS = 2;
+
+/**
+ * The fields an object's list row shows (COS-13): the columns of the first list its pack ships
+ * (a person's own saved view is theirs, not the row the pack declared), the title left out, two
+ * at most. None when the pack ships no list for it.
+ */
+export function listRowFacts(
+  views: readonly { ownerId: string; spec: { type: string; columns?: readonly string[] } }[],
+  titleField: string | null | undefined,
+): string[] {
+  const shipped = views.find((v) => v.ownerId.startsWith("extension:") && v.spec.type === "table");
+  return (shipped?.spec.columns ?? [])
+    .filter((c) => c !== titleField && c !== "name" && c !== "id")
+    .slice(0, LIST_FACTS);
+}
+
+export type LineKind = "add" | "remove" | "change" | "note" | "fact";
 
 export interface DiffLine {
   kind: LineKind;
@@ -349,7 +424,6 @@ function stockLines(entry: PreviewEntry): DiffLine[] {
 }
 
 const ACTION_NOTES: Record<string, string> = {
-  delete: "Moved to Trash",
   erase: "Erased permanently",
   restore: "Restored from Trash",
   reference: "Linked",
@@ -365,6 +439,19 @@ export function diffLines(entry: PreviewEntry, context: PreviewContext = {}): Di
     const to = fieldOf(field)?.options?.to;
     return typeof to === "string" ? to : undefined;
   };
+  // A deletion: its title names it; it shows only what its list row shows (COS-13).
+  if (entry.action === "delete") {
+    const facts: DiffLine[] = [];
+    for (const field of context.listFacts?.(entry.object) ?? []) {
+      const value = readable(entry.diff[field]?.before, context, target(field));
+      if (isEmpty(value)) continue;
+      const text = Array.isArray(value)
+        ? asList(value, fieldOf(field), context).join(", ")
+        : fieldText(fieldOf(field), value, context);
+      facts.push({ kind: "fact", label: label(field), text });
+    }
+    return facts;
+  }
   const lines: DiffLine[] = [];
   const note = ACTION_NOTES[entry.action];
   if (note)
@@ -501,6 +588,31 @@ export function nameFromDiff(entry: PreviewEntry): string | null {
     if (typeof name === "string" && name.trim()) return name;
   }
   return null;
+}
+
+/** A set's counts in words: "3 changes · 1 needs review · 2 applied". */
+export function countsLine(actions: readonly { status: string }[]): string {
+  const count = (status: string) => actions.filter((a) => a.status === status).length;
+  const total = actions.length;
+  const parts = [`${total} change${total === 1 ? "" : "s"}`];
+  const pending = count("pending");
+  if (pending) parts.push(`${pending} need${pending === 1 ? "s" : ""} review`);
+  for (const status of ["applied", "rejected", "failed", "skipped", "expired"]) {
+    if (count(status)) parts.push(`${count(status)} ${status}`);
+  }
+  return parts.join(" · ");
+}
+
+/** The actions as a decision left them, before the set is read again: each result's status. */
+export function afterDecision<A extends { id: string; status: string }>(
+  actions: readonly A[],
+  results: readonly DecisionResultItem[],
+): A[] {
+  const decided = new Map(results.map((r) => [r.actionId, r]));
+  return actions.map((a) => {
+    const result = decided.get(a.id);
+    return result ? { ...a, status: result.status, statusReason: result.statusReason } : a;
+  });
 }
 
 export interface DecisionResultItem {

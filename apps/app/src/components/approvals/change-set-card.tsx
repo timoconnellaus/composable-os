@@ -1,7 +1,9 @@
-// One change set in the Approvals inbox (stage 2 mockup): a header with the client app, title,
-// owner, counts and age/expiry plus approve/reject buttons, then its pending actions with
-// checkboxes, each showing the operation, risk, the agent's reason and a readable diff. Deciding
-// shows what happened: dependent actions rejected with it, failures and skips with reasons.
+// One change set in the Approvals inbox (stage 2 mockup; COS-13, mockup A): a header with the
+// client app, title, owner, counts and age/expiry plus approve/reject buttons, then its pending
+// actions with checkboxes, each showing its title (naming its one record), the risk in words only
+// where the title cannot say it, the agent's reason and a readable diff. Deciding turns the card
+// into its outcome, said once, in place (no toast): its buttons go, its counts say what happened,
+// dependent actions rejected with it, failures and skips with reasons; the changes stay a tap away.
 import type { CoreOutput } from "@composable-os/core";
 import { combinedStep } from "@composable-os/core/client";
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
@@ -12,26 +14,42 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, XIcon } from "lucide-react";
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  CircleCheckIcon,
+  XIcon,
+} from "lucide-react";
 import { type Ref, useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { useBaseCurrency } from "#/components/fields/field-widgets";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { errorMessage, useOp } from "#/lib/query";
 import { ChangeSetExplanation } from "../ai/summary.tsx";
 import { TwoStepButton } from "../assistant/cards/parts.tsx";
-import { ChangePreview, RiskBadge, StatusBadge } from "./change-preview.tsx";
+import { ChangePreview, RiskPhrase, StatusBadge } from "./change-preview.tsx";
 import {
+  afterDecision,
+  countsLine,
+  type DecisionResultItem,
   groupPreview,
   type ObjectLookup,
   pendingActionTitle,
   readAgainSuggestion,
   readableInputs,
+  riskPhrase,
   summariseDecision,
+  titleNamesRecord,
   toolOf,
   unnamed,
 } from "./describe.ts";
-import { decide, useObjectWords, useRecordNames, useRefreshAfterDecision } from "./hooks.ts";
+import {
+  decide,
+  useListFacts,
+  useObjectWords,
+  useRecordNames,
+  useRefreshAfterDecision,
+} from "./hooks.ts";
 import { OutboundPreview } from "./outbound-preview.tsx";
 import { DryRunNotes, ToolCallPreview } from "./tool-call-preview.tsx";
 import { VerdictNote } from "./verdict-note.tsx";
@@ -44,7 +62,9 @@ type Decision = "approve" | "reject";
 interface Outcome {
   decision: Decision;
   headline: string;
-  problems: { actionId: string; status: string; statusReason: string | null }[];
+  problems: DecisionResultItem[];
+  /** What each decided action became, shown at once, before the set is read again. */
+  results: DecisionResultItem[];
 }
 
 export interface ChangeSetCardProps {
@@ -106,7 +126,8 @@ function setHeading(set: ChangeSetSummary): string {
   return set.clientName ?? (set.actor === "mcp" ? "MCP client" : set.actor);
 }
 
-function countsLine(set: ChangeSetSummary): string {
+/** The counts of a set whose actions are not loaded (History, collapsed). */
+function summaryCountsLine(set: ChangeSetSummary): string {
   const c = set.counts;
   const parts = [`${c.total} change${c.total === 1 ? "" : "s"}`];
   if (c.pending) parts.push(`${c.pending} need${c.pending === 1 ? "s" : ""} review`);
@@ -147,14 +168,23 @@ function ChangeSetView({
   // The approver's read-again choices for publish requests, by action id (ADR 0702).
   const [readAgain, setReadAgain] = useState<Record<string, boolean>>({});
 
-  const pending = actions.filter((a) => a.status === "pending");
+  // What the decision did shows at once: the set is read again after it.
+  const shown = useMemo(
+    () => (outcome ? afterDecision(actions, outcome.results) : actions),
+    [actions, outcome],
+  );
+  const pending = shown.filter((a) => a.status === "pending");
   const selected = pending.filter((a) => !deselected.has(a.id));
   const all = selected.length === pending.length;
+  // Decided whole: the card is its outcome, the changes a tap away.
+  const decided = outcome !== null && pending.length === 0 && actions !== NO_ACTIONS;
+  const [showDecided, setShowDecided] = useState(false);
   const names = useRecordNames(actions);
   const objects = useObjectWords();
+  const listFacts = useListFacts(actions);
   const titles = useMemo(
-    () => new Map(actions.map((a) => [a.id, pendingActionTitle(a, objects)])),
-    [actions, objects],
+    () => new Map(actions.map((a) => [a.id, pendingActionTitle(a, objects, names)])),
+    [actions, objects, names],
   );
 
   async function run(decision: Decision, confirm?: string) {
@@ -174,13 +204,17 @@ function ChangeSetView({
         out.results,
         requested ?? pending.map((a) => a.id),
       );
-      setOutcome({ decision, headline: summary.headline, problems: summary.problems });
+      // Said once, in the card: no toast (COS-13).
+      setOutcome({
+        decision,
+        headline: summary.headline,
+        problems: summary.problems,
+        results: [...out.results],
+      });
+      setShowDecided(false);
       setDeselected(new Set());
-      if (summary.problems.length) toast.warning(summary.headline);
-      else toast.success(summary.headline);
     } catch (e) {
       setError(errorMessage(e));
-      toast.error(errorMessage(e));
     } finally {
       setBusy(null);
       await refresh();
@@ -225,19 +259,24 @@ function ChangeSetView({
           </div>
           <div className="text-xs text-muted-foreground">
             {set.userName ? `${set.userName}'s connection · ` : ""}
-            {countsLine(set)} ·{" "}
+            <span data-testid="change-set-counts">
+              {actions === NO_ACTIONS ? summaryCountsLine(set) : countsLine(shown)}
+            </span>{" "}
+            ·{" "}
             <time dateTime={set.createdAt} title={formatDateTime(set.createdAt)}>
               {formatRelative(set.createdAt)}
             </time>
-            {set.expiresAt && set.status === "awaiting_review" && (
-              <>
-                {" "}
-                · expires{" "}
-                <time dateTime={set.expiresAt} title={formatDateTime(set.expiresAt)}>
-                  {formatRelative(set.expiresAt)}
-                </time>
-              </>
-            )}
+            {set.expiresAt &&
+              set.status === "awaiting_review" &&
+              (actions === NO_ACTIONS || pending.length > 0) && (
+                <>
+                  {" "}
+                  · expires{" "}
+                  <time dateTime={set.expiresAt} title={formatDateTime(set.expiresAt)}>
+                    {formatRelative(set.expiresAt)}
+                  </time>
+                </>
+              )}
           </div>
         </div>
         {pending.length > 0 && (
@@ -259,6 +298,7 @@ function ChangeSetView({
                 onConfirm={() => void run("approve", step.confirmLabel)}
                 disabled={!n || busy !== null}
                 testId="approval-two-step"
+                className="flex-1 max-sm:min-h-11 sm:h-8 sm:flex-none"
               />
             ) : (
               <Button
@@ -287,38 +327,61 @@ function ChangeSetView({
       {outcome && (
         <div
           className={cn(
-            "grid gap-1 border-b px-3.5 py-2.5 text-sm",
-            outcome.problems.length ? "bg-amber-50 dark:bg-amber-500/10" : "bg-muted/30",
+            "flex flex-wrap items-start gap-x-3 gap-y-1 px-3.5 py-3 text-sm",
+            (!decided || showDecided) && "border-b",
+            outcome.problems.length
+              ? "bg-amber-50 dark:bg-amber-500/10"
+              : "bg-green-50 dark:bg-green-500/10",
           )}
-          role="status"
-          data-testid="decision-result"
         >
-          <p className="font-medium">{outcome.headline}</p>
-          {outcome.problems.length > 0 && (
-            <ul className="grid gap-0.5 text-xs">
-              {outcome.problems.map((p) => (
-                <li key={p.actionId}>
-                  <span className="font-medium">{titles.get(p.actionId) ?? p.actionId}</span>{" "}
-                  {p.status}: {p.statusReason?.replace(/^(Failed|Skipped): /, "")}
-                </li>
-              ))}
-            </ul>
+          <div className="grid min-w-0 flex-1 gap-1" role="status" data-testid="decision-result">
+            <p className="flex items-center gap-2 font-semibold">
+              {!outcome.problems.length && (
+                <CircleCheckIcon
+                  className="size-4 shrink-0 text-green-700 dark:text-green-400"
+                  aria-hidden
+                />
+              )}
+              {outcome.headline}
+            </p>
+            {outcome.problems.length > 0 && (
+              <ul className="grid gap-0.5 text-xs">
+                {outcome.problems.map((p) => (
+                  <li key={p.actionId}>
+                    <span className="font-medium">{titles.get(p.actionId) ?? "A change"}</span>{" "}
+                    {p.status}: {p.statusReason?.replace(/^(Failed|Skipped): /, "")}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {decided && (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto min-h-11 p-0 sm:min-h-0"
+              aria-expanded={showDecided}
+              onClick={() => setShowDecided((v) => !v)}
+            >
+              {showDecided ? "Hide changes" : "Show changes"}
+            </Button>
           )}
         </div>
       )}
-      {open && set.counts.total > 0 && <ChangeSetExplanation changeSetId={set.id} />}
+      {open && !decided && set.counts.total > 0 && <ChangeSetExplanation changeSetId={set.id} />}
       {open && actions === NO_ACTIONS && set.counts.total > 0 && (
         <div className="p-3.5">
           <Skeleton className="h-16" />
         </div>
       )}
-      {open && (
+      {open && (!decided || showDecided) && (
         <ul aria-label="Changes" className="divide-y">
-          {actions.map((action) => (
+          {shown.map((action) => (
             <ActionItem
               key={action.id}
               action={action}
               title={titles.get(action.id) ?? action.operation}
+              listFacts={listFacts}
               titles={titles}
               names={names}
               objects={objects}
@@ -347,6 +410,7 @@ function ChangeSetView({
 function ActionItem({
   action,
   title,
+  listFacts,
   titles,
   names,
   objects,
@@ -358,6 +422,7 @@ function ActionItem({
 }: {
   action: Action;
   title: string;
+  listFacts: (object: string) => readonly string[] | undefined;
   titles: Map<string, string>;
   names: Map<string, string>;
   objects: ObjectLookup;
@@ -371,9 +436,10 @@ function ActionItem({
   const suggested = useMemo(() => readAgainSuggestion(action.preview), [action.preview]);
   const currency = useBaseCurrency();
   const groups = useMemo(
-    () => groupPreview(action.preview, { names, objects, currency }),
-    [action.preview, names, objects, currency],
+    () => groupPreview(action.preview, { names, objects, currency, listFacts }),
+    [action.preview, names, objects, currency, listFacts],
   );
+  const named = titleNamesRecord(action, names);
   // The details' input, in words: never JSON, an id or an object's key (U14).
   const inputs = useMemo(
     () => readableInputs(action.input, { names, objects, currency }),
@@ -406,7 +472,7 @@ function ActionItem({
           <FieldLabel htmlFor={pending ? checkboxId : undefined} className="font-semibold">
             {title}
           </FieldLabel>
-          <RiskBadge risk={action.risk} />
+          <RiskPhrase phrase={riskPhrase(action)} />
           {!pending && <StatusBadge status={action.status} />}
         </Field>
         <p className="text-sm text-muted-foreground">Agent's reason: {action.reason}</p>
@@ -424,7 +490,7 @@ function ActionItem({
           />
         ) : (
           <>
-            <ChangePreview groups={groups} names={names} objects={objects} />
+            <ChangePreview groups={groups} names={names} objects={objects} named={named} />
             {(!action.preview.length || action.notes.length > 0) && (
               <ToolCallPreview
                 input={action.input}
@@ -528,7 +594,7 @@ function ActionItem({
       <Button
         variant="outline"
         size="sm"
-        className="shrink-0"
+        className="shrink-0 max-sm:min-h-11"
         aria-expanded={details}
         onClick={() => setDetails((v) => !v)}
       >

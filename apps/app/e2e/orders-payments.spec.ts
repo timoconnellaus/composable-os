@@ -146,12 +146,18 @@ test("a guest buys, pays on the provider's page, and staff refund it through app
     .getByTestId("pending-action")
     .filter({ has: page.getByTestId("outbound-preview").filter({ hasText: orderId }) });
   await expect(action).toBeVisible();
-  await expect(action.getByTestId("risk-badge")).toHaveText("outbound");
-  const set = page.getByTestId("change-set").filter({ has: action });
+  await expect(action.getByTestId("risk-phrase")).toHaveText("Sends money back");
+  // Held by its id: once decided, the card folds its changes away.
+  const setId = await page
+    .getByTestId("change-set")
+    .filter({ has: action })
+    .getAttribute("data-change-set");
+  const set = page.locator(`[data-change-set="${setId}"]`);
   await set.getByRole("button", { name: "Approve", exact: true }).click();
   // Refunds are outbound and high risk: a second press confirms when the inbox asks for one.
   const confirm = set.getByRole("button", { name: /^Confirm|^Yes, /i });
   if (await confirm.isVisible().catch(() => false)) await confirm.click();
+  await set.getByRole("button", { name: "Show changes" }).click();
   await expect(action).toHaveAttribute("data-status", "applied", { timeout: 15_000 });
 
   await expect(async () => {
