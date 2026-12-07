@@ -35,14 +35,17 @@ export function rawDates(text) {
     .filter((l) => /\.date\b/.test(l.text.replace(/formatDay\([^)]*\.date\)/g, "")));
 }
 
+// The samples write a template placeholder as `#{…}`, so they read as source text, not templates.
+const src = (text) => text.replaceAll("#{", "${");
+
 test("the check finds the glued forms the screens used to write", () => {
-  assert.equal(gluedUnits("<Text>{restFor}s rest</Text>").length, 1);
-  assert.equal(gluedUnits('label="+30s"').length, 1);
-  assert.equal(gluedUnits("`${seconds}s ■`").length, 1);
-  assert.equal(gluedUnits("`${s.actual.load}kg`").length, 1);
-  assert.equal(gluedUnits("`${restFor} s rest` · `${load} kg` · +30 s").length, 0);
-  assert.equal(rawDates('title={`${s.date ?? ""} · ${s.name}`}').length, 1);
-  assert.equal(rawDates("[session.programTitle, formatDay(session.date)]").length, 0);
+  assert.equal(gluedUnits(src("<Text>{restFor}s rest</Text>")).length, 1);
+  assert.equal(gluedUnits(src('label="+30s"')).length, 1);
+  assert.equal(gluedUnits(src("`#{seconds}s ■`")).length, 1);
+  assert.equal(gluedUnits(src("`#{s.actual.load}kg`")).length, 1);
+  assert.equal(gluedUnits(src("`#{restFor} s rest` · `#{load} kg` · +30 s")).length, 0);
+  assert.equal(rawDates(src('title={`#{s.date ?? ""} · #{s.name}`}')).length, 1);
+  assert.equal(rawDates(src("[session.programTitle, formatDay(session.date)]")).length, 0);
 });
 
 for (const { block, text } of sources) {
