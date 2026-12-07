@@ -14,6 +14,7 @@ pointed here from `AGENTS.md`.
 | [`import-content`](import-content/SKILL.md) | A company's existing posts and pictures loaded with `cos content import` |
 | [`import-courses`](import-courses/SKILL.md) | Courses, videos and students moved from a course platform with `cos courses import` |
 | [`import-programs`](import-programs/SKILL.md) | A gym's exercise bank, programs and past training moved with `cos programs import` |
+| [`product-gym`](product-gym/SKILL.md) | What the Gym product is: its packs, words, places, known gaps and files; read before work that touches it |
 
 Every skill says when to use it, the steps and the rules, and ends with its check when the work
 has one (the import skills end with their dry run in the steps). A skill points at code and at
