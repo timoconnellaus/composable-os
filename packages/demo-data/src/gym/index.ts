@@ -60,11 +60,14 @@ export const gym: DemoDataset = {
   paidGap:
     "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
   release: {
+    // `cancel` is the pack's request (ADR 0503): in time or late by the host's clock. A plain
+    // `cancelled` is refused once the late window has begun, so a demo booked for tomorrow could
+    // not be cleared.
     "bookings.booking": [
-      { field: "state", from: ["booked"], to: "cancelled" },
+      { field: "state", from: ["booked"], to: "cancel" },
       { field: "state", from: ["waiting"], to: "left" },
     ],
-    "bookings.appointment": [{ field: "state", from: ["booked"], to: "cancelled" }],
+    "bookings.appointment": [{ field: "state", from: ["booked"], to: "cancel" }],
     "memberships.pass": [
       {
         field: "status",
