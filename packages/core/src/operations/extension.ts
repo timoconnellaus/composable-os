@@ -13,6 +13,7 @@ import {
   requireHost,
 } from "../extensions/install.ts";
 import { authoringIntent, intentRequestInput } from "../extensions/intent.ts";
+import { extensionLabel } from "../extensions/label.ts";
 import { HIDDEN_RETENTION_DAYS, planDropHidden } from "../extensions/reconciler.ts";
 import { loadSchemaState } from "../extensions/schema.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -112,7 +113,7 @@ function summary(row: ExtensionRow): ExtensionSummary {
   const manifest = JSON.parse(row.manifest) as ExtensionManifest;
   return {
     id: row.id,
-    label: manifest.label ?? row.id,
+    label: extensionLabel(manifest.label),
     description: manifest.description ?? null,
     source: row.source,
     status: row.status,

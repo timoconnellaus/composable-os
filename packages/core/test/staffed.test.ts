@@ -1143,7 +1143,7 @@ describe("installing over records that already clash", () => {
     const results = await installShippedExtensions({ db, host });
     expect(results).toEqual([expect.objectContaining({ id: "stfbroken", outcome: "failed" })]);
     const { results: notes } = await env.DB.prepare(
-      "SELECT title, body FROM core_notifications WHERE user_id = ? AND title LIKE '%stfbroken%'",
+      "SELECT title, body FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE 'shipped-install-failed:stfbroken:%'",
     )
       .bind(admin.id)
       .all<{ title: string; body: string }>();
@@ -1153,7 +1153,7 @@ describe("installing over records that already clash", () => {
     // Once per release: a second boot does not tell them again.
     await installShippedExtensions({ db, host });
     const { results: again } = await env.DB.prepare(
-      "SELECT 1 FROM core_notifications WHERE user_id = ? AND title LIKE '%stfbroken%'",
+      "SELECT 1 FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE 'shipped-install-failed:stfbroken:%'",
     )
       .bind(admin.id)
       .all();

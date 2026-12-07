@@ -91,6 +91,15 @@ function stageObjectOf(object: ObjectDefinition, stages: StagesDefinition): Obje
   return target;
 }
 
+/** Shown for a stage whose title is blank, or whose object has no title field (COS-62). */
+export const UNNAMED_STAGE = "Unnamed stage";
+
+/** A stage's title as people read it: never its row id. */
+function stageTitle(raw: unknown): string {
+  const title = raw == null ? "" : String(raw).trim();
+  return title || UNNAMED_STAGE;
+}
+
 /** Reads stages by id (live records only), through the cache. */
 async function loadStages(
   ctx: Reader,
@@ -125,7 +134,7 @@ async function loadStages(
       const group = get(row, stages.stage.group);
       const info: StageInfo = {
         id: String(row.id),
-        title: titleColumn ? String(row[titleColumn] ?? row.id) : String(row.id),
+        title: stageTitle(titleColumn ? row[titleColumn] : null),
         type: type === "won" || type === "lost" ? type : "open",
         requiredFields: Array.isArray(required) ? required.map(String) : [],
         probability: typeof probability === "number" ? probability : null,

@@ -43,7 +43,7 @@ export async function installShippedExtensions(options: {
       }
       // Told only when the second try fails too: one that waited for another installs then.
       if (result.outcome === "failed") {
-        await tellAdmins(options.db, shipped.id, commit, result.error ?? "");
+        await tellAdmins(options.db, shipped, commit, result.error ?? "");
       }
       results.push(result);
     }
@@ -108,18 +108,26 @@ async function installOne(
  */
 async function tellAdmins(
   db: CrmDb,
-  id: string,
+  shipped: ShippedExtension,
   commit: string | null,
   why: string,
 ): Promise<void> {
+  const { id } = shipped;
+  // Named by its label (COS-62); one without a label is named by its id, its only name, in the
+  // body, so the title never shows an id.
+  const label = shipped.label?.trim();
+  const title = label
+    ? `The ${label} extension could not be upgraded`
+    : "An extension could not be upgraded";
+  const which = label ? "" : `The extension is ${id}. `;
   try {
     const plan = await notifyStatements(
       db.query,
       {
         to: [{ role: "admin" }],
         type: "system.message",
-        title: `The ${id} extension could not be upgraded`,
-        body: `${why.slice(0, 1500)} It keeps running as it was; it is tried again on the next start.`,
+        title,
+        body: `${which}${why.slice(0, 1500)} It keeps running as it was; it is tried again on the next start.`,
         dedupeKey: `shipped-install-failed:${id}:${commit ?? "unknown"}`,
         source: { actor: "system" },
       },

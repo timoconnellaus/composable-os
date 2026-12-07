@@ -18,6 +18,7 @@ import {
 } from "@composable-os/sdk";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
+import { extensionLabel } from "../extensions/label.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
 import { defineOperation } from "../operation.ts";
@@ -52,7 +53,7 @@ async function activeManifests(ctx: {
     .execute();
   return rows.map((row) => {
     const manifest = JSON.parse(row.manifest) as ActiveManifest["manifest"];
-    return { id: row.id, label: manifest.label ?? row.id, manifest };
+    return { id: row.id, label: extensionLabel(manifest.label), manifest };
   });
 }
 
