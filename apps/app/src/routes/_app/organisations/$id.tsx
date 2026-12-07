@@ -1,7 +1,7 @@
 // Organisation record page, layout B like the person page: header (logo, name, industry, primary
-// domain) with actions, tabs (Overview, Timeline, People, Tasks, History), and details, people,
-// related organisations and tasks in the side panel. Deleted organisations stay viewable here
-// with a Restore banner.
+// domain) with actions, tabs (Overview, Timeline, People, Tasks, History), and in the side panel
+// its details, then its people and related organisations only when it has some (COS-16; its
+// automation runs are in History). Deleted organisations stay viewable here with a Restore banner.
 import { organisationObject } from "@composable-os/core/client";
 import {
   AlertDialog,
@@ -39,7 +39,7 @@ import { PendingChangesBadge } from "#/components/approvals/pending-badge";
 import { AskAiButton } from "#/components/assistant/ask-buttons";
 import {
   ManualAutomationButtons,
-  RecordAutomationsCard,
+  useRecordRuns,
 } from "#/components/automations/record-automations";
 import { EmptyState } from "#/components/empty-state";
 import { ExtensionFieldsCards } from "#/components/fields/fields-card";
@@ -153,6 +153,7 @@ function OrganisationRecord({
   const tasks = useRecordTasks("organisation", org.id);
   const taskActions = useTaskActions("organisation", org.id);
   const history = useRecordHistory("organisation", org.id);
+  const runs = useRecordRuns("organisation", org.id);
   const { create } = useAppCommands();
   const people = useOrganisationPeople(org.id);
   const children = useChildOrganisations(org.id);
@@ -254,6 +255,7 @@ function OrganisationRecord({
           onLoadMore={history.loadMore}
           isLoadingMore={history.isLoadingMore}
           loadMoreFailed={history.loadMoreFailed}
+          runs={runs}
         />
       ),
     },
@@ -326,7 +328,6 @@ function OrganisationRecord({
         <>
           <OrganisationDetailsCard organisation={org} readOnly={deleted} />
           {page.panels}
-          <RecordAutomationsCard object={"organisation"} id={org.id} />
           <ExtensionFieldsCards object="organisation" id={org.id} readOnly={deleted} />
           <OrganisationPeopleCard
             affiliations={people.data}

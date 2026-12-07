@@ -6,14 +6,15 @@
 // sign-in address (ADR 0712). Starting one emails a code to the new address; only the member,
 // entering it, finishes the change, and the code is never shown here. Every button calls the
 // operation and shows the host's refusal: nothing a permission decides is hidden here.
-// While it loads, the card holds its place with a placeholder: it sits above the Family card, and
-// a card arriving late pushed the family picker, open, off the screen (#264).
+// It shows only for a member with an account (COS-16): without one, Details ends with "No app
+// account" instead. While it loads it shows nothing, and the page shows none of the side panels
+// below Details until this one has loaded too, so it never arrives late above the family picker,
+// open, and pushes it off the screen (#264; record/side-panels.ts).
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { formatDate, formatDateTime } from "#/lib/format";
@@ -21,51 +22,45 @@ import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export function CustomerAccountCard({ personId }: { personId: string }) {
   const accounts = useOp("customer.list", { personId, limit: 1 }, { staleTime: 30_000 });
-  if (accounts.error) return null;
-  const account = accounts.isPending ? undefined : accounts.data.items[0];
+  const account = accounts.data?.items[0];
+  if (!account) return null;
   return (
     <Card className="gap-3 py-4" data-testid="customer-account">
       <CardHeader className="px-4">
         <CardTitle className="text-sm">Customer account</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-2 px-4 text-sm">
-        {accounts.isPending ? (
-          <Skeleton className="h-5" data-testid="customer-account-loading" />
-        ) : account ? (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="truncate">{account.email}</span>
-              <Badge variant={account.status === "active" ? "outline" : "destructive"}>
-                {account.status}
-              </Badge>
-              {account.linkState === "needs_merge" && <Badge variant="outline">needs merge</Badge>}
-            </div>
-            <p className="text-muted-foreground">
-              {account.lastSignInAt
-                ? `Last signed in ${formatDateTime(account.lastSignInAt)}`
-                : "Never signed in"}
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="truncate">{account.email}</span>
+            <Badge variant={account.status === "active" ? "outline" : "destructive"}>
+              {account.status}
+            </Badge>
+            {account.linkState === "needs_merge" && <Badge variant="outline">needs merge</Badge>}
+          </div>
+          <p className="text-muted-foreground">
+            {account.lastSignInAt
+              ? `Last signed in ${formatDateTime(account.lastSignInAt)}`
+              : "Never signed in"}
+          </p>
+          {account.emailChange ? (
+            <p data-testid="customer-email-change">
+              {account.emailChange.expired
+                ? `A change of the sign-in address to ${account.emailChange.newEmail} was not confirmed in time.`
+                : `Changing the sign-in address to ${account.emailChange.newEmail}: waiting for the member to enter the code sent there, until ${formatDateTime(account.emailChange.expiresAt)}${account.emailChange.startedBy === "staff" ? " (started by staff)" : ""}.`}
             </p>
-            {account.emailChange ? (
-              <p data-testid="customer-email-change">
-                {account.emailChange.expired
-                  ? `A change of the sign-in address to ${account.emailChange.newEmail} was not confirmed in time.`
-                  : `Changing the sign-in address to ${account.emailChange.newEmail}: waiting for the member to enter the code sent there, until ${formatDateTime(account.emailChange.expiresAt)}${account.emailChange.startedBy === "staff" ? " (started by staff)" : ""}.`}
-              </p>
-            ) : null}
-            {account.eraseRequest ? (
-              <p data-testid="customer-erase-request">
-                {`The member deleted their account on ${formatDate(account.eraseRequest.requestedAt)}: erase their data, or say why some is kept, by ${formatDate(account.eraseRequest.dueAt)} (Settings → Storage).`}
-              </p>
-            ) : null}
-            <AccountActions
-              id={account.id}
-              status={account.status}
-              changing={account.emailChange !== null && !account.emailChange.expired}
-            />
-          </>
-        ) : (
-          <p className="text-muted-foreground">No customer account</p>
-        )}
+          ) : null}
+          {account.eraseRequest ? (
+            <p data-testid="customer-erase-request">
+              {`The member deleted their account on ${formatDate(account.eraseRequest.requestedAt)}: erase their data, or say why some is kept, by ${formatDate(account.eraseRequest.dueAt)} (Settings → Storage).`}
+            </p>
+          ) : null}
+          <AccountActions
+            id={account.id}
+            status={account.status}
+            changing={account.emailChange !== null && !account.emailChange.expired}
+          />
+        </>
       </CardContent>
     </Card>
   );

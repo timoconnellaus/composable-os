@@ -10,3 +10,8 @@ changed, and their reason in their own words. A reason that comes up twice becom
   says what will happen, so a risk label repeats it; keeping the decided card in place keeps
   failures readable and says the outcome once." A risk phrase only where the title can't say it
   (sending outside, changing set-up); the count is of changes, each approved or rejected on its own.
+- 2026-12-07, a record page's side column (member and organisation, COS-16): **B, filled panels
+  plus one Add row**. Empty panels take no space; linking a parent or child stays one click from
+  the page ("it matters for kids' classes"), where A hid it in the ⋯ menu and C needed a new product
+  setting. Automations move to History, Similar records shows only on a match, and an admin sees
+  "No app account" in place of an empty Customer account panel.

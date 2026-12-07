@@ -3,22 +3,18 @@
 //   (automation.list { manualFor }) that runs it on this record (automation.run).
 // - AutomationBulkActions: the same for selected rows of a list, for `bulk` manual automations,
 //   100 records per call.
-// - RecordAutomationsCard: the per-record Automations section, runs that touched the record
-//   (automation.runs { record }), each linking to the run.
+// - useRecordRuns: the runs that touched a record (automation.runs { record }), which its History
+//   shows among its changes (COS-16; record/history.tsx).
 // All stay out of the way when the automation operations fail (nothing to show).
 import { Button } from "@composable-os/ui/components/button";
-import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useRouter } from "@tanstack/react-router";
+import { useRouter } from "@tanstack/react-router";
 import { ZapIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { LoadMoreSentinel } from "#/components/layout/infinite";
 import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateAfterWrite } from "#/lib/query";
-import { type AutomationItem, useManualAutomations, useRuns } from "./hooks.ts";
-import { compactRelative } from "./model.ts";
-import { RunOutcome } from "./parts.tsx";
+import { type AutomationItem, type RunData, useManualAutomations, useRuns } from "./hooks.ts";
 
 /** Runs `automation` on `ids` (≤100 per call); returns started and skipped counts. */
 async function runOn(automation: AutomationItem, object: string, ids: readonly string[]) {
@@ -130,46 +126,22 @@ export function AutomationBulkActions({
   );
 }
 
-/** The record page's Automations section: runs that touched this record. */
-export function RecordAutomationsCard({ object, id }: { object: string; id: string }) {
-  const { query, items } = useRuns({ record: { object, id }, limit: 10 });
-  if (query.isError && !items.length) return null;
-  return (
-    <section
-      className="grid gap-2 rounded-lg border p-4"
-      data-testid="record-automations"
-      aria-labelledby="record-automations-title"
-    >
-      <h2 id="record-automations-title" className="text-sm font-medium">
-        Automations
-      </h2>
-      {query.isPending ? (
-        <Skeleton className="h-12" />
-      ) : !items.length ? (
-        <p className="text-sm text-muted-foreground">No automation has run on this record.</p>
-      ) : (
-        <ul className="grid gap-2" aria-label="Automation runs">
-          {items.map((run) => (
-            <li key={run.id} className="grid gap-0.5 text-sm">
-              <div className="flex items-baseline justify-between gap-2">
-                <Link
-                  to="/automations/$id"
-                  params={{ id: run.automationId }}
-                  search={{ tab: "runs", run: run.id }}
-                  className="min-w-0 truncate font-medium hover:underline"
-                >
-                  {run.automationLabel}
-                </Link>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {compactRelative(run.startedAt)}
-                </span>
-              </div>
-              <RunOutcome run={run} className="text-xs" />
-            </li>
-          ))}
-        </ul>
-      )}
-      <LoadMoreSentinel source={query} label="automation runs" />
-    </section>
-  );
+/** The runs that touched a record, newest first, for its History; none when they can't be read. */
+export function useRecordRuns(object: string, id: string): RecordRuns {
+  const { query, items } = useRuns({ record: { object, id }, limit: 25 });
+  return {
+    items: query.isError ? [] : items,
+    hasMore: !query.isError && Boolean(query.hasNextPage),
+    loadMore: () => void query.fetchNextPage(),
+    isLoadingMore: query.isFetchingNextPage,
+    loadMoreFailed: query.isFetchNextPageError,
+  };
+}
+
+export interface RecordRuns {
+  items: RunData[];
+  hasMore: boolean;
+  loadMore: () => void;
+  isLoadingMore: boolean;
+  loadMoreFailed: boolean;
 }

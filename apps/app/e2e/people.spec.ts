@@ -64,6 +64,43 @@ test("create a person and edit their details inline", { tag: "@phone" }, async (
   await expect(page.getByTestId("details-card")).toContainText("Europe/London");
 });
 
+// COS-16: the side column shows only what the member has. Empty panels fold into one Add line
+// under Details; picking one opens its add form, and once filled it shows as its own panel and
+// leaves the line. No Automations or Similar records panel says there is nothing to show.
+test("a member's side column shows only what they have", async ({ page }) => {
+  const token = unique("side");
+  await createPerson(page, { given: "Mia", family: `Kovac${token}` });
+
+  const details = page.getByTestId("details-card");
+  const add = details.getByTestId("add-panels");
+  await expect(add).toHaveText(/Add:\s*Family\s*·\s*Looks after\s*·\s*Organisation/);
+  // (Similar records may find someone alike in a shared database: the unit tests cover its rule.)
+  for (const panel of ["family-card", "carers-card", "affiliations-card"]) {
+    await expect(page.getByTestId(panel)).toHaveCount(0);
+  }
+  for (const words of [
+    "No automation has run on this record.",
+    "No current organisation.",
+    "Not indexed yet",
+    "Nothing similar yet",
+  ]) {
+    await expect(page.getByText(words)).toHaveCount(0);
+  }
+  // An admin (the test user) sees one line for a member without an app account, not a panel.
+  await expect(details.getByTestId("no-app-account")).toHaveText("No app account");
+  await expect(page.getByTestId("customer-account")).toHaveCount(0);
+
+  // Looks after: the Add line opens its form; once set, the panel shows them and leaves the line.
+  await add.getByRole("button", { name: "Looks after" }).click();
+  const carers = page.getByTestId("carers-card");
+  await carers.getByTestId("carer-user").click();
+  await page.getByRole("option").first().click();
+  await carers.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(carers.getByRole("listitem")).toHaveCount(1);
+  await expect(add).toHaveText(/Add:\s*Family\s*·\s*Organisation/);
+  await expectNoHorizontalScroll(page);
+});
+
 test("filter the people list", { tag: "@phone" }, async ({ page }) => {
   const token = unique("flt");
   await open(page, "/people");

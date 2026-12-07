@@ -1,0 +1,75 @@
+---
+name: product-tradies
+description: What the Tradies product is - who it is for, where its plan stands (no packs or screens agreed yet), the decisions behind it, the known gaps and where its files will live. Read before any work that touches Tradies, trades work, or a client that will run it.
+---
+
+# The Tradies product
+
+Describes extension contract version 1.
+
+Tradies is still being planned. It has no `products/tradies/` and no `product.ts` yet. This skill
+says what is agreed and links the write-up for the detail; it does not copy it.
+
+## Who it is for
+
+Small trade businesses of 2 to 15 people (electricians, plumbers, air-conditioning, handymen): an
+office that takes and plans the work, and crews in vans who record it on a phone. Much of the work
+comes from real estate agencies. A first customer is lined up. The people, the first version and
+the Australian specifics are in [`docs/domains/trades.md`](../../docs/domains/trades.md).
+
+## Packs
+
+No packs are chosen yet. Tradies is still being planned, and the list is decided then. The
+needs the packs will meet are in [`docs/domains/trades.md`](../../docs/domains/trades.md).
+
+## Words
+
+The trades words are in the glossary of [`docs/domains/trades.md`](../../docs/domains/trades.md#glossary).
+Nothing is redefined here; these words have a `CONTEXT.md` entry, which is the definition:
+
+- [Job](../../CONTEXT.md), [Visit](../../CONTEXT.md)
+- [Shift](../../CONTEXT.md)
+- [Stock](../../CONTEXT.md), [Stock move](../../CONTEXT.md), [Stock pack and stock place](../../CONTEXT.md)
+- [Invoice](../../CONTEXT.md)
+
+## Screens
+
+No Tradies screens are agreed yet. Screens follow the stage 86 screen patterns
+([`docs/screen-patterns.md`](../../docs/screen-patterns.md)). The first version is expected to
+need:
+
+- the dispatcher's week and the day's runs
+- the crew's day on the phone
+- the work-order queue
+- stock by place
+- invoices
+
+Whoever agrees a Tradies screen records the choice in this skill.
+
+## Decisions
+
+The reasons are written elsewhere; read them, do not copy them here.
+
+- [ADR 1002](../../docs/adr/1002-products-built-once-added-to-or-bespoke.md): products built once, added to, or bespoke.
+- [ADR 1160](../../docs/adr/1160-a-product-holds-its-whole-composition.md): a product holds its whole composition.
+- [`docs/domains/trades.md`](../../docs/domains/trades.md): the trades write-up, agreed 2026-12-03.
+
+## Known gaps
+
+See "The first version's gaps, by layer and owner" in
+[`docs/domains/trades.md`](../../docs/domains/trades.md#the-first-versions-gaps-by-layer-and-owner).
+
+## Where things live
+
+There is no `products/tradies/` yet. When it exists:
+
+- `products/tradies/product.ts`: the definition (packs, menu, words).
+- `products/tradies/setup.ts`: the set-up records every client starts with.
+- `products/tradies/scenarios/`: scenario tests.
+
+The domain write-up is [`docs/domains/trades.md`](../../docs/domains/trades.md).
+
+## Rules
+
+- Packs stay general and never know they are in Tradies.
+- A change to `products/tradies/` or to Tradies' plan updates this skill in the same PR.

@@ -10,7 +10,7 @@ import { RecordSummaryCard } from "#/components/ai/summary";
 import { AskAiButton } from "#/components/assistant/ask-buttons";
 import {
   ManualAutomationButtons,
-  RecordAutomationsCard,
+  useRecordRuns,
 } from "#/components/automations/record-automations";
 import { EmptyState } from "#/components/empty-state";
 import { FieldsCard } from "#/components/fields/fields-card";
@@ -69,6 +69,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const record = useOp("record.get", { object: info.name, id });
   const timeline = useTimeline(info.name, id);
   const history = useRecordHistory(info.name, id);
+  const runs = useRecordRuns(info.name, id);
   const definition = useMemo(() => toObjectDefinition(info), [info]);
   const remove = useOpMutation("record.delete", { invalidates: ["record."] });
   const name = useRecordName(info, record.data ?? { values: {} });
@@ -134,6 +135,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
           onLoadMore={history.loadMore}
           isLoadingMore={history.isLoadingMore}
           loadMoreFailed={history.loadMoreFailed}
+          runs={runs}
         />
       ),
     },
@@ -225,7 +227,6 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
             />
           )}
           {page.panels}
-          <RecordAutomationsCard object={info.name} id={id} />
           <dl className="grid gap-1 rounded-lg border p-4 text-sm">
             <dt className="text-muted-foreground">Created</dt>
             <dd>{formatDateTime(createdAt)}</dd>

@@ -69,10 +69,13 @@ test("winning a deal creates the onboarding tasks and a notification", async ({ 
   }).toPass({ timeout: RUN_TIMEOUT, intervals: [2_000, 5_000] });
   await expectNoHorizontalScroll(page);
 
-  // The deal's Automations section lists the run.
-  await open(page, `/x/deals.deal/${id}`);
-  const section = page.getByTestId("record-automations");
-  await expect(section).toContainText(/onboarding/i, { timeout: RUN_TIMEOUT });
+  // The deal's History lists the run among what happened, with when it ran; the side column has
+  // no Automations panel (COS-16).
+  await open(page, `/x/deals.deal/${id}?tab=history`);
+  await expect(page.getByText("No automation has run on this record.")).toHaveCount(0);
+  const run = page.getByTestId("history-automation-run").filter({ hasText: /onboarding/i });
+  await expect(run.first()).toBeVisible({ timeout: RUN_TIMEOUT });
+  await expect(run.first().locator("time")).toBeVisible();
 
   // The bell has a notification about it.
   await expect(async () => {

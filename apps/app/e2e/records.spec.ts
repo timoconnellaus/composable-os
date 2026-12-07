@@ -51,7 +51,8 @@ test("a note on a person shows on their organisation's timeline too", async ({ p
 
   // Affiliate them with a new organisation.
   const card = page.getByTestId("affiliations-card");
-  await card.getByRole("button", { name: "Add organisation" }).click();
+  // A new person has no organisation: it is on the Add line under Details (COS-16).
+  await page.getByTestId("add-panels").getByRole("button", { name: "Organisation" }).click();
   const add = page.getByRole("form", { name: "Add organisation" });
   await add.getByLabel("Organisation").fill(`Flight Research${token}`);
   await add.getByRole("button", { name: `Create “Flight Research${token}”` }).click();
@@ -102,7 +103,8 @@ test("change job and see it on the person's timeline", async ({ page }) => {
 
   const card = page.getByTestId("affiliations-card");
   // First job: add an organisation, created from the picker.
-  await card.getByRole("button", { name: "Add organisation" }).click();
+  // A new person has no organisation: it is on the Add line under Details (COS-16).
+  await page.getByTestId("add-panels").getByRole("button", { name: "Organisation" }).click();
   const add = page.getByRole("form", { name: "Add organisation" });
   await add.getByLabel("Organisation").fill(`Langley${token}`);
   await add.getByRole("button", { name: `Create “Langley${token}”` }).click();
