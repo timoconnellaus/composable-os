@@ -29,8 +29,11 @@ call that runs on approval: `{ object, id }`, core ids, and the record a tool's 
 takes), and of the records its creates became, as the reader may see them. A card shows such an
 input in words: each record by its name or its kind, never its id or its object's key. Its
 fields read as the record's page shows them: by their labels, money in its currency, dates and
-times as the rest of the app words them, a choice by its label; when a record went to Trash is
-said by the card's "Moved to Trash" line, not by a timestamp.
+times as the rest of the app words them, a choice by its label. A change of one record names it
+in its title ("Delete variant Red cap, S"); a deletion shows only the facts the record's list row
+shows, from the list its pack ships, and nothing more when there is none. The card shows no risk
+class: a short phrase only where the title cannot say it ("Sends an email", "Changes how the app
+is set up"). Once decided, the card says its outcome in place, once, without its buttons.
 
 ## What only a person does
 

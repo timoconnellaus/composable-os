@@ -5,7 +5,9 @@
 // changing plan and the card are the website's (ADR 0490, ADR 0714): this block calls no billing
 // operation and shows no price (`noPurchase`). One part for every pack's section (Memberships,
 // Courses): a section passes its own hooks over `subscription.list` (or the account's with
-// `only` for its plans), and `about` for words of its own (a plan change, a cooling off).
+// `only` for its plans), and `about` for words of its own (a plan change, a cooling off). With
+// none and the website link given, the part offers the website through native-base's EmptyState
+// (COS-60): memberships are set up there, never bought in the app.
 import {
   type AccountSubscription,
   isLive,
@@ -15,6 +17,7 @@ import {
 } from "@composable-os/client";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { Button } from "../native-base/button.tsx";
+import { EmptyState } from "../native-base/empty-state.tsx";
 import { List } from "../native-base/list.tsx";
 import { Row } from "../native-base/row.tsx";
 import { theme } from "../native-base/theme.ts";
@@ -27,6 +30,8 @@ export function MySubscriptions<S extends AccountSubscription>({
   status = subscriptionStatus,
   manageWords = "Manage it on the business's website.",
   empty = "You have no subscription.",
+  emptyLine = "Memberships are set up on the business's website.",
+  emptyAction = "See memberships",
 }: {
   account: Pick<SubscriptionsPartHooks<S>, "useSubscriptions">;
   /** Opens the business's website account page in the browser. Left out, the part says so in words. */
@@ -39,8 +44,11 @@ export function MySubscriptions<S extends AccountSubscription>({
   status?: (sub: S) => string;
   /** Said where there is no website link to press. */
   manageWords?: string;
-  /** What to say when there is none; null says nothing. */
+  /** What to say when there is none; null says nothing. With `onManage`, the empty state's title. */
   empty?: string | null;
+  /** With none and `onManage`: the line under the title, and the action that opens the website. */
+  emptyLine?: string;
+  emptyAction?: string;
 }) {
   const subscriptions = account.useSubscriptions();
   if (subscriptions.isPending) return <ActivityIndicator color={theme.color.muted} />;
@@ -53,6 +61,16 @@ export function MySubscriptions<S extends AccountSubscription>({
   }
   const live = subscriptions.data.items.filter((sub) => isLive(sub) && (!only || only(sub)));
   if (!live.length && empty === null) return null;
+  if (!live.length && onManage) {
+    return (
+      <EmptyState
+        icon="◎"
+        title={(empty ?? "").replace(/\.$/, "")}
+        line={emptyLine}
+        action={{ label: emptyAction, onPress: onManage }}
+      />
+    );
+  }
   return (
     <View style={styles.part}>
       <List empty={empty ?? undefined}>

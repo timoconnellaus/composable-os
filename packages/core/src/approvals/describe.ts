@@ -115,6 +115,18 @@ function mainRecords(object: string, preview: readonly PreviewEntry[]): PreviewE
   return own.length ? own : [...preview];
 }
 
+/**
+ * The records an action is about (its operation's own object, else any): the ids a title counts.
+ * A review screen names the one record by its name when there is only one (COS-13).
+ */
+export function mainRecordIds(
+  operation: string,
+  preview: readonly PreviewEntry[],
+  input?: unknown,
+): string[] {
+  return [...new Set(mainRecords(objectOf(operation, preview, input), preview).map((p) => p.id))];
+}
+
 /** A reviewer's title: "Update 38 people", "Create person", "Log activity". */
 export function actionTitle(
   operation: string,

@@ -572,6 +572,9 @@ importers:
       clsx:
         specifier: 2.1.1
         version: 2.1.1
+      happy-dom:
+        specifier: 21.0.4
+        version: 21.0.4
       lucide-react:
         specifier: 1.67.0
         version: 1.67.0(@types/react@19.3.0)(react@19.3.1)

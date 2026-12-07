@@ -223,6 +223,7 @@ test("an approval card names its records the way their pages do, never by id", a
       // Moving to Trash is high risk, so the button takes two presses (ADR 0345).
       await card.getByRole("button", { name: "Confirm: approve 3 changes" }).click();
       await expect(card.getByTestId("decision-result")).toHaveText("Applied 3 changes.");
+      await card.getByRole("button", { name: "Show changes" }).click();
       await expect(card).toContainText(medium.name);
       await expectNoId(card, ids);
       const got = await op<{ values: Record<string, unknown> }>(page.request, "record.get", {

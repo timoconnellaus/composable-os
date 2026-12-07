@@ -70,22 +70,24 @@ test("approving a whole change set applies it and lowers the count", { tag: "@ph
   await expect(set).toContainText(seeded.app.name);
   await expect(set).toContainText("2 need review");
   const tag = item(set, TAG);
-  await expect(tag.getByTestId("risk-badge")).toHaveText("bulk-write");
+  // No risk key: the title already says what will happen (COS-13).
+  await expect(set.getByTestId("risk-phrase")).toHaveCount(0);
   await expect(tag).toContainText("Agent's reason: Tag everyone from the event list");
-  await expect(tag.getByTestId("change-preview")).toContainText(`+ Tags: ${seeded.tag}`);
-  await expect(tag).toContainText("on 2 records");
+  await expect(tag.getByTestId("change-preview")).toContainText(`Tags${seeded.tag}`);
+  await expect(tag).toContainText("on 2 people");
   await tag.getByRole("button", { name: "show list" }).click();
   await expect(tag.getByTestId("record-list")).toContainText(seeded.people[1]?.name ?? "");
   const remove = item(set, DELETE);
-  await expect(remove.getByTestId("risk-badge")).toHaveText("destructive");
-  await expect(remove.getByTestId("change-preview")).toContainText("Moved to Trash");
-  await expect(remove).toContainText(seeded.people[0]?.name ?? "");
+  // A deletion names its record in the title; a person's list declares no facts, so no more.
+  await expect(remove.getByText(`Delete person ${seeded.people[0]?.name}`)).toBeVisible();
+  await expect(remove).not.toContainText("Moved to Trash");
   await expectNoHorizontalScroll(page);
 
   // A delete is high risk: the button takes two presses (ADR 0345).
   await set.getByRole("button", { name: "Approve 2 changes" }).click();
   await set.getByRole("button", { name: "Confirm: approve 2 changes" }).click();
   await expect(set.getByTestId("decision-result")).toHaveText("Applied 2 changes.");
+  await set.getByRole("button", { name: "Show changes" }).click();
   await expect(tag.getByTestId("status-badge")).toHaveText("Applied");
   await expect(remove.getByTestId("status-badge")).toHaveText("Applied");
   await expectSidebarCount(page, before);
@@ -111,6 +113,7 @@ test("rejecting one change also rejects what depends on it", async ({ page, base
   await expect(set.getByTestId("decision-result")).toHaveText(
     "Rejected 1 change. Rejecting this also rejected 1 dependent action.",
   );
+  await set.getByRole("button", { name: "Show changes" }).click();
   await expect(item(set, TAG).getByTestId("status-badge")).toHaveText("Rejected");
   await expect(item(set, DELETE).getByTestId("status-badge")).toHaveText("Rejected");
   await expect(item(set, DELETE).getByTestId("status-reason")).toContainText(
@@ -128,6 +131,7 @@ test("rejecting a whole change set", async ({ page, baseURL }) => {
   const set = changeSet(page, seeded);
   await set.getByRole("button", { name: "Reject all" }).click();
   await expect(set.getByTestId("decision-result")).toHaveText("Rejected 2 changes.");
+  await set.getByRole("button", { name: "Show changes" }).click();
   await expect(set.getByTestId("status-badge")).toHaveText(["Rejected", "Rejected"]);
   await expect(set.getByRole("button", { name: /^Approve/ })).toHaveCount(0);
 });

@@ -2,7 +2,10 @@
 // packs/content/test/react-native-shim.tsx does): each renders `<rn-<name>>` with its testID,
 // accessibility role and label. What a phone paints is React Native's; what this checks is what a
 // block says and which presses it offers. Every press drawn is kept in `presses` with its text, so
-// a test can press one the way a person would.
+// a test can press one the way a person would; in a DOM (a `@vitest-environment happy-dom` test) a
+// press is also a click. A sheet's Modal draws its content only while visible, and an adjustable
+// element (a picker's wheel) is kept in `adjustables` by its label, so a test can turn it as a
+// screen reader does.
 import { Children, createElement, isValidElement, type ReactNode } from "react";
 
 type Props = {
@@ -12,6 +15,9 @@ type Props = {
   children?: ReactNode;
   onPress?: () => void;
   disabled?: boolean;
+  visible?: boolean;
+  accessibilityValue?: { text?: string };
+  onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
   [key: string]: unknown;
 };
 
@@ -31,14 +37,27 @@ export function textOf(node: ReactNode): string {
 /** Each press drawn since `presses.length = 0`: its words, and what it does. */
 export const presses: { text: string; onPress: () => void; disabled: boolean }[] = [];
 
+/** Each adjustable element last drawn, by its label: its value in words, and its actions. */
+export const adjustables = new Map<string, { value: string; act: (actionName: string) => void }>();
+
 function Host({ name, props }: { name: string; props: Props }) {
-  const { testID, accessibilityRole, accessibilityLabel, children } = props;
+  const { testID, accessibilityRole, accessibilityLabel, accessibilityValue, children, onPress } =
+    props;
+  const onAction = props.onAccessibilityAction;
+  if (accessibilityRole === "adjustable" && accessibilityLabel && onAction) {
+    adjustables.set(accessibilityLabel, {
+      value: accessibilityValue?.text ?? "",
+      act: (actionName) => onAction({ nativeEvent: { actionName } }),
+    });
+  }
   return createElement(
     `rn-${name}`,
     {
       ...(testID ? { "data-testid": testID } : {}),
       ...(accessibilityRole ? { "data-role": accessibilityRole } : {}),
       ...(accessibilityLabel ? { "data-label": accessibilityLabel } : {}),
+      ...(accessibilityValue?.text ? { "data-value": accessibilityValue.text } : {}),
+      ...(onPress && !props.disabled ? { onClick: () => onPress() } : {}),
     },
     children,
   );
@@ -48,7 +67,8 @@ export const View = (props: Props) => <Host name="view" props={props} />;
 export const Text = (props: Props) => <Host name="text" props={props} />;
 export const ScrollView = (props: Props) => <Host name="scroll" props={props} />;
 export const SafeAreaView = (props: Props) => <Host name="safe-area" props={props} />;
-export const Modal = (props: Props) => <Host name="modal" props={props} />;
+export const Modal = (props: Props) =>
+  props.visible === false ? null : <Host name="modal" props={props} />;
 export const ActivityIndicator = () => <Host name="spinner" props={{}} />;
 export const TextInput = (props: Props) => (
   <Host name="input" props={{ ...props, children: String(props.value ?? "") }} />
