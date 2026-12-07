@@ -703,7 +703,9 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
   ];
   const clients = list.filter((m) => m.habit === "regular").slice(20, 26);
   for (const [i, m] of clients.entries()) {
-    const day = i < 3 ? -r.int(2, 13) : r.int(1, 12);
+    // To come: from the day after tomorrow, so each starts more than 24 hours (the late-cancel
+    // default) from now whatever the hour, and Clear can still cancel it.
+    const day = i < 3 ? -r.int(2, 13) : r.int(2, 12);
     const startsAt = localInstant(
       addDays(o.anchor, day),
       r.pick(["07:30", "10:00", "16:00"]),
