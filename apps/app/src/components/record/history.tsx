@@ -1,14 +1,20 @@
-// History tab: field-level diffs from the audit log, newest first.
+// History tab: field-level diffs from the audit log and the automations that ran on the record
+// (COS-16: there is no Automations panel), newest first, each with when it happened.
 import { getField, type ObjectDefinition } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { HistoryIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { HistoryIcon, ZapIcon } from "lucide-react";
+import type { RunData } from "#/components/automations/hooks";
+import { RunOutcome } from "#/components/automations/parts";
+import type { RecordRuns } from "#/components/automations/record-automations";
 import { FieldDisplay } from "#/components/fields/field-widgets";
 import { diffValue, formatDateTime } from "#/lib/format";
 import type { ObjectInfo } from "#/lib/schema";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { LoadMoreSentinel } from "../layout/infinite.tsx";
 import type { HistoryEntry } from "./adapters.ts";
+import { mergeHistory } from "./history-model.ts";
 
 export interface HistoryListProps {
   /** For field labels. */
@@ -25,6 +31,8 @@ export interface HistoryListProps {
   onLoadMore?: () => void;
   isLoadingMore?: boolean;
   loadMoreFailed?: boolean;
+  /** The automation runs that touched the record, shown among the changes by when they ran. */
+  runs?: RecordRuns;
 }
 
 const ACTION_LABEL: Record<HistoryEntry["action"], string> = {
@@ -54,6 +62,7 @@ export function HistoryList({
   onLoadMore,
   isLoadingMore,
   loadMoreFailed,
+  runs,
 }: HistoryListProps) {
   if (isPending) {
     return (
@@ -64,11 +73,30 @@ export function HistoryList({
     );
   }
   if (error) return <ErrorState title="Could not load history" error={error} />;
-  if (!entries.length) return <EmptyState icon={HistoryIcon} title="No changes yet" />;
+  const runItems = runs?.items ?? [];
+  if (!entries.length && !runItems.length) {
+    return <EmptyState icon={HistoryIcon} title="No changes yet" />;
+  }
+  const rows = mergeHistory(entries, runItems, {
+    changesHaveMore: Boolean(hasMore),
+    runsHaveMore: Boolean(runs?.hasMore),
+  });
+  // Load whichever list is behind: the one whose last loaded item is the newer.
+  const lastAt = (at: string | undefined) => (at ? Date.parse(at) : Number.POSITIVE_INFINITY);
+  const changesNext =
+    Boolean(hasMore) &&
+    (!runs?.hasMore || lastAt(entries.at(-1)?.at) >= lastAt(runItems.at(-1)?.startedAt));
+  const more = changesNext
+    ? { has: true, load: onLoadMore, loading: isLoadingMore, failed: loadMoreFailed }
+    : runs?.hasMore
+      ? { has: true, load: runs.loadMore, loading: runs.isLoadingMore, failed: runs.loadMoreFailed }
+      : { has: false, load: undefined, loading: false, failed: false };
   return (
     <div className="grid gap-3">
       <ol className="grid gap-4" aria-label="Change history">
-        {entries.map((entry) => {
+        {rows.map((row) => {
+          if (row.kind === "run") return <RunRow key={`run:${row.item.id}`} run={row.item} />;
+          const entry = row.item;
           // Neither the host's bookkeeping nor a kept name beside its user or record (U14).
           const changes = Object.entries(entry.diff).filter(([field]) => {
             const spec = info?.fields.find((f) => f.name === field);
@@ -107,15 +135,15 @@ export function HistoryList({
           );
         })}
       </ol>
-      {hasMore && onLoadMore && (
+      {more.has && more.load && (
         <LoadMoreSentinel
           label="more history"
           source={{
             hasNextPage: true,
-            isFetching: Boolean(isLoadingMore),
-            isFetchingNextPage: Boolean(isLoadingMore),
-            isFetchNextPageError: Boolean(loadMoreFailed),
-            fetchNextPage: onLoadMore,
+            isFetching: Boolean(more.loading),
+            isFetchingNextPage: Boolean(more.loading),
+            isFetchNextPageError: Boolean(more.failed),
+            fetchNextPage: more.load,
           }}
         />
       )}
@@ -142,4 +170,30 @@ function ChangeValue({
     return <>{diffValue(value)}</>;
   }
   return <FieldDisplay field={spec} value={value} />;
+}
+
+/** An automation that ran on the record: what it was, when, and how it went, linked to the run. */
+function RunRow({ run }: { run: RunData }) {
+  return (
+    <li className="grid gap-1 rounded-md border p-3 text-sm" data-testid="history-automation-run">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <Badge variant="outline">
+          <ZapIcon aria-hidden />
+          Automation
+        </Badge>
+        <Link
+          to="/automations/$id"
+          params={{ id: run.automationId }}
+          search={{ tab: "runs", run: run.id }}
+          className="font-medium hover:underline"
+        >
+          {run.automationLabel}
+        </Link>
+        <time dateTime={run.startedAt} className="text-xs text-muted-foreground">
+          {formatDateTime(run.startedAt)}
+        </time>
+      </div>
+      <RunOutcome run={run} className="text-xs" />
+    </li>
+  );
 }

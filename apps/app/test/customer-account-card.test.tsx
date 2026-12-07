@@ -1,6 +1,4 @@
-// The Customer account card sits above the Family card on a Person's page. It holds its place while
-// customer.list loads: when it rendered nothing until then, it arrived late, pushed the Family card
-// down, and took the family picker, open, off the screen with it (#264).
+// The Customer account card on a Person's page, admins only: shown for a member with an account.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -18,19 +16,13 @@ function render(client: QueryClient) {
 }
 
 describe("the Customer account card", () => {
-  it("holds its place while it loads", () => {
-    const html = render(new QueryClient());
-    expect(html).toContain('data-testid="customer-account"');
-    expect(html).toContain("Customer account");
-    expect(html).toContain('data-testid="customer-account-loading"');
-  });
-
-  it("says when there is no account, once loaded", () => {
+  // COS-16: no panel while it loads or without an account; the page holds the side panels back
+  // until this one has loaded, so it never arrives late above the family picker (#264).
+  it("shows nothing while it loads, or when there is no account", () => {
     const client = new QueryClient();
+    expect(render(client)).toBe("");
     client.setQueryData(opKey("customer.list", { personId: PERSON, limit: 1 }), { items: [] });
-    const html = render(client);
-    expect(html).toContain("No customer account");
-    expect(html).not.toContain("customer-account-loading");
+    expect(render(client)).toBe("");
   });
 
   // Stage 48: the pending address change (masked, never its code), the open erase request, and

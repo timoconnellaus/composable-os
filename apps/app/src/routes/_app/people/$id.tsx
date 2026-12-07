@@ -1,7 +1,9 @@
 // Person record page, layout B: header with actions, the page's tabs (a member's in the gym
 // preset: Overview, Bookings, Training, Payments, Messages, Paperwork; ADR 1000, U26), each
-// holding core's sections and every installed pack's, and details, family and organisations in
-// the side panel. Deleted people stay viewable here with a Restore banner.
+// holding core's sections and every installed pack's, and in the side column only what this
+// member has (COS-16): Details, ending with an Add line for the empty panels, then family, who
+// looks after them and organisations when there are some. Automation runs are in History. Deleted
+// people stay viewable here with a Restore banner.
 import { personObject } from "@composable-os/core/client";
 import {
   AlertDialog,
@@ -32,7 +34,7 @@ import { PendingChangesBadge } from "#/components/approvals/pending-badge";
 import { AskAiButton } from "#/components/assistant/ask-buttons";
 import {
   ManualAutomationButtons,
-  RecordAutomationsCard,
+  useRecordRuns,
 } from "#/components/automations/record-automations";
 import { EmptyState } from "#/components/empty-state";
 import { ExtensionFieldsCards } from "#/components/fields/fields-card";
@@ -55,6 +57,7 @@ import {
   useTaskActions,
   useTimeline,
 } from "#/components/record/adapters";
+import { AddPanelsLine, NoAppAccountLine } from "#/components/record/add-panels-line";
 import {
   AddAffiliationDialog,
   ChangeJobDialog,
@@ -70,6 +73,7 @@ import {
   isRecordTabValue,
   useRecordTabs,
 } from "#/components/record/record-tabs";
+import { personSidePanels } from "#/components/record/side-panels";
 import { ActivityComposer, Timeline, TimelineFilter } from "#/components/record/timeline";
 import { PersonSubscriptionsCard } from "#/components/subscriptions/person-subscriptions-card";
 import { formatDate } from "#/lib/format";
@@ -161,6 +165,42 @@ function PersonRecord({
   const taskActions = useTaskActions("person", person.id);
   const affiliations = useAffiliations("person", person.id);
   const history = useRecordHistory("person", person.id);
+  const runs = useRecordRuns("person", person.id);
+  // The side column's panels, read here so it shows them together, once all have loaded (COS-16).
+  const familyLinks = useOp("person.link.list", { personId: person.id });
+  const carers = useOp("carer.list", { personId: person.id });
+  const account = useOp(
+    "customer.list",
+    { personId: person.id, limit: 1 },
+    { staleTime: 30_000, enabled: isAdmin },
+  );
+  const [adding, setAdding] = useState({ family: false, carers: false });
+  const side = personSidePanels({
+    family: {
+      isPending: familyLinks.isPending,
+      error: familyLinks.error,
+      count: familyLinks.data?.items.length ?? 0,
+    },
+    carers: {
+      isPending: carers.isPending,
+      error: carers.error,
+      count: carers.data?.items.length ?? 0,
+    },
+    organisations: {
+      isPending: affiliations.isPending,
+      error: affiliations.error,
+      count: affiliations.data.length,
+    },
+    account: isAdmin
+      ? {
+          isPending: account.isPending,
+          error: account.error,
+          count: account.data?.items.length ?? 0,
+        }
+      : null,
+    readOnly: deleted,
+    adding,
+  });
   const restore = useOpMutation("person.restore", { invalidates: ["affiliation."] });
   const { create } = useAppCommands();
   const [dialog, setDialog] = useState<"add" | "changeJob" | null>(null);
@@ -261,6 +301,7 @@ function PersonRecord({
           onLoadMore={history.loadMore}
           isLoadingMore={history.isLoadingMore}
           loadMoreFailed={history.loadMoreFailed}
+          runs={runs}
         />
       ),
     },
@@ -312,22 +353,55 @@ function PersonRecord({
         tabsPending={page.isPending}
         side={
           <>
-            <PersonDetailsCard person={person} readOnly={deleted} />
-            {isAdmin && <CustomerAccountCard personId={person.id} />}
-            <FamilyCard personId={person.id} personName={person.displayName} readOnly={deleted} />
-            <CarersCard personId={person.id} personName={person.displayName} readOnly={deleted} />
-            {page.panels}
-            <RecordAutomationsCard object={"person"} id={person.id} />
-            <ExtensionFieldsCards object="person" id={person.id} readOnly={deleted} />
-            <AffiliationsCard
-              object="person"
-              affiliations={affiliations.data}
-              isPending={affiliations.isPending}
-              error={affiliations.error}
-              onAdd={deleted ? null : () => setDialog("add")}
-              onChangeJob={deleted ? null : () => setDialog("changeJob")}
-              onEnd={deleted ? null : setEnding}
+            <PersonDetailsCard
+              person={person}
+              readOnly={deleted}
+              footer={
+                <>
+                  <AddPanelsLine
+                    add={side.add}
+                    onAdd={(panel) =>
+                      panel === "organisation"
+                        ? setDialog("add")
+                        : setAdding((a) => ({ ...a, [panel]: true }))
+                    }
+                  />
+                  {side.noAppAccount && <NoAppAccountLine />}
+                </>
+              }
             />
+            {side.show.account && <CustomerAccountCard personId={person.id} />}
+            {side.show.family && (
+              <FamilyCard
+                personId={person.id}
+                personName={person.displayName}
+                readOnly={deleted}
+                adding={adding.family && !deleted}
+                onAddingChange={(family) => setAdding((a) => ({ ...a, family }))}
+              />
+            )}
+            {side.show.carers && (
+              <CarersCard
+                personId={person.id}
+                personName={person.displayName}
+                readOnly={deleted}
+                adding={adding.carers && !deleted}
+                onAddingChange={(carers) => setAdding((a) => ({ ...a, carers }))}
+              />
+            )}
+            {page.panels}
+            <ExtensionFieldsCards object="person" id={person.id} readOnly={deleted} />
+            {side.show.organisations && (
+              <AffiliationsCard
+                object="person"
+                affiliations={affiliations.data}
+                isPending={affiliations.isPending}
+                error={affiliations.error}
+                onAdd={deleted ? null : () => setDialog("add")}
+                onChangeJob={deleted ? null : () => setDialog("changeJob")}
+                onEnd={deleted ? null : setEnding}
+              />
+            )}
             <SimilarRecordsCard object="person" id={person.id} />
           </>
         }

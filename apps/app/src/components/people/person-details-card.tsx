@@ -17,7 +17,7 @@ import { Input } from "@composable-os/ui/components/input";
 import { TimeZonePicker } from "@composable-os/ui/components/place-inputs";
 import { useQueryClient } from "@tanstack/react-query";
 import { PencilIcon } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useBusinessPlace } from "#/lib/business-place";
 import { useHotkey } from "#/lib/hotkeys";
@@ -33,6 +33,8 @@ export interface PersonDetailsCardProps {
   person: Person;
   /** Read-only (e.g. the person is in Trash). */
   readOnly?: boolean;
+  /** What ends the panel, under the details: the Add line and "No app account" (COS-16). */
+  footer?: ReactNode;
 }
 
 function localTime(timezone: string | null): string | null {
@@ -40,7 +42,7 @@ function localTime(timezone: string | null): string | null {
   return isTimeZone(timezone) ? formatClock(new Date(), timezone) : null;
 }
 
-export function PersonDetailsCard({ person, readOnly }: PersonDetailsCardProps) {
+export function PersonDetailsCard({ person, readOnly, footer }: PersonDetailsCardProps) {
   const [editing, setEditing] = useState(false);
   // A save that failed after the form closed optimistically reopens it with the draft and error.
   const [failed, setFailed] = useState<{ draft: PersonDraft; error: string } | null>(null);
@@ -83,7 +85,10 @@ export function PersonDetailsCard({ person, readOnly }: PersonDetailsCardProps) 
             }}
           />
         ) : (
-          <DetailsView person={person} />
+          <>
+            <DetailsView person={person} />
+            {footer}
+          </>
         )}
       </CardContent>
     </Card>

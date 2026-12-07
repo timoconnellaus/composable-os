@@ -1,6 +1,7 @@
 // A Person's family links (stage 31a step 6, ADR 0540): the guardians who may book for them and
 // the dependants (children) they may book for. Staff with people:link add a link and end one, a
-// person only: the host refuses anyone else, and says so here.
+// person only: the host refuses anyone else, and says so here. With no one linked the card is not
+// there (COS-16): "Family" on the Add line under Details opens it with its add form.
 import type { CoreOutput } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -19,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@composable-os/ui/components/select";
-import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { PlusIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -33,15 +33,19 @@ export function FamilyCard({
   personId,
   personName,
   readOnly = false,
+  adding,
+  onAddingChange: setAdding,
 }: {
   personId: string;
   personName: string;
   readOnly?: boolean;
+  /** Its add form is open (the page owns it: the Add line opens it). */
+  adding: boolean;
+  onAddingChange: (adding: boolean) => void;
 }) {
   const links = useOp("person.link.list", { personId });
   const add = useOpMutation("person.link.add", { invalidates: ["person.link."] });
   const end = useOpMutation("person.link.end", { invalidates: ["person.link."] });
-  const [adding, setAdding] = useState(false);
   const [role, setRole] = useState<"guardian" | "dependant">("dependant");
   const [other, setOther] = useState<{ id: string; name: string } | null>(null);
 
@@ -83,6 +87,10 @@ export function FamilyCard({
       toast.error(errorMessage(error));
     }
   }
+
+  // Nothing to say while loading or with no one linked, unless adding one (COS-16).
+  const empty = guardians.length + dependants.length === 0;
+  if (links.isPending || (!links.error && empty && !adding)) return null;
 
   const row = (link: Link, shown: Link["guardian"], label: string) => (
     <li key={link.id} className="flex flex-wrap items-center gap-2 text-sm">
@@ -126,13 +134,11 @@ export function FamilyCard({
         )}
       </CardHeader>
       <CardContent className="grid gap-2 px-4">
-        {links.isPending ? (
-          <Skeleton className="h-8" />
-        ) : links.error ? (
+        {links.error ? (
           <FieldError>{errorMessage(links.error)}</FieldError>
-        ) : guardians.length + dependants.length === 0 && !adding ? (
+        ) : empty ? (
           <p className="text-sm text-muted-foreground">
-            No parent or child linked. A linked parent books classes for their child.
+            A linked parent books classes for their child.
           </p>
         ) : (
           <ul className="grid gap-1">
