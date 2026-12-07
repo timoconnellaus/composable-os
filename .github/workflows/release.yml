@@ -8,6 +8,8 @@
 #              fleet's account's registry (stage 87 step 4; skips the push cleanly until set up).
 #              build then writes into the manifest whether it was pushed (--images-pushed)
 #   publish    the draft goes public; stable releases become "latest", betas are pre-releases
+#   suite      the full suite (ci.yml with `full`, ADR 1170), unless a night already passed it for
+#              this commit; publish waits for it, so release last night's commit to skip it
 #   npm        the npm packages a client repo installs (stage 24, ADR 0423), built from this commit
 #              in `build` and checked there with `npm publish --dry-run`; published only when
 #              the NPM_PUBLISH repository variable is "true" (trusted publishing, no token)
@@ -218,10 +220,46 @@ jobs:
       bundle_artifact: release-bundle
     secrets: inherit
 
+  # The full suite for the tagged commit (ADR 1170). A green nightly run for the same commit is
+  # enough, so tagging last night's main releases without running it again; any other commit runs
+  # it here. It runs beside the build and gates only publish: a failure leaves the draft unpublished.
+  # It runs on ci.yml's lanes (Namespace for the critical path, ADR 0630): it holds no secret and
+  # publishes nothing.
+  suite-needed:
+    name: Full suite already green for this commit?
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      needed: ${{ steps.check.outputs.needed }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          green=$(gh api "repos/$REPO/actions/workflows/nightly.yml/runs?status=success&head_sha=$SHA&per_page=1" --jq .total_count)
+          if [ "$green" -gt 0 ]; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$SHA passed a nightly full suite; not run again."
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::No green night for $SHA: the full suite runs before publish."
+          fi
+
+  suite:
+    name: Full suite
+    needs: suite-needed
+    if: needs.suite-needed.outputs.needed == 'true'
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: true
+
   publish:
     name: Publish
-    needs: [build, smoke]
-    if: ${{ always() && needs.build.result == 'success' && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped') }}
+    needs: [build, smoke, suite-needed, suite]
+    if: ${{ always() && needs.build.result == 'success' && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped') && needs.suite-needed.result == 'success' && (needs.suite.result == 'success' || (needs.suite.result == 'skipped' && needs.suite-needed.outputs.needed == 'false')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

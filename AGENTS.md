@@ -73,7 +73,7 @@ screen pictures up to date in the same PR: [`apps/docs/README.md`](apps/docs/REA
   `pnpm test` before pushing.
 - Tests run in workerd (`@cloudflare/vitest-pool-workers`), against real bindings over mocks.
 - TypeScript strict; no `any` without a comment saying why. `Env` types come from `wrangler types`.
-- E2E: locally run only your area's specs (`pnpm --filter @composable-os/app exec playwright test
+- E2E: CI on a pull request runs none (the nightly full suite does, ADR 1170); locally run your area's specs (`pnpm --filter @composable-os/app exec playwright test
   <spec>`); one test per user journey (CONTRIBUTING.md, End-to-end tests).
 - Branch, open a PR against `main`, keep commits focused. Never commit account IDs, secrets or
   `.dev.vars`.

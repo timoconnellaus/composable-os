@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { coverageProblems, matrix, restShard, SHARDS, turboArgs } from "./ci-unit-shards.mjs";
+import {
+  affectedTestPackages,
+  changedMatrix,
+  coverageProblems,
+  limitShard,
+  matrix,
+  restShard,
+  rootInputs,
+  SHARDS,
+  turboArgs,
+} from "./ci-unit-shards.mjs";
 
 const core = (i, n) => ({ name: `core ${i}/${n}`, group: "core", args: [`--shard=${i}/${n}`] });
 
@@ -75,4 +85,84 @@ test("the matrix names every shard once and marks the critical ones", () => {
     ],
   });
   assert.equal(matrix().include.length, SHARDS.length);
+});
+
+const turboJson = {
+  tasks: {
+    test: { dependsOn: ["^typecheck"] },
+    "core#test": {
+      inputs: ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packs/**", "!$TURBO_ROOT$/packs/*/node_modules/**"],
+    },
+    "db#test": { inputs: ["$TURBO_ROOT$/apps/app/deploy-inputs.json", "$TURBO_ROOT$/scripts/**"] },
+  },
+};
+const packages = ["packages/core", "packages/db", "packs/deals", "apps/app"];
+
+test("turbo.json's root inputs say which packages read files outside themselves", () => {
+  const inputs = new Map(rootInputs(turboJson));
+  assert.deepEqual([...inputs.keys()], ["core", "db"]);
+  assert.equal(inputs.get("core")("packs/deals/index.ts"), true);
+  assert.equal(inputs.get("db")("apps/app/deploy-inputs.json"), true);
+  assert.equal(inputs.get("db")("apps/app/src/x.ts"), false);
+  assert.equal(inputs.get("db")("scripts/deploy.mjs"), true);
+});
+
+test("a change reaches turbo's affected packages and the packages whose inputs name it", () => {
+  const reached = affectedTestPackages({
+    files: ["packs/deals/index.ts", "docs/adr/1.md"],
+    packages,
+    affected: ["deals", "app"],
+    turbo: turboJson,
+  });
+  assert.deepEqual(reached, ["app", "core", "deals"]);
+});
+
+test("a script test or the root package.json runs only a package whose inputs name it", () => {
+  const reached = affectedTestPackages({
+    files: ["package.json", "scripts/factory-i1.test.mjs", ".factory/config.mjs"],
+    packages,
+    affected: [],
+    turbo: turboJson,
+  });
+  // db's test reads scripts/**; nothing else does.
+  assert.deepEqual(reached, ["db"]);
+});
+
+test("a change outside every package, or an unknown diff, runs every shard", () => {
+  for (const files of [
+    ["pnpm-lock.yaml"],
+    ["templates/client/README.txt"],
+    [".github/workflows/ci.yml"],
+    [],
+    null,
+  ]) {
+    assert.equal(affectedTestPackages({ files, packages, affected: [], turbo: turboJson }), null);
+  }
+});
+
+test("the changed matrix keeps the shards a change reaches, each cut to its packages", () => {
+  const shards = [{ name: "core 1/2", critical: true }, { name: "core 2/2" }, { name: "rest" }];
+  const tested = new Map([
+    ["core 1/2", ["core"]],
+    ["core 2/2", ["core"]],
+    ["rest", ["a", "b", "c"]],
+  ]);
+  assert.deepEqual(changedMatrix(shards, tested, ["a", "c"]), {
+    include: [{ shard: "rest", critical: false, only: "a,c" }],
+  });
+  assert.equal(changedMatrix(shards, tested, ["core"]).include.length, 2);
+  assert.deepEqual(changedMatrix(shards, tested, []), { include: [] });
+  assert.deepEqual(changedMatrix(shards, tested, null), matrix(shards));
+});
+
+test("a shard limited to some packages filters on them, and keeps its after-step only for its package", () => {
+  const shard = {
+    name: "g",
+    filter: ["./packages/g-*"],
+    concurrency: 2,
+    after: ["--filter", "g-ms", "test:timing"],
+  };
+  assert.deepEqual(limitShard(shard, ["g-a"]), { ...shard, filter: ["g-a"], after: undefined });
+  assert.deepEqual(limitShard(shard, ["g-ms"]).after, shard.after);
+  assert.equal(limitShard(shard, []), shard);
 });

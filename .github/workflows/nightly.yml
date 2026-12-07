@@ -1,0 +1,85 @@
+# The full suite every night (ADR 1170): every unit shard, the npm packages and every Playwright
+# suite, by calling ci.yml with `full`. Pull requests run only the quick check (lint, typecheck,
+# the unit tests a change reaches), so this is where a break the quick check cannot see shows up.
+#
+# - A night with nothing new since a green night (the same commit on main) skips the suite.
+# - A failing night opens an issue labelled `nightly-failure` with what failed and the commits
+#   since the last green night, or comments on the one already open; a green night closes it
+#   (scripts/ci-nightly-report.mjs). Fixing main comes first.
+# - release.yml publishes a commit only after a green night for it, or after running the full
+#   suite itself.
+#
+# Run it by hand from the Actions tab (Run workflow) to check main now; that always runs the suite.
+name: Nightly
+
+on:
+  schedule:
+    # 15:00 UTC: 02:00 in Sydney under daylight saving, 01:00 outside it.
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  new:
+    name: Anything new since a green night?
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          green=$(gh api "repos/$REPO/actions/workflows/nightly.yml/runs?status=success&head_sha=$SHA&per_page=1" --jq .total_count)
+          if [ "$green" -gt 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$SHA already passed a night: nothing new, no suite."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  suite:
+    name: Full suite
+    needs: new
+    if: needs.new.outputs.run == 'true'
+    uses: ./.github/workflows/ci.yml
+    with:
+      full: true
+
+  report:
+    name: Report
+    needs: [new, suite]
+    if: always() && needs.new.outputs.run == 'true' && (needs.suite.result == 'success' || needs.suite.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: node scripts/ci-nightly-report.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RESULT: ${{ needs.suite.result }}

@@ -1,0 +1,83 @@
+# ADR 1170: A quick check on pull requests; the full suite nightly and before a release
+
+Status: accepted, 2026-12-07 (`ci/nightly-full-suite`). Amends [ADR 0630](0630-ci-on-namespace-runners.md).
+
+## Context
+Every pull request and every push to `main` ran the whole of CI: lint, typecheck, eight unit
+shards over every package, the npm packages and a client repo built from them, four Playwright
+shards for the app, the control plane's and the landing page's. About twenty jobs, about 18 to 26
+minutes when green. With several agent branches open at once, the fast lane's eight Namespace
+runners (ADR 0630) were the bottleneck: on 2026-12-07 the runner's unit shard waited 25 minutes
+for a runner and then took 23, while every other job of the run had finished half an hour before.
+Pull request runs took 20 to 95 minutes that day.
+
+The owner wants to merge more, faster, and accepts finding some breaks later, as long as nothing
+reaches a release unchecked: "nightly + on release … when it's time to release we can fix any
+issues, or release last night's nightly" (2026-12-07).
+
+## Decision
+
+### Two sizes of run
+`ci.yml` runs in one of two sizes, chosen in its first job ("What changed"):
+- **The quick check**, on every pull request, push to `main` and merge group: the documents lane
+  as before, lint, typecheck (with the landing page's and the docs site's builds), and the unit
+  tests the change can reach. No npm packages job and no Playwright suite.
+- **The full suite**, when another workflow calls `ci.yml` with `full`: every unit shard whole,
+  the npm packages, every Playwright suite and `test:built`. It is what every run was before.
+
+The gathering job keeps its name ("Lint, typecheck, unit tests") and passes when lint and
+typecheck passed and the unit shards and npm packages passed or did not run. "E2E smoke
+(Playwright)" runs only in the full suite. No branch protection requires either (checked
+2026-12-01).
+
+### The unit tests a change reaches
+`scripts/ci-unit-shards.mjs --matrix --changed` takes the changed files and keeps only the shards
+that run a package the change reaches, each limited to those packages (`--run <shard> --only …`):
+- the packages `turbo ls --affected` names (changed, and everything that depends on them), with
+  the merge base as `TURBO_SCM_BASE`;
+- a package whose test task names a changed file outside it in turbo.json's `inputs` (the
+  `$TURBO_ROOT$/…` globs: packs and blocks for core, the runner and the products, scripts for db);
+- every shard when a changed file is outside every package and not one no unit test reads
+  (`OUTSIDE_SAFE`: documents, the root package.json, the agents' and factory's settings, the
+  script tests `pnpm lint` runs), or when the diff cannot be worked out.
+
+It runs before any install: turbo comes from npx at the root's pinned version. Nothing is cached
+between runs, as ADR 0630 decided; this narrows what runs, it does not reuse results.
+
+What this can miss: a test that reads another package's files without depending on it (some
+tests read `templates/` or another app's sources by path), and every Playwright journey. The
+nightly suite is there for those.
+
+### The nightly suite
+`nightly.yml` calls `ci.yml` with `full` at 15:00 UTC (02:00 in Sydney under daylight saving)
+on `main`, and by hand from the Actions tab. A night whose commit already passed a night skips
+the suite. Its report (`scripts/ci-nightly-report.mjs`):
+- a failing night opens one issue labelled `nightly-failure` with the failed jobs, the run and
+  the commits since the last green night, or comments on the one already open;
+- a green night closes every open `nightly-failure` issue.
+
+**Fixing `main` comes first** the morning after a failing night: a second break hides behind the
+first, and every branch starts from `main`.
+
+### Releases
+`release.yml` publishes a commit only after the full suite passed for it. A green nightly run for
+the tagged commit is enough, so tagging last night's `main` releases without running it again.
+Otherwise the release calls `ci.yml` with `full` beside its build. Only `publish` waits for it
+(and `npm` after it): a failing suite leaves the draft release unpublished.
+
+The release's suite runs on `ci.yml`'s lanes (Namespace for the critical path), unlike the rest
+of `release.yml`, which ADR 0630 keeps on GitHub's runners. That rule is for npm trusted
+publishing, the attestation and the test account's token; the suite holds no secret and
+publishes nothing.
+
+## Consequences
+- A pull request's check is lint, typecheck and, usually, a few unit shards: minutes, and the fast
+  lane holds at most typecheck and the critical unit shards a change reaches.
+- Green on a pull request now means "fits the rules, compiles, and the unit tests it reaches
+  pass", not "works end to end". Builders and contributors run their area's Playwright specs
+  locally (AGENTS.md, Tooling), as before; the nightly runs the rest.
+- A break can sit on `main` for up to a day, and the range to look in is a day's merges. If a
+  day's merges grow past what a night can untangle, run the suite more often (another cron line
+  in `nightly.yml`), not on every pull request again.
+- A release from a commit no night has passed takes the full suite's time (about 20 minutes)
+  before it publishes.
