@@ -37,13 +37,24 @@ describe("field format", () => {
   it("refuses a format on a field type it does not fit", () => {
     expect(
       issues({
-        at: { type: "text", label: "At", format: "timeOfDay" },
+        at: { type: "email", label: "At", format: "timeOfDay" },
+        before: { type: "text", label: "Before", format: "timeOfDayEnd", readOnly: true },
+        day: { type: "text", label: "Day", format: "weekday" },
         order: { type: "number", label: "Order", format: "order" },
       }),
     ).toEqual([
-      "objects.visit.fields.at.format: The timeOfDay format is for number fields",
+      "objects.visit.fields.at.format: The timeOfDay format is for number or text fields",
+      "objects.visit.fields.before.format: The timeOfDayEnd format is for number fields",
+      "objects.visit.fields.day.format: The weekday format is for number fields",
       "objects.visit.fields.order.format: The order format is for text fields",
     ]);
+  });
+
+  // COS-61: a start time kept as `HH:MM` text (a recurring rule's) is picked and read as a time.
+  it("takes a clock time on a text field holding HH:MM", () => {
+    expect(
+      issues({ at: { type: "text", label: "Starts at", format: "timeOfDay", required: true } }),
+    ).toEqual([]);
   });
 });
 
@@ -124,5 +135,92 @@ describe("a country, and a region or postcode of it (ADR 0023, amended 2026-12-0
       "objects.visit.fields.zip.format: The postcode format is for text fields",
       'objects.visit.fields.zip.countryField: "place" is not a country field of this object',
     ]);
+  });
+});
+
+// COS-61: the recurring behaviour still takes a text `time` with the clock-time format, and still
+// refuses a rule whose time is not a text field.
+describe("a recurring rule's time", () => {
+  function recurringIssues(time: Record<string, unknown>) {
+    const ext = defineExtension({
+      id: "gym",
+      version: "1.0.0",
+      contractVersion: 1,
+      objects: {
+        series: {
+          label: "Series",
+          plural: "Series",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name" },
+            weekdays: {
+              type: "multiSelect",
+              label: "Weekdays",
+              options: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
+                value,
+                label: value,
+              })),
+            },
+            time,
+            length: { type: "number", label: "Length" },
+            firstDate: { type: "date", label: "First date" },
+            timezone: { type: "timezone", label: "Time zone" },
+          } as never,
+          recurring: {
+            generates: "klass",
+            link: "series",
+            rule: {
+              weekdays: "weekdays",
+              time: "time",
+              length: "length",
+              from: "firstDate",
+              zone: "timezone",
+            },
+            into: { starts: "startsAt", ends: "endsAt", zone: "timezone" },
+            cancel: "cancelled",
+          },
+        },
+        klass: {
+          label: "Class",
+          plural: "Classes",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name" },
+            series: { type: "relation", label: "Series", to: "gym.series", readOnly: true },
+            startsAt: { type: "datetime", label: "Starts at" },
+            endsAt: { type: "datetime", label: "Ends at" },
+            timezone: { type: "timezone", label: "Time zone" },
+            state: {
+              type: "select",
+              label: "State",
+              options: [
+                { value: "scheduled", label: "Scheduled" },
+                { value: "cancelled", label: "Cancelled" },
+              ],
+            },
+          },
+          states: {
+            field: "state",
+            initial: "scheduled",
+            moves: [{ from: "scheduled", to: "cancelled", by: ["staff", "host"], final: true }],
+          },
+        },
+      },
+    });
+    return validateManifest(toManifest(ext)).issues.map((i) => `${i.path}: ${i.message}`);
+  }
+
+  it("takes a text time with the clock-time format", () => {
+    expect(
+      recurringIssues({ type: "text", label: "Starts at", format: "timeOfDay", required: true }),
+    ).toEqual([]);
+  });
+
+  it("refuses a time that is not a text field", () => {
+    expect(
+      recurringIssues({ type: "number", label: "Starts at", format: "timeOfDay", min: 0 }),
+    ).toContain(
+      'objects.series.recurring.rule.time: "time" must be a text field (HH:MM) of series',
+    );
   });
 });

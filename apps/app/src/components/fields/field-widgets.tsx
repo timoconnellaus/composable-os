@@ -47,6 +47,7 @@ import {
   formatDate,
   formatDateTime,
   formatNumberIn,
+  formatTextIn,
   minutesOf,
   timeInputOf,
   WEEKDAY_NAMES,
@@ -377,6 +378,8 @@ export function FieldDisplay({
           />
         );
       }
+      // A time of day kept as `HH:MM` (a series' start time, COS-61): as a clock time.
+      if (formatOf(field) === "timeOfDay") return <>{formatTextIn("timeOfDay", String(value))}</>;
       // A reason code the host wrote (`no_uses_left`): in words.
       if (formatOf(field) === "reason") return <>{reasonWords(String(value))}</>;
       // A state or region by its code (`NSW`): its name where its country's list is known.
@@ -732,6 +735,19 @@ export function FieldEditor({
         country={typeof raw === "string" && raw ? raw : null}
         value={typeof value === "string" ? value : null}
         onChange={onChange}
+      />
+    );
+  }
+  // A time of day kept as `HH:MM` text (a series' start time, COS-61): the time picker, whose
+  // value is that same `HH:MM`.
+  if (kind === "text" && format === "timeOfDay") {
+    return (
+      <Input
+        id={id}
+        type="time"
+        className="w-36"
+        value={typeof value === "string" ? value : ""}
+        onChange={(e) => text(e.target.value.slice(0, 5))}
       />
     );
   }

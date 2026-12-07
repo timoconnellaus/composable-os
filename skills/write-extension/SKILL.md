@@ -186,7 +186,8 @@ Read these before writing. They are the source of truth; this skill only gives t
    variant's usual supplier); never on a relation that owns its records (a deal's participants).
    A panel with a `tab` is a section of that tab, not a card; `settings` for what an admin chooses. See Deals from
    `views:` down. The host renders all of it. Nothing of the machinery may show (U14,
-   `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"`, a
+   `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"` (so does a
+   text holding `HH:MM`, such as a recurring rule's `time`: picked as a time, checked by the host), a
    weekday number `format: "weekday"`, an upper bound of the day `format: "timeOfDayEnd"` (with
    `min: 1`), an order's id `format: "order"`, another record's id `format: "record"` with
    `refersTo`, a reason code the host writes `format: "reason"`; a value with a known set is never

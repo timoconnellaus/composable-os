@@ -185,7 +185,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 | `title` | `text` | Title |   |   |   |
 | `classType` | `relation` | Class type | yes | to `bookings.classtype` |   |
 | `weekdays` | `multiSelect` | Weekdays | yes | one of `mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun` |   |
-| `time` | `text` | Starts at (local time) | yes |   | HH:MM in the series' time zone, e.g. 06:00. |
+| `time` | `text` | Starts at (local time) | yes |   | In the series' time zone. |
 | `length` | `number` | Length (minutes) | yes | min 5; max 1440 |   |
 | `room` | `relation` | Room |   | to `bookings.room` |   |
 | `staffMember` | `relation` | Coach |   | to `bookings.staffmember`; a person's to change |   |

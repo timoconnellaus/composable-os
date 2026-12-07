@@ -2,6 +2,7 @@
 import {
   dateIn,
   END_OF_DAY,
+  formatClockValue,
   formatDay,
   formatDayTime,
   formatMinuteOfDay,
@@ -88,6 +89,14 @@ export function formatNumberIn(format: unknown, value: number): string | null {
   if (format === "timeOfDayEnd") return formatMinuteOfDay(value, { end: true });
   if (format === "weekday") return formatWeekday(value);
   return null;
+}
+
+/**
+ * A text in a field's declared display format: a time of day kept as `HH:MM` (`timeOfDay`, COS-61)
+ * as a clock time, the way a number time of day reads ("6:00 am"); null for a text without one.
+ */
+export function formatTextIn(format: unknown, value: string): string | null {
+  return format === "timeOfDay" ? formatClockValue(value) : null;
 }
 
 /** ISO weekdays, 1 Monday to 7 Sunday. */

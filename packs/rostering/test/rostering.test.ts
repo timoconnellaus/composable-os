@@ -246,6 +246,17 @@ describe("the manifest", () => {
     expect(hostWith().issues).toEqual([]);
   });
 
+  // COS-61: a weekly duty's start time is picked as a time and still stored as HH:MM text.
+  it("declares a weekly duty's start time as a time of day kept as text", () => {
+    const fields = Object.values(hostWith().manifest.objects).find((o) => o.recurring)?.fields;
+    expect(fields?.time).toMatchObject({
+      type: "text",
+      label: "Starts at (local time)",
+      format: "timeOfDay",
+      required: true,
+    });
+  });
+
   it("declares the team role, the grants, the restricted permission and the roster's rules", () => {
     const m = hostWith().manifest;
     expect(m.roles.team).toMatchObject({ permissions: ["rostering:team"], read: [] });

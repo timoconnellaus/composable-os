@@ -124,8 +124,9 @@ interface FieldBase {
   board?: boolean;
   /**
    * How a value reads to a person (ADR 0023, amended 2026-11-30): `timeOfDay` or `weekday` on a
-   * number, `order` or `record` (with `refersTo`) on a text holding an id, `region` or `postcode`
-   * (with `countryField`). Storage, validation and filters are the type's.
+   * number (`timeOfDay` also on a text holding `HH:MM`, which the host checks), `order` or
+   * `record` (with `refersTo`) on a text holding an id, `region` or `postcode` (with
+   * `countryField`). Storage, validation and filters are the type's.
    */
   format?: FieldFormat;
   /** With `format: "record"`: the objects whose record the id names. */

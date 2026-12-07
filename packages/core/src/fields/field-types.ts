@@ -144,6 +144,13 @@ function textType(max: number, widget: WidgetKind, edit: WidgetKind, schema?: z.
   } satisfies FieldTypeSpec;
 }
 
+const CLOCK_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const CLOCK_TIME_WORDS = "a time of day as HH:MM, from 00:00 to 23:59";
+/** A time of day as a text `timeOfDay` field holds it: `HH:MM`, 00:00 to 23:59 (COS-61). */
+export function isClockTime(value: string): boolean {
+  return CLOCK_TIME_RE.test(value);
+}
+
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /**
@@ -262,7 +269,27 @@ export const FIELD_TYPE_REGISTRY: Record<FieldTypeName, FieldTypeSpec> = {
     "country",
     z.string().refine(isCountryCode, "Not a country: use its two-letter ISO code, such as AU"),
   ),
-  text: textType(1000, "text", "text"),
+  // A text holding a time of day as `HH:MM` (`timeOfDay`, COS-61: a recurring rule's start time)
+  // takes only a real time, 00:00 to 23:59, from a form, the API, MCP or a CSV cell.
+  text: {
+    ...textType(1000, "text", "text"),
+    schema: (field) =>
+      nullable(
+        field.format === "timeOfDay"
+          ? z.string().refine((v) => v === "" || isClockTime(v), CLOCK_TIME_WORDS)
+          : text(1000),
+      ),
+    csv: {
+      parse: (cell, field) => {
+        const value = csvText.parse(cell);
+        if (field.format === "timeOfDay" && value !== null && !isClockTime(value)) {
+          throw new Error(`"${cell}" is not a time: ${CLOCK_TIME_WORDS}`);
+        }
+        return value;
+      },
+      format: csvText.format,
+    },
+  },
   longText: textType(100_000, "textarea", "textarea"),
   email: textType(320, "email", "email", z.email().max(320)),
   phone: textType(64, "phone", "phone", z.string().regex(/^[+0-9 ().-]{3,64}$/)),

@@ -157,7 +157,8 @@ export const FIELD_FORMATS = [
 ] as const;
 export type FieldFormat = (typeof FIELD_FORMATS)[number];
 const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
-  timeOfDay: ["number"],
+  // A text field holds it as `HH:MM` (a recurring rule's start time, COS-61), checked by the host.
+  timeOfDay: ["number", "text"],
   timeOfDayEnd: ["number"],
   weekday: ["number"],
   order: ["text"],
@@ -195,7 +196,8 @@ export const fieldManifestSchema = z.object({
   expression: z.string().max(2000).optional(),
   // How a value reads to a person (ADR 0023, amended 2026-11-30): a number field holding minutes
   // after midnight shows as a clock time (`timeOfDay`, or `timeOfDayEnd` for an upper bound, where
-  // 1440 is the end of the day), one holding 1 Monday to 7 Sunday as the day's name (`weekday`); a
+  // 1440 is the end of the day), and so does a text field holding `HH:MM` (`timeOfDay`, COS-61:
+  // picked with the time picker, and refused by the host when it is not a real time), one holding 1 Monday to 7 Sunday as the day's name (`weekday`); a
   // text field holding an order's id shows as a link to the order (`order`), one holding the id of
   // a record of one of `refersTo`'s objects as that record's name (`record`). Storage, validation
   // and filters are the type's, unchanged.
