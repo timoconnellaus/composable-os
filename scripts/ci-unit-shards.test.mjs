@@ -26,11 +26,12 @@ test("a shard's arguments go to the test script, after turbo's", () => {
     "turbo",
     "run",
     "test",
+    "--only",
     "--filter=x",
     "--",
     "--shard=1/2",
   ]);
-  assert.deepEqual(turboArgs({ filter: ["!x"], concurrency: 2 }, { dry: true }).slice(4), [
+  assert.deepEqual(turboArgs({ filter: ["!x"], concurrency: 2 }, { dry: true }).slice(5), [
     "--filter=!x",
     "--concurrency=2",
     "--dry=json",

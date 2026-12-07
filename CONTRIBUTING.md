@@ -102,8 +102,12 @@ Namespace, see below); the e2e shards wait for Lint, so a change that fails it d
 fast-lane runners:
 
 - **Lint** and **Typecheck** (the typecheck job also builds the landing page).
-- **Unit tests**, in eight shards: core in three (vitest `--shard`), the runner, the app in two,
-  the gatekeepers, and every other package together. `scripts/ci-unit-shards.mjs` holds the
+- **Unit tests**, in ten shards: core in three (vitest `--shard`), the runner in three
+  (`apps/runner/scripts/test.mjs`: its main suite split, then the products and two-client suites),
+  the app in two, the gatekeepers, and every other package together. Each runs only the test
+  tasks (`turbo run test --only`): no package's typecheck, which the Typecheck job does once, so a
+  shard first writes the files those typechecks generate (`GENERATE` in the script; a new
+  generator another package's tests read goes there). `scripts/ci-unit-shards.mjs` holds the
   layout, balanced by measured time; CI's matrix is generated from it. The last shard takes every
   package the others don't name, so a new package is tested without touching the layout, and
   `pnpm lint` fails if a package with a `test` script would run in no shard or in two.
