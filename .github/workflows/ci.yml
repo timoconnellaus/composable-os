@@ -1,14 +1,27 @@
 name: CI
 
+# Two sizes (ADR 1170). A pull request, a push to main and a merge group run the quick check: lint,
+# typecheck, and the unit tests the change can reach (scripts/ci-unit-shards.mjs --changed). The
+# full suite (every unit shard, the npm packages and every Playwright suite) runs when another
+# workflow calls this one with `full`: nightly.yml every night, and release.yml for a tag whose
+# commit has no green nightly.
 on:
   pull_request:
   push:
     branches: [main]
   # Ready for a merge queue: the event fires only if one is configured on main, and never otherwise.
   merge_group:
+  workflow_call:
+    inputs:
+      full:
+        description: Run the full suite (every unit shard, the npm packages, every Playwright suite)
+        type: boolean
+        default: true
 
+# In a called run, github.workflow is the caller's name, so a nightly or release run is never
+# cancelled by a push to main.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -36,9 +49,11 @@ jobs:
     name: What changed
     runs-on: ubuntu-latest
     outputs:
+      full: ${{ steps.diff.outputs.full }}
       docs_only: ${{ steps.diff.outputs.docs_only }}
       docs_site: ${{ steps.diff.outputs.docs_site }}
       unit_matrix: ${{ steps.unit.outputs.matrix }}
+      unit_any: ${{ steps.unit.outputs.any }}
       fast: ${{ steps.runner.outputs.fast }}
       standard: ${{ steps.runner.outputs.standard }}
     steps:
@@ -68,8 +83,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      # The full suite (a called run) skips the diff: everything runs. Otherwise the changed files
+      # decide the documents lane and which unit shards run; the base is the merge base, as turbo's
+      # own diff (TURBO_SCM_BASE) needs.
       - id: diff
         env:
+          FULL: ${{ inputs.full == true }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           MG_BASE: ${{ github.event.merge_group.base_sha }}
@@ -77,21 +96,49 @@ jobs:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
-          if [ -n "$PR_BASE" ]; then
-            files=$(git diff --name-only "$PR_BASE...$PR_HEAD") || files=""
-          elif [ -n "$MG_BASE" ]; then
-            files=$(git diff --name-only "$MG_BASE" "$MG_HEAD") || files=""
-          else
-            files=$(git diff --name-only "$BEFORE" "$AFTER") || files=""
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
+          if [ "$FULL" = true ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "docs_site=true" >> "$GITHUB_OUTPUT"
+            echo "The full suite: everything runs."
+            exit 0
           fi
+          if [ -n "$PR_BASE" ]; then
+            base=$(git merge-base "$PR_BASE" "$PR_HEAD") || base=""
+            head=$PR_HEAD
+          elif [ -n "$MG_BASE" ]; then
+            base=$MG_BASE head=$MG_HEAD
+          else
+            base=$BEFORE head=$AFTER
+          fi
+          files=$(git diff --name-only "$base" "$head") || { files="" base=""; }
+          printf '%s\n' "$files" > "$RUNNER_TEMP/changed-files"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
           docs_only=$(printf '%s\n' "$files" | node scripts/ci-docs-only.mjs) || docs_only=false
           docs_site=$(printf '%s\n' "$files" | node scripts/ci-docs-only.mjs --site) || docs_site=true
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "docs_site=$docs_site" >> "$GITHUB_OUTPUT"
           echo "Documents only: $docs_only; the docs site: $docs_site"
-      # The unit test shards, from the one list in scripts/ci-unit-shards.mjs (Node alone).
+      # The unit test shards, from the one list in scripts/ci-unit-shards.mjs: all of them for the
+      # full suite or a diff that could not be worked out, otherwise only those the change reaches,
+      # each limited to the packages it reaches (`only`). turbo comes from npx here, before any
+      # install. A change that reaches no tested package runs no shard.
       - id: unit
-        run: echo "matrix=$(node scripts/ci-unit-shards.mjs --matrix)" >> "$GITHUB_OUTPUT"
+        env:
+          FULL: ${{ steps.diff.outputs.full }}
+          TURBO_SCM_BASE: ${{ steps.diff.outputs.base }}
+          TURBO_SCM_HEAD: ${{ steps.diff.outputs.head }}
+          TURBO_TELEMETRY_DISABLED: "1"
+        run: |
+          if [ "$FULL" = true ] || [ -z "$TURBO_SCM_BASE" ]; then
+            matrix=$(node scripts/ci-unit-shards.mjs --matrix)
+          else
+            matrix=$(node scripts/ci-unit-shards.mjs --matrix --changed < "$RUNNER_TEMP/changed-files")
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          if [ "$matrix" = '{"include":[]}' ]; then echo "any=false"; else echo "any=true"; fi >> "$GITHUB_OUTPUT"
+          echo "$matrix"
 
   docs:
     name: Documents
@@ -167,7 +214,7 @@ jobs:
   unit:
     name: Unit ${{ matrix.shard }}
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.unit_any == 'true'
     runs-on: ${{ matrix.critical && needs.changes.outputs.fast || needs.changes.outputs.standard }}
     strategy:
       # Let every shard finish, so one failure shows all the others too.
@@ -176,9 +223,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
-      - run: node scripts/ci-unit-shards.mjs --run "$SHARD"
+      - run: node scripts/ci-unit-shards.mjs --run "$SHARD" --only "$ONLY"
         env:
           SHARD: ${{ matrix.shard }}
+          # Empty in the full suite: the whole shard.
+          ONLY: ${{ matrix.only }}
 
   # The npm packages a client repo installs (ADR 0423), as the release's build job makes them:
   # the release bundle, every package's tarball from this commit (`npm-packages.ts`: a pack's
@@ -186,10 +235,11 @@ jobs:
   # shows here), a fresh client repo made, type-checked and built from them
   # (`check-npm-packages.ts`), and `npm publish --dry-run` on every tarball. The release would
   # fail on any of these; this finds it on the pull request instead.
+  # Full suite only (ADR 1170).
   npm:
     name: npm packages
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ${{ needs.changes.outputs.standard }}
     steps:
       - uses: actions/checkout@v5
@@ -209,8 +259,10 @@ jobs:
           done
 
   # The required check. It runs even when a job it needs failed or was skipped (`always()`), and
-  # passes only if all of them passed (lint, typecheck, the unit shards and the npm packages). On a documents-only change it is skipped, as the three are,
-  # which branch protection counts as passing (as before the split).
+  # passes only if lint and typecheck passed, and the unit shards and the npm packages passed or
+  # were not run (no shard the change reaches; the npm packages outside the full suite). On a
+  # documents-only change it is skipped, as the jobs are, which branch protection counts as
+  # passing (as before the split).
   check:
     name: Lint, typecheck, unit tests
     needs: [changes, lint, typecheck, unit, npm]
@@ -219,17 +271,22 @@ jobs:
     steps:
       - name: All of them passed
         env:
-          RESULTS: ${{ needs.lint.result }} ${{ needs.typecheck.result }} ${{ needs.unit.result }} ${{ needs.npm.result }}
+          RESULTS: ${{ needs.lint.result }} ${{ needs.typecheck.result }}
+          OPTIONAL: ${{ needs.unit.result }} ${{ needs.npm.result }}
         run: |
-          echo "lint, typecheck, unit tests, npm packages: $RESULTS"
+          echo "lint, typecheck: $RESULTS; unit tests, npm packages: $OPTIONAL"
           for result in $RESULTS; do
             [ "$result" = success ] || exit 1
           done
+          for result in $OPTIONAL; do
+            [ "$result" = success ] || [ "$result" = skipped ] || exit 1
+          done
 
+  # Every Playwright suite runs in the full suite only (ADR 1170).
   marketing-e2e:
     name: Landing page (Playwright)
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ${{ needs.changes.outputs.standard }}
     steps:
       - uses: actions/checkout@v5
@@ -259,7 +316,7 @@ jobs:
   e2e-shard:
     name: E2E shard ${{ matrix.shard }}/4
     needs: [changes, lint]
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ${{ needs.changes.outputs.fast }}
     strategy:
       # Let every shard finish, so one failure shows all the others too.
@@ -291,7 +348,7 @@ jobs:
   e2e-control:
     name: E2E control plane
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ${{ needs.changes.outputs.standard }}
     steps:
       - uses: actions/checkout@v5
@@ -308,12 +365,12 @@ jobs:
             hosts/crm/apps/control/test-results
           retention-days: 7
 
-  # The required check: passes only if every shard and the control plane passed (a failed,
-  # cancelled or skipped one fails it). Skipped on a documents-only change, as the shards are.
+  # Passes only if every shard and the control plane passed (a failed, cancelled or skipped one
+  # fails it). Full suite only, as the shards are.
   e2e:
     name: E2E smoke (Playwright)
     needs: [changes, e2e-shard, e2e-control]
-    if: always() && needs.changes.outputs.docs_only != 'true'
+    if: always() && needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Every shard passed

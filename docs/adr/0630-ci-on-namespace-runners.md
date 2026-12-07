@@ -124,6 +124,13 @@ shards still run on 4-vCPU GitHub runners.
 - Changing the shard layout or a job's lane means measuring again. The numbers behind the current
   split are in `scripts/ci-unit-shards.mjs` and here.
 
+## Note (2026-12-07, ADR 1170)
+- Pull requests and pushes to `main` run a quick check (lint, typecheck, the unit tests the change
+  reaches); the full suite this ADR measured runs nightly and before a release
+  ([ADR 1170](1170-a-quick-check-on-pull-requests-the-full-suite-nightly.md)). The lanes and the
+  fork rule are unchanged. The release's full suite runs on these lanes: it holds no secret and
+  publishes nothing, so the rule that keeps `release.yml` on GitHub's runners does not cover it.
+
 ## Note (2026-11-24, ADR 0901)
 - **A client repository's app workflow needs a macOS runner**, for the iPhone build (stage 63's
   template workflow, `templates/client/.github/workflows/app.yml`, the runner a repository

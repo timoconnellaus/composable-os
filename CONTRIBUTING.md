@@ -50,7 +50,8 @@ pnpm lint && pnpm typecheck && pnpm test
 ## End-to-end tests
 
 The app's Playwright suite (`apps/app/e2e/`) is slow to run whole, so locally you run only the
-specs for the area you changed; CI runs everything, split across four runners.
+specs for the area you changed. CI on a pull request runs none of it: the nightly full suite runs
+everything, split across four runners (ADR 1170), so run your area's specs before you push.
 
 ```sh
 pnpm --filter @composable-os/app exec playwright test people.spec.ts       # one spec, both sizes
@@ -80,12 +81,25 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
 
 ## How CI is laid out
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`; a new push to a
-branch cancels the run still going for it. A change that touches only documents (`docs/`, the
-docs site `apps/docs/`, or a Markdown file at the root) skips everything but the document checks,
-plus lint and the docs site's check, tests and build when it touches `apps/docs/`. Otherwise these
-jobs run in parallel, each on its own runner (some on Namespace, see below); the e2e shards wait
-for Lint, so a change that fails it does not hold four fast-lane runners:
+`.github/workflows/ci.yml` runs in two sizes ([ADR 1170](docs/adr/1170-a-quick-check-on-pull-requests-the-full-suite-nightly.md)):
+
+- **The quick check**, on every pull request and every push to `main`: Lint, Typecheck, and only
+  the unit shards the change reaches, each limited to the packages it reaches
+  (`scripts/ci-unit-shards.mjs --matrix --changed`: turbo's affected packages and their
+  dependents, plus a package whose turbo.json `inputs` name a changed file; a change outside
+  every package runs every shard). No npm packages job and no Playwright.
+- **The full suite**, everything below, when `nightly.yml` calls it every night (15:00 UTC) or
+  `release.yml` calls it for a tag whose commit has no green night. A failing night opens (or
+  comments on) an issue labelled `nightly-failure` with the commits since the last green night;
+  fix `main` first. A green night closes it. Run the nightly by hand from the Actions tab to
+  check `main` now; tag a commit that passed a night to release without running it again.
+
+A new push to a branch cancels the run still going for it. A change that touches only documents
+(`docs/`, the docs site `apps/docs/`, or a Markdown file at the root) skips everything but the
+document checks, plus lint and the docs site's check, tests and build when it touches
+`apps/docs/`. In the full suite these jobs run in parallel, each on its own runner (some on
+Namespace, see below); the e2e shards wait for Lint, so a change that fails it does not hold four
+fast-lane runners:
 
 - **Lint** and **Typecheck** (the typecheck job also builds the landing page).
 - **Unit tests**, in eight shards: core in three (vitest `--shard`), the runner, the app in two,
@@ -99,9 +113,9 @@ for Lint, so a change that fails it does not hold four fast-lane runners:
   built from them (`check-npm-packages.ts`), and `npm publish --dry-run` on each tarball.
 - **E2E**: the app's Playwright suite in four shards, the control plane's, and the landing page's.
 
-Two jobs only gather results, and they are the names to require: **Lint, typecheck, unit tests**
-(lint, typecheck, every unit shard and the npm packages) and **E2E smoke (Playwright)** (the e2e shards and the
-control plane).
+Two jobs only gather results: **Lint, typecheck, unit tests** (lint and typecheck passed; the unit
+shards and the npm packages passed or did not run) and, in the full suite only, **E2E smoke
+(Playwright)** (the e2e shards and the control plane).
 
 ### Where the jobs run
 
@@ -232,5 +246,6 @@ are generated from the code, with overviews and guides written beside it.
 ## Pull requests
 
 - Branch from `main`, keep commits focused, and open a pull request against `main`.
-- CI (lint, typecheck, tests, build and the end-to-end suite) and the CLA check must be green.
+- CI (lint, typecheck and the unit tests your change reaches) and the CLA check must be green.
+  The end-to-end suite runs nightly and before every release, not on the pull request (ADR 1170).
 - Describe what changed and why, and anything you deliberately left out.
