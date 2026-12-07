@@ -73,10 +73,8 @@ describe("diffLines", () => {
     ]);
   });
 
-  it("describes deletes without a diff", () => {
-    expect(diffLines({ object: "person", id: "per_1", action: "delete", diff: {} })).toEqual([
-      { kind: "remove", label: "", text: "Moved to Trash" },
-    ]);
+  it("describes a delete by its title alone: no Moved to Trash line (COS-13)", () => {
+    expect(diffLines({ object: "person", id: "per_1", action: "delete", diff: {} })).toEqual([]);
   });
 });
 
@@ -223,12 +221,12 @@ describe("an approval card names records, never ids (issue #695)", () => {
     expect(shown(groups).join(" ")).not.toMatch(/shop\.variant|adjusted|default/);
   });
 
-  it("says a record moved to Trash in words: dates, money and choices as its page shows them", () => {
+  it("says cleared values in words: dates, money and choices as its page shows them", () => {
     const lines = diffLines(
       {
         object: "shop.variant",
         id: VARIANT,
-        action: "delete",
+        action: "update",
         diff: {
           item: { before: TEE, after: null },
           price: { before: 70, after: null },
@@ -247,7 +245,6 @@ describe("an approval card names records, never ids (issue #695)", () => {
       { names, objects, currency: "EUR" },
     );
     const words = lines.flatMap((l) => [l.label, l.text, l.before ?? ""]).join("\n");
-    expect(lines[0]).toEqual({ kind: "remove", label: "", text: "Moved to Trash" });
     expect(lines).toContainEqual({ kind: "remove", label: "Item", text: "Club tee" });
     // Money in the host's base currency, never a default; a field's own currency says its code.
     expect(lines).toContainEqual({ kind: "remove", label: "Price", text: "€70.00" });
@@ -264,7 +261,7 @@ describe("an approval card names records, never ids (issue #695)", () => {
     expect(lines).toContainEqual({ kind: "remove", label: "On sale from", text: "2 Nov 2026" });
     expect(lines).toContainEqual({ kind: "remove", label: "Track stock", text: "Yes" });
     expect(lines).toContainEqual({ kind: "remove", label: "Status", text: "On sale" });
-    // When it went to Trash, and who moved it, the action's own line already says.
+    // Bookkeeping (when it went to Trash, and who moved it) is never read.
     expect(words).not.toMatch(/Deleted|usr_/);
     // No raw date or time anywhere, nor a field's key or a choice's code.
     expect(words).not.toMatch(/\d{4}-\d{2}-\d{2}/);
