@@ -1,4 +1,4 @@
-// Factory item s58-7 (stage 58 step 7, the Jobs seam): the same Jobs-shaped test pack (a job on
+// s58-7 (stage 58 step 7, the Jobs seam): the same Jobs-shaped test pack (a job on
 // stages, a visit, a staffed crew place with `partOf: "visit.job"`), this time beside a pack that
 // declares the roster's rules (Rostering). Rostering's `recordsTime` switches all recording on or
 // off, as today; its rosterers approve every entry, and the job's `readers` permission only reads.

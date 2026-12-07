@@ -7,7 +7,7 @@
 import { resolve } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { createServer, type ViteDevServer } from "vite";
-import { scene } from "./factory-scene.ts";
+import { scene } from "./scene.ts";
 
 const PORT = Number(process.env.E2E_SCREENS_PORT ?? 5185);
 const SCREENS = resolve(import.meta.dirname, "../../screens");

@@ -2,9 +2,9 @@
 // record's page does, never by its id (U14). An MCP agent moves a shop variant to another item;
 // the card says which variant and which items, in words, and approving it moves the variant.
 import { type APIRequestContext, expect, type Locator, test } from "@playwright/test";
-import { scene } from "./factory-scene.ts";
 import { open, unique } from "./helpers.ts";
 import { call, connectApp } from "./mcp.ts";
+import { scene } from "./scene.ts";
 
 /** A record id (`rec_01M8…`), whole or shortened: never on a person's screen. */
 const ID_TEXT = /\b[a-z]{2,4}_(?:pending_)?[0-9A-HJKMNP-TV-Z]{4}/;

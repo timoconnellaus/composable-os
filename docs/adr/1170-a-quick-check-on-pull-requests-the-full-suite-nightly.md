@@ -2,6 +2,9 @@
 
 Status: accepted, 2026-12-07 (`ci/nightly-full-suite`). Amends [ADR 0630](0630-ci-on-namespace-runners.md).
 
+_Amended 2026-12-08: the factory is retired. `OUTSIDE_SAFE` no longer names `.factory/`, which is
+gone; the agents' settings and `.kim/` stay._
+
 ## Context
 Every pull request and every push to `main` ran the whole of CI: lint, typecheck, eight unit
 shards over every package, the npm packages and a client repo built from them, four Playwright

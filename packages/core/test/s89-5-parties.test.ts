@@ -1,4 +1,4 @@
-// Factory s89-5 (stage 89 step 5, ADR 1141): parties, a core record on any object. The owner's
+// s89-5 (stage 89 step 5, ADR 1141): parties, a core record on any object. The owner's
 // examples, as tests against the real D1: core_party, party.add / party.remove / party.list on an
 // object that declares `parties: { roles }` with that object's own permissions, every record a
 // person or organisation is on across objects, the Trash, merge and erase carrying parties, and
@@ -9,7 +9,7 @@ import { type ExtensionManifest, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
-import dealsBefore from "./fixtures/factory-s89-5-deals-before.json";
+import dealsBefore from "./fixtures/s89-5-deals-before.json";
 import { context, createUser, refusal, unique } from "./helpers.ts";
 
 // `invoke` is typed by the registry; these operations are new, so call them loosely.

@@ -1,4 +1,4 @@
-// Factory item s58-7 (stage 58 step 7, the Jobs seam): a test pack shaped like Jobs (stage 39), with
+// s58-7 (stage 58 step 7, the Jobs seam): a test pack shaped like Jobs (stage 39), with
 // no Rostering installed. Its job is on stages (`workedOn.live: ["open"]`), a visit names the job,
 // and a staffed crew place names the visit (`workedOn.partOf: "visit.job"`). Its own `humanOnly`
 // tools call the clocking operations for their caller; holders of the job's `readers` permission

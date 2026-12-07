@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { expect, type Page, test } from "@playwright/test";
-import { scene } from "./factory-scene.ts";
+import { scene } from "./scene.ts";
 
 // The door scanner (block ticketing-native-scanner) as the docs' pictures draw it: through
 // react-native-web, from its preview, on apps/screens' own Vite server (issue #694). The preview

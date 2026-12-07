@@ -1,4 +1,4 @@
-// Factory item s81-8 (stage 81 step 8): docs and the ADR notes. ADRs 0400, 0618 and 1000 carry
+// s81-8 (stage 81 step 8): docs and the ADR notes. ADRs 0400, 0618 and 1000 carry
 // dated notes, ADR 1002 says what was built, CONTEXT.md, docs/architecture.md, the guides (the
 // presets guide renamed products), the skills and the generated docs are true.
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-// Factory s89-5 (stage 89 step 5, ADR 1141 and the trades brief): a job declares an agency, a
+// s89-5 (stage 89 step 5, ADR 1141 and the trades brief): a job declares an agency, a
 // property manager, a landlord and a tenant as its parties.
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
