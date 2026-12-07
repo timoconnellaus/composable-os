@@ -43,6 +43,15 @@ beforeAll(async () => {
             owner: { type: "user", label: "Owner" },
           },
         },
+        member: {
+          label: "Member",
+          plural: "Members",
+          titleField: "name",
+          fields: {
+            name: { type: "text", label: "Name" },
+            coach: { type: "user", label: "Coach" },
+          },
+        },
       },
     }),
   );
@@ -141,6 +150,60 @@ describe("recipient resolution", () => {
     );
     expect(none.userIds).toEqual([]);
     expect(none.notes[0]).toMatch(/has no owner: nobody to notify/);
+  });
+
+  describe("notes name the record by its title, never its id (COS-62)", () => {
+    const memberObject = `${ext}.member`;
+    async function newMember(name: string | null, coach: string | null): Promise<string> {
+      const created = (await invoke(
+        "record.create",
+        { object: memberObject, values: { name, coach } },
+        context(admin),
+      )) as { id: string };
+      return created.id;
+    }
+    async function notesFor(id: string): Promise<string[]> {
+      const plan = await notifyStatements(
+        db.query,
+        {
+          to: [{ field: "coach", record: { object: memberObject, id } }],
+          type: "system.message",
+          title: "x",
+          source,
+        },
+        new Date().toISOString(),
+      );
+      expect(plan.userIds).toEqual([]);
+      for (const note of plan.notes) expect(note).not.toContain(id);
+      return plan.notes;
+    }
+
+    it("names a deleted record by its title (example 4)", async () => {
+      const id = await newMember("Sam Lee", member.id);
+      await invoke("record.delete", { object: memberObject, id }, context(admin));
+      expect(await notesFor(id)).toEqual(['Member "Sam Lee" is deleted: nobody to notify']);
+    });
+
+    it("says 'A member' for a deleted record with no title (example 5)", async () => {
+      const id = await newMember(null, member.id);
+      await invoke("record.delete", { object: memberObject, id }, context(admin));
+      expect(await notesFor(id)).toEqual(["A member is deleted: nobody to notify"]);
+    });
+
+    it("names a record with an empty field by its title, or 'A member' (example 6)", async () => {
+      expect(await notesFor(await newMember("Sam Lee", null))).toEqual([
+        'Member "Sam Lee" has no coach: nobody to notify',
+      ]);
+      expect(await notesFor(await newMember("", null))).toEqual([
+        "A member has no coach: nobody to notify",
+      ]);
+    });
+
+    it("says the record no longer exists when there is no row (example 7)", async () => {
+      expect(await notesFor("rec_missing_cos62")).toEqual([
+        "That member no longer exists: nobody to notify",
+      ]);
+    });
   });
 
   it("refuses unknown user ids and fields that are not user fields", async () => {

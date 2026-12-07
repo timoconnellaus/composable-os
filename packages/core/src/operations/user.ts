@@ -5,6 +5,7 @@ import { toolPermissions } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { extensionLabel } from "../extensions/label.ts";
 import { defineObject } from "../fields/types.ts";
 import { listInputSchema, pageQuery, pageSchema, selectFields } from "../list.ts";
 import { defineOperation } from "../operation.ts";
@@ -393,7 +394,7 @@ export async function grantable(
       const words = manifest.grantableLabels?.[permission];
       return {
         permission,
-        label: `${manifest.label ?? row.id}: ${words ?? (tools.join(", ") || permission)}`,
+        label: `${extensionLabel(manifest.label)}: ${words ?? (tools.join(", ") || permission)}`,
         from: row.id,
         // A pack permission opens that pack's named tools only (ADR 0600).
         forFixedRole: true,

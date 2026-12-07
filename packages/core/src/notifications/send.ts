@@ -20,11 +20,13 @@ import { type Compilable, type Kysely, sql } from "kysely";
 import type { z } from "zod";
 import type { recipientInputSchema } from "../automations/schemas.ts";
 import { ValidationError } from "../errors.ts";
+import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getField, getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import type { SimulationView } from "../operation.ts";
 import { viewColumnOf } from "../records/columns.ts";
 import { jsonList } from "../records/common.ts";
+import { LINK_TARGETS } from "../records/links.ts";
 import type { NotificationLink, NotificationType } from "./types.ts";
 
 export type RecipientInput = z.infer<typeof recipientInputSchema>;
@@ -102,30 +104,72 @@ async function recordUser(
       { field: "to", object: record.object, recordField: fieldName },
     );
   }
+  // The reasons name the record by its title, never its id (COS-62): `Member "Sam Lee"`, or
+  // "A member" when it has none.
+  const label = object.label.toLowerCase();
+  const titleField = object.titleField ? getField(object, object.titleField) : undefined;
+  const named = (title: unknown) => {
+    const text = typeof title === "string" ? title.trim() : title == null ? "" : String(title);
+    return text ? `${object.label} "${text}"` : `A ${label}`;
+  };
+  const empty = (title: unknown) => ({
+    userId: null,
+    reason: `${named(title)} has no ${field.label.toLowerCase()}`,
+  });
   const simulated = options.simulation?.record(record.object, record.id);
   if (simulated) {
+    const values = (simulated.record?.values ?? simulated.record ?? {}) as Record<string, unknown>;
+    const title = titleField ? values[titleField.name] : null;
     if (simulated.state === "deleted" || !simulated.record) {
-      return { userId: null, reason: `${object.label} ${record.id} is deleted` };
+      return { userId: null, reason: `${named(title)} is deleted` };
     }
-    const values = (simulated.record.values ?? simulated.record) as Record<string, unknown>;
     const value = values[field.name];
-    return typeof value === "string" && value
-      ? { userId: value }
-      : {
-          userId: null,
-          reason: `${object.label} ${record.id} has no ${field.label.toLowerCase()}`,
-        };
+    return typeof value === "string" && value ? { userId: value } : empty(title);
   }
   const column = viewColumnOf(field);
   if (!column) throw new ValidationError(`${object.label}.${field.name} cannot be read`);
-  const result = await sql<{ v: unknown }>`SELECT ${sql.ref(column)} AS v FROM ${sql.table(
+  const titleColumn = titleField ? viewColumnOf(titleField) : null;
+  const result = await sql<Record<string, unknown>>`SELECT * FROM ${sql.table(
     object.source,
   )} WHERE id = ${record.id}`.execute(db);
   const row = result.rows[0];
-  if (!row) return { userId: null, reason: `No ${object.label} with id ${record.id}` };
-  return typeof row.v === "string" && row.v
-    ? { userId: row.v }
-    : { userId: null, reason: `${object.label} ${record.id} has no ${field.label.toLowerCase()}` };
+  if (!row) {
+    // The view shows live records only: a deleted one is still in its table, by its title.
+    const deleted = await deletedTitle(db, object.name, titleField?.name);
+    const found = deleted ? await deleted(record.id) : null;
+    return found
+      ? { userId: null, reason: `${named(found.title)} is deleted` }
+      : { userId: null, reason: `That ${label} no longer exists` };
+  }
+  const title = titleColumn ? row[titleColumn] : null;
+  const value = row[column];
+  return typeof value === "string" && value ? { userId: value } : empty(title);
+}
+
+/**
+ * A reader of a deleted record's title from its table (an extension object's x_* table, or a core
+ * object's), or null when the object has no table to read.
+ */
+async function deletedTitle(
+  db: Kysely<CoreDatabase>,
+  object: string,
+  titleField: string | undefined,
+): Promise<((id: string) => Promise<{ title: unknown } | null>) | null> {
+  const core = LINK_TARGETS[object];
+  const table = core?.table ?? objectTableOf(object);
+  if (!table) return null;
+  const titleColumn = core
+    ? core.titleColumn
+    : titleField
+      ? (fieldStorage(object, titleField)?.column ?? null)
+      : null;
+  return async (id) => {
+    const result = await sql<{ t: unknown }>`SELECT ${
+      titleColumn ? sql.ref(titleColumn) : sql.lit(null)
+    } AS t FROM ${sql.table(table)} WHERE id = ${id} AND deleted_at IS NOT NULL`.execute(db);
+    const row = result.rows[0];
+    return row ? { title: row.t } : null;
+  };
 }
 
 /** Resolves recipients to user ids (deduplicated, in first-seen order) with notes. */

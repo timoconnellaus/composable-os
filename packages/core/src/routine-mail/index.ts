@@ -63,6 +63,7 @@ import { addressHash, suppressed } from "../contact/suppression.ts";
 import { sameEmailPeople } from "../customers/accounts.ts";
 import { mailboxKey } from "../customers/limits.ts";
 import { ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { extensionLabel } from "../extensions/label.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import { formIdBySlug, openForm } from "../intake/forms.ts";
@@ -379,7 +380,7 @@ export async function routineKinds(db: Db): Promise<RoutineKind[]> {
       out.push({
         id,
         extensionId: row.id,
-        extensionLabel: manifest.label ?? row.id,
+        extensionLabel: extensionLabel(manifest.label),
         name,
         spec,
         on: settings.kinds[id] ?? spec.on !== false,
