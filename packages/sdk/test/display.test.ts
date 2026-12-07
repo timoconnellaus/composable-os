@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  clockIn,
   currencyDigits,
   dateIn,
   END_OF_DAY,
@@ -15,6 +16,7 @@ import {
   formatMinuteOfDay,
   formatMinutes,
   formatMonth,
+  momentAt,
   plural,
   sameWallClock,
   weekOf,
@@ -158,6 +160,31 @@ describe("dates", () => {
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
     expect(weekOf("2026-12-03")).toBe("2026-11-30");
     expect(weekOf("2026-11-30")).toBe("2026-11-30");
+  });
+});
+
+describe("a picker's clock in a zone (COS-60)", () => {
+  it("reads a moment's date and clock in the zone named", () => {
+    expect(clockIn("2027-03-01T00:00:00.000Z", "Asia/Tokyo")).toEqual({
+      date: "2027-03-01",
+      hour: 9,
+      minute: 0,
+    });
+    expect(clockIn(null, "Asia/Tokyo")).toBeNull();
+  });
+
+  it("returns the moment a zone's clock names, east and west of UTC", () => {
+    expect(momentAt("2027-03-01", 9, 0, "Asia/Tokyo")).toBe("2027-03-01T00:00:00.000Z");
+    expect(momentAt("2027-03-01", 9, 0, "Australia/Sydney")).toBe("2027-02-28T22:00:00.000Z");
+    expect(momentAt("2027-07-01", 9, 0, "Australia/Sydney")).toBe("2027-06-30T23:00:00.000Z");
+    expect(momentAt("2027-01-15", 9, 30, "America/New_York")).toBe("2027-01-15T14:30:00.000Z");
+    expect(momentAt("nope", 9, 0, "UTC")).toBe("");
+  });
+
+  it("moves a time skipped by a change of clocks forward, and takes the first of a repeat", () => {
+    // Sydney skips 2:00 to 3:00 on 3 Oct 2027, and repeats 2:00 to 3:00 on 4 Apr 2027.
+    expect(momentAt("2027-10-03", 2, 30, "Australia/Sydney")).toBe("2027-10-02T16:30:00.000Z");
+    expect(momentAt("2027-04-04", 2, 30, "Australia/Sydney")).toBe("2027-04-03T15:30:00.000Z");
   });
 });
 

@@ -13,8 +13,12 @@
     "button.tsx",
     "field.tsx",
     "text.tsx",
+    "date-picker.tsx",
+    "empty-state.tsx",
     "LICENSE"
   ],
   "dependsOn": [],
-  "packages": {}
+  "packages": {
+    "@composable-os/client": "*"
+  }
 }

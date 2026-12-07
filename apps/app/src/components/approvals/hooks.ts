@@ -1,11 +1,11 @@
 // Data hooks for the approval queue UI: the pending count behind the sidebar badge, record names
 // and objects' words for diff previews, and approve/reject as mutations that refresh everything they can change.
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { callOp } from "#/lib/operations";
-import { useOp } from "#/lib/query";
+import { opKey, useOp } from "#/lib/query";
 import { useSchemaObjects } from "#/lib/schema";
-import { nameFromDiff, type ObjectLookup, type PreviewEntry } from "./describe.ts";
+import { listRowFacts, nameFromDiff, type ObjectLookup, type PreviewEntry } from "./describe.ts";
 
 /** Pending actions waiting for review, across every change set. Refreshed on focus. */
 export function usePendingCount(): number | undefined {
@@ -48,6 +48,46 @@ export function useObjectWords(): ObjectLookup {
     const byName = new Map((schema.data?.objects ?? []).map((o) => [o.name, o]));
     return (object: string) => byName.get(object);
   }, [schema.data]);
+}
+
+/**
+ * The fields each deleted record's list row shows, by object (COS-13): a deletion shows only
+ * these. Read from the lists the objects' packs ship (`view.list`), only for objects a deletion
+ * in `actions` is of.
+ */
+export function useListFacts(
+  actions: readonly { preview: readonly PreviewEntry[] }[],
+): (object: string) => readonly string[] | undefined {
+  const deleted = useMemo(
+    () => [
+      ...new Set(
+        actions.flatMap((a) => a.preview.filter((p) => p.action === "delete").map((p) => p.object)),
+      ),
+    ],
+    [actions],
+  );
+  const schema = useSchemaObjects();
+  const views = useQueries({
+    queries: deleted.map((object) => ({
+      queryKey: opKey("view.list", { object }),
+      queryFn: () => callOp("view.list", { object }),
+      staleTime: 60_000,
+    })),
+  });
+  const ready = views.map((v) => v.data);
+  // A new array each render: its answers' times say when it changed.
+  const version = views.map((v) => v.dataUpdatedAt).join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `version` stands for `ready`.
+  return useMemo(() => {
+    const byObject = new Map<string, string[]>();
+    deleted.forEach((object, i) => {
+      const items = ready[i]?.items;
+      if (!items) return;
+      const titleField = schema.data?.objects.find((o) => o.name === object)?.titleField;
+      byObject.set(object, listRowFacts(items, titleField));
+    });
+    return (object: string) => byObject.get(object);
+  }, [deleted, schema.data, version]);
 }
 
 /** Refetches everything after a decision: applying can change any record, list or timeline. */

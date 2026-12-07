@@ -1,10 +1,11 @@
-// The pieces of a pending action a reviewer reads: risk and status badges, record links, and the
-// human-readable diff (added, removed and changed fields; bulk groups with a "show list" expander).
+// The pieces of a pending action a reviewer reads: the risk in words where the title cannot say it,
+// status badges, record links, and the human-readable diff in the app's own type: label and value,
+// old struck and new in green (COS-13); bulk groups with a "show list" expander.
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   type DiffLine,
   isProvisional,
@@ -15,23 +16,19 @@ import {
   unnamed,
 } from "./describe.ts";
 
-const RISK_STYLE: Record<string, string> = {
-  "bulk-write": "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300",
-  destructive: "bg-red-100 text-red-900 dark:bg-red-500/15 dark:text-red-300",
-  schema: "bg-red-100 text-red-900 dark:bg-red-500/15 dark:text-red-300",
-  extension: "bg-red-100 text-red-900 dark:bg-red-500/15 dark:text-red-300",
-  outbound: "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300",
-};
-
-export function RiskBadge({ risk }: { risk: string }) {
-  const style = RISK_STYLE[risk];
+/**
+ * The risk of a change in a reviewer's words (`riskPhrase`): "Sends an email", "Changes how the
+ * app is set up". Nothing where the title already says what will happen; never a risk key (U14).
+ */
+export function RiskPhrase({ phrase }: { phrase: string | null | undefined }) {
+  if (!phrase) return null;
   return (
     <Badge
-      variant={style ? "secondary" : "outline"}
-      className={cn("rounded-sm px-1.5 font-normal", style)}
-      data-testid="risk-badge"
+      variant="secondary"
+      className="rounded-sm px-1.5 font-normal bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300"
+      data-testid="risk-phrase"
     >
-      {risk}
+      {phrase}
     </Badge>
   );
 }
@@ -104,43 +101,33 @@ export function RecordLink({
 
 const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** One line of a preview: its label, then the value as the record's page draws it. */
 function Line({ line }: { line: DiffLine }) {
-  const label = line.label ? `${line.label}: ` : "";
-  if (line.kind === "add") {
-    return (
-      <div className="text-green-700 dark:text-green-400">
-        + {label}
-        {line.text}
-      </div>
-    );
-  }
-  if (line.kind === "remove") {
-    return (
-      <div className="text-red-700 dark:text-red-400">
-        − {label}
-        {line.text}
-      </div>
-    );
-  }
-  if (line.kind === "change") {
-    return (
-      <div>
-        <span className="text-muted-foreground">{label}</span>
+  const old = "text-red-700 decoration-red-700/50 dark:text-red-400";
+  const now = "font-medium text-green-700 no-underline dark:text-green-400";
+  let value: ReactNode;
+  if (line.kind === "add") value = <ins className={now}>{line.text}</ins>;
+  else if (line.kind === "remove") value = <del className={old}>{line.text}</del>;
+  else if (line.kind === "change") {
+    value = (
+      <>
         {line.before !== undefined && (
           <>
-            <del className="text-red-700 decoration-red-700/50 dark:text-red-400">
-              {line.before}
-            </del>{" "}
+            <del className={old}>{line.before}</del>
+            <span className="text-muted-foreground">{" → "}</span>
           </>
         )}
-        → <ins className="text-green-700 no-underline dark:text-green-400">{line.text}</ins>
-      </div>
+        <ins className={now}>{line.text}</ins>
+      </>
     );
-  }
+  } else
+    value = (
+      <span className={line.kind === "note" ? "text-muted-foreground" : ""}>{line.text}</span>
+    );
   return (
-    <div className="text-muted-foreground">
-      {label}
-      {line.text}
+    <div className="contents">
+      <dt className="text-muted-foreground">{line.label}</dt>
+      <dd className="min-w-0 break-words">{value}</dd>
     </div>
   );
 }
@@ -150,22 +137,30 @@ export function ChangePreview({
   groups,
   names,
   objects,
+  named = false,
 }: {
   groups: PreviewGroup[];
   names: ReadonlyMap<string, string>;
   /** Objects' words (`useObjectWords`), for objects the browser's registry does not hold. */
   objects?: ObjectLookup | undefined;
+  /** The title names the one record changed (`titleNamesRecord`): the preview does not repeat it. */
+  named?: boolean;
 }) {
-  if (!groups.length) return null;
+  // A group with no lines, of one record the screen has no name for, would only repeat the
+  // title's kind ("Delete person" over "Person"); one whose record the title names adds nothing.
+  const shown = groups.filter(
+    (g) => g.lines.length || g.ids.length > 1 || g.about || (!named && names.has(g.ids[0] ?? "")),
+  );
+  if (!shown.length) return null;
   return (
     <div className="grid gap-2" data-testid="change-preview">
-      {groups.map((group) => (
+      {shown.map((group) => (
         <PreviewGroupView
           key={`${group.object}:${group.action}:${group.ids[0]}`}
           group={group}
           names={names}
           objects={objects}
-          labelled={groups.length > 1 || group.ids.length === 1}
+          labelled={shown.length > 1 || (group.ids.length === 1 && !named)}
         />
       ))}
     </div>
@@ -187,10 +182,10 @@ function PreviewGroupView({
   const many = group.ids.length > 1;
   const first = group.ids[0] ?? "";
   return (
-    <div className="grid gap-1 rounded-md bg-muted/60 px-2.5 py-1.5 font-mono text-xs leading-relaxed">
+    <div className="grid gap-1 rounded-md bg-muted/60 px-2.5 py-2 text-sm">
       {group.about ? (
         // A stock movement reads as the stock of the record it changes.
-        <div className="font-sans text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           Stock of{" "}
           <RecordLink
             object={group.about.object}
@@ -201,24 +196,31 @@ function PreviewGroupView({
         </div>
       ) : (
         labelled && (
-          <div className="font-sans text-xs text-muted-foreground">
+          <div className="text-xs text-muted-foreground">
             {many ? (
               `${group.ids.length} ${nounOf(group.object, group.ids.length, objects)}`
-            ) : (
+            ) : names.has(first) ? (
               <>
                 {upperFirst(nounOf(group.object, 1, objects))}{" "}
                 <RecordLink object={group.object} id={first} names={names} objects={objects} />
               </>
+            ) : (
+              // No name to show: its kind, said once ("Person", never "Person Person").
+              unnamed(group.object, first, objects)
             )}
           </div>
         )
       )}
-      {group.lines.map((line) => (
-        <Line key={`${line.kind}:${line.label}:${line.text}`} line={line} />
-      ))}
+      {group.lines.length > 0 && (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-0.5">
+          {group.lines.map((line) => (
+            <Line key={`${line.kind}:${line.label}:${line.text}`} line={line} />
+          ))}
+        </dl>
+      )}
       {many && (
-        <div className="font-sans text-xs text-muted-foreground">
-          on {group.ids.length} records ·{" "}
+        <div className="text-xs text-muted-foreground">
+          on {group.ids.length} {nounOf(group.object, group.ids.length, objects)} ·{" "}
           <Button
             variant="link"
             size="inline"

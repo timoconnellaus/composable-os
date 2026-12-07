@@ -15,8 +15,8 @@ import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useBaseCurrency } from "#/components/fields/field-widgets";
 import { errorMessage, useOp } from "#/lib/query";
-import { ChangePreview, RiskBadge } from "../../approvals/change-preview.tsx";
-import { groupPreview, pendingActionTitle, toolOf } from "../../approvals/describe.ts";
+import { ChangePreview, RiskPhrase } from "../../approvals/change-preview.tsx";
+import { groupPreview, pendingActionTitle, riskPhrase, toolOf } from "../../approvals/describe.ts";
 import {
   decide,
   useObjectWords,
@@ -82,8 +82,8 @@ export interface ApprovalViewProps {
   youAsked?: string | undefined;
   /** The agent's reason, shown apart from what the person asked. */
   reason?: string | null | undefined;
-  /** The risk badge. */
-  risk?: string | undefined;
+  /** The risk in words, where the title cannot say it (`riskPhrase`, COS-13). */
+  risk?: string | null | undefined;
   /** The first and second press of a high-risk approval; absent for one tap. */
   step?: { label: string; confirmLabel: string } | null;
   canApprove: boolean;
@@ -140,7 +140,7 @@ export function ApprovalView({
         )}
         {risk && pending && step && (
           <div>
-            <RiskBadge risk={risk} />
+            <RiskPhrase phrase={risk} />
           </div>
         )}
       </Body>
@@ -251,7 +251,7 @@ export function ApprovalCard({ changeSetId, actionIds, title, youAsked, note }: 
       state={pending.length ? "pending" : (first?.status ?? "pending")}
       youAsked={youAsked}
       reason={first?.reason}
-      risk={first?.risk}
+      risk={first ? riskPhrase(first) : null}
       step={combinedStep(pending.map((a) => a.secondStep))}
       canApprove={canApprove}
       busy={busy}

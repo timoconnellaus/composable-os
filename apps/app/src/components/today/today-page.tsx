@@ -90,12 +90,13 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
 /** The changes waiting for a person's say-so, approved or rejected here. */
 function Waiting({ isAdmin }: { isAdmin: boolean }) {
   const list = useAwaitingReview();
-  const waiting = list.data?.items.length;
+  // Changes, as the tile and the sidebar count them: each is approved or rejected on its own.
+  const waiting = list.data?.pendingCount;
   return (
     <TodaySection
       id={WAITING_SECTION_ID}
       title="Waiting for you"
-      count={waiting === undefined ? undefined : `${waiting} to review`}
+      count={waiting === undefined ? undefined : `${waiting} change${waiting === 1 ? "" : "s"}`}
       action={
         <Button asChild variant="ghost" className="min-h-11">
           <Link to="/approvals" search={{ tab: "history" }}>
