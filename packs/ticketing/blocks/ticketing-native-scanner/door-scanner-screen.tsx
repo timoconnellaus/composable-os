@@ -53,6 +53,8 @@ export function DoorScannerScreen({
   }
 
   const owing = result?.balanceOwing;
+  const amount = owing ? formatMoney(owing.amount, owing.currency) : null;
+  const name = result?.ticket?.holder?.name;
   return (
     <Screen title={title}>
       <Text style={styles.count}>Let in on this device: {letIn}</Text>
@@ -63,15 +65,28 @@ export function DoorScannerScreen({
           style={[styles.result, result.accepted ? styles.accepted : styles.refused]}
         >
           <Text style={styles.verdict}>{result.accepted ? "Let in" : "Not valid"}</Text>
-          <Text style={styles.message}>{result.message}</Text>
+          {result.accepted ? (
+            // Who it is, from the ticket: the host's message would repeat the verdict (COS-17).
+            name ? (
+              <Text style={styles.name}>{name}</Text>
+            ) : null
+          ) : (
+            // A refusal keeps the host's reason: who checked it in and when, or why it is void.
+            <Text style={styles.message}>{result.message}</Text>
+          )}
           {owing ? (
-            <Text style={styles.message}>Owing: {formatMoney(owing.amount, owing.currency)}</Text>
+            <View accessible accessibilityLabel={`Owing ${amount}`} style={styles.owing}>
+              <Text style={styles.owingLabel}>Owing</Text>
+              <Text style={styles.owingAmount}>{amount}</Text>
+            </View>
           ) : null}
-          <Button label="Scan the next" onPress={() => setResult(null)} />
+          <View style={styles.next}>
+            <Button label="Scan the next" onPress={() => setResult(null)} />
+          </View>
         </View>
       ) : null}
       {failed ? (
-        <Text accessibilityRole="alert" style={styles.message}>
+        <Text accessibilityRole="alert" style={styles.failed}>
           The check could not be made. Check the connection and scan again.
         </Text>
       ) : null}
@@ -85,5 +100,19 @@ const styles = StyleSheet.create({
   accepted: { backgroundColor: theme.color.successSurface },
   refused: { backgroundColor: theme.color.dangerSurface },
   verdict: { fontSize: theme.font.title, fontWeight: "700", color: theme.color.text },
-  message: { fontSize: theme.font.body, color: theme.color.text, marginVertical: theme.space.sm },
+  name: { fontSize: theme.font.body, color: theme.color.text, marginTop: theme.space.xs },
+  message: { fontSize: theme.font.body, color: theme.color.text, marginTop: theme.space.sm },
+  failed: { fontSize: theme.font.body, color: theme.color.text, marginVertical: theme.space.sm },
+  /** The amount owing in its own panel (design B, COS-17): the thing to act on at the door. */
+  owing: {
+    backgroundColor: theme.color.background,
+    borderRadius: theme.radius,
+    paddingVertical: theme.space.sm,
+    paddingHorizontal: theme.space.md,
+    marginTop: theme.space.md,
+  },
+  owingLabel: { fontSize: theme.font.small, color: theme.color.muted },
+  owingAmount: { fontSize: theme.font.title, fontWeight: "700", color: theme.color.text },
+  /** The card's gap above its button, as between its other parts. */
+  next: { marginTop: theme.space.lg },
 });
