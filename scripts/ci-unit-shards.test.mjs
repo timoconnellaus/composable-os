@@ -67,12 +67,9 @@ test("a shard that runs nothing fails", () => {
   assert.deepEqual(coverageProblems(["a"], runs), ['shard "empty" runs no tests']);
 });
 
-test("the matrix names every shard once and marks the critical ones", () => {
-  assert.deepEqual(matrix([{ name: "a", critical: true }, { name: "b" }]), {
-    include: [
-      { shard: "a", critical: true },
-      { shard: "b", critical: false },
-    ],
+test("the matrix names every shard once", () => {
+  assert.deepEqual(matrix([{ name: "a" }, { name: "b" }]), {
+    include: [{ shard: "a" }, { shard: "b" }],
   });
   assert.equal(matrix().include.length, SHARDS.length);
 });
