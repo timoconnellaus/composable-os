@@ -1052,7 +1052,7 @@ function is judged by its file in the function middleware every server function 
 (`serverFnAccessMiddleware` in `start.ts`), over HTTP or in-process while a page renders: the
 request middleware is never told which function a request names. A function whose file is not
 known is refused. `pnpm --filter @composable-os/app test:built` calls every server function of a
-production build with no session (CI runs it).
+production build with no session (CI's full suite runs it, nightly and before a release).
 
 **Staff accounts and invites** ([ADR 0455](adr/0455-staff-invites-and-native-sign-in-by-tokens.md)).
 Sign-up stays closed after the first user (`AUTH_ALLOW_SIGNUP=false`). A human admin invites a
