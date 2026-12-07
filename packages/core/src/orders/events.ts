@@ -27,7 +27,9 @@ import { loadDeliverySettings } from "../notifications/preferences.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
+import { loadGeneralSettings } from "../settings.ts";
 import { applySubscriptionEvent } from "../subscriptions/events.ts";
+import { localParts } from "../time/local.ts";
 import { SYSTEM_USER } from "../users.ts";
 import { type PaymentsEvent, sendHostEmail } from "./gateway.ts";
 import { hashOrderToken, newOrderToken } from "./guests.ts";
@@ -797,7 +799,8 @@ export async function sendOrderConfirmation(
     console.warn(`order confirmation: ${resolved.problem}`);
     return "skipped";
   }
-  const message = confirmationMessage(row, confirmation.token, deps.appOrigin ?? null);
+  const { timezone } = await loadGeneralSettings(db);
+  const message = confirmationMessage(row, confirmation.token, deps.appOrigin ?? null, timezone);
   const result = await sendHostEmail(deps.integrations, resolved.target, {
     to: row.email,
     ...message,
@@ -805,11 +808,15 @@ export async function sendOrderConfirmation(
   return result.pending.length ? "pending" : "sent";
 }
 
-/** The confirmation's subject and text. The link opens this order only. */
+/**
+ * The confirmation's subject and text. The link opens this order only. A balance's due date is
+ * the date it falls on in `timeZone`, the business's (General settings).
+ */
 export function confirmationMessage(
   row: OrderRow,
   token: string,
   appOrigin: string | null,
+  timeZone: string,
 ): { subject: string; text: string } {
   const money = (n: number) => formatMoney(n, row.currency);
   const lines = [
@@ -824,7 +831,7 @@ export function confirmationMessage(
   if (row.tax_amount > 0) lines.push(`Including tax: ${money(row.tax_amount)}`);
   if (row.state === "part_paid" && row.balance_due_at) {
     lines.push(
-      `Still to pay: ${money(row.total - row.paid)} by ${row.balance_due_at.slice(0, 10)}`,
+      `Still to pay: ${money(row.total - row.paid)} by ${localParts(row.balance_due_at, timeZone).date}`,
     );
   }
   if (appOrigin) {
