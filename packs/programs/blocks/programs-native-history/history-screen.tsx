@@ -10,7 +10,9 @@ import {
   type LoggedSet,
   type PastSessionsHooks,
   type ProgramsHooks,
+  pastSessionLine,
   pastSessionsHook,
+  pastSessionTitle,
   type Session,
   sessionSets,
 } from "@composable-os/pack-programs/client";
@@ -81,7 +83,7 @@ export function HistoryScreen({
         {sessions.map((s) => (
           <Row
             key={s.id}
-            title={`${s.date ?? ""} · ${s.name ?? "Session"}`}
+            title={pastSessionTitle(s)}
             detail={[
               `${s.setsDone} of ${s.setsPlanned} sets`,
               s.programTitle,
@@ -130,9 +132,7 @@ function PastSessionScreen({
   return (
     <Screen title={session.name ?? "Session"}>
       <Button quiet label="Back" onPress={onBack} />
-      <Text style={styles.muted}>
-        {[session.programTitle, session.date, session.focus].filter(Boolean).join(" · ")}
-      </Text>
+      <Text style={styles.muted}>{pastSessionLine(session)}</Text>
       {sets.map((s) => (
         <View key={`${s.item}-${s.exercise}-${s.setNumber}`} style={styles.set}>
           <Text style={styles.heading}>

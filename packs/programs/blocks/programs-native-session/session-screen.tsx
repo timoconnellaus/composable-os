@@ -14,6 +14,7 @@
 // device package. It holds no rules: targets, whose session it is and what may be logged are the
 // host's, and a set it refuses is shown with its reason.
 import {
+  describeDoneSets,
   describeSet,
   describeSets,
   EFFORTS,
@@ -368,20 +369,7 @@ function NativeExercise({
       <Text style={styles.muted}>{describeSets(targets)}</Text>
       {note ? <Text>{note}</Text> : null}
       {exercise?.last.length ? (
-        <Text style={styles.muted}>
-          Last time:{" "}
-          {exercise.last
-            .map((s) =>
-              [
-                s.reps,
-                s.seconds !== null ? `${s.seconds}s` : null,
-                s.load !== null ? `${s.load}kg` : null,
-              ]
-                .filter((x) => x !== null)
-                .join(" "),
-            )
-            .join(", ")}
-        </Text>
+        <Text style={styles.muted}>Last time: {describeDoneSets(exercise.last)}</Text>
       ) : null}
       {targets.map((target, i) => (
         <NativeSet

@@ -9,7 +9,7 @@
 // where the builder shows it); who may publish is the host's (`usePublish` is offered from what
 // `user.me` says the account holds, and the host still decides); the dates, targets and last
 // numbers are the tools'. The editing functions below only move parts of a layout around.
-import { type ClientHolding, type PackClient, packHooks } from "@composable-os/client";
+import { type ClientHolding, formatDay, type PackClient, packHooks } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type {
   Block,
@@ -441,16 +441,69 @@ export async function loadPastSessions(
   return { sessions: pastSessionsOf(page.items, sets), nextCursor: page.nextCursor };
 }
 
-/** What was done in a logged set, in words: "8 reps @ 20 kg · RPE 7". */
-export function describeDone(set: LoggedSet): string {
+/** What was done, without effort: "8 reps @ 20 kg", "45 s". */
+function describeAmount(actual: {
+  reps: number | null;
+  seconds: number | null;
+  load: number | null;
+}): string {
   const parts: string[] = [];
-  if (set.actual.reps !== null) parts.push(`${set.actual.reps} reps`);
-  if (set.actual.seconds !== null) parts.push(`${set.actual.seconds} s`);
-  if (set.actual.load !== null) {
-    parts[0] = parts[0] ? `${parts[0]} @ ${set.actual.load} kg` : `${set.actual.load} kg`;
+  if (actual.reps !== null) parts.push(`${actual.reps} reps`);
+  if (actual.seconds !== null) parts.push(`${actual.seconds} s`);
+  if (actual.load !== null) {
+    parts[0] = parts[0] ? `${parts[0]} @ ${actual.load} kg` : `${actual.load} kg`;
   }
+  return parts.join(" · ");
+}
+
+/** What was done in a logged set, in words: "8 reps @ 20 kg · RPE 7". */
+export function describeDone(set: Pick<LoggedSet, "actual" | "rpe">): string {
+  const parts = [describeAmount(set.actual)].filter(Boolean);
   if (set.rpe !== null) parts.push(`RPE ${set.rpe}`);
   return parts.join(" · ") || "Logged";
+}
+
+/** Sets done, grouped when they repeat, as `describeSets` writes targets: "3 × 8 reps @ 20 kg". */
+export function describeDoneSets(
+  sets: readonly { reps: number | null; seconds: number | null; load: number | null }[],
+): string {
+  const groups: { text: string; count: number }[] = [];
+  for (const set of sets) {
+    const text = describeAmount(set) || "Logged";
+    const last = groups.at(-1);
+    if (last?.text === text) last.count += 1;
+    else groups.push({ text, count: 1 });
+  }
+  return groups.map((g) => (g.count > 1 ? `${g.count} × ${g.text}` : g.text)).join(", then ");
+}
+
+/** A past session as a row: "27 Feb 2026 · Conditioning"; no readable day, just the name. */
+export function pastSessionTitle(s: { date: string | null; name: string | null }): string {
+  return [formatDay(s.date), s.name ?? "Session"].filter(Boolean).join(" · ");
+}
+
+/** The line under a past session's name: "Strength Base · 27 Feb 2026 · Legs". */
+export function pastSessionLine(s: {
+  programTitle: string | null;
+  date: string | null;
+  focus: string | null;
+}): string {
+  return [s.programTitle, formatDay(s.date), s.focus].filter(Boolean).join(" · ");
+}
+
+/** One logged set of an exercise, as a row: "24 Feb 2026 · set 1 · level 3". */
+export function exerciseSetTitle(s: {
+  date: string | null;
+  setNumber: number | null;
+  level: number | null;
+}): string {
+  return [
+    formatDay(s.date),
+    s.setNumber !== null ? `set ${s.setNumber}` : null,
+    s.level ? `level ${s.level}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**
