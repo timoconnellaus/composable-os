@@ -4,11 +4,12 @@ import type { Page } from "@playwright/test";
 import { test } from "@playwright/test";
 import { machineryText } from "./machinery-text.ts";
 
-// The screen checks, run after every scene (scene.ts) when SCREEN_CHECKS=1. Each scene leaves a
-// screenshot, its visible text and the findings in the test's output folder. A finding fails the
-// scene, naming it, so the builder sees exactly what to fix.
+// The screen checks (SCREEN_CHECKS=1, or with WALKTHROUGH=1), run after every scene of a
+// walkthrough. Each scene leaves a screenshot, its visible text and the findings in the test's
+// output folder, which the walkthrough copies for the design check. A finding fails the scene,
+// naming it, so the builder sees exactly what to fix.
 
-export const checksOn = () => process.env.SCREEN_CHECKS === "1";
+export const checksOn = () => process.env.WALKTHROUGH === "1" || process.env.SCREEN_CHECKS === "1";
 
 const consoleErrors = new WeakMap<Page, string[]>();
 
@@ -55,7 +56,7 @@ function probeLayout(): Layout {
   const doc = document.scrollingElement ?? document.documentElement;
   const clipped: string[] = [];
   for (const el of document.querySelectorAll<HTMLElement>("body *")) {
-    if (!visible(el)) continue;
+    if (el.id === "walkthrough-caption" || !visible(el)) continue;
     const s = getComputedStyle(el);
     const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim());
     if (
@@ -155,8 +156,8 @@ async function picture(page: Page, path: (part: string) => string) {
 
 const LOADING = '[data-slot="skeleton"], [aria-busy="true"], .animate-pulse';
 
-// Problems already on main (screen-checks-known.json), listed so they don't fail every run; each
-// is a fix still to make, and comes off the list when fixed. A finding is
+// Problems already on main (screen-checks-known.json), listed so they don't fail every item's
+// walkthrough; each is a fix still to make, and comes off the list when fixed. A finding is
 // known when it contains every string in an entry's `match`.
 const KNOWN: string[][] = JSON.parse(
   readFileSync(new URL("./screen-checks-known.json", import.meta.url), "utf8"),
@@ -188,6 +189,11 @@ export async function checkScene(page: Page, example: string, n: number) {
     .catch(() => {});
   const width = page.viewportSize()?.width ?? 0;
   const base = `scene-${String(n).padStart(2, "0")}-${width}`;
+  // Hide the caption so it isn't read or pictured as part of the screen.
+  await page.evaluate(() => {
+    const el = document.getElementById("walkthrough-caption");
+    if (el) el.style.display = "none";
+  });
   // biome-ignore lint/performance/useDomNodeTextContent: Playwright's visible text, which is the point
   const text = await page.locator("body").innerText();
   // The rules read each piece of text on its own, so words from neighbouring elements aren't
@@ -198,7 +204,7 @@ export async function checkScene(page: Page, example: string, n: number) {
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const el = n.parentElement;
       const words = n.textContent?.trim();
-      if (!el || !words || el.closest("script, style")) continue;
+      if (!el || !words || el.closest("script, style, #walkthrough-caption")) continue;
       if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
       out.push(words);
     }
@@ -208,6 +214,7 @@ export async function checkScene(page: Page, example: string, n: number) {
 
   const axe = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .exclude("#walkthrough-caption")
     .analyze();
   const layout = await page.evaluate(probeLayout);
   const errors = consoleErrors.get(page)?.splice(0) ?? [];
@@ -237,6 +244,10 @@ export async function checkScene(page: Page, example: string, n: number) {
     info.outputPath(`${base}.json`),
     JSON.stringify({ example, width, findings, known }, null, 2),
   );
+  await page.evaluate(() => {
+    const el = document.getElementById("walkthrough-caption");
+    if (el) el.style.display = "";
+  });
   if (findings.length)
     throw new Error(`Screen checks, "${example}" at ${width}px:\n- ${findings.join("\n- ")}`);
 }

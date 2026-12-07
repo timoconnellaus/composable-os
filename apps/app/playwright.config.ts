@@ -7,14 +7,20 @@ import { defineConfig, devices } from "@playwright/test";
 //   each test (Biome refuses the option on a `test.describe`). Tag a test when its layout really
 //   differs at phone width (the nav drawer, sheets, a reflowing table or grid, touch in place of
 //   drag or hover, a phone-only assertion), not by default. See CONTRIBUTING.md (End-to-end tests).
-//   A screen-check run (below) runs every test at phone width too.
+//   A walkthrough or screen-check run (below) runs every test at phone width too.
 // CI splits the run across runners with `--shard=N/4` (.github/workflows/ci.yml).
 const PORT = Number(process.env.E2E_PORT ?? 5179);
 const baseURL = `http://localhost:${PORT}`;
 const storageState = "e2e/.auth/user.json";
-// The screen checks (SCREEN_CHECKS=1, e2e/screen-checks.ts) look at every scene at both widths:
-// the phone project then runs every test too.
-const everyWidth = process.env.SCREEN_CHECKS === "1";
+// A recorded walkthrough (WALKTHROUGH=1, used by QA to show screen work): a video of every test, slowed so a
+// person can follow it, at desktop and phone widths alike.
+const walkthrough = process.env.WALKTHROUGH === "1";
+// The screen checks (SCREEN_CHECKS=1) look at every scene at
+// both widths, as the walkthrough records them: the phone project then runs every test too.
+const everyWidth = walkthrough || process.env.SCREEN_CHECKS === "1";
+// Recorded at the screen's own size, so its words are readable; shrink the file before uploading it.
+const video = (width: number, height: number) =>
+  walkthrough ? { video: { mode: "on" as const, size: { width, height } } } : {};
 
 export default defineConfig({
   testDir: "./e2e",
@@ -31,10 +37,12 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   // The first page load on a cold `vite dev` can take a while (dependency optimisation).
   expect: { timeout: 15_000 },
-  timeout: 90_000,
+  // A walkthrough holds on each scene's caption and result (e2e/scene.ts), so it gets longer.
+  timeout: walkthrough ? 240_000 : 90_000,
   use: {
     baseURL,
     trace: "retain-on-failure",
+    ...(walkthrough ? { video: "on" as const, launchOptions: { slowMo: 250 } } : {}),
   },
   projects: [
     { name: "smoke", testMatch: "smoke.spec.ts", use: { ...devices["Desktop Chrome"] } },
@@ -45,6 +53,7 @@ export default defineConfig({
         ...devices["Desktop Chrome"],
         viewport: { width: 1280, height: 900 },
         storageState,
+        ...video(1280, 900),
       },
     },
     {
@@ -57,6 +66,7 @@ export default defineConfig({
         isMobile: true,
         hasTouch: true,
         storageState,
+        ...video(390, 844),
       },
     },
   ],
