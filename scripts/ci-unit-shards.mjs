@@ -24,17 +24,19 @@
 // 168 s and the runner 199 s, against 233-388 s and 292-384 s on GitHub's 4; every other shard
 // finishes on GitHub (at most ~290 s) before the e2e shards do on Namespace (~300-320 s).
 //
-// Each shard is `turbo run test` over some packages, so a test still gets its `^typecheck` first
-// and nothing is cached between runs (CI keeps no turbo cache). A package's own suite is split
-// with vitest's `--shard=i/n` (it shards by test file, so one long file stays in one shard).
-// The last shard takes every package the others do not name, so a new package is never left
-// out; `--check` asks turbo what each shard really runs, so a filter that matches the wrong
-// packages fails too.
+// Each shard is `turbo run test --only` over some packages: the test tasks alone, not their
+// `^typecheck` (the Typecheck job checks every package once; GENERATE writes first what those
+// typechecks would have generated), and nothing is cached between runs (CI keeps no turbo cache).
+// A package's own suite is split with vitest's `--shard=i/n` (it shards by test file, so one
+// long file stays in one shard). The last shard takes every package the others do not name, so a
+// new package is never left out; `--check` asks turbo what each shard really runs, so a filter
+// that matches the wrong packages fails too.
 //
 // Balanced by measured time, not by count. On main (Nov 2026, the single job at --concurrency=2)
 // core took 426-519 s, runner 222-288 s, app 138-222 s, the gatekeepers ~170 s and every other
 // package ~190 s together. Core's slowest files are http-isolation (~130 s) and
-// audiences-isolation (~80 s); vitest's split by thirds puts them in different shards.
+// audiences-isolation (~80 s); vitest's split by thirds puts them in different shards. The runner
+// grew to ~11 min on the fast lane by Dec 2026 and is split in three (apps/runner/scripts/test.mjs).
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -54,7 +56,16 @@ const NAMED = [
     // Core's second third holds its slowest file (http-isolation).
     critical: i === 2,
   })),
-  { name: "runner", filter: ["@composable-os/runner"], critical: true },
+  // The runner in three (apps/runner/scripts/test.mjs): its main suite split by file, the products
+  // suite in the second, the two-client suite and the bundle budget in the third. Whole, it took
+  // ~11 min on the fast lane and set the pace of every run (Dec 2026).
+  ...[1, 2, 3].map((i) => ({
+    name: `runner ${i}/3`,
+    group: "runner",
+    filter: ["@composable-os/runner"],
+    args: [`--shard=${i}/3`],
+    critical: true,
+  })),
   ...[1, 2].map((i) => ({
     name: `app ${i}/2`,
     group: "app",
@@ -165,6 +176,9 @@ export function turboArgs(shard, { dry = false } = {}) {
     "turbo",
     "run",
     "test",
+    // Only the test tasks: not their `^typecheck`, which the Typecheck job runs once for the
+    // whole repo (ADR 1170). The files a typecheck would generate come first (GENERATE).
+    "--only",
     ...shard.filter.map((f) => `--filter=${f}`),
     ...(shard.concurrency ? [`--concurrency=${shard.concurrency}`] : []),
     ...(dry ? ["--dry=json"] : shard.args?.length ? ["--", ...shard.args] : []),
@@ -245,6 +259,25 @@ function testedPackages(args) {
     .sort();
 }
 
+/**
+ * What a package's typecheck generates that another package's tests may import (gitignored
+ * build outputs). `--only` skips those typechecks, so a shard writes them first; each is quick.
+ * A new generator run by a `typecheck` script and read by another package's tests goes here.
+ */
+export const GENERATE = [
+  ["node", "packages/db/scripts/schema-version.mjs"],
+  ["node", "scripts/gatekeeper-configurator-frames.mjs"],
+  ["pnpm", "--filter", "@composable-os/client-db-proof", "run", "migrations"],
+  ["pnpm", "--filter", "@composable-os/runner", "run", "bundle"],
+];
+
+function run(cmd, args) {
+  console.log(`$ ${cmd} ${args.join(" ")}`);
+  const done = spawnSync(cmd, args, { stdio: "inherit" });
+  if (done.error) throw done.error;
+  if (done.status !== 0) process.exit(done.status ?? 1);
+}
+
 function pnpm(args) {
   console.log(`$ pnpm ${args.join(" ")}`);
   const run = spawnSync("pnpm", args, { stdio: "inherit" });
@@ -283,6 +316,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     const only = rest[0] === "--only" ? (rest[1] ?? "").split(",").filter(Boolean) : [];
     const shard = limitShard(named, only);
+    for (const [cmd, ...args] of GENERATE) run(cmd, args);
     pnpm(turboArgs(shard));
     if (shard.after) pnpm(shard.after);
   } else if (command === "--check") {

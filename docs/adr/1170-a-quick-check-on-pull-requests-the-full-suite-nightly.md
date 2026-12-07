@@ -70,6 +70,21 @@ of `release.yml`, which ADR 0630 keeps on GitHub's runners. That rule is for npm
 publishing, the attestation and the test account's token; the suite holds no secret and
 publishes nothing.
 
+### Note (2026-12-07): no typecheck in the unit shards; the runner in three
+The owner asked for both after the runner's shard set the pace again (an ~11 minute job: ~2 min
+type-checking 22 dependencies, then its three suites one after another).
+- Each unit shard runs `turbo run test --only`: the test tasks without their `^typecheck`. The
+  Typecheck job checks every package once; vitest does not type-check, so the shards' repeated
+  typechecks only cost time. What those typechecks generate that other packages' tests import
+  (db's schema version, the gatekeepers' configurator frames, the client-db proof's migrations,
+  the runner's bundle) is written first, from one list (`GENERATE` in
+  `scripts/ci-unit-shards.mjs`).
+- The runner's tests are three shards on the fast lane (`apps/runner/scripts/test.mjs`): its main
+  suite split by file, the products suite in the second, the two-client suite and the bundle
+  budget in the third. A full run now asks the fast lane for nine runners (four e2e shards,
+  typecheck, core 2/3, three runner shards), one over its eight, so one waits a few minutes at
+  night; a pull request's quick check asks for at most five.
+
 ## Consequences
 - A pull request's check is lint, typecheck and, usually, a few unit shards: minutes, and the fast
   lane holds at most typecheck and the critical unit shards a change reaches.
