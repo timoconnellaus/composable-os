@@ -25,7 +25,12 @@ needs the packs will meet are in [`docs/domains/trades.md`](../../docs/domains/t
 ## Words
 
 The trades words are in the glossary of [`docs/domains/trades.md`](../../docs/domains/trades.md#glossary).
-Nothing is redefined here; where `CONTEXT.md` has an entry, the glossary links it.
+Nothing is redefined here; these words have a `CONTEXT.md` entry, which is the definition:
+
+- [Job](../../CONTEXT.md), [Visit](../../CONTEXT.md)
+- [Shift](../../CONTEXT.md)
+- [Stock](../../CONTEXT.md), [Stock move](../../CONTEXT.md), [Stock pack and stock place](../../CONTEXT.md)
+- [Invoice](../../CONTEXT.md)
 
 ## Screens
 
