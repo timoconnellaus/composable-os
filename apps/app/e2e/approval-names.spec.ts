@@ -68,18 +68,20 @@ test("Today's approval card names the variant and the items, never their ids", a
     await expect(page.getByRole("heading", { name: variantName })).toBeVisible({ timeout: 30_000 });
   });
 
-  const card = page.getByTestId("change-set").filter({ hasText: reason });
+  // Found by its reason; once decided the card folds its changes away, so it is held by its id.
+  let card = page.getByTestId("change-set").filter({ hasText: reason });
 
   await scene(page, "Today's card names the variant and both items in words", async () => {
     await open(page, "/");
     await expect(card).toBeVisible({ timeout: 30_000 });
-    await expect(card.getByText("Update variant", { exact: true })).toBeVisible();
-    await expect(card.getByTestId("change-preview")).toContainText(`Variant ${variantName}`);
-    await expect(card.getByTestId("change-preview")).toContainText(`Item: ${tee} → ${hoodie}`);
+    // The title names the variant (COS-13); the preview says what changes, not which.
+    await expect(card.getByText(`Update variant ${variantName}`, { exact: true })).toBeVisible();
+    await expect(card.getByTestId("change-preview")).toContainText(`Item${tee} → ${hoodie}`);
     await expectNoIds(card);
   });
 
   await scene(page, "Approving it moves the variant to the hoodie", async () => {
+    card = page.locator(`[data-change-set="${await card.getAttribute("data-change-set")}"]`);
     await card.getByRole("button", { name: "Approve" }).click();
     await expect(card.getByTestId("decision-result")).toContainText("Applied 1 change");
     await expectNoIds(card);

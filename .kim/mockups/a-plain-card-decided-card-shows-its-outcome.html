@@ -1,0 +1,56 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 Inter,system-ui,sans-serif;color:#18181b;background:#fff}
+.wrap{max-width:860px;margin:0 auto;padding:24px 16px}
+h1{font-size:22px;margin:0 0 16px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:28px}
+.tile{border:1px solid #e4e4e7;border-radius:10px;padding:12px 16px}.tile .l{color:#71717a;font-size:13px}.tile .v{font-size:24px;font-weight:600}
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 10px}.sec h2{font-size:16px;margin:0}.sec .c{color:#71717a;font-size:13px;margin-left:8px}
+.ghost{color:#18181b;text-decoration:none;font-size:14px;padding:10px}
+.card{border:1px solid #e4e4e7;border-radius:12px;overflow:hidden;margin-bottom:16px}
+.hd{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:#fafafa;border-bottom:1px solid #e4e4e7;padding:12px 14px}
+.hd .t{flex:1;min-width:0}.hd .s{font-size:12px;color:#71717a}
+.btns{display:flex;gap:8px}.btn{border:1px solid #e4e4e7;background:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-weight:500}.btn.p{background:#18181b;color:#fff;border-color:#18181b}
+.why{padding:10px 14px;border-bottom:1px solid #f0f0f2;font-size:13px;color:#3f3f46}
+ul{list-style:none;margin:0;padding:0}li.a{display:flex;gap:12px;padding:12px 14px;border-top:1px solid #f0f0f2}li.a:first-child{border-top:0}
+.cb{width:16px;height:16px;border:1px solid #18181b;border-radius:4px;background:#18181b;margin-top:2px;flex:none}
+.body{flex:1;min-width:0;display:grid;gap:6px}.ti{font-weight:600}.rs{color:#71717a;font-size:13px}
+.pv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:13px;background:#f4f4f5;border-radius:8px;padding:8px 10px}
+.pv dt{color:#71717a}.pv dd{margin:0}del{color:#b91c1c;text-decoration-color:#b91c1c80}.to{color:#a1a1aa;padding:0 4px}ins{text-decoration:none;color:#15803d;font-weight:500}
+.view{align-self:flex-start;border:1px solid #e4e4e7;background:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:13px}
+.done{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#f0fdf4;font-size:14px}.done b{font-weight:600}.done a{margin-left:auto;color:#18181b;font-size:13px}
+.note{font-size:12px;color:#71717a;margin:4px 0 8px;text-transform:uppercase;letter-spacing:.04em}
+@media(max-width:640px){.btns{width:100%}.btn{flex:1;min-height:44px}.view{min-height:44px}}
+</style></head><body><div class="wrap">
+<h1>Today</h1>
+<div class="tiles" data-name="tiles"><div class="tile"><div class="l">Classes today</div><div class="v">6</div></div><div class="tile" data-name="waiting tile"><div class="l">Waiting for you</div><div class="v">5</div><div class="s" style="font-size:12px;color:#71717a">changes to review</div></div><div class="tile"><div class="l">Tasks left</div><div class="v">3</div></div></div>
+<div class="sec" data-name="section heading"><div><h2 style="display:inline">Waiting for you</h2><span class="c">5 changes</span></div><a class="ghost">History</a></div>
+
+<div class="note">Before approving</div>
+<section class="card" data-name="restock set">
+<div class="hd"><div class="t"><b>Claude</b> · “Restock hoodies for March”<div class="s">Jo's connection · 3 changes · 2 hours ago · expires in 5 days</div></div>
+<div class="btns"><button class="btn">✕ Reject all</button><button class="btn p" data-name="approve">✓ Approve 3</button></div></div>
+<ul>
+<li class="a"><span class="cb"></span><div class="body"><div class="ti" data-name="change title">Change variant Blue hoodie, M</div><div class="rs">Agent's reason: 4 left, 18 sold last month.</div>
+<dl class="pv" data-name="preview"><dt>On hand</dt><dd><del>4</del><span class="to">→</span><ins>12</ins></dd></dl></div><button class="view">View</button></li>
+<li class="a"><span class="cb"></span><div class="body"><div class="ti">Change variant Blue hoodie, L</div><div class="rs">Agent's reason: 2 left.</div>
+<dl class="pv"><dt>On hand</dt><dd><del>2</del><span class="to">→</span><ins>10</ins></dd></dl></div><button class="view">View</button></li>
+<li class="a"><span class="cb"></span><div class="body"><div class="ti">Change 14 variants</div><div class="rs">Agent's reason: the March price list.</div>
+<dl class="pv"><dt>Price</dt><dd><del>$45.00</del><span class="to">→</span><ins>$49.00</ins></dd><dt></dt><dd style="color:#71717a">on 14 variants · <u>show list</u></dd></dl></div><button class="view">View</button></li>
+</ul></section>
+
+<section class="card" data-name="delete set">
+<div class="hd"><div class="t"><b>Claude</b> · “Tidy up old stock”<div class="s">Jo's connection · 2 changes · 1 hour ago</div></div>
+<div class="btns"><button class="btn">✕ Reject all</button><button class="btn p">Approve 2…</button></div></div>
+<ul>
+<li class="a"><span class="cb"></span><div class="body"><div class="ti" data-name="delete title">Delete variant Red cap, S</div><div class="rs">Agent's reason: discontinued, none in stock.</div>
+<dl class="pv" data-name="delete facts"><dt>Product</dt><dd>Red cap</dd><dt>On hand</dt><dd>0</dd></dl></div><button class="view">View</button></li>
+<li class="a"><span class="cb"></span><div class="body"><div class="ti">Delete person Sam Lee</div><div class="rs">Agent's reason: duplicate of Samuel Lee.</div>
+<dl class="pv"><dt>Email</dt><dd>sam@example.com</dd><dt>Joined</dt><dd>3 March 2025</dd></dl></div><button class="view">View</button></li>
+</ul></section>
+
+<div class="note">After approving: the card becomes its outcome</div>
+<section class="card" data-name="decided set">
+<div class="hd"><div class="t"><b>Claude</b> · “Restock hoodies for March”<div class="s">Jo's connection · 3 changes · 3 applied · just now</div></div></div>
+<div class="done" role="status" data-name="outcome">✓ <b>Applied 3 changes.</b><a>Show changes</a></div>
+</section>
+</div></body></html>
