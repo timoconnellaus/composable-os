@@ -1,6 +1,7 @@
 // "Similar records" on person, organisation and deal pages (ADR 0155): record.similar's nearest
-// neighbours by meaning, linked like search hits. Says so when the record is not embedded yet
-// (it is indexed a moment after each write) or semantic search is not configured.
+// neighbours by meaning, linked like search hits. The panel is there only when it finds a match
+// (COS-16): not indexed yet (it is indexed a moment after each write, and the card looks again),
+// semantic search not configured, nothing alike or a refused read show no panel at all (U14).
 import {
   Card,
   CardAction,
@@ -8,8 +9,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { FieldError } from "@composable-os/ui/components/field";
-import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useNavigate } from "@tanstack/react-router";
 import {
   BoxIcon,
@@ -21,7 +20,7 @@ import {
   UserIcon,
 } from "lucide-react";
 import { type MouseEvent, type ReactNode, useRef } from "react";
-import { errorMessage, useOp } from "#/lib/query";
+import { useOp } from "#/lib/query";
 import { hrefFor } from "#/lib/search-adapter";
 
 const ICON: Record<string, LucideIcon> = {
@@ -91,8 +90,9 @@ export function SimilarRecordsCard({ object, id }: { object: string; id: string 
     },
   );
   const data = similar.data;
+  if (data?.status !== "ok" || !data.hits.length) return null;
   return (
-    <Card className="gap-3 py-4" data-testid="similar-records" data-status={data?.status}>
+    <Card className="gap-3 py-4" data-testid="similar-records" data-status={data.status}>
       <CardHeader className="px-4">
         <CardTitle className="text-sm">Similar records</CardTitle>
         <CardAction>
@@ -100,36 +100,22 @@ export function SimilarRecordsCard({ object, id }: { object: string; id: string 
         </CardAction>
       </CardHeader>
       <CardContent className="px-4 text-sm">
-        {similar.isPending ? (
-          <Skeleton className="h-12 w-full" />
-        ) : similar.isError || !data ? (
-          <FieldError>{errorMessage(similar.error)}</FieldError>
-        ) : data.status === "unavailable" ? (
-          <p className="text-muted-foreground">
-            Semantic search is not configured, so similar records can't be found.
-          </p>
-        ) : data.status === "not_indexed" ? (
-          <p className="text-muted-foreground">Not indexed yet. Check back in a moment.</p>
-        ) : data.hits.length === 0 ? (
-          <p className="text-muted-foreground">Nothing similar yet.</p>
-        ) : (
-          <ul className="grid gap-2" aria-label="Similar records">
-            {data.hits.map((hit) => {
-              const Icon = ICON[hit.object] ?? BoxIcon;
-              return (
-                <li key={`${hit.object}:${hit.id}`} className="flex min-w-0 items-start gap-2">
-                  <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  <div className="grid min-w-0">
-                    <HitLink hit={hit}>{hit.title}</HitLink>
-                    {hit.subtitle && (
-                      <span className="truncate text-xs text-muted-foreground">{hit.subtitle}</span>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <ul className="grid gap-2" aria-label="Similar records">
+          {data.hits.map((hit) => {
+            const Icon = ICON[hit.object] ?? BoxIcon;
+            return (
+              <li key={`${hit.object}:${hit.id}`} className="flex min-w-0 items-start gap-2">
+                <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <div className="grid min-w-0">
+                  <HitLink hit={hit}>{hit.title}</HitLink>
+                  {hit.subtitle && (
+                    <span className="truncate text-xs text-muted-foreground">{hit.subtitle}</span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </CardContent>
     </Card>
   );

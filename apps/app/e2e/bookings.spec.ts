@@ -543,9 +543,10 @@ test("staff link a parent to their child, and the parent books the child a class
     ).values.left;
 
   // At the desk: staff link the parent to the child on the parent's page.
+  // With no one linked yet, Family is on the Add line under Details (COS-16).
   await open(page, `/people/${parent.id}`);
   const family = page.getByTestId("family-card");
-  await family.getByRole("button", { name: "Add a family link" }).click();
+  await page.getByTestId("add-panels").getByRole("button", { name: "Family" }).click();
   await family.getByRole("button", { name: /Family member/ }).click();
   await page.getByPlaceholder("Search people…").fill(childName);
   await page.getByRole("option", { name: new RegExp(childName) }).click();

@@ -1,7 +1,8 @@
 // Who looks after a Person (stage 56, ADR 0831): the staff accounts, a client's coaches, that read
 // the Person's notes kept to their coaches. Chosen here, never worked out from bookings. Staff with
 // people:link set it and end it, a person only, and nobody sets themselves: the host refuses
-// anyone else, and says so here. Ending it takes effect on the next read.
+// anyone else, and says so here. Ending it takes effect on the next read. With no one set the card
+// is not there (COS-16): "Looks after" on the Add line under Details opens it with its add form.
 import type { CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -19,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@composable-os/ui/components/select";
-import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { PlusIcon, UserRoundCheckIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -32,31 +32,19 @@ export function CarersCard({
   personId,
   personName,
   readOnly = false,
+  adding,
+  onAddingChange: setAdding,
 }: {
   personId: string;
   personName: string;
   readOnly?: boolean;
+  /** Its add form is open (the page owns it: the Add line opens it). */
+  adding: boolean;
+  onAddingChange: (adding: boolean) => void;
 }) {
   const carers = useOp("carer.list", { personId });
-  const set = useOpMutation("carer.set");
   const end = useOpMutation("carer.end");
-  const users = useUsers();
-  const [adding, setAdding] = useState(false);
-  const [userId, setUserId] = useState("");
   const items = carers.data?.items ?? [];
-  const choices = users.filter((u) => !items.some((c) => c.user.id === u.id));
-
-  async function save() {
-    if (!userId) return;
-    try {
-      const made = await set.mutateAsync({ personId, userId });
-      toast.success(`${made.user.name ?? "They"} now look after ${personName}`);
-      setAdding(false);
-      setUserId("");
-    } catch (error) {
-      toast.error(errorMessage(error));
-    }
-  }
 
   async function stop(carer: Carer) {
     try {
@@ -66,6 +54,9 @@ export function CarersCard({
       toast.error(errorMessage(error));
     }
   }
+
+  // Nothing to say while loading or with no one set, unless adding one (COS-16).
+  if (carers.isPending || (!carers.error && items.length === 0 && !adding)) return null;
 
   return (
     <Card className="gap-3 py-4" data-testid="carers-card">
@@ -85,13 +76,11 @@ export function CarersCard({
         )}
       </CardHeader>
       <CardContent className="grid gap-2 px-4">
-        {carers.isPending ? (
-          <Skeleton className="h-8" />
-        ) : carers.error ? (
+        {carers.error ? (
           <FieldError>{errorMessage(carers.error)}</FieldError>
-        ) : items.length === 0 && !adding ? (
+        ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No one yet. Who looks after {personName} reads the notes kept to their coaches.
+            Who looks after {personName} reads the notes kept to their coaches.
           </p>
         ) : (
           <ul className="grid gap-1">
@@ -115,35 +104,73 @@ export function CarersCard({
           </ul>
         )}
         {adding && (
-          <div className="grid gap-2 rounded-md border p-2 text-sm">
-            <Field className="grid gap-1">
-              <FieldLabel htmlFor="carer-user">
-                <span className="text-muted-foreground">Staff account</span>
-              </FieldLabel>
-              <Select value={userId} onValueChange={setUserId}>
-                <SelectTrigger id="carer-user" className="w-full" data-testid="carer-user">
-                  <SelectValue placeholder="Choose someone" />
-                </SelectTrigger>
-                <SelectContent>
-                  {choices.map((u) => (
-                    <SelectItem key={u.id} value={u.id}>
-                      {u.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>
-                Cancel
-              </Button>
-              <Button size="sm" disabled={!userId || set.isPending} onClick={save}>
-                Add
-              </Button>
-            </div>
-          </div>
+          <AddCarer
+            personId={personId}
+            personName={personName}
+            taken={items.map((c) => c.user.id)}
+            onDone={() => setAdding(false)}
+          />
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Choosing a staff account to look after them; asks for the accounts only once open. */
+function AddCarer({
+  personId,
+  personName,
+  taken,
+  onDone,
+}: {
+  personId: string;
+  personName: string;
+  taken: string[];
+  onDone: () => void;
+}) {
+  const set = useOpMutation("carer.set");
+  const users = useUsers();
+  const [userId, setUserId] = useState("");
+  const choices = users.filter((u) => !taken.includes(u.id));
+
+  async function save() {
+    if (!userId) return;
+    try {
+      const made = await set.mutateAsync({ personId, userId });
+      toast.success(`${made.user.name ?? "They"} now look after ${personName}`);
+      onDone();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+
+  return (
+    <div className="grid gap-2 rounded-md border p-2 text-sm">
+      <Field className="grid gap-1">
+        <FieldLabel htmlFor="carer-user">
+          <span className="text-muted-foreground">Staff account</span>
+        </FieldLabel>
+        <Select value={userId} onValueChange={setUserId}>
+          <SelectTrigger id="carer-user" className="w-full" data-testid="carer-user">
+            <SelectValue placeholder="Choose someone" />
+          </SelectTrigger>
+          <SelectContent>
+            {choices.map((u) => (
+              <SelectItem key={u.id} value={u.id}>
+                {u.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button size="sm" disabled={!userId || set.isPending} onClick={save}>
+          Add
+        </Button>
+      </div>
+    </div>
   );
 }

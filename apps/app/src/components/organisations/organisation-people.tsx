@@ -113,36 +113,32 @@ export function OrganisationPeopleCard({
   onShowAll: () => void;
 }) {
   const current = affiliations.filter((a) => a.current);
+  // Only with someone in it (COS-16): nothing while loading, and no "No current people".
+  if (isPending || !current.length) return null;
   return (
-    <Card className="gap-2 py-4">
+    <Card className="gap-2 py-4" data-testid="organisation-people-card">
       <CardHeader className="px-4">
         <CardTitle className="text-sm">People</CardTitle>
       </CardHeader>
       <CardContent className="px-4">
-        {isPending ? (
-          <Skeleton className="h-10" />
-        ) : current.length ? (
-          <>
-            <ul className="divide-y">
-              {current.slice(0, CARD_LIMIT).map((a) => (
-                <PersonRow key={a.id} affiliation={a} />
-              ))}
-            </ul>
-            {affiliations.length > CARD_LIMIT && (
-              <Button
-                variant="link"
-                size="inline"
-                type="button"
-                className="mt-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
-                onClick={onShowAll}
-              >
-                Show all {affiliations.length}
-              </Button>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">No current people.</p>
-        )}
+        <>
+          <ul className="divide-y">
+            {current.slice(0, CARD_LIMIT).map((a) => (
+              <PersonRow key={a.id} affiliation={a} />
+            ))}
+          </ul>
+          {affiliations.length > CARD_LIMIT && (
+            <Button
+              variant="link"
+              size="inline"
+              type="button"
+              className="mt-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
+              onClick={onShowAll}
+            >
+              Show all {affiliations.length}
+            </Button>
+          )}
+        </>
       </CardContent>
     </Card>
   );
@@ -157,7 +153,8 @@ export function OrganisationFamilyCard({
   childOrganisations: ChildOrganisation[];
   isPending: boolean;
 }) {
-  if (!parent && !isPending && !children.length) return null;
+  // Only with a parent or a child organisation in it (COS-16): nothing while it is not known.
+  if (!parent && (isPending || !children.length)) return null;
   return (
     <Card className="gap-2 py-4" data-testid="organisation-family">
       <CardHeader className="px-4">
