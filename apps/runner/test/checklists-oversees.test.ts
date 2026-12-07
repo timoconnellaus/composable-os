@@ -259,7 +259,7 @@ describe("who oversees a visit's checklist (P2)", () => {
     await kit("done", { object: VISIT, id, forWhy: "Phone was flat" }, manager);
     expect((await runRow(id))?.state).toBe("done");
 
-    const day = new Date().toISOString().slice(0, 10);
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(new Date());
     const range = { from: day, to: day };
     for (const name of ["runs", "managerRuns"]) {
       const listed = (await kit(name, range, manager)).out as { runs: { record: string }[] };

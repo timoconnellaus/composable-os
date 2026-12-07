@@ -20,6 +20,7 @@ import {
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { atLocal } from "./at-local.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
@@ -51,7 +52,6 @@ const shippedHost: ExtensionHost = {
 const integrations = integrationRuntime(env);
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
 const ZONE = "Australia/Sydney";
 const SHIFT = "rostering.shift";
 const DUTY = "rostering.duty";
@@ -228,7 +228,7 @@ describe("the team record their own time", () => {
   });
 
   it("entered afterwards within the tolerance is approved by the host; outside it, it waits", async () => {
-    const at = minuteFrom(-2 * DAY);
+    const at = atLocal(-2, 12, ZONE);
     const shift = await dutyShift(at, cleaner.id);
     const matched = await run<{ entry: Entry }>(
       "x.rostering.enterTime",
@@ -244,7 +244,7 @@ describe("the team record their own time", () => {
     // The tolerance is the setting: at 0, three minutes late waits.
     await setSettings({ matchMinutes: 0 });
     try {
-      const later = minuteFrom(-3 * DAY);
+      const later = atLocal(-3, 12, ZONE);
       const laterShift = await dutyShift(later, cleaner.id);
       const waits = await run<{ entry: Entry }>(
         "x.rostering.enterTime",
@@ -267,7 +267,7 @@ describe("the team record their own time", () => {
     const old = await refused(
       run(
         "x.rostering.enterTime",
-        { startsAt: local(minuteFrom(-20 * DAY)), endsAt: local(minuteFrom(-20 * DAY + HOUR)) },
+        { startsAt: local(atLocal(-20, 12, ZONE)), endsAt: local(atLocal(-20, 13, ZONE)) },
         asUser(cleaner),
       ),
     );
@@ -278,7 +278,7 @@ describe("the team record their own time", () => {
 describe("a rosterer approves what differs", () => {
   it("reads what waits beside the roster, approves it changed, sends one back; the person is told", async () => {
     const since = new Date().toISOString();
-    const at = minuteFrom(-4 * DAY);
+    const at = atLocal(-4, 12, ZONE);
     const shift = await dutyShift(at, cleaner.id);
     const late = await run<{ entry: Entry }>(
       "x.rostering.enterTime",
@@ -372,7 +372,7 @@ describe("a rosterer approves what differs", () => {
       (await refused(run("x.rostering.approveTime", { ids: ["tme_x"] }, asUser(other)))).code,
     ).toBe("forbidden");
     // A rosterer never approves their own time.
-    const at = minuteFrom(-5 * DAY);
+    const at = atLocal(-5, 12, ZONE);
     const own = await run<{ entry: Entry }>(
       "x.rostering.enterTime",
       { startsAt: local(at), endsAt: local(at + HOUR), against: null },
@@ -422,7 +422,7 @@ describe("leave", () => {
         )
       ).code,
     ).toBe("forbidden");
-    const shiftAt = minuteFrom(5 * DAY);
+    const shiftAt = atLocal(5, 12, ZONE);
     const shift = await dutyShift(shiftAt, cleaner.id);
     const day = localDate(shiftAt);
     const asked = await run<{
@@ -476,7 +476,7 @@ describe("leave", () => {
     // Declined, asked for someone, cancelled once approved.
     const second = await run<{ request: { id: string } }>(
       "x.rostering.requestLeave",
-      { type, startDate: localDate(minuteFrom(9 * DAY)) },
+      { type, startDate: localDate(atLocal(9, 12, ZONE)) },
       asUser(cleaner),
     );
     await run(
@@ -491,7 +491,7 @@ describe("leave", () => {
     );
     const phoned = await run<{ request: { id: string; account: string; state: string } }>(
       "x.rostering.requestLeaveFor",
-      { account: other.id, type, startDate: localDate(minuteFrom(10 * DAY)), approve: true },
+      { account: other.id, type, startDate: localDate(atLocal(10, 12, ZONE)), approve: true },
       asUser(rosterer),
     );
     expect(phoned.request).toMatchObject({ account: other.id, state: "approved" });
@@ -503,7 +503,7 @@ describe("leave", () => {
     expect(cancelled.request.state).toBe("cancelled");
     const own = await run<{ request: { id: string } }>(
       "x.rostering.requestLeave",
-      { type, startDate: localDate(minuteFrom(12 * DAY)) },
+      { type, startDate: localDate(atLocal(12, 12, ZONE)) },
       asUser(cleaner),
     );
     expect(
