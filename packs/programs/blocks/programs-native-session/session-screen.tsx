@@ -14,6 +14,7 @@
 // device package. It holds no rules: targets, whose session it is and what may be logged are the
 // host's, and a set it refuses is shown with its reason.
 import {
+  describeDoneSets,
   describeSet,
   describeSets,
   EFFORTS,
@@ -192,10 +193,10 @@ export function SessionScreen({
       ) : null}
       {restFor !== null ? (
         <View style={styles.timer} accessibilityRole="timer" accessibilityLiveRegion="polite">
-          <Text style={styles.timerText}>{restFor}s rest</Text>
+          <Text style={styles.timerText}>{restFor} s rest</Text>
           <Button
             quiet
-            label="+30s"
+            label="+30 s"
             onPress={() => setRestUntil((t) => (t ?? Date.now()) + 30_000)}
           />
           <Button quiet label="Skip" onPress={() => setRestUntil(null)} />
@@ -368,20 +369,7 @@ function NativeExercise({
       <Text style={styles.muted}>{describeSets(targets)}</Text>
       {note ? <Text>{note}</Text> : null}
       {exercise?.last.length ? (
-        <Text style={styles.muted}>
-          Last time:{" "}
-          {exercise.last
-            .map((s) =>
-              [
-                s.reps,
-                s.seconds !== null ? `${s.seconds}s` : null,
-                s.load !== null ? `${s.load}kg` : null,
-              ]
-                .filter((x) => x !== null)
-                .join(" "),
-            )
-            .join(", ")}
-        </Text>
+        <Text style={styles.muted}>Last time: {describeDoneSets(exercise.last)}</Text>
       ) : null}
       {targets.map((target, i) => (
         <NativeSet
@@ -483,7 +471,7 @@ function NativeSet({
             style={[styles.clock, running ? styles.clockRunning : null]}
           >
             <Text style={running ? styles.tickMarkDone : styles.heading}>
-              {running ? `${secondsBetween(clock?.from ?? now, now)}s ■` : "▶"}
+              {running ? `${secondsBetween(clock?.from ?? now, now)} s ■` : "▶"}
             </Text>
           </Pressable>
         ) : null}

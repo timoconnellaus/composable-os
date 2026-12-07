@@ -5,9 +5,11 @@ import { describe, expect, it } from "vitest";
 import {
   correctionOf,
   describeDone,
+  describeDoneSets,
   describeSets,
   layoutEdits as e,
   emptyLayout,
+  exerciseSetTitle,
   exercisesIn,
   faultsOf,
   faultsUnder,
@@ -16,7 +18,9 @@ import {
   layoutSummary,
   loadPastSessions,
   move,
+  pastSessionLine,
   pastSessionsOf,
+  pastSessionTitle,
   pathOf,
   plannedSets,
   SESSION,
@@ -357,5 +361,60 @@ describe("past sessions", () => {
       actual: { seconds: 25 },
     });
     expect(describeDone(done)).toBe("8 reps @ 20 kg · RPE 7");
+  });
+});
+
+// COS-20: the member's History, Progress and session screens write a day as "27 Feb 2026" and a
+// logged set the way a target is written, never a raw date or "57.5kg".
+describe("writing past days and logged sets", () => {
+  const amount = (reps: number | null, seconds: number | null, load: number | null) => ({
+    reps,
+    seconds,
+    load,
+  });
+
+  it("a History row is the day and the session, with no stray dot when the day is missing", () => {
+    expect(pastSessionTitle({ date: "2026-02-27", name: "Conditioning" })).toBe(
+      "27 Feb 2026 · Conditioning",
+    );
+    expect(pastSessionTitle({ date: null, name: "Conditioning" })).toBe("Conditioning");
+    expect(pastSessionTitle({ date: "not a day", name: "Conditioning" })).toBe("Conditioning");
+    expect(pastSessionTitle({ date: "2026-02-27", name: null })).toBe("27 Feb 2026 · Session");
+  });
+
+  it("a past session's line is its program, day and focus", () => {
+    const session = { programTitle: "Strength Base", date: "2026-02-27", focus: "Legs" };
+    expect(pastSessionLine(session)).toBe("Strength Base · 27 Feb 2026 · Legs");
+    expect(pastSessionLine({ ...session, date: null })).toBe("Strength Base · Legs");
+  });
+
+  it("a Progress row is the day, the set and its level", () => {
+    expect(exerciseSetTitle({ date: "2026-02-24", setNumber: 1, level: null })).toBe(
+      "24 Feb 2026 · set 1",
+    );
+    expect(exerciseSetTitle({ date: "2026-02-24", setNumber: 1, level: 3 })).toBe(
+      "24 Feb 2026 · set 1 · level 3",
+    );
+    expect(exerciseSetTitle({ date: null, setNumber: 1, level: null })).toBe("set 1");
+  });
+
+  it("a Progress row's detail writes reps, load, time and effort as a target is written", () => {
+    expect(describeDone({ actual: amount(8, null, 57.5), rpe: 7 })).toBe(
+      "8 reps @ 57.5 kg · RPE 7",
+    );
+    expect(describeDone({ actual: amount(8, null, null), rpe: 7 })).toBe("8 reps · RPE 7");
+    expect(describeDone({ actual: amount(null, 45, null), rpe: null })).toBe("45 s");
+  });
+
+  it("'Last time' groups repeated sets like the target line", () => {
+    const eight = amount(8, null, 57.5);
+    expect(describeDoneSets([eight, eight, eight])).toBe("3 × 8 reps @ 57.5 kg");
+    expect(
+      describeDoneSets([amount(null, 45, null), amount(null, 45, null), amount(null, 40, null)]),
+    ).toBe("2 × 45 s, then 40 s");
+    expect(describeDoneSets([amount(10, null, 20), amount(8, null, 20), amount(8, null, 20)])).toBe(
+      "10 reps @ 20 kg, then 2 × 8 reps @ 20 kg",
+    );
+    expect(describeDoneSets([amount(12, null, null)])).toBe("12 reps");
   });
 });

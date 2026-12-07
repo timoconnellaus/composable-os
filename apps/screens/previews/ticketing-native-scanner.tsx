@@ -12,19 +12,79 @@ import {
 import { fakeClient, react } from "../src/fake.ts";
 import { doorScans } from "./data/ticketing.ts";
 
-const codes = ["TK7QM2XR94PA", "TK3HWN8D21LC", "TK9BFE4K67TS"];
+const codes = [
+  "TK7QM2XR94PA",
+  "TK3HWN8D21LC",
+  "TK9BFE4K67TS",
+  "TK4NAM3L55QZ",
+  "TK2USE8D19RB",
+  "TK6VOI4D83XW",
+  "TK0UNK9N77JD",
+];
+
+type CheckIn = TicketingOperations["x.ticketing.checkIn"]["output"];
+
+/** A scan like the one before it, for another ticket. */
+const like = (
+  scan: CheckIn,
+  id: string,
+  change: Partial<CheckIn> & { holder?: string | null; state?: string },
+): CheckIn => {
+  const { holder, state, ...rest } = change;
+  const ticket = scan.ticket && {
+    ...scan.ticket,
+    id,
+    ...(holder !== undefined ? { holder: { id: `p_${id}`, name: holder } } : {}),
+    ...(state ? { state } : {}),
+  };
+  return { ...scan, ticket, ...rest };
+};
+
+const owing = doorScans[2] as CheckIn;
+
+/** After the three in the picture, the e2e scans on: a ticket with no name, then three refusals. */
+const scans: CheckIn[] = [
+  ...doorScans,
+  like(owing, "tk_4", {
+    holder: null,
+    message: "Valid. Let them in. A balance is owing.",
+    balanceOwing: owing.balanceOwing && { ...owing.balanceOwing, amount: 4500 },
+  }),
+  like(owing, "tk_5", {
+    result: "already_used",
+    accepted: false,
+    message: "Already checked in at 09:02 by Sam Rivera.",
+    holder: "Alex Moreno",
+    balanceOwing: null,
+  }),
+  like(owing, "tk_6", {
+    result: "void",
+    accepted: false,
+    message: "This ticket was cancelled or refunded. It is not valid.",
+    holder: "Alex Moreno",
+    state: "void",
+    balanceOwing: null,
+  }),
+  {
+    result: "unknown",
+    accepted: false,
+    message: "No ticket has this code. Check it was scanned whole, or look the buyer up.",
+    ticket: null,
+    balanceOwing: null,
+  },
+];
 
 const ticketing = createTicketingHooks(
   react,
   fakeClient<TicketingOperations>(TICKETING_HOOKS_CALL, {
-    "x.ticketing.checkIn": ({ code }) =>
-      doorScans[Math.max(0, codes.indexOf(code))] as (typeof doorScans)[number],
+    "x.ticketing.checkIn": ({ code }) => scans[Math.max(0, codes.indexOf(code))] as CheckIn,
   }),
 );
 
 /**
  * A stand-in for the app's camera (expo-camera in the client template): a dark viewfinder that
- * "reads" the next code when pressed, so the picture can show the door after three scans.
+ * "reads" the next code when pressed: the picture shows the door after three scans; the e2e scans
+ * on, to a ticket with no name and three refusals.
  */
 const Camera: CodeScanner = ({ onCode, paused }) => {
   const [next, setNext] = useState(0);
