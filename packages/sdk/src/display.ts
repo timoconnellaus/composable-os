@@ -207,6 +207,44 @@ export function sameWallClock(iso: string | Date, a: string, b: string): boolean
   );
 }
 
+/**
+ * A moment's date and clock in a zone (`{ date: "2027-03-01", hour: 9, minute: 0 }`), for a picker
+ * set to it. The device's zone when none is named; null for no moment.
+ */
+export function clockIn(
+  iso: string | Date | null | undefined,
+  zone?: string | null,
+): { date: string; hour: number; minute: number } | null {
+  const at = instant(iso);
+  return at ? wallClock(at, zone) : null;
+}
+
+/**
+ * The moment (ISO) a zone's clock reads `hour`:`minute` on `date` (`YYYY-MM-DD`): what a picker in
+ * the business's zone returns, never read in the device's zone. A time skipped by a change of
+ * clocks moves forward by the gap; a time that happens twice is the first (as the host's
+ * `wallClockToInstant`). Empty for a date that does not parse.
+ */
+export function momentAt(date: string, hour: number, minute: number, zone: string): string {
+  if (!CALENDAR_DATE.test(date)) return "";
+  const [y, m, d] = date.split("-").map(Number);
+  const asUtc = Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1, hour, minute);
+  if (Number.isNaN(asUtc)) return "";
+  const offset = (at: number) => {
+    const wall = wallClock(new Date(at), zone);
+    if (!wall) return 0;
+    const [wy, wm, wd] = wall.date.split("-").map(Number);
+    return Date.UTC(wy ?? 1970, (wm ?? 1) - 1, wd ?? 1, wall.hour, wall.minute) - at;
+  };
+  // The offsets either side of any change of clocks near this time (never two within a day).
+  const hours = 14 * 60 * 60 * 1000;
+  const before = offset(asUtc - hours);
+  const after = offset(asUtc + hours);
+  const reads = (at: number) => offset(at) === asUtc - at;
+  const found = [asUtc - before, asUtc - after].filter(reads).sort((a, b) => a - b);
+  return new Date(found[0] ?? asUtc - before).toISOString();
+}
+
 // --- Clock times -------------------------------------------------------------------------------------
 
 /** What an upper bound of 1440 minutes reads as: the end of the day, not 12:00 am. */
