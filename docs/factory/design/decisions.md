@@ -30,3 +30,8 @@ changed, and their reason in their own words. A reason that comes up twice becom
 - 2026-12-08, the door scanner's result card (COS-17): **B, the amount owing in its own panel**. The
   amount is what the person at the door must act on, so it reads as its own block after the
   verdict, without a new colour.
+- 2026-12-07, a date and time on the generic record form and record page (COS-59): **A, a quiet
+  "Bangkok time" line** under the input, and the same words beside the time on the record page,
+  only when the record's zone is not the business's (`.kim/mockups/cos-59-mockup-a.html`), over B
+  (nothing added): "here the zone is the point", ADR 0460 already names it this way for events,
+  and shown only when it differs most forms are unchanged.

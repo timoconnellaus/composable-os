@@ -126,3 +126,33 @@ describe("a country, and a region or postcode of it (ADR 0023, amended 2026-12-0
     ]);
   });
 });
+
+// COS-59 (ADR 0460, amended 2026-12-08): a datetime names the time zone field its times are in,
+// checked like an automation's zoneField.
+describe("a datetime's zone field", () => {
+  it("names a timezone field of the same object", () => {
+    expect(
+      issues({
+        home: { type: "timezone", label: "Home zone" },
+        away: { type: "timezone", label: "Away zone" },
+        startsAt: { type: "datetime", label: "Starts", zoneField: "away" },
+      }),
+    ).toEqual([]);
+  });
+
+  it("refuses a field that is not a timezone field, a missing one, and one on another type", () => {
+    expect(
+      issues({
+        venue: { type: "text", label: "Venue" },
+        zone: { type: "timezone", label: "Zone" },
+        startsAt: { type: "datetime", label: "Starts", zoneField: "venue" },
+        endsAt: { type: "datetime", label: "Ends", zoneField: "nowhere" },
+        day: { type: "date", label: "Day", zoneField: "zone" },
+      }),
+    ).toEqual([
+      'objects.visit.fields.startsAt.zoneField: "venue" is not a timezone field of this object',
+      'objects.visit.fields.endsAt.zoneField: "nowhere" is not a timezone field of this object',
+      "objects.visit.fields.day.zoneField: Only a datetime field names the time zone it is in (zoneField)",
+    ]);
+  });
+});

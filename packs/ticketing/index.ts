@@ -65,7 +65,8 @@ export default defineExtension({
       // What its records are about in time: its list's calendar (ADR 1051).
       calendar: { date: "startsAt", end: "endsAt" },
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New event", fields: ["name", "startsAt", "endsAt", "venue"] },
+      // Its zone is asked too: its times are entered on that zone's clock (COS-59).
+      byHand: { label: "New event", fields: ["name", "timezone", "startsAt", "endsAt", "venue"] },
       description: "Something tickets are sold for: a camp, a workshop, a night.",
       place: { key: "events", order: 10 },
       fields: {
