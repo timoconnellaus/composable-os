@@ -26,6 +26,16 @@ async function notices(id: string): Promise<string[]> {
   return results.map((r) => r.title);
 }
 
+/** Notices to the admin about `id` by dedupe key (the title names no id, COS-62). */
+async function noticeBodies(id: string): Promise<string[]> {
+  const { results } = await env.DB.prepare(
+    "SELECT body FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE ?",
+  )
+    .bind(admin.id, `shipped-install-failed:${id}:%`)
+    .all<{ body: string }>();
+  return results.map((r) => r.body);
+}
+
 describe("shipped extensions at boot", () => {
   it("tells no one of a first try that fails when the second succeeds", async () => {
     const id = "shpretry";
@@ -60,7 +70,47 @@ describe("shipped extensions at boot", () => {
     expect(await installShippedExtensions({ db, host })).toEqual([
       expect.objectContaining({ id, outcome: "failed" }),
     ]);
-    expect(await notices(id)).toEqual([`The ${id} extension could not be upgraded`]);
+    expect(await notices(id)).toEqual([]);
+    expect(await noticeBodies(id)).toHaveLength(1);
+  });
+
+  it("names the extension by its label, never its id, keeping the dedupe key (COS-62)", async () => {
+    const id = "gym-classes-cos62";
+    const host = {
+      shipped: async () => [{ id, label: "Classes", optional: false }],
+      commitShipped: async () => {
+        throw new Error("these records do not fit");
+      },
+    } as unknown as ExtensionHost;
+    await installShippedExtensions({ db, host });
+    await installShippedExtensions({ db, host });
+    const { results } = await env.DB.prepare(
+      "SELECT title, body, dedupe_key FROM core_notifications WHERE user_id = ? AND dedupe_key = ?",
+    )
+      .bind(admin.id, `shipped-install-failed:${id}:unknown`)
+      .all<{ title: string; body: string; dedupe_key: string }>();
+    expect(results.map((r) => r.title)).toEqual(["The Classes extension could not be upgraded"]);
+    expect(results[0]?.title).not.toContain(id);
+  });
+
+  it("says 'An extension' when it has no label, and names it in the body (COS-62)", async () => {
+    const id = "shpnolabel";
+    const host = {
+      shipped: async () => [{ id, optional: false }],
+      commitShipped: async () => {
+        throw new Error("these records do not fit");
+      },
+    } as unknown as ExtensionHost;
+    await installShippedExtensions({ db, host });
+    const { results } = await env.DB.prepare(
+      "SELECT title, body FROM core_notifications WHERE user_id = ? AND dedupe_key = ?",
+    )
+      .bind(admin.id, `shipped-install-failed:${id}:unknown`)
+      .all<{ title: string; body: string }>();
+    expect(results.map((r) => r.title)).toEqual(["An extension could not be upgraded"]);
+    const body = results[0]?.body ?? "";
+    expect(body.indexOf(id)).toBeGreaterThanOrEqual(0);
+    expect(body.indexOf(id)).toBeLessThan(body.indexOf("It keeps running"));
   });
 
   it("updates a retired pack where it is installed and installs it nowhere else (stage 81 step 4)", async () => {

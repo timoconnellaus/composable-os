@@ -10,6 +10,7 @@
 import { CORE_PAGES, type CorePageId } from "@composable-os/products";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { z } from "zod";
+import { extensionLabel } from "../extensions/label.ts";
 import { type AnyOperation, defineOperation } from "../operation.ts";
 import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
 import {
@@ -273,7 +274,7 @@ function offersOf(
         entry: {
           kind: "packSettings",
           ref: row.id,
-          label: manifest.label ?? row.id,
+          label: extensionLabel(manifest.label),
           route: `/settings/extensions#${row.id}`,
           mayChange: personMayCall(extensionSettingsUpdate as AnyOperation, user, rights, {
             extension: row.id,

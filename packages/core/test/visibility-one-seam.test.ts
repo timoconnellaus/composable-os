@@ -251,7 +251,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // by id from the records the write itself names (a class's startsAt), in the write's own batch.
   "journeys/measures.ts": [1, WHY.write],
   "notifications/routes.ts": [2, WHY.org],
-  "notifications/send.ts": [2, WHY.org],
+  // Recipient resolution reads the record's user field, and a deleted record's title from its
+  // table so the note names it (COS-62).
+  "notifications/send.ts": [3, WHY.org],
   // The room calendar (stage 57 step 1, ADR 0844): each occupant's times, state and declared
   // title, by id, for the claims in a range; never a Person, a hirer or money.
   "occupancy/index.ts": [1, WHY.host],
