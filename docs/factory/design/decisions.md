@@ -27,3 +27,6 @@ changed, and their reason in their own words. A reason that comes up twice becom
   first user (day and month, Remove and Save). An empty list offers its next step only where it
   has one (icon, title, line, one action: "You have no subscription", to the website); "Nothing
   needs your attention." stays a line.
+- 2026-12-08, the door scanner's result card (COS-17): **B, the amount owing in its own panel**. The
+  amount is what the person at the door must act on, so it reads as its own block after the
+  verdict, without a new colour.
