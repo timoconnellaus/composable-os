@@ -15,9 +15,9 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | the base layer |
 | Add it | `cos add native-base` |
-| Files | `theme.ts`, `screen.tsx`, `list.tsx`, `row.tsx`, `sheet.tsx`, `tab-bar.tsx`, `button.tsx`, `field.tsx`, `text.tsx`, `LICENSE` |
+| Files | `theme.ts`, `screen.tsx`, `list.tsx`, `row.tsx`, `sheet.tsx`, `tab-bar.tsx`, `button.tsx`, `field.tsx`, `text.tsx`, `date-picker.tsx`, `empty-state.tsx`, `LICENSE` |
 | Depends on | nothing |
-| Packages | none |
+| Packages | `@composable-os/client` |
 
 ## Operations it calls
 

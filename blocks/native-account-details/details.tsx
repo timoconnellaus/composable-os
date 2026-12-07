@@ -2,16 +2,16 @@
 // and the address they sign in with. What is saved is the host's (me.get, me.update): only what
 // changed is sent, and the host checks it again. A section's content: the shell gives it a screen.
 // Their birthday, day and month only (stage 53: me.birthday.get, me.birthday.set), where the
-// client holds them. Changing the address they sign in with is `native-account-email`'s, under the
-// address (ADR 0712); it works in the app.
+// client holds them: picked on wheels in a sheet (native-base's date picker, COS-60), never typed.
+// Changing the address they sign in with is `native-account-email`'s, under the address (ADR
+// 0712); it works in the app.
 import {
+  type AccountBirthday,
   type AccountHooks,
   type AccountSignIn,
   accountErrorWords,
-  type BirthdayForm,
   birthdayForm,
   birthdayInput,
-  birthdayProblem,
   type DetailsForm,
   detailsForm,
   detailsInput,
@@ -21,6 +21,7 @@ import { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { ChangeSignInAddress } from "../native-account-email/email.tsx";
 import { Button } from "../native-base/button.tsx";
+import { DatePickerField } from "../native-base/date-picker.tsx";
 import { Field } from "../native-base/field.tsx";
 import { theme } from "../native-base/theme.ts";
 
@@ -117,7 +118,10 @@ export function YourDetails({
   );
 }
 
-/** Their birthday: a day and a month (numbers), never a year. Leaving both empty removes it. */
+/**
+ * Their birthday: a day and a month, never a year, on wheels that offer no impossible day. Remove
+ * clears it as the form's "neither" always did (birthdayInput of an empty form).
+ */
 function YourBirthday({
   account,
 }: {
@@ -125,8 +129,6 @@ function YourBirthday({
 }) {
   const current = account.useBirthday();
   const set = account.useSetBirthday();
-  const [form, setForm] = useState<BirthdayForm | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   if (current.isPending) return <ActivityIndicator color={theme.color.muted} />;
   if (current.error || !current.data) {
@@ -137,18 +139,10 @@ function YourBirthday({
     );
   }
   const saved = current.data.birthday;
-  const shown = form ?? birthdayForm(saved);
 
-  async function save() {
+  async function send(next: AccountBirthday | null) {
     setSaid(null);
-    const typed = { day: shown.day.trim(), month: shown.month.trim() };
-    const found =
-      /^\d*$/.test(typed.day) && /^\d*$/.test(typed.month)
-        ? birthdayProblem(typed)
-        : "Use numbers: the day, and the month from 1 to 12";
-    setProblem(found);
-    if (found) return;
-    const input = birthdayInput(saved, typed);
+    const input = birthdayInput(saved, birthdayForm(next));
     if (!input) {
       setSaid("Nothing to save.");
       return;
@@ -156,7 +150,6 @@ function YourBirthday({
     try {
       await set.mutateAsync(input);
       current.refetch?.();
-      setForm(null);
       setSaid("Saved.");
     } catch (e) {
       setSaid(accountErrorWords(e));
@@ -165,21 +158,16 @@ function YourBirthday({
 
   return (
     <View style={styles.form}>
-      <Text style={styles.label}>Birthday (optional): day and month only</Text>
-      <Field
-        label="Day"
-        value={shown.day}
-        keyboardType="number-pad"
-        error={problem}
-        onChangeText={(value) => setForm({ ...shown, day: value })}
+      <DatePickerField
+        mode="day-month"
+        testID="birthday-field"
+        label="Birthday"
+        caption="Birthday (optional): day and month only"
+        value={saved}
+        busy={set.isPending}
+        onSave={(next) => void send(next)}
+        onRemove={() => void send(null)}
       />
-      <Field
-        label="Month (1 to 12)"
-        value={shown.month}
-        keyboardType="number-pad"
-        onChangeText={(value) => setForm({ ...shown, month: value })}
-      />
-      <Button label="Save birthday" busy={set.isPending} onPress={() => void save()} />
       {said ? <Text style={styles.body}>{said}</Text> : null}
     </View>
   );
