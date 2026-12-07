@@ -23,7 +23,7 @@ Extension work ends in `pnpm cos ext check packs/<id>` and `pnpm cos ext test pa
 platform, the contract or a skill lacks what the work needs, change it properly; never a workaround
 in extension code (ADR 0405).
 Before work that touches a product (its packs, menu, words, setup, demo or scenarios), read its
-product skill (`product-gym`). A change to `products/<id>/` updates that skill in the same PR.
+product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` updates that skill in the same PR.
 
 ## Rules
 
