@@ -202,6 +202,7 @@ describe("the provider-text redactor", () => {
       ["plain text", (n) => "x".repeat(50_000 * n)],
     ];
     const CALLS = 50;
+    const ROUNDS = 11;
     /** The time of one call, over `calls` of them. */
     const perCall = (text: string, calls: number) => {
       const started = performance.now();
@@ -212,21 +213,21 @@ describe("the provider-text redactor", () => {
       const once = make(1);
       const twice = make(2);
       perCall(once, CALLS);
-      // N and 2N back to back, in samples of the same length (twice the calls at N), so a busy
-      // machine is as likely to interrupt either; the fastest of each, since load only ever adds
-      // time. At least 5 rounds, and up to 20 while the shape has had under 2 s. Linear is about
-      // 2x a call; a quadratic regression is about 4x in every round.
-      let n = Number.POSITIVE_INFINITY;
-      let n2 = Number.POSITIVE_INFINITY;
-      const began = performance.now();
-      for (let round = 0; round < 5 || (round < 20 && performance.now() - began < 2_000); round++) {
-        n = Math.min(n, perCall(once, 2 * CALLS));
-        n2 = Math.min(n2, perCall(twice, CALLS));
+      // N and 2N back to back, in samples of the same length (twice the calls at N): one ratio
+      // a round, from two samples a busy machine treats alike, and the median of ROUNDS of them,
+      // so a stalled clock or a slow core in one round does not decide it. Linear is about 2x a
+      // call; a quadratic regression is about 4x in every round.
+      const ratios: number[] = [];
+      for (let round = 0; round < ROUNDS; round++) {
+        const n = perCall(once, 2 * CALLS);
+        ratios.push(perCall(twice, CALLS) / n);
       }
+      ratios.sort((x, y) => x - y);
+      const median = ratios[Math.floor(ROUNDS / 2)] as number;
       expect(
-        n2,
-        `${shape}: ${n.toFixed(3)} ms a call at N, ${n2.toFixed(3)} ms at 2N`,
-      ).toBeLessThan(3 * n);
+        median,
+        `${shape}: 2N over N, a call, each round: ${ratios.map((r) => r.toFixed(2))}`,
+      ).toBeLessThan(3);
     }
   }, 60_000);
 });
