@@ -680,6 +680,19 @@ here (CONTRIBUTING.md, Working in parallel).
   53 s and 2 m 40 s for 63 files (vitest 69 s and 113 s); the D1 thirds 8 m 16 s, 7 m 51 s (fast
   lane) and 6 m 51 s, against 9 m 38 s, 5 m 19 s and 11 m 15 s with the Postgres files in them.
   No cross-area blocker sits in a foundation file. Left: the areas.
+  **The `ai` area** (PR #832): 24 of its 28 test files run on Postgres (10 before), 9 cases
+  known failures: 8 waiting on other areas (records: `operations/audit.ts`, `erase-stores.ts`,
+  `search.global`; commerce: `entitlements.ts`; extensions: `extensions/intent.ts`), one on
+  step 10 (a test that runs SQLite's migration 0351). Settings read with `jsonColumnOf`, the area's
+  JSON readers take parsed `jsonb`, embedding's `json_each`/`json_extract` onto `jsonRows` and
+  `->>`, hybrid search's lexical lists and `customersNamedIn` onto `searchDocs` (FTS5 kept as
+  the SQLite arm), summaries' sources through a fork; an installed manifest's automations and a
+  memory condition are compared by content (`src/ai/sorted-json.ts`), as `jsonb` reorders keys.
+  adjudicator-rows-read and ai-rows-read hold their paths to statements on the shared meter (D1's
+  rows read kept on D1 until the switch). Left out until another area: judge-outbound and
+  judge-job-change (messaging), judge-widget (`operations/query.ts` reads `sqlite_master`),
+  ai-rows-read (`seedDatabase`'s SQL is SQLite's, `packages/db/src/seed.ts`).
+
   **Commerce** (PR #843): orders' settings and the plan row read as `jsonb` (`jsonColumnOf`,
   `jsonColumn`); stock's moves, counters, sold movements and low-stock notices without
   `json_extract`, `json_each`, `randomblob`, `json_object` or `INSERT OR IGNORE` (`jsonRows`,

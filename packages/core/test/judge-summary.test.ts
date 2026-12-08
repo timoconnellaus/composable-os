@@ -119,7 +119,7 @@ describe("summary.statements in summary.generate", () => {
       removed: [{ index: 1, verdict: "adds", fault: 1 }],
     });
     // Labels and numbers only: never the removed statement or the facts.
-    expect(row?.checks).not.toMatch(/discount|London/);
+    expect(JSON.stringify(checks)).not.toMatch(/discount|London/);
   });
 
   it("never checks a cached summary again, and reading one asks nothing", async () => {
@@ -160,7 +160,7 @@ describe("summary.statements in summary.generate", () => {
         removed: 0,
         message: "Not checked against the records.",
       });
-      const checks = JSON.parse((await storedChecks(subject.id))?.checks ?? "null");
+      const checks = jsonColumn((await storedChecks(subject.id))?.checks ?? "null");
       expect(checks).toMatchObject({ status: "unchecked", reason });
       // Cached: the next request neither writes nor checks again.
       const again = await invoke("summary.generate", { subject }, ctx(scripted()));

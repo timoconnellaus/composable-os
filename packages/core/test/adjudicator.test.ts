@@ -2,7 +2,7 @@
 // repair, modes off / shadow / active, the floor and alwaysReview, deny semantics, hiding verdicts
 // from the actor, auditing, the sweep, the settings operations and the agreement rate.
 
-import { jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -95,17 +95,19 @@ async function queue(promise: Promise<unknown>): Promise<PendingApproval> {
 
 async function setMode(mode: "off" | "shadow" | "active", threshold = 0.8) {
   await rawSql.run(
-    "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
+    "INSERT INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     JSON.stringify({ mode, threshold, enabledAt: "2000-01-01T00:00:00.000Z" }),
     new Date().toISOString(),
   );
 }
 
+/** The verdict row, its flag read as a boolean on both databases. */
 async function adjudication(actionId: string) {
-  return rawSql.first<Record<string, unknown>>(
+  const row = await rawSql.first<Record<string, unknown>>(
     "SELECT * FROM core_adjudication WHERE action_id = ?",
     actionId,
   );
+  return row ? ({ ...row, acted: flag(row.acted) } as Record<string, unknown>) : row;
 }
 
 async function pendingRow(actionId: string) {
@@ -315,7 +317,7 @@ describe("modes", () => {
       verdict: "approve",
       confidence: 0.95,
       outcome: "recorded",
-      acted: 0,
+      acted: false,
       note: null,
       model: "fake-reviewer",
       policy_version: 1,
@@ -363,7 +365,7 @@ describe("modes", () => {
       p.actionId,
     );
     expect(applied).toMatchObject({ actor: "mcp", user_id: member.id });
-    expect(await adjudication(p.actionId)).toMatchObject({ acted: 1, outcome: "approved" });
+    expect(await adjudication(p.actionId)).toMatchObject({ acted: true, outcome: "approved" });
   });
 
   it("active: low confidence, deny and invalid replies go to a person", async () => {

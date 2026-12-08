@@ -4,7 +4,9 @@
 // 0351 rewrites them); the new text roles follow `assistant.core`; every role has settings
 // (thinking off, on or a level, max output tokens, temperature); the registry prices models for
 // the compaction planner; and AssemblyAI is configured only when its key is set.
+
 import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AI_SETTINGS,
@@ -111,7 +113,7 @@ describe("the old `assistant` role", () => {
       "SELECT value FROM core_settings WHERE key = ?",
       AI_SETTINGS,
     );
-    const stored = JSON.parse(row?.value ?? "{}") as { roles: Record<string, unknown> };
+    const stored = jsonColumn<{ roles: Record<string, unknown> }>(row?.value ?? "{}");
     expect(Object.keys(stored.roles).sort()).toEqual(["assistant.core", "build"]);
     expect(stored.roles["assistant.core"]).toEqual(DEEPSEEK);
     warn.mockClear();
@@ -125,7 +127,7 @@ describe("the old `assistant` role", () => {
     const day = new Date().toISOString().slice(0, 10);
     await rawSql.run("DELETE FROM core_ai_usage");
     await rawSql.run(
-      "INSERT INTO core_ai_usage (day, role, provider, billed, requests, tokens_in, tokens_out) VALUES (?, 'assistant', 'workers-ai', 0, 2, 10, 5)",
+      "INSERT INTO core_ai_usage (day, role, provider, billed, requests, tokens_in, tokens_out) VALUES (?, 'assistant', 'workers-ai', false, 2, 10, 5)",
       day,
     );
     const usage = await workspaceUsage(db.query, 7);
