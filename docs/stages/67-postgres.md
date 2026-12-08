@@ -997,6 +997,27 @@ here (CONTRIBUTING.md, Working in parallel).
   reads `json_each` (records' area); `marginsOf` in staffing/index.ts still uses SQLite's scalar
   `MAX`/`MIN` at run time (staffing's area).
 
+  **The packs' SQL, second half** (branch `postgres-7-packs-b`: deals, leads, jobs, equipment,
+  offers, courses, content, dailychecks, forms, knowledge, lifecycle, rostering). One form both
+  databases run where there is one: Equipment's register search is `lower(x) LIKE '%' || lower(?) ||
+  '%' ESCAPE '\'` with the search's wildcards escaped (no `instr`); Jobs' unbilled amount is
+  `CAST(round(round(CAST(… AS NUMERIC), 6)) AS BIGINT)` (Postgres has no `round` of a double with
+  digits); Offers and Courses compare booleans to `TRUE`/`FALSE`; Courses' stats names its columns
+  in snake case (Postgres folds an unquoted alias) and binds `?`, since query.sql refuses named
+  parameters on either database (it failed on D1 too). Dashboards as the first half carries them:
+  Leads' `converted-this-month` and `per-week` and Courses' `done-by-week` and `quiet` in
+  `PACK_POSTGRES_SQL`; db's `dashboards.test.ts` validates a form over a pack's own views and runs
+  those over core's. `cos ext check --postgres` loads again (the CLI's bundle gives pg, CommonJS, a
+  `require`). The runner's list gains deals, equipment, jobs, jobs-acceptance, jobs-billable, leads,
+  offers, s39-8 and stage-history-parity (tests read a boolean or `jsonb` column as either database
+  gives it; rostering-checklists runs SQLite's REPLACE shapes on D1 only). Every one of the twelve
+  packs passes `cos ext check` and `cos ext test`, plain and `--postgres`. **Left:** tool SQL with
+  no form both run, three known failures until a pack has a way to carry a Postgres form of a
+  tool's SQL: Deals' `stageMetrics` velocity (`julianday`) in deals and stage-history-parity, and
+  Courses' `stats` weeks (`date`/`strftime`); rostering-checklists passes on D1 and its SQL is
+  in both forms, but its Postgres run kept losing connections to the shared server's cap (other
+  sessions' races) and is not listed yet.
+
 - **Step 8** — built — PR #829 — Query SQL: validator, reader role, timeout, dashboards rewritten
   `@composable-os/db/query-sql` (`packages/db/postgres/README.md`, Query SQL): a validator on
   Postgres's lexical rules (one `SELECT` over the client's `rec_*` views, allow-listed functions
