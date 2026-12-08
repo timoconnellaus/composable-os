@@ -52,14 +52,16 @@ export const area: PostgresArea = {
         until: "stage 67 step 11: the builder's preview copy",
       },
     ],
-    // The preview viewers are written to the copy's D1 binding (build/preview.ts takes a D1Database).
+    // The preview viewers are written to the copy's D1 binding (build/preview.ts takes a
+    // D1Database).
     "test/build-preview.test.ts": [
       {
         name: "are a sample staff member and a sample customer, made once",
         until: "stage 67 step 11: the builder's preview copy",
       },
     ],
-    // Erase's search of pending actions (records/erase-subject.ts mentionsSql) is SQLite's: instr, a jsonb joined as text.
+    // Erase's search of pending actions (records/erase-subject.ts mentionsSql) is SQLite's: instr,
+    // a jsonb joined as text.
     "test/build.test.ts": [
       { name: "redacts a change that names the erased person", until: "the records area" },
     ],
@@ -78,7 +80,8 @@ export const area: PostgresArea = {
         until: "the foundation's query reader in buildSchema",
       },
     ],
-    // list.ts orders by COLLATE NOCASE (records); staffing/rosterers.ts uses json_extract (staffing).
+    // list.ts orders by COLLATE NOCASE (records); staffing/rosterers.ts uses json_extract
+    // (staffing).
     "test/extension-ui.test.ts": [
       {
         name: "lists the tabs and panels for a record page as validated view specs",
@@ -90,37 +93,28 @@ export const area: PostgresArea = {
     "test/http-tokens.test.ts": [
       { name: "disabling a customer ends their device sessions", until: "the outside area" },
     ],
-    // journeys/signals.ts json_extract over json_each, journeys/measures.ts JSON.parse of the zone setting.
+    // records/transitions.ts writes `column IS ?`; erase's pending-action search
+    // (records/erase-subject.ts) and merge's `NOT IN (SELECT NULL WHERE 0)` are SQLite's; dropping
+    // a signal deletes through a hand-written json_each list (the reconciler).
     "test/measures.test.ts": [
       {
         name: "a tick adds one on the business's day in the write's batch; one taken back takes it off",
-        until: "the messaging area",
+        until: "the records area",
       },
+      { name: "taking off with nothing counted writes nothing", until: "the records area" },
       {
         name: "a tick made a day late counts on the session's day, and taken back comes off that day",
-        until: "the messaging area",
+        until: "the records area",
       },
-      { name: "taking off with nothing counted writes nothing", until: "the messaging area" },
-      {
-        name: "a bulk write is marked, and costs one tally statement however many records it writes",
-        until: "the messaging area",
-      },
-      { name: "a signal no longer counted loses its tallies", until: "the messaging area" },
-      {
-        name: "a bulk import of past attendance spreads over its sessions' days, in one statement",
-        until: "the messaging area",
-      },
-      {
-        name: "a signal with no day counts on the invocation's clock, a carried one included",
-        until: "the messaging area",
-      },
-      { name: "erase deletes the Person's tallies and answers", until: "the messaging area" },
+      { name: "erase deletes the Person's tallies and answers", until: "the records area" },
       {
         name: "merge adds the tallies and keeps the later answer, and counts nothing twice",
-        until: "the messaging area",
+        until: "the records area",
       },
+      { name: "a signal no longer counted loses its tallies", until: "stage 67 step 7" },
     ],
-    // records/transitions.ts writes `column IS ?`; operations/record.ts calls mineWhere without the handle, so the list keeps julianday.
+    // records/transitions.ts writes `column IS ?`; operations/record.ts calls mineWhere without the
+    // handle, so the list keeps julianday.
     "test/pack-role-mine.test.ts": [
       {
         name: "follows the records on the next call: a place cancelled, a visit in the Trash",
@@ -156,7 +150,8 @@ export const area: PostgresArea = {
         until: "the records area",
       },
     ],
-    // operations/import-records.ts writes json_each lists by hand; records/transitions.ts writes `column IS ?`.
+    // operations/import-records.ts writes json_each lists by hand; records/transitions.ts writes
+    // `column IS ?`.
     "test/stage-host-facts.test.ts": [
       { name: "is refused to an import", until: "the records area" },
       {
