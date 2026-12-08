@@ -491,9 +491,9 @@ export interface CoreAgreementDocumentTable {
     "draft" | "live" | "retired"
   >;
   draft_title: string;
-  draft_body: ColumnType<string | null, string | null | undefined, string | null>;
+  draft_body: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   draft_tick_label: ColumnType<string | null, string | null | undefined, string | null>;
-  draft_questions: ColumnType<string | null, string | null | undefined, string | null>;
+  draft_questions: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   draft_how: ColumnType<"typed" | "drawn", "typed" | "drawn" | undefined, "typed" | "drawn">;
   draft_who: ColumnType<
     "participant" | "payer",
@@ -544,7 +544,7 @@ export interface CoreAgreementRevTable {
 
 export interface CoreAgreementSignatureTable {
   acceptance_id: string;
-  strokes: string;
+  strokes: ColumnType<JsonValue, JsonInput, JsonInput>;
 }
 
 export interface CoreAgreementVersionTable {
@@ -552,9 +552,9 @@ export interface CoreAgreementVersionTable {
   document_id: string;
   number: number;
   title: string;
-  body: string;
+  body: ColumnType<JsonValue, JsonInput, JsonInput>;
   tick_label: string;
-  questions: ColumnType<string | null, string | null | undefined, string | null>;
+  questions: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   how: "typed" | "drawn";
   who: "participant" | "payer";
   for_whom: "everyone" | "dependants";
@@ -3553,7 +3553,7 @@ export interface CoreRoutineMailTable {
   automation_id: ColumnType<string | null, string | null | undefined, string | null>;
   run_id: ColumnType<string | null, string | null | undefined, string | null>;
   trigger_type: string;
-  triggered_by: ColumnType<string | null, string | null | undefined, string | null>;
+  triggered_by: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   idempotency_key: string;
   routine: boolean;
   ordinary: ColumnType<boolean, boolean | undefined, boolean>;
@@ -3576,9 +3576,9 @@ export interface CoreRoutineMailTable {
   connection_id: ColumnType<string | null, string | null | undefined, string | null>;
   subject: ColumnType<string | null, string | null | undefined, string | null>;
   body: ColumnType<string | null, string | null | undefined, string | null>;
-  calendar: ColumnType<string | null, string | null | undefined, string | null>;
-  related: ColumnType<string | null, string | null | undefined, string | null>;
-  sources: ColumnType<string | null, string | null | undefined, string | null>;
+  calendar: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  related: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  sources: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   pending_action_id: ColumnType<string | null, string | null | undefined, string | null>;
   error: ColumnType<string | null, string | null | undefined, string | null>;
   segments: ColumnType<number | null, number | null | undefined, number | null>;

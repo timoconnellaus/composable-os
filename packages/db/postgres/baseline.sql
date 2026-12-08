@@ -274,7 +274,7 @@ CREATE TABLE core_agreement_acceptance (
 
 CREATE TABLE core_agreement_answer (
   acceptance_id text COLLATE "C" PRIMARY KEY,
-  answers jsonb NOT NULL CHECK (length(answers) <= 65536),
+  answers jsonb NOT NULL CHECK (length(CAST(answers AS text)) <= 65536),
   any_yes boolean NOT NULL,
   entered_by text COLLATE "C"
 );
@@ -339,9 +339,9 @@ CREATE TABLE core_agreement_document (
   kind text COLLATE "C" NOT NULL CHECK (kind IN ('terms', 'waiver', 'health', 'guardian', 'other')),
   state text COLLATE "C" NOT NULL DEFAULT 'draft' CHECK (state IN ('draft', 'live', 'retired')),
   draft_title text COLLATE "C" NOT NULL,
-  draft_body text COLLATE "C",
+  draft_body jsonb,
   draft_tick_label text COLLATE "C",
-  draft_questions text COLLATE "C",
+  draft_questions jsonb,
   draft_how text COLLATE "C" NOT NULL DEFAULT 'typed' CHECK (draft_how IN ('typed', 'drawn')),
   draft_who text COLLATE "C" NOT NULL DEFAULT 'participant' CHECK (draft_who IN ('participant', 'payer')),
   draft_for text COLLATE "C" NOT NULL DEFAULT 'everyone' CHECK (draft_for IN ('everyone', 'dependants')),
@@ -385,7 +385,7 @@ CREATE TABLE core_agreement_rev (
 
 CREATE TABLE core_agreement_signature (
   acceptance_id text COLLATE "C" PRIMARY KEY,
-  strokes text COLLATE "C" NOT NULL CHECK (length(strokes) <= 32768)
+  strokes jsonb NOT NULL CHECK (length(CAST(strokes AS text)) <= 32768)
 );
 
 CREATE TABLE core_agreement_version (
@@ -393,9 +393,9 @@ CREATE TABLE core_agreement_version (
   document_id text COLLATE "C" NOT NULL,
   number bigint NOT NULL CHECK (number >= 1),
   title text COLLATE "C" NOT NULL,
-  body text COLLATE "C" NOT NULL,
+  body jsonb NOT NULL,
   tick_label text COLLATE "C" NOT NULL,
-  questions text COLLATE "C",
+  questions jsonb,
   how text COLLATE "C" NOT NULL CHECK (how IN ('typed', 'drawn')),
   who text COLLATE "C" NOT NULL CHECK (who IN ('participant', 'payer')),
   for_whom text COLLATE "C" NOT NULL CHECK (for_whom IN ('everyone', 'dependants')),
@@ -405,7 +405,7 @@ CREATE TABLE core_agreement_version (
   published_at timestamptz NOT NULL,
   published_by text COLLATE "C" NOT NULL,
   draft_rev bigint NOT NULL,
-  hash jsonb NOT NULL CHECK (length(hash) = 64),
+  hash jsonb NOT NULL CHECK (length(CAST(hash AS text)) = 64),
   CHECK ((number = 1) = (change = 'first')),
   UNIQUE (document_id, number)
 );
@@ -1825,7 +1825,7 @@ CREATE TABLE core_journey_version (
   number bigint NOT NULL CHECK (number >= 1),
   definition text COLLATE "C" NOT NULL,
   summary text COLLATE "C" NOT NULL,
-  hash jsonb NOT NULL CHECK (length(hash) = 64),
+  hash jsonb NOT NULL CHECK (length(CAST(hash AS text)) = 64),
   draft_rev bigint NOT NULL,
   drafted_by text COLLATE "C" NOT NULL CHECK (drafted_by IN ('person', 'assistant')),
   published_at timestamptz NOT NULL,
@@ -3029,7 +3029,7 @@ CREATE TABLE core_record_acceptance (
   record_id text COLLATE "C" NOT NULL,
   point text COLLATE "C" NOT NULL,
   decision text COLLATE "C" NOT NULL CHECK (decision IN ('accepted', 'declined')),
-  fingerprint jsonb NOT NULL CHECK (length(fingerprint) = 64),
+  fingerprint jsonb NOT NULL CHECK (length(CAST(fingerprint AS text)) = 64),
   snapshot jsonb NOT NULL,
   document_id text COLLATE "C",
   version_id text COLLATE "C",
@@ -3212,7 +3212,7 @@ CREATE TABLE core_routine_mail (
   automation_id text COLLATE "C",
   run_id text COLLATE "C",
   trigger_type text COLLATE "C" NOT NULL,
-  triggered_by text COLLATE "C",
+  triggered_by jsonb,
   idempotency_key text COLLATE "C" NOT NULL UNIQUE,
   routine boolean NOT NULL,
   ordinary boolean NOT NULL DEFAULT false,
@@ -3222,9 +3222,9 @@ CREATE TABLE core_routine_mail (
   connection_id text COLLATE "C",
   subject text COLLATE "C",
   body text COLLATE "C",
-  calendar text COLLATE "C",
-  related text COLLATE "C",
-  sources text COLLATE "C",
+  calendar jsonb,
+  related jsonb,
+  sources jsonb,
   pending_action_id text COLLATE "C",
   error text COLLATE "C",
   segments bigint,

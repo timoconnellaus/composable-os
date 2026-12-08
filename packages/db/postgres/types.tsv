@@ -253,9 +253,9 @@ core_agreement_document	id	TEXT	text	kysely-text
 core_agreement_document	kind	TEXT	text	kysely-text	
 core_agreement_document	state	TEXT	text	kysely-text	
 core_agreement_document	draft_title	TEXT	text	kysely-text	
-core_agreement_document	draft_body	TEXT	text	kysely-text	
+core_agreement_document	draft_body	TEXT	jsonb	judgment	written JSON.stringify(input.body), read parse (operations/agreement.ts)
 core_agreement_document	draft_tick_label	TEXT	text	kysely-text	
-core_agreement_document	draft_questions	TEXT	text	kysely-text	
+core_agreement_document	draft_questions	TEXT	jsonb	judgment	read with parse<Question[]> (operations/agreement.ts); no json_valid check
 core_agreement_document	draft_how	TEXT	text	kysely-text	
 core_agreement_document	draft_who	TEXT	text	kysely-text	
 core_agreement_document	draft_for	TEXT	text	kysely-text	
@@ -283,14 +283,14 @@ core_agreement_point	attached_by	TEXT	text	kysely-text
 core_agreement_rev	id	INTEGER	bigint identity	declared-rowid	
 core_agreement_rev	rev	INTEGER	bigint	kysely-number	
 core_agreement_signature	acceptance_id	TEXT	text	kysely-text	
-core_agreement_signature	strokes	TEXT	text	kysely-text	
+core_agreement_signature	strokes	TEXT	jsonb	judgment	written JSON.stringify(request.signature) (agreements/accept.ts)
 core_agreement_version	id	TEXT	text	kysely-text	
 core_agreement_version	document_id	TEXT	text	kysely-text	
 core_agreement_version	number	INTEGER	bigint	kysely-number	
 core_agreement_version	title	TEXT	text	kysely-text	
-core_agreement_version	body	TEXT	text	kysely-text	
+core_agreement_version	body	TEXT	jsonb	judgment	read JSON.parse(v.body), rich text blocks (agreements/copy.ts)
 core_agreement_version	tick_label	TEXT	text	kysely-text	
-core_agreement_version	questions	TEXT	text	kysely-text	
+core_agreement_version	questions	TEXT	jsonb	judgment	read JSON.parse(v.questions) (agreements/documents.ts)
 core_agreement_version	how	TEXT	text	kysely-text	
 core_agreement_version	who	TEXT	text	kysely-text	
 core_agreement_version	for_whom	TEXT	text	kysely-text	
@@ -2320,7 +2320,7 @@ core_routine_mail	about_person_id	TEXT	text	kysely-text
 core_routine_mail	automation_id	TEXT	text	kysely-text	
 core_routine_mail	run_id	TEXT	text	kysely-text	
 core_routine_mail	trigger_type	TEXT	text	kysely-text	
-core_routine_mail	triggered_by	TEXT	text	kysely-text	
+core_routine_mail	triggered_by	TEXT	jsonb	judgment	read JSON.parse(r.triggered_by) (operations/routine-mail.ts)
 core_routine_mail	idempotency_key	TEXT	text	kysely-text	
 core_routine_mail	routine	INTEGER	boolean	check-boolean	
 core_routine_mail	ordinary	INTEGER	boolean	check-boolean	
@@ -2330,9 +2330,9 @@ core_routine_mail	status	TEXT	text	kysely-text
 core_routine_mail	connection_id	TEXT	text	kysely-text	
 core_routine_mail	subject	TEXT	text	kysely-text	
 core_routine_mail	body	TEXT	text	kysely-text	
-core_routine_mail	calendar	TEXT	text	kysely-text	
-core_routine_mail	related	TEXT	text	kysely-text	
-core_routine_mail	sources	TEXT	text	kysely-text	
+core_routine_mail	calendar	TEXT	jsonb	judgment	read JSON.parse(row.calendar) (routine-mail/index.ts)
+core_routine_mail	related	TEXT	jsonb	judgment	written JSON.stringify([...]) (routine-mail/index.ts)
+core_routine_mail	sources	TEXT	jsonb	judgment	written JSON.stringify([...]) (routine-mail/index.ts)
 core_routine_mail	pending_action_id	TEXT	text	kysely-text	
 core_routine_mail	error	TEXT	text	kysely-text	
 core_routine_mail	segments	INTEGER	bigint	kysely-number	
