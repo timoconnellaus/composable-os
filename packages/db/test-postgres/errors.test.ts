@@ -47,7 +47,12 @@ $$`,
       WHEN (NEW.id = 'payload') EXECUTE FUNCTION errs_payload()`,
     "INSERT INTO errs_item (id, a, b, \"order\", n) VALUES ('i1', 'x', 'y', 'first', 1)",
   ];
-  await db.batch(statements.map((statement) => CompiledQuery.raw(statement)));
+  // In parts: one transaction holding a lock on every table, index and view of the baseline at
+  // once, beside the other files doing the same, runs out of Postgres's lock table
+  // (max_locks_per_transaction, 64 on CI's service). baseline.test.ts applies it in one batch.
+  for (let at = 0; at < statements.length; at += 100) {
+    await db.batch(statements.slice(at, at + 100).map((statement) => CompiledQuery.raw(statement)));
+  }
 });
 
 afterAll(async () => {
