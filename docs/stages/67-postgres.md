@@ -662,6 +662,20 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **finance** (PR, branch `postgres-step-5-finance`): `accounting/`, `finance/`, `invoices/` and
+  their operations on both databases. 16 of finance's 23 files on Postgres (2 before), with known
+  failures `until` the records area (its erase's `instr`), the commerce area (the currency
+  setting), the foundation's statement meter (two tests that proxy `env.DB`) and a type-map row
+  (`core_payout_sync.since` holds a date, mapped `timestamptz`). Forms fixed: settings read with
+  `jsonColumnOf` (the first month), the close's and payout lines' JSON array inserts as typed
+  columns (`jsonb_to_recordset`), `IS` with a literal as `IS [NOT] DISTINCT FROM`, `char(9)`
+  as a tab literal, `sum(a = b)` as `count(*) FILTER`, `printf('%04d')` as a `CASE`, the
+  unary `+` planner hint on SQLite only, `granted_permissions` with `@>`, `jsonList` for
+  lists; a wrong value fixed on both: the late scan's inner `core_finance_period f` shadowed the
+  outer row's `f` (SQLite fell back to the outer one; Postgres refused). Waiting on others:
+  `invoices`, `quotes`, `finance-invoices` (commerce's currency setting and `order-fixtures.ts`'s
+  `email_verified`, `staff-discounts.ts`, `agreement.ts`, `records/transitions.ts`), the cost
+  tests (the meter), `invoice-orders` (step 7).
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`

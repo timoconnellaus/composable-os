@@ -91,7 +91,10 @@ export function numberStatements(
       .set({
         ...set,
         number_seq: current(sql`next_number - 1`),
-        number: current(sql`prefix || printf('%04d', next_number - 1)`),
+        // At least four digits, as formatNumber: printf is SQLite's alone, and this runs on both.
+        number: current(
+          sql`prefix || CASE WHEN next_number - 1 < 10 THEN '000' WHEN next_number - 1 < 100 THEN '00' WHEN next_number - 1 < 1000 THEN '0' ELSE '' END || CAST(next_number - 1 AS text)`,
+        ),
         version: version + 1,
       })
       .where("id", "=", id),

@@ -15,6 +15,7 @@
 //   insert trigger) and staff told. Declining keeps the reason and tells staff.
 // - A quote the token does not open, or that is no longer `sent`, gets one answer, which names no
 //   reason a guesser could use (`quoteForToken`); only once the token matches is "expired" said.
+import { jsonColumn } from "@composable-os/db";
 import type { Compilable } from "kysely";
 import { type AcceptRequest, planAcceptance } from "../agreements/accept.ts";
 import type { Signature } from "../agreements/capture.ts";
@@ -76,9 +77,9 @@ async function requireWording(ctx: Pick<HandlerContext, "db">) {
   return terms;
 }
 
-const parseRates = (json: string): RateTotal[] => {
+const parseRates = (json: unknown): RateTotal[] => {
   try {
-    const parsed = JSON.parse(json) as unknown;
+    const parsed = jsonColumn<unknown>(json);
     return Array.isArray(parsed) ? (parsed as RateTotal[]) : [];
   } catch {
     return [];
