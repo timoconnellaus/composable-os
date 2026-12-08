@@ -18,7 +18,6 @@
 // approver. Where the gate already said review, the findings are attached all the same. Jev can
 // only make a message wait, never let one through. If the judge cannot answer, an automatic send
 // waits for a person ("could not be checked"): this placement fails closed. Off changes nothing.
-import { jsonColumn } from "@composable-os/db";
 import { choice } from "../questions.ts";
 import {
   type ChoiceQuestion,
@@ -361,7 +360,8 @@ function findingLine(f: OutboundFinding): string {
 export function parseOutboundCheck(text: unknown): OutboundCheck | null {
   if (!text) return null;
   try {
-    const value = jsonColumn<OutboundCheck>(text);
+    // Text on D1, parsed jsonb on Postgres (written out: evals/judge compiles this without the db).
+    const value = (typeof text === "string" ? JSON.parse(text) : text) as OutboundCheck;
     return value && (value.status === "checked" || value.status === "unchecked") ? value : null;
   } catch {
     return null;
