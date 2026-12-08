@@ -306,21 +306,47 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
   );
   // Two ways to have a pack locally, which do not mix (a pack and an org extension may not share
   // an id, shipped-list.ts):
-  // - The default, the CRM's local dev: the runner's COS_PACKS is "*" (the CRM's packs), and
-  //   Ticketing, Programs and Content come as optional org extensions, which an admin (or an e2e
+  // - The default: the packs of the dev host's product (the fixture host's fixture product, stage
+  //   92 Part D) install at boot, all but those local dev delivers as org extensions below (its
+  //   test variant of Bookings, which the e2e specs need, and the rest of what they install), so
+  //   the runner's COS_PACKS is the fixture's Deals, Leads and Lifecycle, and Bookings, Jobs,
+  //   Memberships and the other packs are optional org extensions, which an admin (or an e2e
   //   spec) installs with extension.install { id, shipped: true }.
   // - Client-shaped (COS_DEV_PACKS=ticketing,content pnpm dev): the runner's COS_PACKS is that
   //   list, as `cos deploy` sets it for a product that lists those packs, so they install at boot
   //   from the release's bundle (ADR 0420, amended 2026-11-22); they are then not delivered as
-  //   org extensions. Packs not listed (the CRM's too) are not installed.
-  const devPacks = (process.env.COS_DEV_PACKS ?? "")
+  //   org extensions. Packs not listed (the fixture's too) are not installed.
+  const DEV_ORG_PACKS = [
+    "ticketing",
+    "programs",
+    "content",
+    "courses",
+    "bookings",
+    "memberships",
+    "rostering",
+    "dailychecks",
+    "forms",
+    "knowledge",
+    "shop",
+    "jobs",
+  ];
+  const chosenPacks = (process.env.COS_DEV_PACKS ?? "")
     .split(",")
     .map((p) => p.trim())
     .filter(Boolean);
+  const { host } = await import("../hosts/active.ts");
+  const { loadCatalogue } = await import("../packages/product/src/node.ts");
+  const productPacks =
+    (await loadCatalogue()).products[host.defaultProduct ?? ""]?.packs ?? host.packs;
+  const devPacks = chosenPacks.length
+    ? chosenPacks
+    : productPacks.filter((id) => !DEV_ORG_PACKS.includes(id));
   const packsFile = join(root, "apps/app/.wrangler/cos-packs");
   mkdirSync(dirname(packsFile), { recursive: true });
   writeFileSync(packsFile, devPacks.join(","));
-  if (devPacks.length) console.log(`local runner: COS_PACKS=${devPacks.join(",")} (COS_DEV_PACKS)`);
+  console.log(
+    `local runner: COS_PACKS=${devPacks.join(",")}${chosenPacks.length ? " (COS_DEV_PACKS)" : ""}`,
+  );
   const asOrgExtension = (id) => !devPacks.includes(id);
   const text = JSON.stringify({
     extensions: [

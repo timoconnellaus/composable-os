@@ -5,7 +5,6 @@ export * from "./app-builds.ts";
 export * from "./archive.ts";
 export * from "./attestation.ts";
 export * from "./bundle.ts";
-export * from "./channel.ts";
 export * from "./cloudflare.ts";
 export * from "./deploy.ts";
 export * from "./fleet.ts";

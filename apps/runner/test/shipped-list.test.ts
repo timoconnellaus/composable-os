@@ -3,7 +3,7 @@
 
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { productById } from "@composable-os/products";
+import { productById } from "@composable-os/products/built";
 import { describe, expect, it, vi } from "vitest";
 import {
   devOrgPacks,
@@ -16,6 +16,9 @@ import {
 } from "../src/extensions/shipped-list.ts";
 import { PRODUCT_PACKS, SHIPPED_EXTENSIONS } from "../src/generated/shipped.ts";
 import Runner from "../src/index.ts";
+
+/** The fixture product's packs: the fixture host's default product. */
+const FIXTURE_PACKS = productById("fixture")?.packs ?? [];
 
 async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -41,14 +44,23 @@ describe("the packs a deployment installs", () => {
   it("the release carries every pack in the repository, Ticketing among them", () => {
     const carried = SHIPPED_EXTENSIONS.map((p) => p.id);
     expect(carried).toEqual(expect.arrayContaining(["deals", "leads", "lifecycle", "ticketing"]));
-    // This runner is built for the CRM: its product's packs are what "*" installs.
-    expect([...PRODUCT_PACKS]).toEqual(["deals", "leads", "lifecycle"]);
+    // This runner is built for the fixture host (stage 92 Part D): its product's packs are what
+    // "*" installs.
+    expect([...PRODUCT_PACKS].sort()).toEqual([...FIXTURE_PACKS].sort());
   });
 
-  it('"*" is the release product\'s packs (the CRM\'s, as before); a list is those; "" is none', () => {
-    expect(listedPacks("*").map((p) => p.id)).toEqual(["deals", "leads", "lifecycle"]);
-    expect(listedPacks(undefined).map((p) => p.id)).toEqual(["deals", "leads", "lifecycle"]);
-    // A CRM deployment has none of Ticketing until a deploy names it.
+  it('"*" is the release product\'s packs (the fixture\'s); a list is those; "" is none', () => {
+    expect(
+      listedPacks("*")
+        .map((p) => p.id)
+        .sort(),
+    ).toEqual([...FIXTURE_PACKS].sort());
+    expect(
+      listedPacks(undefined)
+        .map((p) => p.id)
+        .sort(),
+    ).toEqual([...FIXTURE_PACKS].sort());
+    // A fixture deployment has none of Ticketing until a deploy names it.
     expect(listedPacks("*").map((p) => p.id)).not.toContain("ticketing");
     expect(listedPacks("deals, lifecycle").map((p) => p.id)).toEqual(["deals", "lifecycle"]);
     expect(listedPacks("ticketing").map((p) => p.id)).toEqual(["ticketing"]);
@@ -58,7 +70,7 @@ describe("the packs a deployment installs", () => {
   it('a listed pack is installed at boot: `optional` holds only for the release product\'s "*"', () => {
     const optional = (value: string, id: string) =>
       listedPacks(value).find((p) => p.id === id)?.optional;
-    // The CRM's own catalogue: lifecycle stays an admin's choice (ADR 0246).
+    // The host's own catalogue: lifecycle stays an admin's choice (ADR 0246).
     expect(optional("*", "lifecycle")).toBe(true);
     // A product that names it, or Content and Programs, gets them installed.
     expect(optional("lifecycle", "lifecycle")).toBeUndefined();
@@ -67,26 +79,23 @@ describe("the packs a deployment installs", () => {
   });
 
   it("a single-client host takes its default product's packs; its COS_PRODUCT var overrides it (stage 81 step 6)", async () => {
-    // The CRM host's default product is the CRM: "*" is its three packs, lifecycle still an
-    // admin's choice, as before.
-    const crm = productById("crm")?.packs ?? [];
-    expect((await shippedExtensions({})).map((p) => p.id).sort()).toEqual([...crm].sort());
-    expect(
-      (await shippedExtensions({ COS_PRODUCT: "crm" })).find((p) => p.id === "lifecycle"),
-    ).toMatchObject({ optional: true });
-    // COS_PRODUCT=gym: the gym product's packs, every one installed (a product names them).
-    const gym = productById("gym")?.packs ?? [];
-    const listed = await shippedExtensions({ COS_PRODUCT: "gym" });
-    expect(listed.map((p) => p.id).sort()).toEqual([...gym].sort());
+    // The fixture host's default product is the fixture (stage 92 Part D): "*" is its packs.
+    const fixture = productById("fixture")?.packs ?? [];
+    expect((await shippedExtensions({})).map((p) => p.id).sort()).toEqual([...fixture].sort());
+    // COS_PRODUCT=fixture-b (the fixture's variant, this suite's catalogue): its packs, every one
+    // installed (a product names them).
+    const other = productById("fixture-b")?.packs ?? [];
+    const listed = await shippedExtensions({ COS_PRODUCT: "fixture-b" });
+    expect(listed.map((p) => p.id).sort()).toEqual([...other].sort());
     expect(listed.filter((p) => p.optional)).toEqual([]);
     expect(
-      listedPacks("*", { COS_PRODUCT: "gym" })
+      listedPacks("*", { COS_PRODUCT: "fixture-b" })
         .map((p) => p.id)
         .sort(),
-    ).toEqual([...gym].sort());
+    ).toEqual([...other].sort());
     // An explicit list is still the list, whatever the product.
     expect(
-      (await shippedExtensions({ COS_PACKS: "deals", COS_PRODUCT: "gym" })).map((p) => p.id),
+      (await shippedExtensions({ COS_PACKS: "deals", COS_PRODUCT: "fixture" })).map((p) => p.id),
     ).toEqual(["deals"]);
   });
 

@@ -6,7 +6,10 @@
 // It is exported as `@composable-os/db/registry` and never from `@composable-os/db`, and nothing
 // in packages/core imports it (packages/core/test/registry-unreachable.test.ts): no operation,
 // extension, tool or assistant reaches the registry.
-import { PRODUCT_IDS, type Product, productById } from "@composable-os/products";
+import type { Product } from "@composable-os/products";
+// The build's catalogue (stage 92 Part A): the host's own products, the default lookup below. The
+// CLI never relies on it: it passes the products of the release it works against.
+import { PRODUCT_IDS, productById } from "@composable-os/products/built";
 import { CORE_SCHEMA_VERSION } from "./migrate.ts";
 
 /** The registry's own bookkeeping table for its migrations (`applyMigrations(..., { table })`). */
@@ -429,6 +432,11 @@ export function buildMonthlyUsdProblem(value: string): string | null {
  */
 export interface SettingContext {
   ownHostnames?: readonly string[];
+  /**
+   * The ids of the products a client may name: the release's (its client kit's `products.json`,
+   * which `cos` reads; stage 92 Part B). Absent: the products this build carries.
+   */
+  products?: readonly string[];
   /** The fleet's registrable domain (`fleet.example`): no allowed origin is under it. */
   fleetDomain?: string | null;
 }
@@ -563,10 +571,13 @@ export const OPERATOR_SETTINGS: Readonly<
   },
   COS_PRODUCT: {
     what: "the product the client runs: its kind of business, its packs and its menu",
-    check: (value) =>
-      PRODUCT_IDS.includes(value)
-        ? null
-        : `one of the release's products (${PRODUCT_IDS.join(", ")})`,
+    check: (value, context) => {
+      const ids = context.products ?? PRODUCT_IDS;
+      if (ids.includes(value)) return null;
+      return ids.length
+        ? `one of the release's products (${ids.join(", ")})`
+        : "one of the release's products, and it names none";
+    },
   },
 };
 

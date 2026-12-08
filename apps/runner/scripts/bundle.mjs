@@ -25,7 +25,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import ts from "typescript";
-import { DEFAULT_HOST } from "../../../hosts/index.ts";
+import { BUILD_HOST } from "../../../hosts/index.ts";
 import {
   buildSdkTypes,
   sdkBundleOptions,
@@ -40,7 +40,7 @@ const out = join(here, "..", "src", "generated");
 const sdk = await build(sdkBundleOptions(join(root, "packages", "sdk", "src", "index.ts")));
 const sdkSource = sdk.outputFiles[0].text;
 
-const product = await loadHost(chosenHost() || DEFAULT_HOST);
+const product = await loadHost(chosenHost() || BUILD_HOST);
 const shipped = releasePacks(root);
 for (const id of product.packs) {
   if (!shipped.some((p) => p.id === id))

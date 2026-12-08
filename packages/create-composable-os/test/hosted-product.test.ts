@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FLEET_HOST, hosts as repositoryProducts } from "@composable-os/hosts";
 import type { HostDefinition } from "@composable-os/product";
+import { releasedProducts } from "@composable-os/products/built";
 import {
   buildFixtureRelease,
   FIXTURE_PRODUCT_DEFINITION as DEMO,
@@ -41,6 +42,8 @@ async function publish(world: World, demo: FixtureRelease, alone = false) {
           client: {
             "packs.json": JSON.stringify(["deals", "leads", "lifecycle", "memberships", "offers"]),
             "contract/roles.json": JSON.stringify({ requires: { offers: ["memberships"] } }),
+            // The products it carries, whole (stage 92 Part B): what `--product` names.
+            "products.json": JSON.stringify(releasedProducts()),
           },
         }),
         demo,
@@ -130,22 +133,22 @@ describe("cos fleet install --host composable", () => {
       const none = await add();
       expect(none.code).not.toBe(0);
       expect(none.output).toContain("--product <id> is required");
-      const byHand = await add("--product", "crm", "--setting", "COS_PACKS=ticketing");
+      const byHand = await add("--product", "fixture-b", "--setting", "COS_PACKS=ticketing");
       expect(byHand.code).not.toBe(0);
       expect(byHand.output).toContain("COS_PACKS is not set this way");
-      const given = await add("--product", "crm");
+      const given = await add("--product", "fixture-b");
       expect(given.code, given.output).toBe(0);
       expect(given.output).toContain("Would add gym-a");
       // Additions are checked against the installed release's packs.
-      const typo = await add("--product", "crm", "--add", "ofers");
+      const typo = await add("--product", "fixture-b", "--add", "ofers");
       expect(typo.code).not.toBe(0);
       expect(typo.output).toContain(
         "does not carry (it carries deals, leads, lifecycle, memberships, offers)",
       );
-      const lacking = await add("--product", "crm", "--add", "offers");
+      const lacking = await add("--product", "fixture-b", "--add", "offers");
       expect(lacking.code).not.toBe(0);
       expect(lacking.output).toContain("COS_ADDITIONS lacks memberships");
-      const added = await add("--product", "crm", "--add", "offers", "--add", "memberships");
+      const added = await add("--product", "fixture-b", "--add", "offers", "--add", "memberships");
       expect(added.code, added.output).toBe(0);
     } finally {
       world.server.close();

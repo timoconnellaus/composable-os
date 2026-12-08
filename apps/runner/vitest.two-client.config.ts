@@ -4,7 +4,7 @@
 // two clients on one deployment, through the runner's real entries.
 import { fileURLToPath } from "node:url";
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineWorkersTestConfig } from "@composable-os/config/vitest";
+import { defineWorkersTestConfig, TEST_CATALOGUE } from "@composable-os/config/vitest";
 import { addClientDbService, manyClientWranglerConfig } from "@composable-os/db/testing/vitest";
 import { bundleGatekeeper, FAKE_EMAIL_SERVICE } from "./vitest.gatekeepers.ts";
 
@@ -15,6 +15,8 @@ const registryMigrationsDir = fileURLToPath(
 
 export default defineWorkersTestConfig({
   include: ["test-two-clients/**/*.test.ts"],
+  // Two products (stage 92 Part D): gym-a runs the fixture, gym-b its variant fixture-b.
+  catalogue: TEST_CATALOGUE,
   workers: async () => ({
     // The committed wrangler.jsonc as a many-client deployment has it: no fake gatekeeper.
     wrangler: {

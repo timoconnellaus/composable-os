@@ -4,7 +4,8 @@
 // label in apps/app/.dev.vars to check the label; unset, it checks the build's own name.
 import { expect, test } from "@playwright/test";
 
-const NAME = process.env.E2E_PRODUCT_LABEL || "CRM";
+// The build's own name: hosts/fixture's (stage 92 Part D).
+const NAME = process.env.E2E_PRODUCT_LABEL || "Fixture";
 
 test("an anonymous visitor's sign-in and guest order pages render and name the product", async ({
   browser,
@@ -28,6 +29,6 @@ test("an anonymous visitor's sign-in and guest order pages render and name the p
 
   // Nothing the pages asked for on their own was refused to an anonymous visitor.
   expect(failed.filter((url) => !url.includes("/api/v1/op/"))).toEqual([]);
-  if (NAME !== "CRM") await expect(page.locator("body")).not.toContainText("CRM");
+  if (NAME !== "Fixture") await expect(page.locator("body")).not.toContainText("Fixture");
   await context.close();
 });

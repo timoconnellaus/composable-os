@@ -20,11 +20,8 @@ import {
   devJudge,
   drainAllEmbeddings,
   fakeModels,
-  type HostedAiAdminEnv,
-  hostedAiAdmin,
   hostedModelOptions,
   type InvocationContext,
-  isHosted,
   type Judge,
   judgeFor,
   judgeHasKey,
@@ -45,7 +42,7 @@ import { voiceContextFor } from "./assistant/voice.ts";
 import { clientKeyOf } from "./client-key.ts";
 import { bothCommitHooks, type LiveEnv, liveCommitHook } from "./live/index.ts";
 
-export interface AiAppEnv extends AiEnv, HostedAiAdminEnv {
+export interface AiAppEnv extends AiEnv {
   /** "true": stand-in speech providers (local dev and e2e only), like AI_FAKE_MODEL. */
   AI_FAKE_VOICE?: string;
   /** Vectorize index for record embeddings (optional; docs/deploying.md). */
@@ -111,12 +108,8 @@ function schedule(work: Promise<unknown>) {
   }
 }
 
-/**
- * Settings → AI's reach: the Cloudflare API (self-hosted), or the control plane over the signed
- * deployment channel (hosted, ADR 0250).
- */
-export function aiAdminFor(env: AiAppEnv, db?: CrmDb): AiAdmin {
-  if (isHosted(env)) return hostedAiAdmin(env, db ? { db: db.query } : {});
+/** Settings → AI's reach: the Cloudflare API. */
+export function aiAdminFor(env: AiAppEnv): AiAdmin {
   return cloudflareAiAdmin(env);
 }
 
@@ -280,7 +273,7 @@ export function aiContextFor(env: AiAppEnv, db: CrmDb) {
     ...(onCommitted ? { onCommitted } : {}),
     // The adjudicator can review with the `review` role or with Jev (ADR 0233).
     ...(models || judgeHasKey(judge) ? { onQueued: adjudicationHook() } : {}),
-    aiAdmin: aiAdminFor(env, db),
+    aiAdmin: aiAdminFor(env),
     aiEnv: aiEnvView(env),
     ...voiceContextFor(env, db),
   };

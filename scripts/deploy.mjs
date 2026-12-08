@@ -50,8 +50,9 @@ import { chosenHost, loadHost } from "../packages/product/src/node.ts";
 //
 // The committed wrangler.jsonc files name Workers and resources with the platform's local prefix
 // (`cos-app`, the database `cos`). A deployment is named for its product (hosts/<id>/host.ts,
-// chosen with COS_HOST; the default product otherwise): `crm-app`, `crm-runner`, the database
-// `crm`. The Workers are built for the same product.
+// chosen with COS_HOST): COS_HOST=crm gives `crm-app`, `crm-runner`, the database `crm`. The
+// Workers are built for the same product. Unset, the build's host is the fixture (stage 92 Part D),
+// which is never deployed: only a dry run goes ahead without COS_HOST.
 //
 // Usage: pnpm run deploy [-- --dry-run]
 import { turnstileTestKeysIn } from "./turnstile-keys.mjs";
@@ -64,8 +65,15 @@ const hostname = process.env.COS_HOSTNAME?.trim()
   .replace(/\/.*$/, "");
 if (hostname) process.env.BETTER_AUTH_URL ||= `https://${hostname}`;
 // The product this deployment is of: COS_HOST (an id or a product.ts), else the default product.
-const { DEFAULT_HOST } = await import("../hosts/index.ts");
-const product = await loadHost(chosenHost() || DEFAULT_HOST);
+const { BUILD_HOST } = await import("../hosts/index.ts");
+const product = await loadHost(chosenHost() || BUILD_HOST);
+// The fixture host (stage 92 Part D) is the platform's own for tests and local development, never
+// a deployment: a deploy names the host it is of.
+if (product.id === "fixture" && !dryRun) {
+  throw new Error(
+    "The fixture host is never deployed: set COS_HOST to the host this deployment is of.",
+  );
+}
 const LOCAL_INDEX = "cos-records";
 const indexName = process.env.COS_VECTORIZE_INDEX?.trim() || deployedName(product, LOCAL_INDEX);
 
