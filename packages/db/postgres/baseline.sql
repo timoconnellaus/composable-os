@@ -1376,7 +1376,7 @@ CREATE TABLE core_extension_fields (
   table_name text COLLATE "C" NOT NULL,
   column_name text COLLATE "C",
   type text COLLATE "C" NOT NULL,
-  definition jsonb NOT NULL,
+  definition json NOT NULL,
   status text COLLATE "C" NOT NULL CHECK (status IN ('active', 'hidden')),
   hidden_at timestamptz,
   created_at timestamptz NOT NULL,
@@ -1398,7 +1398,7 @@ CREATE TABLE core_extension_objects (
   table_name text COLLATE "C" NOT NULL UNIQUE,
   status text COLLATE "C" NOT NULL CHECK (status IN ('active', 'hidden')),
   hidden_at timestamptz,
-  definition jsonb NOT NULL,
+  definition json NOT NULL,
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL
 );

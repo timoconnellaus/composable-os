@@ -18,6 +18,7 @@ const DATA_TYPE: Record<string, string> = {
   "double precision": "double precision",
   text: "text",
   jsonb: "jsonb",
+  json: "json",
   timestamptz: "timestamp with time zone",
   date: "date",
   time: "time without time zone",

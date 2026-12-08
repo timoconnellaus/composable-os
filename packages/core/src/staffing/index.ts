@@ -18,6 +18,7 @@
 //   them in the database (staffing/sql.ts); what is here fills them in a create's values, and reads
 //   before a write of the record that every shift following it stays free, naming whoever would be
 //   on two shifts at once, with each shift's warnings and notices.
+import { onPostgres } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { addDaysToDate } from "../automations/cron.ts";
 import {
@@ -191,9 +192,11 @@ async function marginsOf(
     return local ? target?.fields.find((f) => f.name === local)?.column : undefined;
   };
   if (!table) return { before: 0, after: 0 };
+  // SQLite's scalar MAX/MIN, Postgres's greatest/least (staffing/sql.ts).
+  const pg = onPostgres(ctx.db);
   const row = await sql
     .raw<{ before: number; after: number }>(
-      `SELECT ${marginSeconds(column(def.claimBefore))} AS before, ${marginSeconds(column(def.claimAfter))} AS after FROM ${table} m WHERE m.id = ${literal(kind)}`,
+      `SELECT ${marginSeconds(column(def.claimBefore), pg)} AS before, ${marginSeconds(column(def.claimAfter), pg)} AS after FROM ${table} m WHERE m.id = ${literal(kind)}`,
     )
     .execute(ctx.db);
   return {

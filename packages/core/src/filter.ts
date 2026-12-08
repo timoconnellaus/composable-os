@@ -262,8 +262,14 @@ function compileNode(
     }
     const r = field.related;
     const extra = r.where ? sql` AND ${sql.raw(r.where)}` : sql``;
+    // A JSON array column: SQLite's `json_each` (r.from), Postgres's `jsonb_array_elements_text`,
+    // where the caller named the database (a filter compiled without one is SQLite's, as before).
+    const from =
+      r.values && state.dialect === "postgres"
+        ? `${r.values.source} r2, jsonb_array_elements_text(r2.${r.values.column}) AS r(value)`
+        : r.from;
     const exists = (condition: RawBuilder<SqlBool> | null) =>
-      sql<SqlBool>`EXISTS (SELECT 1 FROM ${sql.raw(r.from)} WHERE ${sql.raw(r.link)} = ${sql.ref(`${alias}.id`)}${extra}${condition ? sql` AND ${condition}` : sql``})`;
+      sql<SqlBool>`EXISTS (SELECT 1 FROM ${sql.raw(from)} WHERE ${sql.raw(r.link)} = ${sql.ref(`${alias}.id`)}${extra}${condition ? sql` AND ${condition}` : sql``})`;
     if (op === "is_not_null") return exists(null);
     if (op === "is_null") return sql<SqlBool>`NOT ${exists(null)}`;
     const positive = NEGATED[op];

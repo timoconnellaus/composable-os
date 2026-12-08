@@ -994,7 +994,7 @@ core_extension_fields	name	TEXT	text	kysely-text
 core_extension_fields	table_name	TEXT	text	kysely-text	
 core_extension_fields	column_name	TEXT	text	kysely-text	
 core_extension_fields	type	TEXT	text	kysely-text	
-core_extension_fields	definition	TEXT	jsonb	check-json	
+core_extension_fields	definition	TEXT	json	judgment	a field's stored definition: the reconciler compares it with the manifest's as JSON text (JSON.stringify, reconciler.ts) and document fields read its keys in order; jsonb reorders keys (stage 67 step 7)
 core_extension_fields	status	TEXT	text	kysely-text	
 core_extension_fields	hidden_at	TEXT	timestamptz	name-instant	
 core_extension_fields	created_at	TEXT	timestamptz	name-instant	
@@ -1009,7 +1009,7 @@ core_extension_objects	local_name	TEXT	text	kysely-text
 core_extension_objects	table_name	TEXT	text	kysely-text	
 core_extension_objects	status	TEXT	text	kysely-text	
 core_extension_objects	hidden_at	TEXT	timestamptz	name-instant	
-core_extension_objects	definition	TEXT	jsonb	check-json	
+core_extension_objects	definition	TEXT	json	judgment	an object's stored definition: the reconciler compares it with the manifest's as JSON text (JSON.stringify, reconciler.ts); jsonb reorders keys (stage 67 step 7)
 core_extension_objects	created_at	TEXT	timestamptz	name-instant	
 core_extension_objects	updated_at	TEXT	timestamptz	name-instant	
 core_extension_proposals	action_id	TEXT	text	kysely-text	

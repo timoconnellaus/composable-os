@@ -179,7 +179,11 @@ final form.
 ## Where the port behaves differently
 
 - **JSON compares by value.** A `jsonb` column equals another with the same value, not the same
-  text (SQLite compared JSON as text).
+  text (SQLite compared JSON as text), and keeps neither key order nor spacing. Where the order
+  is read (an extension's stored object and field definitions, `core_extension_objects` and
+  `core_extension_fields`: the reconciler compares them as text and a document field's keys keep
+  their order) the map says `json` by judgment, which keeps the text as written. A `json` column
+  has no `=`: compare it `CAST(x AS text)`.
 - **JSON in a message** is `json_build_object`'s text: the keys in SQLite's order, with spaces
   SQLite did not write (`{"object" : "class", …}`); it parses to the same value.
 - **AFTER row triggers** run at the end of the statement, not after each row: a trigger that
