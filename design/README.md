@@ -9,7 +9,7 @@ A frame the owner has agreed is the design its screen must match (U33 in
 | --- | --- |
 | `library.figcraft` | The theme and every shared part of [`packages/ui`](../packages/ui/README.md) as a component, published as a FigCraft library. Pages: Foundations, Components, Components · Dark |
 | `figcraft.connect.json` | Each component's link to its code (code connect), exported from the library |
-| `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
+| `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/trade/mobile/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
 
 ## Rules
 
