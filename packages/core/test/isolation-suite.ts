@@ -64,7 +64,9 @@ const ACCESS_SUITE_EXT = extId("crsi");
 
 /** How many of an operation's sweep calls run at once. */
 const SWEEP_BOUND = 8;
-/** One operation's sweep: its limit is set by its own calls, a few thousand at most. */
+/** How many tests a write's sweep on one object is dealt across. */
+const WRITE_PARTS = 8;
+/** One test of the sweep: a few hundred calls at most, about half a second on an idle laptop. */
 const SWEEP_LIMIT = 30_000;
 
 /** Runs `task` over `items`, at most `bound` at a time. */
@@ -437,28 +439,38 @@ export function isolationSuite(how: string, call: CallFn): void {
         ];
       });
 
-      // An operation that takes an object has a test per object: a write's sweep is thousands of
+      // An operation that takes an object has a test per object, and one that writes values has
+      // its calls dealt across WRITE_PARTS tests: a write's sweep on one object is thousands of
       // calls, and each test's limit is set by the calls it makes.
-      const sweeps = open().flatMap((op) => {
-        const objects = objectsFor(fixtureRegistry.get(op.name) as AnyOperation);
-        return objects.map((object) => ({
-          title: objects.length > 1 ? `${op.name} on ${object}` : op.name,
-          name: op.name,
-          object,
-        }));
+      const sweeps = open().flatMap((listed) => {
+        const op = fixtureRegistry.get(listed.name) as AnyOperation;
+        const objects = objectsFor(op);
+        const parts = "values" in schemaOf(op).properties ? WRITE_PARTS : 1;
+        return objects.flatMap((object) =>
+          Array.from({ length: parts }, (_, part) => ({
+            title: [
+              objects.length > 1 ? `${op.name} on ${object}` : op.name,
+              ...(parts > 1 ? [`part ${part + 1} of ${parts}`] : []),
+            ].join(", "),
+            name: op.name,
+            object,
+            part,
+            parts,
+          })),
+        );
       });
 
       it.each(sweeps)(
         "$title",
-        async ({ title, name, object }) => {
+        async ({ title, name, object, part, parts }) => {
           const op = fixtureRegistry.get(name) as AnyOperation;
           const problems: string[] = [];
           let calls = 0;
           let withTheirIds = 0;
           const inputs = inputsFor(op, object);
-          const attempts = [a.principal, PUBLIC].flatMap((caller) =>
-            inputs.map((input) => ({ caller, input })),
-          );
+          const attempts = [a.principal, PUBLIC]
+            .flatMap((caller) => inputs.map((input) => ({ caller, input })))
+            .filter((_, i) => i % parts === part);
           await bounded(attempts, SWEEP_BOUND, async ({ caller, input }) => {
             calls += 1;
             const outcome = await call(name, input, outside(caller));
