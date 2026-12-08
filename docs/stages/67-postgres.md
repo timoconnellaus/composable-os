@@ -687,11 +687,14 @@ here (CONTRIBUTING.md, Working in parallel).
   read with `jsonColumnOf`; the pending actions' compaction forked (`jsonb_agg`,
   `jsonb_build_object`, `jsonb_array_elements`; its sizes on Postgres are of the `jsonb`'s text);
   a support user's `email_verified` written `false`; tests' reads of `jsonb` columns with
-  `jsonColumn`, `retention.test.ts`'s fixtures in forms both run. 15 of 30 files on Postgres
-  (9 before), five cases known to fail until the records area, the foundation (`pipeline.ts`'s
-  read count) and step 10 (migration 0600). Left, waiting on others: the cost meters (#830:
-  `acting-user-cost`, `assignment`, `retention`, `rows-read`), the second client's database
-  (`client-scope`), the reconciler (step 7: `approval-names-visibility`, `permission-grants`),
+  `jsonColumn`, `retention.test.ts`'s fixtures in forms both run; a compacted action's `input` reads
+  as the JSON `null` it holds. Cost tests: `acting-user-cost` and `assignment` held to statements
+  (`meterDatabase`; assignment's rows budget dropped, it counted only reads run with `all`);
+  `retention`'s rows and query plans kept on D1 only. 17 of 30 files on Postgres (9 before), six
+  cases known to fail until the records area, the foundation (`pipeline.ts`'s read count) and
+  step 10 (migration 0600). Left, waiting on others: `rows-read` (D1's `rows_read` and seeding
+  only), `client-scope` (step 7, and `other-client.ts` onto `secondDatabase`), the reconciler
+  (step 7: `assignment`, `approval-names-visibility`, `permission-grants`),
   `integrations/outbound.ts` (messaging: `approval-high-risk`, `reader-approval`),
   `search.global` (records: `approvals`), `query.ts`'s `sqlite_master`, `notification.ts`'s
   `INDEXED BY` and `finance/book.ts` (the three `today` files), `location.ts`'s NOCASE and

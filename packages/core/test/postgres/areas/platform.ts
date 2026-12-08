@@ -5,6 +5,7 @@ import type { PostgresArea } from "./area.ts";
 
 export const area: PostgresArea = {
   files: [
+    "test/acting-user-cost.test.ts",
     "test/any-staff-tools.test.ts",
     "test/api-contract.test.ts",
     "test/approval-names.test.ts",
@@ -18,6 +19,7 @@ export const area: PostgresArea = {
     "test/pipeline.test.ts",
     "test/redact-env-names.test.ts",
     "test/redact.test.ts",
+    "test/retention.test.ts",
     "test/support.test.ts",
   ],
   knownFailures: {
@@ -52,6 +54,13 @@ export const area: PostgresArea = {
       {
         name: "does not audit human reads",
         until: "the records area: COLLATE NOCASE in src/list.ts",
+      },
+    ],
+    // search.global reads core_search with FTS5's MATCH (step 6's `searchDocs` is not yet its reader).
+    "test/retention.test.ts": [
+      {
+        name: "erases a person that MCP read and that a compacted pending action touched",
+        until: "the records area: search.global onto searchDocs",
       },
     ],
     // user.list orders by `name COLLATE NOCASE` (src/list.ts).

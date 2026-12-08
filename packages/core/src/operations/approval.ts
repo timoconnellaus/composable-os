@@ -323,7 +323,8 @@ function toActionView(row: PendingRow, now: string): PendingActionView {
     actor: row.actor,
     userId: row.user_id,
     origin: parse(row.origin, {}),
-    input: parse(row.input, {}),
+    // NOT NULL: a null is the JSON `null` a compacted action holds (Postgres returns it parsed).
+    input: row.input === null ? null : parse(row.input, {}),
     status,
     statusReason:
       status === "expired" && row.status === "pending"

@@ -2,15 +2,12 @@
 // primary key, however many accounts there are, not a read of the whole table
 // (docs/cloudflare-costs.md). A user known only by email (a Cloudflare Access user whose id is
 // not a row) is still found, case-insensitively, as before.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { newId, resolveActingUser } from "../src/index.ts";
-import { rawSql } from "./database.ts";
-import { meterRowsRead } from "./rows-read-meter.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 
-const meter = meterRowsRead(env.DB);
-const db = createCrmDb(meter.db);
+const meter = meterDatabase();
+const db = meter.db;
 const target = { id: newId("user"), email: "cost-target@example.com" };
 
 describe("resolveActingUser's cost", () => {
@@ -18,7 +15,7 @@ describe("resolveActingUser's cost", () => {
     const now = new Date().toISOString();
     const insert = (...params: unknown[]) =>
       rawSql.statement(
-        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Staff', ?, 1, ?, ?, 'member')",
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Staff', ?, true, ?, ?, 'member')",
         ...params,
       );
     const rows = [
@@ -39,7 +36,9 @@ describe("resolveActingUser's cost", () => {
       name: "Staff",
     });
     expect(user.id).toBe(target.id);
-    expect(meter.rows).toBeLessThanOrEqual(2);
+    // One statement by the primary key; on D1 (for the overlap) its rows read too.
+    expect(meter.statements).toBe(1);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThanOrEqual(2);
   });
 
   it("still finds a user by email, whatever its case, when the id is not a row", async () => {
