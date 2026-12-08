@@ -9,7 +9,6 @@ export const area: PostgresArea = {
     "test/build-preview-copy.test.ts",
     "test/build-preview.test.ts",
     "test/build.test.ts",
-    "test/content.test.ts",
     "test/dashboards-business-day.test.ts",
     "test/extension-requires.test.ts",
     "test/extension-ui.test.ts",
@@ -72,38 +71,6 @@ export const area: PostgresArea = {
     // a jsonb joined as text.
     "test/build.test.ts": [
       { name: "redacts a change that names the erased person", until: "the records area" },
-    ],
-    // Public reads order and match by COLLATE NOCASE (list.ts); records/publish.ts writes `current
-    // = 0/1`.
-    "test/content.test.ts": [
-      {
-        name: "editing a published post's working copy changes nothing the public reads until it is published again",
-        until: "the records area",
-      },
-      {
-        name: "draft, scheduled, published at the set time by the cron, unpublished: each public read matches",
-        until: "the records area",
-      },
-      {
-        name: "scheduling and unpublishing are a person's with the publish permission; a schedule is in the future",
-        until: "the records area",
-      },
-      {
-        name: "every publish keeps its version; comparing and restoring change the working copy only",
-        until: "the records area",
-      },
-      {
-        name: "a draft, an unpublished record, an unknown slug and a non-publishable object answer alike",
-        until: "the records area",
-      },
-      {
-        name: "are unique among live records, redirect when changed, and are free again after a delete",
-        until: "the records area",
-      },
-      {
-        name: "serves a public read from the cache, and after a publish the next read is the new version",
-        until: "the records area",
-      },
     ],
     // Runs query SQL: the test schema has no query reader role (cos_q_*).
     "test/dashboards-business-day.test.ts": [

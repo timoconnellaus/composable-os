@@ -685,12 +685,13 @@ here (CONTRIBUTING.md, Working in parallel).
   `jsonColumn`, flags as booleans, `json_each` lists as `jsonList`/`jsonRows`, `INSERT OR IGNORE` as
   `ON CONFLICT`, schema reads through `catalogue`/`tableColumns`, `julianday` and FTS5 forked);
   query SQL wired to step 8's validator and query reader (loaded only on Postgres: it reaches `pg`),
-  `content.search` onto `searchPublishedText`. 30 of the area's 38 files on Postgres (11 before),
-  16 of them with known failures, each `until` another area (records most), step 11's preview
+  `content.search` onto `searchPublishedText`. 29 of the area's 38 files on Postgres (11 before),
+  15 of them with known failures, each `until` another area (records most), step 11's preview
   copy or the foundation's query reader in `buildSchema`. Waiting whole: `dashboards`, `query`,
   `dashboards-rows-read`, `deals`, `deals-dashboards` on the query reader and a Postgres
   `seedDatabase`; `screen-versions`, `stream-creator` on `test/other-client.ts` moving to
-  `secondDatabase`; `http-isolation` on records' `publish.ts` (its `beforeAll`). On purpose:
+  `secondDatabase`; `http-isolation` on records' `publish.ts` (its `beforeAll`); `content` (7 cases
+  on records) on the known-failures plugin skipping a `?raw` import (a pack's `test/content.test.ts`). On purpose:
   `ALL_TIME` starts at 0001-01-01 (Postgres has no year 0); the shipped features are compared
   parsed (as text they never matched on Postgres).
   **Commerce** (PR #843): orders' settings and the plan row read as `jsonb` (`jsonColumnOf`,
