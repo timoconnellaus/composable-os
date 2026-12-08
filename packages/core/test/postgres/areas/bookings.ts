@@ -9,7 +9,9 @@ export const area: PostgresArea = {
     "test/agreement-signature-pad.test.ts",
     "test/capacity.test.ts",
     "test/checklist-chunks.test.ts",
+    "test/live.test.ts",
     "test/locations.test.ts",
+    "test/places.test.ts",
   ],
   knownFailures: {
     "test/locations.test.ts": [
@@ -34,6 +36,13 @@ export const area: PostgresArea = {
       {
         name: "a public open location's name, short name, address and zone; nothing of the others",
         until: "the records area",
+      },
+    ],
+    "test/places.test.ts": [
+      // Meters D1's own binding (a Proxy of env.DB), which the Postgres run has none of.
+      {
+        name: "reads what screens.mine reads, whatever is installed",
+        until: "the foundation's statement meter",
       },
     ],
   },

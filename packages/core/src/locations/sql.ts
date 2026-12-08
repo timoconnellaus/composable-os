@@ -13,7 +13,9 @@
 //
 // A side that is empty (no location, or no room) agrees with anything. A record in the Trash is
 // not read; restoring it is an update of `deleted_at`, and checked.
+import type { Dialect } from "@composable-os/db";
 import { fitName, ident } from "../extensions/naming.ts";
+import { refuseWhen, triggerSql } from "../occupies/sql.ts";
 
 /** A side of a rule: a column of the row, or (`via`) a column of the row its relation names. */
 export interface AgreeSide {
@@ -104,9 +106,18 @@ export function agreeTriggerNames(t: AgreeTables): string[] {
   return agreeTriggerNamesUnfitted(t).map(fitName);
 }
 
-/** DROP TRIGGER statements for an object's agree triggers (safe when they do not exist). */
-export function dropAgreeTriggers(t: AgreeTables): string[] {
-  return agreeTriggerNames(t).map((name) => `DROP TRIGGER IF EXISTS ${ident(name)}`);
+/**
+ * DROP TRIGGER statements for an object's agree triggers (safe when they do not exist). On
+ * Postgres a trigger is dropped from its table, with the function it runs (named as the trigger).
+ */
+export function dropAgreeTriggers(t: AgreeTables, dialect: Dialect = "sqlite"): string[] {
+  const names = agreeTriggerNames(t);
+  if (dialect !== "postgres") return names.map((name) => `DROP TRIGGER IF EXISTS ${ident(name)}`);
+  const tables = [t.table, t.table, ...agreeVias(t).map((v) => v.table)];
+  return names.flatMap((name, i) => [
+    `DROP TRIGGER IF EXISTS ${ident(name)} ON ${ident(tables[i] as string)}`,
+    `DROP FUNCTION IF EXISTS ${ident(name)}()`,
+  ]);
 }
 
 /** The columns of the declaring table an index helps the other tables' triggers find it by. */
@@ -115,11 +126,15 @@ export function agreeIndexColumns(t: AgreeTables): string[] {
 }
 
 /** CREATE TRIGGER statements keeping an object's rules (run after its columns exist). */
-export function createAgreeTriggers(t: AgreeTables): string[] {
+export function createAgreeTriggers(t: AgreeTables, dialect: Dialect = "sqlite"): string[] {
   const table = ident(t.table);
   const [ins, upd, ...vias] = agreeTriggerNames(t).map(ident);
   const refuse = (where: string, message = LOCATION_MISMATCH) =>
-    `SELECT RAISE(ABORT, '${message}') FROM ${table} r WHERE ${where} AND r.deleted_at IS NULL AND (${disagrees(t)}) LIMIT 1;`;
+    refuseWhen(
+      dialect,
+      message,
+      `FROM ${table} r WHERE ${where} AND r.deleted_at IS NULL AND (${disagrees(t)}) LIMIT 1`,
+    );
   const columns = [
     ...new Set([
       "id",
@@ -128,14 +143,24 @@ export function createAgreeTriggers(t: AgreeTables): string[] {
     ]),
   ].map(ident);
   const out = [
-    `CREATE TRIGGER ${ins} AFTER INSERT ON ${table} BEGIN ${refuse("r.id = NEW.id")} END`,
-    `CREATE TRIGGER ${upd} AFTER UPDATE OF ${columns.join(", ")} ON ${table} BEGIN ${refuse("r.id = NEW.id")} END`,
+    ...triggerSql(dialect, ins as string, `AFTER INSERT ON ${table}`, refuse("r.id = NEW.id")),
+    ...triggerSql(
+      dialect,
+      upd as string,
+      `AFTER UPDATE OF ${columns.join(", ")} ON ${table}`,
+      refuse("r.id = NEW.id"),
+    ),
   ];
   agreeVias(t).forEach((via, i) => {
     const naming = via.links.map((c) => `r.${ident(c)} = NEW.id`).join(" OR ");
     const watched = via.columns.map(ident).join(", ");
     out.push(
-      `CREATE TRIGGER ${vias[i]} AFTER UPDATE OF ${watched} ON ${ident(via.table)} BEGIN ${refuse(`(${naming})`, LOCATION_IN_USE)} END`,
+      ...triggerSql(
+        dialect,
+        vias[i] as string,
+        `AFTER UPDATE OF ${watched} ON ${ident(via.table)}`,
+        refuse(`(${naming})`, LOCATION_IN_USE),
+      ),
     );
   });
   return out;
