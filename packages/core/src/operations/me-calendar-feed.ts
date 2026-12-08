@@ -13,6 +13,7 @@
 //
 // The me.* ones are account bookkeeping, not records, so they are `hostInternal` (as the session
 // operations are) and touch only the caller's own account.
+import { dialectValue } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { z } from "zod";
 import {
@@ -110,7 +111,7 @@ export const meCalendarFeedRotate = defineOperation({
     // (which delete the row in their batch) leaves no feed behind.
     ctx.write(
       CompiledQuery.raw(
-        "INSERT INTO core_customer_feed (customer_id, token_hash, created_at) SELECT id, ?, ? FROM core_customer WHERE id = ? AND person_id = ? AND status = 'active' AND link_state = 'linked' ON CONFLICT (customer_id) DO UPDATE SET token_hash = excluded.token_hash, created_at = excluded.created_at",
+        `INSERT INTO core_customer_feed (customer_id, token_hash, created_at) SELECT id, CAST(? AS text), ${dialectValue(ctx.db, { postgres: "CAST(? AS timestamptz)", sqlite: "?" })} FROM core_customer WHERE id = ? AND person_id = ? AND status = 'active' AND link_state = 'linked' ON CONFLICT (customer_id) DO UPDATE SET token_hash = excluded.token_hash, created_at = excluded.created_at`,
         [hash, ctx.now, customerId, personId],
       ),
     );

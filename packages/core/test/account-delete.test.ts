@@ -555,39 +555,43 @@ describe("confirming (criterion 10)", () => {
 
 /** What one call ran on D1: each statement's bound variables. */
 let ran: number[] = [];
-const counted = new Proxy(env.DB, {
-  get(target, key) {
-    if (key === "prepare") {
-      return (query: string) => {
-        const statement = target.prepare(query);
-        return new Proxy(statement, {
-          get(inner, name) {
-            if (name === "bind") {
-              return (...values: unknown[]) => {
-                ran.push(values.length);
-                return inner.bind(...values);
-              };
-            }
-            const value = Reflect.get(inner, name);
-            if (typeof value === "function") {
-              if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                ran.push(0);
+/** A handle on env.DB that notes each statement (D1 only: the Postgres run has no env.DB). */
+function meteredDb() {
+  const counted = new Proxy(env.DB, {
+    get(target, key) {
+      if (key === "prepare") {
+        return (query: string) => {
+          const statement = target.prepare(query);
+          return new Proxy(statement, {
+            get(inner, name) {
+              if (name === "bind") {
+                return (...values: unknown[]) => {
+                  ran.push(values.length);
+                  return inner.bind(...values);
+                };
               }
-              return value.bind(inner);
-            }
-            return value;
-          },
-        });
-      };
-    }
-    const value = Reflect.get(target, key);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const countedDb = createCrmDb(counted);
+              const value = Reflect.get(inner, name);
+              if (typeof value === "function") {
+                if (name === "all" || name === "first" || name === "run" || name === "raw") {
+                  ran.push(0);
+                }
+                return value.bind(inner);
+              }
+              return value;
+            },
+          });
+        };
+      }
+      const value = Reflect.get(target, key);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+  return createCrmDb(counted);
+}
 
 describe("statements (D1's limits)", () => {
   it("the preview reads a fixed number, and the confirm with the most it acts on stays in bounds", async () => {
+    const countedDb = meteredDb();
     const few = await createBuyer(admin, "few");
     await startOrder(few, [{ id: ticket }]);
     ran = [];

@@ -314,40 +314,42 @@ describe("me.portal (stage 48, ADR 0710)", () => {
 describe("me.portal is bounded (stage 48 criterion 4)", () => {
   /** What one call ran on D1: each statement's bound variables. */
   let ran: number[] = [];
-  const counted = new Proxy(env.DB, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (query: string) => {
-          const statement = target.prepare(query);
-          return new Proxy(statement, {
-            get(inner, name) {
-              if (name === "bind") {
-                return (...values: unknown[]) => {
-                  ran.push(values.length);
-                  return inner.bind(...values);
-                };
-              }
-              const value = Reflect.get(inner, name);
-              if (typeof value === "function") {
-                if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                  ran.push(0);
+  // Made in the case: the Postgres run has no env.DB.
+  const counted = () =>
+    new Proxy(env.DB, {
+      get(target, key) {
+        if (key === "prepare") {
+          return (query: string) => {
+            const statement = target.prepare(query);
+            return new Proxy(statement, {
+              get(inner, name) {
+                if (name === "bind") {
+                  return (...values: unknown[]) => {
+                    ran.push(values.length);
+                    return inner.bind(...values);
+                  };
                 }
-                return value.bind(inner);
-              }
-              return value;
-            },
-          });
-        };
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const countedDb = createCrmDb(counted);
+                const value = Reflect.get(inner, name);
+                if (typeof value === "function") {
+                  if (name === "all" || name === "first" || name === "run" || name === "raw") {
+                    ran.push(0);
+                  }
+                  return value.bind(inner);
+                }
+                return value;
+              },
+            });
+          };
+        }
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  const countedDb = () => createCrmDb(counted());
 
   async function measure(buyer: Buyer): Promise<number[]> {
     ran = [];
-    await portal(buyer, countedDb);
+    await portal(buyer, countedDb());
     return ran;
   }
 

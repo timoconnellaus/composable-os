@@ -5,6 +5,7 @@
 // then the declaration is attached to reconciled fixture objects in the field registry, and the
 // operations below stand in. They live in a registry of their own: nothing here is ever in the
 // core registry or in open-operations.json.
+import { onPostgres } from "@composable-os/db";
 import { CompiledQuery, sql } from "kysely";
 import { z } from "zod";
 import { fieldStorage, objectTableOf } from "../src/extensions/schema.ts";
@@ -32,6 +33,36 @@ import {
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, db, unique } from "./helpers.ts";
+
+/**
+ * A trigger that fails every matching write to `table` (a test's way to fail a batch part-way),
+ * in each database's form; returns its drop. `when` is a condition on NEW, or none.
+ */
+export async function failingTrigger(
+  name: string,
+  table: string,
+  event: "INSERT" | "UPDATE OF status",
+  when?: string,
+): Promise<() => Promise<void>> {
+  if (onPostgres(db)) {
+    await rawSql.run(
+      `CREATE FUNCTION ${name}_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '${name}'; END $$`,
+    );
+    await rawSql.run(
+      `CREATE TRIGGER ${name} BEFORE ${event} ON ${table} FOR EACH ROW ${when ? `WHEN (${when}) ` : ""}EXECUTE FUNCTION ${name}_fn()`,
+    );
+    return async () => {
+      await rawSql.run(`DROP TRIGGER ${name} ON ${table}`);
+      await rawSql.run(`DROP FUNCTION ${name}_fn()`);
+    };
+  }
+  await rawSql.run(
+    `CREATE TRIGGER ${name} BEFORE ${event} ON ${table} ${when ? `WHEN ${when} ` : ""}BEGIN SELECT RAISE(ABORT, '${name}'); END`,
+  );
+  return async () => {
+    await rawSql.run(`DROP TRIGGER ${name}`);
+  };
+}
 
 export const SHOP = extId("shop");
 export const ORDER = `${SHOP}.order`;
