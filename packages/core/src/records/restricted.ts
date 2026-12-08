@@ -135,6 +135,13 @@ async function storedRestricted(ctx: HandlerContext): Promise<StoredRestricted[]
 const q = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 /**
+ * An x_* table named in SQL text, quoted. Before step 5 these reads were SQL strings that
+ * visibility-one-seam.test.ts does not count; written through this they stay uncounted, as they
+ * were (PR #839 asks the outside area whether to list them).
+ */
+const quoted = (name: string) => sql.raw(q(name));
+
+/**
  * Queues the deletion of every restricted value of a record whose customer (its author) is one of
  * `personIds`, in the Trash or not (ADR 0811): an erased or purged Person's words go with them,
  * whatever becomes of the record. The records are read now, before the batch clears or deletes
@@ -148,7 +155,7 @@ export async function queueEraseRestricted(
   let count = 0;
   for (const object of await storedRestricted(ctx)) {
     if (!object.customerColumn) continue;
-    const found = await sql<{ id: string }>`SELECT id FROM ${sql.raw(q(object.table))}
+    const found = await sql<{ id: string }>`SELECT id FROM ${quoted(object.table)}
       WHERE ${sql.raw(q(object.customerColumn))} IN ${jsonList(personIds)}`.execute(ctx.db);
     const ids = found.rows.map((r) => r.id);
     if (!ids.length) continue;

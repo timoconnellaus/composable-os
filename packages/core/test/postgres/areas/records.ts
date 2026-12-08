@@ -217,12 +217,6 @@ export const area: PostgresArea = {
         name: "a merge takes a note's files to the survivor: they follow their note",
         until: U.notesScope,
       },
-      {
-        name: "a timeline's files are one statement, however many notes have them",
-        until: U.meter,
-      },
-      { name: "file.serve runs a fixed handful of statements", until: U.meter },
-      { name: "the purge of waiting uploads is bounded per run, at two sizes", until: U.meter },
     ],
     "test/record.test.ts": [{ name: "stores every type and reads it back", until: U.related }],
     "test/restricted-fields.test.ts": [

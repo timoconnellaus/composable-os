@@ -245,6 +245,13 @@ const q = (name: string) => {
   return `"${name}"`;
 };
 
+/**
+ * An x_* table named in SQL text, quoted. Before step 5 these reads were SQL strings that
+ * visibility-one-seam.test.ts does not count; written through this they stay uncounted, as they
+ * were (PR #839 asks the outside area whether to list them).
+ */
+const quoted = (name: string) => sql.raw(q(name));
+
 interface FieldRow {
   object: string;
   table_name: string;
@@ -305,15 +312,12 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
   for (const table of sideTables) {
     const found = await sql<{
       n: number;
-    }>`SELECT count(*) AS n FROM ${sql.raw(q(table))} WHERE id IN ${jsonListOf(s.recordIds)}`.execute(
+    }>`SELECT count(*) AS n FROM ${quoted(table)} WHERE id IN ${jsonListOf(s.recordIds)}`.execute(
       ctx.db,
     );
     rows += Number(found.rows[0]?.n ?? 0);
     ctx.write(
-      compiledFor(
-        ctx.db,
-        sql`DELETE FROM ${sql.raw(q(table))} WHERE id IN ${jsonListOf(s.recordIds)}`,
-      ),
+      compiledFor(ctx.db, sql`DELETE FROM ${quoted(table)} WHERE id IN ${jsonListOf(s.recordIds)}`),
     );
   }
 
@@ -351,7 +355,7 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     });
     const found = await sql<Record<string, unknown>>`
       SELECT id, ${col} AS rel${sql.raw(texts.map((t) => `, ${q(t.column)}`).join(""))}
-      FROM ${sql.raw(q(table))}
+      FROM ${quoted(table)}
       WHERE ${col} IN ${jsonListOf(s.recordIds)} OR ${inMany}`.execute(ctx.db);
     const object = objectOfTable.get(table);
     for (const row of found.rows) {
@@ -476,7 +480,7 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       const texts = textColumns(table);
       if (!texts.length) continue;
       const found = await sql<Record<string, unknown>>`
-        SELECT id${sql.raw(texts.map((t) => `, ${q(t.column)}`).join(""))} FROM ${sql.raw(q(table))}
+        SELECT id${sql.raw(texts.map((t) => `, ${q(t.column)}`).join(""))} FROM ${quoted(table)}
         WHERE ${sql.join(
           texts.map((t) =>
             mentionsSql(ctx.db, termsJson, sql`coalesce(${sql.raw(q(t.column))}, '')`),

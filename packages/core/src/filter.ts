@@ -3,12 +3,17 @@
 //
 // Safety: field names are looked up in the registry and only registry-defined identifiers reach
 // the SQL text. Every user value is a bound parameter. LIKE patterns escape `%`, `_` and `\`.
-import type { Dialect } from "@composable-os/db";
 import { foldUniqueText } from "@composable-os/sdk";
 import { type RawBuilder, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "./errors.ts";
 import type { FieldDefinition, FieldType, ObjectDefinition } from "./fields/types.ts";
+
+/**
+ * The database a filter runs on, as `dialectOf` names it (@composable-os/db's `Dialect`). Written
+ * here, not imported: this file is read by packages that compile without the Workers types.
+ */
+export type Dialect = "sqlite" | "postgres";
 
 export const FILTER_OPS = [
   "eq",
