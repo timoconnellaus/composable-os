@@ -488,7 +488,7 @@ describe("approving, rejecting, reopening", () => {
     expect(overlaps).toMatchObject({ code: "conflict", details: { rule: "time_overlap" } });
     expect([(await row(a.id))?.state, (await row(b.id))?.state]).toEqual(["waiting", "waiting"]);
     // An entry whose finish is missing cannot be approved until one is entered.
-    await rawSql.run("UPDATE core_time_entry SET finish_missing = 1 WHERE id = ?", open.id);
+    await rawSql.run("UPDATE core_time_entry SET finish_missing = true WHERE id = ?", open.id);
     expect((await refusal(call("approve", { ids: [open.id] }, manager))).details).toMatchObject({
       rule: "finish_missing",
     });
@@ -879,7 +879,7 @@ describe("the review of PR #417", () => {
     const who = await named("Cleaner R8");
     const shift = await duty(who, syd("2026-10-01T15:00"), syd("2026-10-01T17:00"));
     const start = await call("clockIn", { against: shiftRef(shift) }, who, syd("2026-10-01T15:00"));
-    await rawSql.run("UPDATE core_time_entry SET finish_missing = 1 WHERE id = ?", start.id);
+    await rawSql.run("UPDATE core_time_entry SET finish_missing = true WHERE id = ?", start.id);
     const fixed = await call("edit", { id: start.id, endsAt: "2026-10-01T17:00" }, who);
     expect(fixed.entry).toMatchObject({ state: "waiting", approval: null });
   });

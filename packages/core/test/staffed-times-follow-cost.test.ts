@@ -146,8 +146,8 @@ describe("moving a visit with its whole crew", () => {
     // tool that moves a visit does more in the same call.
     expect(meter.statements).toBeLessThan(450);
     const results = await rawSql.all<{ starts: number }>(
-      "SELECT DISTINCT starts FROM core_staff_time WHERE account_id IN (SELECT value FROM json_each(?))",
-      JSON.stringify(crew),
+      `SELECT DISTINCT starts FROM core_staff_time WHERE account_id IN (${crew.map(() => "?").join(", ")})`,
+      ...crew,
     );
     expect(results).toEqual([{ starts: Date.parse("2031-06-03T09:00:00.000Z") / 1000 }]);
   });

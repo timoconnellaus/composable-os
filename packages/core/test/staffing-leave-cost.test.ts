@@ -137,7 +137,7 @@ beforeAll(async () => {
       const id = `usr_lvcost_${k}_${i}`;
       people.push(
         rawSql.statement(
-          "INSERT INTO core_user (id, name, email, email_verified, role, created_at, updated_at) VALUES (?, ?, ?, 1, 'member', ?, ?)",
+          "INSERT INTO core_user (id, name, email, email_verified, role, created_at, updated_at) VALUES (?, ?, ?, true, 'member', ?, ?)",
           id,
           `Colleague ${k} ${i}`,
           `${id}@example.com`,

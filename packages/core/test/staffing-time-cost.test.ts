@@ -117,7 +117,7 @@ describe("recording time with years of entries", () => {
     const second = await runStaffingDue(db, { clock: () => new Date(NOW) });
     expect(second.finishMissing).toBe(LEFT_OPEN - 50);
     const open = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_time_entry WHERE id LIKE 'tme_left%' AND finish_missing = 1",
+      "SELECT count(*) AS n FROM core_time_entry WHERE id LIKE 'tme_left%' AND finish_missing",
     );
     expect(open?.n).toBe(LEFT_OPEN);
   });

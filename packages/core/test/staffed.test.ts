@@ -6,6 +6,7 @@
 // series' generation leaves a clashing date uncovered and a series change that would double-book
 // is refused whole, naming the dates. Writes answer their warnings, which the audit row records,
 // and staffing.check gives the same answer first. Every clock is injected.
+import { onPostgres } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -27,6 +28,16 @@ import {
 import { rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { auditRows, context, createUser, db, setPreset } from "./helpers.ts";
+
+/** The triggers on two tables by name, in code-unit order: SQLite's catalogue, or Postgres's. */
+const triggersOn = (a: string, b: string) =>
+  rawSql.all<{ name: string }>(
+    onPostgres(db)
+      ? 'SELECT name FROM (SELECT DISTINCT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?)) AS n ORDER BY name COLLATE "C"'
+      : "SELECT name FROM sqlite_master WHERE type = 'trigger' AND (tbl_name = ? OR tbl_name = ?) ORDER BY name",
+    a,
+    b,
+  );
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
   value,
@@ -260,11 +271,7 @@ describe("the declaration", () => {
   });
 
   it("builds the triggers and the person's index on the object's tables", async () => {
-    const results = await rawSql.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND (tbl_name = ? OR tbl_name = ?) ORDER BY name",
-      table(KLASS),
-      table(COACH),
-    );
+    const results = await triggersOn(table(KLASS), table(COACH));
     expect(results.map((r) => r.name)).toEqual(
       [
         `${table(COACH)}__staffs_${table(KLASS)}_del`,
@@ -990,7 +997,8 @@ describe("warnings", () => {
         "2026-06-16T09:75Z",
         duty.id,
       ),
-    ).rejects.toThrow(/core_staff_time_unreadable/);
+      // On Postgres the column's type refuses the value before the trigger reads it.
+    ).rejects.toThrow(/core_staff_time_unreadable|date\/time field value out of range/);
     expect(await claims(user.id)).toHaveLength(2);
   });
 
@@ -1134,11 +1142,7 @@ describe("installing over records that already clash", () => {
     expect((await claims(user.id)).map((c) => c.record_id)).toEqual([one.id]);
     await reconcile(roster(id, { staffed: false }), later);
     expect(await claims(user.id)).toEqual([]);
-    const results = await rawSql.all(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND (tbl_name = ? OR tbl_name = ?)",
-      `x_${id}_klass`,
-      `x_${id}_coach`,
-    );
+    const results = await triggersOn(`x_${id}_klass`, `x_${id}_coach`);
     expect(results).toEqual([]);
   });
 

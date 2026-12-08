@@ -4,6 +4,7 @@
 // Every operation here is tool-only: the tests call it as a shipped pack's tool run would, with
 // the tool's own flags (a person's own act, or a person applies), and as an AI's tool run would.
 // Every clock is injected.
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -412,7 +413,7 @@ describe("unavailability", () => {
     // The rosterers are told (a person-only notice: never shown to an AI acting for them).
     const told = await notices(admin.id, "%is away and is on 2 shifts");
     expect(told).toHaveLength(1);
-    expect(told[0]?.human_only).toBe(1);
+    expect(flag(told[0]?.human_only)).toBe(true);
     expect(told[0]?.body).not.toContain("Family wedding");
     // Its shifts now answer the warning to the person and the rosterer, never to anyone else.
     const asAdmin = await update(DUTY, s1, {
@@ -1067,7 +1068,7 @@ describe("leave notes never reach an AI", () => {
     );
     // A tool run's own calls are the extension's account's in the audit log.
     const audit = await rawSql.all<{ input: string }>(
-      "SELECT input FROM core_audit WHERE operation = 'staffing.away' AND user_id = ? AND input LIKE '%2026-06-20%'",
+      "SELECT CAST(input AS TEXT) AS input FROM core_audit WHERE operation = 'staffing.away' AND user_id = ? AND CAST(input AS TEXT) LIKE '%2026-06-20%'",
       extUser.id,
     );
     expect(audit).toHaveLength(1);

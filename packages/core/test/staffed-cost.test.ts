@@ -138,14 +138,17 @@ describe("the time claim's cost with a long history", () => {
       Date.parse(NOW) / 1000 + 7200,
     );
     expect(rows?.n).toBe(0);
-    // The overlap check alone, as the trigger and the read before the write run it.
-    const plan = await rawSql.all<{ detail: string }>(
-      "EXPLAIN QUERY PLAN SELECT 1 FROM core_staff_time c WHERE c.account_id = ? AND c.ends > ? AND c.starts < ?",
-      coachUser.id,
-      1,
-      2,
-    );
-    expect(plan.map((r) => r.detail).join(" ")).toContain("core_staff_time_account");
+    // The overlap check alone, as the trigger and the read before the write run it: SQLite's plan
+    // (D1 only; Postgres's planner picks by the table's size, and the index is in the baseline).
+    if (meter.dialect === "d1") {
+      const plan = await rawSql.all<{ detail: string }>(
+        "EXPLAIN QUERY PLAN SELECT 1 FROM core_staff_time c WHERE c.account_id = ? AND c.ends > ? AND c.starts < ?",
+        coachUser.id,
+        1,
+        2,
+      );
+      expect(plan.map((r) => r.detail).join(" ")).toContain("core_staff_time_account");
+    }
     meter.reset();
     await invokeByName(
       "record.create",

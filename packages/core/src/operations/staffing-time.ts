@@ -152,13 +152,13 @@ export function unchanged(
     eb("id", "=", entry.id),
     eb("state", "=", entry.state),
     eb("starts", "=", entry.starts),
-    eb("ends", "is", entry.ends),
+    eb("ends", "is not distinct from", entry.ends),
     eb("break_minutes", "=", entry.break_minutes),
-    eb("against_object", "is", entry.against_object),
-    eb("against_record", "is", entry.against_record),
-    eb("note", "is", entry.note),
+    eb("against_object", "is not distinct from", entry.against_object),
+    eb("against_record", "is not distinct from", entry.against_record),
+    eb("note", "is not distinct from", entry.note),
     eb("finish_missing", "=", flagValue(flag(entry.finish_missing))),
-    eb("held", "is", entry.held),
+    eb("held", "is not distinct from", entry.held),
     eb("updated_at", "=", entry.updated_at),
   ]);
 }

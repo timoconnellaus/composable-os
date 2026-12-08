@@ -310,12 +310,13 @@ describe("a pay period's cost with years of shifts", () => {
         const ed = new Date((e - 86_400) * 1000).toISOString().slice(0, 10);
         batch.push(
           rawSql.statement(
-            "INSERT INTO core_pay_period (id, start_date, end_date, zone, starts, ends, version, state, locked_by, locked_at) VALUES (?, ?, ?, 'UTC', ?, ?, 1, 'locking', 'x', 'x')",
+            "INSERT INTO core_pay_period (id, start_date, end_date, zone, starts, ends, version, state, locked_by, locked_at) VALUES (?, ?, ?, 'UTC', ?, ?, 1, 'locking', 'x', ?)",
             `ppcost${j}`,
             sd,
             ed,
             s,
             e,
+            NOW,
           ),
           rawSql.statement(
             "UPDATE core_pay_period SET state = 'locked' WHERE id = ?",
@@ -331,6 +332,8 @@ describe("a pay period's cost with years of shifts", () => {
   });
 
   it("a shift's write finds the locked periods through their index", async () => {
+    // SQLite's plan (D1 only; Postgres's planner picks by the table's size).
+    if (meter.dialect !== "d1") return;
     const plan = await rawSql.all<{ detail: string }>(
       "EXPLAIN QUERY PLAN SELECT 1 FROM core_pay_period pp WHERE pp.state IN ('locking', 'locked') AND pp.starts <= ? AND pp.ends > ?",
       1,

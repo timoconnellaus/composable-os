@@ -11,11 +11,10 @@
 // is paid per class: his entries change nothing. Salaried Cy is not counted, and his leave is listed.
 // Entries and leave are written as the operations leave them (their own tests are
 // staffing-time*.test.ts and staffing-leave.test.ts); every clock is injected.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import type { KyselyPlugin } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -335,11 +334,11 @@ async function leaveType(id: string, name: string, unit: "hours" | "days", paid:
   await rawSql.run(
     `INSERT INTO core_leave_type (id, name, unit, keeps_balance, below_zero, paid, active, position,
       created_by, created_at, updated_by, updated_at)
-     VALUES (?, ?, ?, 1, 'warn', ?, 1, 0, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, true, 'warn', ?, true, 0, ?, ?, ?, ?)`,
     id,
     name,
     unit,
-    paid ? 1 : 0,
+    paid,
     admin.id,
     BEFORE,
     admin.id,
@@ -836,37 +835,29 @@ describe("the lock (criterion 8)", () => {
   // its batch: the lock is refused whole, and what was written stays as written.
   function racing(write: () => Promise<unknown>) {
     const fire = { done: false };
-    const db = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            if (
-              !fire.done &&
-              query.includes('from "core_leave_request"') &&
-              query.includes('"state" = ?')
-            ) {
-              fire.done = true;
-              return {
-                bind: (...args: unknown[]) => ({
-                  all: async () => {
-                    const result = await target
-                      .prepare(query)
-                      .bind(...args)
-                      .all();
-                    await write();
-                    return result;
-                  },
-                }),
-              };
-            }
-            return target.prepare(query);
-          };
+    // The read of what waits (leave requests by state), then the other writer, on both runs: a
+    // plugin on the handle's Kysely runs `write` once that read's rows are back.
+    const watched = new Set<unknown>();
+    const plugin: KyselyPlugin = {
+      transformQuery(args) {
+        const shape = JSON.stringify(args.node);
+        if (
+          !fire.done &&
+          args.node.kind === "SelectQueryNode" &&
+          shape.includes('"core_leave_request"') &&
+          shape.includes('"state"')
+        ) {
+          fire.done = true;
+          watched.add(args.queryId);
         }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
+        return args.node;
       },
-    });
-    return { fire, ctx: { ...tool(admin), db: createCrmDb(db as D1Database) } };
+      async transformResult(args) {
+        if (watched.delete(args.queryId)) await write();
+        return args.result;
+      },
+    };
+    return { fire, ctx: { ...tool(admin), db: { ...db, query: db.query.withPlugin(plugin) } } };
   }
   const periods = async () =>
     (
@@ -1126,7 +1117,7 @@ describe("the switch date", () => {
         shift_minutes, before_minutes, after_minutes, counted_minutes, counted, flagged)
        VALUES ('ppe_old', 1, ?, 'Cleaner Di', 'di@example.com', 'by_time', ?, 'old_shift',
         'Cleaning', 'Clean', 0, 10800, '2026-04-01', '2026-04-01 18:00', '2026-04-01 21:00',
-        180, 15, 10, 205, 1, 0)`,
+        180, 15, 10, 205, true, false)`,
       people.Di?.id,
       DUTY,
     );

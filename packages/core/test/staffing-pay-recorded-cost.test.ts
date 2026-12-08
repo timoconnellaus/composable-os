@@ -89,7 +89,7 @@ beforeAll(async () => {
     admin.id,
   );
   await rawSql.run(
-    "INSERT INTO core_leave_type (id, name, unit, keeps_balance, below_zero, paid, active, position, created_by, created_at, updated_by, updated_at) VALUES ('lvt_cost', 'Annual leave', 'hours', 0, 'warn', 1, 1, 0, ?, ?, ?, ?)",
+    "INSERT INTO core_leave_type (id, name, unit, keeps_balance, below_zero, paid, active, position, created_by, created_at, updated_by, updated_at) VALUES ('lvt_cost', 'Annual leave', 'hours', false, 'warn', true, true, 0, ?, ?, ?, ?)",
     admin.id,
     NOW,
     admin.id,
