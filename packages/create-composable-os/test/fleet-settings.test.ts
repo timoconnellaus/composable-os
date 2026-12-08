@@ -439,7 +439,17 @@ describe("the commands, through cos itself", () => {
     const world = await startWorld();
     try {
       await world.github.publish(
-        await buildFixtureRelease({ version: "1.0.0", fleet: true, clientGatekeepers: true }),
+        await buildFixtureRelease({
+          version: "1.0.0",
+          fleet: true,
+          clientGatekeepers: true,
+          // Its kit: the packs it carries and its products (stage 92 Part B), which `--product`
+          // is checked against.
+          client: {
+            "packs.json": JSON.stringify(release.carried),
+            "products.json": JSON.stringify(releasedProducts()),
+          },
+        }),
       );
       const keysPath = join(mkdtempSync(join(tmpdir(), "s66s9-")), "staging.json");
       expect(

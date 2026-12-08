@@ -56,6 +56,15 @@ installer with `--host`. Called the product's definition before stage 81; the id
 published releases and deployment state is still called `product` there.
 _Avoid_: product, for what is deployed
 
+**Catalogue**
+The products a host is built with, by id, and each one's demo (stage 92 Part A, ADR 1180): a
+`catalogue.ts` exporting `products` and `demos`, a build input as the host is. A build picks one
+with `COS_PRODUCTS` (unset: the platform's own, `products/catalogue.ts`); the host's runtime
+reads it (`@composable-os/products/built`), and a host whose default product is not in it is not
+built. `cos` never reads it: it reads the products of the release it works against (the client
+kit's `products.json`).
+_Avoid_: registry (the fleet's registry of clients), product list
+
 **CRM**
 The first product on Composable OS: an AI-native CRM that runs in your own Cloudflare account,
 defined in `hosts/crm/host.ts`. Its name is "CRM", and "the CRM" is fine as the product's name
@@ -1183,7 +1192,9 @@ attendance, programs, a shop, a roster, and, with no payments connected, members
 paid through a pretend payment provider the demo connects), loaded on a staging client or in local development from
 Settings → Your business → General, as the admin who pressed Load, through the host's own
 operations (`demo.step`, a part at a time), and removed by Clear (`demo.clear`), exactly what it
-made. One dataset per **product**, keyed by its id, in `packages/demo-data`: a client is offered
+made. One dataset per **product**, keyed by its id, in the product's own folder
+(`products/<id>/demo/`, written in `packages/demo-data`'s framework) and listed in the build's
+**catalogue**: a client is offered
 its product's only, and it runs on top of the product's setup, naming the set-up records setup
 made (`{ $setup: key }`) rather than making its own (stage 91). A product with none fails the
 product check unless it is on `DEMO_PENDING` (the CRM). Never on a live client.
