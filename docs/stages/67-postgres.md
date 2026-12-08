@@ -662,6 +662,8 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **`extensions`** — in progress — branch `postgres-step-5-extensions` — build, content, dashboards,
+  extensions, the HTTP surface, screen versions and the pack roles on both databases.
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
