@@ -418,8 +418,9 @@ export async function loadStaffRights(
  * (`team`) or having states (their states field), which its limits read (review of #571: not
  * the whole manifest, a hundred kilobytes and more each). A manifest that does not name the key
  * is passed over by a plain substring test before any JSON is read. The key is letters and
- * digits (PACK_ROLE_NAME_RE), so it is a plain step of the JSON path. On Postgres the answer is
- * `jsonb` (read it with `jsonColumn`), on D1 its text.
+ * digits (PACK_ROLE_NAME_RE), so it is a plain step of the JSON path. On Postgres the manifest is
+ * `json` (kept as written, in the pack's key order), read with the json functions, and the answer
+ * is `jsonb` (read it with `jsonColumn`); on D1 its text.
  */
 export function declaringParts(
   db: Kysely<CoreDatabase>,
@@ -435,18 +436,18 @@ export function declaringParts(
       'objects', coalesce((
         SELECT jsonb_object_agg(o.key, jsonb_build_object(
           'team', o.value -> 'team',
-          'states', CASE WHEN jsonb_typeof(o.value -> 'states') = 'object'
+          'states', CASE WHEN json_typeof(o.value -> 'states') = 'object'
             THEN jsonb_build_object('field', o.value -> 'states' -> 'field') END
         ))
-        FROM jsonb_each(CASE WHEN jsonb_typeof(e.manifest -> 'objects') = 'object'
-          THEN e.manifest -> 'objects' ELSE '{}'::jsonb END) o
-        WHERE jsonb_typeof(o.value -> 'team') = 'object' OR jsonb_typeof(o.value -> 'states') = 'object'
+        FROM json_each(CASE WHEN json_typeof(e.manifest -> 'objects') = 'object'
+          THEN e.manifest -> 'objects' ELSE '{}'::json END) o
+        WHERE json_typeof(o.value -> 'team') = 'object' OR json_typeof(o.value -> 'states') = 'object'
       ), '{}'::jsonb)
     ) ORDER BY e.id)
     FROM core_extensions e
     WHERE e.status = 'active' AND e.source = 'shipped'
       AND strpos(e.manifest::text, '"' || ${name} || '"') > 0
-      AND jsonb_typeof(e.manifest -> 'roles' -> ${name}) = 'object'
+      AND json_typeof(e.manifest -> 'roles' -> ${name}) = 'object'
   `,
     sqlite: () => sql`
     SELECT json_group_array(json_object(

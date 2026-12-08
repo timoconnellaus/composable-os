@@ -70,6 +70,15 @@ export function draftSchemaName(
   return clientSchemaName(client, draftPrefix);
 }
 
+/**
+ * The schema of the preview copy of a schema that is no fleet client's: a single-client
+ * deployment's (`COS_SCHEMA`, `host`), or a test file's own. `d_` and its name, beside it in the
+ * same database; a fleet's copies are `draftSchemaName`'s.
+ */
+export function singleClientDraftSchema(schema: string): string {
+  return assertSchemaName(`${DRAFT_SCHEMA_PREFIX}_${assertSchemaName(schema)}`);
+}
+
 function schemasOf(client: ClientId | string, options: DraftSchemaOptions) {
   const source = clientSchemaName(client, options.prefix);
   const draft = draftSchemaName(client, options.draftPrefix);

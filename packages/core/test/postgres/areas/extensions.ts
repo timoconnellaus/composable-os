@@ -44,14 +44,5 @@ export const area: PostgresArea = {
     "test/stream-creator.test.ts",
     "test/video.test.ts",
   ],
-  knownFailures: {
-    // The shipped views come out in a different order: core_extensions.manifest is jsonb, which
-    // keeps no key order, and the views are listed in the order the manifest declares them.
-    "test/deals-dashboards.test.ts": [
-      {
-        name: "lists them read-only and resolves their relative values for the viewer",
-        until: "core_extensions.manifest keeps its key order (json, as the extension definitions)",
-      },
-    ],
-  },
+  knownFailures: {},
 };

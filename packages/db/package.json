@@ -45,7 +45,8 @@
     "./testing/postgres-baseline": "./testing/postgres-baseline.ts",
     "./testing/raw-sql": "./testing/raw-sql.ts",
     "./testing/postgres-suite": "./testing/postgres-suite.ts",
-    "./testing/postgres-database": "./testing/postgres-database.ts"
+    "./testing/postgres-database": "./testing/postgres-database.ts",
+    "./testing/database-meter": "./testing/database-meter.ts"
   },
   "scripts": {
     "postinstall": "node scripts/schema-version.mjs",

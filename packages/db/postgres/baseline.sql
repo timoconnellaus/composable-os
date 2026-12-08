@@ -1448,7 +1448,7 @@ CREATE TABLE core_extension_versions (
   extension_id text COLLATE "C" NOT NULL,
   commit_oid text COLLATE "C" NOT NULL,
   version text COLLATE "C" NOT NULL,
-  manifest jsonb NOT NULL,
+  manifest json NOT NULL,
   installed_at timestamptz NOT NULL,
   installed_by text COLLATE "C",
   PRIMARY KEY (extension_id, commit_oid)
@@ -1462,7 +1462,7 @@ CREATE TABLE core_extensions (
   version text COLLATE "C" NOT NULL,
   commit_oid text COLLATE "C" NOT NULL,
   last_good_commit text COLLATE "C",
-  manifest jsonb NOT NULL,
+  manifest json NOT NULL,
   failure_count bigint NOT NULL DEFAULT 0,
   user_id text COLLATE "C" NOT NULL,
   installed_at timestamptz NOT NULL,

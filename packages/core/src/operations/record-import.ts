@@ -23,6 +23,7 @@
 import { jsonColumn } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { z } from "zod";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { ValidationError } from "../errors.ts";
 import { defineOperation } from "../operation.ts";
 import { callerMover } from "../records/lifecycle.ts";
@@ -42,7 +43,8 @@ export const IMPORT_BATCH_MAX = 25;
 
 const outcome = z.enum(["created", "updated", "unchanged", "conflict", "invalid"]);
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// By content: a JSON value read back from Postgres's jsonb has its keys in jsonb's order.
+const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
 
 export const recordImport = defineOperation({
   name: "record.import",

@@ -55,7 +55,7 @@ import {
   scrubPattern,
   scrubText,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb, flag, jsonColumn } from "@composable-os/db";
 import {
   CLIENT_OBJECT,
   ClientDurableObject,
@@ -240,7 +240,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
       .selectAll()
       .where("id", "=", jobId)
       .executeTakeFirstOrThrow();
-    const records = JSON.parse(row.records) as JobSpec["records"];
+    const records = jsonColumn<JobSpec["records"]>(row.records);
     const spec: JobSpec = {
       id: row.id,
       userId: row.user_id,
@@ -249,8 +249,8 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
       role: row.role,
       profile: row.profile,
       records,
-      grant: JSON.parse(row.access) as Grant,
-      reviewEverything: row.review_everything === 1,
+      grant: jsonColumn<Grant>(row.access),
+      reviewEverything: flag(row.review_everything),
       changeSetId: null,
     };
     // Memory and pending lines as they are now, read-only (ADR 0342): the line saved on the last
@@ -444,7 +444,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
     // `agent.stop` says so in D1 first.
     if (row.state === "stopped" || row.state === "cancelled") return this.#finish("stopped", {});
     if (row.state !== "running") return;
-    const budget = JSON.parse(row.budget) as JobBudget;
+    const budget = jsonColumn<JobBudget>(row.budget);
     const user = await this.#user(spec.userId);
     spec = await this.#openChangeSet(user, spec);
 

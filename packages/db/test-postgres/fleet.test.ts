@@ -7,10 +7,17 @@
 import { env } from "cloudflare:workers";
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  isDraftScope,
+  previewCopyOf,
+  recordWouldHaveSent,
+  wouldHaveSent,
+} from "../src/client-draft.ts";
 import { ClientDirectory, environmentFor, hostMode } from "../src/client-environment.ts";
-import type { HostBindings } from "../src/client-environment-build.ts";
+import { clientOf, type HostBindings } from "../src/client-environment-build.ts";
 import { type CrmDb, createCrmDb } from "../src/handle.ts";
 import { dropSchema } from "../src/postgres.ts";
+import { draftSchemaName, dropDraftSchema } from "../src/postgres-draft.ts";
 import {
   clientSchemaName,
   createClientSchema,
@@ -52,6 +59,7 @@ const directory = () =>
   new ClientDirectory(host, {
     registrySchema,
     schemaPrefix: prefix,
+    draftSchemaPrefix: `${prefix}d`,
     codeSchemaVersion: version,
     refreshMs: 0,
   });
@@ -84,6 +92,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   for (const id of ["gym-a", "gym-b", "gym-e"]) await dropClientSchema(connection, id, { prefix });
+  await dropDraftSchema(connection, "gym-a", { draftPrefix: `${prefix}d` });
   await dropSchema(connection, registrySchema);
 });
 
@@ -102,7 +111,6 @@ describe("the client's environment on Postgres", () => {
     expect(own.COS_CLIENT_ID).toBe("gym-a");
     expect(own.HYPERDRIVE).toBeUndefined();
     expect(own.COS_REGISTRY).toBeUndefined();
-    expect(own.COS_PREVIEW_COPY).toBeUndefined();
     expect(Object.isFrozen(own.DB)).toBe(true);
     const db = createCrmDb(admission.env.DB);
     expect(db).toBe(admission.env.DB);
@@ -117,6 +125,48 @@ describe("the client's environment on Postgres", () => {
       "SELECT current_setting('search_path') AS path",
     );
     expect(path?.path).toBe(`"${clientSchemaName("gym-a", prefix)}", extensions`);
+  });
+
+  it("gives a served client its preview copy: a schema beside its own, and the draft scope over it", async () => {
+    const admission = await directory().environmentFor("gym-a");
+    if (!admission.served) throw new Error(`gym-a refused: ${admission.refused}`);
+    const copy = previewCopyOf(admission.env);
+    if (!copy) throw new Error("gym-a has no preview copy");
+    const live = createCrmDb(admission.env.DB);
+    await live.batch([raw("INSERT INTO core_meta (key, value) VALUES ('copy-test', 'live')")]);
+    const filled = await copy.fill();
+    expect(filled).toMatchObject({ method: "schema", bookmark: null, parts: 1 });
+    const draftSchema = draftSchemaName("gym-a", `${prefix}d`);
+    expect(await schemaExists(draftSchema)).toBe(true);
+    const draft = copy.environment<HostBindings>();
+    expect(isDraftScope(draft)).toBe(true);
+    expect(clientOf(draft)).toBe("gym-a");
+    const db = createCrmDb(draft.DB as CrmDb);
+    const [path] = await rows<{ path: string }>(
+      db,
+      "SELECT current_setting('search_path') AS path",
+    );
+    expect(path?.path).toBe(`"${draftSchema}", extensions`);
+    await db.batch([raw("UPDATE core_meta SET value = 'copy' WHERE key = 'copy-test'")]);
+    const value = async (handle: CrmDb) =>
+      (
+        await rows<{ value: string }>(handle, "SELECT value FROM core_meta WHERE key = 'copy-test'")
+      )[0]?.value;
+    expect(await value(db)).toBe("copy");
+    expect(await value(live)).toBe("live");
+    // Nothing sends from a draft: a refused call is recorded in the copy, not live.
+    await recordWouldHaveSent(draft.DB as CrmDb, {
+      target: "T",
+      method: "send",
+      words: "would have sent: send",
+    });
+    expect((await wouldHaveSent(draft.DB as CrmDb)).map((r) => r.words)).toEqual([
+      "would have sent: send",
+    ]);
+    expect(await wouldHaveSent(live)).toEqual([]);
+    expect(await copy.restore("any")).toBe(false);
+    await copy.discard();
+    expect(await schemaExists(draftSchema)).toBe(false);
   });
 
   it("keeps two clients apart under interleaved concurrent requests, by id and by hostname", async () => {

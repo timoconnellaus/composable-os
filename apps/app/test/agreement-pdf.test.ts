@@ -220,7 +220,7 @@ describe("staff", () => {
     expect(new TextDecoder("latin1").decode(blank)).not.toContain(acceptanceId);
     // Every staff download of a signed PDF is audited.
     const row = await rawSql.first<{ result: string }>(
-      "SELECT result FROM core_audit WHERE operation = 'agreement.acceptance.pdf' AND result LIKE ?",
+      "SELECT result FROM core_audit WHERE operation = 'agreement.acceptance.pdf' AND CAST(result AS text) LIKE ?",
       `%${acceptanceId}%`,
     );
     expect(row?.result).toBeTruthy();

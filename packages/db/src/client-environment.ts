@@ -19,6 +19,11 @@
 
 import { callbackHostname, isCallbackHostname } from "./callbacks.ts";
 import {
+  buildDraftEnvironment,
+  PREVIEW_COPY_NAME,
+  type SchemaPreviewCopy,
+} from "./client-draft.ts";
+import {
   BINDING_WRAPPERS,
   type BindingWrapper,
   buildClientEnvironment,
@@ -33,8 +38,10 @@ import {
 import type { CrmDb } from "./handle.ts";
 import { expectedSchemaVersion } from "./migrate.ts";
 import { createPostgresCrmDb } from "./postgres.ts";
+import { draftSchemaName, singleClientDraftSchema } from "./postgres-draft.ts";
 import {
   clientDatabase,
+  clientSchemaName,
   hyperdriveConnection,
   REGISTRY_SCHEMA,
   readPostgresRegistry,
@@ -42,6 +49,7 @@ import {
   readPostgresSecretRows,
   registryDb,
 } from "./postgres-fleet.ts";
+import { previewCopyOverSchema, schemaPreviewCopy } from "./postgres-preview.ts";
 import {
   CLIENT_ENVIRONMENTS,
   type ClientAddresses,
@@ -123,9 +131,17 @@ export function singleClientEnv<E extends object>(env: E): E {
   const connection = hyperdriveConnection(bindings.HYPERDRIVE, {
     onError: (error) => console.warn(`a Postgres connection ended: ${error.message}`),
   });
-  const built = Object.freeze({
+  const schema = bindings.COS_SCHEMA;
+  // The builder's preview copy: a schema beside the deployment's (postgres-preview.ts), its draft
+  // scope made over this environment when first asked for.
+  const copy = previewCopyOverSchema(
+    { connection, source: schema, draft: singleClientDraftSchema(schema) },
+    (database) => buildDraftEnvironment(built, { database, client: null }),
+  );
+  const built: E = Object.freeze({
     ...env,
-    DB: createPostgresCrmDb({ connection, schema: bindings.COS_SCHEMA }),
+    DB: createPostgresCrmDb({ connection, schema }),
+    [PREVIEW_COPY_NAME]: copy,
   }) as E;
   singleOnPostgres.set(env, built);
   return built;
@@ -187,6 +203,8 @@ interface RegistryReader {
   secretRows(client: ClientId): Promise<readonly SecretRow[]>;
   /** The client's database, on Postgres (its schema's handle); null on D1 (cos-client-db). */
   database(client: ClientId): CrmDb | null;
+  /** Its preview copy, a schema beside its own, on Postgres; null on D1 (cos-client-db's). */
+  copy(client: ClientId): SchemaPreviewCopy | null;
 }
 
 function d1Registry(registry: D1Database): RegistryReader {
@@ -196,6 +214,7 @@ function d1Registry(registry: D1Database): RegistryReader {
     secretRows: async (client) =>
       (await registry.prepare(SECRET_ROWS_SQL).bind(client).all<SecretRow>()).results,
     database: () => null,
+    copy: () => null,
   };
 }
 
@@ -208,6 +227,12 @@ function postgresRegistry(env: HostBindings, options: ClientDirectoryOptions): R
     snapshot: () => readPostgresRegistry(registry),
     secretRows: (client) => readPostgresSecretRows(registry, client),
     database: (client) => clientDatabase(connection, client, prefix),
+    copy: (client) =>
+      schemaPreviewCopy({
+        connection,
+        source: clientSchemaName(client, options.schemaPrefix),
+        draft: draftSchemaName(client, options.draftSchemaPrefix),
+      }),
   };
 }
 
@@ -227,6 +252,8 @@ export interface ClientDirectoryOptions {
   registrySchema?: string;
   /** On Postgres: the first part of each client's schema name (tests; a deployment's is `c`). */
   schemaPrefix?: string;
+  /** On Postgres: the first part of each preview copy's schema name (tests; a deployment's is `d`). */
+  draftSchemaPrefix?: string;
 }
 
 /**
@@ -356,6 +383,7 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
     const cached = this.#environments.get(record.id);
     if (cached) return { served: true, client: record, env: cached };
     const database = this.#registry.database(record.id);
+    const copy = this.#registry.copy(record.id);
     const built = buildClientEnvironment(this.#env, {
       client: record,
       settings: snapshot.settings.get(record.id) ?? {},
@@ -365,6 +393,7 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
         : {}),
       senderDomains: snapshot.senderDomains.get(record.id) ?? [],
       ...(database ? { database } : {}),
+      ...(copy ? { copy } : {}),
     }) as E;
     // Two requests may build at once: the first one kept is every later request's. One built
     // from a registry read since replaced serves its own request and is not kept.
