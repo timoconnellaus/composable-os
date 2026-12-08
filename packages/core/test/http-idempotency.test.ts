@@ -517,7 +517,7 @@ it("erasing a person removes their stored replies, and any other reply that name
   // The fixtures' principals have no account row; this one needs one for erase to find.
   const at = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, status, link_state, created_at, updated_at) VALUES (?, ?, ?, 1, 'active', 'linked', ?, ?)",
+    "INSERT INTO core_customer (id, person_id, email, email_verified, status, link_state, created_at, updated_at) VALUES (?, ?, ?, true, 'active', 'linked', ?, ?)",
     c.principal.customerId,
     c.principal.personId,
     `${unique("c")}@example.com`,
