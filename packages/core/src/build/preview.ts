@@ -189,10 +189,7 @@ export async function previewViewersOf(db: CrmDb): Promise<PreviewViewers | null
  * and a Person with a verified customer account. Only ever called on a copy (its caller fills the
  * copy first); the rows live and die with it. Answers the ones already made.
  */
-export async function makePreviewViewers(
-  db: CrmDb,
-  now = new Date(),
-): Promise<PreviewViewers> {
+export async function makePreviewViewers(db: CrmDb, now = new Date()): Promise<PreviewViewers> {
   const made = await previewViewersOf(db);
   if (made) return made;
   const at = now.toISOString();

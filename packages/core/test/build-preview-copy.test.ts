@@ -104,7 +104,9 @@ beforeEach(async () => {
 });
 
 describe("the preview (criteria 1 and 5)", () => {
-  it("fills the copy when opened, with its sample viewers, and answers a ticket for each viewer", { timeout: COPY_TIMEOUT }, async () => {
+  it("fills the copy when opened, with its sample viewers, and answers a ticket for each viewer", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
     const opened = (await invoke(
       "build.preview",
       { viewer: "owner", to: "/people" },
@@ -147,7 +149,9 @@ describe("the preview (criteria 1 and 5)", () => {
 });
 
 describe("changes on the copy (criteria 1 and 6)", () => {
-  it("applies each change to the copy as it is made, and Undo rebuilds the copy without it", { timeout: COPY_TIMEOUT }, async () => {
+  it("applies each change to the copy as it is made, and Undo rebuilds the copy without it", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
     await invoke("build.preview", {}, withPreview(owner));
     const kept = unique("Kept board ");
     const undone = unique("Undone board ");
@@ -165,7 +169,9 @@ describe("changes on the copy (criteria 1 and 6)", () => {
     expect(await titleOn(copy.rawSql, undone)).toBe(0);
   });
 
-  it("Refresh fills a new copy from live and replays the draft and its sample rows", { timeout: COPY_TIMEOUT }, async () => {
+  it("Refresh fills a new copy from live and replays the draft and its sample rows", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
     await invoke("build.preview", {}, withPreview(owner));
     const board = unique("Refreshed board ");
     await change("dashboard.create", { title: board, shared: true });
@@ -189,7 +195,9 @@ describe("changes on the copy (criteria 1 and 6)", () => {
 });
 
 describe("sample rows and Publish (criteria 7 and 8)", () => {
-  it("makes sample rows on the copy only; Publish replays on a fresh copy before live and never publishes them", { timeout: COPY_TIMEOUT }, async () => {
+  it("makes sample rows on the copy only; Publish replays on a fresh copy before live and never publishes them", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
     await invoke("build.preview", {}, withPreview(owner));
     const board = unique("Published board ");
     await change("dashboard.create", { title: board, shared: true });
@@ -222,7 +230,9 @@ describe("sample rows and Publish (criteria 7 and 8)", () => {
     expect(await tables()).toBe(0);
   });
 
-  it("refuses sample rows anywhere but the copy, and more than 20 at once", { timeout: COPY_TIMEOUT }, async () => {
+  it("refuses sample rows anywhere but the copy, and more than 20 at once", {
+    timeout: COPY_TIMEOUT,
+  }, async () => {
     await expect(
       invokeByName(
         "build.sample",

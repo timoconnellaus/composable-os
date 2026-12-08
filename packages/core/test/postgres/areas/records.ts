@@ -65,49 +65,11 @@ export const area: PostgresArea = {
     "test/views.test.ts",
   ],
   knownFailures: {
-    "test/duplicates.test.ts": [
-      // person.merge reads the outside list's matches.
-      { name: "person.create, person.update and person.merge", until: U.outsideMatch },
-      // person.merge reads the outside list's matches.
-      { name: "trashed and merged records close their pairs", until: U.outsideMatch },
-      // erase scans builder changes.
-      {
-        name: "erasing or purging a record removes its pairs, dismissed ones too",
-        until: U.buildErase,
-      },
-      // erase scans builder changes.
-      {
-        name: "an erased organisation leaves no reason naming it on other pairs",
-        until: U.buildErase,
-      },
-      // every merge fails on the outside list's matches.
-      {
-        name: "merges 50 groups through person.merge, each audited, and lists failures",
-        until: U.outsideMatch,
-      },
-      // the merges' dry run fails on the outside list's matches.
-      { name: "an AI client's bulk merge is one titled change set", until: U.outsideMatch },
-    ],
-    "test/erase-assistant.test.ts": [
-      {
-        name: "scrubs every thread that referenced the person, and only those",
-        until: U.threadRefs,
-      },
-      {
-        name: "refuses to erase where threads that mention the person cannot be reached",
-        until: U.threadRefs,
-      },
-      { name: "an organisation erase scrubs its id and name", until: U.threadRefs },
-    ],
     "test/erase-stores.test.ts": [
       { name: "leaves nothing identifying the person anywhere", until: U.suggested },
       {
         name: "re-ingested mail drops an erased address: no links, payload entry, suggestion or body",
         until: U.folded,
-      },
-      {
-        name: "matches domains, website, street lines and former values, and clears relations",
-        until: U.buildErase,
       },
       {
         name: "keeps a body a person is still on, rewritten without the organisation's terms",
@@ -117,11 +79,6 @@ export const area: PostgresArea = {
         name: "a person erase still drops the body of an email the organisation is still on",
         until: U.suggested,
       },
-      { name: "keeps the snippet only when the body cannot be rewritten", until: U.suggested },
-      {
-        name: "without blob storage, drops the reference (it cannot rewrite) and keeps the snippet",
-        until: U.suggested,
-      },
       { name: "re-applies an erasure after a restore brings the record back", until: U.folded },
     ],
     "test/erase.test.ts": [
@@ -129,19 +86,6 @@ export const area: PostgresArea = {
         name: "hard-deletes the person and redacts their personal data in the audit log",
         until: U.folded,
       },
-      {
-        name: "still refuses ordinary updates and deletes of audit rows afterwards",
-        until: U.buildErase,
-      },
-      {
-        name: "erases records that were merged into the person, and works from Trash",
-        until: U.outsideMatch,
-      },
-      {
-        name: "is admin-only and hard-deletes the organisation with its domains and affiliations",
-        until: U.buildErase,
-      },
-      { name: "leaves no personal data in audit content or the search index", until: U.folded },
       {
         name: "redacts pending actions that touch or mention the person and rejects waiting ones",
         until: U.folded,
@@ -157,143 +101,18 @@ export const area: PostgresArea = {
         name: "is looked up through migration 0955's index, and writing an address costs no more for it",
         until: U.meter,
       },
-      {
-        name: "counts every Person sharing one, one in the Trash too, in two bound values",
-        until: U.folded,
-      },
-    ],
-    "test/merge.test.ts": [
-      {
-        name: "moves emails, phones, affiliations, activities, tasks and tags onto the survivor",
-        until: U.outsideMatch,
-      },
-      {
-        name: "gives the survivor the merged person's primary job when it has none",
-        until: U.outsideMatch,
-      },
-      // the gate's dry run of person.merge.
-      {
-        name: "is destructive, so the gate sends AI merges to review under Balanced",
-        until: U.outsideMatch,
-      },
-    ],
-    "test/note-kinds.test.ts": [
-      {
-        name: "moves to another kind in use, and its sections are rewritten from the template",
-        until: U.aiSummary,
-      },
-      { name: "an erase scrubs a surviving note's sections as well as its body", until: U.folded },
-    ],
-    "test/parties.test.ts": [
-      {
-        name: "merge moves the merged person's parties to the one kept, once per role",
-        until: U.outsideMatch,
-      },
-      {
-        name: "erase takes the erased person's parties, and clears another party's note naming them",
-        until: U.buildErase,
-      },
     ],
     "test/person-codes.test.ts": [
-      {
-        name: "erase removes the Person's codes, cards, PIN and the dependants' codes on their app",
-        until: U.folded,
-      },
-      {
-        name: "merge moves cards to the survivor and keeps the survivor's PIN",
-        until: U.notesScope,
-      },
       {
         name: "one identification runs a bounded handful of statements, each with few bound values",
         until: U.meter,
       },
     ],
-    "test/record-files.test.ts": [
-      {
-        name: "erasing a Person deletes the files of every note about them, and nothing is left readable",
-        until: U.buildErase,
-      },
-      {
-        name: "a merge takes a note's files to the survivor: they follow their note",
-        until: U.notesScope,
-      },
-    ],
     "test/record.test.ts": [{ name: "stores every type and reads it back", until: U.related }],
-    "test/restricted-fields.test.ts": [
-      {
-        name: "has no column, no view column and no registry field; its object names it apart",
-        until: U.extHelpers,
-      },
-      // the author's read.
-      { name: "is kept apart from the record, read back by its author only", until: U.visRecords },
-      // the author's read.
-      {
-        name: "changing only it leaves the record as it was; an empty value removes it; too long is refused",
-        until: U.visRecords,
-      },
-      {
-        name: "record reads, writes, lists, query.sql, search, export and the audit hold none of it",
-        until: U.querySql,
-      },
-      {
-        name: "erasing the author deletes their values; another's words naming them lose the terms",
-        until: U.folded,
-      },
-      // the Trash purge.
-      { name: "purging a Person from the Trash deletes the values they wrote", until: U.bookings },
-      // the author's read.
-      {
-        name: "1: an object's rename takes its restricted values with it, and erase still reaches them",
-        until: U.visRecords,
-      },
-      // follows from the case before it (its object renamed).
-      {
-        name: "2: a record erase deletes through a required relation loses its values, whoever wrote them",
-        until: U.visRecords,
-      },
-    ],
-    "test/restricted-permissions.test.ts": [
-      {
-        name: "admins and accounts granted the rosterers' permission roster; nobody else",
-        until: U.staffing,
-      },
-      {
-        name: "a deactivated account, or a pack no longer active, makes nobody a rosterer by grant",
-        until: U.staffing,
-      },
-      {
-        name: "the numbers are the pack's settings, stored or declared, within bounds",
-        until: U.staffing,
-      },
-    ],
-    "test/states.test.ts": [
-      {
-        name: "queues an allowed move without writing history, and writes it when a person approves",
-        until: U.approvals,
-      },
-    ],
-    "test/trash-states-and-fold.test.ts": [
-      // the fold check's group_concat (extensions/reconciler.ts).
-      {
-        name: "is refused while live records would clash once folded, naming them",
-        until: U.step7,
-      },
-    ],
     "test/trash.test.ts": [
-      {
-        name: "hard-deletes only records deleted more than 30 days ago, and audits it as an automation",
-        until: U.bookings,
-      },
       {
         name: "hard-deletes activities and tasks deleted more than 30 days ago, with links and search entries",
         until: U.bookings,
-      },
-      { name: "works through a backlog in rounds of at most 100", until: U.bookings },
-    ],
-    "test/view-audit.test.ts": [
-      {
-        name: "audit.list filters by user, actor, operation, record and date, and paginates",
-        until: U.notesScope,
       },
     ],
   },
