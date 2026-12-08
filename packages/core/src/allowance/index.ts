@@ -20,6 +20,7 @@
 //
 // The refusal (`invalid_input`, details { rule: "allowance", reason, … }) is read from the
 // database's message by toOperationError (errors.ts, `allowanceRefusal`).
+import type { Dialect } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { newId } from "../ids.ts";
 import type { RecordRef } from "../operation.ts";
@@ -104,7 +105,7 @@ export function termsSyncStatements(
   const where = target === "all" ? "true" : "t.id = ?";
   return [
     CompiledQuery.raw(
-      `INSERT INTO core_allowance (object_type, record_id, person_id, uses, per, zone, valid_from, valid_until, from_date, until_date, live, trashed, updated_at) SELECT ${q(storage.object)}, t.id, ${person}, ${uses}, ${per}, ${zone}, ${instant(storage.from)}, ${instant(storage.until)}, ${day(storage.from)}, ${day(storage.until)}, ${live}, CASE WHEN t.deleted_at IS NULL THEN false ELSE true END, ? FROM ${storage.table} t WHERE ${where} ON CONFLICT (object_type, record_id) DO UPDATE SET person_id = excluded.person_id, uses = excluded.uses, per = excluded.per, zone = excluded.zone, valid_from = excluded.valid_from, valid_until = excluded.valid_until, from_date = excluded.from_date, until_date = excluded.until_date, live = excluded.live, trashed = excluded.trashed, updated_at = excluded.updated_at`,
+      `INSERT INTO core_allowance (object_type, record_id, person_id, uses, per, zone, valid_from, valid_until, from_date, until_date, live, trashed, updated_at) SELECT ${q(storage.object)}, t.id, ${person}, ${uses}, ${per}, ${zone}, ${instant(storage.from)}, ${instant(storage.until)}, ${day(storage.from)}, ${day(storage.until)}, ${live}, CASE WHEN t.deleted_at IS NULL THEN false ELSE true END, ${pg ? "CAST(? AS timestamptz)" : "?"} FROM ${storage.table} t WHERE ${where} ON CONFLICT (object_type, record_id) DO UPDATE SET person_id = excluded.person_id, uses = excluded.uses, per = excluded.per, zone = excluded.zone, valid_from = excluded.valid_from, valid_until = excluded.valid_until, from_date = excluded.from_date, until_date = excluded.until_date, live = excluded.live, trashed = excluded.trashed, updated_at = excluded.updated_at`,
       [orgZone, now, ...(target === "all" ? [] : [target.id])],
     ),
     CompiledQuery.raw(
@@ -147,9 +148,17 @@ export interface SpendRequest {
   id?: string;
 }
 
-function periodInsert(holder: RecordRef, period: AllowancePeriod, zone: string, now: string) {
+function periodInsert(
+  holder: RecordRef,
+  period: AllowancePeriod,
+  zone: string,
+  now: string,
+  dialect: Dialect,
+) {
+  // Postgres reads a bound value in a SELECT list as text: the instants are named as such.
+  const at = dialect === "postgres" ? "CAST(? AS timestamptz)" : "?";
   return CompiledQuery.raw(
-    "INSERT INTO core_allowance_period (object_type, record_id, period, per, zone, starts_at, ends_at, uses, used, updated_at) SELECT a.object_type, a.record_id, ?, ?, ?, ?, ?, a.uses, 0, ? FROM core_allowance a WHERE a.object_type = ? AND a.record_id = ? ON CONFLICT (object_type, record_id, period, zone) DO NOTHING",
+    `INSERT INTO core_allowance_period (object_type, record_id, period, per, zone, starts_at, ends_at, uses, used, updated_at) SELECT a.object_type, a.record_id, ?, ?, ?, ${at}, ${at}, a.uses, 0, ${at} FROM core_allowance a WHERE a.object_type = ? AND a.record_id = ? ON CONFLICT (object_type, record_id, period, zone) DO NOTHING`,
     [period.key, period.per, zone, period.startsAt, period.endsAt, now, holder.object, holder.id],
   );
 }
@@ -161,13 +170,14 @@ function periodInsert(holder: RecordRef, period: AllowancePeriod, zone: string, 
 export function spendStatements(
   request: SpendRequest,
   now: string,
+  dialect: Dialect = "sqlite",
 ): { id: string; statements: CompiledQuery[] } {
   const id = request.id ?? newId("allowanceUse");
   const { holder, period, zone } = request;
   return {
     id,
     statements: [
-      periodInsert(holder, period, zone, now),
+      periodInsert(holder, period, zone, now, dialect),
       CompiledQuery.raw(
         "UPDATE core_allowance_period SET used = used + 1, updated_at = ? WHERE object_type = ? AND record_id = ? AND period = ? AND zone = ?",
         [now, holder.object, holder.id, period.key, zone],
@@ -220,10 +230,11 @@ export function rekeyStatements(
   use: { id: string; holder: RecordRef; period: string; zone: string },
   to: { period: AllowancePeriod; zone: string },
   now: string,
+  dialect: Dialect = "sqlite",
 ): CompiledQuery[] {
   const { holder } = use;
   return [
-    periodInsert(holder, to.period, to.zone, now),
+    periodInsert(holder, to.period, to.zone, now, dialect),
     CompiledQuery.raw(
       "UPDATE core_allowance_period SET used = used - 1, updated_at = ? WHERE object_type = ? AND record_id = ? AND period = ? AND zone = ?",
       [now, holder.object, holder.id, use.period, use.zone],

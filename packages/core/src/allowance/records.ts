@@ -16,7 +16,7 @@
 // In the approval queue's dry run (writes discarded) a spend is judged exactly as a real one is,
 // against the counters as they are plus what the same call has already spent or given back.
 
-import { flag } from "@composable-os/db";
+import { dialectOf, flag, onPostgres } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import {
   type AllowanceRefusalDetails,
@@ -294,7 +294,13 @@ export async function holderWrite(
     }
   }
   const zone = await orgZone(ctx);
-  const statements = termsSyncStatements(holderStorage(object), { id }, zone, ctx.now);
+  const statements = termsSyncStatements(
+    holderStorage(object),
+    { id },
+    zone,
+    ctx.now,
+    onPostgres(ctx.db),
+  );
   if (before === null) return statements;
   const stored = await storedTerms(ctx, { object: object.name, id });
   if (!stored) return statements;
@@ -333,6 +339,7 @@ export async function holderWrite(
         { id: use.id, holder, period: use.period, zone: use.zone },
         { period: to, zone: nextZone },
         ctx.now,
+        dialectOf(ctx.db),
       ),
     );
   }
@@ -378,7 +385,13 @@ export async function holderTrash(
   id: string,
 ): Promise<CompiledQuery[]> {
   if (!holderOf(object)) return [];
-  return termsSyncStatements(holderStorage(object), { id }, await orgZone(ctx), ctx.now);
+  return termsSyncStatements(
+    holderStorage(object),
+    { id },
+    await orgZone(ctx),
+    ctx.now,
+    onPostgres(ctx.db),
+  );
 }
 
 // --- Spenders ------------------------------------------------------------------------------------
@@ -799,6 +812,7 @@ async function spendFor(
       movedFrom: options.movedFrom ?? null,
     },
     ctx.now,
+    dialectOf(ctx.db),
   );
   return { holder: chosen.id, statements };
 }

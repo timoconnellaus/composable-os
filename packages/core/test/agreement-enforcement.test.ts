@@ -722,28 +722,37 @@ describe("the race (criterion 2)", () => {
     },
     "an erase": (other) => run("person.erase", { id: other }, staff()),
   };
-  for (const [what, bump] of Object.entries(BUMPS)) {
-    it(`${what} committed between the read and the commit fails an order's and a visit's batch`, async () => {
-      const buyer = await agreed("bumped");
-      for (const target of ["order", VISIT] as const) {
-        const other = (
-          await run<{ id: string }>("person.create", { givenName: unique("Other") }, staff())
-        ).id;
-        remove = onRecordMove(target, async () => {
-          remove?.();
-          remove = null;
-          await bump(other);
-        });
-        const call =
-          target === "order"
-            ? startOrder(PASS, pass, as(buyer.principal))
-            : visit(as(buyer.principal), {});
-        expect((await refusal(call)).details.rule).toBe("agreements_changed");
-      }
-      // Nothing changed for them: the retry goes through.
-      await visit(as(buyer.principal), {});
-    });
+  // One case each, named in full (an area's known failures name a case by its literal name).
+  async function bumpedBetween(bump: (other: string) => Promise<unknown>) {
+    const buyer = await agreed("bumped");
+    for (const target of ["order", VISIT] as const) {
+      const other = (
+        await run<{ id: string }>("person.create", { givenName: unique("Other") }, staff())
+      ).id;
+      remove = onRecordMove(target, async () => {
+        remove?.();
+        remove = null;
+        await bump(other);
+      });
+      const call =
+        target === "order"
+          ? startOrder(PASS, pass, as(buyer.principal))
+          : visit(as(buyer.principal), {});
+      expect((await refusal(call)).details.rule).toBe("agreements_changed");
+    }
+    // Nothing changed for them: the retry goes through.
+    await visit(as(buyer.principal), {});
   }
+  it("a minor mark committed between the read and the commit fails an order's and a visit's batch", () =>
+    bumpedBetween(BUMPS["a minor mark"] as (other: string) => Promise<unknown>));
+  it("a family link committed between the read and the commit fails an order's and a visit's batch", () =>
+    bumpedBetween(BUMPS["a family link"] as (other: string) => Promise<unknown>));
+  it("the Trash committed between the read and the commit fails an order's and a visit's batch", () =>
+    bumpedBetween(BUMPS["the Trash"] as (other: string) => Promise<unknown>));
+  it("a merge committed between the read and the commit fails an order's and a visit's batch", () =>
+    bumpedBetween(BUMPS["a merge"] as (other: string) => Promise<unknown>));
+  it("an erase committed between the read and the commit fails an order's and a visit's batch", () =>
+    bumpedBetween(BUMPS["an erase"] as (other: string) => Promise<unknown>));
 });
 
 describe("agree again is not retroactive (criterion 3)", () => {

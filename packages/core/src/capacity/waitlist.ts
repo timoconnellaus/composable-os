@@ -16,6 +16,7 @@
 //
 // Promotion itself is a host step from a current read (ADR 0437): operations/waitlist.ts and the
 // minute cron. A hold nobody can take, and every hold from the cut-off on, is given back there.
+import { type Dialect, dialectOf } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -156,8 +157,16 @@ export function handOnStatements(
   claims: readonly string[],
   id: string,
   now: string,
+  dialect: Dialect,
 ): CompiledQuery[] {
-  const released = `EXISTS (SELECT 1 FROM core_capacity_claim r WHERE r.id IN (SELECT value FROM json_each(?)) AND r.object_type = ? AND r.record_id = ? AND r.state = 'released' AND r.released_at = ?)`;
+  const pg = dialect === "postgres";
+  // The claims, a JSON array bound as one value; Postgres reads a bound instant in a SELECT list
+  // as text, so it is named.
+  const ids = pg
+    ? "(SELECT v FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS v)"
+    : "(SELECT value FROM json_each(?))";
+  const at = pg ? "CAST(? AS timestamptz)" : "?";
+  const released = `EXISTS (SELECT 1 FROM core_capacity_claim r WHERE r.id IN ${ids} AND r.object_type = ? AND r.record_id = ? AND r.state = 'released' AND r.released_at = ?)`;
   const conditions = `${released} AND ${waitersSql(t)}`;
   const params = [JSON.stringify(claims), t.claims.object, on, now, on, t.waitlist.state, claimant];
   return [
@@ -166,7 +175,7 @@ export function handOnStatements(
       [now, t.claims.object, on, ...params],
     ),
     CompiledQuery.raw(
-      `INSERT INTO core_capacity_claim (id, object_type, record_id, pool_object_type, pool_record_id, quantity, state, for_type, for_id, created_at, updated_at) SELECT ?, ?, ?, NULL, NULL, 1, 'held', ?, ?, ?, ? WHERE ${conditions}`,
+      `INSERT INTO core_capacity_claim (id, object_type, record_id, pool_object_type, pool_record_id, quantity, state, for_type, for_id, created_at, updated_at) SELECT ?, ?, ?, NULL, NULL, 1, 'held', ?, ?, ${at}, ${at} WHERE ${conditions}`,
       [id, t.claims.object, on, WAITLIST_FOR, t.object.name, now, now, ...params],
     ),
   ];
@@ -195,7 +204,9 @@ export async function handOnAfterRelease(
   const claims = await liveClaimIds(ctx.db, object.name, id);
   if (!claims.length) return;
   if (!(await beforeCutoff(ctx, t, { [t.claims.on]: on }))) return;
-  ctx.write(...handOnStatements(t, on, id, claims, newId("capacityClaim"), ctx.now));
+  ctx.write(
+    ...handOnStatements(t, on, id, claims, newId("capacityClaim"), ctx.now, dialectOf(ctx.db)),
+  );
 }
 
 /**
@@ -438,7 +449,17 @@ export async function waitlistMove(
     // state holding nothing, hands nothing on. The SQL is keyed to these claims being released.
     const claims = await liveClaimIds(ctx.db, object.name, id);
     if (claims.length && (await beforeCutoff(ctx, t, before ?? after))) {
-      ctx.write(...handOnStatements(t, onBefore, id, claims, newId("capacityClaim"), ctx.now));
+      ctx.write(
+        ...handOnStatements(
+          t,
+          onBefore,
+          id,
+          claims,
+          newId("capacityClaim"),
+          ctx.now,
+          dialectOf(ctx.db),
+        ),
+      );
     }
   }
 }
