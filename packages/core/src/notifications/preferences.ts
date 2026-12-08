@@ -3,8 +3,8 @@
 // connections email and Slack go out through, escalation of unread approvals, the digest hour) and
 // the admin channel routes (deal won → #sales). Every reader tolerates a missing or broken value:
 // it falls back to "deliver nothing externally", never to something louder.
-import { type CoreDatabase, flag } from "@composable-os/db";
-import type { Kysely } from "kysely";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
+import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { jsonList } from "../records/common.ts";
 import {
@@ -47,17 +47,18 @@ export const DEFAULT_PREFERENCES: UserNotificationPreferences = {
   digestInApp: true,
 };
 
-function parseJson(text: string | null | undefined): unknown {
+/** A JSON column holding an object or an array (`jsonb` on Postgres, text on D1). */
+function parseJson(text: unknown): unknown {
   if (text == null) return undefined;
   try {
-    return JSON.parse(text) as unknown;
+    return jsonColumn<unknown>(text);
   } catch {
     return undefined;
   }
 }
 
 /** Parses a stored channels value, dropping unknown types and channels. */
-export function parsePreferenceChannels(text: string | null | undefined): NotificationPreferences {
+export function parsePreferenceChannels(text: unknown): NotificationPreferences {
   const raw = parseJson(text);
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const out: NotificationPreferences = {};
@@ -109,8 +110,9 @@ export function savePreferencesStatement(
   now: string,
 ) {
   const channels = JSON.stringify(preferences.channels);
-  const digest = preferences.digest ? 1 : 0;
-  const digest_in_app = preferences.digestInApp ? 1 : 0;
+  // Flags, written `true`/`false` (Postgres's `boolean`; SQLite stores 1/0).
+  const digest = sql<number>`${sql.lit(preferences.digest)}`;
+  const digest_in_app = sql<number>`${sql.lit(preferences.digestInApp)}`;
   return db
     .insertInto("core_notification_preference")
     .values({ user_id: userId, channels, digest, digest_in_app, updated_at: now })
@@ -161,7 +163,7 @@ export async function loadDeliverySettings(db: Kysely<CoreDatabase>): Promise<De
   return parseDeliverySettings(row?.value);
 }
 
-export function parseDeliverySettings(text: string | null | undefined): DeliverySettings {
+export function parseDeliverySettings(text: unknown): DeliverySettings {
   const raw = parseJson(text);
   const merged =
     raw && typeof raw === "object" && !Array.isArray(raw)
@@ -215,7 +217,7 @@ export const notificationRouteSchema = z.object({
 export type NotificationRoute = z.infer<typeof notificationRouteSchema>;
 
 /** The routes; a broken value means no routes. Invalid entries are dropped one by one. */
-export function parseRoutes(text: string | null | undefined): NotificationRoute[] {
+export function parseRoutes(text: unknown): NotificationRoute[] {
   const raw = parseJson(text);
   if (!Array.isArray(raw)) return [];
   const out: NotificationRoute[] = [];

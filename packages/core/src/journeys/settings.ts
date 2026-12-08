@@ -2,7 +2,7 @@
 // Whether journeys send on their own (off on deploy until a human admin turns it on, as ADR 0590's
 // D1; read by the send decision in step 4), the cap per Person, and the addresses a journey's
 // replies may go to (a journey cannot point replies at an outside address).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 
@@ -41,7 +41,7 @@ export async function loadJourneySettings(db: Kysely<CoreDatabase>): Promise<Jou
     .executeTakeFirst();
   if (!row) return DEFAULTS;
   try {
-    const parsed = journeySettingsSchema.safeParse(JSON.parse(row.value));
+    const parsed = journeySettingsSchema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data : DEFAULTS;
   } catch {
     return DEFAULTS;

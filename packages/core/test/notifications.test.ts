@@ -3,7 +3,7 @@
 // the per-user inbox (list, unread count, mark read), links → app paths, retention, and that the
 // inbox queries keep to their indexes (EXPLAIN QUERY PLAN, rows read).
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn, onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -237,12 +237,12 @@ describe("notification.send", () => {
     });
     const out = await invoke("notification.send", input, ctx);
     expect(out).toEqual({ sent: 1, userIds: [member.id], notes: [] });
-    // The same key again is ignored (INSERT OR IGNORE on the dedupe index).
+    // The same key again is ignored (ON CONFLICT DO NOTHING on the dedupe index).
     await invoke("notification.send", input, ctx);
     const mine = (await rows(member.id)).filter((r) => r.dedupe_key === `won:${id}`);
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ type: "automation.message", read_at: null });
-    expect(JSON.parse(String(mine[0]?.source))).toEqual({
+    expect(jsonColumn(mine[0]?.source)).toEqual({
       actor: "automation",
       userId: admin.id,
       automationId: "deals.wonOnboarding",
@@ -347,37 +347,67 @@ describe("the inbox", () => {
 // --- Cost: indexes, rows read, retention ----------------------------------------------------
 
 let rowsRead = 0;
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all" || p === "run" || p === "first") {
-                return async () => {
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const meteredDb = createCrmDb(metered);
+let metered: ReturnType<typeof createCrmDb> | undefined;
+/**
+ * D1's rows_read meter over `env.DB`, built when first used: the Postgres run has no `env.DB`, so
+ * its cases fail there (known failures until the foundation's statement meter), and the file loads.
+ */
+function meteredDb(): ReturnType<typeof createCrmDb> {
+  if (onPostgres(db)) {
+    throw new Error(
+      "D1's rows_read meter has no Postgres form (until the foundation's statement meter)",
+    );
+  }
+  metered ??= createCrmDb(
+    new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === "prepare") {
+          return (query: string) => {
+            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
+              new Proxy(stmt, {
+                get(s, p) {
+                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
+                  if (p === "all" || p === "run" || p === "first") {
+                    return async () => {
+                      const result = await s.all();
+                      rowsRead += result.meta.rows_read;
+                      return result;
+                    };
+                  }
+                  const value = Reflect.get(s, p);
+                  return typeof value === "function" ? value.bind(s) : value;
+                },
+              });
+            return wrap(target.prepare(query));
+          };
+        }
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }),
+  );
+  return metered;
+}
 
 async function plan(query: string, ...params: unknown[]): Promise<string> {
   const results = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${query}`, ...params);
   return results.map((r) => r.detail).join("\n");
+}
+
+/**
+ * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, D1's cap), in one
+ * batch: the same SQL on both databases, every value computed here.
+ */
+async function insertRows(head: string, tuple: string, rows: unknown[][]): Promise<void> {
+  const per = Math.max(1, Math.floor(99 / Math.max(1, rows[0]?.length ?? 1)));
+  const statements = [];
+  for (let i = 0; i < rows.length; i += per) {
+    const chunk = rows.slice(i, i + per);
+    statements.push(
+      rawSql.statement(`${head} VALUES ${chunk.map(() => tuple).join(", ")}`, ...chunk.flat()),
+    );
+  }
+  await rawSql.batch(statements);
 }
 
 describe("cost", () => {
@@ -386,21 +416,26 @@ describe("cost", () => {
   beforeAll(async () => {
     busy = await createUser("member");
     light = await createUser("member");
-    // 3,000 notifications for someone else, 40 for `light` (10 unread).
-    await rawSql.run(
-      `INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 3000)
-       SELECT printf('ntf_busy%06d', i), ?, 'system.message', 'x',
-         strftime('%Y-%m-%dT%H:%M:%fZ', '2026-10-01', '+' || i || ' minutes'), NULL FROM k`,
-      busy.id,
+    // 3,000 notifications for someone else, 40 for `light` (10 unread), a minute apart.
+    const at = (i: number) =>
+      new Date(Date.parse("2026-10-01T00:00:00.000Z") + i * 60_000).toISOString();
+    const pad = (i: number) => String(i).padStart(6, "0");
+    const head = "INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)";
+    const tuple = "(?, ?, 'system.message', 'x', ?, ?)";
+    await insertRows(
+      head,
+      tuple,
+      Array.from({ length: 3000 }, (_, k) => [`ntf_busy${pad(k + 1)}`, busy.id, at(k + 1), null]),
     );
-    await rawSql.run(
-      `INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 40)
-       SELECT printf('ntf_light%06d', i), ?, 'system.message', 'x',
-         strftime('%Y-%m-%dT%H:%M:%fZ', '2026-10-01', '+' || i || ' minutes'),
-         CASE WHEN i <= 30 THEN '2026-10-02T00:00:00.000Z' END FROM k`,
-      light.id,
+    await insertRows(
+      head,
+      tuple,
+      Array.from({ length: 40 }, (_, k) => [
+        `ntf_light${pad(k + 1)}`,
+        light.id,
+        at(k + 1),
+        k + 1 <= 30 ? "2026-10-02T00:00:00.000Z" : null,
+      ]),
     );
   });
 
@@ -412,14 +447,14 @@ describe("cost", () => {
     expect(list).toMatch(/core_notifications_user_idx/);
     expect(list).not.toMatch(/^SCAN core_notifications$/m);
     const count = await plan(
-      "SELECT count(*) FROM (SELECT 1 FROM core_notifications INDEXED BY core_notifications_unread_idx WHERE user_id = ? AND read_at IS NULL LIMIT 1000)",
+      "SELECT count(*) FROM (SELECT 1 FROM core_notifications WHERE user_id = ? AND read_at IS NULL LIMIT 1000) AS unread",
       light.id,
     );
     expect(count).toMatch(/core_notifications_unread_idx/);
   });
 
   it("reads about a page, not the table, per list and unread count", async () => {
-    const ctx = context(light, { db: meteredDb });
+    const ctx = context(light, { db: meteredDb() });
     rowsRead = 0;
     const page = await invoke("notification.list", { limit: 30 }, ctx);
     expect(page.items).toHaveLength(30);
@@ -448,7 +483,7 @@ describe("cost", () => {
       "SELECT count(*) AS n FROM core_notifications WHERE created_at < '2026-10-17T00:00:00.000Z'",
     );
     rowsRead = 0;
-    const result = await purgeNotifications(meteredDb.query, now, { chunk: 1000 });
+    const result = await purgeNotifications(meteredDb().query, now, { chunk: 1000 });
     expect(result).toEqual({ deleted: Number(before?.n), more: false });
     expect(rowsRead).toBeLessThan(Number(before?.n) * 8);
     const left = await rawSql.first("SELECT id FROM core_notifications WHERE id = ?", recent);

@@ -1,7 +1,7 @@
 // notification.* operations (ADR 0029, ADR 0132): send an in-app notification, and the current
 // user's inbox (list, unread count, mark read). Every read and update is scoped to ctx.user: no
 // one reads or marks another person's notifications.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { NOTIFICATION_OPERATION_SCHEMAS, type NotificationItem } from "../automations/schemas.ts";
 import { ValidationError } from "../errors.ts";
@@ -67,15 +67,16 @@ interface NotificationRow {
   title: string;
   body: string | null;
   link: string | null;
-  source: string;
+  source: unknown;
   read_at: string | null;
   created_at: string;
 }
 
-function parseJson(text: string | null): unknown {
+/** A JSON column (`link` is text holding JSON; `source` is `jsonb` on Postgres), or null. */
+function parseJson(text: unknown): unknown {
   if (text == null) return null;
   try {
-    return JSON.parse(text);
+    return jsonColumn(text);
   } catch {
     return null;
   }
@@ -103,7 +104,7 @@ function toItem(row: NotificationRow): NotificationItem {
   };
 }
 
-/** The user's unread count, capped; reads only core_notifications_unread_idx. */
+/** The user's unread count, capped; reads core_notifications_unread_idx. */
 export async function unreadCount(
   db: Kysely<CoreDatabase>,
   userId: string,
@@ -111,9 +112,9 @@ export async function unreadCount(
 ): Promise<number> {
   // An AI acting for the user never sees, or counts, a notice meant for the person only.
   const result = await sql<{ n: number }>`SELECT count(*) AS n FROM (
-      SELECT 1 FROM core_notifications INDEXED BY core_notifications_unread_idx
-      WHERE user_id = ${userId} AND read_at IS NULL ${person ? sql`` : sql`AND human_only = 0`}
-      LIMIT ${UNREAD_COUNT_CAP})`.execute(db);
+      SELECT 1 FROM core_notifications
+      WHERE user_id = ${userId} AND read_at IS NULL ${person ? sql`` : sql`AND NOT human_only`}
+      LIMIT ${UNREAD_COUNT_CAP}) AS unread`.execute(db);
   return Number(result.rows[0]?.n ?? 0);
 }
 
@@ -192,7 +193,7 @@ export const notificationList = defineOperation({
       .select(["id", "type", "title", "body", "link", "source", "read_at", "created_at"])
       .where("user_id", "=", ctx.user.id);
     // A notice for the person only (a health form's) is not listed to an AI acting for them.
-    if (ctx.actor !== "human") query = query.where("human_only", "=", 0);
+    if (ctx.actor !== "human") query = query.where(sql<boolean>`NOT human_only`);
     if (input.unreadOnly) query = query.where("read_at", "is", null);
     if (input.cursor) {
       const { at, id } = decodeCursor(input.cursor);
@@ -255,8 +256,8 @@ export const notificationMarkRead = defineOperation({
       .where("user_id", "=", ctx.user.id)
       .where("read_at", "is", null);
     if (ctx.actor !== "human") {
-      count = count.where("human_only", "=", 0);
-      update = update.where("human_only", "=", 0);
+      count = count.where(sql<boolean>`NOT human_only`);
+      update = update.where(sql<boolean>`NOT human_only`);
     }
     if (input.ids) {
       const ids = [...new Set(input.ids)];
