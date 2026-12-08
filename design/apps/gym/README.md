@@ -8,68 +8,73 @@ Area 1, bookings, is drawn. Front desk and the door, memberships, and today's tr
 
 ## Files
 
-| Who | File | What it holds |
-| --- | --- | --- |
-| Staff | `staff/_shell.figcraft` | The frame of the staff app, desktop and phone. Theme: Gym Light |
-| Staff | `staff/timetable.figcraft` | The timetable and a class |
-| Member | `member/_shell.figcraft` | The frame of the phone app (component `Gym member app`, property `tab`). Theme: Ghetto Movement Dark |
-| Member | `member/book-class.figcraft` | Booking, cancelling and the waitlist on the phone |
-| Member | `member/website.figcraft` | The timetable and booking on the gym's website. Theme: Ghetto Movement Light |
+One file holds the product: `design/apps/gym.figcraft`. This is a trial of one file for each product
+(`design/README.md`, How the design files are laid out).
 
-Each file's pictures are in the folder beside it, one for each frame.
+| Page | What it holds |
+| --- | --- |
+| Cover | What the file is |
+| Components | The staff shell (`Gym shell / desktop`, `Gym shell / phone`), the member shell (`Gym member app`), and the parts drawn more than once: `Week timetable`, `Class sheet`, `Classes list`, and the website's timetable and bookings lists at desktop and phone width |
+| Bookings | Three sections, in the order a booking flows: Staff (theme Gym Light), Member's phone app (Ghetto Movement Dark), Member's website (Ghetto Movement Light). Each screen is a section inside its side |
+| Front desk and the door, Memberships, Today's training | Empty: not drawn yet |
+
+The pictures are in `bookings/`, one for each frame, named for the side: `staff-`, `app-`, `website-`.
+
+The five older files under `staff/` and `member/` hold the same screens and are to be removed once
+the owner has looked at the new file.
 
 ## Screens
 
-**Staff, `staff/timetable`**
+**Staff**
 
 | Screen | Picture |
 | --- | --- |
-| The week's timetable | [desktop](staff/timetable/timetable-the-week.png) |
-| A day on a phone | [phone](staff/timetable/timetable-a-day-phone.png) |
-| A class opened: who is booked, who is waiting, when check-in opens | [desktop](staff/timetable/a-class-opened.png), [phone](staff/timetable/a-class-opened-phone.png) |
-| Cancel a place, more than 4 hours before | [desktop](staff/timetable/cancel-a-place-in-time.png) |
-| Cancel a place, late | [desktop](staff/timetable/cancel-a-place-late.png) |
-| A place came free and went to the first on the waitlist | [desktop](staff/timetable/a-place-came-free-with-undo.png) |
-| Book someone into a full class | [desktop](staff/timetable/book-someone-into-a-full-class.png) |
-| Cancel a class | [desktop](staff/timetable/cancel-a-class.png) |
-| Move someone to another class | [desktop](staff/timetable/move-someone-to-another-class.png) |
-| Check-in for a class, a register to tick | [phone](staff/timetable/check-in-for-a-class-phone.png) |
-| Today for the front desk: every class still to run with when check-in opens, and the ones done | [desktop](staff/timetable/today-front-desk.png) |
-| Today for the owner: the classes that are full or nearly empty this week, then today's | [desktop](staff/timetable/today-the-owner.png) |
-| Today for a coach: their own classes today and tomorrow | [desktop](staff/timetable/today-a-coach.png) |
-| A week with no classes | [desktop](staff/timetable/no-classes-this-week.png), [phone](staff/timetable/no-classes-this-week-phone.png) |
+| The week's timetable | [desktop](bookings/staff-timetable-the-week.png) |
+| A day on a phone | [phone](bookings/staff-timetable-a-day-phone.png) |
+| A class opened: who is booked, who is waiting, when check-in opens | [desktop](bookings/staff-a-class-opened.png), [phone](bookings/staff-a-class-opened-phone.png) |
+| Cancel a place, more than 4 hours before | [desktop](bookings/staff-cancel-a-place-in-time.png) |
+| Cancel a place, late | [desktop](bookings/staff-cancel-a-place-late.png) |
+| A place came free and went to the first on the waitlist | [desktop](bookings/staff-a-place-came-free-with-undo.png) |
+| Book someone into a full class | [desktop](bookings/staff-book-someone-into-a-full-class.png) |
+| Cancel a class | [desktop](bookings/staff-cancel-a-class.png) |
+| Move someone to another class | [desktop](bookings/staff-move-someone-to-another-class.png) |
+| Check-in for a class, a register to tick | [phone](bookings/staff-check-in-for-a-class-phone.png) |
+| Today for the front desk: every class still to run with when check-in opens, and the ones done | [desktop](bookings/staff-today-front-desk.png) |
+| Today for the owner: the classes that are full or nearly empty this week, then today's | [desktop](bookings/staff-today-the-owner.png) |
+| Today for a coach: their own classes today and tomorrow | [desktop](bookings/staff-today-a-coach.png) |
+| A week with no classes | [desktop](bookings/staff-no-classes-this-week.png), [phone](bookings/staff-no-classes-this-week-phone.png) |
 
-**Member's phone app, `member/book-class`**
-
-| Screen | Picture |
-| --- | --- |
-| Classes, by day | [phone](member/book-class/classes.png) |
-| A class opened, to book | [phone](member/book-class/a-class-opened.png) |
-| Class booked, with undo | [390](member/book-class/class-booked-with-undo.png), [320 by 568](member/book-class/class-booked-with-undo-320-by-568.png), [430 by 932](member/book-class/class-booked-with-undo-430-by-932.png) |
-| Bookings | [phone](member/book-class/bookings.png) |
-| Cancel a booking, more than 4 hours before | [phone](member/book-class/cancel-a-booking-in-time.png) |
-| Cancel a booking, late | [phone](member/book-class/cancel-a-booking-late.png) |
-| A full class, join the waitlist | [phone](member/book-class/a-full-class-join-the-waitlist.png) |
-| On the waitlist, leave it | [phone](member/book-class/on-the-waitlist-leave-it.png) |
-| A class the membership does not cover | [phone](member/book-class/a-class-the-membership-does-not-cover.png) |
-| A class cancelled by the gym | [phone](member/book-class/a-class-cancelled-by-the-gym.png) |
-| A place came free from the waitlist | [phone](member/book-class/a-place-came-free.png) |
-| Nothing booked | [phone](member/book-class/nothing-booked.png) |
-| No signal | [phone](member/book-class/no-signal.png) |
-
-**The gym's website, `member/website`**
+**Member's phone app**
 
 | Screen | Picture |
 | --- | --- |
-| Timetable | [desktop](member/website/timetable.png), [phone](member/website/timetable-phone.png) |
-| A class opened, to book | [desktop](member/website/a-class-opened.png) |
-| Class booked, with undo | [desktop](member/website/class-booked-with-undo.png), [phone](member/website/class-booked-with-undo-phone.png) |
-| My bookings | [desktop](member/website/my-bookings.png), [phone](member/website/my-bookings-phone.png) |
-| Cancel a booking, more than 4 hours before | [desktop](member/website/cancel-a-booking-in-time.png) |
-| Cancel a booking, late | [desktop](member/website/cancel-a-booking-late.png), [phone](member/website/cancel-a-booking-late-phone.png) |
-| On the waitlist, leave it | [desktop](member/website/on-the-waitlist-leave-it.png) |
-| A class cancelled by the gym | [desktop](member/website/a-class-cancelled-by-the-gym.png) |
-| A full class, join the waitlist | [desktop](member/website/a-full-class-join-the-waitlist.png) |
+| Classes, by day | [phone](bookings/app-classes.png) |
+| A class opened, to book | [phone](bookings/app-a-class-opened.png) |
+| Class booked, with undo | [390](bookings/app-class-booked-with-undo.png), [320 by 568](bookings/app-class-booked-with-undo-320-by-568.png), [430 by 932](bookings/app-class-booked-with-undo-430-by-932.png) |
+| Bookings | [phone](bookings/app-bookings.png) |
+| Cancel a booking, more than 4 hours before | [phone](bookings/app-cancel-a-booking-in-time.png) |
+| Cancel a booking, late | [phone](bookings/app-cancel-a-booking-late.png) |
+| A full class, join the waitlist | [phone](bookings/app-a-full-class-join-the-waitlist.png) |
+| On the waitlist, leave it | [phone](bookings/app-on-the-waitlist-leave-it.png) |
+| A class the membership does not cover | [phone](bookings/app-a-class-the-membership-does-not-cover.png) |
+| A class cancelled by the gym | [phone](bookings/app-a-class-cancelled-by-the-gym.png) |
+| A place came free from the waitlist | [phone](bookings/app-a-place-came-free.png) |
+| Nothing booked | [phone](bookings/app-nothing-booked.png) |
+| No signal | [phone](bookings/app-no-signal.png) |
+
+**The gym's website**
+
+| Screen | Picture |
+| --- | --- |
+| Timetable | [desktop](bookings/website-timetable.png), [phone](bookings/website-timetable-phone.png) |
+| A class opened, to book | [desktop](bookings/website-a-class-opened.png) |
+| Class booked, with undo | [desktop](bookings/website-class-booked-with-undo.png), [phone](bookings/website-class-booked-with-undo-phone.png) |
+| My bookings | [desktop](bookings/website-my-bookings.png), [phone](bookings/website-my-bookings-phone.png) |
+| Cancel a booking, more than 4 hours before | [desktop](bookings/website-cancel-a-booking-in-time.png) |
+| Cancel a booking, late | [desktop](bookings/website-cancel-a-booking-late.png), [phone](bookings/website-cancel-a-booking-late-phone.png) |
+| On the waitlist, leave it | [desktop](bookings/website-on-the-waitlist-leave-it.png) |
+| A class cancelled by the gym | [desktop](bookings/website-a-class-cancelled-by-the-gym.png) |
+| A full class, join the waitlist | [desktop](bookings/website-a-full-class-join-the-waitlist.png) |
 
 The top of the website is the library's `SiteHeader`, in the client's brand.
 
@@ -78,7 +83,7 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 - Staff: giving a class back after a late cancel, and the toast after a
   check-in.
 - The website: signing in, and the other questions at phone width.
-- The tab bar of the member app has no picture of its own. Its 320 wide frame is in `member/_shell`.
+- The tab bar of the member app has no picture of its own. Its 320 wide frame is on the Components page.
 
 ## The themes
 

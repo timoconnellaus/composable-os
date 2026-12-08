@@ -5,6 +5,11 @@
 //
 // Fails when two top-level layers on a page overlap: a frame or a component set that grew over
 // its neighbour hides part of both from whoever reviews the page.
+//
+// In a product file (one with a "Components" page) it also lists the plain layers inside screens:
+// a screen is built only from instances (design/README.md, How the design files are laid out), so
+// each plain frame or text there is a part that should be a component. It lists them and does not
+// fail, until the count reaches none.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -46,9 +51,53 @@ function boxOf(layer) {
   );
 }
 
+/** The file's document, read from the .figcraft zip. */
+function documentOf(file) {
+  return JSON.parse(
+    execFileSync("unzip", ["-p", file, "document.json"], {
+      encoding: "utf8",
+      maxBuffer: 1 << 30,
+    }),
+  );
+}
+
+/** Plain layers inside the screens of a product file, as "page / screen: layer (kind)". */
+function plainLayersInScreens(file) {
+  const { pages, nodes } = documentOf(file);
+  const named = (id) => nodes[id]?.name;
+  if (!pages.some((page) => named(page) === "Components")) return [];
+  const isInstance = (node) => node.kind?.type === "instance" || node.type === "instance";
+  const found = [];
+  const walk = (id, where) => {
+    const node = nodes[id];
+    // A layer an instance brings with it is the component's, not drawn here; what sits in its
+    // slots is.
+    if (!node) return;
+    const fromComponent = node.mirror || node.source;
+    if (!fromComponent && !isInstance(node)) found.push(`${where}: ${node.name} (${node.type})`);
+    for (const child of node.children ?? []) walk(child, where);
+  };
+  const screensIn = (id, page) => {
+    for (const child of nodes[id].children ?? []) {
+      const node = nodes[child];
+      if (node.type === "section") screensIn(child, page);
+      else if (node.type === "frame") {
+        for (const inner of node.children ?? []) walk(inner, `${page} / ${node.name}`);
+      }
+    }
+  };
+  for (const page of pages) {
+    if (["Cover", "Components"].includes(named(page))) continue;
+    screensIn(page, named(page));
+  }
+  return found;
+}
+
 const files = process.argv.length > 2 ? process.argv.slice(2) : filesUnder(root);
 const problems = [];
+const plain = [];
 for (const file of files) {
+  plain.push(...plainLayersInScreens(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
   const [pages] = run(file, [{ command: "page.list", params: {} }]);
   for (const page of pages) {
     if (page.divider) continue;
@@ -76,6 +125,12 @@ for (const file of files) {
   }
 }
 
+if (plain.length > 0) {
+  console.log(plain.join("\n"));
+  console.log(
+    `\n${plain.length} plain layer${plain.length === 1 ? "" : "s"} inside screens: each should be an instance of a component.\n`,
+  );
+}
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   console.error(

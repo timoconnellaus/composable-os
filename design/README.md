@@ -103,6 +103,19 @@ its own theme uses. The Foundations page shows each mode's colours.
   top bar and tab bar (`#171613`, in dark `#070604`), with warm greys. Its `attention` is its brand
   yellow, so red is left to the row.
 
+## How the design files are laid out
+
+On trial with the gym product (`apps/gym.figcraft`); the Tradies files still have one file for each
+flow.
+
+- One library holds everything shared. One file for each product (Tradies, Gym), with a page for
+  each area and a section for each screen. Both sides of an area (staff and member, office and crew)
+  sit on the same page.
+- A screen is built only from instances: library components, or the product file's own components
+  on its "Components" page. `node design/check.mjs` lists the plain layers left inside screens.
+- A part drawn twice becomes a component. If a second product needs it, it moves to the library.
+- A page holds more than one theme, so the theme is set on each screen's frame, not on the page.
+
 ## Working on a file
 
 Agents work headless with FigCraft's CLI (`/Applications/FigCraft.app/Contents/MacOS/figcraft-cli`)

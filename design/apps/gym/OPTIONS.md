@@ -6,7 +6,7 @@ does and is raised at the end.
 
 ## Staff
 
-### The timetable (`staff/timetable.figcraft`)
+### The timetable
 
 | Option | What it is |
 | --- | --- |
@@ -19,7 +19,7 @@ the day list (B) is what the phone shows. C spends most of the screen on hours w
 
 **Rows are times.** In the afternoon and evening the classes start at 3:30, 4:30, 5:30 and 6:30 pm on every day, so each row is one start time and a day with no class at that time has a gap. A 5:30 pm class is beside every other day's 5:30 pm class. Saturday morning is the exception: its classes start at 8:00, 9:00 and 10:00 am, not 6:00, 9:30 and 10:30 am. Giving each of those six times a row would leave most of the morning blank, so Saturday's three sit in order in the last column and each chip says its time.
 
-### A class (`staff/timetable.figcraft`)
+### A class
 
 | Option | What it is |
 | --- | --- |
@@ -48,7 +48,7 @@ First drawn as two groups with a full-width "Check in" button under each person.
 
 ## Member's phone app
 
-### Classes (`member/book-class.figcraft`)
+### Classes
 
 | Option | What it is |
 | --- | --- |
