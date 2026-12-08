@@ -6,7 +6,7 @@
       "language": "react",
       "name": "Alert",
       "source": "packages/ui/src/components/alert.tsx",
-      "template": "<Alert variant={variant}>{icon ? \"<CircleAlert />\" : \"\"}<AlertTitle>{title}</AlertTitle><AlertDescription>{description}</AlertDescription></Alert>"
+      "template": "<Alert variant={variant}>{icon ? \"<CircleAlertIcon />\" : \"\"}<AlertTitle>{title}</AlertTitle><AlertDescription>{description}</AlertDescription></Alert>"
     },
     {
       "component": "AlertDialog",
@@ -15,6 +15,14 @@
       "name": "AlertDialogContent",
       "source": "packages/ui/src/components/alert-dialog.tsx",
       "template": "<AlertDialogContent size={size}>\n  <AlertDialogHeader>\n    <AlertDialogTitle>{title}</AlertDialogTitle>\n    <AlertDialogDescription>{description}</AlertDialogDescription>\n  </AlertDialogHeader>\n  <AlertDialogFooter>\n    <AlertDialogCancel>Keep it</AlertDialogCancel>\n    <AlertDialogAction variant={action}>Continue</AlertDialogAction>\n  </AlertDialogFooter>\n</AlertDialogContent>"
+    },
+    {
+      "component": "AlertDialogMedia",
+      "importPath": "@composable-os/ui/components/alert-dialog",
+      "language": "react",
+      "name": "AlertDialogMedia",
+      "source": "packages/ui/src/components/alert-dialog.tsx",
+      "template": "<AlertDialogMedia><Trash2Icon /></AlertDialogMedia>"
     },
     {
       "component": "Avatar",
@@ -126,7 +134,7 @@
       "language": "react",
       "name": "Command",
       "source": "packages/ui/src/components/command.tsx",
-      "template": "<Command>\n  <CommandInput placeholder=\"Search\" />\n  <CommandList>\n    <CommandGroup heading=\"Suggestions\">\n      <CommandItem><Calendar />Calendar</CommandItem>\n      <CommandItem><Users />Find a member</CommandItem>\n      <CommandItem><Inbox />Inbox</CommandItem>\n    </CommandGroup>\n    <CommandSeparator />\n    <CommandGroup heading=\"Settings\">\n      <CommandItem><User />Profile<CommandShortcut>⌘P</CommandShortcut></CommandItem>\n      <CommandItem><CreditCard />Billing<CommandShortcut>⌘B</CommandShortcut></CommandItem>\n    </CommandGroup>\n  </CommandList>\n</Command>"
+      "template": "<Command>\n  <CommandInput placeholder=\"Search\" />\n  <CommandList>\n    <CommandGroup heading=\"Suggestions\">\n      <CommandItem><CalendarIcon />Calendar</CommandItem>\n      <CommandItem><UsersIcon />Find a member</CommandItem>\n      <CommandItem><InboxIcon />Inbox</CommandItem>\n    </CommandGroup>\n    <CommandSeparator />\n    <CommandGroup heading=\"Settings\">\n      <CommandItem><UserIcon />Profile<CommandShortcut>⌘P</CommandShortcut></CommandItem>\n      <CommandItem><CreditCardIcon />Billing<CommandShortcut>⌘B</CommandShortcut></CommandItem>\n    </CommandGroup>\n  </CommandList>\n</Command>"
     },
     {
       "component": "CommandDialog",
@@ -134,7 +142,7 @@
       "language": "react",
       "name": "CommandDialog",
       "source": "packages/ui/src/components/command.tsx",
-      "template": "<CommandDialog showCloseButton={closeButton}>\n  <CommandInput placeholder=\"Search\" />\n  <CommandList>\n    <CommandGroup heading=\"Suggestions\">\n      <CommandItem><Calendar />Calendar</CommandItem>\n      <CommandItem><Users />Find a member</CommandItem>\n      <CommandItem><Inbox />Inbox</CommandItem>\n    </CommandGroup>\n    <CommandSeparator />\n    <CommandGroup heading=\"Settings\">\n      <CommandItem><User />Profile<CommandShortcut>⌘P</CommandShortcut></CommandItem>\n      <CommandItem><CreditCard />Billing<CommandShortcut>⌘B</CommandShortcut></CommandItem>\n    </CommandGroup>\n  </CommandList>\n</CommandDialog>"
+      "template": "<CommandDialog showCloseButton={closeButton}>\n  <CommandInput placeholder=\"Search\" />\n  <CommandList>\n    <CommandGroup heading=\"Suggestions\">\n      <CommandItem><CalendarIcon />Calendar</CommandItem>\n      <CommandItem><UsersIcon />Find a member</CommandItem>\n      <CommandItem><InboxIcon />Inbox</CommandItem>\n    </CommandGroup>\n    <CommandSeparator />\n    <CommandGroup heading=\"Settings\">\n      <CommandItem><UserIcon />Profile<CommandShortcut>⌘P</CommandShortcut></CommandItem>\n      <CommandItem><CreditCardIcon />Billing<CommandShortcut>⌘B</CommandShortcut></CommandItem>\n    </CommandGroup>\n  </CommandList>\n</CommandDialog>"
     },
     {
       "component": "CommandEmpty",
@@ -166,7 +174,7 @@
       "language": "react",
       "name": "CommandItem",
       "source": "packages/ui/src/components/command.tsx",
-      "template": "<CommandItem{disabled ? \" disabled\" : \"\"}>{icon ? \"<User />\" : \"\"}{label}{hasDetail ? \"<span className='ml-auto text-xs text-muted-foreground'>…</span>\" : \"\"}{hasShortcut ? \"<CommandShortcut>…</CommandShortcut>\" : \"\"}</CommandItem>"
+      "template": "<CommandItem{disabled ? \" disabled\" : \"\"}>{icon ? \"<UserIcon />\" : \"\"}{label}{hasDetail ? \"<span className='ml-auto text-xs text-muted-foreground'>…</span>\" : \"\"}{hasShortcut ? \"<CommandShortcut>…</CommandShortcut>\" : \"\"}</CommandItem>"
     },
     {
       "component": "CommandSeparator",
@@ -223,7 +231,7 @@
       "language": "react",
       "name": "DropdownMenuContent",
       "source": "packages/ui/src/components/dropdown-menu.tsx",
-      "template": "<DropdownMenuContent>\n  <DropdownMenuLabel>My account</DropdownMenuLabel>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem><User />Profile<DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuItem><CreditCard />Billing<DropdownMenuShortcut>⌘B</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuCheckboxItem checked>Show archived</DropdownMenuCheckboxItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuSub><DropdownMenuSubTrigger><Users />Invite people</DropdownMenuSubTrigger></DropdownMenuSub>\n  <DropdownMenuItem disabled><LogOut />Log out<DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem variant=\"destructive\"><Trash2 />Delete list</DropdownMenuItem>\n</DropdownMenuContent>"
+      "template": "<DropdownMenuContent>\n  <DropdownMenuLabel>My account</DropdownMenuLabel>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem><UserIcon />Profile<DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuItem><CreditCardIcon />Billing<DropdownMenuShortcut>⌘B</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuCheckboxItem checked>Show archived</DropdownMenuCheckboxItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuSub><DropdownMenuSubTrigger><UsersIcon />Invite people</DropdownMenuSubTrigger></DropdownMenuSub>\n  <DropdownMenuItem disabled><LogOutIcon />Log out<DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem variant=\"destructive\"><Trash2Icon />Delete list</DropdownMenuItem>\n</DropdownMenuContent>"
     },
     {
       "component": "DropdownMenuCheckboxItem",
@@ -239,7 +247,7 @@
       "language": "react",
       "name": "DropdownMenuItem",
       "source": "packages/ui/src/components/dropdown-menu.tsx",
-      "template": "<DropdownMenuItem variant={variant}{disabled ? \" disabled\" : \"\"}>{icon ? \"<User />\" : \"\"}{label}{hasShortcut ? \"<DropdownMenuShortcut>…</DropdownMenuShortcut>\" : \"\"}</DropdownMenuItem>"
+      "template": "<DropdownMenuItem variant={variant}{disabled ? \" disabled\" : \"\"}>{icon ? \"<UserIcon />\" : \"\"}{label}{hasShortcut ? \"<DropdownMenuShortcut>…</DropdownMenuShortcut>\" : \"\"}</DropdownMenuItem>"
     },
     {
       "component": "DropdownMenuLabel",
@@ -287,7 +295,7 @@
       "language": "react",
       "name": "Empty",
       "source": "packages/ui/src/components/empty.tsx",
-      "template": "<Empty><EmptyHeader>{media ? \"<EmptyMedia variant='icon'><Inbox /></EmptyMedia>\" : \"\"}<EmptyTitle>{title}</EmptyTitle><EmptyDescription>{description}</EmptyDescription></EmptyHeader>{content ? \"<EmptyContent>…</EmptyContent>\" : \"\"}</Empty>"
+      "template": "<Empty><EmptyHeader>{media ? \"<EmptyMedia variant='icon'><InboxIcon /></EmptyMedia>\" : \"\"}<EmptyTitle>{title}</EmptyTitle><EmptyDescription>{description}</EmptyDescription></EmptyHeader>{content ? \"<EmptyContent>…</EmptyContent>\" : \"\"}</Empty>"
     },
     {
       "component": "EmptyMedia",
@@ -295,7 +303,7 @@
       "language": "react",
       "name": "EmptyMedia",
       "source": "packages/ui/src/components/empty.tsx",
-      "template": "<EmptyMedia variant={variant}><Inbox /></EmptyMedia>"
+      "template": "<EmptyMedia variant={variant}><InboxIcon /></EmptyMedia>"
     },
     {
       "component": "EmptyState",
@@ -383,7 +391,7 @@
       "language": "react",
       "name": "Item",
       "source": "packages/ui/src/components/item.tsx",
-      "template": "<Item variant={variant} size={size}>{media ? \"<ItemMedia variant='icon'><Calendar /></ItemMedia>\" : \"\"}<ItemContent><ItemTitle>{title}</ItemTitle>{has description ? \"<ItemDescription>…</ItemDescription>\" : \"\"}</ItemContent>{actions ? \"<ItemActions>…</ItemActions>\" : \"\"}</Item>"
+      "template": "<Item variant={variant} size={size}>{media ? \"<ItemMedia variant='icon'><CalendarIcon /></ItemMedia>\" : \"\"}<ItemContent><ItemTitle>{title}</ItemTitle>{has description ? \"<ItemDescription>…</ItemDescription>\" : \"\"}</ItemContent>{actions ? \"<ItemActions>…</ItemActions>\" : \"\"}</Item>"
     },
     {
       "component": "ItemButton",
@@ -391,7 +399,7 @@
       "language": "react",
       "name": "ItemButton",
       "source": "packages/ui/src/components/item.tsx",
-      "template": "<ItemButton{pressed ? \" aria-pressed\" : \"\"}{disabled ? \" disabled\" : \"\"}><ItemContent><ItemTitle>{title}</ItemTitle>{has description ? \"<ItemDescription>…</ItemDescription>\" : \"\"}</ItemContent>{chevron ? \"<ChevronRight />\" : \"\"}</ItemButton>"
+      "template": "<ItemButton{pressed ? \" aria-pressed\" : \"\"}{disabled ? \" disabled\" : \"\"}><ItemContent><ItemTitle>{title}</ItemTitle>{has description ? \"<ItemDescription>…</ItemDescription>\" : \"\"}</ItemContent>{chevron ? \"<ChevronRightIcon />\" : \"\"}</ItemButton>"
     },
     {
       "component": "ItemMedia",
@@ -399,7 +407,7 @@
       "language": "react",
       "name": "ItemMedia",
       "source": "packages/ui/src/components/item.tsx",
-      "template": "<ItemMedia variant={variant}><Calendar /></ItemMedia>"
+      "template": "<ItemMedia variant={variant}><CalendarIcon /></ItemMedia>"
     },
     {
       "component": "Kbd",
@@ -530,6 +538,22 @@
       "template": "<SelectLabel>{label}</SelectLabel>"
     },
     {
+      "component": "SelectScrollDownButton",
+      "importPath": "@composable-os/ui/components/select",
+      "language": "react",
+      "name": "SelectScrollDownButton",
+      "source": "packages/ui/src/components/select.tsx",
+      "template": "<SelectScrollDownButton />"
+    },
+    {
+      "component": "SelectScrollUpButton",
+      "importPath": "@composable-os/ui/components/select",
+      "language": "react",
+      "name": "SelectScrollUpButton",
+      "source": "packages/ui/src/components/select.tsx",
+      "template": "<SelectScrollUpButton />"
+    },
+    {
       "component": "SelectSeparator",
       "importPath": "@composable-os/ui/components/select",
       "language": "react",
@@ -579,12 +603,36 @@
       "template": "<Sidebar variant={variant} collapsible=\"icon\">\n  <SidebarHeader>…</SidebarHeader>\n  <SidebarContent>\n    <SidebarGroup>\n      <SidebarGroupLabel>Workspace</SidebarGroupLabel>\n      <SidebarMenu>…</SidebarMenu>\n    </SidebarGroup>\n  </SidebarContent>\n  <SidebarFooter>…</SidebarFooter>\n</Sidebar>"
     },
     {
+      "component": "SidebarGroupAction",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarGroupAction",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarGroupAction title=\"Add\"><PlusIcon /></SidebarGroupAction>"
+    },
+    {
       "component": "SidebarGroupLabel",
       "importPath": "@composable-os/ui/components/sidebar",
       "language": "react",
       "name": "SidebarGroupLabel",
       "source": "packages/ui/src/components/sidebar.tsx",
       "template": "<SidebarGroupLabel>{label}</SidebarGroupLabel>"
+    },
+    {
+      "component": "SidebarInput",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarInput",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarInput placeholder=\"Search\" />"
+    },
+    {
+      "component": "SidebarMenuAction",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarMenuAction",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarMenuAction><EllipsisIcon /></SidebarMenuAction>"
     },
     {
       "component": "SidebarMenuBadge",
@@ -600,7 +648,15 @@
       "language": "react",
       "name": "SidebarMenuButton",
       "source": "packages/ui/src/components/sidebar.tsx",
-      "template": "<SidebarMenuButton variant={variant} size={size}{isActive ? \" isActive\" : \"\"}{disabled ? \" disabled\" : \"\"}>{icon ? \"<Calendar />\" : \"\"}<span>{label}</span></SidebarMenuButton>{badge ? \"<SidebarMenuBadge>…</SidebarMenuBadge>\" : \"\"}"
+      "template": "<SidebarMenuButton variant={variant} size={size}{isActive ? \" isActive\" : \"\"}{disabled ? \" disabled\" : \"\"}>{icon ? \"<CalendarIcon />\" : \"\"}<span>{label}</span></SidebarMenuButton>{badge ? \"<SidebarMenuBadge>…</SidebarMenuBadge>\" : \"\"}"
+    },
+    {
+      "component": "SidebarMenuSkeleton",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarMenuSkeleton",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarMenuSkeleton{showIcon ? \" showIcon\" : \"\"} />"
     },
     {
       "component": "SidebarMenuSubButton",
@@ -609,6 +665,22 @@
       "name": "SidebarMenuSubButton",
       "source": "packages/ui/src/components/sidebar.tsx",
       "template": "<SidebarMenuSubButton size={size}{isActive ? \" isActive\" : \"\"}>{label}</SidebarMenuSubButton>"
+    },
+    {
+      "component": "SidebarRail",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarRail",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarRail />"
+    },
+    {
+      "component": "SidebarSeparator",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarSeparator",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarSeparator />"
     },
     {
       "component": "SidebarTrigger",
@@ -759,6 +831,27 @@
       "template": "<CheckIcon />"
     },
     {
+      "component": "icon/chevron-down",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChevronDownIcon",
+      "template": "<ChevronDownIcon />"
+    },
+    {
+      "component": "icon/chevron-right",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChevronRightIcon",
+      "template": "<ChevronRightIcon />"
+    },
+    {
+      "component": "icon/chevron-up",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChevronUpIcon",
+      "template": "<ChevronUpIcon />"
+    },
+    {
       "component": "icon/chevrons-up-down",
       "importPath": "lucide-react",
       "language": "react",
@@ -766,11 +859,39 @@
       "template": "<ChevronsUpDownIcon />"
     },
     {
+      "component": "icon/circle",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CircleIcon",
+      "template": "<CircleIcon />"
+    },
+    {
+      "component": "icon/circle-alert",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CircleAlertIcon",
+      "template": "<CircleAlertIcon />"
+    },
+    {
+      "component": "icon/circle-check",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CircleCheckIcon",
+      "template": "<CircleCheckIcon />"
+    },
+    {
       "component": "icon/credit-card",
       "importPath": "lucide-react",
       "language": "react",
       "name": "CreditCardIcon",
       "template": "<CreditCardIcon />"
+    },
+    {
+      "component": "icon/ellipsis",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "EllipsisIcon",
+      "template": "<EllipsisIcon />"
     },
     {
       "component": "icon/house",
@@ -787,11 +908,39 @@
       "template": "<InboxIcon />"
     },
     {
+      "component": "icon/info",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "InfoIcon",
+      "template": "<InfoIcon />"
+    },
+    {
+      "component": "icon/italic",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ItalicIcon",
+      "template": "<ItalicIcon />"
+    },
+    {
+      "component": "icon/loader-circle",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "Loader2Icon",
+      "template": "<Loader2Icon />"
+    },
+    {
       "component": "icon/log-out",
       "importPath": "lucide-react",
       "language": "react",
       "name": "LogOutIcon",
       "template": "<LogOutIcon />"
+    },
+    {
+      "component": "icon/octagon-x",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "OctagonXIcon",
+      "template": "<OctagonXIcon />"
     },
     {
       "component": "icon/panel-left",
@@ -808,11 +957,25 @@
       "template": "<PlusIcon />"
     },
     {
+      "component": "icon/search",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SearchIcon",
+      "template": "<SearchIcon />"
+    },
+    {
       "component": "icon/trash-2",
       "importPath": "lucide-react",
       "language": "react",
       "name": "Trash2Icon",
       "template": "<Trash2Icon />"
+    },
+    {
+      "component": "icon/triangle-alert",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "TriangleAlertIcon",
+      "template": "<TriangleAlertIcon />"
     },
     {
       "component": "icon/user",
