@@ -1,5 +1,6 @@
 // AC1: the schema reconciler (ADR 0024). Plans are applied directly here; extension.install runs
 // the same plans through the runtime (apps/runner/test).
+import { dialectValue } from "@composable-os/db";
 import { CompiledQuery, sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getObject } from "../src/fields/index.ts";
@@ -195,7 +196,13 @@ describe("reconciler: fields on core objects", () => {
         },
       }),
     );
-    expect(p.ddl).toContain(`CREATE TABLE x_${id}_organisation (id TEXT PRIMARY KEY NOT NULL)`);
+    // The table's id column, in either database's DDL (Postgres's has the id's collation).
+    expect(p.ddl).toContain(
+      dialectValue(db.query, {
+        postgres: `CREATE TABLE x_${id}_organisation (id text COLLATE "C" PRIMARY KEY NOT NULL)`,
+        sqlite: `CREATE TABLE x_${id}_organisation (id TEXT PRIMARY KEY NOT NULL)`,
+      }),
+    );
     expect(await columns(`x_${id}_organisation`)).toEqual(["id", "tier", "score"]);
     expect(await columns("rec_organisation")).toEqual(
       expect.arrayContaining(["name", `${id}__tier`, `${id}__score`]),

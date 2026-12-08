@@ -32,10 +32,10 @@ export const intentRequestInput = z
   );
 
 /** Stored and shown checks parse back through this (a bad row reads as no check). */
-export function parseIntentCheck(text: string | null | undefined): IntentCheck | null {
+export function parseIntentCheck(text: unknown): IntentCheck | null {
   if (!text) return null;
   try {
-    const value = JSON.parse(text) as IntentCheck;
+    const value = jsonColumn(text) as IntentCheck;
     return value && (value.status === "checked" || value.status === "unchecked") ? value : null;
   } catch {
     return null;
