@@ -565,7 +565,7 @@ CREATE TABLE core_assignment_rule (
 
 CREATE TABLE core_assignment_state (
   rule_id text COLLATE "C" PRIMARY KEY,
-  next_index bigint NOT NULL DEFAULT 0 CHECK (next_index >= 0),
+  next_index bigint NOT NULL DEFAULT 0 CONSTRAINT core_assignment_state_conflict CHECK (next_index >= 0),
   updated_at timestamptz
 );
 
@@ -840,7 +840,7 @@ CREATE TABLE core_capacity (
   pool_record_id text COLLATE "C",
   updated_at timestamptz NOT NULL,
   PRIMARY KEY (object_type, record_id),
-  CHECK (places IS NULL OR held + taken <= places),
+  CONSTRAINT core_capacity_within_places CHECK (places IS NULL OR held + taken <= places),
   CHECK ((pool_object_type IS NULL) = (pool_record_id IS NULL)),
   CHECK (pool_object_type IS NULL OR NOT (pool_object_type = object_type AND pool_record_id = record_id))
 );

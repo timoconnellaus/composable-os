@@ -12,6 +12,7 @@
 //   5. only `?` / `?NNN` parameters, bound by D1.
 // The checked SQL then runs wrapped as `SELECT * FROM (\n<sql>\n) LIMIT n+1` under a time limit.
 import type { CoreDatabase } from "@composable-os/db";
+import { databaseFailure } from "@composable-os/db/errors";
 import { OLD_VIEW_PREFIX, renamedMessage, renamedView, VIEW_PREFIX } from "@composable-os/sdk";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { z } from "zod";
@@ -538,8 +539,7 @@ export async function runReadOnlySql(
     rows = [...result.rows];
   } catch (error) {
     if (error instanceof OperationError) throw error;
-    const message = error instanceof Error ? error.message : String(error);
-    throw new ValidationError(`The query failed: ${message.replace(/^D1_ERROR:\s*/, "")}`);
+    throw new ValidationError(`The query failed: ${databaseFailure(error).message}`);
   } finally {
     clearTimeout(timer);
   }

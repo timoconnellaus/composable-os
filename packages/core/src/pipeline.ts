@@ -13,6 +13,7 @@ import {
   databaseOf,
   type ReviewSource,
 } from "@composable-os/db";
+import { ruleCode } from "@composable-os/db/errors";
 import { checkGrant } from "@composable-os/sdk";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
 import { ADJUDICATOR_PRINCIPAL } from "./adjudicator/review.ts";
@@ -834,7 +835,7 @@ class AssignmentRetry extends Error {
  * call is priced again once rather than refused.
  */
 function isDealTaken(error: unknown): boolean {
-  return error instanceof Error && error.message.includes("core_discount_use_auto_limit");
+  return ruleCode(error) === "core_discount_use_auto_limit";
 }
 
 export function invokeOperation<O extends AnyOperation>(

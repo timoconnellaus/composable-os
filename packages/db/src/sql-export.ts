@@ -50,6 +50,7 @@
 // transaction that also records the next part due (`_cos_import`), so after a failure the same
 // parts are given again and those already in are skipped; an import whose last part is in but
 // whose verification did not finish is finished by giving the last part again.
+import { databaseFailure } from "./database-error.ts";
 import { applyMigrations, type Migration } from "./migrate.ts";
 
 /** `core_meta` keys that hold for this host only: never exported, deleted by an import. */
@@ -1477,7 +1478,7 @@ export async function importPart(
   } catch (error) {
     const committed = (error as { committed?: unknown }).committed === true;
     if (!committed) {
-      if (part.last && /CHECK constraint failed/.test((error as Error).message)) {
+      if (part.last && databaseFailure(error).kind === "check") {
         await emptyDatabase(db);
         throw new SqlExportError(
           "the import was refused and the database emptied: its row counts do not match the export's",

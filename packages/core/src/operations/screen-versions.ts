@@ -33,7 +33,13 @@ import {
 import { sql } from "kysely";
 import { z } from "zod";
 import { sha256Hex } from "../digest.ts";
-import { ConflictError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
+import {
+  ConflictError,
+  NotFoundError,
+  OperationError,
+  ruleRaised,
+  ValidationError,
+} from "../errors.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import {
@@ -162,57 +168,57 @@ async function openVersion(ctx: HandlerContext, id: string): Promise<VersionRow>
 
 /** A refusal the database made at commit (migration 1490's triggers), said plainly. */
 async function explainStoreFailure(error: OperationError): Promise<OperationError | null> {
-  // The trigger's name is in the message, or in the reason an unrecognised error keeps.
-  const message = `${error.message} ${JSON.stringify(error.details ?? null)}`;
-  if (message.includes("core_screen_version_sealed")) {
+  // The rule code migration 1490's trigger raised (the database's normal form).
+  const code = ruleRaised(error);
+  if (code === "core_screen_version_sealed") {
     return new ConflictError("A sealed version is never changed", {
       rule: "screen_version",
       reason: "sealed",
     });
   }
-  if (message.includes("core_screen_version_file_refused")) {
+  if (code === "core_screen_version_file_refused") {
     return new ConflictError(
       "A file of the manifest is not one this host holds at that size, or the version is no longer open: put it again",
       { rule: "screen_version", reason: "missing_files" },
     );
   }
-  if (message.includes("core_screen_version_not_open")) {
+  if (code === "core_screen_version_not_open") {
     return new ConflictError("This version is no longer open", {
       rule: "screen_version",
       reason: "not_open",
     });
   }
-  if (message.includes("core_screen_version_too_many_open")) {
+  if (code === "core_screen_version_too_many_open") {
     return new ConflictError(
       `${MAX_OPEN_VERSIONS} versions of this kind are being uploaded already: seal one, or wait until one is swept`,
       { rule: "screen_version", reason: "too_many_open", max: MAX_OPEN_VERSIONS },
     );
   }
-  if (message.includes("core_screen_version_day_full")) {
+  if (code === "core_screen_version_day_full") {
     return new ConflictError(
       `At most ${DAILY_VERSIONS} versions are begun a day: try again tomorrow`,
       { rule: "screen_version", reason: "day_full", max: DAILY_VERSIONS },
     );
   }
-  if (message.includes("core_screen_day_full")) {
+  if (code === "core_screen_day_full") {
     return new ConflictError(
       `At most ${DAILY_BYTES} bytes of new files are stored a day: try again tomorrow`,
       { rule: "screen_version", reason: "day_full", max: DAILY_BYTES, httpStatus: 413 },
     );
   }
-  if (message.includes("core_screen_version_too_many_files")) {
+  if (code === "core_screen_version_too_many_files") {
     return new ValidationError(`A version holds at most ${SCREEN_VERSION_LIMITS.maxFiles} files`, {
       reason: "too_many_files",
       max: SCREEN_VERSION_LIMITS.maxFiles,
     });
   }
-  if (message.includes("core_screen_version_too_large")) {
+  if (code === "core_screen_version_too_large") {
     return new ValidationError(
       `A version's files are at most ${SCREEN_VERSION_LIMITS.maxTotalBytes} bytes together`,
       { reason: "too_large", max: SCREEN_VERSION_LIMITS.maxTotalBytes, httpStatus: 413 },
     );
   }
-  if (message.includes("core_screen_version_seal_mismatch")) {
+  if (code === "core_screen_version_seal_mismatch") {
     return new ConflictError("The seal does not match the version's files", {
       rule: "screen_version",
       reason: "seal_mismatch",

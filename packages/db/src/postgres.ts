@@ -14,6 +14,9 @@
 // message group with its own Sync, inside the explicit transaction: when one fails, those after it
 // fail with 25P02 and the COMMIT completes as a ROLLBACK, so the connection is idle again when the
 // unit ends and nothing it did is kept.
+//
+// A failed unit throws a DatabaseError in the error normal form (database-error.ts, stage 67 step
+// 2): the kind, the rule code a trigger raised, the table and a unique index's columns.
 
 import {
   type CompiledQuery,
@@ -30,6 +33,13 @@ import {
 } from "kysely";
 import type { Pool, PoolClient, QueryConfig, QueryResult } from "pg";
 import pg from "pg";
+import {
+  DatabaseError,
+  type DatabaseFailure,
+  decodePostgresError,
+  indexColumnName,
+  isPostgresError,
+} from "./database-error.ts";
 import { type CrmDb, ReadOnlyDatabaseError, reaches } from "./handle.ts";
 import type { CoreDatabase } from "./schema.ts";
 
@@ -202,9 +212,84 @@ const LOCK = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
 const READ_ONLY_TRANSACTION = "25006";
 
 function sqlState(error: unknown): string | undefined {
-  return typeof error === "object" && error !== null && "code" in error
-    ? String((error as { code: unknown }).code)
-    : undefined;
+  if (error instanceof DatabaseError) return error.failure.sqlState;
+  return isPostgresError(error) ? error.code : undefined;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Errors (stage 67 step 2): every failure a unit meets leaves the handle as a DatabaseError in
+// the normal form (database-error.ts), so nothing above reads pg's message text.
+
+/** A unique index's columns, per pool, schema and index: read once from the catalogue. */
+const uniqueColumns = new WeakMap<PostgresConnection, Map<string, Promise<string[]>>>();
+
+const INDEX_COLUMNS = `SELECT pg_catalog.pg_get_indexdef(i.indexrelid, k, true) AS definition
+  FROM pg_catalog.pg_index i
+  JOIN pg_catalog.pg_class c ON c.oid = i.indexrelid
+  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+  CROSS JOIN LATERAL generate_series(1, i.indnkeyatts) AS k
+  WHERE n.nspname = $1 AND c.relname = $2
+  ORDER BY k`;
+
+function columnsOf(
+  connection: PostgresConnection,
+  schema: string,
+  index: string,
+): Promise<string[]> {
+  let cache = uniqueColumns.get(connection);
+  if (!cache) {
+    cache = new Map();
+    uniqueColumns.set(connection, cache);
+  }
+  const key = `${schema}.${index}`;
+  let columns = cache.get(key);
+  if (!columns) {
+    columns = (async () => {
+      const client = await connection.connect();
+      try {
+        const result = await client.query<{ definition: string }>({
+          text: INDEX_COLUMNS,
+          values: [schema, index],
+        });
+        return result.rows.map((row) => indexColumnName(row.definition));
+      } finally {
+        client.release();
+      }
+    })();
+    cache.set(key, columns);
+    // A failed read is not kept: the next failure on the index reads again.
+    columns.catch(() => cache?.delete(key));
+  }
+  return columns;
+}
+
+/**
+ * The error a failed unit throws: a DatabaseError in the normal form. A value the handle refused
+ * to read (a RangeError) and a programming error are not the database's and pass through.
+ */
+async function toDatabaseError(
+  error: unknown,
+  connection: PostgresConnection,
+  schema: string,
+): Promise<unknown> {
+  if (error instanceof DatabaseError) return error;
+  if (isPostgresError(error)) {
+    let columns: string[] = [];
+    const index = typeof error.constraint === "string" ? error.constraint : undefined;
+    if (error.code === "23505" && index) {
+      const where = typeof error.schema === "string" ? error.schema : schema;
+      columns = await columnsOf(connection, where, index).catch(() => []);
+    }
+    return new DatabaseError(decodePostgresError(error, columns), { cause: error });
+  }
+  return error;
+}
+
+/** A connection that could not be had, or broke during a unit (no SQLSTATE: a socket, a protocol). */
+function connectionFailure(error: unknown): DatabaseError {
+  const message = error instanceof Error ? error.message : String(error);
+  const failure: DatabaseFailure = { kind: "connection", message };
+  return new DatabaseError(failure, { cause: error });
 }
 
 /** COMMIT completed as a ROLLBACK: an earlier statement failed and nothing was kept. */
@@ -218,11 +303,31 @@ export class AbortedUnitError extends Error {
  */
 async function runUnit(
   connection: PostgresConnection,
+  schema: string,
   prologue: readonly Statement[],
   statements: readonly Statement[],
   begin: string,
 ): Promise<QueryResult[]> {
-  const client = await connection.connect();
+  try {
+    return await runOnConnection(connection, prologue, statements, begin);
+  } catch (error) {
+    // Decoded once the connection is back in the pool: a unique failure's columns are read on one.
+    throw await toDatabaseError(error, connection, schema);
+  }
+}
+
+async function runOnConnection(
+  connection: PostgresConnection,
+  prologue: readonly Statement[],
+  statements: readonly Statement[],
+  begin: string,
+): Promise<QueryResult[]> {
+  let client: PoolClient;
+  try {
+    client = await connection.connect();
+  } catch (error) {
+    throw connectionFailure(error);
+  }
   if (!(client as unknown as { pipeline?: boolean }).pipeline) {
     client.release();
     throw new Error("the Postgres handle needs clients in pipeline mode (createPostgresPool)");
@@ -230,6 +335,13 @@ async function runUnit(
   const all: Statement[] = [{ sql: begin, parameters: [] }, ...prologue, ...statements];
   all.push({ sql: "COMMIT", parameters: [] });
   let broken: Error | undefined;
+  // A connection that ends while the unit holds it emits "error" on the client as well as failing
+  // the unit's statements; a pool listens only to its idle clients, so the unit listens while it
+  // holds this one, or the event is thrown as an uncaught error.
+  const ended = (error: Error) => {
+    broken ??= error;
+  };
+  client.on("error", ended);
   try {
     const settled = await Promise.allSettled(
       all.map((statement) =>
@@ -247,7 +359,14 @@ async function runUnit(
       // past 2^53) leaves the connection usable; anything else (a broken socket, a protocol
       // error) does not, and the pool must discard it. A refused value does not roll the unit
       // back: Postgres had already run the statement, so a write that returned it is kept.
-      if (!sqlState(error) && !(error instanceof RangeError)) broken = error;
+      if (!sqlState(error) && !(error instanceof RangeError)) {
+        broken = error;
+        throw connectionFailure(error);
+      }
+      // The server ended the session (a FATAL: shut down, terminated, class 08): the error has a
+      // SQLSTATE, but the connection is gone all the same.
+      if (isPostgresError(error) && decodePostgresError(error).kind === "connection")
+        broken = error;
       throw error;
     }
     const results = settled.map(
@@ -258,6 +377,7 @@ async function runUnit(
     }
     return results.slice(1 + prologue.length, -1);
   } finally {
+    client.off("error", ended);
     client.release(broken);
   }
 }
@@ -305,13 +425,25 @@ class SchemaUnits {
 
   /** A read: one statement in a READ ONLY transaction with the path set. */
   async read(statement: Statement): Promise<QueryResult> {
-    const [result] = await runUnit(this.#connection, [this.#settings], [statement], READ_BEGIN);
+    const [result] = await runUnit(
+      this.#connection,
+      this.#schema,
+      [this.#settings],
+      [statement],
+      READ_BEGIN,
+    );
     return result as QueryResult;
   }
 
   /** A write: the statements in one READ COMMITTED transaction holding the client's lock. */
   async write(statements: readonly Statement[]): Promise<QueryResult[]> {
-    return runUnit(this.#connection, [...this.#lock, this.#settings], statements, WRITE_BEGIN);
+    return runUnit(
+      this.#connection,
+      this.#schema,
+      [...this.#lock, this.#settings],
+      statements,
+      WRITE_BEGIN,
+    );
   }
 
   async size(): Promise<number> {

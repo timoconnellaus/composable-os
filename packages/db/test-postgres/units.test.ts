@@ -4,6 +4,7 @@
 // interactive transactions stay refused; a failed unit leaves its connection idle and reusable.
 import { type Kysely, sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { DatabaseError } from "../src/database-error.ts";
 import { type CrmDb, ReadOnlyDatabaseError } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
@@ -56,9 +57,9 @@ describe("batch", () => {
       ])
       .then(
         () => null,
-        (error: { code?: string }) => error,
+        (error: DatabaseError) => error,
       );
-    expect(failed?.code).toBe("23505");
+    expect(failed?.failure).toMatchObject({ kind: "unique", sqlState: "23505", columns: ["id"] });
     expect(await ids()).toEqual(["a", "b"]);
     // The one connection is idle again: a write and a read go through.
     await q.insertInto("item").values({ id: "c", n: 3 }).execute();

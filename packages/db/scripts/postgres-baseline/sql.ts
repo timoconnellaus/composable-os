@@ -194,6 +194,8 @@ export interface ColumnDef {
   default?: Token[];
   /** Each CHECK's expression tokens. */
   checks: Token[][];
+  /** Each CHECK's name, when its `CONSTRAINT name` gave one (the same index as `checks`). */
+  checkNames: (string | undefined)[];
   /** REFERENCES table (columns) and its actions, as tokens after REFERENCES. */
   references?: Token[];
   collate?: string;
@@ -333,7 +335,9 @@ function parseColumn(table: string, part: Token[]): Omit<ColumnDef, "comment"> {
     autoincrement: false,
     unique: false,
     checks: [],
+    checkNames: [],
   };
+  let constraintName: string | undefined;
   let j = 1;
   const typeWords: string[] = [];
   while (
@@ -360,6 +364,7 @@ function parseColumn(table: string, part: Token[]): Omit<ColumnDef, "comment"> {
     const t = part[j] as Token;
     const word = t.kind === "ident" ? t.value.toUpperCase() : "";
     if (word === "CONSTRAINT") {
+      constraintName = part[j + 1]?.value;
       j += 2;
     } else if (word === "PRIMARY") {
       column.primaryKey = true;
@@ -380,6 +385,7 @@ function parseColumn(table: string, part: Token[]): Omit<ColumnDef, "comment"> {
     } else if (word === "CHECK") {
       const end = closing(part, j + 1);
       column.checks.push(part.slice(j + 2, end));
+      column.checkNames.push(constraintName);
       j = end + 1;
     } else if (word === "DEFAULT") {
       const v = part[j + 1] as Token;
@@ -418,6 +424,8 @@ function parseColumn(table: string, part: Token[]): Omit<ColumnDef, "comment"> {
     } else {
       throw new Error(`cannot read ${table}.${column.name} at ${render(part.slice(j))}`);
     }
+    // A name belongs to the clause right after it.
+    if (word !== "CONSTRAINT") constraintName = undefined;
   }
   column.rowid = column.primaryKey && column.declared.toUpperCase() === "INTEGER";
   return column;

@@ -11,6 +11,7 @@
 // another create advanced it meanwhile the guard writes -1, the CHECK fails the batch, and the
 // pipeline runs the call again (`isAssignmentConflict`). So assignment is exact in sequence,
 // one statement per rule per call (an import chunk adds one state read and one write).
+import { databaseFailure } from "@composable-os/db/errors";
 import { type Compilable, CompiledQuery, sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
@@ -449,6 +450,6 @@ export function recordAssignment(
 
 /** True when a batch failed because a round-robin state moved under it (retry the call). */
 export function isAssignmentConflict(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.includes("core_assignment_state_conflict");
+  const failure = databaseFailure(error);
+  return failure.kind === "check" && failure.constraint === "core_assignment_state_conflict";
 }
