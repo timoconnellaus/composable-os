@@ -7,7 +7,7 @@
 // exists, `dialectSql(db, { postgres, sqlite })`, the Postgres form first. Read a flag with `flag`,
 // a JSON column with `jsonColumn`. Write a flag as a JavaScript boolean, JSON as
 // `JSON.stringify(…)` (D1 takes no object; Postgres reads the text into `jsonb`).
-import { type Kysely, PostgresAdapter, type RawBuilder } from "kysely";
+import { CompiledQuery, type Kysely, PostgresAdapter, type RawBuilder, sql } from "kysely";
 import type { CrmDb } from "./handle.ts";
 
 /** Which database a handle reaches. */
@@ -63,4 +63,75 @@ export function jsonColumn<T = unknown>(value: unknown): T {
 export function jsonColumnOf<T = unknown>(db: CrmDb | AnyKysely, value: unknown): T {
   if (onPostgres(db)) return value as T;
   return (typeof value === "string" ? JSON.parse(value) : value) as T;
+}
+
+/**
+ * A list as a subquery for `x IN …`, from one parameter (D1 caps a statement's parameters at 100,
+ * so a long list is never spread over many): `WHERE id IN ${jsonList(db, ids)}`. On D1
+ * `(SELECT value FROM json_each(?))`; on Postgres the JSON array's elements, as `text`, or as
+ * `bigint` with `{ as: "bigint" }` for a list of numbers.
+ */
+export function jsonList(
+  db: CrmDb | AnyKysely,
+  values: readonly (string | number)[],
+  options: { as?: "text" | "bigint" } = {},
+): RawBuilder<unknown> {
+  const json = JSON.stringify(values);
+  if (!onPostgres(db)) return sql`(SELECT value FROM json_each(${json}))`;
+  return options.as === "bigint"
+    ? sql`(SELECT CAST(v AS bigint) FROM jsonb_array_elements_text(CAST(${json} AS jsonb)) AS v)`
+    : sql`(SELECT v FROM jsonb_array_elements_text(CAST(${json} AS jsonb)) AS v)`;
+}
+
+/**
+ * `sql` with SQLite's `?` and `?NNN` placeholders written as Postgres's `$N`. Quoted strings,
+ * quoted names and comments are left alone.
+ */
+export function numberPlaceholders(text: string): string {
+  let out = "";
+  let next = 0;
+  let i = 0;
+  while (i < text.length) {
+    const c = text[i] as string;
+    const close =
+      c === "'" || c === '"' || c === "`"
+        ? c
+        : c === "["
+          ? "]"
+          : c === "-" && text[i + 1] === "-"
+            ? "\n"
+            : c === "/" && text[i + 1] === "*"
+              ? "*/"
+              : null;
+    if (close !== null) {
+      const end = text.indexOf(close, i + (close === "*/" ? 2 : 1));
+      const stop = end === -1 ? text.length : end + close.length;
+      out += text.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    if (c === "?") {
+      const digits = /^\d+/.exec(text.slice(i + 1))?.[0] ?? "";
+      next = digits ? Number(digits) : next + 1;
+      out += `$${next}`;
+      i += 1 + digits.length;
+      continue;
+    }
+    out += c;
+    i += 1;
+  }
+  return out;
+}
+
+/**
+ * `CompiledQuery.raw(text, parameters)` for the database `db` reaches, the text written with
+ * `?` placeholders: on Postgres they are numbered `$1…`. For core's raw statements until the
+ * switch, which writes them with `$N` (or as Kysely's `sql`) and drops this.
+ */
+export function rawQuery(
+  db: CrmDb | AnyKysely,
+  text: string,
+  parameters: readonly unknown[] = [],
+): CompiledQuery {
+  return CompiledQuery.raw(onPostgres(db) ? numberPlaceholders(text) : text, [...parameters]);
 }

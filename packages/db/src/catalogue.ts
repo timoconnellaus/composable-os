@@ -59,7 +59,12 @@ export async function catalogue(
       sql: row.kind === "r" ? null : row.sql,
     }));
   }
-  const { rows } = await sql<{ name: string; type: CatalogueKind; tbl_name: string; sql: string | null }>`
+  const { rows } = await sql<{
+    name: string;
+    type: CatalogueKind;
+    tbl_name: string;
+    sql: string | null;
+  }>`
     SELECT name, type, tbl_name, sql FROM sqlite_master
     WHERE type IN (${sql.join(kinds)}) AND substr(name, 1, 7) <> 'sqlite_'
       AND substr(name, 1, 4) <> '_cf_'
@@ -88,8 +93,8 @@ export async function tableColumns(db: CrmDb | AnyKysely, table: string): Promis
     `.execute(kysely);
     return rows.map((row) => row.name);
   }
-  const { rows } = await sql<{ name: string }>`SELECT name FROM pragma_table_info(${table})`.execute(
-    kysely,
-  );
+  const { rows } = await sql<{
+    name: string;
+  }>`SELECT name FROM pragma_table_info(${table})`.execute(kysely);
   return rows.map((row) => row.name);
 }

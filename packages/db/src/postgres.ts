@@ -280,10 +280,14 @@ async function toDatabaseError(
       const where = typeof error.schema === "string" ? error.schema : schema;
       columns = await columnsOf(connection, where, index).catch(() => []);
     }
-    return new DatabaseError(decodePostgresError(error, columns), { cause: error });
+    const statement = statementOf.get(error);
+    return new DatabaseError(decodePostgresError(error, columns), { cause: error, statement });
   }
   return error;
 }
+
+/** The statement a Postgres error was raised by, kept on the way from the unit to the decoder. */
+const statementOf = new WeakMap<object, string>();
 
 /** A connection that could not be had, or broke during a unit (no SQLSTATE: a socket, a protocol). */
 function connectionFailure(error: unknown): DatabaseError {
@@ -352,9 +356,13 @@ async function runOnConnection(
         }),
       ),
     );
-    const failed = settled.find((outcome) => outcome.status === "rejected");
-    if (failed) {
+    const failedAt = settled.findIndex((outcome) => outcome.status === "rejected");
+    const failed = settled[failedAt];
+    if (failed && failed.status === "rejected") {
       const error = failed.reason as Error;
+      if (typeof error === "object" && error !== null) {
+        statementOf.set(error, (all[failedAt] as Statement).sql);
+      }
       // A database error (it has a SQLSTATE) or a value the handle refused to read (a RangeError,
       // past 2^53) leaves the connection usable; anything else (a broken socket, a protocol
       // error) does not, and the pool must discard it. A refused value does not roll the unit

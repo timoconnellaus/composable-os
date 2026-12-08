@@ -14,8 +14,8 @@ import { fileURLToPath } from "node:url";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig, type Plugin } from "vitest/config";
 import { postgresUrl } from "../db/testing/postgres-url.ts";
-import { POSTGRES_AREAS } from "./test/postgres/areas/index.ts";
 import type { KnownFailure } from "./test/postgres/areas/area.ts";
+import { POSTGRES_AREAS } from "./test/postgres/areas/index.ts";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
@@ -66,6 +66,29 @@ const knownFailures: Plugin = {
 };
 
 /**
+ * COS_POSTGRES_REASONS=1: an internal error's message says the database's error, where the suite
+ * would see only "Internal error" (src/errors.ts keeps it in the details). For finding why a file
+ * fails; it changes the message a test may compare, so it is never on in CI.
+ */
+const internalReasons: Plugin = {
+  name: "cos-postgres-internal-reasons",
+  enforce: "pre",
+  transform(code, id) {
+    if (process.env.COS_POSTGRES_REASONS !== "1" || !id.split("?")[0]?.endsWith("/src/errors.ts")) {
+      return null;
+    }
+    const from = 'new OperationError("internal", "Internal error", { reason: messageOf(error) })';
+    if (!code.includes(from))
+      throw new Error("src/errors.ts no longer makes its internal error so");
+    return code.replace(
+      from,
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the code put into errors.ts.
+      'new OperationError("internal", `Internal error: ${messageOf(error)} IN ${String((error as { statement?: string }).statement ?? "").replace(/\\s+/g, " ").slice(0, 400)}`, { reason: messageOf(error) })',
+    );
+  },
+};
+
+/**
  * `./database.ts` (the test run's database and `rawSql`, stage 67 step 4), imported from anywhere in
  * test/, is test/postgres/database.ts: the same exports over the file's schema.
  */
@@ -85,6 +108,7 @@ export default defineConfig({
   plugins: [
     postgresDatabase,
     knownFailures,
+    internalReasons,
     cloudflareTest({
       miniflare: {
         compatibilityDate: "2026-10-01",

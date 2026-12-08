@@ -3,6 +3,10 @@
 import type { PostgresArea } from "./area.ts";
 
 export const area: PostgresArea = {
-  files: ["test/integration-events.test.ts", "test/raw-sql.test.ts", "test/database-errors.test.ts"],
+  files: [
+    "test/integration-events.test.ts",
+    "test/raw-sql.test.ts",
+    "test/database-errors.test.ts",
+  ],
   knownFailures: {},
 };

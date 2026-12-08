@@ -3,6 +3,7 @@ import { D1Dialect } from "./dialect.ts";
 import { reaches } from "./handle.ts";
 import type { CoreDatabase } from "./schema.ts";
 
+export { type CatalogueEntry, type CatalogueKind, catalogue, tableColumns } from "./catalogue.ts";
 export { D1Dialect } from "./dialect.ts";
 export {
   type CrmDb,
@@ -21,7 +22,6 @@ export {
   type MigrationLevel,
   migrationNumber,
 } from "./migrate.ts";
-export { type CatalogueEntry, type CatalogueKind, catalogue, tableColumns } from "./catalogue.ts";
 export {
   type Dialect,
   dialectOf,
@@ -30,7 +30,10 @@ export {
   flag,
   jsonColumn,
   jsonColumnOf,
+  jsonList,
+  numberPlaceholders,
   onPostgres,
+  rawQuery,
 } from "./overlap.ts";
 export type * from "./schema.ts";
 

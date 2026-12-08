@@ -55,9 +55,15 @@ export type DatabaseFailure = FailureBase &
 export class DatabaseError extends Error {
   override name = "DatabaseError";
   readonly failure: DatabaseFailure;
-  constructor(failure: DatabaseFailure, options?: { cause?: unknown }) {
+  /**
+   * The text of the statement that failed, where the handle knows it (the Postgres handle), for
+   * finding the query; never its parameters, and never shown to a person.
+   */
+  readonly statement: string | undefined;
+  constructor(failure: DatabaseFailure, options?: { cause?: unknown; statement?: string }) {
     super(failure.message, options);
     this.failure = failure;
+    this.statement = options?.statement;
   }
 }
 
