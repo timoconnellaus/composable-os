@@ -33,6 +33,8 @@ export const area: PostgresArea = {
     "test/judge-agents-approvals.test.ts",
     "test/judge-calibration.test.ts",
     "test/judge-intent.test.ts",
+    "test/judge-job-change.test.ts",
+    "test/judge-outbound.test.ts",
     "test/judge-summary.test.ts",
     "test/judge.test.ts",
     "test/memory.test.ts",

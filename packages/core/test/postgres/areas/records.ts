@@ -29,6 +29,7 @@ export const area: PostgresArea = {
   files: [
     "test/record-tabs.test.ts",
     "test/affiliation.test.ts",
+    "test/cascades-widened.test.ts",
     "test/count.test.ts",
     "test/create-many.test.ts",
     "test/duplicates-normalise.test.ts",
@@ -39,6 +40,7 @@ export const area: PostgresArea = {
     "test/filter.test.ts",
     "test/folded-address.test.ts",
     "test/formatted-cells.test.ts",
+    "test/formula-sql.test.ts",
     "test/import-export.test.ts",
     "test/merge.test.ts",
     "test/note-kinds.test.ts",
@@ -54,6 +56,7 @@ export const area: PostgresArea = {
     "test/restricted-fields.test.ts",
     "test/restricted-permissions.test.ts",
     "test/rich-text.test.ts",
+    "test/s89-5-parties.test.ts",
     "test/sdk-core-fields.test.ts",
     "test/states-customer.test.ts",
     "test/states.test.ts",
