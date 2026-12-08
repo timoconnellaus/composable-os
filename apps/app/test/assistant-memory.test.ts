@@ -19,6 +19,7 @@ import { describe, expect, it } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 import { runOperation } from "../src/server/operations.ts";
 import { threadState as state, turn } from "./assistant-helpers.ts";
+import { rawSql } from "./database.ts";
 
 const appEnv = env as unknown as AssistantHttpEnv;
 const db = createCrmDb(env.DB);
@@ -33,7 +34,7 @@ async function member(role: "member" | "admin" = "member") {
     roles: [],
   };
   const user = await resolveActingUser(db, principal);
-  await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?").bind(role, user.id).run();
+  await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", role, user.id);
   return { principal, user: { ...user, role } };
 }
 
@@ -189,19 +190,23 @@ describe("memory in the chat", () => {
         human(m.user),
       )) as { id: string };
       const stamp = new Date().toISOString();
-      await env.DB.prepare(
+      await rawSql.run(
         `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
          INSERT INTO core_person (id, display_name, created_at, updated_at)
          SELECT ? || i, 'Bulk', ?, ? FROM n`,
-      )
-        .bind(people, `per_${org.id}_`, stamp, stamp)
-        .run();
-      await env.DB.prepare(
+        people,
+        `per_${org.id}_`,
+        stamp,
+        stamp,
+      );
+      await rawSql.run(
         `INSERT INTO core_affiliation (id, person_id, organisation_id, is_current, created_at, updated_at)
          SELECT 'aff_' || id, id, ?, 1, ?, ? FROM core_person WHERE id LIKE ?`,
-      )
-        .bind(org.id, stamp, stamp, `per_${org.id}_%`)
-        .run();
+        org.id,
+        stamp,
+        stamp,
+        `per_${org.id}_%`,
+      );
       return org;
     };
     const big = await organisation("Big", 1200);

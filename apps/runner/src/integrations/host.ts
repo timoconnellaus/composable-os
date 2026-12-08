@@ -65,6 +65,7 @@ import {
   refreshOnEachCall,
 } from "@composable-os/db/client-objects";
 import { PROOF } from "@composable-os/db/client-proofs";
+import { CompiledQuery } from "kysely";
 import { inClientScope } from "../client-scope.ts";
 import { runnerJudge } from "../extensions/ai.ts";
 import { isBuiltInHostMail } from "./host-mail.ts";
@@ -210,9 +211,11 @@ async function loadUser(env: Env, id: string): Promise<ActingUser> {
   // The host's own sends (customer sign-in codes, stage 23): the system user, no core_user row.
   // Only cos-app's and cos-runner's own code names it; no caller can supply it.
   if (id === SYSTEM_USER.id) return SYSTEM_USER;
-  const row = await env.DB.prepare("SELECT id, email, name, role FROM core_user WHERE id = ?")
-    .bind(id)
-    .first<{ id: string; email: string; name: string; role: string }>();
+  const row = await createCrmDb(env.DB)
+    .query.selectFrom("core_user")
+    .select(["id", "email", "name", "role"])
+    .where("id", "=", id)
+    .executeTakeFirst();
   if (!row) throw new Error(`The user ${id} no longer exists`);
   const role = (ROLES as readonly string[]).includes(row.role) ? (row.role as Role) : "viewer";
   return { id: row.id, email: row.email, name: row.name, role };
@@ -372,17 +375,11 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     if (meta) return meta;
     // First use: read the mirror row the operation wrote.
     const id = this.#client.name ?? "";
-    const row = await this.env.DB.prepare(
-      "SELECT id, vendor, scope, owner_user_id, title FROM core_integration_connection WHERE id = ?",
-    )
-      .bind(id)
-      .first<{
-        id: string;
-        vendor: string;
-        scope: "personal" | "org";
-        owner_user_id: string;
-        title: string;
-      }>();
+    const row = await createCrmDb(this.env.DB)
+      .query.selectFrom("core_integration_connection")
+      .select(["id", "vendor", "scope", "owner_user_id", "title"])
+      .where("id", "=", id)
+      .executeTakeFirst();
     if (!row) throw new Error(`No connection ${id}`);
     const fresh: Meta = {
       connectionId: row.id,
@@ -426,11 +423,14 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     const meta = await this.#meta();
     const columns = Object.keys(set);
     if (!columns.length) return;
-    await this.env.DB.prepare(
-      `UPDATE core_integration_connection SET ${columns.map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE id = ?`,
-    )
-      .bind(...columns.map((c) => set[c] ?? null), new Date().toISOString(), meta.connectionId)
-      .run();
+    // The columns are this class's own names, never a caller's; `?` placeholders, which the
+    // Postgres handle numbers. A JSON column is written as its text (`resources`, `sync`).
+    await createCrmDb(this.env.DB).query.executeQuery(
+      CompiledQuery.raw(
+        `UPDATE core_integration_connection SET ${columns.map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE id = ?`,
+        [...columns.map((c) => set[c] ?? null), new Date().toISOString(), meta.connectionId],
+      ),
+    );
   }
 
   // --- Connect --------------------------------------------------------------------------------
@@ -1505,11 +1505,11 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     const state = await this.ctx.storage.get<SyncState>("sync");
     if (!state) return;
     const meta = await this.#meta();
-    const row = await this.env.DB.prepare(
-      "SELECT sharing_level, status FROM core_integration_connection WHERE id = ?",
-    )
-      .bind(meta.connectionId)
-      .first<{ sharing_level: string; status: string }>();
+    const row = await createCrmDb(this.env.DB)
+      .query.selectFrom("core_integration_connection")
+      .select(["sharing_level", "status"])
+      .where("id", "=", meta.connectionId)
+      .executeTakeFirst();
     // Expired credentials fail every pull until someone reconnects, so the loop stops here, with
     // no alarm, rather than waking every 15 minutes to fail (docs/cloudflare-costs.md). A
     // reconnect or the provider's "restored" starts it again (#resumeSync).

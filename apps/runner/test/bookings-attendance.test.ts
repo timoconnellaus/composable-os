@@ -38,6 +38,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
 const packFiles = (glob: Record<string, string>) =>
@@ -168,11 +169,14 @@ async function member(label: string): Promise<CustomerPrincipal> {
   );
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { kind: "customer", customerId, personId: person.id };
 }
 
@@ -181,11 +185,14 @@ async function coach(name: string): Promise<ActingUser> {
   const id = newId("user");
   const email = `${unique("coach")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, email, now, now)
-    .run();
+    id,
+    name,
+    email,
+    now,
+    now,
+  );
   await run("user.setPackRole", { id, role: "bookings.staffmember" }, staff());
   return { id, email, name, role: "viewer" };
 }
@@ -238,45 +245,44 @@ async function booked(who: CustomerPrincipal, classId: string): Promise<string> 
 const stateOf = async (booking: string) => (await get(BOOKING, booking)).state;
 
 async function counter(id: string) {
-  return env.DB.prepare(
+  return rawSql.first(
     "SELECT places, held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(CLASS, id)
-    .first();
+    CLASS,
+    id,
+  );
 }
 /** A Person's journey signals (stage 53): which, about what record, and who stood behind it. */
 async function signalsOf(personId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    signal: string;
+    object_type: string;
+    standing: string;
+    bulk: number;
+    last_at: string;
+  }>(
     "SELECT signal, object_type, standing, bulk, last_at FROM core_person_signal WHERE person_id = ? ORDER BY signal",
-  )
-    .bind(personId)
-    .all<{
-      signal: string;
-      object_type: string;
-      standing: string;
-      bulk: number;
-      last_at: string;
-    }>();
+    personId,
+  );
   return results;
 }
 
 /** How many times a booking entered a state (its state history). */
 /** A Person's visits counted per day (stage 82, ADR 1020): the `attended` tally, summed. */
 async function visits(personId: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT coalesce(sum(n), 0) AS n FROM core_person_tally WHERE person_id = ? AND signal = 'bookings.attended'",
-  )
-    .bind(personId)
-    .first<{ n: number }>();
+    personId,
+  );
   return row?.n ?? 0;
 }
 
 async function entered(booking: string, state: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_transition_history WHERE object_type = ? AND record_id = ? AND position_id = ?",
-  )
-    .bind(BOOKING, booking, state)
-    .first<{ n: number }>();
+    BOOKING,
+    booking,
+    state,
+  );
   return row?.n ?? 0;
 }
 
@@ -747,12 +753,11 @@ describe("moving people (criterion 11)", () => {
     });
     // One use, moved with it: returned on the old, spent again on the new, in the same batch.
     expect(await left(pass)).toBe(4);
-    const uses = await env.DB.prepare(
+    const uses = await rawSql.all<Record<string, unknown>>(
       "SELECT spender_id, returned_at, moved_from FROM core_allowance_use WHERE record_id = ? ORDER BY spent_at, id",
-    )
-      .bind(pass)
-      .all<Record<string, unknown>>();
-    expect(uses.results).toEqual([
+      pass,
+    );
+    expect(uses).toEqual([
       expect.objectContaining({ spender_id: old, returned_at: expect.any(String) }),
       expect.objectContaining({
         spender_id: fresh,
@@ -1107,11 +1112,10 @@ describe("cancelling a class (criterion 6)", () => {
     expect(await counter(k)).toEqual({ places: 10, held: 0, taken: 0 });
     // Each use given back once: one return per booking.
     for (const id of [bt, bl, bs]) {
-      const rows = await env.DB.prepare(
+      const rows = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_allowance_use WHERE spender_id = ? AND returned_at IS NOT NULL",
-      )
-        .bind(id)
-        .first<{ n: number }>();
+        id,
+      );
       expect(rows?.n).toBe(1);
     }
     // Unticking it now is refused: nothing takes a place on a cancelled class.
@@ -1212,11 +1216,10 @@ describe("cancelling a class (criterion 6)", () => {
     }
     expect(await stateOf(b)).toBe("cancelled_by_us");
     expect(await left(pass)).toBe(5);
-    const returned = await env.DB.prepare(
+    const returned = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_allowance_use WHERE spender_id = ? AND returned_at IS NOT NULL",
-    )
-      .bind(b)
-      .first<{ n: number }>();
+      b,
+    );
     expect(returned?.n).toBe(1);
     expect(await counter(k)).toMatchObject({ held: 0, taken: 0 });
   });
@@ -1224,17 +1227,15 @@ describe("cancelling a class (criterion 6)", () => {
   it("a class with no end time is not cancelled: whether it ended cannot be told", async () => {
     const k = await klass(type, 2 * DAY);
     // An old class from before the end time was required: its end emptied in the table itself.
-    const table = await env.DB.prepare(
+    const table = await rawSql.first<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'x%bookings%class' LIMIT 1",
-    ).first<{ name: string }>();
-    const columns = await env.DB.prepare(`PRAGMA table_info("${table?.name}")`).all<{
+    );
+    const columns = await rawSql.all<{
       name: string;
-    }>();
-    const endsColumn = columns.results.find((c) => /ends/i.test(c.name))?.name;
+    }>(`PRAGMA table_info("${table?.name}")`);
+    const endsColumn = columns.find((c) => /ends/i.test(c.name))?.name;
     expect(endsColumn).toBeTruthy();
-    await env.DB.prepare(`UPDATE "${table?.name}" SET "${endsColumn}" = NULL WHERE id = ?`)
-      .bind(k)
-      .run();
+    await rawSql.run(`UPDATE "${table?.name}" SET "${endsColumn}" = NULL WHERE id = ?`, k);
     expect((await get(CLASS, k)).endsAt ?? null).toBeNull();
     const out = await refusal(
       run("x.bookings.cancelClass", { classId: k, reason: "No end" }, staff()),

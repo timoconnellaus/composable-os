@@ -2,7 +2,7 @@
 // written, statement by statement, through the binding handed to the path. Unlike
 // packages/core/test/rows-read-meter.ts it also counts `first` and `raw` and rows written, and
 // keeps each statement's SQL and parameters so a test can read its query plan.
-import { env } from "cloudflare:workers";
+import { rawSql } from "./database.ts";
 
 export interface MeteredStatement {
   sql: string;
@@ -106,10 +106,8 @@ export async function fullScans(
   const found: string[] = [];
   for (const { sql, params } of statements) {
     if (!/^\s*(SELECT|WITH|UPDATE|DELETE)/i.test(sql)) continue;
-    const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
-      .bind(...params)
-      .all<{ detail: string }>();
-    for (const { detail } of plan.results) {
+    const plan = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params);
+    for (const { detail } of plan) {
       const scan = /^SCAN (\w+)/.exec(detail);
       if (!scan || allowed.includes(scan[1] as string)) continue;
       if (/USING (COVERING )?INDEX|USING INTEGER PRIMARY KEY/.test(detail)) continue;

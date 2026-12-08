@@ -56,6 +56,13 @@ import {
   readRegistry,
   readRegistryStamp,
 } from "./registry.ts";
+import {
+  fleetConnection,
+  POSTGRES_REGISTRY,
+  postgresRegistryOf,
+  type RegistryKind,
+  registryKind,
+} from "./registry-kind.ts";
 import { ROOT_KEY_VAR } from "./registry-sealing.ts";
 import {
   deriveClientSecrets,
@@ -66,7 +73,7 @@ import {
   type SecretRow,
 } from "./registry-secrets.ts";
 
-export type { BindingWrapper, HostBindings };
+export type { BindingWrapper, HostBindings, RegistryKind };
 export {
   BINDING_WRAPPERS,
   clientOf,
@@ -74,43 +81,14 @@ export {
   envNameUse,
   hasBindingWrapper,
   keepRateLimitApart,
+  POSTGRES_REGISTRY,
+  postgresRegistryOf,
+  registryKind,
   withOAuthHelpers,
 };
 
 /** One client, or many: whether REGISTRY is bound, or the registry is on Postgres. */
 export type HostMode = "single" | "many";
-
-/**
- * Where a many-client host's registry and its clients' databases are: D1 (the REGISTRY binding and
- * `cos-client-db`, stage 66) or one Postgres database through HYPERDRIVE (stage 67 step 10: the
- * `registry` schema and a schema per client), chosen by `COS_REGISTRY = "postgres"` until the
- * switch (step 14) leaves only the second.
- */
-export type RegistryKind = "d1" | "postgres";
-
-/** The value of `COS_REGISTRY` that puts a many-client host on Postgres. */
-export const POSTGRES_REGISTRY = "postgres";
-
-/**
- * Whether a host's registry is on Postgres. Fails closed on a deployment that says it is and
- * cannot be (no HYPERDRIVE), or that has both registries bound: one source of clients, never two.
- */
-export function registryKind(env: object): RegistryKind | null {
-  const bindings = env as Partial<HostBindings>;
-  if (bindings.COS_REGISTRY === undefined) return bindings.REGISTRY ? "d1" : null;
-  if (bindings.COS_REGISTRY !== POSTGRES_REGISTRY) {
-    throw new Error(
-      `COS_REGISTRY must be "${POSTGRES_REGISTRY}" when set (got ${JSON.stringify(bindings.COS_REGISTRY)})`,
-    );
-  }
-  if (bindings.REGISTRY) {
-    throw new Error("COS_REGISTRY is postgres and REGISTRY is bound: a host has one registry");
-  }
-  if (!bindings.HYPERDRIVE?.connectionString) {
-    throw new Error("COS_REGISTRY is postgres without a HYPERDRIVE binding: no registry to read");
-  }
-  return "postgres";
-}
 
 /** The value of `COS_DATABASE` that puts a single-client deployment on Postgres. */
 export const POSTGRES_DATABASE = "postgres";
@@ -222,10 +200,7 @@ function d1Registry(registry: D1Database): RegistryReader {
 }
 
 function postgresRegistry(env: HostBindings, options: ClientDirectoryOptions): RegistryReader {
-  const binding = env.HYPERDRIVE as NonNullable<HostBindings["HYPERDRIVE"]>;
-  const connection = hyperdriveConnection(binding, {
-    onError: (error) => console.warn(`a Postgres connection ended: ${error.message}`),
-  });
+  const connection = fleetConnection(env);
   const registry = registryDb(connection, options.registrySchema ?? REGISTRY_SCHEMA);
   const prefix = options.schemaPrefix ? { prefix: options.schemaPrefix } : {};
   return {

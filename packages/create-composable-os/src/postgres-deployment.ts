@@ -10,7 +10,7 @@
 // - **A deployment's kind is what it is.** One on D1 is found by its D1 database's name, as
 //   before; one on Postgres by its Hyperdrive configuration, which has that same name
 //   (`hyperdriveName`), and its state is read from the database itself. A new install goes on
-//   Postgres with `--postgres` or when COS_DATABASE_URL is set; otherwise on D1, until the switch.
+//   Postgres with `--postgres` or when COS_DATABASE_URL (a fleet: COS_FLEET_DATABASE_URL) is set; otherwise on D1, until the switch.
 // - **One connection per database for a run,** ended when the command ends (`closeDatabases`).
 import {
   type CloudflareClient,
@@ -33,8 +33,14 @@ import type { Deps, Flags } from "./main.ts";
  */
 export class CliError extends Error {}
 
-/** Where a fleet's staging database's connection string is read from, beside live's. */
-export const STAGING_DATABASE_URL_ENV = "COS_STAGING_DATABASE_URL";
+/**
+ * A fleet's connection string (stage 67 steps 11 and 12): one name for every fleet command (`cos
+ * fleet install`, `cos fleet upgrade`, `cos client …`), apart from a single install's
+ * COS_DATABASE_URL, since an operator may hold both at once and they are different databases.
+ */
+export const FLEET_DATABASE_URL_ENV = "COS_FLEET_DATABASE_URL";
+/** The staging fleet's, read by `cos fleet upgrade --env live` to check staging runs the release. */
+export const STAGING_DATABASE_URL_ENV = "COS_FLEET_STAGING_DATABASE_URL";
 
 export const DATABASE_URL_FLAG_REFUSED = `A Postgres connection string is never given on the command line (it would be kept in shell history and shown in the process list): nothing was read or changed. Set ${DATABASE_URL_ENV} to it, or run cos at a terminal to be asked for it.`;
 
@@ -49,9 +55,17 @@ export function refuseConnectionStringArgs(argv: readonly string[]): void {
   if (given) throw new CliError(DATABASE_URL_FLAG_REFUSED);
 }
 
-/** Whether a new install is asked to go on Postgres: `--postgres`, or COS_DATABASE_URL set. */
-export function postgresWanted(flags: Flags, deps: Pick<Deps, "env">): boolean {
-  return Boolean(flags.postgres) || Boolean(deps.env.COS_DATABASE_URL?.trim());
+/**
+ * Whether a new install is asked to go on Postgres: `--postgres`, or its connection string's
+ * variable set (COS_DATABASE_URL for one client, COS_FLEET_DATABASE_URL for a fleet).
+ */
+export function postgresWanted(
+  flags: Flags,
+  deps: Pick<Deps, "env">,
+  envName: string = DATABASE_URL_ENV,
+): boolean {
+  const value = (deps.env as Record<string, string | undefined>)[envName];
+  return Boolean(flags.postgres) || Boolean(value?.trim());
 }
 
 /** What one run of `cos` holds: the connection strings it was given and the databases it opened. */
@@ -181,7 +195,7 @@ export async function findDeployment(
   try {
     configs = await api.listHyperdrive(accountId);
   } catch (error) {
-    if (!postgresWanted(flags, deps)) return null;
+    if (!postgresWanted(flags, deps, options.urlEnv)) return null;
     throw error;
   }
   const config = configs.find((c) => c.name === name);

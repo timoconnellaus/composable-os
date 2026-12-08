@@ -27,7 +27,6 @@ import { migrationOf } from "@composable-os/db/sql-split";
 import {
   BACKUP_NEEDED,
   compareVersions,
-  type DeploymentDatabase,
   type DeploymentState,
   deployWorkers,
   FLEET_PACKAGES,
@@ -67,10 +66,12 @@ import {
 import {
   BACKUP_QUESTION,
   databaseUrl,
+  FLEET_DATABASE_URL_ENV,
   findDeployment,
   openDeploymentDatabase,
   originOf,
   postgresWanted,
+  releasePostgresMigrations,
   STAGING_DATABASE_URL_ENV,
 } from "../postgres-deployment.ts";
 import {
@@ -154,8 +155,9 @@ export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/de
                   --stream-token-file <f> --stream-jwk-file <f>]   the operator's Stream account
   cos fleet upgrade --env <e> --keys-file <file> [--version x.y.z] [--model-roles <m>] [--dry-run] [--yes] [--skip-staging]
                  [--backup-taken]   on Postgres: you took the database's backup with its provider first
-  On Postgres (stage 67): cos fleet install --postgres, or with COS_DATABASE_URL set; the connection
-  string is COS_DATABASE_URL or asked hidden, never a flag (staging's: COS_STAGING_DATABASE_URL)
+  On Postgres (stage 67): cos fleet install --postgres, or with COS_FLEET_DATABASE_URL set; the
+  connection string is COS_FLEET_DATABASE_URL or asked hidden, never a flag (staging's, read by a
+  live upgrade: COS_FLEET_STAGING_DATABASE_URL)
 cos client: the clients of a host of many clients (each takes --env <live|staging>, default live)
   cos client add <id> --product <gym|crm> [--add <pack>]… [--name <name>]
                  [--tier standard|bespoke] [--repository o/r] [--location oc] [--staff-hostname h]
@@ -221,6 +223,16 @@ export function registryMigrations(): Migration[] {
     .map((name) => migrationOf(name, readFileSync(join(dir, name), "utf8")));
 }
 
+/**
+ * A release's Postgres migrations after its baseline (stage 67 step 12: `postgres/migrations/`),
+ * what the operator's `migrate` applies to a client's schema on a fleet on Postgres.
+ */
+export function bundlePostgresMigrations(bundle: ReleaseBundle): Migration[] {
+  return releasePostgresMigrations(bundle).map((name) =>
+    migrationOf(name, bundle.postgresFiles.get(`migrations/${name}`) ?? ""),
+  );
+}
+
 /** A release's core migrations, from its verified bundle. */
 export function bundleMigrations(bundle: ReleaseBundle): Migration[] {
   return bundle.manifest.migrations.map((m) => migrationOf(m.name, bundle.migration(m.name)));
@@ -252,7 +264,7 @@ async function locateFleet(s: Session, environment: FleetEnvironment, deps: Deps
     databaseName(s, environment),
     deps,
     flags,
-    { fleet: true },
+    { fleet: true, urlEnv: FLEET_DATABASE_URL_ENV },
   );
   const state = located?.state;
   if (!located || !state?.fleet) {
@@ -352,9 +364,11 @@ async function fleetInstall(flags: Flags, deps: Deps): Promise<number> {
     databaseName(s, environment),
     deps,
     flags,
-    { fleet: true },
+    { fleet: true, urlEnv: FLEET_DATABASE_URL_ENV },
   );
-  const onPostgres = existing ? existing.kind === "postgres" : postgresWanted(flags, deps);
+  const onPostgres = existing
+    ? existing.kind === "postgres"
+    : postgresWanted(flags, deps, FLEET_DATABASE_URL_ENV);
   if (existing?.kind === "d1" && flags.postgres) {
     throw new CliError(
       "This fleet is on D1, and a deployment is never moved to Postgres (stage 67 decision 11): nothing was changed.",
@@ -369,7 +383,7 @@ async function fleetInstall(flags: Flags, deps: Deps): Promise<number> {
   const version =
     str(flags, "version") ?? existing?.state?.version ?? (await latestVersion(s, "stable"));
   refuseReinstall(existing?.state, { version, domain: fleetDomain, callbackHostname });
-  // On Postgres: the connection string (COS_DATABASE_URL or asked hidden, never a flag) and the
+  // On Postgres: the connection string (COS_FLEET_DATABASE_URL or asked hidden, never a flag) and the
   // database the registry and the deployment's state are in. The clients' schemas are the
   // operator's (cos client add).
   let postgres: { url: string; name: string } | null = null;
@@ -378,7 +392,7 @@ async function fleetInstall(flags: Flags, deps: Deps): Promise<number> {
       existing?.kind === "postgres"
         ? { url: existing.url, name: existing.hyperdrive.name }
         : {
-            url: await databaseUrl(deps, flags, "A fleet on Postgres"),
+            url: await databaseUrl(deps, flags, "A fleet on Postgres", FLEET_DATABASE_URL_ENV),
             name: databaseName(s, environment),
           };
   }
@@ -609,7 +623,8 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
   }
   // On Postgres (stage 67 step 12) there is no bookmark: the provider's backup of the database
   // comes first, confirmed, before anything else is read or changed.
-  if (database && !flags["backup-taken"]) {
+  let backupTaken = Boolean(flags["backup-taken"]);
+  if (database && !backupTaken) {
     const answer =
       deps.io.interactive && !flags.yes
         ? await deps.io.ask(BACKUP_QUESTION, { default: "no" })
@@ -619,16 +634,12 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
         `${BACKUP_NEEDED} Run again with --backup-taken once it is. Nothing was changed.`,
       );
     }
-  }
-  if (database && forced) {
-    throw new CliError(
-      "The staging check's forced failure is a client's migration, which the operator's Worker runs: not on a fleet on Postgres yet. Nothing was changed.",
-    );
+    backupTaken = true;
   }
   // Staging first (decision 10): live takes a release only once staging runs it.
   if (environment === "live" && !flags["skip-staging"]) {
     // Staging's state is in its own database on Postgres: its connection string is
-    // COS_STAGING_DATABASE_URL (or asked for).
+    // COS_FLEET_STAGING_DATABASE_URL (or asked for).
     const staging = await findDeployment(
       s.api,
       s.accountId,
@@ -657,19 +668,6 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
   if (modelRoles !== undefined) deps.io.out(`  model roles: ${modelRolesLabel(flags, modelRoles)}`);
   let previous: ReleaseBundle | null = null;
   const fleet = fleetInput(keys, environment);
-  if (database) {
-    return postgresFleetUpgrade({
-      s,
-      deps,
-      database,
-      state,
-      upgraded,
-      target,
-      to,
-      fleet,
-      previous: async () => (await verified(s, state.version, deps)).bundle,
-    });
-  }
   return withContext(`fleet upgrade ${environment}`, flags, deps, s, state, async (context) => {
     let ctx = context;
     if (forced?.kind === "migration") {
@@ -681,11 +679,17 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
     const outcome = await fleetUpdate(ctx, {
       from: state.version,
       to,
-      migrations: ctx.database === "postgres" ? ctx.migrations : bundleMigrations(target.bundle),
-      backupTaken: Boolean(flags["backup-taken"]),
+      migrations:
+        ctx.database === "postgres"
+          ? bundlePostgresMigrations(target.bundle)
+          : bundleMigrations(target.bundle),
+      backupTaken,
       supportedContracts: target.bundle.manifest.extensionContract.supported,
       carries: releaseCarries(target.bundle.clientFiles),
       upload: async () => {
+        // On Postgres the registry made ready first (idempotent: a release may add to it); each
+        // client's schema was migrated by the operator above (step 11's `migrate`).
+        if (database) await database.prepare(target.bundle, (l) => deps.io.out(l));
         // What the new release declares that this fleet lacks (stage 87's preview database was
         // the first: beta.25's upgrade failed on it), made as an install makes it, named as the
         // fleet's others and kept in the state recordVersion writes. A re-run finds it by name.
@@ -727,101 +731,19 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
         }
       },
       recordVersion: async (version) => {
-        await writeDeploymentState(s.api, databaseId, {
+        const next = {
           ...upgraded,
           version,
           bundleDigest: target.digest,
           updatedAt: new Date().toISOString(),
-        });
+        };
+        // On Postgres the state is in the fleet's own database (its `deployment` schema).
+        if (database) await database.writeState(next);
+        else await writeDeploymentState(s.api, databaseId, next);
       },
     });
     return outcome === "succeeded" || outcome === "nothing" ? 0 : 1;
   });
-}
-
-/**
- * `cos fleet upgrade` on Postgres (stage 67 step 12): the deployment's part. The registry made
- * ready (idempotent), the resources the new release adds, the Workers uploaded once, smoke checked
- * and the state written in the deployment's own schema; on a failure the previous release's
- * Workers are uploaded again and the state is left as it was. Migrating each client's schema
- * (pause, migrate in a transaction, resume, a failed client left as it was) is the operator's
- * Worker's, built with the operator's commands in stage 67 step 11: this command does not touch a
- * client's schema.
- */
-async function postgresFleetUpgrade(input: {
-  s: Session;
-  deps: Deps;
-  database: DeploymentDatabase;
-  state: DeploymentState;
-  upgraded: DeploymentState;
-  target: { bundle: ReleaseBundle; digest: string };
-  to: string;
-  fleet: FleetDeployInput;
-  previous: () => Promise<ReleaseBundle>;
-}): Promise<number> {
-  const { s, deps, database, state, upgraded, target, to, fleet } = input;
-  const log = (l: string) => deps.io.out(l);
-  deps.io.out(
-    `Upgrading the ${state.fleet?.environment} host of many clients ${state.version} → ${to} (on Postgres):`,
-  );
-  let uploaded = false;
-  try {
-    await database.prepare(target.bundle, log);
-    const provisioned = await provisionDeployment(s.api, target.bundle.manifest, upgraded, {
-      log,
-      only: "missing",
-    });
-    upgraded.resources = provisioned.resources;
-    if (provisioned.resourceNames) upgraded.resourceNames = provisioned.resourceNames;
-    uploaded = true;
-    await deployWorkers({
-      api: s.api,
-      bundle: target.bundle,
-      state: upgraded,
-      secrets: {},
-      fleet,
-      log,
-    });
-    await healthSmoke(state.hostname, to, {
-      ...(deps.fetch ? { fetch: deps.fetch } : {}),
-      ...(deps.env.COS_HEALTH_ORIGIN ? { origin: deps.env.COS_HEALTH_ORIGIN } : {}),
-      ...(deps.smokeDelayMs !== undefined ? { delayMs: deps.smokeDelayMs } : {}),
-    });
-    await database.writeState({
-      ...upgraded,
-      version: to,
-      bundleDigest: target.digest,
-      updatedAt: new Date().toISOString(),
-    });
-  } catch (error) {
-    deps.io.err(`\nUpgrade failed: ${(error as Error).message}`);
-    if (!uploaded) {
-      deps.io.err(`Nothing was uploaded: the fleet runs ${state.version} as before.`);
-      return 1;
-    }
-    try {
-      await deployWorkers({
-        api: s.api,
-        bundle: await input.previous(),
-        state,
-        secrets: {},
-        fleet,
-        log,
-      });
-      deps.io.err(
-        `Rolled back: ${state.version}'s Workers are uploaded again; the state is unchanged.`,
-      );
-    } catch (rollbackError) {
-      deps.io.err(
-        `Rollback did not complete (${(rollbackError as Error).message}): run cos fleet upgrade again, or see docs/deploying.md.`,
-      );
-    }
-    return 1;
-  }
-  deps.io.out(
-    `\nDone: the host runs ${to}. Clients' schemas are the operator's to migrate; this command changed none.`,
-  );
-  return 0;
 }
 
 /** What `--model-roles` chose, for the log: a preset's name, the defaults, or custom JSON. */
@@ -862,9 +784,14 @@ async function withContext(
   const manifest = installed.bundle.manifest;
   // A fleet on Postgres (stage 67 step 11): the registry is the database's `registry` schema,
   // reached from here with the fleet's connection string, as D1's is with the account's token.
-  const databaseUrl = deps.env.COS_FLEET_DATABASE_URL;
+  // Which database is the state's to say (stage 67 step 12): a fleet installed on Postgres has
+  // `postgres` in its state; its connection string is COS_FLEET_DATABASE_URL or asked hidden.
+  const fleetUrl =
+    state.postgres || deps.env.COS_FLEET_DATABASE_URL?.trim()
+      ? await databaseUrl(deps, flags, "The fleet is on Postgres", FLEET_DATABASE_URL_ENV)
+      : undefined;
   const registryId = state.resources[`D1_ID(${fleetNames(manifest, state).registry})`];
-  if (!databaseUrl && !registryId) {
+  if (!fleetUrl && !registryId) {
     throw new CliError("The deployment's registry was not provisioned");
   }
   const operatorWorker = manifest.workers.find((w) => w.package === FLEET_PACKAGES.operator);
@@ -872,7 +799,7 @@ async function withContext(
   const script = state.workerNames[operatorWorker.name] ?? operatorWorker.name;
   const subdomain = await s.api.workersSubdomain(s.accountId);
   const origin = deps.env.COS_OPERATOR_ORIGIN ?? `https://${script}.${subdomain}.workers.dev`;
-  const postgres = databaseUrl ? await postgresRegistry(databaseUrl) : null;
+  const postgres = fleetUrl ? await postgresRegistry(fleetUrl) : null;
   const registry = postgres
     ? postgres.registry
     : d1OverRest(s.api, s.accountId, registryId as string);
@@ -918,8 +845,10 @@ async function withContext(
                 timeoutMs: REACHABLE_WAIT_MS,
               }),
           }),
-      // On Postgres the files after the baseline: none until a release carries them (step 12).
-      migrations: postgres ? [] : bundleMigrations(installed.bundle),
+      // On Postgres the files after the baseline the release carries (step 12).
+      migrations: postgres
+        ? bundlePostgresMigrations(installed.bundle)
+        : bundleMigrations(installed.bundle),
       ...(postgres ? { database: "postgres" as const } : {}),
       packs: packCatalogue(installed.bundle.clientFiles),
       io: deps.io,

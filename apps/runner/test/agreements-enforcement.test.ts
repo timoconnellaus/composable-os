@@ -30,6 +30,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
 const packFiles = (glob: Record<string, string>) =>
@@ -178,11 +179,14 @@ async function member(label: string): Promise<Member> {
   );
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { principal: { kind: "customer", customerId, personId: person.id }, email };
 }
 const visitor = () => `${unique("visitor")}@agree.test`.toLowerCase();
@@ -384,17 +388,16 @@ describe("Ticketing and Courses sell as before with nothing attached (criterion 
       expect(refused.details.rule).toBe("agreements_due");
       expect(dueIds(refused)).toEqual([eventWaiver.id]);
       const bought = await buyTicket({ agreements: guestAgrees([eventWaiver]) });
-      const rows = await env.DB.prepare(
+      const rows = await rawSql.all<{ by: string; person_id: string | null }>(
         "SELECT by, person_id FROM core_agreement_acceptance WHERE order_id = ?",
-      )
-        .bind(bought.id)
-        .all<{ by: string; person_id: string | null }>();
-      expect(rows.results).toEqual([{ by: "guest", person_id: null }]);
+        bought.id,
+      );
+      expect(rows).toEqual([{ by: "guest", person_id: null }]);
       // What a visitor typed never reaches the audit log, from the tool or the order.
-      const audit = await env.DB.prepare(
+      const audit = await rawSql.all(
         "SELECT input FROM core_audit WHERE operation IN ('x.ticketing.orderStart', 'order.start') AND input LIKE '%Fixture Visitor%'",
-      ).all();
-      expect(audit.results).toEqual([]);
+      );
+      expect(audit).toEqual([]);
     } finally {
       await run("agreement.retire", { documentId: eventWaiver.id }, staff());
     }
@@ -411,12 +414,11 @@ describe("Ticketing and Courses sell as before with nothing attached (criterion 
       expect(refused.details.rule).toBe("agreements_due");
       expect(dueIds(refused)).toEqual([courseTerms.id]);
       const bought = await buyCourse({ agreements: guestAgrees([courseTerms]) });
-      const rows = await env.DB.prepare(
+      const rows = await rawSql.all<{ by: string; person_id: string | null }>(
         "SELECT by, person_id FROM core_agreement_acceptance WHERE order_id = ?",
-      )
-        .bind(bought.id)
-        .all<{ by: string; person_id: string | null }>();
-      expect(rows.results).toEqual([{ by: "guest", person_id: null }]);
+        bought.id,
+      );
+      expect(rows).toEqual([{ by: "guest", person_id: null }]);
     } finally {
       await run("agreement.retire", { documentId: courseTerms.id }, staff());
     }
@@ -565,13 +567,10 @@ describe("a visitor's drop-in (criterion 6)", () => {
     );
     expect(bought.result).toBe("pending");
     const rows = async () =>
-      (
-        await env.DB.prepare(
-          "SELECT by, person_id, email FROM core_agreement_acceptance WHERE order_id = ?",
-        )
-          .bind(bought.orderId)
-          .all<{ by: string; person_id: string | null; email: string }>()
-      ).results;
+      await rawSql.all<{ by: string; person_id: string | null; email: string }>(
+        "SELECT by, person_id, email FROM core_agreement_acceptance WHERE order_id = ?",
+        bought.orderId,
+      );
     expect(await rows()).toEqual([
       { by: "guest", person_id: null, email },
       { by: "guest", person_id: null, email },
@@ -584,9 +583,10 @@ describe("a visitor's drop-in (criterion 6)", () => {
     await payUrl(checkout.url);
     await vi.waitFor(
       async () => {
-        const o = await env.DB.prepare("SELECT state, person_id FROM core_order WHERE id = ?")
-          .bind(bought.orderId)
-          .first<{ state: string; person_id: string | null }>();
+        const o = await rawSql.first<{ state: string; person_id: string | null }>(
+          "SELECT state, person_id FROM core_order WHERE id = ?",
+          bought.orderId,
+        );
         expect(o?.state).toBe("paid");
         expect(o?.person_id).toBeTruthy();
         for (const row of await rows()) expect(row.person_id).toBe(o?.person_id);
@@ -617,11 +617,10 @@ describe("the review of PR #280 on the shipped packs", () => {
         expect((await get(BOOKING, bought.bookingId)).person).toBe(kid.principal.personId),
       { timeout: 15_000 },
     );
-    const notice = await env.DB.prepare(
+    const notice = await rawSql.first<{ human_only: number; body: string }>(
       "SELECT human_only, body FROM core_notifications WHERE dedupe_key = ? LIMIT 1",
-    )
-      .bind(`agreement-guest-minor:${bought.orderId}`)
-      .first<{ human_only: number; body: string }>();
+      `agreement-guest-minor:${bought.orderId}`,
+    );
     expect(notice?.human_only).toBe(1);
     expect(notice?.body).toContain(bought.orderId);
     // Their own booking is still refused: a guardian or a paper form agrees for them.

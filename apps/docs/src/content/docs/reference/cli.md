@@ -138,10 +138,12 @@ installing a product with no repository.
                                          uploaded once, smoke checked, resumed; a client whose
                                          migration fails is restored and nothing is uploaded; live
                                          only after staging (--skip-staging, deliberately). On
-                                         Postgres: the Workers, resources and state, after the
-                                         provider's backup (--backup-taken); staging's state is
-                                         read with COS_STAGING_DATABASE_URL
-  Both fleet commands go on Postgres as cos install does (--postgres or COS_DATABASE_URL).
+                                         Postgres: after the provider's backup (--backup-taken),
+                                         each client migrated in one transaction (a failed one
+                                         left as it was, paused); staging's state is read with
+                                         COS_FLEET_STAGING_DATABASE_URL
+  Both fleet commands and cos client go on Postgres with --postgres or COS_FLEET_DATABASE_URL
+  (the fleet's connection string; one client's is COS_DATABASE_URL).
   cos client add <id> --product <id> [--add <pack>]… [--name n] [--env e] [--tier t]
                     [--location oc] [--setting NAME=VALUE]… [--dry-run]
                                          a client running a product, with what it adds: its

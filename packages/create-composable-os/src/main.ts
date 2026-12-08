@@ -90,6 +90,7 @@ import {
   BACKUP_QUESTION,
   closeDatabases,
   databaseUrl,
+  FLEET_DATABASE_URL_ENV,
   findDeployment,
   openDeploymentDatabase,
   originOf,
@@ -223,10 +224,12 @@ A host of many clients (stage 66; docs/deploying.md "A host of many clients")
                                          uploaded once, smoke checked, resumed; a client whose
                                          migration fails is restored and nothing is uploaded; live
                                          only after staging (--skip-staging, deliberately). On
-                                         Postgres: the Workers, resources and state, after the
-                                         provider's backup (--backup-taken); staging's state is
-                                         read with ${STAGING_DATABASE_URL_ENV}
-  Both fleet commands go on Postgres as cos install does (--postgres or ${DATABASE_URL_ENV}).
+                                         Postgres: after the provider's backup (--backup-taken),
+                                         each client migrated in one transaction (a failed one
+                                         left as it was, paused); staging's state is read with
+                                         ${STAGING_DATABASE_URL_ENV}
+  Both fleet commands and cos client go on Postgres with --postgres or ${FLEET_DATABASE_URL_ENV}
+  (the fleet's connection string; one client's is ${DATABASE_URL_ENV}).
   cos client add <id> --product <id> [--add <pack>]… [--name n] [--env e] [--tier t]
                     [--location oc] [--setting NAME=VALUE]… [--dry-run]
                                          a client running a product, with what it adds: its
@@ -462,7 +465,7 @@ export interface Env {
   COS_AI_ADMIN_TOKEN?: string;
   /** Where the operator's Worker answers instead of its workers.dev address (tests). */
   COS_OPERATOR_ORIGIN?: string;
-  /** A fleet on Postgres (stage 67 step 11): the fleet database's connection string, for its registry. */
+  /** A fleet on Postgres (stage 67 steps 11, 12): the fleet database's connection string. */
   COS_FLEET_DATABASE_URL?: string;
   /** The staging check's forced failure of `cos fleet upgrade` (fleet/forced-failure.ts). */
   COS_FLEET_FORCE_FAILURE?: string;
@@ -472,7 +475,7 @@ export interface Env {
   /** A deployment's Postgres connection string (stage 67 step 12): a secret, never a flag. */
   COS_DATABASE_URL?: string;
   /** A fleet's staging database's, for `cos fleet upgrade --env live`'s staging check. */
-  COS_STAGING_DATABASE_URL?: string;
+  COS_FLEET_STAGING_DATABASE_URL?: string;
 }
 
 export interface Deps {

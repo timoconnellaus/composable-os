@@ -94,7 +94,13 @@ describe("the connection string", () => {
       user: "owner",
       password: PASSWORD,
     });
-    for (const bad of ["mysql://a:b@h/d", "postgres://a@h/d", "postgres://a:b@h/", "nonsense"]) {
+    for (const bad of [
+      "mysql://a:b@h/d",
+      "postgres://a@h/d",
+      "postgres://a:b@h/",
+      "nonsense",
+      "postgres://owner:Short-7@h/d",
+    ]) {
       const error = (() => {
         try {
           parseConnectionString(bad);
@@ -105,6 +111,9 @@ describe("the connection string", () => {
       expect(error).toBeInstanceOf(ConnectionStringError);
       expect(error?.message).not.toContain(bad);
     }
+    expect(() => parseConnectionString("postgres://owner:Short-7@h/d")).toThrow(
+      /shorter than 8 characters/,
+    );
     expect(connectionStringSecrets(URL_)).toEqual(expect.arrayContaining([URL_, PASSWORD]));
   });
 

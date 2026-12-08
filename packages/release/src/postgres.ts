@@ -80,12 +80,22 @@ export function parseConnectionString(text: string): HyperdriveOrigin {
   if (!password) {
     throw new ConnectionStringError("The Postgres connection string has no password");
   }
+  // The redactor ignores short values (a short one would blank out common words), so a password
+  // that short could be printed; Neon's and RDS's are far longer.
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw new ConnectionStringError(
+      `The Postgres connection string's password is shorter than ${MIN_PASSWORD_LENGTH} characters: use a longer one (cos would not be able to keep it out of its output)`,
+    );
+  }
   if (!database || database.includes("/")) {
     throw new ConnectionStringError("The Postgres connection string names no database");
   }
   const port = url.port ? Number(url.port) : 5432;
   return { scheme, host, port, database, user, password };
 }
+
+/** The shortest password accepted: the redactor ignores shorter values. */
+export const MIN_PASSWORD_LENGTH = 8;
 
 /** The secret parts of a connection string, for a redactor: the whole string and the password. */
 export function connectionStringSecrets(text: string): string[] {
