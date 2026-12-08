@@ -53,6 +53,9 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
   a binding ([`docs/screen-patterns.md`](docs/screen-patterns.md)). Primitives come from the shared parts
   ([`packages/ui/README.md`](packages/ui/README.md)), money and dates from the display helpers;
   `pnpm lint` refuses hand-written ones.
+- **Words.** Every word a person reads (screens, messages, emails, sites) follows the wording rules
+  in [`docs/ui-rules.md`](docs/ui-rules.md) (U6, U13, U38 to U41) and passes the `avoid-ai-writing`
+  skill (`.claude/skills/avoid-ai-writing`) before it is shown to the owner.
 - Vendored code (`UPSTREAMS.md`) is edited deliberately, with local changes noted there.
 
 ## The site

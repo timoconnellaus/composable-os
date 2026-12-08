@@ -753,3 +753,32 @@ once, plainly, where they decide ("Join the waitlist"), not as a label on each f
 version", "Also in the first version" and "Built on Composable OS" break it.
 
 **Source:** the owner's review of the Tradies landing page, 2026-12-08; U14.
+
+### U41. Words read as a person wrote them
+
+**Rule:** every word a person reads (a screen, a message, an email, a site, a document for a
+customer) passes the `avoid-ai-writing` skill
+([`.claude/skills/avoid-ai-writing`](../.claude/skills/avoid-ai-writing/SKILL.md)): its word
+lists, its pattern catalogue and its severity tiers. Its P0 and P1 findings are fixed before the
+words are shown to the owner; P2 before they ship. A heading, caption or description is also a
+sentence a person would say, with a verb: not a clipped phrase joined by a comma, and not a
+description of how the screen is laid out.
+
+**Why:** the owner found the same fault three times in one day (2026-12-08): "No contract, and a
+price you can see" (U39), "A mobile app for crews is part of the first version" (U40), and "Every
+part, with a column for each place" ("that stupid AI wording"). Each was plausible to the agent
+that wrote it. A catalogue of the patterns, with a detector, catches what a single rule misses.
+
+**Check:** run the skill in detect mode over the words (for a file,
+`node .claude/skills/avoid-ai-writing/scripts/detect.js --file <file> --context <profile>
+--source-mode <plain|rendered-markdown>`), read each hit against its pass conditions, and fix the
+real ones. Then say each heading and caption aloud: a phrase shaped "X, with Y", "X, by Y" or
+"X, Y first" fails. The skill's own limits hold: its hits are things to check, not proof, and a
+quotation, a name or a term of the trade is left alone. Labels are checked where they live, in the
+message files (U38).
+
+**Example:** "See how many of each part are in the warehouse and in each van" passes. "Every part,
+with a column for each place" breaks it, as does a list of three adjectives where one fact would
+do.
+
+**Source:** the owner, 2026-12-08; conorbronsdon/avoid-ai-writing (MIT), vendored (UPSTREAMS.md).
