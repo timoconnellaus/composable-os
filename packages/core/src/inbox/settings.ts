@@ -6,7 +6,7 @@
 // or off: step 4; reply targets, opening hours, closed dates and their time zone: step 5) join
 // this value with the steps that read them, each with its default, so a value written before them
 // still reads.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 
@@ -40,7 +40,7 @@ export async function loadInboxSettings(db: Kysely<CoreDatabase>): Promise<Inbox
     .executeTakeFirst();
   if (!row) return DEFAULT_SETTINGS;
   try {
-    const parsed = inboxSettingsSchema.safeParse(JSON.parse(row.value));
+    const parsed = inboxSettingsSchema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data : DEFAULT_SETTINGS;
   } catch {
     return DEFAULT_SETTINGS;

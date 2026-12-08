@@ -244,6 +244,81 @@ How it differs from SQLite's FTS5:
 - **A one- or two-letter prefix** scans more of the GIN index than FTS5's prefix indexes
   (`prefix = '2 3'`) did; `content.search` already ignores one-letter words.
 
+## Query SQL (step 8)
+
+Query SQL (a dashboard widget's, a saved query's, the assistant's) runs on Postgres through
+`@composable-os/db/query-sql`: `runQuerySql(handle, sql, params, {maxRows, timeoutMs})`.
+
+- **The validator** (`validateQuerySql`) reads the text with Postgres's own lexical rules (nested
+  comments, `$n`, no dollar quotes, no `E''`/`U&''`/`B''`/`X''` strings) and allows one
+  `SELECT` or `WITH … SELECT` over the client's `rec_*` views and its own CTEs, functions from an
+  allow-list, casts to a list of types, and no name with a reserved prefix (`pg_`, `core_`, `x_`,
+  `cos_`, `registry`, `information_schema`). SQLite's functions are refused with what to write
+  instead (`strftime` → `to_char`/`date_trunc`, `date(x, '-14 days')` → `x - interval '14 days'`,
+  `printf` → `format`/`lpad`, `json_extract` → `->>`, …). It is the first fence, not the
+  boundary.
+- **The reader.** `createClientSchema` makes one role per client schema, `cos_q_<24 hex>` (NOLOGIN,
+  no inheritance), with `USAGE` on the schema and `SELECT` on its `rec_*` views only
+  (`queryReaderGrants`; the reconciler of step 7 re-runs it after it remakes views), and a
+  function `<schema>.cos_query(text)`, `SECURITY DEFINER`, owned by the reader, `EXECUTE` for the
+  host's role only. `dropClientSchema` drops the role with the schema. The host's role needs
+  `CREATEROLE`.
+- **A unit.** The query runs in two read-only units of the handle (one Sync each): first Parse and
+  Describe as the reader (`set_config('role', reader, true)`; nothing executes) to learn the
+  columns and their types; then `SET TRANSACTION … READ ONLY`, the path, then
+  `SELECT … FROM <schema>.cos_query($1) AS q(c1 <type>, …)` with `statement_timeout` set
+  transaction-local, and `RESET ALL`. The SQL is wrapped (`SELECT * FROM (…) AS q LIMIT n + 1`), its
+  parameters inlined as literals.
+- **Why it cannot escape.** Inside a `SECURITY DEFINER` function Postgres refuses `SET ROLE`,
+  `set_config('role', …)` and `SET SESSION AUTHORIZATION`, so the SQL runs as the reader whatever
+  it says; the reader has no privilege on another schema, the registry, a `core_*` table or the
+  catalogue's protected tables; the transaction is `READ ONLY`; one statement only (the wrapper
+  is a subquery). A statement timeout ends it with 57014, which the decoder reads as `timeout`.
+  The function's handler releases advisory locks and `RESET ALL` ends the unit, so nothing
+  stays on a pooled connection. Residual: `pg_notify` works in a read-only transaction (the
+  validator refuses it), and the catalogue's names (schemas, which are client ids, tables,
+  columns) are visible to the reader; their rows are not.
+
+`test-postgres/query-sql.test.ts` holds the boundary with the validator bypassed;
+`query-sql-validator.test.ts` the validator; `dashboards.test.ts` the dashboards below.
+
+### The dashboards
+
+Every widget's named parameters become `$n` (`dashboards/params.ts` numbers `?NNN` today), and
+`ALL_TIME`'s `'0000-01-01…'` is not a Postgres instant (year 0): it must become `'0001-01-01…'`
+where it is compared with a `timestamptz`. Ported, and run against Postgres:
+
+- **Core's Overview** (9 widgets): `added-over-time` and `tasks-due` rewritten
+  (`packages/core/src/dashboards/overview-postgres.ts`); the other 7 run as written. Every widget
+  returns SQLite's rows on the same records, for anyone and one owner.
+- **The packs' widgets over core's views only**: courses `revenue`, memberships `trials-ended`,
+  `trials-paid`, `revenue`, `uses` run as written; courses `revenue-by-month`, memberships
+  `revenue-by-month`, `cancellations-by-month`, `uses-by-week` rewritten
+  (`PACK_POSTGRES_SQL`, same file); each validates and runs as the reader.
+
+Left for step 7, which makes the extension views (`rec_x_*`) and moves the packs' SQL, with what
+each needs (none named needs nothing but `$n`):
+
+- bookings: `by-hour` (`printf` → `lpad`/`to_char`), `misses-by-month` (`substr` of an
+  instant → `to_char(x, 'YYYY-MM')`); `full` (`round` of a `double precision` with digits would
+  need `::numeric`; as written it rounds to an integer and is fine); 8 others as written.
+- courses: `done-by-week` (`strftime`/`date(x, …)` → `date_trunc('week', x)`), `quiet`
+  (`date(:today, '-14 days')` → `CAST(:today AS date) - 14`), `completed` (`= 1` if the column
+  becomes `boolean`); 3 others as written.
+- deals: `stalled` (`strftime`), `weighted-forecast` and `won-by-month` (`date(x, …)`, `substr`,
+  `|| '-01'` → `date_trunc('month', x)`), `win-rate` (`sum` of a comparison →
+  `count(*) FILTER (WHERE …)`); `time-in-stage`, `average-deal` (`round`, as `full`); 6 others as
+  written.
+- leads: `converted-this-month` (`strftime`), `per-week` (`date(x, '-6 days', 'weekday 1')` →
+  `date_trunc('week', x)`); 5 others as written.
+- memberships: `active`, `trialing`, `paused`, `failing`, `failing-members` as written (they read
+  `rec_x_memberships_*`).
+- offers: all 6 as written.
+- programs: `quiet-count`, `quiet` (`date(:today, '-14 days')`), `planned-done`, `sets-by-week`
+  (`strftime`, `date(x, …)`); 4 others as written.
+- shop: all 6 as written.
+- ticketing: `by-day` (`substr` of an instant → `to_char(x, 'YYYY-MM-DD')`); 5 others as written.
+
 ## Core during the overlap (stage 67 step 5, until the switch)
 
 **A decision for the coordinator to confirm.** The spec says core's SQL is written once, as
@@ -295,6 +370,74 @@ then refuses the helpers.
 **Tests** follow the same rules: `rawSql` (`test/database.ts`) runs the same SQL on both, so a
 fixture writes `true` for a flag and `JSON.stringify` for JSON, and a check reads with `flag` and
 `jsonColumn`. One `test/helpers.ts` serves both runs.
+
+**What a call costs, on both runs** (`meterDatabase()`, `test/database.ts`; `test/database-meter.ts`).
+A test that reads `env.DB` does not load on Postgres, which has no binding: the cost tests' metered
+bindings (`meterRowsRead`, a `new Proxy(env.DB, …)`) are the most of the 56 such files. The meter
+counts what both handles count alike: **statements**, and **round trips** (a read is one statement
+in one; a `batch` of n is n in one, a D1 batch or one Postgres unit). Creating a person is 16
+statements in 9 round trips on both. D1's `rows_read` has no Postgres twin, so a cost test holds a
+path to a number of statements, or drops its rows case with the reason (the spec's decision).
+
+| `meterDatabase()` gives | |
+| --- | --- |
+| `db` | the handle to give the code: `context(user, { db: meter.db })` |
+| `reset()` | zeroes the counts before the call measured |
+| `statements`, `roundTrips` | since the reset: what a test asserts, the same number on both runs |
+| `log`, `bound` | each statement's SQL and bound values (D1's 100 a statement) |
+| `schemaScans` | statements reading the catalogue (`sqlite_master`, `pg_catalog`); a cold call may read it once |
+| `rowsRead` | D1's `rows_read` without the catalogue's scans; `null` on Postgres; goes at the switch |
+
+A test asserts `statements` (`toBe(n)` for a fixed path, `toBeLessThanOrEqual(n)` for a ceiling,
+or the same count at two sizes of input for a path that must not grow with it), `roundTrips` where
+it is about batching, and `schemaScans` as before. A file converts so:
+
+```ts
+// Before: D1 only.
+import { env } from "cloudflare:workers";
+import { meterRowsRead } from "./rows-read-meter.ts";
+const meter = meterRowsRead(env.DB);
+const db = createCrmDb(meter.db);
+//   …
+expect(meter.rows).toBeLessThan(500);
+
+// After: both runs.
+import { meterDatabase } from "./database.ts";
+const meter = meterDatabase();
+//   … meter.reset(); await invokeByName("person.list", { limit: 50 }, context(member, { db: meter.db }));
+expect(meter.statements).toBe(3); // what the path runs today, measured once on either run
+expect(meter.schemaScans).toBeLessThanOrEqual(1);
+// Kept for the overlap only where the rows budget is the point, and dropped at the switch:
+if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(500);
+```
+
+A hand-written `new Proxy(env.DB, …)` counting statements or `rows_read` becomes the same.
+`meterStatements()` (`test/statement-meter.ts`) is now a view of the meter, so its four files need
+no change; `test/rows-read-meter.ts` stays for D1 until no test uses it.
+
+**A second client's database** (`secondDatabase(name)`, `test/database.ts`;
+`test/second-database.ts`): `"other-client"` is `DB_OTHER_CLIENT` on D1 and a second schema beside
+the file's own on Postgres; `"draft-copy"` is `DRAFT_COPY` and a third. It gives `db`, `rawSql`,
+`database` (what a `ClientScope` names: `databaseOf(db)`) and `ready()`, which migrates the D1
+database or builds the baseline in the schema (a few seconds), once per file; the schema is dropped
+with the file's. `{ empty: true }` leaves it with no tables (a copy's target).
+
+```ts
+import { secondDatabase } from "./database.ts";
+const other = secondDatabase("other-client");
+export const OTHER_CLIENT: ClientScope = { database: other.database, client: "other-client" };
+beforeAll(() => other.ready());          // was applyMigrations(env.DB_OTHER_CLIENT, …)
+await other.rawSql.run("UPDATE core_user SET role = 'admin' WHERE id = ?", id); // was .prepare(…)
+await invoke("person.create", input, context(admin, { db: other.db }));
+```
+
+Filling the builder's copy from the live database (`fillCopy`, `emptyDatabase`) works on D1
+bindings and is step 11's.
+
+**What is left, by area** (`node scripts/check-postgres-forms.mjs`, in `pnpm lint`, reporting only):
+the SQLite-only forms in core's source and the apps, by form and area (`--files`: every file with
+its lines). A form in SQLite's half of a fork (`dialectSql`, `dialectValue`, the other branch of
+`if (onPostgres(db))`) is counted apart. Step 14 runs it with `--fail`.
 
 ## Ported, and left (schema version 1870)
 

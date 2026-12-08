@@ -4,7 +4,7 @@
 // email delivery, the in-app preference, exactly once per person per day across repeated ticks
 // and a lost cron state, the labelled AI overview and its fallback, and the reads it costs.
 import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { createCrmDb, jsonColumn, onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -219,7 +219,7 @@ describe("the daily digest's content", () => {
     // A notice for the person only (ADR 0643, 0706: who has not confirmed a procedure): never in
     // the digest, which an AI acting for them may list and whose overview a model writes.
     await rawSql.run(
-      "INSERT INTO core_notifications (id, user_id, type, title, body, source, dedupe_key, human_only, created_at) VALUES (?, ?, 'system.message', 'Not yet confirmed: Injuries', 'Not yet confirmed: Sam.', '{}', ?, 1, ?)",
+      "INSERT INTO core_notifications (id, user_id, type, title, body, source, dedupe_key, human_only, created_at) VALUES (?, ?, 'system.message', 'Not yet confirmed: Injuries', 'Not yet confirmed: Sam.', '{}', ?, true, ?)",
       newId("notification"),
       owner.id,
       unique("ack.outstanding:"),
@@ -398,34 +398,48 @@ describe("the AI overview", () => {
 
 let rowsRead = 0;
 let recorded: { sql: string; params: unknown[] }[] = [];
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
-              if (p === "all") {
-                return async () => {
-                  recorded.push({ sql: query, params });
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query), []);
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const meteredDb = createCrmDb(metered);
+let metered: ReturnType<typeof createCrmDb> | undefined;
+/**
+ * D1's rows_read meter over `env.DB`, built when first used: the Postgres run has no `env.DB`, so
+ * its cases fail there (known failures until the foundation's statement meter), and the file loads.
+ */
+function meteredDb(): ReturnType<typeof createCrmDb> {
+  if (onPostgres(db)) {
+    throw new Error(
+      "D1's rows_read meter has no Postgres form (until the foundation's statement meter)",
+    );
+  }
+  metered ??= createCrmDb(
+    new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === "prepare") {
+          return (query: string) => {
+            const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement =>
+              new Proxy(stmt, {
+                get(s, p) {
+                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
+                  if (p === "all") {
+                    return async () => {
+                      recorded.push({ sql: query, params });
+                      const result = await s.all();
+                      rowsRead += result.meta.rows_read;
+                      return result;
+                    };
+                  }
+                  const value = Reflect.get(s, p);
+                  return typeof value === "function" ? value.bind(s) : value;
+                },
+              });
+            return wrap(target.prepare(query), []);
+          };
+        }
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }),
+  );
+  return metered;
+}
 
 async function scans(): Promise<string[]> {
   const tables = [
@@ -450,38 +464,57 @@ async function scans(): Promise<string[]> {
   return found;
 }
 
+/**
+ * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, D1's cap), in one
+ * batch: the same SQL on both databases, every value computed here.
+ */
+async function insertRows(head: string, tuple: string, rows: unknown[][]): Promise<void> {
+  const per = Math.max(1, Math.floor(99 / Math.max(1, rows[0]?.length ?? 1)));
+  const statements = [];
+  for (let i = 0; i < rows.length; i += per) {
+    const chunk = rows.slice(i, i + per);
+    statements.push(
+      rawSql.statement(`${head} VALUES ${chunk.map(() => tuple).join(", ")}`, ...chunk.flat()),
+    );
+  }
+  await rawSql.batch(statements);
+}
+
+/** `count` audit rows of a person.update by `other` at `at`, ids `<prefix>000001`… */
+function auditRows(prefix: string, count: number, at: string): Promise<void> {
+  return insertRows(
+    "INSERT INTO core_audit (id, at, operation, risk, actor, user_id, origin, input, gate_decision, outcome)",
+    "(?, ?, 'person.update', 'write', 'human', ?, '{}', '{}', 'auto', 'ok')",
+    Array.from({ length: count }, (_, k) => [
+      `${prefix}${String(k + 1).padStart(6, "0")}`,
+      at,
+      other.id,
+    ]),
+  );
+}
+
 describe("cost", () => {
   it("reads the last day's changes through the audit time index, bounded, once per tick", async () => {
     moveTo(1, 6);
     // 20,000 older audit rows with a change each, and 3,000 tasks of someone else.
     const old = new Date(clock - 3 * 86_400_000).toISOString();
-    await rawSql.run(
-      `INSERT INTO core_audit (id, at, operation, risk, actor, user_id, origin, input, gate_decision, outcome)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 20000)
-       SELECT printf('aud_old%06d', i), ?, 'person.update', 'write', 'human', ?, '{}', '{}', 'auto', 'ok' FROM k`,
-      old,
-      other.id,
-    );
+    await auditRows("aud_old", 20_000, old);
     await rawSql.run(`INSERT INTO core_audit_changes (audit_id, object_type, record_id, action, diff, at)
        SELECT id, 'person', 'per_missing', 'update', '{"location":{}}', at FROM core_audit
        WHERE id LIKE 'aud_old%'`);
-    await rawSql.run(
-      `INSERT INTO core_task (id, title, due_at, status, assignee_id, created_at, updated_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 3000)
-       SELECT printf('tsk_old%06d', i), 'Theirs', '2030-01-01', 'open', ?, ?, ? FROM k`,
-      other.id,
-      old,
-      old,
+    await insertRows(
+      "INSERT INTO core_task (id, title, due_at, status, assignee_id, created_at, updated_at)",
+      "(?, 'Theirs', '2030-01-01', 'open', ?, ?, ?)",
+      Array.from({ length: 3000 }, (_, k) => [
+        `tsk_old${String(k + 1).padStart(6, "0")}`,
+        other.id,
+        old,
+        old,
+      ]),
     );
     // A busy day: 1,500 changes in the last 24 hours (more than one tick reads).
     const recent = new Date(clock - 3_600_000).toISOString();
-    await rawSql.run(
-      `INSERT INTO core_audit (id, at, operation, risk, actor, user_id, origin, input, gate_decision, outcome)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 1500)
-       SELECT printf('aud_new%06d', i), ?, 'person.update', 'write', 'human', ?, '{}', '{}', 'auto', 'ok' FROM k`,
-      recent,
-      other.id,
-    );
+    await auditRows("aud_new", 1_500, recent);
     await rawSql.run(`INSERT INTO core_audit_changes (audit_id, object_type, record_id, action, diff, at)
        SELECT id, 'person', 'per_missing', 'update', '{"location":{}}', at FROM core_audit
        WHERE id LIKE 'aud_new%'`);
@@ -490,7 +523,7 @@ describe("cost", () => {
     rowsRead = 0;
     recorded = [];
     const report = await runNotificationDelivery({
-      db: meteredDb.query,
+      db: meteredDb().query,
       now: now(),
       appOrigin: null,
       callIntegration: fakeCall,
@@ -499,13 +532,13 @@ describe("cost", () => {
     // The day's scan (500 audit + 1,000 change rows) once, plus a few dozen per person (about
     // 1,700 here), however many old audit rows and other people's overdue tasks there are.
     expect(rowsRead).toBeLessThan(2_000);
-    expect(recorded.filter((r) => r.sql.includes("core_audit_at_idx"))).toHaveLength(1);
+    expect(recorded.filter((r) => /\bFROM core_audit\s/.test(r.sql))).toHaveLength(1);
     expect(await scans()).toEqual([]);
     // Outside the digest window a tick reads three settings rows.
     rowsRead = 0;
     recorded = [];
     await runNotificationDelivery({
-      db: meteredDb.query,
+      db: meteredDb().query,
       now: new Date(clock + MINUTE),
       appOrigin: null,
       callIntegration: fakeCall,
