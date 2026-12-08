@@ -4,10 +4,8 @@
 // `COS_POSTGRES_FILES=test/x.test.ts pnpm exec vitest run -c vitest.postgres.config.ts`.
 //
 // From CI's survey (2026-12-08) of the 86 files in two of its three shards, then every file not
-// listed run alone locally (2026-12-09): 97 of 129 pass whole. Most of the rest fail on a pack's SQL
-// that Postgres refuses or reads otherwise (round of a double, instr, printf, julianday, strftime,
-// date(), substr of a timestamptz, a column not grouped), a few on a race the shared Postgres's
-// connections cap (too many clients) or a value read otherwise; docs/stages/67-postgres.md, step 10.
+// listed run alone locally (2026-12-09): all 129 pass whole but their known failures, which wait on a
+// pack's Postgres form of its tool SQL; docs/stages/67-postgres.md, step 10.
 import type { PostgresList } from "@composable-os/db/testing/postgres-suite";
 
 export const list: PostgresList = {
@@ -25,7 +23,9 @@ export const list: PostgresList = {
     "test/approvals.test.ts",
     "test/authoring.test.ts",
     "test/automation-draft.test.ts",
+    "test/automations-only-with.test.ts",
     "test/automations-rows-read.test.ts",
+    "test/automations.test.ts",
     "test/booking-system-fake.test.ts",
     "test/bookings-appointments.test.ts",
     "test/bookings-attendance.test.ts",
@@ -39,18 +39,21 @@ export const list: PostgresList = {
     "test/bookings-waitlist.test.ts",
     "test/bookings.test.ts",
     "test/build-checks.test.ts",
+    "test/build-extension.test.ts",
     "test/callbacks-one-address.test.ts",
     "test/checklists-oversees.test.ts",
     "test/checklists-standalone.test.ts",
     "test/code-mode.test.ts",
     "test/consent-senders.test.ts",
     "test/content.test.ts",
+    "test/cooling-off-bookings.test.ts",
     "test/courses.test.ts",
     "test/customer-mail.test.ts",
     "test/customer-tool.test.ts",
     "test/deals-automations.test.ts",
     "test/deals-parties.test.ts",
     "test/deals.test.ts",
+    "test/deferred-runs.test.ts",
     "test/demo.test.ts",
     "test/device-tool.test.ts",
     "test/draft-scope.test.ts",
@@ -98,6 +101,7 @@ export const list: PostgresList = {
     "test/programs-logging.test.ts",
     "test/programs.test.ts",
     "test/renamed-contract.test.ts",
+    "test/rostering-checklists.test.ts",
     "test/rostering-screens.test.ts",
     "test/rostering-time-tools.test.ts",
     "test/rostering.test.ts",
@@ -107,7 +111,9 @@ export const list: PostgresList = {
     "test/routine-messages.test.ts",
     "test/routine-texts.test.ts",
     "test/routines.test.ts",
+    "test/run-as.test.ts",
     "test/runner.test.ts",
+    "test/runtime.test.ts",
     "test/s39-4.test.ts",
     "test/s39-8.test.ts",
     "test/s58-5.test.ts",
@@ -123,6 +129,7 @@ export const list: PostgresList = {
     "test/sign-in-mail.test.ts",
     "test/stage-history-parity.test.ts",
     "test/stage6b-rows-read.test.ts",
+    "test/states.test.ts",
     "test/subscriptions.test.ts",
     "test/sync-adapters.test.ts",
     "test/sync-cursor-pages.test.ts",

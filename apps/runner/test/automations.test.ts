@@ -22,7 +22,7 @@ import {
   SAMPLE_ACTION_ID,
   sampleApproval,
 } from "@composable-os/core";
-import { jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { z } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -73,11 +73,9 @@ describe("registry", () => {
       .orderBy("id")
       .execute();
     expect(rows.map((r) => r.id)).toContain(`${FIXTURE_ID}.onCreate`);
-    expect(rows.find((r) => r.id === `${FIXTURE_ID}.nightly`)).toMatchObject({
-      trigger_type: "schedule",
-      trigger_object: null,
-      enabled: 1,
-    });
+    const nightly = rows.find((r) => r.id === `${FIXTURE_ID}.nightly`);
+    expect(nightly).toMatchObject({ trigger_type: "schedule", trigger_object: null });
+    expect(flag(nightly?.enabled)).toBe(true);
   });
 });
 

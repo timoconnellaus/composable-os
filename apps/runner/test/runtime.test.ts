@@ -300,7 +300,12 @@ describe("extension.check", () => {
       files: source(id, `fields: { organisation: { code: { type: "text", label: "Code" } } },`),
     });
     expect(ok.ok).toBe(true);
-    expect(ok.plan?.ddl).toContain(`ALTER TABLE x_${id}_organisation ADD COLUMN code TEXT`);
+    // SQLite's TEXT or Postgres's text column.
+    expect(ok.plan?.ddl).toContainEqual(
+      expect.stringMatching(
+        new RegExp(`^ALTER TABLE x_${id}_organisation ADD COLUMN code (TEXT|text COLLATE "C")$`),
+      ),
+    );
     // check changes nothing.
     const tables = await catalogue(db, ["table"]);
     expect(tables.some((t) => t.name === `x_${id}_organisation`)).toBe(false);

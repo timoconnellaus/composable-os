@@ -254,7 +254,9 @@ describe("the builder's extension tools (criteria 1, 3)", () => {
   });
 });
 
-describe("an extension in the draft (criteria 1, 4)", () => {
+// Filling the preview copy on Postgres copies the whole schema (copySchema): seconds, not D1's
+// moment, on a shared local Postgres.
+describe("an extension in the draft (criteria 1, 4)", { timeout: 90_000 }, () => {
   it("is written, checked, recorded as one change, installed on the copy, and published unqueued", async () => {
     await asPerson("build.preview", { viewer: "owner" }).catch(() => {});
     await asPerson("build.refresh", {});
@@ -341,7 +343,7 @@ describe("an extension in the draft (criteria 1, 4)", () => {
   });
 });
 
-describe("a check that fails (criterion 6)", () => {
+describe("a check that fails (criterion 6)", { timeout: 90_000 }, () => {
   it("is recorded as needing a fix with its issues, and Publish waits until a later commit passes", async () => {
     const id = unique("bad").slice(0, 16);
     await asBuilder("extension.write", {
@@ -376,7 +378,7 @@ describe("a check that fails (criterion 6)", () => {
   });
 });
 
-describe("removing a field and going back (criterion 5)", () => {
+describe("removing a field and going back (criterion 5)", { timeout: 90_000 }, () => {
   it("hides a removed field on publish, keeps its data, and going back reinstalls the earlier commit", async () => {
     const id = unique("gb").slice(0, 16);
     await asBuilder("extension.write", { id, files: projects(id, clients) });

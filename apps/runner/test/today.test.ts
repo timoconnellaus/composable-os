@@ -26,8 +26,8 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
-import { rawSql } from "./database.ts";
-import { createAdmin, db, host, queriesOf, refusal, run, unique } from "./helpers.ts";
+import { meterDatabase, rawSql } from "./database.ts";
+import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
 const ZONE = "Australia/Sydney";
@@ -357,9 +357,16 @@ describe("a coach's Today (proof b)", () => {
 
 describe("cost (proof d)", () => {
   it("today.get's statements are the same with few records and many", async () => {
+    // Counted on a handle of its own: the file's handle also carries what the records made
+    // below start in the background (their automations' runs), which may still be running.
     const measure = async () => {
       forgetSchemaNames();
-      return queriesOf(() => today(staff({ widgetCache: memoryWidgetCache() })));
+      const meter = meterDatabase();
+      const outcome = await today(staff({ db: meter.db, widgetCache: memoryWidgetCache() })).then(
+        () => "ok",
+        (e: { code?: string }) => String(e.code),
+      );
+      return { queries: meter.statements, outcome };
     };
     const few = await measure();
     for (let i = 0; i < 5; i++) {
