@@ -148,6 +148,17 @@ describe("the validator refuses", () => {
     ["SELECT txid_current()", /txid_current\(\) is not allowed/],
     ["SELECT nextval('s')", /nextval\(\) is not allowed/],
     ["SELECT dblink('x', 'select 1')", /dblink\(\) is not allowed/],
+    // SQLite's functions, with what to write instead.
+    [
+      "SELECT strftime('%Y-%m', created_at) FROM rec_person",
+      /strftime\(\) is not allowed: on Postgres, use to_char/,
+    ],
+    ["SELECT date(created_at, '-14 days') FROM rec_person", /date\(\) is not allowed: on Postgres/],
+    ["SELECT printf('%02d', 1)", /printf\(\) is not allowed: on Postgres, use format/],
+    [
+      "SELECT json_extract(x, '$.a') FROM rec_person",
+      /json_extract\(\) is not allowed: on Postgres/,
+    ],
     ["SELECT * FROM json_each('{}')", /json_each\(\) cannot be read as a table/],
     ["SELECT * FROM cos_query('select 1') AS t(a int)", /cos_query is not readable/],
     // A CTE or an alias named like a function does not make the function callable.

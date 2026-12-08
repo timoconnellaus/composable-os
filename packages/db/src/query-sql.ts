@@ -413,7 +413,6 @@ export const QUERY_FUNCTIONS: ReadonlySet<string> = new Set([
   "timezone",
   "date_add",
   "date_subtract",
-  "date",
   // JSON
   "jsonb_array_length",
   "jsonb_extract_path",
@@ -442,6 +441,29 @@ export const QUERY_FUNCTIONS: ReadonlySet<string> = new Set([
   "unnest",
   "generate_series",
 ]);
+
+/**
+ * SQLite's functions a query written before the move may still use, and what to write instead
+ * (stage 67: saved SQL with them fails validation and says which function to change).
+ */
+const SQLITE_FUNCTIONS: Readonly<Record<string, string>> = {
+  strftime: "use to_char(x, 'YYYY-MM-DD') or date_trunc('month', x)",
+  date: "use CAST(x AS date), date_trunc('day', x) or x + interval '1 day'",
+  datetime: "use CAST(x AS timestamptz) or x + interval '1 hour'",
+  julianday: "subtract dates, or use extract(epoch FROM x)",
+  unixepoch: "use extract(epoch FROM x)",
+  printf: "use format('%s', x), to_char(n, '00') or lpad(x, 2, '0')",
+  ifnull: "use coalesce(a, b)",
+  iif: "use CASE WHEN … THEN … ELSE … END",
+  instr: "use strpos(text, part)",
+  group_concat: "use string_agg(x, ',')",
+  json_extract: "use x ->> 'key' or x #>> '{a,b}'",
+  json_each: "use jsonb_array_elements(x) or jsonb_each(x)",
+  json_array_length: "use jsonb_array_length(x)",
+  json_group_array: "use jsonb_agg(x)",
+  json_object: "use jsonb_build_object(…)",
+  total: "use coalesce(sum(x), 0)",
+};
 
 /** Set-returning functions a query may name in FROM. */
 const TABLE_FUNCTIONS = new Set([
@@ -899,8 +921,13 @@ export function validateQuerySql(
       if (prev?.text === ".") refuse("schema-qualified names are not allowed", { name });
       if (defined.has(index) || aliases.has(index)) continue;
       if (t.kind === "quoted") refuse(`"${name}"() is not allowed`, { function: name });
-      if (SYNTAX_BEFORE_PAREN.has(name) || TYPE_WORDS.has(name)) continue;
-      if (!QUERY_FUNCTIONS.has(name)) refuse(`${name}() is not allowed`, { function: name });
+      if (SYNTAX_BEFORE_PAREN.has(name)) continue;
+      if (!QUERY_FUNCTIONS.has(name)) {
+        const instead = SQLITE_FUNCTIONS[name];
+        refuse(`${name}() is not allowed${instead ? `: on Postgres, ${instead}` : ""}`, {
+          function: name,
+        });
+      }
     }
   }
   if (owners.length) refuse("unbalanced parentheses");

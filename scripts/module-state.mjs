@@ -288,6 +288,14 @@ export const MODULE_STATE = {
     "client",
     "one identity object per Postgres connection and client schema, what databaseOf gives a handle",
   ],
+  "packages/db/src/postgres.ts#places": [
+    "client",
+    "the connection and client schema each Postgres handle was made for, by handle",
+  ],
+  "packages/db/src/query-sql.ts#typeNames": [
+    "independent",
+    "the names of Postgres's own types by OID (below 16384), the same in every database; no row",
+  ],
   "packages/db/src/postgres-fleet.ts#connections": [
     "independent",
     "one connection source per Hyperdrive binding (the host's), holding no socket, row or client",
