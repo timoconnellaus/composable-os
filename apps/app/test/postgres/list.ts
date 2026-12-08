@@ -5,6 +5,7 @@
 import type { PostgresList } from "@composable-os/db/testing/postgres-suite";
 
 export const list: PostgresList = {
-  files: [],
+  // SURVEY (to be replaced by the honest list): every file, to read which pass in CI.
+  files: ["test/**/*.test.{ts,tsx}", "src/**/*.test.ts"],
   knownFailures: {},
 };
