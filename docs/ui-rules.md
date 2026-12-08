@@ -770,7 +770,7 @@ part, with a column for each place" ("that stupid AI wording"). Each was plausib
 that wrote it. A catalogue of the patterns, with a detector, catches what a single rule misses.
 
 **Check:** run the skill in detect mode over the words (for a file,
-`node .claude/skills/avoid-ai-writing/scripts/detect.js --file <file> --context <profile>
+`node .claude/skills/avoid-ai-writing/scripts/detect.js --file <file> --context <general|technical|marketing|personal>
 --source-mode <plain|rendered-markdown>`), read each hit against its pass conditions, and fix the
 real ones. Then say each heading and caption aloud: a phrase shaped "X, with Y", "X, by Y" or
 "X, Y first" fails. The skill's own limits hold: its hits are things to check, not proof, and a
