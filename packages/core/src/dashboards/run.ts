@@ -226,7 +226,7 @@ export async function validateDashboardSpec(
     try {
       if (widget.sql && widget.type !== "markdown") {
         const bound = bindNamedParams(widget.sql, {}, allowed);
-        checkReadOnlySql(db, bound.sql, names);
+        await checkReadOnlySql(db, bound.sql, names);
       }
       if (widget.clickThrough) {
         const object = getObject(widget.clickThrough.object);

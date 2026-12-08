@@ -13,13 +13,7 @@
 // The checked SQL then runs wrapped as `SELECT * FROM (\n<sql>\n) LIMIT n+1` under a time limit.
 import { type CoreDatabase, catalogue, numberPlaceholders, onPostgres } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
-import {
-  inlineParameters,
-  isQueryTimeout,
-  QuerySqlRefused,
-  runAsQueryReader,
-  validateQuerySql,
-} from "@composable-os/db/query-sql";
+import type { validateQuerySql } from "@composable-os/db/query-sql";
 import { OLD_VIEW_PREFIX, renamedMessage, renamedView, VIEW_PREFIX } from "@composable-os/sdk";
 import { CompiledQuery, type Kysely } from "kysely";
 import { z } from "zod";
@@ -509,9 +503,20 @@ function postgresQueryText(source: string): string {
   return /\$\d/.test(source) ? source : numberPlaceholders(source);
 }
 
+/**
+ * Step 8's query SQL module, loaded only on Postgres: it reaches `pg` (through the Postgres
+ * handle), which a D1 Worker and the docs' extraction of core's operations must not load.
+ */
+type QuerySqlModule = typeof import("@composable-os/db/query-sql");
+let querySqlModule: Promise<QuerySqlModule> | undefined;
+function loadQuerySql(): Promise<QuerySqlModule> {
+  querySqlModule ??= import("@composable-os/db/query-sql");
+  return querySqlModule;
+}
+
 /** The Postgres validator's refusal as query.sql's own (the same reason, a ValidationError). */
-function asRejected(error: unknown): unknown {
-  return error instanceof QuerySqlRefused
+function asRejected(module: QuerySqlModule, error: unknown): unknown {
+  return error instanceof module.QuerySqlRefused
     ? new SqlRejectedError(error.reason, error.details)
     : error;
 }
@@ -521,17 +526,18 @@ function asRejected(error: unknown): unknown {
  * validator (`validateQuerySql`, over the schema's rec_* views in `schemaObjects`), on D1
  * `validateReadOnlySql`. Either refuses with a SqlRejectedError.
  */
-export function checkReadOnlySql(
+export async function checkReadOnlySql(
   db: Kysely<CoreDatabase>,
   source: string,
   schemaObjects: ReadonlySet<string>,
   maxLength?: number,
-): { parameterCount: number; views: string[] } {
+): Promise<{ parameterCount: number; views: string[] }> {
   if (!onPostgres(db)) return validateReadOnlySql(source, schemaObjects, maxLength);
+  const module = await loadQuerySql();
   try {
-    return validateQuerySql(postgresQueryText(source), schemaObjects, { maxLength });
+    return module.validateQuerySql(postgresQueryText(source), schemaObjects, { maxLength });
   } catch (error) {
-    throw asRejected(error);
+    throw asRejected(module, error);
   }
 }
 
@@ -547,15 +553,16 @@ async function runReadOnlySqlOnPostgres(
   limits: { maxRows: number; timeoutMs: number; maxLength?: number },
   schemaObjects?: ReadonlySet<string>,
 ): Promise<ReadOnlySqlResult> {
+  const module = await loadQuerySql();
   let checked: ReturnType<typeof validateQuerySql>;
   try {
-    checked = validateQuerySql(
+    checked = module.validateQuerySql(
       postgresQueryText(source),
       schemaObjects ?? (await schemaObjectNames(db)),
       { maxLength: limits.maxLength },
     );
   } catch (error) {
-    throw asRejected(error);
+    throw asRejected(module, error);
   }
   if (checked.parameterCount !== params.length) {
     throw new ValidationError(
@@ -564,12 +571,16 @@ async function runReadOnlySqlOnPostgres(
     );
   }
   try {
-    const rows = await runAsQueryReader(db, inlineParameters(checked, params), limits);
+    const rows = await module.runAsQueryReader(
+      db,
+      module.inlineParameters(checked, params),
+      limits,
+    );
     return { ...rows, views: checked.views };
   } catch (error) {
     if (error instanceof OperationError) throw error;
-    if (isQueryTimeout(error)) throw new QueryTimeoutError(limits.timeoutMs);
-    if (error instanceof QuerySqlRefused) throw asRejected(error);
+    if (module.isQueryTimeout(error)) throw new QueryTimeoutError(limits.timeoutMs);
+    if (error instanceof module.QuerySqlRefused) throw asRejected(module, error);
     throw new ValidationError(`The query failed: ${databaseFailure(error).message}`);
   }
 }
