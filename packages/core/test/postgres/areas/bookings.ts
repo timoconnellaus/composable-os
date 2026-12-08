@@ -45,40 +45,24 @@ export const area: PostgresArea = {
         until: "the records area",
       },
     ],
-    "test/agreement-acceptances.test.ts": [
-      // query.sql answers an internal error (it reads sqlite_master), not invalid_input.
-      {
-        name: "no bulk path reaches them: query.sql, views, search, export, summaries, the audit",
-        until: "the extensions area",
-      },
-    ],
     "test/agreement-erase.test.ts": [
-      // build/erase.ts: the build changes' scrub reads `c.input || …` on jsonb ("invalid input syntax for type json"), so person.erase fails.
-      {
-        name: "a buyer's paid purchase nobody settled is kept detached, and can never settle to anyone after",
-        until: "the extensions area",
-      },
-      // build/erase.ts: the build changes' scrub reads `c.input || …` on jsonb ("invalid input syntax for type json"), so person.erase fails.
+      // The test's own SQL orders core_audit by SQLite's rowid, which Postgres has not.
       {
         name: "deletes what is past the period with what sits beside it, never one on hold, one still owing a scrub, or one within the period",
-        until: "the extensions area",
+        until: "the bookings area: the test's rowid",
       },
-      // build/erase.ts: the build changes' scrub reads `c.input || …` on jsonb ("invalid input syntax for type json"), so person.erase fails.
       {
         name: "every acceptance.get is audited with the acceptance and whether it was kept; kept.find records the ids it showed",
-        until: "the extensions area",
+        until: "the bookings area: the test's rowid",
       },
-      // build/erase.ts: the build changes' scrub reads `c.input || …` on jsonb ("invalid input syntax for type json"), so person.erase fails.
       {
         name: "all of them done: scrubbed; the purge after 30 days gone names exactly the gatekeepers left",
-        until: "the extensions area",
+        until: "the bookings area: the test's rowid",
       },
-    ],
-    "test/capacity-behaviour.test.ts": [
-      // query.sql answers an internal error (it reads sqlite_master), not invalid_input.
+      // The purchase keeps its person_id on Postgres (an assertion, not an error).
       {
-        name: "rec_capacity and rec_capacity_claim can be queried",
-        until: "the extensions area",
+        name: "a buyer's paid purchase nobody settled is kept detached, and can never settle to anyone after",
+        until: "the bookings area",
       },
     ],
     "test/locations.test.ts": [
