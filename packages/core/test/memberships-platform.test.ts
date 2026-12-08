@@ -894,7 +894,7 @@ describe("an intro offer: one per Person (onePerPerson, ADR 0512)", () => {
           now,
         ),
         rawSql.statement(
-          "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, 1, 0, ?)",
+          "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, true, 0, ?)",
           `eml_${id}`,
           id,
           `${tag}+${i}@gym.example`,
