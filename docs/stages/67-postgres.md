@@ -911,6 +911,35 @@ here (CONTRIBUTING.md, Working in parallel).
   outside-file-bounds, outside-ingest-cost, visibility-staff-unchanged (D1 meters over the whole
   file, to move onto `meterDatabase`).
 
+  **The app's last 19 files, the preview copy, the manifest, the catalogue** (branch
+  `postgres-5-app`, merged locally, no PR): every one of cos-app's 99 files on its Postgres list
+  (80 before), each run alone on Postgres and on D1. Core: `ai/cache-review.ts`' optional `since`
+  as a Kysely condition; `record-import.ts` compares by content (`sortedJson`); an agent job's
+  erase scrubs its `jsonb` records and progress parsed; `pack-roles.ts` and `operations/audit.ts`
+  read the manifest with `json_typeof`/`json_each`. The tests' own SQL in forms both run
+  (`CAST(x AS text) LIKE`, `jsonColumn`, `flag`, `TRUE`, `ON CONFLICT`, `rawSql` in place of
+  `env.DB`); `ten-minute-cost` on `meterDatabase()` (statements on both, rows on D1 only), the
+  meter moved to `@composable-os/db/testing/database-meter` (core's path re-exports it).
+  **The builder's preview copy on Postgres**: `postgres-preview.ts`' `previewCopyOverSchema`
+  (`copySchema`/`dropSchemaCopy`, `method: "schema"`, no bookmarks, so Undo fills anew), handed
+  to a fleet client's environment by the directory (`ClientPart.copy`, schema `d_<client>`;
+  `draftSchemaPrefix` for tests) and to a single-client deployment's by `singleClientEnv`
+  (`singleClientDraftSchema`); refused sends are recorded through Kysely on either database.
+  Kept apart from `client-draft.ts`, which cos-client-db bundles without `pg`. The app's
+  two-client `preview.test.ts` and the runner's two-client `entries.test.ts` draft case pass
+  on Postgres (listed; the known failure off); `fleet.test.ts` fills, writes to and drops a
+  client's copy. A copy of the whole baseline takes about 15 s locally (`build.test.ts`' case at
+  60 s). **Manifest**: `core_extensions.manifest` and `core_extension_versions.manifest` are
+  `json` by judgment (the pack's key order kept; baseline regenerated, the staff-feed trigger on
+  `json_object_keys`), so `deals-dashboards` passes whole and its known failure is off.
+  **Catalogue**: `catalogue.ts` finds the schema's tables and views through `pg_depend` by the
+  namespace's oid and their indexes through `pg_index.indrelid`, never a scan of `pg_class`;
+  measured on 1,056 relations, 140 ms to 65 ms; `test-postgres/catalogue.test.ts` checks the
+  answers equal the old form's and that no plan scans a shared catalogue table. Left: the runner's
+  `test/draft-scope.test.ts` on Postgres (unlisted): its automation case fails, the draft's
+  runner call answering "callAs is not one of the runner's methods", to look at with the
+  runner's list.
+
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
   and `core_published_text` gain a generated `tsvector` column `words` (title or heading weight
