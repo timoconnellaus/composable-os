@@ -56,7 +56,35 @@ A frame the owner has agreed is the design its screen must match (U33 in
   frame and its picture, and a screen's issue waits for that. He passes the built screen in a
   `kim review`, checked against the frame.
 
+## Variables
+
+The library's variables are in tiers. Only Base holds raw values.
+
+- **Base** (one mode): the palette as scales (`grey/500`, `navy/910`, `lime/510`, and a see-through
+  step such as `white-a10`), the spacing scale (`space/4` is 16), corner sizes (`corner/8`), font
+  families (`font/sans`), weights (`weight/medium`), text sizes (`text/14`) and line heights
+  (`leading/20`).
+- **Brand** (modes Composable OS, Tradies, Gym, Ghetto Movement): what a brand chooses, each
+  pointing at a Base value. `light/primary` is the brand's main colour on a light theme and
+  `dark/primary` on a dark one; a value with no prefix, such as `heading-family` or
+  `button-radius`, is the same on both.
+- **Theme** (modes Light and Dark): the roles the components bind to, with the names the code uses
+  (`background`, `primary`, `border`, `sidebar`, `topbar`). Each points at Brand, or at Base when
+  every brand agrees. A see-through role such as `muted-50` is its role at that opacity.
+- **Radius:** `radius-sm` to `radius-xl`, each pointing at a Base corner size.
+
+A frame's look is two modes: its brand in Brand and light or dark in Theme. `tokens/modes.md` shows
+that each of the eight modes Theme had before resolves to the same values now.
+
+Text styles (Display, Heading 1 to 3, Lead, Body, Small, Label, Caption, Micro, Tiny, Code, with
+strong and bold weights) bind their family, weight, size and line height to Base. Display takes the
+brand's heading family and weight.
+
 ## A product's theme
+
+The web library's part of this section is being rebuilt: a product's theme there is now a Brand
+mode with Theme's Light or Dark, not a pair of modes in Theme. The product files and the native
+library still use the pairs until they are moved over.
 
 A product's theme is a pair of modes in each library's theme collection, named for the product:
 `Tradies Light` and `Tradies Dark` in `Theme` (`library.figcraft`) and in `Native theme`
