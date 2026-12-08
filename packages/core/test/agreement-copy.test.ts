@@ -10,6 +10,8 @@
 // same values. All text here is fixture text, not wording anyone should use.
 // The email gatekeeper's own check and PDF writer, as it runs them on the copy (relative paths, as
 // cos-runner's fake outbox imports its rules: core holds no copy of either).
+
+import { dialectValue, onPostgres } from "@composable-os/db";
 import { type AgreementPdf, agreementPdf } from "@composable-os/pdf";
 import { beforeAll, describe, expect, it } from "vitest";
 import { parseMessage } from "../../gatekeeper-email-send/src/validate.ts";
@@ -1198,7 +1200,12 @@ describe("where a copy goes is the host's", () => {
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     await expect(
       rawSql.run(
-        "INSERT OR REPLACE INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at) VALUES (?, 'x@evil.test', 'queued', ?, 0, ?)",
+        dialectValue(db, {
+          postgres:
+            "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at) VALUES (?, 'x@evil.test', 'queued', ?, 0, ?) ON CONFLICT (acceptance_id) DO UPDATE SET to_address = excluded.to_address",
+          sqlite:
+            "INSERT OR REPLACE INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at) VALUES (?, 'x@evil.test', 'queued', ?, 0, ?)",
+        }),
         done.id,
         `agreement-copy:${done.id}`,
         new Date().toISOString(),
@@ -1375,7 +1382,12 @@ describe("where a copy goes is the host's", () => {
     }
     await expect(
       rawSql.run(
-        "INSERT OR REPLACE INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at, guardian_id) VALUES (?, ?, 'queued', ?, 0, ?, ?, ?)",
+        dialectValue(db, {
+          postgres:
+            "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at, guardian_id) VALUES (?, ?, 'queued', ?, 0, ?, ?, ?) ON CONFLICT (acceptance_id) DO UPDATE SET to_address = excluded.to_address, guardian_id = excluded.guardian_id",
+          sqlite:
+            "INSERT OR REPLACE INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at, guardian_id) VALUES (?, ?, 'queued', ?, 0, ?, ?, ?)",
+        }),
         paper.id,
         stranger.email,
         `agreement-copy:${paper.id}`,
@@ -1468,7 +1480,7 @@ describe("health answers never leak (decision 21)", () => {
     expect(JSON.stringify(await copyRow(done.id))).not.toContain(SECRET_NOTE);
     // Every staff download is audited: who, whose, and whether answers were in it.
     const rows = await rawSql.all<{ user_id: string; result: string }>(
-      "SELECT user_id, result FROM core_audit WHERE operation = 'agreement.acceptance.pdf' AND result LIKE ?",
+      "SELECT user_id, result FROM core_audit WHERE operation = 'agreement.acceptance.pdf' AND CAST(result AS text) LIKE ?",
       `%${done.id}%`,
     );
     expect(rows.map((r) => r.user_id).sort()).toEqual([admin.id, member.id].sort());
@@ -1581,9 +1593,23 @@ describe("the blank PDF of a version", () => {
 
 describe("the backlog (after the review of PR #283)", () => {
   it("each open state's due rows are read in index order, and the read stops at its limit", async () => {
+    const read =
+      "SELECT acceptance_id FROM core_agreement_copy WHERE state = ? AND next_at <= ? ORDER BY next_at LIMIT 25";
     for (const state of ["queued", "sending", "waiting"]) {
+      if (onPostgres(db)) {
+        // Postgres's plan: the index, and no sort of its own.
+        const plan = await rawSql.all<{ "QUERY PLAN": string }>(
+          `EXPLAIN ${read}`,
+          state,
+          "2099-01-01T00:00:00.000Z",
+        );
+        const details = plan.map((r) => r["QUERY PLAN"]).join(" | ");
+        expect(details, state).toContain("core_agreement_copy_due_idx");
+        expect(details, state).not.toMatch(/\bSort\b/);
+        continue;
+      }
       const plan = await rawSql.all<{ detail: string }>(
-        "EXPLAIN QUERY PLAN SELECT acceptance_id FROM core_agreement_copy WHERE state = ? AND next_at <= ? ORDER BY next_at LIMIT 25",
+        `EXPLAIN QUERY PLAN ${read}`,
         state,
         "2099-01-01",
       );

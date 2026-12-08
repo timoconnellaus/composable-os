@@ -173,10 +173,12 @@ describe("enrolling a device (ADR 0780)", () => {
     const row = await deviceRow(made.device.id);
     expect(JSON.stringify(row)).not.toContain(made.code);
     const audit = await rawSql.first<{ input: string; result: string }>(
-      "SELECT input, result FROM core_audit WHERE operation = 'device.enrol' AND result LIKE ?",
+      "SELECT input, result FROM core_audit WHERE operation = 'device.enrol' AND CAST(result AS text) LIKE ?",
       `%${made.device.id}%`,
     );
-    expect(`${audit?.input}${audit?.result}`).not.toContain(made.code);
+    expect(audit).toBeTruthy();
+    // Text on D1, parsed jsonb on Postgres: written out either way.
+    expect(JSON.stringify([audit?.input, audit?.result])).not.toContain(made.code);
   });
 
   it("a member, a coach granted agreements:desk and every AI actor are refused, and audited", async () => {

@@ -537,7 +537,7 @@ describe("erase (criterion 14)", () => {
     expect(JSON.stringify(audits)).not.toContain("typed na");
     // The audit keeps nothing of them readable: every row naming their address is redacted.
     const naming = await rawSql.all(
-      "SELECT a.id FROM core_audit a WHERE (a.input || coalesce(a.result, '')) LIKE ? AND NOT EXISTS (SELECT 1 FROM core_audit_redactions r WHERE r.audit_id = a.id)",
+      "SELECT a.id FROM core_audit a WHERE (CAST(a.input AS text) || coalesce(CAST(a.result AS text), '')) LIKE ? AND NOT EXISTS (SELECT 1 FROM core_audit_redactions r WHERE r.audit_id = a.id)",
       `%${buyer.email}%`,
     );
     expect(naming).toEqual([]);
@@ -1180,7 +1180,7 @@ describe("the scrub goes where the copy went (finding 2)", () => {
     const a = await accept(first.principal, drawn);
     const b = await accept(second.principal, drawn);
     expect(
-      JSON.parse((await row("core_agreement_copy", "acceptance_id", a.id))?.via as string),
+      jsonColumn((await row("core_agreement_copy", "acceptance_id", a.id))?.via as string),
     ).toEqual([`${connectionId} k1`]);
     // A second sender becomes the channel.
     const other = newId("connection");
@@ -1724,7 +1724,7 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
       done.id,
     );
     expect(
-      JSON.parse((await row("core_agreement_copy", "acceptance_id", done.id))?.via as string),
+      jsonColumn((await row("core_agreement_copy", "acceptance_id", done.id))?.via as string),
     ).toEqual([`${connectionId} k1`, "x y"]);
   });
 });
@@ -1902,7 +1902,7 @@ describe("a checkout or subscription shared by payer and holder (round 2, the co
       `INSERT INTO core_subscription (id, payer_person_id, holder_person_id, email, placed_as,
          plan_object, plan_id, plan_title, amount, currency, interval, state, provider, provider_ref,
          cancel_at_period_end, observed_at, created_at, updated_at, version)
-       VALUES (?, ?, ?, ?, 'public', ?, ?, 'Monthly', 4000, ?, 'month', 'active', 'fake', ?, 0, ?, ?, ?, 0)`,
+       VALUES (?, ?, ?, ?, 'public', ?, ?, 'Monthly', 4000, ?, 'month', 'active', 'fake', ?, false, ?, ?, ?, 0)`,
       subscriptionId,
       payer.id,
       holderId,

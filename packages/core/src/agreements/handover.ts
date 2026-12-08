@@ -80,7 +80,8 @@ export async function startHandover(
       record_id: input.recordId,
       point: input.point,
       started_by: input.startedBy,
-      customer_present: input.customerPresent ? 1 : 0,
+      // A boolean on Postgres (and 1 or 0 on D1); Kysely's types are SQLite's until the switch.
+      customer_present: input.customerPresent as unknown as 0 | 1,
       person_id: input.personId,
       email: input.email,
       started_at: input.now,
