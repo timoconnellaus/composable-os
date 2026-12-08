@@ -189,37 +189,44 @@ describe("the provider-text redactor", () => {
   it("grows linearly on large adversarial text: twice the text, under three times the time", () => {
     const keys = Array.from({ length: 30 }, (_, n) => `s66e-${n}-${crypto.randomUUID()}-Zx9`);
     const redact = redactorFor(keys);
-    // Each shape at `n` times its base size. At n = 1 one run takes about 6 to 15 ms on a laptop:
-    // the clock here counts whole ms, so smaller runs would lose the 2N-to-N ratio in its rounding.
+    // Each shape at `n` times its base size (about 50 KB, so neither size is one of V8's large
+    // objects). One call is a fraction of a ms and workerd's clock counts whole ms, stalling and
+    // jumping on a busy machine, so a sample is many calls: some tens of ms on a laptop.
     const shapes: [string, (n: number) => string][] = [
-      ["Bearer", (n) => `Bearer ${"a".repeat(1_000_000 * n)}`],
-      ["api_key=", (n) => `api_key=${"=".repeat(1_000_000 * n)}`],
-      ["api_key repeated", (n) => "api_key ".repeat(125_000 * n)],
-      ["api_key and spaces", (n) => `api_key${" ".repeat(1_000_000 * n)}`],
-      ["a key's prefix", (n) => (keys[0] as string).slice(0, 11).repeat(90_000 * n)],
-      ["a key's middle", (n) => (keys[1] as string).slice(3, 15).repeat(80_000 * n)],
-      ["plain text", (n) => "x".repeat(1_000_000 * n)],
+      ["Bearer", (n) => `Bearer ${"a".repeat(50_000 * n)}`],
+      ["api_key=", (n) => `api_key=${"=".repeat(50_000 * n)}`],
+      ["api_key repeated", (n) => "api_key ".repeat(6_250 * n)],
+      ["api_key and spaces", (n) => `api_key${" ".repeat(50_000 * n)}`],
+      ["a key's prefix", (n) => (keys[0] as string).slice(0, 11).repeat(4_500 * n)],
+      ["a key's middle", (n) => (keys[1] as string).slice(3, 15).repeat(4_000 * n)],
+      ["plain text", (n) => "x".repeat(50_000 * n)],
     ];
-    const timed = (text: string) => {
+    const CALLS = 50;
+    /** The time of one call, over `calls` of them. */
+    const perCall = (text: string, calls: number) => {
       const started = performance.now();
-      redact(text);
-      return performance.now() - started;
+      for (let i = 0; i < calls; i++) redact(text);
+      return (performance.now() - started) / calls;
     };
     for (const [shape, make] of shapes) {
       const once = make(1);
       const twice = make(2);
-      timed(once);
-      // N and 2N back to back, the best of five each: a busy machine only ever adds time, to
-      // both. Linear is about 2x; a quadratic regression is about 4x.
+      perCall(once, CALLS);
+      // N and 2N back to back, in samples of the same length (twice the calls at N), so a busy
+      // machine is as likely to interrupt either; the fastest of each, since load only ever adds
+      // time. At least 5 rounds, and up to 20 while the shape has had under 2 s. Linear is about
+      // 2x a call; a quadratic regression is about 4x in every round.
       let n = Number.POSITIVE_INFINITY;
       let n2 = Number.POSITIVE_INFINITY;
-      for (let round = 0; round < 5; round++) {
-        n = Math.min(n, timed(once));
-        n2 = Math.min(n2, timed(twice));
+      const began = performance.now();
+      for (let round = 0; round < 5 || (round < 20 && performance.now() - began < 2_000); round++) {
+        n = Math.min(n, perCall(once, 2 * CALLS));
+        n2 = Math.min(n2, perCall(twice, CALLS));
       }
-      expect(n2, `${shape}: ${n.toFixed(2)} ms at N, ${n2.toFixed(2)} ms at 2N`).toBeLessThan(
-        3 * n,
-      );
+      expect(
+        n2,
+        `${shape}: ${n.toFixed(3)} ms a call at N, ${n2.toFixed(3)} ms at 2N`,
+      ).toBeLessThan(3 * n);
     }
-  });
+  }, 60_000);
 });
