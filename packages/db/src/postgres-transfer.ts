@@ -38,6 +38,7 @@ import {
   POSTGRES_MIGRATIONS_TABLE_SQL,
   type PostgresMigration,
 } from "./postgres-migrations.ts";
+import { queryReaderStatements } from "./query-sql.ts";
 import type { ClientId } from "./registry.ts";
 import { HOST_ONLY_META } from "./sql-export.ts";
 
@@ -603,5 +604,7 @@ function schemaFor(
     raw(DROP_FOREIGN_KEYS),
     raw(SET_TRIGGERS(false)),
     raw(EMPTY_TABLES),
+    // The role query SQL runs as, as `createClientSchema` makes it (query-sql.ts).
+    ...queryReaderStatements(schema).map((statement) => raw(statement)),
   ];
 }

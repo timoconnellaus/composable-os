@@ -213,6 +213,11 @@ export function toParameter(value: unknown): unknown {
 interface Statement {
   sql: string;
   parameters: readonly unknown[];
+  /**
+   * Parse and describe the statement only (Parse, Describe statement): nothing of it runs, and its
+   * result is the columns it would return (`fields`), with no rows. Query SQL's (query-sql.ts).
+   */
+  describe?: boolean;
 }
 
 /**
@@ -372,12 +377,12 @@ const newResult = () => new ResultClass(undefined, TYPES);
 interface Wire {
   parse(query: { text: string; types: number[] }): void;
   bind(config: { values: unknown[] }): void;
-  describe(message: { type: "P" }): void;
+  describe(message: { type: "P" | "S" }): void;
   execute(config: { rows: number }): void;
   sync(): void;
   stream: { cork?: () => void; uncork?: () => void };
-  on(event: "readyForQuery", listener: () => void): void;
-  removeListener(event: "readyForQuery", listener: () => void): void;
+  on(event: "readyForQuery" | "noData", listener: () => void): void;
+  removeListener(event: "readyForQuery" | "noData", listener: () => void): void;
 }
 
 /** How a unit ended: its results, or the error it ended with; the connection's state after. */
@@ -391,7 +396,7 @@ type Outcome =
  * rows are read by pg's own Result with the handle's type readers, as `client.query` reads them.
  */
 class OneSyncUnit {
-  readonly #statements: readonly { sql: string; values: unknown[] }[];
+  readonly #statements: readonly { sql: string; values: unknown[]; describe: boolean }[];
   readonly #client: PoolClient;
   readonly #settle: (outcome: Outcome) => void;
   readonly #results: QueryResult[] = [];
@@ -402,9 +407,13 @@ class OneSyncUnit {
   #done = false;
   #discard = false;
   readonly #ready = () => this.#end();
+  /** A described statement that returns no rows answers NoData, which pg does not pass on. */
+  readonly #noData = () => {
+    if (this.#describing()) this.#next();
+  };
 
   constructor(
-    statements: readonly { sql: string; values: unknown[] }[],
+    statements: readonly { sql: string; values: unknown[]; describe: boolean }[],
     client: PoolClient,
     settle: (outcome: Outcome) => void,
   ) {
@@ -417,9 +426,16 @@ class OneSyncUnit {
     this.#wire = wire;
     // The client's own listener runs first, so the transaction status is read after it is set.
     wire.on("readyForQuery", this.#ready);
+    wire.on("noData", this.#noData);
     wire.stream.cork?.();
     try {
       for (const statement of this.#statements) {
+        if (statement.describe) {
+          // Parse and describe only: the server answers its columns (or NoData) and runs nothing.
+          wire.parse({ text: statement.sql, types: [] });
+          wire.describe({ type: "S" });
+          continue;
+        }
         // No parameter types: the server infers them while parsing, in the same round trip.
         wire.parse({ text: statement.sql, types: [] });
         wire.bind({ values: statement.values });
@@ -435,6 +451,13 @@ class OneSyncUnit {
 
   handleRowDescription(message: { fields: unknown[] }) {
     this.#current.addFields(message.fields);
+    // A described statement's columns are its whole answer.
+    if (this.#describing()) this.#next();
+  }
+
+  /** Whether the statement the server is answering now was only to be described. */
+  #describing(): boolean {
+    return this.#statements[this.#results.length]?.describe === true;
   }
 
   handleDataRow(message: { fields: unknown[] }) {
@@ -499,6 +522,7 @@ class OneSyncUnit {
     if (this.#done) return;
     this.#done = true;
     this.#wire?.removeListener("readyForQuery", this.#ready);
+    this.#wire?.removeListener("noData", this.#noData);
     const status = this.#client.getTransactionStatus() ?? null;
     if (this.#error) {
       const atServer = isPostgresError(this.#error);
@@ -522,10 +546,13 @@ async function runOnConnection(
   start: string,
 ): Promise<QueryResult[]> {
   // Values are written before anything is sent, so one pg cannot write fails here, not mid-group.
-  const all = [{ sql: start, parameters: [] }, ...prologue, ...statements].map((statement) => ({
-    sql: statement.sql,
-    values: statement.parameters.map((value) => prepareValue(toParameter(value))),
-  }));
+  const all = [{ sql: start, parameters: [] }, ...prologue, ...statements].map(
+    (statement: Statement) => ({
+      sql: statement.sql,
+      values: statement.parameters.map((value) => prepareValue(toParameter(value))),
+      describe: statement.describe === true,
+    }),
+  );
   let client: PoolClient;
   try {
     client = await connection.connect();
@@ -794,6 +821,42 @@ function identityOf(connection: PostgresConnection, schema: string): object {
   return identity;
 }
 
+/** Where a handle's units go: its connection and its schema. */
+export interface PostgresPlace {
+  connection: PostgresConnection;
+  schema: string;
+}
+
+/** Every Postgres handle's place, by the handle, its read-only twin and their `query`. */
+const places = new WeakMap<object, PostgresPlace>();
+
+/**
+ * The connection and schema a Postgres handle (a CrmDb, its read-only twin, or their Kysely
+ * `query`) was made for; undefined for anything else (a D1 handle). Query SQL (query-sql.ts) runs
+ * its own units there.
+ */
+export function postgresPlaceOf(handle: object): PostgresPlace | undefined {
+  return places.get(handle);
+}
+
+/** A statement of a unit run by `runReadOnlyUnit`. */
+export type UnitStatement = Statement;
+
+/**
+ * Runs `statements` as one READ ONLY unit in `place`'s schema (the level, then the path, then
+ * the statements, one message group with one Sync), and returns their results; a statement marked
+ * `describe` is parsed and described only and its result is its `fields`. For query SQL
+ * (query-sql.ts), which sets more than a read does; everything else reads through the handle.
+ */
+export async function runReadOnlyUnit(
+  place: PostgresPlace,
+  statements: readonly UnitStatement[],
+): Promise<QueryResult[]> {
+  const schema = assertSchemaName(place.schema);
+  const settings = { sql: SETTINGS, parameters: [`"${schema}", ${EXTENSIONS_SCHEMA}`] };
+  return runUnit(place.connection, schema, [settings], statements, READ_START);
+}
+
 /**
  * The CrmDb for one client's schema on Postgres. Named apart from the D1 `createCrmDb(d1)` while
  * both exist on the `postgres` branch (the spec's `createCrmDb({ connection, schema })`).
@@ -801,6 +864,7 @@ function identityOf(connection: PostgresConnection, schema: string): object {
 export function createPostgresCrmDb(options: PostgresCrmDbOptions): CrmDb {
   const units = new SchemaUnits(options);
   const identity = identityOf(options.connection, options.schema);
+  const place: PostgresPlace = { connection: options.connection, schema: options.schema };
   const make = (readOnly: boolean): CrmDb => {
     const query = reaches(
       new Kysely<CoreDatabase>({
@@ -819,6 +883,7 @@ export function createPostgresCrmDb(options: PostgresCrmDbOptions): CrmDb {
       size: () => units.size(),
       readOnly: () => twin,
     };
+    places.set(query, place).set(handle, place);
     return reaches(handle, identity);
   };
   const twin = make(true);

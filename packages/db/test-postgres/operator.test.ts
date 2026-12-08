@@ -7,7 +7,7 @@ import { env } from "cloudflare:workers";
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
-import { dropSchema } from "../src/postgres.ts";
+import { createPostgresCrmDb, dropSchema } from "../src/postgres.ts";
 import {
   clientDatabase,
   clientSchemaName,
@@ -30,6 +30,7 @@ import {
   type SchemaExportCursor,
   type SchemaExportPart,
 } from "../src/postgres-transfer.ts";
+import { dropQueryReaderStatements } from "../src/query-sql.ts";
 import type { ClientId } from "../src/registry.ts";
 import { addSenderDomain, listSenderDomains, verifySenderDomain } from "../src/registry-senders.ts";
 import {
@@ -94,7 +95,14 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  for (const name of made) await dropSchema(connection, name);
+  for (const name of made) {
+    const reader = dropQueryReaderStatements(name);
+    await createPostgresCrmDb({ connection, schema: name }).batch([
+      raw(reader.before),
+      raw(`DROP SCHEMA IF EXISTS "${name}" CASCADE`),
+      raw(reader.after),
+    ]);
+  }
   await dropSchema(connection, registrySchema);
 }, 300_000);
 

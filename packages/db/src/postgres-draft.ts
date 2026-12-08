@@ -37,11 +37,16 @@ import type { CrmDb } from "./handle.ts";
 import {
   assertSchemaName,
   createPostgresCrmDb,
-  dropSchema,
   type PostgresConnection,
   schemaLockStatement,
 } from "./postgres.ts";
 import { clientSchemaName } from "./postgres-fleet.ts";
+import {
+  dropQueryReaderStatements,
+  QUERY_FUNCTION,
+  queryReaderGrants,
+  queryReaderStatements,
+} from "./query-sql.ts";
 import type { ClientId } from "./registry.ts";
 
 /** The first part of every preview copy's schema name: `d_<client id>`. */
@@ -87,7 +92,13 @@ export async function dropDraftSchema(
   client: ClientId | string,
   options: DraftSchemaOptions = {},
 ): Promise<void> {
-  await dropSchema(connection, schemasOf(client, options).draft);
+  const draft = schemasOf(client, options).draft;
+  const reader = dropQueryReaderStatements(draft);
+  await createPostgresCrmDb({ connection, schema: draft }).batch([
+    CompiledQuery.raw(reader.before),
+    CompiledQuery.raw(`DROP SCHEMA IF EXISTS "${draft}" CASCADE`),
+    CompiledQuery.raw(reader.after),
+  ]);
 }
 
 // --- The catalogue -----------------------------------------------------------------------------
@@ -211,7 +222,7 @@ const CATALOGUE = `SELECT
   ) unsupported) AS unsupported,
   (SELECT coalesce(jsonb_agg(pg_catalog.pg_get_functiondef(p.oid) ORDER BY p.oid), '[]'::jsonb)
      FROM pg_catalog.pg_proc p
-    WHERE p.pronamespace = ${NS} AND p.prokind IN ('f', 'p')
+    WHERE p.pronamespace = ${NS} AND p.prokind IN ('f', 'p') AND p.proname <> '${QUERY_FUNCTION}'
       AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
         WHERE d.classid = 'pg_catalog.pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
   ) AS functions,
@@ -500,6 +511,11 @@ END $copy$`,
     if (state)
       out.push(raw(`ALTER TABLE ${d}.${q(trigger.table)} ${state} TRIGGER ${q(trigger.name)}`));
   }
+  // The copy's own query reader (query-sql.ts), as `createClientSchema` makes the client's: the
+  // preview's query SQL runs as a role that may read only the copy's rec_* views.
+  // Never the client's own reader function, whose path names the client's schema.
+  for (const statement of queryReaderStatements(draft)) out.push(raw(statement));
+  out.push(raw(queryReaderGrants(draft)));
   return {
     statements: out,
     counts: {

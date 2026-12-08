@@ -41,6 +41,7 @@ export {
 
 import type { PostgresConnection } from "./postgres.ts";
 import { clientSchemaName, registryDb } from "./postgres-fleet.ts";
+import { dropQueryReaderStatements } from "./query-sql.ts";
 import { type ClientId, validateClientId } from "./registry.ts";
 
 const raw = (text: string, parameters: readonly unknown[] = []) =>
@@ -305,9 +306,12 @@ export async function removePostgresClient(
   const there = await registry.query.executeQuery<{ id: string }>(
     raw("SELECT id FROM registry_clients WHERE id = $1", [client]),
   );
+  const reader = dropQueryReaderStatements(schema);
   await registry.batch([
     raw("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [schema]),
+    raw(reader.before),
     raw(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`),
+    raw(reader.after),
     ...[
       "DELETE FROM registry_secrets WHERE client = $1",
       "DELETE FROM registry_settings WHERE client = $1",
