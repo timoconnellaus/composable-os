@@ -259,13 +259,13 @@ async function signalsOf(personId: string) {
     signal: string;
     object_type: string;
     standing: string;
-    bulk: number;
+    bulk: unknown;
     last_at: string;
   }>(
     "SELECT signal, object_type, standing, bulk, last_at FROM core_person_signal WHERE person_id = ? ORDER BY signal",
     personId,
   );
-  return results;
+  return results.map((r) => ({ ...r, bulk: flag(r.bulk) }));
 }
 
 /** How many times a booking entered a state (its state history). */
@@ -419,10 +419,10 @@ describe("attendance (criterion 7)", () => {
     // The member's own booking stands as theirs; the pass and the tick, made through the pack's
     // tools by a person, as the host's (ADR 0590's marks).
     const ticked = await signalsOf(p1.personId);
-    expect(ticked.map((r) => [r.signal, r.object_type, r.standing, flag(r.bulk) ? 1 : 0])).toEqual([
-      ["bookings.attended", BOOKING, "host", 0],
-      ["bookings.booked", BOOKING, "customer", 0],
-      ["memberships.passStarted", PASS, "host", 0],
+    expect(ticked.map((r) => [r.signal, r.object_type, r.standing, r.bulk])).toEqual([
+      ["bookings.attended", BOOKING, "host", false],
+      ["bookings.booked", BOOKING, "customer", false],
+      ["memberships.passStarted", PASS, "host", false],
     ]);
     // And counted, in the same batch, for the visit measures (stage 82, ADR 1020).
     expect(await visits(p1.personId)).toBe(1);

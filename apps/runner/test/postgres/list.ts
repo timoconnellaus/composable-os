@@ -4,10 +4,8 @@
 // `COS_POSTGRES_FILES=test/x.test.ts pnpm exec vitest run -c vitest.postgres.config.ts`.
 //
 // From CI's survey (2026-12-08) of the 86 files in two of its three shards, then every file not
-// listed run alone locally (2026-12-09): 121 of 129 pass whole but their known failures. The rest
-// fail on a pack's SQL that Postgres refuses or reads otherwise (round of a double, instr, printf,
-// julianday, strftime, date(), substr of a timestamptz, a column not grouped), the packs sessions'
-// work; docs/stages/67-postgres.md, step 10.
+// listed run alone locally (2026-12-09): all 129 pass whole but their known failures, which wait on a
+// pack's Postgres form of its tool SQL; docs/stages/67-postgres.md, step 10.
 import type { PostgresList } from "@composable-os/db/testing/postgres-suite";
 
 export const list: PostgresList = {
@@ -32,10 +30,12 @@ export const list: PostgresList = {
     "test/bookings-appointments.test.ts",
     "test/bookings-attendance.test.ts",
     "test/bookings-coach-desk.test.ts",
+    "test/bookings-dashboard.test.ts",
     "test/bookings-drop-in.test.ts",
     "test/bookings-family.test.ts",
     "test/bookings-held.test.ts",
     "test/bookings-memberships.test.ts",
+    "test/bookings-messages.test.ts",
     "test/bookings-waitlist.test.ts",
     "test/bookings.test.ts",
     "test/build-checks.test.ts",
@@ -78,6 +78,8 @@ export const list: PostgresList = {
     "test/leads.test.ts",
     "test/listed-packs.test.ts",
     "test/live.test.ts",
+    "test/memberships-changes.test.ts",
+    "test/memberships.test.ts",
     "test/minute-tick.test.ts",
     "test/notification-delivery.test.ts",
     "test/notification-preferences.test.ts",
@@ -93,6 +95,7 @@ export const list: PostgresList = {
     "test/product-setup.test.ts",
     "test/programs-authoring.test.ts",
     "test/programs-coach.test.ts",
+    "test/programs-dashboard.test.ts",
     "test/programs-history.test.ts",
     "test/programs-hooks.test.ts",
     "test/programs-logging.test.ts",
@@ -104,6 +107,7 @@ export const list: PostgresList = {
     "test/rostering.test.ts",
     "test/routine-mail-reads.test.ts",
     "test/routine-mail-standing.test.ts",
+    "test/routine-mail.test.ts",
     "test/routine-messages.test.ts",
     "test/routine-texts.test.ts",
     "test/routines.test.ts",
@@ -121,6 +125,7 @@ export const list: PostgresList = {
     "test/shipped-cutoff.test.ts",
     "test/shipped-list.test.ts",
     "test/shipped-stamp.test.ts",
+    "test/shop.test.ts",
     "test/sign-in-mail.test.ts",
     "test/stage-history-parity.test.ts",
     "test/stage6b-rows-read.test.ts",
@@ -130,6 +135,7 @@ export const list: PostgresList = {
     "test/sync-cursor-pages.test.ts",
     "test/sync-error-text.test.ts",
     "test/throughput.test.ts",
+    "test/ticketing.test.ts",
     "test/today.test.ts",
     "test/tool-dry-run.test.ts",
     "test/typecheck.test.ts",

@@ -26,6 +26,7 @@ import {
   refreshSchemaRegistry,
   runWaitlistDue,
 } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { dispatchAutomationMessages, runDeferredDue } from "../src/automations/dispatch.ts";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
@@ -164,7 +165,7 @@ const book = (who: CustomerPrincipal, classId: string, extra: Record<string, unk
 /** The runs an automation of Bookings started, by trigger record. */
 async function runsFor(automation: string, recordId: string) {
   const rows = await rawSql.all<{ status: string }>(
-    "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND test = 0",
+    "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND NOT test",
     `bookings.${automation}`,
     recordId,
   );
@@ -563,13 +564,13 @@ describe("under Balanced (routine mail, ADR 0590)", () => {
       await finished("bookingConfirmed", out.bookingId as string);
       const [mail] = await mailsOnce(who.email, 1);
       expect(mail?.subject).toMatch(/^Booked: /);
-      const row = await rawSql.first(
+      const row = await rawSql.first<{ routine: unknown }>(
         "SELECT status, routine, recipient_rule, pending_action_id FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.confirmation'",
         out.bookingId,
       );
-      expect(row).toEqual({
+      expect(row && { ...row, routine: flag(row.routine) }).toEqual({
         status: "sent",
-        routine: 1,
+        routine: true,
         recipient_rule: "person",
         pending_action_id: null,
       });

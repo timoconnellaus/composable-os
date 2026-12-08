@@ -15,6 +15,7 @@
 // The deploy floor's review and deny are tested in packages/core/test/routine-mail.test.ts.
 import { env } from "cloudflare:workers";
 import { type InvocationContext, prepareRoutineMail } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { describe, expect, it, vi } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
@@ -37,6 +38,7 @@ import {
   HOUR,
   klass,
   mailConnection,
+  mailFlags,
   mailTo,
   mcp,
   member,
@@ -63,7 +65,7 @@ describe("a member's routine email under Balanced", { timeout: 60_000 }, () => {
     expect(row).toMatchObject({
       kind: "bookings.confirmation",
       status: "sent",
-      routine: 1,
+      routine: true,
       recipient: who.email,
       recipient_rule: "person",
       trigger_type: "record",
@@ -111,7 +113,7 @@ describe("a member's routine email under Balanced", { timeout: 60_000 }, () => {
     await run("routineMail.settings.update", { replyTo: "Hello@Gym.Example" }, staff());
     try {
       const { who, row } = await booked("reply");
-      expect(row).toMatchObject({ status: "sent", routine: 1, pending_action_id: null });
+      expect(row).toMatchObject({ status: "sent", routine: true, pending_action_id: null });
       const [mail] = (await mailTo(who.email)) as (Awaited<ReturnType<typeof mailTo>>[number] & {
         replyTo?: string;
       })[];
@@ -151,7 +153,7 @@ describe("the switch per kind", { timeout: 60_000 }, () => {
       await givePass(who.personId);
       const out = await book(who, await klass());
       const [row] = await rowsFor(out.bookingId as string);
-      expect(row).toMatchObject({ status: "off", routine: 0, pending_action_id: null });
+      expect(row).toMatchObject({ status: "off", routine: false, pending_action_id: null });
       expect(await mailTo(who.email)).toEqual([]);
       const pending = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'integration.outbound' AND status = 'pending' AND CAST(input AS text) LIKE ?",
@@ -190,7 +192,7 @@ describe("never on an AI's say-so alone", { timeout: 60_000 }, () => {
     );
     expect(out.result).toBe("booked");
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ status: "waiting", routine: false });
     expect(row?.held_reason).toMatch(/an AI made the change/);
     expect(await mailTo(who.email)).toEqual([]);
     // The approval is the ordinary one: an email.send a person reads in full.
@@ -200,7 +202,7 @@ describe("never on an AI's say-so alone", { timeout: 60_000 }, () => {
       action_kind: "email.send",
       status: "pending",
     });
-    expect(pending?.input).toContain("You are booked into");
+    expect(JSON.stringify(jsonColumn(pending?.input))).toContain("You are booked into");
   });
 
   it("an MCP client's change to a class time is told only once a person approves each email", async () => {
@@ -220,7 +222,7 @@ describe("never on an AI's say-so alone", { timeout: 60_000 }, () => {
     );
     const rows = await rowsFor(bookingId, 2);
     const change = rows.find((r) => r.kind === "bookings.change");
-    expect(change).toMatchObject({ status: "waiting", routine: 0 });
+    expect(change).toMatchObject({ status: "waiting", routine: false });
     expect((await mailTo(who.email)).map((m) => m.subject)).toEqual([
       expect.stringMatching(/^Booked: /),
     ]);
@@ -240,7 +242,7 @@ describe("never on an AI's say-so alone", { timeout: 60_000 }, () => {
     expect(replayed.runId).not.toBe(row.run_id);
     const rows = await rowsFor(bookingId, 2);
     const again = rows.find((r) => r.run_id === replayed.runId);
-    expect(again).toMatchObject({ status: "waiting", routine: 0 });
+    expect(again).toMatchObject({ status: "waiting", routine: false });
     expect(again?.held_reason).toMatch(/the run is a replay/);
     expect((await mailTo(who.email)).length).toBe(1);
   });
@@ -412,7 +414,7 @@ describe("the words are the declaration's, and the recipient the host's", {
     const out = await book(parent, await klass(), { forPersonId: childId });
     expect(out.result).toBe("booked");
     const [held] = await rowsFor(out.bookingId as string);
-    expect(held).toMatchObject({ recipient_rule: "guardian", status: "waiting", routine: 0 });
+    expect(held).toMatchObject({ recipient_rule: "guardian", status: "waiting", routine: false });
     expect(held?.held_reason).toMatch(/member's name holds a link/);
     expect(await mailTo(parent.email)).toEqual([]);
 
@@ -421,7 +423,7 @@ describe("the words are the declaration's, and the recipient the host's", {
     await givePass(who.personId);
     const second = await book(who, titled);
     const [row] = await rowsFor(second.bookingId as string);
-    expect(row).toMatchObject({ status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ status: "waiting", routine: false });
     expect(row?.held_reason).toMatch(/class holds a link/);
     expect(await mailTo(who.email)).toEqual([]);
   });
@@ -435,7 +437,7 @@ describe("the policy and the rails", { timeout: 60_000 }, () => {
       await givePass(who.personId);
       const out = await book(who, await klass());
       const [row] = await rowsFor(out.bookingId as string);
-      expect(row).toMatchObject({ status: "waiting", routine: 1 });
+      expect(row).toMatchObject({ status: "waiting", routine: true });
       expect((await pendingOf(row?.pending_action_id as string))?.action_kind).toBe(
         "email.routine",
       );
@@ -455,7 +457,7 @@ describe("the policy and the rails", { timeout: 60_000 }, () => {
            recipient, recipient_key, recipient_rule, automation_id, run_id, trigger_type,
            idempotency_key, routine, status, claimed_at, created_at, updated_at)
          VALUES (?, 'bookings.reminder', 'reminder', 'bookings', 'bookings.booking', ?, ?, ?,
-           'person', 'bookings.classReminder', 'arn_cap', 'dateRelative', ?, 1, 'sent', ?, ?, ?)`,
+           'person', 'bookings.classReminder', 'arn_cap', 'dateRelative', ?, TRUE, 'sent', ?, ?, ?)`,
         `rml_cap_${who.customerId}_${i}`,
         `rec_${i}`,
         who.email.replace("@", `+tag${i}@`).toUpperCase(),
@@ -468,7 +470,7 @@ describe("the policy and the rails", { timeout: 60_000 }, () => {
     }
     const out = await book(who, await klass());
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ status: "waiting", routine: false });
     expect(row?.held_reason).toMatch(/has had 20 routine emails today/);
     expect(await mailTo(who.email)).toEqual([]);
   });
@@ -492,7 +494,7 @@ describe("never on an AI's say-so, for the record's life (B1)", { timeout: 60_00
     await runMomentDateRelative(env, new Date(startsAt - 180 * 60_000));
     const rows = await rowsFor(out.bookingId as string, 2);
     const reminder = rows.find((r) => r.kind === "bookings.reminder");
-    expect(reminder).toMatchObject({ status: "waiting", routine: 0 });
+    expect(reminder).toMatchObject({ status: "waiting", routine: false });
     expect(reminder?.held_reason).toMatch(/no person stands behind the booking itself \(ai\)/);
     expect(await mailTo(who.email)).toEqual([]);
   });
@@ -511,7 +513,7 @@ describe("never on an AI's say-so, for the record's life (B1)", { timeout: 60_00
       staff(),
     );
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ status: "waiting", routine: false });
     expect(row?.held_reason).toMatch(/no person stands behind .*@members\.test \(ai\)/);
     expect(await mailTo(email)).toEqual([]);
   });
@@ -527,7 +529,7 @@ describe("never on an AI's say-so, for the record's life (B1)", { timeout: 60_00
       staff(),
     );
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ recipient: moved, status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ recipient: moved, status: "waiting", routine: false });
     expect(row?.held_reason).toMatch(/no person stands behind .*@elsewhere\.test \(ai\)/);
     expect(await mailTo(moved)).toEqual([]);
   });
@@ -542,7 +544,7 @@ describe("never on an AI's say-so, for the record's life (B1)", { timeout: 60_00
       mcp(),
     );
     const [held] = await rowsFor(out.bookingId as string);
-    expect(held).toMatchObject({ status: "waiting", routine: 0 });
+    expect(held).toMatchObject({ status: "waiting", routine: false });
     // Gatekeeper actions apply in order: earlier held emails of this file's other tests first.
     const before = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_pending_action WHERE status = 'pending' AND operation = 'integration.outbound' AND id <= ? ORDER BY id",
@@ -557,7 +559,7 @@ describe("never on an AI's say-so, for the record's life (B1)", { timeout: 60_00
     const rows = await rowsFor(out.bookingId as string, 2);
     expect(rows.find((r) => r.kind === "bookings.change")).toMatchObject({
       status: "sent",
-      routine: 1,
+      routine: true,
     });
   });
 });
@@ -577,7 +579,7 @@ describe("never words an AI wrote (B2)", { timeout: 60_000 }, () => {
     await moveClass(classId, 4);
     const rows = await rowsFor(bookingId, 2);
     const change = rows.find((r) => r.kind === "bookings.change");
-    expect(change).toMatchObject({ status: "waiting", routine: 0 });
+    expect(change).toMatchObject({ status: "waiting", routine: false });
     expect(change?.held_reason).toMatch(/'s title \(ai\)/);
     expect(change?.held_reason).toMatch(/a phone number/);
     expect((await mailTo(who.email)).map((m) => m.subject)).toEqual([
@@ -609,7 +611,7 @@ describe("never words an AI wrote (B2)", { timeout: 60_000 }, () => {
     const after = await rowsFor(bookingId, 3);
     expect(after.filter((r) => r.kind === "bookings.change").at(-1)).toMatchObject({
       status: "sent",
-      routine: 1,
+      routine: true,
     });
   });
 });
@@ -663,7 +665,7 @@ describe("the switch at send time (F2), and off until turned on (D1)", { timeout
       await givePass(who.personId);
       const out = await book(who, await klass());
       const [row] = await rowsFor(out.bookingId as string);
-      expect(row).toMatchObject({ status: "waiting", routine: 0 });
+      expect(row).toMatchObject({ status: "waiting", routine: false });
       expect((await pendingOf(row?.pending_action_id as string))?.action_kind).toBe("email.send");
       expect(await mailTo(who.email)).toEqual([]);
     } finally {
@@ -720,13 +722,13 @@ describe("copies carry their source's mark (the second review, B1)", { timeout: 
     const out = await book(who, aiClass);
     expect(out.result).toBe("booked");
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ status: "waiting", routine: false });
     expect(row?.held_reason).toMatch(/'s title \(ai\)/);
     expect(await mailTo(who.email)).toEqual([]);
 
     const personClass = await seriesClass(staff(), "Strength by a person");
     const { row: sent } = await booked("series-person", personClass);
-    expect(sent).toMatchObject({ status: "sent", routine: 1 });
+    expect(sent).toMatchObject({ status: "sent", routine: true });
   });
 
   it("a class type an MCP client named, taken as a class's title by the host: held", async () => {
@@ -751,7 +753,7 @@ describe("copies carry their source's mark (the second review, B1)", { timeout: 
     await givePass(who.personId);
     const out = await book(who, k);
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ status: "waiting", routine: false });
     expect(row?.held_reason).toMatch(/'s title \(ai\)/);
   });
 
@@ -771,7 +773,7 @@ describe("copies carry their source's mark (the second review, B1)", { timeout: 
     await givePass(who.personId);
     const out = await book(who, k);
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ status: "waiting", routine: false });
     expect(row?.held_reason).toMatch(/bookings\.room .*'s name \(ai\)/);
   });
 });
@@ -800,7 +802,7 @@ describe("what a person's approval clears (the second review, B2)", { timeout: 6
     await runMomentDateRelative(env, new Date(startsAt - 180 * 60_000));
     const rows = await rowsFor(out.bookingId as string, 2);
     const reminder = rows.find((r) => r.kind === "bookings.reminder");
-    expect(reminder).toMatchObject({ recipient: attacker, status: "waiting", routine: 0 });
+    expect(reminder).toMatchObject({ recipient: attacker, status: "waiting", routine: false });
     expect(await mailTo(attacker)).toEqual([]);
   });
 });
@@ -824,15 +826,13 @@ describe("the pack switch when a row is claimed (the second review)", { timeout:
         resource: connection.resource,
       });
       expect(outcome.status).toBe("waiting");
-      const stored = await rawSql.first<{
-        routine: number;
-        ordinary: number;
-        pending_action_id: string;
-      }>(
-        "SELECT routine, ordinary, pending_action_id FROM core_routine_mail WHERE id = ?",
-        prepared.toSend[0]?.id,
+      const stored = mailFlags(
+        await rawSql.first<{ routine: unknown; ordinary: unknown; pending_action_id: string }>(
+          "SELECT routine, ordinary, pending_action_id FROM core_routine_mail WHERE id = ?",
+          prepared.toSend[0]?.id,
+        ),
       );
-      expect(stored).toMatchObject({ routine: 0, ordinary: 1 });
+      expect(stored).toMatchObject({ routine: false, ordinary: true });
       expect((await pendingOf(stored?.pending_action_id as string))?.action_kind).toBe(
         "email.send",
       );

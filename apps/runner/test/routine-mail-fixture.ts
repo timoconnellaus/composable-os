@@ -74,7 +74,7 @@ export interface Row {
   id: string;
   kind: string;
   status: string;
-  routine: number;
+  routine: boolean;
   held_reason: string | null;
   recipient: string;
   recipient_rule: string;
@@ -82,12 +82,18 @@ export interface Row {
   run_id: string;
   trigger_type: string;
 }
-/** Routine mail rows, `routine` as 0 or 1 (SQLite's integer, Postgres's boolean). */
-export async function routineRows(query: string, ...params: unknown[]): Promise<Row[]> {
-  return (await rawSql.all<Row>(query, ...params)).map((r) => ({
+/**
+ * A routine mail row with its flags as booleans: `routine` and `ordinary` are 0/1 on SQLite and
+ * `boolean` on Postgres.
+ */
+export function mailFlags<T>(row: T): T {
+  if (row === null || row === undefined) return row;
+  const r = row as Record<string, unknown>;
+  return {
     ...r,
-    routine: flag(r.routine) ? 1 : 0,
-  }));
+    ...("routine" in r ? { routine: flag(r.routine) } : {}),
+    ...("ordinary" in r ? { ordinary: flag(r.ordinary) } : {}),
+  } as T;
 }
 
 /** The routine mail rows about a record, once there are `count` decided ones. */
@@ -95,10 +101,12 @@ export async function rowsFor(recordId: string, count = 1): Promise<Row[]> {
   let rows: Row[] = [];
   await vi.waitFor(
     async () => {
-      rows = await routineRows(
-        "SELECT * FROM core_routine_mail WHERE record_id = ? ORDER BY created_at, id",
-        recordId,
-      );
+      rows = (
+        await rawSql.all<Row>(
+          "SELECT * FROM core_routine_mail WHERE record_id = ? ORDER BY created_at, id",
+          recordId,
+        )
+      ).map(mailFlags);
       expect(rows.filter((r) => r.status !== "ready" && r.status !== "sending")).toHaveLength(
         count,
       );

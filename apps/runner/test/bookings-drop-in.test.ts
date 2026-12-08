@@ -613,15 +613,14 @@ describe("the place and the clock", () => {
       const bought = await buyAsGuest(id);
       await Promise.all([
         pay(bought),
+        // The sweep is one batch whose write checks each order's version: when the payment lands
+        // first, it is refused whole as a conflict (the next minute's sweep takes the rest).
         run(
           "order.expireDue",
           {},
           staff({ actor: "automation", clock: () => new Date(Date.now() + 16 * 60_000) }),
-        ).catch((error: { details?: { reason?: string } }) => {
-          // The payment moved the order after the sweep read it: the sweep's batch is refused
-          // whole (core_order_stale), and the next minute's finds it paid. Where writes run at
-          // once (Postgres) the two meet; D1 runs one batch after the other.
-          if (error.details?.reason !== "order_stale") throw error;
+        ).catch((error: { code?: string }) => {
+          if (error.code !== "conflict") throw error;
         }),
       ]);
       await vi.waitFor(

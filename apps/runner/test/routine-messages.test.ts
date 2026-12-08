@@ -145,7 +145,7 @@ interface Row {
   kind: string;
   channel: string;
   status: string;
-  routine: number;
+  routine: boolean;
   held_reason: string | null;
   recipient: string;
   recipient_person_id: string | null;
@@ -156,14 +156,13 @@ interface Row {
   until_at: string | null;
   error: string | null;
 }
-// `routine` as 0 or 1: SQLite's integer, Postgres's boolean.
 const rowsOf = async (recordId: string, runId?: string): Promise<Row[]> =>
   (
-    await rawSql.all<Row>(
+    await rawSql.all<Row & { routine: unknown }>(
       `SELECT * FROM core_routine_mail WHERE record_id = ?${runId ? " AND run_id = ?" : ""} ORDER BY channel, created_at`,
       ...(runId ? [recordId, runId] : [recordId]),
     )
-  ).map((r) => ({ ...r, routine: flag(r.routine) ? 1 : 0 }));
+  ).map((r) => ({ ...r, routine: flag(r.routine) }));
 
 async function member(label: string): Promise<CustomerPrincipal & { email: string }> {
   const tag = unique(label).toLowerCase();
@@ -366,7 +365,7 @@ describe("a row per channel", { timeout: 60_000 }, () => {
     ]);
     // Nothing of the number or device, and no words, on a row that cannot go.
     for (const row of rows.filter((r) => r.channel !== "email")) {
-      expect(row).toMatchObject({ recipient: "", subject: null, body: null, routine: 1 });
+      expect(row).toMatchObject({ recipient: "", subject: null, body: null, routine: true });
       expect(row.recipient_person_id).toBe(who.personId);
     }
     const log = await run<{ items: { id: string; channel: string; status: string }[] }>(
@@ -683,7 +682,7 @@ describe("a host kind's email, from host code (ADR 0670)", { timeout: 60_000 }, 
       expect.objectContaining({ subject: "Thank you", text: "We received $25.00." }),
     ]);
     expect(await rowsOf(order)).toEqual([
-      expect.objectContaining({ channel: "email", status: "sent", routine: 1, body: null }),
+      expect.objectContaining({ channel: "email", status: "sent", routine: true, body: null }),
     ]);
     // Asked again for the same occasion: nothing is sent twice.
     await sendHostRoutineMessage(
@@ -924,6 +923,15 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
   });
 
   it("a held reminder the member stopped while it waited is skipped when a person approves it", async () => {
+    // Gatekeeper actions apply in order. D1's storage is reset per test; the Postgres run keeps
+    // one schema for the file, where an earlier test's held email still waits on this sender:
+    // it is turned down first, so this test's is the first waiting.
+    const leftover = await rawSql.all<{ id: string }>(
+      "SELECT id FROM core_pending_action WHERE status = 'pending'",
+    );
+    if (leftover.length) {
+      await run("approval.reject", { actionIds: leftover.map((r) => r.id) }, staff());
+    }
     const k = await klass();
     const b = await booking("held-stop", k);
     // An AI renamed the class: the reminder is held for a person.
@@ -940,7 +948,7 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
       { now: middayNow() },
     );
     const email = (await rowsOf(b.bookingId, runId)).find((r) => r.channel === "email");
-    expect(email).toMatchObject({ status: "ready", routine: 0 });
+    expect(email).toMatchObject({ status: "ready", routine: false });
     const queued = await integrations.sendRoutineMessage?.({
       connectionId: mailConnection,
       resource: await sender(),
@@ -952,17 +960,6 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
       { choices: [{ scope: "bookings.reminder", channel: "email", value: "off" }] },
       as(b.who),
     );
-    // An earlier case's booking may still have its own email waiting for a person on this sender
-    // (its automation's run, held when it read an AI's title; how soon it ran depends on the
-    // database): the gatekeeper applies in order, so it is decided first.
-    const earlier = await rawSql.all<{ id: string }>(
-      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' AND id <> ?",
-      mailConnection,
-      queued?.pendingActionId,
-    );
-    if (earlier.length) {
-      await run("approval.reject", { actionIds: earlier.map((e) => e.id) }, staff());
-    }
     const decided = await run<{ results: { status: string; statusReason: string | null }[] }>(
       "approval.approve",
       { actionIds: [queued?.pendingActionId] },

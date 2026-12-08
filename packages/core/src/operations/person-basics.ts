@@ -58,6 +58,7 @@ export const personFind = defineOperation({
       .where((eb) =>
         eb.or([
           eb(sql`lower(display_name)`, "like", sql`${like} ESCAPE '\\'`),
+          // The addresses as their JSON text on both databases (jsonb on Postgres).
           eb(sql`lower(CAST(emails AS text))`, "like", sql`${like} ESCAPE '\\'`),
         ]),
       )

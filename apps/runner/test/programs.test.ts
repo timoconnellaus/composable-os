@@ -459,6 +459,7 @@ describe("versions and assign (criteria 3 and 4)", () => {
       { object: PROGRAM, id, version: 1 },
       staff(coach),
     );
+    // The same layout, key for key (Postgres's jsonb keeps no key order).
     expect(v1.values.layout).toEqual(layout(5));
     await run("record.restoreVersion", { object: PROGRAM, id, version: 1 }, staff(coach));
     const working = await run<{ values: { layout: Layout } }>(
