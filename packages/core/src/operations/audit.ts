@@ -121,7 +121,7 @@ export const auditList = defineOperation({
       query = query.where(
         dialectSql(ctx.db, {
           postgres: () =>
-            sql<boolean>`(a.operation NOT LIKE 'x.%' OR a.operation IN (SELECT 'x.' || e.id || '.' || t.key FROM core_extensions e, jsonb_each(CASE WHEN jsonb_typeof(e.manifest -> 'tools') = 'object' THEN e.manifest -> 'tools' ELSE '{}'::jsonb END) t WHERE coalesce(t.value ->> 'humanOnly', 'false') <> 'true'))`,
+            sql<boolean>`(a.operation NOT LIKE 'x.%' OR a.operation IN (SELECT 'x.' || e.id || '.' || t.key FROM core_extensions e, json_each(CASE WHEN json_typeof(e.manifest -> 'tools') = 'object' THEN e.manifest -> 'tools' ELSE '{}'::json END) t WHERE coalesce(t.value ->> 'humanOnly', 'false') <> 'true'))`,
           sqlite: () =>
             sql<boolean>`(a.operation NOT LIKE 'x.%' OR a.operation IN (SELECT 'x.' || e.id || '.' || t.key FROM core_extensions e, json_each(e.manifest, '$.tools') t WHERE coalesce(json_extract(t.value, '$.humanOnly'), 0) != 1))`,
         }),

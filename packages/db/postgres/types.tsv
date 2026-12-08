@@ -1047,7 +1047,7 @@ core_extension_settings	updated_by	TEXT	text	kysely-text
 core_extension_versions	extension_id	TEXT	text	kysely-text	
 core_extension_versions	commit_oid	TEXT	text	kysely-text	
 core_extension_versions	version	TEXT	text	kysely-text	
-core_extension_versions	manifest	TEXT	jsonb	check-json	
+core_extension_versions	manifest	TEXT	json	judgment	a version's manifest, installed again on a rollback: kept as written for the same reason as core_extensions.manifest (stage 67 step 5)
 core_extension_versions	installed_at	TEXT	timestamptz	name-instant	
 core_extension_versions	installed_by	TEXT	text	kysely-text	
 core_extensions	id	TEXT	text	kysely-text	
@@ -1057,7 +1057,7 @@ core_extensions	status_reason	TEXT	text	kysely-text
 core_extensions	version	TEXT	text	kysely-text	
 core_extensions	commit_oid	TEXT	text	kysely-text	
 core_extensions	last_good_commit	TEXT	text	kysely-text	
-core_extensions	manifest	TEXT	jsonb	check-json	
+core_extensions	manifest	TEXT	json	judgment	the installed manifest: its objects, fields, views, tools and menus are read in the order the pack declares them (a list of views, a form's fields); jsonb reorders an object's keys (shortest first), so it is json, kept as written; read with json functions (pack-roles.ts, audit.ts, the staff feed's trigger) (stage 67 step 5)
 core_extensions	failure_count	INTEGER	bigint	kysely-number	
 core_extensions	user_id	TEXT	text	kysely-text	
 core_extensions	installed_at	TEXT	timestamptz	name-instant	
