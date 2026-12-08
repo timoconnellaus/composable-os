@@ -662,6 +662,20 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 24 of its 47 test files run on
+  Postgres (4 before), 46 cases in them known failures (`areas/outside.ts`: the records area's
+  `list.ts` NOCASE, `records/erase.ts` and the merge's `sqlite_master`; messaging's routine-mail
+  setting; ai's `guesses.ts` upsert; bookings' locations; platform's approval; extensions'
+  `query.sql`; the foundation's statement meter). Changed: `foldedSql` and `mailboxSql` take the
+  handle (`strpos` on Postgres, as the baseline's indexes); the outside copy's JSON loads
+  (`jsonb_populate_recordset`), erase lists, mapping edits and notices' date arithmetic; the
+  customers' `json_object`/`json_group_array`/`strftime` forks; flags and settings read and written
+  in both forms. Waiting whole: on step 7 (a pack's install) access, audiences-isolation, claimants,
+  customer-fields, customer-pipeline, intake, intake-forms-pack, me-attention, me-my, public-when-all,
+  publish-requests, publishable, publishable-author, published-text; on the statement meter
+  outside-bounds, outside-file-bounds, outside-ingest-cost, visibility-staff-unchanged; on commerce's
+  `order-fixtures.ts` flag account-delete, customer-calendar-feed, me-portal; on the records area's
+  `records/erase.ts` outside-erase and outside-erase-scenarios.
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
