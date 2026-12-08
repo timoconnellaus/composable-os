@@ -834,7 +834,63 @@ here (CONTRIBUTING.md, Working in parallel).
   the deploy engine (step 12); bundling `registry.sql` and the baseline for the operator's Worker
   (step 11); a single-client deployment on Postgres (`DB` as one schema's handle, step 12).
 
-- **Step 11** — not built — needs: step 10 — The operator's commands and the builder's preview copy
+- **Step 11** — built — PR #841 — The operator's commands and the builder's preview copy, beside the
+  D1 path and switched as step 10's host is (`COS_REGISTRY = "postgres"` with `HYPERDRIVE`; `cos`
+  reaches the registry with `COS_FLEET_DATABASE_URL`). **The registry's writers** are D1's
+  (`registry-writes.ts`, `registry-senders.ts`, `registry-sealing.ts`), their SQL made to read the same
+  on both (`TRUE`/`FALSE`, the operator's state read as text or `jsonb`), handed the registry's schema
+  by `registryAsD1` (`@composable-os/db/postgres-operator`; a batch is one transaction holding the
+  registry's lock). **Create:** the operator's `migrate` makes a missing schema from the bundled
+  baseline (`createClientSchema`: schema, baseline, seeds, `core_migrations` with
+  `<version>_baseline.sql`, `core_meta.schema_version`, one batch), then applies the files after
+  it; `cos client add` records the version the schema reports, so a client's version is the
+  baseline's it was made with (1870), not `CORE_SCHEMA_VERSION`. **Pause** is the registry's status, as
+  on D1. **Remove:** `erase-db` leaves the schema; the last step, `remove-client`
+  (`removePostgresClient`), drops the schema and deletes the registry rows in one transaction holding
+  the client's and the registry's locks. **Migrations after the baseline** (`migrateClientSchema`):
+  every file the schema has not recorded in `core_migrations`, by name, never by number (a number
+  block below the baseline's is still after it), all in one transaction: a failure leaves the schema
+  as it was and names its file; the version is the highest number recorded. **Where they live
+  (proposed, for the coordinator):** until the switch, `packages/db/postgres/migrations/NNNN_name.sql`,
+  numbered from the stage's block of `docs/parallel-work.md`, none yet (the baseline is re-cut
+  instead, and no Postgres fleet is live, decision 11); at the switch they become
+  `packages/db/migrations/` after `NNNN_baseline.sql`. A release does not carry them yet (step 12),
+  so `cos` sends none. **`cos fleet upgrade`** on Postgres refuses to start without
+  `--backup-taken` (the provider's backup, no bookmark per client), migrates each client in one
+  transaction, leaves a failed client as it was and paused and goes on; a later rollback of the
+  Workers says to restore from the backup. **Export and import** (`@composable-os/db/postgres-transfer`,
+  format `cos-pg-export/1`, the same operator actions and folder as D1's): parts of a table's rows as
+  one `jsonb` array kept as text end to end (bigints past 2^53, doubles, bytes and JSON as Postgres
+  wrote them), a page at a time in `ctid` order, the schema's fingerprint checked each part; the
+  first part says the version, every migration recorded and the extension (`x_*`) tables'
+  definitions; an import makes the schema from this code's baseline and those migrations (refused
+  for another baseline or a missing file), makes the extension tables from definitions checked
+  against a short grammar, drops the foreign keys and user triggers while rows go in, and its last
+  part puts them back, moves the identities and checks every count in one transaction; between two
+  schemas of one database or two databases alike. Not carried: the `rec_*` views and an extension
+  table's checks (the reconciler's, step 7; `cos client import` skips `rebuild-views` on Postgres).
+  **Bundled:** `apps/operator/src/postgres-files.ts` imports the baseline's files and
+  `registry.sql` as text (wrangler's `Text` rule; 2.5 MB upload, 439 KB gzipped); a new trigger file
+  must be added there; action `prepare-database` runs `prepareFleetDatabase` (for step 12's deploy).
+  **The builder's preview copy** (`@composable-os/db/postgres-draft`): `copyClientSchema` reads the
+  client's catalogue, then in one batch holding the client's lock (writes wait, reads do not; the
+  catalogue's fingerprint checked again under it, re-read up to 3 times) builds `d_<client id>`
+  (one copy per client, as today): functions, tables from the catalogue (not `LIKE`, which would tie
+  a generated column to the client's function), rows by `INSERT … SELECT`, keys and checks, indexes,
+  sequences at the client's values, foreign keys, views in dependency order, triggers last, and
+  the copy's own query reader (step 8's `queryReaderStatements` and grants; the client's `cos_query`,
+  whose path names the client's schema, is never copied); an old copy is replaced in the same batch.
+  A removal and an import make or drop the client's query reader with its schema, as
+  `createClientSchema` and `dropClientSchema` do. Measured on this loaded machine (load about 60): the baseline
+  with 71,000 rows (148 MB with indexes), 2,990 statements: the client's lock held 3.2 s (a write
+  waited 2.9 s), 15.6 s in all with the catalogue read; replacing a copy 3.4 s held, 14.5 s.
+  Tests: `test-postgres/operator.test.ts`, `draft-copy.test.ts` (the measurement is skipped unless
+  `measure` is set in the file). **Left:** wiring the copy into the client's environment on Postgres
+  (`client-draft.ts`'s `PreviewCopy` over `copyClientSchema`/`dropDraftSchema`, `ClientPart.copy` in
+  `client-environment-build.ts`, and the preview's `D1Database`-typed paths), with step 10's later
+  parts; a release carrying the Postgres migrations and `cos` choosing the fleet's database from its
+  state rather than `COS_FLEET_DATABASE_URL` (step 12); the `rec_*` views after an import (step 7).
+  No change to `packages/core`.
 
 - **Step 12** — not built — needs: step 10 — The deploy engine, `cos install`, local development, the end-to-end suite
 

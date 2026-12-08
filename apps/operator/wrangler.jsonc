@@ -13,6 +13,9 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  // A fleet on Postgres (stage 67 step 11): the baseline and the registry's schema are bundled as
+  // text (src/postgres-files.ts). COS_REGISTRY and the HYPERDRIVE binding are the deploy's (step 12).
+  "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],
   "durable_objects": {
     "bindings": [{ "name": "CLIENT_DB", "class_name": "ClientDb", "script_name": "cos-client-db" }]
   }
