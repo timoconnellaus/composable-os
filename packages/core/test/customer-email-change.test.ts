@@ -5,8 +5,7 @@
 // what the real gatekeepers would apply at once: a send of one of the host's fixed sign-in
 // templates from its sign-in queue (the email gatekeeper's own rule, imported), and the host's
 // own provider calls.
-import { env } from "cloudflare:workers";
-import { createCrmDb, flag, jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { isSignInCodeMessage } from "../../gatekeeper-email-send/src/sign-in.ts";
 import {
@@ -21,7 +20,7 @@ import {
   newId,
 } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -657,33 +656,6 @@ describe("a recent sign-in at confirm (criterion 8, decision 4)", () => {
 });
 
 describe("the Person's addresses (D1's limits)", () => {
-  /** env.DB, noting each statement's bound variables. */
-  const bound: number[] = [];
-  const counted = () =>
-    new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            const statement = target.prepare(query);
-            return new Proxy(statement, {
-              get(inner, name) {
-                if (name === "bind") {
-                  return (...values: unknown[]) => {
-                    bound.push(values.length);
-                    return inner.bind(...values);
-                  };
-                }
-                const value = Reflect.get(inner, name);
-                return typeof value === "function" ? value.bind(inner) : value;
-              },
-            });
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-
   it("a Person with twenty addresses changes theirs with every statement under 100 variables", async () => {
     const m = await newMember();
     // Twenty in all: the sign-in address, the work one and eighteen more.
@@ -699,11 +671,12 @@ describe("the Person's addresses (D1's limits)", () => {
     const next = address("wide");
     await ask(m, next);
     const code = codeIn(lastTo(next));
-    bound.length = 0;
-    await invokeByName("me.email.confirm", { code }, { ...as(m), db: createCrmDb(counted()) });
+    const meter = meterDatabase();
+    meter.reset();
+    await invokeByName("me.email.confirm", { code }, { ...as(m), db: meter.db });
     expect(await accountEmail(m.principal.customerId)).toBe(next);
     expect((await personEmails(m.principal.personId)).length).toBe(20);
-    expect(Math.max(...bound)).toBeLessThan(100);
+    expect(Math.max(...meter.bound)).toBeLessThan(100);
   });
 
   it("refuses, before a try is spent, a change that would give the Person a 21st address", async () => {

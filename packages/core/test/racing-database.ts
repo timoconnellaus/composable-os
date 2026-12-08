@@ -17,8 +17,14 @@ import type {
 export interface Race {
   /** Runs once, before the first batch the call commits. */
   beforeBatch?: () => Promise<unknown>;
-  /** Runs once, after the first read whose SQL `matches`, before the call sees its rows. */
-  afterRead?: { matches: (sql: string) => boolean; run: () => Promise<unknown> };
+  /**
+   * Runs once, after the first read whose SQL (and bound values) `matches`, before the call sees
+   * its rows.
+   */
+  afterRead?: {
+    matches: (sql: string, parameters: readonly unknown[]) => boolean;
+    run: () => Promise<unknown>;
+  };
 }
 
 export interface RacingDatabase {
@@ -46,9 +52,9 @@ export function racingDatabase(db: CrmDb, race: Race): RacingDatabase {
     }: PluginTransformResultArgs): Promise<QueryResult<UnknownRow>> {
       const node = nodes.get(queryId);
       if (!race.afterRead || read || !node) return result;
-      const text = executor.compileQuery(node, queryId).sql;
+      const compiled = executor.compileQuery(node, queryId);
       if (node.kind !== "SelectQueryNode" && node.kind !== "RawNode") return result;
-      if (!race.afterRead.matches(text)) return result;
+      if (!race.afterRead.matches(compiled.sql, compiled.parameters)) return result;
       read = true;
       fired = true;
       await race.afterRead.run();

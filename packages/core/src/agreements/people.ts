@@ -165,7 +165,7 @@ export async function buyerAcceptances(
         (o.id IS NOT NULL AND o.paid = 0) OR (c.id IS NOT NULL AND c.subscription_ref IS NULL)
           AS unpaid,
         (o.id IS NOT NULL AND o.paid > 0 AND o.person_id IS NULL AND lower(o.email) IN ${addrs})
-          AS paidUnsettled
+          AS "paidUnsettled"
       FROM core_agreement_acceptance a
       LEFT JOIN core_order o ON o.id = a.order_id
       LEFT JOIN core_subscription_checkout c ON c.id = a.subscription_checkout

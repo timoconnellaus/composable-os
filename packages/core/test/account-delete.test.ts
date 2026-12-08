@@ -4,6 +4,7 @@
 // refunded or charged; an unpaid order is cancelled; bookings and tickets are counted for staff,
 // never changed; admins are told what was left; a preview that changed meanwhile is a conflict.
 // The statement count holds the confirm to D1's limits with the most it acts on.
+import { flag } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   ACCOUNT_DELETE_MOST,
@@ -413,11 +414,12 @@ describe("confirming (criterion 10)", () => {
     expect(notice?.body).toContain("1 unpaid order cancelled.");
     // The record shows the end once the provider's event says so, as for any cancel.
     await deliver(read(subscription, { cancelAtPeriodEnd: true }), "updated");
-    const row = await rawSql.first(
+    const row = await rawSql.first<{ state: string; cancel_at_period_end: unknown }>(
       "SELECT state, cancel_at_period_end FROM core_subscription WHERE id = ?",
       subscription,
     );
-    expect(row).toMatchObject({ state: "active", cancel_at_period_end: 1 });
+    expect(row?.state).toBe("active");
+    expect(flag(row?.cancel_at_period_end)).toBe(true);
   });
 
   it("is refused when the preview changed meanwhile, and without the preview's expect", async () => {

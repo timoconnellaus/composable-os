@@ -971,7 +971,7 @@ describe("retention and the purge (criterion 14)", () => {
     ).toBe("agreement_retention_confirm");
     await run("agreement.setRetention", { years: 7, confirmPurgeable: purgeableAt }, staff());
     const setAudit = await rawSql.first<{ result: string }>(
-      "SELECT result FROM core_audit WHERE operation = 'agreement.setRetention' AND outcome = 'ok' ORDER BY rowid DESC LIMIT 1",
+      "SELECT result FROM core_audit WHERE operation = 'agreement.setRetention' AND outcome = 'ok' ORDER BY at DESC, id DESC LIMIT 1",
     );
     expect(jsonColumn(setAudit?.result ?? "{}")).toMatchObject({ purgeable: purgeableAt });
 
@@ -980,7 +980,7 @@ describe("retention and the purge (criterion 14)", () => {
     // The one owed a scrub for more than 30 days went, and the audit names it.
     expect(await row("core_agreement_acceptance", "id", stale.signed)).toBeNull();
     const purgeAudit = await rawSql.first<{ result: string }>(
-      "SELECT result FROM core_audit WHERE operation = 'agreement.purgeKept' ORDER BY rowid DESC LIMIT 1",
+      "SELECT CAST(result AS text) AS result FROM core_audit WHERE operation = 'agreement.purgeKept' ORDER BY at DESC, id DESC LIMIT 1",
     );
     expect(purgeAudit?.result).toContain(stale.signed);
     for (const id of [old.signed, old.answered]) {
@@ -1325,7 +1325,7 @@ describe("who opened which kept record (finding 4)", () => {
     await erase(buyer.principal.personId);
     await run("agreement.acceptance.get", { id: done.id }, staff());
     const audit = await rawSql.first<{ input: string; result: string }>(
-      "SELECT input, result FROM core_audit WHERE operation = 'agreement.acceptance.get' AND user_id = ? ORDER BY rowid DESC LIMIT 1",
+      "SELECT CAST(input AS text) AS input, CAST(result AS text) AS result FROM core_audit WHERE operation = 'agreement.acceptance.get' AND user_id = ? ORDER BY at DESC, id DESC LIMIT 1",
       admin.id,
     );
     expect(jsonColumn(audit?.result ?? "{}")).toEqual({ acceptanceId: done.id, kept: true });
@@ -1333,7 +1333,7 @@ describe("who opened which kept record (finding 4)", () => {
     expect(audit?.result).not.toContain("strokes");
     await run("agreement.kept.find", { email: buyer.email }, staff());
     const find = await rawSql.first<{ input: string; result: string }>(
-      "SELECT input, result FROM core_audit WHERE operation = 'agreement.kept.find' ORDER BY rowid DESC LIMIT 1",
+      "SELECT CAST(input AS text) AS input, CAST(result AS text) AS result FROM core_audit WHERE operation = 'agreement.kept.find' ORDER BY at DESC, id DESC LIMIT 1",
     );
     expect(jsonColumn(find?.result ?? "{}").acceptanceIds).toContain(done.id);
     expect(`${find?.input}${find?.result}`).not.toContain(buyer.email);
@@ -1673,7 +1673,7 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
     await runAgreementRetention(db);
     expect(await row("core_agreement_acceptance", "id", done.id)).toBeNull();
     const audit = await rawSql.first<{ result: string }>(
-      "SELECT result FROM core_audit WHERE operation = 'agreement.purgeKept' ORDER BY rowid DESC LIMIT 1",
+      "SELECT result FROM core_audit WHERE operation = 'agreement.purgeKept' ORDER BY at DESC, id DESC LIMIT 1",
     );
     const named = (
       jsonColumn(audit?.result ?? "{}").unscrubbed as {

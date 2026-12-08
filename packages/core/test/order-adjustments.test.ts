@@ -5,8 +5,6 @@
 // refund gives back (the net paid: criterion 23's rule, which a drop-in's refund owed shares),
 // and who may give a discount: within the limit at once, over it waiting for a human admin, an
 // AI's always waiting, a member without the permission refused (criterion 8).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -17,11 +15,13 @@ import {
   PendingApprovalError,
   percentOff,
 } from "../src/index.ts";
+import { ORDER_DISCOUNT_LIMIT_SETTING } from "../src/orders/settings.ts";
 import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
 import { paymentsDouble } from "./payments-double.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 const SHOP = extId("adjshop");
 /** Declares a product tax code, with a deposit. */
@@ -536,47 +536,17 @@ describe("the review of PR #380", () => {
 
   it("a discount that lands between the limit check and the write is judged again", async () => {
     const order = await buy([{ id: yoga }]);
-    let armed = false;
-    let fired = false;
     // Another desk's 15% commits after this call's limit was read and before its handler reads.
-    const hook = () => adjust({ id: order.id, percent: 15, reason: "Other desk" }, staff(admin));
-    const wrap = (statement: D1PreparedStatement, query: string): D1PreparedStatement =>
-      new Proxy(statement, {
-        get(inner, name) {
-          if (name === "bind") {
-            return (...values: unknown[]) => {
-              if (values.includes("order_discount_limit")) armed = true;
-              return wrap(inner.bind(...values), query);
-            };
-          }
-          if (name === "all" || name === "first" || name === "raw" || name === "run") {
-            return async (...args: unknown[]) => {
-              if (armed && !fired && /from "core_order" /.test(query)) {
-                fired = true;
-                await hook();
-              }
-              // biome-ignore lint/suspicious/noExplicitAny: forwarding a D1 statement's own method.
-              return (inner as any)[name](...args);
-            };
-          }
-          const value = Reflect.get(inner, name);
-          return typeof value === "function" ? value.bind(inner) : value;
-        },
-      });
-    const hooked = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") return (query: string) => wrap(target.prepare(query), query);
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
+    const racing = racingDatabase(db, {
+      afterRead: {
+        matches: (_sql, parameters) => parameters.includes(ORDER_DISCOUNT_LIMIT_SETTING),
+        run: () => adjust({ id: order.id, percent: 15, reason: "Other desk" }, staff(admin)),
       },
     });
     const refused = await refusal(
-      adjust(
-        { id: order.id, percent: 15, reason: "This desk" },
-        staff(desk, { db: createCrmDb(hooked) }),
-      ),
+      adjust({ id: order.id, percent: 15, reason: "This desk" }, staff(desk, { db: racing.db })),
     );
-    expect(fired).toBe(true);
+    expect(racing.fired).toBe(true);
     expect(refused.details.rule).toBe("discount_limit");
     expect(await loadOrderRow(db.query, order.id)).toMatchObject({ total: 10_200 });
     // Asked again, it waits for an admin.

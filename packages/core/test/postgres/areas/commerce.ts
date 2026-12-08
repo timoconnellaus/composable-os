@@ -3,10 +3,6 @@
 // and ./README.md says how a file joins.
 import type { PostgresArea } from "./area.ts";
 
-// Wraps env.DB in a Proxy to land a write between a read and a batch: D1 only until the foundation
-// gives a hook over the handle for both databases.
-const RACE = "the foundation: a race hook over the handle";
-
 export const area: PostgresArea = {
   files: [
     "test/account-orders.test.ts",
@@ -33,12 +29,5 @@ export const area: PostgresArea = {
     "test/subscription-sweep-hourly.test.ts",
     "test/subscriptions.test.ts",
   ],
-  knownFailures: {
-    "test/order-adjustments.test.ts": [
-      {
-        name: "a discount that lands between the limit check and the write is judged again",
-        until: RACE,
-      },
-    ],
-  },
+  knownFailures: {},
 };
