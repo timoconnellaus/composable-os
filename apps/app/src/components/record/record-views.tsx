@@ -21,7 +21,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "#/components/empty-state";
 import { LoadMoreSentinel } from "#/components/layout/infinite";
-import { type PickedRecord, RecordSearch } from "#/components/record-picker";
+import { type PickedRecord, type RecordHit, RecordSearch } from "#/components/record-picker";
 import { BoardView } from "#/components/views/board-view";
 import { CalendarView } from "#/components/views/calendar-view";
 import { GalleryView } from "#/components/views/gallery-view";
@@ -71,7 +71,7 @@ function LinkRecord({
   );
   if (!field || !settable || !access.data?.records[0]?.create) return null;
   const noun = info.label.toLowerCase();
-  const changeable = async (hits: PickedRecord[]) => {
+  const changeable = async (hits: RecordHit[]) => {
     if (!hits.length) return hits;
     const mine = await callOp("access.mine", {
       operations: [],

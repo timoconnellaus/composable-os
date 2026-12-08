@@ -94,6 +94,7 @@ export function BoardView({ info, spec }: { info: ObjectInfo; spec: BoardSpec })
 
   const choices = useBoardChoices(info, group, spec.filter);
   const labelOf = (value: string | null) => boardLabel(group, choices, value);
+  const detailOf = (value: string) => choices.find((c) => c.value === value)?.detail ?? null;
   const groups = useQuery({
     queryKey: viewKey(
       info.name,
@@ -178,6 +179,7 @@ export function BoardView({ info, spec }: { info: ObjectInfo; spec: BoardSpec })
           pending={pending}
           columns={columns}
           labelOf={labelOf}
+          detailOf={detailOf}
           onMove={move}
         />
       ))}
@@ -210,6 +212,7 @@ function BoardColumn({
   pending,
   columns,
   labelOf,
+  detailOf,
   onMove,
 }: {
   info: ObjectInfo;
@@ -223,6 +226,8 @@ function BoardColumn({
   pending: PendingMove[];
   columns: string[];
   labelOf: (value: string | null) => string;
+  /** "Added …" for a column whose label another shares. */
+  detailOf: (value: string) => string | null;
   onMove: (record: ViewRecord, from: string, to: string) => void;
 }) {
   const filter = andFilters(
@@ -309,7 +314,12 @@ function BoardColumn({
       }}
     >
       <header className="flex items-center gap-2 px-3 pt-3 pb-2">
-        <h3 className="truncate text-sm font-medium">{label}</h3>
+        <span className="grid min-w-0">
+          <h3 className="truncate text-sm font-medium">{label}</h3>
+          {detailOf(value) && (
+            <span className="truncate text-xs text-muted-foreground">{detailOf(value)}</span>
+          )}
+        </span>
         <Badge variant="secondary" data-testid="board-column-count">
           {countPending ? "…" : Math.max(0, shownCount)}
         </Badge>
@@ -376,7 +386,14 @@ function BoardColumn({
                             .filter((c) => c !== value)
                             .map((c) => (
                               <DropdownMenuItem key={c} onSelect={() => onMove(record, value, c)}>
-                                {labelOf(c === NONE ? null : c)}
+                                <span className="grid min-w-0">
+                                  <span className="truncate">{labelOf(c === NONE ? null : c)}</span>
+                                  {detailOf(c) && (
+                                    <span className="truncate text-xs text-muted-foreground">
+                                      {detailOf(c)}
+                                    </span>
+                                  )}
+                                </span>
                               </DropdownMenuItem>
                             ))}
                         </DropdownMenuContent>

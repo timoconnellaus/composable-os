@@ -1,6 +1,7 @@
 // "Test on a record…": pick a record of the trigger's object, then run test mode
 // (automation.test) against it. Nothing is written; the report shows in the Test mode card.
-// Schedule triggers have no record: the test runs straight away.
+// Schedule triggers have no record: the test runs straight away. A record is named as record
+// pages name it, never by its id; two of the same name each say when they were added (COS-63).
 import type { AutomationTestReport } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -22,30 +23,31 @@ import { useQuery } from "@tanstack/react-query";
 import { FlaskConicalIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { callOp } from "#/lib/operations";
+import { pickedRecords, searchRecords } from "#/components/record-picker";
+import { useBusinessPlace } from "#/lib/business-place";
 import { errorMessage, useOpMutation } from "#/lib/query";
-import { useObjectInfo } from "#/lib/schema";
+import { namingFields, useRecordNames } from "#/lib/record-names";
+import { type ObjectInfo, useObjectInfo } from "#/lib/schema";
 import { useDebounced } from "#/lib/use-debounced";
 import type { AutomationDetailData } from "./hooks.ts";
 import { asTestReport } from "./model.ts";
 
-/** Records of any object whose title contains `query` (record.list). */
-function useRecordSearch(object: string, titleField: string | null, query: string) {
+/**
+ * Records of any object whose title contains `query` (record.list), named as record pages name
+ * them, with "Added …" on names that repeat.
+ */
+function useRecordSearch(object: string, info: ObjectInfo | undefined, query: string) {
   const q = useDebounced(query.trim(), 200);
-  return useQuery({
-    queryKey: ["op", "record.list", "automation-test-picker", object, q],
-    queryFn: async () => {
-      const page = await callOp("record.list", {
-        object,
-        limit: 10,
-        fields: titleField ? [titleField] : [],
-        ...(q && titleField ? { filter: { field: titleField, op: "contains", value: q } } : {}),
-      });
-      return page.items.map((r) => ({ id: r.id, title: r.title ?? r.id }));
-    },
-    enabled: Boolean(object),
+  const naming = info ? namingFields(info) : [];
+  const results = useQuery({
+    queryKey: ["op", "record.list", "automation-test-picker", object, q, naming],
+    queryFn: () => searchRecords(object, q, 10, info?.titleField ?? undefined, naming),
+    enabled: Boolean(object && info),
     staleTime: 5_000,
   });
+  const names = useRecordNames(info, results.data ?? []);
+  const { zone } = useBusinessPlace();
+  return { ...results, hits: pickedRecords(results.data ?? [], names, { zone }) };
 }
 
 export function TestButton({
@@ -111,7 +113,7 @@ function PickRecordDialog({
   const { object: info } = useObjectInfo(object);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<{ id: string; title: string } | null>(null);
-  const results = useRecordSearch(object, info?.titleField ?? null, query);
+  const results = useRecordSearch(object, info, query);
   const noun = (info?.label ?? "record").toLowerCase();
 
   return (
@@ -142,12 +144,12 @@ function PickRecordDialog({
             autoFocus
           />
           <CommandList className="max-h-60">
-            {results.isFetching && !results.data?.length ? (
+            {results.isFetching && !results.hits.length ? (
               <div className="px-3 py-2 text-sm text-muted-foreground">Searching…</div>
             ) : (
               <CommandEmpty>No matches.</CommandEmpty>
             )}
-            {(results.data ?? []).map((hit) => (
+            {results.hits.map((hit) => (
               <CommandItem
                 key={hit.id}
                 value={hit.id}
@@ -155,7 +157,12 @@ function PickRecordDialog({
                 data-checked={picked?.id === hit.id || undefined}
                 className="data-[checked]:bg-accent"
               >
-                <span className="truncate">{hit.title}</span>
+                <span className="grid min-w-0">
+                  <span className="truncate">{hit.title}</span>
+                  {hit.detail && (
+                    <span className="truncate text-xs text-muted-foreground">{hit.detail}</span>
+                  )}
+                </span>
               </CommandItem>
             ))}
           </CommandList>

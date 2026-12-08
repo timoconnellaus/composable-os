@@ -1,15 +1,69 @@
 // A board's columns (ADR 0056, ADR 0103): a single-select's choices, or the records a relation
 // points at. When the relation is the object's stage (its stage behaviour), columns are the
 // stages in order, limited to the pipeline the board's filter names, so a Deals board shows
-// Lead → Qualified → … → Won, Lost.
+// Lead → Qualified → … → Won, Lost. A related record is named as record pages name it, never by
+// its id; two columns of the same name each say when the record was added (COS-63).
 import type { Filter } from "@composable-os/core/client";
 import { useQuery } from "@tanstack/react-query";
+import { useBusinessPlace } from "#/lib/business-place";
 import { callOp } from "#/lib/operations";
-import type { FieldInfo, ObjectInfo } from "#/lib/schema";
+import { useRecordNames, type When, withRepeatDetails } from "#/lib/record-names";
+import { type FieldInfo, type ObjectInfo, useObjectInfo } from "#/lib/schema";
 
 export interface BoardChoice {
   value: string;
   label: string;
+  /** "Added 3 Dec, 9:14 am", only when another choice has the same label. */
+  detail?: string | null;
+}
+
+/** A related record as the board reads it. */
+interface RelatedRecord {
+  id: string;
+  values: Record<string, unknown>;
+  createdAt?: string | null;
+}
+
+/** The groups a stage board's columns are ordered and prefixed by (pipelines). */
+export interface ChoiceGroups {
+  /** The stage's relation to its group. */
+  key: string;
+  /** Each group's id, in the group object's order, and its title. */
+  groups: readonly { id: string; title: string | null }[];
+}
+
+/**
+ * The columns for related records: each one's name (`names`, in order), prefixed by its group's
+ * title on a board of several groups ("Kitchen reno: Stage"), with "Added …" on repeated labels.
+ */
+export function relatedChoices(
+  items: readonly RelatedRecord[],
+  names: readonly string[],
+  grouped: ChoiceGroups | null,
+  when: When = {},
+): BoardChoice[] {
+  let rows = items.map((r, i) => ({ r, name: names[i] ?? "", i }));
+  let prefix = (_r: RelatedRecord) => "";
+  if (grouped) {
+    const order = new Map(grouped.groups.map((g, i) => [g.id, i] as const));
+    const titles = new Map(grouped.groups.map((g) => [g.id, g.title] as const));
+    const groupOf = (r: RelatedRecord) => String(r.values[grouped.key] ?? "");
+    rows = rows.sort(
+      (a, b) => (order.get(groupOf(a.r)) ?? 999) - (order.get(groupOf(b.r)) ?? 999) || a.i - b.i,
+    );
+    prefix = (r) => {
+      const title = titles.get(groupOf(r));
+      return titles.size > 1 && title ? `${title}: ` : "";
+    };
+  }
+  return withRepeatDetails(
+    rows.map(({ r, name }) => ({
+      value: r.id,
+      name: `${prefix(r)}${name}`,
+      createdAt: r.createdAt ?? null,
+    })),
+    when,
+  ).map((c) => ({ value: c.value, label: c.name, detail: c.detail }));
 }
 
 interface Stages {
@@ -85,20 +139,18 @@ export function useBoardChoices(
     staleTime: 60_000,
     queryFn: () => callOp("record.list", { object: groupObject, limit: 200 }),
   });
+  const { object: target } = useObjectInfo(to);
+  const items = related.data?.items ?? [];
+  const names = useRecordNames(target, items);
+  const { zone } = useBusinessPlace();
   if (!field) return [];
   if (!to) return selectChoices(field);
-  const items = related.data?.items ?? [];
-  if (!groupObject || !stages?.stage.group) {
-    return items.map((r) => ({ value: r.id, label: r.title ?? r.id }));
-  }
-  const order = new Map((groups.data?.items ?? []).map((g, i) => [g.id, i] as const));
-  const titles = new Map((groups.data?.items ?? []).map((g) => [g.id, g.title] as const));
-  const key = stages.stage.group;
-  return items
-    .map((r, i) => ({ r, i, g: String(r.values[key] ?? "") }))
-    .sort((a, b) => (order.get(a.g) ?? 999) - (order.get(b.g) ?? 999) || a.i - b.i)
-    .map(({ r, g }) => ({
-      value: r.id,
-      label: titles.size > 1 && titles.get(g) ? `${titles.get(g)}: ${r.title}` : (r.title ?? r.id),
-    }));
+  const grouped =
+    groupObject && stages?.stage.group
+      ? {
+          key: stages.stage.group,
+          groups: (groups.data?.items ?? []).map((g) => ({ id: g.id, title: g.title })),
+        }
+      : null;
+  return relatedChoices(items, names, grouped, { zone });
 }

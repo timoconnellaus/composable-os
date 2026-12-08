@@ -14,6 +14,8 @@ function person(id: string, values: Record<string, string | null>, lists = {}): 
     id,
     title: values.displayName ?? id,
     subtitle: null,
+    createdAt: null,
+    updatedAt: null,
     values: {
       displayName: null,
       givenName: null,
