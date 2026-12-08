@@ -14,6 +14,7 @@ export const area: PostgresArea = {
     "test/automations.test.ts",
     "test/daily-digest.test.ts",
     "test/digest.test.ts",
+    "test/host-mail.test.ts",
     "test/inbox-cost.test.ts",
     "test/inbox-saved-replies.test.ts",
     "test/inbox.test.ts",
@@ -22,7 +23,12 @@ export const area: PostgresArea = {
     "test/journeys.test.ts",
     "test/notification-delivery.test.ts",
     "test/notifications.test.ts",
+    "test/outbound.test.ts",
+    "test/routine-mail-review.test.ts",
     "test/routine-mail-standing.test.ts",
+    "test/routine-mail.test.ts",
+    "test/routine-messages.test.ts",
+    "test/routines.test.ts",
     "test/sync.test.ts",
   ],
   knownFailures: {
@@ -30,6 +36,12 @@ export const area: PostgresArea = {
       {
         name: "reads the last day's changes through the audit time index, bounded, once per tick",
         until: "the foundation's statement meter",
+      },
+    ],
+    "test/host-mail.test.ts": [
+      {
+        name: "is not asked for while an admin's connection is chosen",
+        until: "the outside area (customers/settings.ts: JSON.parse of a bare-string setting)",
       },
     ],
     "test/inbox-cost.test.ts": [
@@ -225,6 +237,50 @@ export const area: PostgresArea = {
       {
         name: "purges notifications older than 90 days in index-ordered chunks",
         until: "the foundation's statement meter",
+      },
+    ],
+    "test/outbound.test.ts": [
+      {
+        name: "joins the caller's change set next to CRM changes and shows the gatekeeper's description",
+        until: "the platform area (operations/approval.ts: JSON.parse of jsonb columns)",
+      },
+      {
+        name: "depends on a provisional CRM id it mentions, and rejection cascades to it",
+        until: "the platform area (operations/approval.ts: JSON.parse of jsonb columns)",
+      },
+    ],
+    "test/routine-mail-review.test.ts": [
+      {
+        name: "a Person's erase deletes the rows about them, those sent to a guardian included",
+        until: "the records area (records/erase.ts: instr over jsonb)",
+      },
+    ],
+    "test/routines.test.ts": [
+      {
+        name: "is a person's button: the assistant cannot, and pressing twice makes one",
+        until:
+          "the ai area (assistant/routines.ts: JSON.parse of the jsonb definition and settings)",
+      },
+      {
+        name: "pauses, snoozes, resumes, edits and deletes",
+        until:
+          "the ai area (assistant/routines.ts: JSON.parse of the jsonb definition and settings)",
+      },
+      {
+        name: "runs plain gates first: a plain miss never reaches the judge",
+        until: "the records area (filter.ts: COLLATE NOCASE)",
+      },
+      {
+        name: "asks a typed check over the event, in the person's words",
+        until: "the records area (filter.ts: COLLATE NOCASE)",
+      },
+      {
+        name: "stops on a no, an unclear answer and a judge that cannot answer",
+        until: "the records area (filter.ts: COLLATE NOCASE)",
+      },
+      {
+        name: "takes the subject out of the routine, and pauses it",
+        until: "the records area (records/erase.ts: instr over jsonb)",
       },
     ],
     "test/sync.test.ts": [
