@@ -23,13 +23,55 @@ export const area: PostgresArea = {
     "test/live.test.ts",
     "test/located.test.ts",
     "test/locations.test.ts",
+    "test/moments.test.ts",
+    "test/occupies-cost.test.ts",
     "test/occupies.test.ts",
     "test/places.test.ts",
+    "test/recurring-interval.test.ts",
     "test/recurring.test.ts",
     "test/rooms-calendar.test.ts",
     "test/waitlist.test.ts",
   ],
   knownFailures: {
+    "test/recurring-interval.test.ts": [
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "every 3 months on the 1st at 09:00: each once to the horizon, a late one leaves the next on its date, a moved one is never moved back",
+        until: "the records area",
+      },
+    ],
+    "test/moments.test.ts": [
+      // automations/moments.ts (recordsAtMoment): a bound value Postgres cannot type ("could not determine data type of parameter $4").
+      {
+        name: "is due from its moment for the look-back, and not before or after",
+        until: "the messaging area",
+      },
+      // automations/moments.ts (recordsAtMoment): a bound value Postgres cannot type ("could not determine data type of parameter $4").
+      {
+        name: "is a length of time across a clock change, in a zone with a half-hour offset too",
+        until: "the messaging area",
+      },
+      // automations/moments.ts (recordsAtMoment): a bound value Postgres cannot type ("could not determine data type of parameter $4").
+      {
+        name: "ignores a record in the Trash",
+        until: "the messaging area",
+      },
+      // automations/moments.ts (recordsAtMoment): a bound value Postgres cannot type ("could not determine data type of parameter $4").
+      {
+        name: "checks the conditions and leaves out records already run, in the query itself",
+        until: "the messaging area",
+      },
+      // automations/moments.ts (recordsAtMoment): a bound value Postgres cannot type ("could not determine data type of parameter $4").
+      {
+        name: "finds the due ones among many records not due",
+        until: "the messaging area",
+      },
+      // records/windows.ts JSON.parses core_settings' jsonb value.
+      {
+        name: "reads the related record's number, else the setting; with neither, nothing is due",
+        until: "the records area",
+      },
+    ],
     "test/waitlist.test.ts": [
       // records/transitions.ts: `state IS ?`.
       {
