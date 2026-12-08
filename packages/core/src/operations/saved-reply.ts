@@ -14,8 +14,8 @@
 // business sends in its name, and an AI caller reads inbound messages, which are attacker text.
 // An AI caller may list them and fill one (read-only; the drafts of step 6 use them as examples).
 
-import { jsonColumn } from "@composable-os/db";
-import { sql } from "kysely";
+import { dialectSql, jsonColumn } from "@composable-os/db";
+import { type RawBuilder, sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
@@ -92,7 +92,13 @@ function readable(ctx: HandlerContext) {
       "r.updated_at",
       "r.version",
     ])
-    .where(sql<boolean>`(+r.owner_id IS NULL OR +r.owner_id = ${ctx.user.id})`);
+    .where(
+      dialectSql(ctx.db, {
+        postgres: () => sql<boolean>`(r.owner_id IS NULL OR r.owner_id = ${ctx.user.id})`,
+        // The unary + keeps SQLite's planner off the owner index (savedReply.list walks titles).
+        sqlite: () => sql<boolean>`(+r.owner_id IS NULL OR +r.owner_id = ${ctx.user.id})`,
+      }),
+    );
 }
 
 function toSavedReply(ctx: HandlerContext, row: Row): SavedReply {
@@ -178,28 +184,47 @@ export const savedReplyList = defineOperation({
   risk: "read",
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    // The filters are tested row by row (the unary +), so a page walks the title index
-    // (core_saved_reply_title_idx) and stops at its limit.
+    // The filters are tested row by row (on D1 the unary +, which keeps SQLite's planner off
+    // their indexes), so a page walks the title index (core_saved_reply_title_idx) and stops at
+    // its limit. By title without case, then id: the index's key, `lower(title)` on Postgres and
+    // `title COLLATE NOCASE` on D1 (the same order for ASCII titles).
+    const byTitle = (title: RawBuilder<unknown>) =>
+      dialectSql(ctx.db, {
+        postgres: () => sql`lower(${title})`,
+        sqlite: () => sql`${title} COLLATE NOCASE`,
+      });
+    const rowByRow = (column: string) =>
+      dialectSql(ctx.db, {
+        postgres: () => sql.ref(column),
+        sqlite: () => sql`+${sql.ref(column)}`,
+      });
+    const archivedAt = rowByRow("r.archived_at");
+    const ownerId = rowByRow("r.owner_id");
     let query = readable(ctx).where(
       input.archived
-        ? sql<boolean>`+r.archived_at IS NOT NULL`
-        : sql<boolean>`+r.archived_at IS NULL`,
+        ? sql<boolean>`${archivedAt} IS NOT NULL`
+        : sql<boolean>`${archivedAt} IS NULL`,
     );
-    if (input.scope === "shared") query = query.where(sql<boolean>`+r.owner_id IS NULL`);
-    if (input.scope === "mine") query = query.where(sql<boolean>`+r.owner_id = ${ctx.user.id}`);
+    if (input.scope === "shared") query = query.where(sql<boolean>`${ownerId} IS NULL`);
+    if (input.scope === "mine") query = query.where(sql<boolean>`${ownerId} = ${ctx.user.id}`);
     if (input.channel) {
+      const channel = input.channel;
       query = query.where(
-        sql<boolean>`EXISTS (SELECT 1 FROM json_each(r.channels) ch WHERE ch.value = ${input.channel})`,
+        dialectSql(ctx.db, {
+          postgres: () => sql<boolean>`jsonb_exists(r.channels, ${channel})`,
+          sqlite: () =>
+            sql<boolean>`EXISTS (SELECT 1 FROM json_each(r.channels) ch WHERE ch.value = ${channel})`,
+        }),
       );
     }
     if (input.cursor) {
       const cursor = decodeCursor(input.cursor, LIST_SORT);
       query = query.where(
-        sql<boolean>`(r.title COLLATE NOCASE, r.id) > (${cursor.v} COLLATE NOCASE, ${cursor.id})`,
+        sql<boolean>`(${byTitle(sql`r.title`)}, r.id) > (${byTitle(sql`CAST(${cursor.v} AS text)`)}, CAST(${cursor.id} AS text))`,
       );
     }
     const rows = await query
-      .orderBy(sql`r.title COLLATE NOCASE`)
+      .orderBy(byTitle(sql`r.title`))
       .orderBy("r.id")
       .limit(input.limit + 1)
       .execute();

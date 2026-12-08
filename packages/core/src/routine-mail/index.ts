@@ -25,7 +25,7 @@
 // Quiet hours hold a text or push (never an email) until they end (quiet.ts, ADR 0676). A kind the
 // host declares itself is asked for by host code (`prepareHostRoutineMail`), not an automation.
 
-import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import {
   calendarsOf,
   channelsOf,
@@ -247,7 +247,7 @@ export async function loadRoutineMailSettings(db: Db): Promise<RoutineMailSettin
     .where("key", "=", ROUTINE_MAIL_SETTING)
     .executeTakeFirst();
   try {
-    const parsed = routineMailSettingsSchema.safeParse(row ? JSON.parse(row.value) : {});
+    const parsed = routineMailSettingsSchema.safeParse(row ? jsonColumnOf(db, row.value) : {});
     return parsed.success ? parsed.data : DEFAULT_SETTINGS;
   } catch {
     return DEFAULT_SETTINGS;
