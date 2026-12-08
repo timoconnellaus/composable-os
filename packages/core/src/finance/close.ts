@@ -8,6 +8,7 @@
 // What a month holds is `periodBook`'s: the reports each add their entries, rows, sources and
 // guards there. Step 3 adds the day summaries, Sales, Tax and Refunds (`finance/book.ts`), step 4
 // the payout entries and Payouts (`finance/payouts.ts`); steps 5, 6 and 8 add theirs.
+import { dialectValue } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { ConflictError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -127,21 +128,34 @@ export async function readGuards(
 /** Each guard fails the batch when its value is no longer what was read. */
 export function guardStatements(queries: readonly string[], values: readonly number[]) {
   return queries.map((q, i) =>
-    CompiledQuery.raw(`INSERT INTO core_finance_guard (expected, actual) SELECT ?, (${q})`, [
-      values[i] ?? 0,
-    ]),
+    CompiledQuery.raw(
+      `INSERT INTO core_finance_guard (expected, actual) SELECT CAST(? AS bigint), (${q})`,
+      [values[i] ?? 0],
+    ),
   );
 }
 
+/** A column's type on Postgres, where a JSON array's rows are read as typed columns. */
+type ColumnType = "text" | "bigint" | "date" | "jsonb";
+
 /** Rows inserted from one JSON array parameter, `CLOSE_CHUNK` rows or `CLOSE_CHUNK_BYTES` to a statement. */
 function jsonInserts(
+  db: HandlerContext["db"],
   table: string,
-  cols: readonly (readonly [column: string, key: string])[],
+  cols: readonly (readonly [column: string, key: string, type: ColumnType])[],
   rows: readonly Record<string, unknown>[],
 ): CompiledQuery[] {
-  const statement =
-    `INSERT INTO ${table} (${cols.map(([c]) => c).join(", ")}) SELECT ` +
-    `${cols.map(([, k]) => `json_extract(value, '$.${k}')`).join(", ")} FROM json_each(?)`;
+  const names = cols.map(([c]) => c).join(", ");
+  const statement = dialectValue(db, {
+    // Each key read as its column's type; a JSON column's value comes as its text.
+    postgres:
+      `INSERT INTO ${table} (${names}) SELECT ` +
+      `${cols.map(([, k, t]) => (t === "jsonb" ? `CAST(j.${k} AS jsonb)` : `j.${k}`)).join(", ")} ` +
+      `FROM jsonb_to_recordset(CAST(? AS jsonb)) AS j(${cols.map(([, k, t]) => `${k} ${t === "jsonb" ? "text" : t}`).join(", ")})`,
+    sqlite:
+      `INSERT INTO ${table} (${names}) SELECT ` +
+      `${cols.map(([, k]) => `json_extract(value, '$.${k}')`).join(", ")} FROM json_each(?)`,
+  });
   const out: CompiledQuery[] = [];
   let part: string[] = [];
   let bytes = 2;
@@ -163,6 +177,7 @@ function jsonInserts(
 
 /** A version's period row, entries, lines, rows and counted sources, in insert statements. */
 export function closeInserts(
+  db: HandlerContext["db"],
   periodId: string,
   month: string,
   entries: readonly SealedEntry[],
@@ -211,54 +226,58 @@ export function closeInserts(
   );
   return [
     ...jsonInserts(
+      db,
       "core_finance_entry",
       [
-        ["period_id", "p"],
-        ["entry_key", "k"],
-        ["n", "n"],
-        ["kind", "t"],
-        ["date", "d"],
-        ["belongs_to", "b"],
-        ["fingerprint", "f"],
+        ["period_id", "p", "text"],
+        ["entry_key", "k", "text"],
+        ["n", "n", "bigint"],
+        ["kind", "t", "text"],
+        ["date", "d", "date"],
+        ["belongs_to", "b", "text"],
+        ["fingerprint", "f", "text"],
       ],
       entryRows,
     ),
     ...jsonInserts(
+      db,
       "core_finance_entry_line",
       [
-        ["period_id", "p"],
-        ["entry_key", "k"],
-        ["n", "n"],
-        ["heading", "h"],
-        ["side", "s"],
-        ["amount", "a"],
-        ["tax_code", "tc"],
-        ["tax_country", "tx"],
-        ["method", "m"],
-        ["category", "c"],
+        ["period_id", "p", "text"],
+        ["entry_key", "k", "text"],
+        ["n", "n", "bigint"],
+        ["heading", "h", "text"],
+        ["side", "s", "text"],
+        ["amount", "a", "bigint"],
+        ["tax_code", "tc", "text"],
+        ["tax_country", "tx", "text"],
+        ["method", "m", "text"],
+        ["category", "c", "text"],
       ],
       lineRows,
     ),
     ...jsonInserts(
+      db,
       "core_finance_row",
       [
-        ["period_id", "p"],
-        ["report", "r"],
-        ["n", "n"],
-        ["person_id", "pe"],
-        ["name", "nm"],
-        ["email", "em"],
-        ["data", "d"],
+        ["period_id", "p", "text"],
+        ["report", "r", "text"],
+        ["n", "n", "bigint"],
+        ["person_id", "pe", "text"],
+        ["name", "nm", "text"],
+        ["email", "em", "text"],
+        ["data", "d", "jsonb"],
       ],
       rowRows,
     ),
     ...jsonInserts(
+      db,
       "core_finance_counted",
       [
-        ["source_kind", "k"],
-        ["source_id", "i"],
-        ["period_id", "p"],
-        ["month", "m"],
+        ["source_kind", "k", "text"],
+        ["source_id", "i", "text"],
+        ["period_id", "p", "text"],
+        ["month", "m", "text"],
       ],
       countedRows,
     ),
@@ -346,7 +365,7 @@ export async function closePlan(
         reopen_reason: null,
       })
       .compile(),
-    ...closeInserts(args.id, args.month, entries, book.rows, book.counted),
+    ...closeInserts(ctx.db, args.id, args.month, entries, book.rows, book.counted),
     ctx.db
       .updateTable("core_finance_period")
       .set({

@@ -713,6 +713,20 @@ here (CONTRIBUTING.md, Working in parallel).
   `beforeAll`). The outbound kind's `max(boolean, boolean)` that stopped other areas' files is
   `(a OR b)`. A flag compared bare misses D1's partial indexes written `WHERE x = 1`: such reads
   keep a bound `1` or `= 1` on D1 (`dialectSql`).
+  **finance** (PR #845): `accounting/`, `finance/`, `invoices/` and
+  their operations on both databases. 16 of finance's 23 files on Postgres (2 before), with known
+  failures `until` the records area (its erase's `instr`), the commerce area (the currency
+  setting), the foundation (two tests that proxy `env.DB` to land a write between a read and a batch) and a type-map row
+  (`core_payout_sync.since` holds a date, mapped `timestamptz`). Forms fixed: settings read with
+  `jsonColumnOf` (the first month), the close's and payout lines' JSON array inserts as typed
+  columns (`jsonb_to_recordset`), `IS` with a literal as `IS [NOT] DISTINCT FROM`, `char(9)`
+  as a tab literal, `sum(a = b)` as `count(*) FILTER`, `printf('%04d')` as a `CASE`, the
+  unary `+` planner hint on SQLite only, `granted_permissions` with `@>`, `jsonList` for
+  lists; a wrong value fixed on both: the late scan's inner `core_finance_period f` shadowed the
+  outer row's `f` (SQLite fell back to the outer one; Postgres refused). Waiting on others:
+  `invoices`, `quotes`, `finance-invoices` (commerce's currency setting and `order-fixtures.ts`'s
+  `email_verified`, `staff-discounts.ts`, `agreement.ts`, `records/transitions.ts`), the cost
+  tests (to move onto `meterDatabase`), `invoice-orders` (step 7).
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
