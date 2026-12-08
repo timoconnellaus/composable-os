@@ -560,7 +560,21 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   Part B): `cos client add --product`, the setting checks and `cos client product set` pass the
   registry the release's products, and `cos product copy` copies a menu from the kit of the release
   the client repository is on (a kit without menus is too old). `cos fleet upgrade` refuses, before it pauses anyone, a release that
-  lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
+  lacks a client's product or one of its additions. A **product repository** (stage 92 Part C)
+  pins a platform version in `platform.json` and holds its catalogue, products, history and one
+  host: `cos product check` checks its products against that version's `catalog.json` (npm and the
+  release only); `cos product test` fetches the platform's source at the commit the version's
+  manifest names (the manifest checked against `SHA256SUMS` and its attestation; git checks the
+  commit; cached by commit in `~/.cache/composable-os/platform`) and runs the runner's products
+  suite there on the repository's products (`COS_PRODUCT_REPOSITORY`,
+  `apps/runner/vitest.products.config.ts`); `cos release build` runs `build-release.ts` there for
+  its host with its catalogue, twice, hashes compared, and the manifest names the platform
+  (`platform: { version, commit }`, which every release now carries). `--platform-source` gives
+  a checkout instead. `@composable-os/products` (the framework, without `./built` and
+  `./catalogue`) and `@composable-os/demo-data` are npm packages. A private repository's release
+  carries no attestation: `cos fleet install` and `upgrade` (and any command that reads a release)
+  take `--checksums-only`, which checks every file against `SHA256SUMS`, downloads with the token,
+  and is refused unless `GITHUB_REPOSITORY` is the release's repository. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
 - **Archetypes** (stage 89, ADR 1140; the mechanism and staged built, held and scheduled not
   yet): shapes a pack's object adopts from `packages/sdk/src/archetypes/` (staged, held,

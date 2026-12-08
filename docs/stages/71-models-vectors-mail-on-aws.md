@@ -14,6 +14,13 @@ Read first: [`AGENTS.md`](../../AGENTS.md), ADRs
 
 Status: **spec proposed (2026-11-26)**. Not built until its interview settles the questions at its end.
 
+> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): search by meaning moves
+> to pgvector on both targets with this stage's work, so `pgvectorStore` replaces Vectorize on
+> Cloudflare too, and the vector table is in the one migration set. Its dimension, written in a
+> migration, then holds on both targets: the interview decides the embed model (or models of one
+> size) for both. Where this spec says the Postgres target, read both. Models, mail and video are
+> unchanged. The spec still needs its interview.
+
 ## Goal
 
 On AWS the host's model calls go to Bedrock in the deployment's region, search by meaning uses

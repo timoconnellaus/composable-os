@@ -121,6 +121,27 @@ installing a product with no repository.
                                          and staff.ts) from its registry; see cos client --help
 ```
 
+## A product repository (stage 92; a group of products deployed together, built like a client repo)
+
+```text
+  cos product check [--bundle-dir <dir> [--unverified]]
+                                         each product in products/catalogue.ts against the
+                                         catalog.json of the platform version platform.json pins
+                                         (what a product may name), products/released.json, its
+                                         demo's setup keys and its scenarios; no build
+  cos product test [--platform-source <dir>] [--host <id>]
+                                         the platform's source at the commit that version's
+                                         manifest names (checked against SHA256SUMS and its
+                                         attestation, cached by commit), and every product's
+                                         product test and scenarios run on its runner, in workerd
+  cos release build --version <x.y.z> [--out release-out] [--platform-source <dir>]
+                    [--repository <owner/repo>] [--commit <sha>]
+                                         the repository's host, with its products, built from that
+                                         source twice and the hashes compared; the manifest names
+                                         the platform version and commit (--platform-source: an
+                                         unreleased platform's checkout, as the platform's CI runs)
+```
+
 ## A host of many clients (stage 66; docs/deploying.md "A host of many clients")
 
 ```text
@@ -242,6 +263,9 @@ installing a product with no repository.
   --repo <owner/repo>    where releases come from (default: the product's own repository)
   --no-gh                skip `gh attestation verify` even if gh is installed
   --require-gh           fail unless `gh attestation verify` passes (full Sigstore check)
+  --checksums-only       a release of a private repository (a fleet's, stage 92): every file checked
+                         against SHA256SUMS, no build attestation; only inside that repository's
+                         own GitHub Actions run (GITHUB_REPOSITORY), with its token in GITHUB_TOKEN
   --wait                 after install, wait until /api/health answers
   --postgres             a new install on Postgres (stage 67): a Hyperdrive configuration for it,
                          no D1 database; also chosen when COS_DATABASE_URL is set. An install

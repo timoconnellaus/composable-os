@@ -17,6 +17,16 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architec
 
 Status: **spec proposed (2026-11-26)**. Not built until its interview settles the questions at its end.
 
+> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): Postgres is the only
+> database, so there is one migration set, not a Postgres set beside a SQLite one (decision 2
+> above), and the release carries only it. Stage 67 already makes the Cloudflare side what the table
+> under "Clients and the registry" gives for AWS: a schema per client, the registry as a schema, a
+> transaction per client in place of a bookmark. Because both targets share the migrations, this
+> spec's rule that a migration is additive unless marked breaking is read by both deploys; its
+> interview says whether Cloudflare's honours the mark. A bespoke client's web app is a published
+> screen version served by the host (stage 75), not a Worker in a namespace (ADR 1101's decision 6),
+> which bears on question 3. The spec still needs its interview.
+
 ## Goal
 
 A release can be put on AWS as it is put on Cloudflare. Anyone creates the infrastructure in their

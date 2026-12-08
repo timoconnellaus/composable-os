@@ -42,6 +42,11 @@ export interface ReleaseInfo {
   publishedAt: string | null;
   url: string;
   assets: { bundle?: string; manifest?: string; sums?: string };
+  /**
+   * The same assets' API addresses, which a token can download from a private repository
+   * (stage 92 Part C, `--checksums-only`); the browser addresses above cannot.
+   */
+  apiAssets?: { bundle?: string; manifest?: string; sums?: string };
 }
 
 interface GitHubRelease {
@@ -105,6 +110,7 @@ function toInfo(release: GitHubRelease, product: string): ReleaseInfo | null {
   if (release.prerelease !== (channel === "beta")) return null;
   const names = releaseAssetNames(product, version);
   const find = (name: string) => release.assets.find((a) => a.name === name)?.browser_download_url;
+  const api = (name: string) => release.assets.find((a) => a.name === name)?.url;
   return {
     version,
     tag: release.tag_name,
@@ -117,6 +123,11 @@ function toInfo(release: GitHubRelease, product: string): ReleaseInfo | null {
       bundle: find(names.bundle),
       manifest: find(names.manifest),
       sums: find(names.sums),
+    },
+    apiAssets: {
+      bundle: api(names.bundle),
+      manifest: api(names.manifest),
+      sums: api(names.sums),
     },
   };
 }
@@ -153,9 +164,15 @@ export async function getRelease(version: string, options: GitHubOptions) {
 export async function downloadAsset(
   url: string,
   options: RequestOptions = {},
+  /** Send the token (an asset's API address in a private repository); never to a browser one. */
+  authorized = false,
 ): Promise<Uint8Array> {
   const response = await (options.fetch ?? fetch)(url, {
-    headers: { "user-agent": USER_AGENT, accept: "application/octet-stream" },
+    headers: {
+      "user-agent": USER_AGENT,
+      accept: "application/octet-stream",
+      ...(authorized && options.token ? { authorization: `Bearer ${options.token}` } : {}),
+    },
     redirect: "follow",
   });
   if (!response.ok) {

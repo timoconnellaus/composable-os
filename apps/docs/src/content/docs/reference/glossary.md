@@ -103,6 +103,19 @@ deployed. A test that needs a second product defines a variant with an id `fixtu
 (`fixture-b`, in `products/test/catalogue.ts`).
 _Avoid_: test product, demo product
 
+### Product repository
+
+(stage 92 Part C, ADR 1180)
+
+A repository of a group of products deployed together, built like a client repository: it pins a
+platform version (`platform.json`), holds its products (`products/catalogue.ts`, `products/<id>/`,
+`products/released.json`) and its one host (`hosts/<id>/host.ts`), checks them with
+`cos product check`, tests them with `cos product test` and builds its host's release with
+`cos release build`, from the platform's source at the commit the pinned release names. The
+release names its platform (the manifest's `platform`). `Composable-OS/crm` (public) and
+`Composable-OS/products` (private, the fleet's) are the two.
+_Avoid_: product repo for one product, products monorepo
+
 ### Hosted product
 
 (stage 66; the owner's decision of 2026-11-27)

@@ -35,6 +35,11 @@ export class FakeGitHub {
   requests = 0;
 
   readonly repository: string;
+  /**
+   * A private repository's token (stage 92 Part C): set, every API call and asset download needs
+   * it, and the browser download addresses answer 404, as GitHub's do for a private repository.
+   */
+  privateToken: string | null = null;
   /** `origin` serves both the API and downloads (for a fake served over HTTP). */
   constructor(repository = "example/demo", origin?: string) {
     this.repository = repository;
@@ -156,7 +161,7 @@ export class FakeGitHub {
       html_url: `${this.base}/${this.repository}/releases/tag/${release.tag}`,
       assets: [...release.assets.keys()].map((name) => ({
         name,
-        url: `${this.api}/assets/${name}`,
+        url: `${this.api}/repos/${this.repository}/releases/assets/${encodeURIComponent(`${release.tag}/${name}`)}`,
         browser_download_url: `${this.base}/${this.repository}/releases/download/${release.tag}/${name}`,
       })),
     };
@@ -164,7 +169,14 @@ export class FakeGitHub {
 
   readonly fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     this.requests += 1;
-    const url = new URL(new Request(input, init).url);
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (
+      this.privateToken &&
+      request.headers.get("authorization") !== `Bearer ${this.privateToken}`
+    ) {
+      return new Response(JSON.stringify({ message: "Not Found" }), { status: 404 });
+    }
     const json = (status: number, body: unknown) =>
       new Response(JSON.stringify(body), {
         status,
@@ -182,6 +194,14 @@ export class FakeGitHub {
       if (tag) {
         const release = this.releases.find((r) => r.tag === tag[1] && !r.draft);
         return release ? json(200, this.view(release)) : json(404, { message: "Not Found" });
+      }
+      const asset = new RegExp(`^${repoPath}/releases/assets/(.+)$`).exec(url.pathname);
+      if (asset) {
+        const [tagOf, ...rest] = decodeURIComponent(asset[1] as string).split("/");
+        const bytes = this.releases.find((r) => r.tag === tagOf)?.assets.get(rest.join("/"));
+        return bytes && request.headers.get("accept") === "application/octet-stream"
+          ? new Response(bytes as Uint8Array<ArrayBuffer>, { status: 200 })
+          : json(404, { message: "Not Found" });
       }
       const att = /^\/repos\/([^/]+\/[^/]+)\/attestations\/sha256:([0-9a-f]+)$/.exec(url.pathname);
       if (att) {
@@ -201,7 +221,7 @@ export class FakeGitHub {
       const download = new RegExp(`^/${this.repository}/releases/download/([^/]+)/(.+)$`).exec(
         url.pathname,
       );
-      if (download) {
+      if (download && !this.privateToken) {
         const release = this.releases.find((r) => r.tag === download[1]);
         const bytes = release?.assets.get(download[2] as string);
         return bytes
