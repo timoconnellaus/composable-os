@@ -25,6 +25,7 @@ import {
   typed,
 } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
+import { sortedJson } from "./sorted-json.ts";
 
 type Statement = Compilable | CompiledQuery;
 
@@ -106,7 +107,7 @@ export function changeAffectsEmbedding(change: RecordChange): boolean {
     ? Object.keys(change.diff)
     : [
         ...new Set([...Object.keys(change.before ?? {}), ...Object.keys(change.after ?? {})]),
-      ].filter((k) => JSON.stringify(change.before?.[k]) !== JSON.stringify(change.after?.[k]));
+      ].filter((k) => sortedJson(change.before?.[k]) !== sortedJson(change.after?.[k]));
   return keys.some((k) => fields.includes(k));
 }
 

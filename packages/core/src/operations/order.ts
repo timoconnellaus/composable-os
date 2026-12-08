@@ -1380,12 +1380,14 @@ export const orderPayments = defineOperation({
         .selectAll()
         .where("order_id", "=", row.id)
         .orderBy("received_at")
+        .orderBy("event_id")
         .execute(),
       ctx.db
         .selectFrom("core_order_refund")
         .selectAll()
         .where("order_id", "=", row.id)
         .orderBy("created_at")
+        .orderBy("id")
         .execute(),
       refundablePayments(ctx, row.id),
     ]);

@@ -110,6 +110,7 @@ async function loadRuns(ctx: Pick<HandlerContext, "db">, limit = 20) {
     .selectFrom("core_update_runs")
     .selectAll()
     .orderBy("started_at", "desc")
+    .orderBy("id", "desc")
     .limit(limit)
     .execute()) as RunRecord[];
 }

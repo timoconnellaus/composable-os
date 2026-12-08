@@ -1266,6 +1266,45 @@ here (CONTRIBUTING.md, Working in parallel).
   Not this step's: the operator's readers and writers and bundling `registry.sql` and the baseline
   (step 11); the Workers' `HYPERDRIVE` binding and `COS_REGISTRY` in wrangler, the deploy engine, a
   single-client deployment on Postgres and local development (step 12).
+  **The sweep for silent differences (branch `postgres-7-sweep`):** code that runs on both
+  databases and answers differently with nothing thrown, searched class by class over
+  `packages/*/src`, `apps/*/src`, `packs/`, `products/` and `hosts/` (tests left out).
+  (1) A flag compared with `0`/`1` in code: every `=== 0/1` (1,239) narrowed to property names
+  the type map makes boolean and to the aliases of boolean expressions (`EXISTS`, `IS NULL`):
+  none left (`flag`, or both forms, where they are read). (2) `JSON.parse`/`String`/`typeof`
+  on a `json`/`jsonb` column (237 `JSON.parse`, 37 on a JSON column's name): each one guards
+  with `typeof value === "string"` or reads a `text` column or a Durable Object's SQLite; none left.
+  (3) An unquoted camelCase alias: 2, both in the Courses stats tool (`AS courseId`,
+  `AS lessonsDone`, read back by name: undefined on Postgres), now quoted; the tool also bound
+  its course as `:course` in an object, which query.sql refuses on both databases, now `?` in an
+  array. `apps/runner/test/courses.test.ts` reads the stats (a known failure on Postgres until the
+  packs' query SQL has a week (`WEEK` is SQLite's `date()`/`strftime`)). (4) Key order and the
+  text of `jsonb`: 59 `JSON.stringify` equalities, 4 SQL text tests; real: every comparison of
+  a record's values (a document field reads back with jsonb's key order), so an unchanged
+  document sent back while its state locks it was refused (`record.ts`'s locked fields, its
+  default-from-setting, timeline and moved-from checks, `transitions`, stock moves, allowance,
+  recurring, staffing's three, automations' `fieldChanged`, embedding, record versions'
+  compare, journey settings' diff, discount terms, the approval preview's check): `sortedJson`
+  (`document-field.test.ts`, failing on Postgres without it). The rest compare values built in
+  code, `json` columns (kept text) or arrays. (5) Timestamps and numbers: the handle gives
+  `timestamptz` as `…T….mmmZ` and `bigint`/`numeric` as numbers, and core writes
+  `toISOString()`; 43 hand-built instants are parsed, never compared as text; equality of a
+  stored instant with an input (`sync/ingest.ts`) has its input normalised by zod; date columns
+  are not compared with instants; none left. Trigger-made instants (`now()`) carry microseconds
+  that the handle cuts to milliseconds; none is compared for equality. (6) Order: NULLs sort
+  first ascending on SQLite and last on Postgres: `affiliation.list` (start date, newest first),
+  `task.listMine`, `device.list` and the assistant's memory now say SQLite's order (SQLite's
+  default, so D1's plans are the same; `affiliation.test.ts` fails on Postgres without it); 21
+  staff lists ordered by a time only now break a tie by id (time-sortable, so the order written).
+  `LIKE` (37): every one is on a constant prefix or lowers both sides. (7) `CAST(… AS integer)`
+  rounds on Postgres and truncates on SQLite: the 68 casts are of whole numbers, forked, or
+  rounded first; `/` is integer division on both; `''` and NULL are the same on both. **Left:**
+  the packs' query SQL orders by a field that can be empty in 9 places (`packs/*/dashboards.ts`,
+  `ticketing`, `deals` and `jobs` tools): the packs' sessions' SQL; `lower()` folds only ASCII
+  on SQLite (a name with `É` matches on Postgres only). `scripts/check-postgres-forms.mjs`
+  reports three silent forms apart, packs included, never counted as left nor failing
+  (`--fail`): an unquoted camelCase alias, `LIKE` without `lower(`, and `JSON.stringify`
+  equality (34 to look at today, none a fault).
 
 - **Step 11** — built — PR #841 — The operator's commands and the builder's preview copy, beside the
   D1 path and switched as step 10's host is (`COS_REGISTRY = "postgres"` with `HYPERDRIVE`; `cos`

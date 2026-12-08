@@ -380,7 +380,7 @@ export const deviceList = defineOperation({
     const rows = await ctx.db
       .selectFrom("core_device")
       .selectAll()
-      .orderBy("revoked_at", "asc")
+      .orderBy("revoked_at", (ob) => ob.asc().nullsFirst())
       .orderBy("enrolled_at", "desc")
       .limit(DEVICE_LIST_LIMIT)
       .execute();

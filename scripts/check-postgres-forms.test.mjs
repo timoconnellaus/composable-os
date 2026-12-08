@@ -5,7 +5,16 @@ import assert from "node:assert/strict";
 import { dirname, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { areaOf, columnKinds, FORMS, formsIn, report } from "./check-postgres-forms.mjs";
+import {
+  areaOf,
+  columnKinds,
+  FORMS,
+  formsIn,
+  report,
+  SILENT_FORMS,
+  silentFormsIn,
+  silentReport,
+} from "./check-postgres-forms.mjs";
 
 const kinds = columnKinds(
   [
@@ -101,4 +110,32 @@ test("the repository is read, and reports every form by name", () => {
   assert.deepEqual(Object.keys(result.byForm), FORMS);
   assert.ok(result.files.length > 0);
   assert.ok(result.files.every((f) => !f.file.includes(".test.")));
+});
+
+const silent = (text) => silentFormsIn(text).map((f) => f.form);
+
+test("the silent forms are found, and their right forms are not", () => {
+  assert.deepEqual(silent("const q = `SELECT c.id AS courseId FROM t`;"), [
+    "unquoted camelCase alias",
+  ]);
+  assert.deepEqual(silent('const q = `SELECT c.id AS "courseId", n AS lessons_done FROM t`;'), []);
+  assert.deepEqual(silent("const q = \"WHERE t.title LIKE 'Follow%'\";"), ["LIKE without lower()"]);
+  assert.deepEqual(silent('const q = "WHERE lower(t.title) LIKE lower(?)";'), []);
+  assert.deepEqual(silent("const same = JSON.stringify(a) === JSON.stringify(b);"), [
+    "JSON.stringify equality",
+  ]);
+  assert.deepEqual(silent("const same = sortedJson(a) === sortedJson(b);"), []);
+  // A comment is not SQL.
+  assert.deepEqual(silent("// SELECT x AS fooBar"), []);
+});
+
+test("the silent forms are reported apart, packs included, and never counted as left", () => {
+  const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const result = silentReport(root);
+  assert.deepEqual(Object.keys(result.byForm), SILENT_FORMS);
+  assert.ok(result.files.every((f) => !f.file.includes(".test.")));
+  assert.equal(
+    result.count,
+    result.files.reduce((n, f) => n + f.found.length, 0),
+  );
 });

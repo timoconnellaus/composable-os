@@ -233,6 +233,7 @@ async function notesOf(ctx: HandlerContext, id: string): Promise<z.infer<typeof 
     .where("n.level", "!=", "sensitive")
     .where((eb) => eb.or([eb("n.private_to", "is", null), eb("n.private_to", "=", ctx.user.id)]))
     .orderBy("n.occurred_at", "desc")
+    .orderBy("n.id", "desc")
     .limit(NOTES_SHOWN)
     .execute();
   const kept = rows.filter((r) => r.level === "coaches").map((r) => r.id);

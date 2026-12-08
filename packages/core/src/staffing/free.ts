@@ -16,6 +16,7 @@
 // The database still decides a race: the claims' triggers refuse whichever batch commits second.
 import { type CoreDatabase, dialectOf, flag, jsonList } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
@@ -532,7 +533,7 @@ function asksCheck(
   if (!live(after)) return false;
   if (before === null || !live(before)) return true;
   const same = (f: string | undefined) =>
-    !f || JSON.stringify(before[f] ?? null) === JSON.stringify(after[f] ?? null);
+    !f || sortedJson(before[f] ?? null) === sortedJson(after[f] ?? null);
   return ![
     def.who.field,
     def.starts,

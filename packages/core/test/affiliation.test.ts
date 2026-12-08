@@ -143,6 +143,29 @@ describe("affiliation.create, update and end", () => {
   });
 });
 
+describe("affiliation.list", () => {
+  it("lists by start date, newest first, an undated one after the dated ones", async () => {
+    // Postgres sorts a null first in a descending order, SQLite last: the order says which.
+    const { person, orgs } = await personAndOrgs(3);
+    const [a, b, c] = orgs;
+    const make = (org: { id: string } | undefined, startedOn?: string) =>
+      invoke(
+        "affiliation.create",
+        {
+          personId: person.id,
+          organisationId: org?.id ?? "",
+          ...(startedOn ? { startedOn } : {}),
+        },
+        ctx(),
+      );
+    const first = await make(a, "2024-01-01");
+    const undated = await make(b);
+    const later = await make(c, "2025-06-01");
+    const list = await invoke("affiliation.list", { personId: person.id }, ctx());
+    expect(list.items.map((i) => i.id)).toEqual([first.id, later.id, undated.id]);
+  });
+});
+
 describe("person.changeJob", () => {
   it("ends the primary affiliation, starts a new primary one, and posts to all three timelines", async () => {
     const { person, orgs } = await personAndOrgs();

@@ -127,6 +127,15 @@ export const list: PostgresList = {
     "test/typecheck.test.ts",
   ],
   knownFailures: {
+    // The stats tool's second query groups by the week (packs/courses/dashboards.ts's WEEK), SQLite's
+    // date() and strftime, which Postgres's query SQL refuses. Its first query (the camelCase
+    // columns, quoted) passes.
+    "test/courses.test.ts": [
+      {
+        name: "staff's numbers name each course and count its lessons done",
+        until: "stage 67: the packs' query SQL (WEEK)",
+      },
+    ],
     // x.offers.codeBatches counts working codes with `c.active = 1`, a boolean compared with an
     // integer on Postgres (packs/offers/tools.ts, the packs sessions' SQL).
     "test/offers.test.ts": [
