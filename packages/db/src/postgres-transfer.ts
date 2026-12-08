@@ -149,7 +149,7 @@ async function fingerprintOf(tables: readonly TableShape[]): Promise<string> {
 
 /** Tables an export carries rows of: all but the bookkeeping the import makes itself. */
 function carried(name: string): boolean {
-  return name !== "core_migrations" && name !== IMPORT_STATE_TABLE;
+  return name !== "core_migrations" && !name.startsWith(IMPORT_STATE_TABLE);
 }
 
 const EXTENSION_COLUMNS = `SELECT c.relname AS table, a.attname AS name,
