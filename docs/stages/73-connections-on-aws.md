@@ -23,6 +23,13 @@ cloudflare-os; Our own gatekeepers), ADRs
 Status: **spec proposed (2026-11-26)**. Not built until its interview settles the questions at its
 end.
 
+> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): Postgres is the only
+> database, so where this spec says Postgres for AWS read both targets, and decision 3's queues and
+> schedules in Postgres are stage 68's, on both. On Cloudflare the integration host and the
+> gatekeepers' objects stay Durable Objects "until stages 72 and 73 say otherwise": whether the Node
+> connection host also serves Cloudflare is this stage's interview to ask. The spec still needs its
+> interview.
+
 ## Goal
 
 A host on AWS can take payments, send text messages, send and receive mail and read a calendar,
