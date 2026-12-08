@@ -156,22 +156,6 @@ export const area: PostgresArea = {
     ],
     "test/journey-signals.test.ts": [
       {
-        name: "an AI's write a person approves records `person`; the queue's dry run records nothing",
-        until: "the records area (records/transitions.ts: `IS ?`)",
-      },
-      {
-        name: "a create and a move write the Person's rows in the write's batch, one per signal",
-        until: "the records area (records/transitions.ts: `IS ?`)",
-      },
-      {
-        name: "an AI's write records the cause's standing as AI",
-        until: "the records area (records/transitions.ts: `IS ?`)",
-      },
-      {
-        name: "their rows go with them (the review of PR #371)",
-        until: "the records area (records/transitions.ts: `IS ?`)",
-      },
-      {
         name: "merge moves the duplicate's signals to the survivor, keeping the later of each",
         until: "the records area (records/transitions.ts: `IS ?`)",
       },
@@ -248,28 +232,6 @@ export const area: PostgresArea = {
       },
     ],
     "test/routines.test.ts": [
-      {
-        name: "is a person's button: the assistant cannot, and pressing twice makes one",
-        until:
-          "the ai area (assistant/routines.ts: JSON.parse of the jsonb definition and settings)",
-      },
-      {
-        name: "pauses, snoozes, resumes, edits and deletes",
-        until:
-          "the ai area (assistant/routines.ts: JSON.parse of the jsonb definition and settings)",
-      },
-      {
-        name: "runs plain gates first: a plain miss never reaches the judge",
-        until: "the records area (filter.ts: COLLATE NOCASE)",
-      },
-      {
-        name: "asks a typed check over the event, in the person's words",
-        until: "the records area (filter.ts: COLLATE NOCASE)",
-      },
-      {
-        name: "stops on a no, an unclear answer and a judge that cannot answer",
-        until: "the records area (filter.ts: COLLATE NOCASE)",
-      },
       {
         name: "takes the subject out of the routine, and pauses it",
         until: "the records area (records/erase.ts: instr over jsonb)",

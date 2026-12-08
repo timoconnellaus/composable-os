@@ -43,81 +43,14 @@ export const area: PostgresArea = {
     "test/account-delete.test.ts": [
       // records/transitions.ts writes `state IS ?` (a transition on Postgres).
       {
-        name: "says what will end, what is cancelled and what stays for staff, and changes nothing",
-        until: "the records area",
-      },
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
-      {
-        name: "shows only the caller's own: another member's subscription, orders and visits never",
-        until: "the records area",
-      },
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
-      {
         name: "ends the subscription at the period's end, cancels the order, disables and tells admins",
-        until: "the records area",
-      },
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
-      {
-        name: "is refused when the preview changed meanwhile, and without the preview's expect",
-        until: "the records area",
-      },
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
-      {
-        name: "leaves the account as it was when the provider refuses",
-        until: "the records area",
-      },
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
-      {
-        name: "the preview reads a fixed number, and the confirm with the most it acts on stays in bounds",
-        until: "the records area",
-      },
-    ],
-    "test/audiences.test.ts": [
-      // person.list sorts with COLLATE NOCASE (src/list.ts).
-      {
-        name: "existing operations are unaffected",
         until: "the records area",
       },
     ],
     "test/claimants.test.ts": [
       // a transition: records/transitions.ts `IS ?`, or the erase in records/erase.ts.
       {
-        name: "takes a place when booked, gives it back when cancelled, keeps it when attended",
-        until: "the records area",
-      },
-      // a transition: records/transitions.ts `IS ?`, or the erase in records/erase.ts.
-      {
-        name: "holds a place while pending; the host takes it or gives it back",
-        until: "the records area",
-      },
-      // a transition: records/transitions.ts `IS ?`, or the erase in records/erase.ts.
-      {
-        name: "refuses a second, and allows one again once the first is cancelled",
-        until: "the records area",
-      },
-      // a transition: records/transitions.ts `IS ?`, or the erase in records/erase.ts.
-      {
-        name: "resolves a customer's cancel to on-time or late by the host's clock, and says which in a dry run",
-        until: "the records area",
-      },
-      // a transition: records/transitions.ts `IS ?`, or the erase in records/erase.ts.
-      {
-        name: "resolves the assistant's cancel for a member by the clock, as the member's own",
-        until: "the records area",
-      },
-      // a transition: records/transitions.ts `IS ?`, or the erase in records/erase.ts.
-      {
         name: "erasing a Person gives back the places their bookings held, kept or deleted",
-        until: "the records area",
-      },
-      // a transition: records/transitions.ts `IS ?`, or the erase in records/erase.ts.
-      {
-        name: "Trash of a claimant holds at commit: a place taken in the same batch fails it",
-        until: "the records area",
-      },
-      // a transition: records/transitions.ts `IS ?`, or the erase in records/erase.ts.
-      {
-        name: "refuses to change claims while records are in a state they name, naming them",
         until: "the records area",
       },
     ],
@@ -212,95 +145,17 @@ export const area: PostgresArea = {
         until: "the records area",
       },
     ],
-    "test/customer-fields.test.ts": [
-      // my.list: list.ts COLLATE NOCASE.
-      {
-        name: "holds exactly the listed fields, for a list and for one record",
-        until: "the records area",
-      },
-      // my.list: list.ts COLLATE NOCASE.
-      {
-        name: "filtering and sorting on listed fields work, over the caller's rows only",
-        until: "the records area",
-      },
-      // my.list: list.ts COLLATE NOCASE.
-      {
-        name: "shows nothing through a declaration that does not hold together",
-        until: "the records area",
-      },
-    ],
     "test/customer-pipeline.test.ts": [
       // pipeline.ts counts reads with max() of two timestamptz into core_audit_read_counts.
       {
         name: "reads are counted per account and operation, not audited row by row",
         until: "the foundation",
       },
-      // my.list: list.ts COLLATE NOCASE.
-      {
-        name: "a customer is limited per account and per operation, before any work is done",
-        until: "the records area",
-      },
-    ],
-    "test/customer-sdk.test.ts": [
-      // list.ts NOCASE.
-      {
-        name: "an object reconciled with a customer key is read by its customer through the seam",
-        until: "the records area",
-      },
-    ],
-    "test/customer-staff.test.ts": [
-      // operations/audit.ts writes IN (SELECT NULL WHERE 0).
-      {
-        name: "shows a customer's call by their account's address, and filters by actor customer",
-        until: "the records area",
-      },
-    ],
-    "test/customer-via.test.ts": [
-      // my.list: list.ts NOCASE.
-      {
-        name: "a member reads every class's shared fields, and the room of the class they hold a pass for",
-        until: "the records area",
-      },
-      // my.list: list.ts NOCASE.
-      {
-        name: "another member reads the shared fields only, and cannot find the room by filtering",
-        until: "the records area",
-      },
-      // operations/location.ts orders by name COLLATE NOCASE.
-      {
-        name: "is filled with the deployment's zone, and a record without one still takes an unrelated edit",
-        until: "the bookings area",
-      },
     ],
     "test/intake-forms-pack.test.ts": [
       // records/transitions.ts writes `state IS ?` (a transition on Postgres).
       {
-        name: "is opened by slug, and not found once closed, or for customers only, by the public",
-        until: "the records area",
-      },
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
-      {
-        name: "is still found by its old address after a person changes it (a printed QR code)",
-        until: "the records area",
-      },
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
-      {
-        name: "is given by id or slug, not both",
-        until: "the records area",
-      },
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
-      {
         name: "is titled after its form, keeps the rating and marks a ticked 'keep me updated'",
-        until: "the records area",
-      },
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
-      {
-        name: "is turned away over the pack's hourly cap, a setting a person approves",
-        until: "the records area",
-      },
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
-      {
-        name: "keeps the Person's latest answer on submit; an unconfirmed address only fills a missing one",
         until: "the records area",
       },
     ],
@@ -308,23 +163,6 @@ export const area: PostgresArea = {
       // person.erase: records/erase.ts.
       {
         name: "deletes a Person's links and their tokens",
-        until: "the records area",
-      },
-    ],
-    "test/me-my.test.ts": [
-      // my.list and me.get: list.ts COLLATE NOCASE.
-      {
-        name: "returns the caller's own Person, only the listed fields, in staff shape",
-        until: "the records area",
-      },
-      // my.list and me.get: list.ts COLLATE NOCASE.
-      {
-        name: "read the caller's own records of an object that declares a customer",
-        until: "the records area",
-      },
-      // my.list and me.get: list.ts COLLATE NOCASE.
-      {
-        name: "read the caller's own Person, and only theirs",
         until: "the records area",
       },
     ],
@@ -367,11 +205,6 @@ export const area: PostgresArea = {
       {
         name: "keeps the copy out of query.sql",
         until: "the extensions area",
-      },
-      // import.csv.commit inserts with json_extract FROM json_each (operations/import.ts).
-      {
-        name: "links an unlinked outside person when an import or a restore gives a Person their address",
-        until: "the records area",
       },
     ],
     "test/owner-client-approval.test.ts": [
@@ -418,47 +251,6 @@ export const area: PostgresArea = {
       {
         name: "an active variant of a published item that meets its own when; nothing else",
         until: "the extensions area",
-      },
-    ],
-    "test/publishable.test.ts": [
-      // records/publish.ts writes `current = 1`.
-      {
-        name: "publishes the working copy; editing it changes no version; an old one is read and restored",
-        until: "the records area",
-      },
-      // records/publish.ts writes `current = 1`.
-      {
-        name: "refuses a record that is not publishable, and two publishes at once make one version",
-        until: "the records area",
-      },
-      // records/publish.ts writes `current = 1`.
-      {
-        name: "a person with records:publish; an AI actor only asks (ADR 0480), and no member",
-        until: "the records area",
-      },
-    ],
-    "test/signed-in-scope.test.ts": [
-      // my.list: list.ts NOCASE.
-      {
-        name: "a customer reads their own and the shared, never another's, with no more than declared",
-        until: "the records area",
-      },
-      // my.list: list.ts NOCASE.
-      {
-        name: "an object every signed-in customer reads alone is read-only, and the public read none of it",
-        until: "the records area",
-      },
-      // my.list: list.ts NOCASE.
-      {
-        name: "a relation a customer sets points only at what they can see",
-        until: "the records area",
-      },
-    ],
-    "test/user.test.ts": [
-      // list.ts orders with COLLATE NOCASE.
-      {
-        name: "lists users with roles, filterable by role, for any signed-in user",
-        until: "the records area",
       },
     ],
   },

@@ -23,15 +23,21 @@ const U = {
   staffing: "the staffing area: staffing/rosterers.ts's json_extract on the manifest",
   step7: "stage 67 step 7: the reconciler",
   approvals: "the platform area: operations/approval.ts's parse() of a jsonb input",
+  minors: "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
+  keyOrder: "the foundation, part 3: an extension's definitions as json (key order kept)",
+  queryCatalogue: "the foundation, part 3: operations/query.ts on sqlite_master",
+  race: "the foundation, part 3: a race hook for tests (no env.DB on Postgres)",
 } as const;
 
 export const area: PostgresArea = {
   files: [
-    "test/record-tabs.test.ts",
     "test/affiliation.test.ts",
+    "test/cascades-widened.test.ts",
     "test/count.test.ts",
     "test/create-many.test.ts",
+    "test/document-field.test.ts",
     "test/duplicates-normalise.test.ts",
+    "test/duplicates-relations.test.ts",
     "test/duplicates.test.ts",
     "test/erase-assistant.test.ts",
     "test/erase-stores.test.ts",
@@ -39,21 +45,26 @@ export const area: PostgresArea = {
     "test/filter.test.ts",
     "test/folded-address.test.ts",
     "test/formatted-cells.test.ts",
+    "test/formula-sql.test.ts",
     "test/import-export.test.ts",
     "test/merge.test.ts",
     "test/note-kinds.test.ts",
+    "test/note-levels.test.ts",
     "test/number-bounds.test.ts",
     "test/organisation.test.ts",
     "test/parties.test.ts",
     "test/person-codes.test.ts",
+    "test/person-links.test.ts",
     "test/person.test.ts",
     "test/place-fields.test.ts",
     "test/record-files.test.ts",
+    "test/record-tabs.test.ts",
     "test/record.test.ts",
     "test/relative-week.test.ts",
     "test/restricted-fields.test.ts",
     "test/restricted-permissions.test.ts",
     "test/rich-text.test.ts",
+    "test/s89-5-parties.test.ts",
     "test/sdk-core-fields.test.ts",
     "test/states-customer.test.ts",
     "test/states.test.ts",
@@ -65,6 +76,88 @@ export const area: PostgresArea = {
     "test/views.test.ts",
   ],
   knownFailures: {
+    // Rostering's rosterers read the manifest with json_extract (staffing/rosterers.ts).
+    "test/cascades-widened.test.ts": [
+      {
+        name: "in one batch, with tickets sold from the pool, freeing the crew's time",
+        until: U.staffing,
+      },
+      { name: "by the host, an import, and a timed move", until: U.staffing },
+      {
+        name: "leaves a follower in the Trash where it is, and it does not stop the move",
+        until: U.staffing,
+      },
+      { name: "is refused, and claims nobody's time", until: U.staffing },
+      {
+        name: "fails whole when the parent moves under it, whichever is planned first",
+        until: U.staffing,
+      },
+      {
+        name: "fails the move whole, for a child of the same extension and of another",
+        until: U.staffing,
+      },
+      {
+        name: "an event put on sale whose set-up's person is on another shift then moves nothing",
+        until: U.staffing,
+      },
+      {
+        name: "each follower costs at most FOLLOWER_QUERIES_MAX queries, so a move at the limit fits D1's 1,000",
+        until: U.staffing,
+      },
+      { name: "counts every following object towards one limit", until: U.staffing },
+      {
+        name: "one tick of timed moves shares one budget: what does not fit moves next tick",
+        until: U.staffing,
+      },
+    ],
+    "test/document-field.test.ts": [
+      {
+        name: "shows declared paths as columns that lists filter and sort by and query.sql reads",
+        until: U.keyOrder,
+      },
+    ],
+    "test/duplicates-relations.test.ts": [
+      {
+        name: "a deal's parties, and any extension relation to people, follow a merged person",
+        until: U.minors,
+      },
+    ],
+    "test/note-levels.test.ts": [
+      { name: "is in no bulk path, for anyone", until: U.queryCatalogue },
+      { name: "fails a change planned from the old level whole", until: U.race },
+    ],
+    "test/person-links.test.ts": [
+      {
+        name: "a merge re-points links to the survivor, drops a self-link and ends a duplicate",
+        until: U.minors,
+      },
+      {
+        name: "a merge never makes a two-way link: the moved link ends when its other way round is live",
+        until: U.minors,
+      },
+      {
+        name: "a person approving a merge after a link was made gets a conflict, not the link moved",
+        until: U.minors,
+      },
+      {
+        name: "a merge that moves a live link needs people:link: a member is refused, an admin is not",
+        until: U.minors,
+      },
+      {
+        name: "erasing a guardian leaves the child, with no guardian, and tells staff",
+        until: U.buildErase,
+      },
+    ],
+    "test/s89-5-parties.test.ts": [
+      {
+        name: "given two people on a job (the survivor as tenant; the other as tenant and landlord), when they are merged, then the survivor is on it as tenant and landlord, once each, and the merged-away person is on nothing",
+        until: U.minors,
+      },
+      {
+        name: "given a person and an organisation on a job, when an admin erases each, then their parties go with them and the job's other parties stay",
+        until: U.buildErase,
+      },
+    ],
     "test/duplicates.test.ts": [
       // person.merge reads the outside list's matches.
       { name: "person.create, person.update and person.merge", until: U.outsideMatch },
@@ -85,8 +178,6 @@ export const area: PostgresArea = {
         name: "merges 50 groups through person.merge, each audited, and lists failures",
         until: U.outsideMatch,
       },
-      // the merges' dry run fails on the outside list's matches.
-      { name: "an AI client's bulk merge is one titled change set", until: U.outsideMatch },
     ],
     "test/erase-assistant.test.ts": [
       {
@@ -148,18 +239,10 @@ export const area: PostgresArea = {
       },
     ],
     "test/folded-address.test.ts": [
-      {
-        name: "drops a +tag on every domain, folds no dots, and is the same in code and in the database",
-        until: U.folded,
-      },
       // EXPLAIN QUERY PLAN and D1's rows_written on env.DB.
       {
         name: "is looked up through migration 0955's index, and writing an address costs no more for it",
         until: U.meter,
-      },
-      {
-        name: "counts every Person sharing one, one in the Trash too, in two bound values",
-        until: U.folded,
       },
     ],
     "test/merge.test.ts": [
@@ -171,17 +254,8 @@ export const area: PostgresArea = {
         name: "gives the survivor the merged person's primary job when it has none",
         until: U.outsideMatch,
       },
-      // the gate's dry run of person.merge.
-      {
-        name: "is destructive, so the gate sends AI merges to review under Balanced",
-        until: U.outsideMatch,
-      },
     ],
     "test/note-kinds.test.ts": [
-      {
-        name: "moves to another kind in use, and its sections are rewritten from the template",
-        until: U.aiSummary,
-      },
       { name: "an erase scrubs a surviving note's sections as well as its body", until: U.folded },
     ],
     "test/parties.test.ts": [
@@ -224,13 +298,6 @@ export const area: PostgresArea = {
         name: "has no column, no view column and no registry field; its object names it apart",
         until: U.extHelpers,
       },
-      // the author's read.
-      { name: "is kept apart from the record, read back by its author only", until: U.visRecords },
-      // the author's read.
-      {
-        name: "changing only it leaves the record as it was; an empty value removes it; too long is refused",
-        until: U.visRecords,
-      },
       {
         name: "record reads, writes, lists, query.sql, search, export and the audit hold none of it",
         until: U.querySql,
@@ -266,19 +333,6 @@ export const area: PostgresArea = {
         until: U.staffing,
       },
     ],
-    "test/states.test.ts": [
-      {
-        name: "queues an allowed move without writing history, and writes it when a person approves",
-        until: U.approvals,
-      },
-    ],
-    "test/trash-states-and-fold.test.ts": [
-      // the fold check's group_concat (extensions/reconciler.ts).
-      {
-        name: "is refused while live records would clash once folded, naming them",
-        until: U.step7,
-      },
-    ],
     "test/trash.test.ts": [
       {
         name: "hard-deletes only records deleted more than 30 days ago, and audits it as an automation",
@@ -289,12 +343,6 @@ export const area: PostgresArea = {
         until: U.bookings,
       },
       { name: "works through a backlog in rounds of at most 100", until: U.bookings },
-    ],
-    "test/view-audit.test.ts": [
-      {
-        name: "audit.list filters by user, actor, operation, record and date, and paginates",
-        until: U.notesScope,
-      },
     ],
   },
 };

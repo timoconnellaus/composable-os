@@ -127,7 +127,8 @@ export async function listLocations(ctx: Reader): Promise<Location[]> {
     .selectFrom(visibleSource(ctx, locationObject))
     .selectAll()
     .orderBy(sql`main`, "desc")
-    .orderBy(sql`name COLLATE NOCASE`)
+    .orderBy(sql`lower(name)`)
+    .orderBy(sql`name`)
     .limit(LOCATION_MAX)
     .execute()) as unknown as LocationRow[];
   return rows.map(out);
@@ -156,7 +157,7 @@ async function assertNameFree(ctx: Reader, wanted: string, except?: string): Pro
   const same = await ctx.db
     .selectFrom(visibleSource(ctx, locationObject))
     .select(["id", "name"])
-    .where(sql<boolean>`name = ${wanted} COLLATE NOCASE`)
+    .where(sql<boolean>`lower(name) = lower(${wanted})`)
     .execute();
   const other = same.find((row) => row.id !== except);
   if (other) throw nameTaken(String(other.name));

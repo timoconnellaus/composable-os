@@ -30,38 +30,6 @@ export const area: PostgresArea = {
   ],
   knownFailures: {
     "test/assignment.test.ts": [
-      // The CSV and records imports insert through json_extract over json_each (operations/import.ts)
-      // and compare a json_each list as text (record-import).
-      {
-        name: "import.csv.commit assigns people and organisations in row order",
-        until: "the records area: operations/import.ts and record-import's json_each",
-      },
-      {
-        name: "import.csv.commit assigns organisations imported directly",
-        until: "the records area: operations/import.ts and record-import's json_each",
-      },
-      {
-        name: "import.records.commit assigns leads and keeps a given owner",
-        until: "the records area: operations/import.ts and record-import's json_each",
-      },
-      {
-        name: "an import chunk adds one state read and one state write",
-        until: "the records area: operations/import.ts and record-import's json_each",
-      },
-      // A record's defaults read with JSON.parse of a jsonb column (operations/record.ts).
-      {
-        name: "starts new, with the default source setting",
-        until: "the records area: applyDefaults in operations/record.ts",
-      },
-      {
-        name: "cannot be set converted or given a deal by hand",
-        until: "the records area: applyDefaults in operations/record.ts",
-      },
-      // SELECT DISTINCT ordered by an expression not selected (ai/summaries.ts).
-      {
-        name: "read records holding another extension's field (its name has a dot)",
-        until: "the ai area: SELECT DISTINCT … ORDER BY in ai/summaries.ts",
-      },
       // An object's options read with JSON.parse of a jsonb column (extensions/schema.ts).
       {
         name: "lets an admin add and relabel options, keeps fixed ones, and goes back to defaults",
@@ -70,18 +38,6 @@ export const area: PostgresArea = {
       {
         name: "adds one option from a picker without undoing another admin's edit (UI rule U4)",
         until: "the extensions area: JSON.parse in extensions/schema.ts",
-      },
-    ],
-    // Tagging a record: `ON CONFLICT ("name")` in src/records/tags.ts, where Postgres's unique key
-    // is on `lower(name)`.
-    "test/batch.test.ts": [
-      {
-        name: "sets fields and tags on every person, with a diff and timeline post each",
-        until: "the records area: ON CONFLICT in src/records/tags.ts",
-      },
-      {
-        name: "sets owner, industry, parent and tags, posting timeline changes for owner and parent",
-        until: "the records area: ON CONFLICT in src/records/tags.ts",
       },
     ],
     "test/client-scope.test.ts": [
@@ -99,24 +55,12 @@ export const area: PostgresArea = {
         until: "stage 67 step 10: the migrations on Postgres",
       },
     ],
-    "test/permission-grants.test.ts": [
-      // Publishing writes `current = 0 … AND current = 1` on a boolean (records/publish.ts).
-      {
-        name: "a member publishes once granted, is refused without, and the next call after revoking",
-        until: "the records area: current = 0/1 in records/publish.ts",
-      },
-    ],
     "test/pipeline.test.ts": [
       // src/pipeline.ts counts a read with `max(last_at, excluded.last_at)` (scalar max of two
       // timestamptz has no Postgres form: `greatest`).
       {
         name: "lets AI reads through and counts them per hour instead of auditing each (ADR 0090)",
         until: "the foundation: src/pipeline.ts's read count (greatest)",
-      },
-      // person.list orders by `display_name COLLATE NOCASE` (src/list.ts).
-      {
-        name: "does not audit human reads",
-        until: "the records area: COLLATE NOCASE in src/list.ts",
       },
     ],
     // search.global reads core_search with FTS5's MATCH (step 6's `searchDocs` is not yet its reader).

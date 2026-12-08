@@ -38,13 +38,6 @@ export const area: PostgresArea = {
     "test/memory.test.ts",
   ],
   knownFailures: {
-    // audit.list: operations/audit.ts reads core_extensions.manifest with json_each/json_extract.
-    "test/adjudicator.test.ts": [
-      {
-        name: "approval.status/get/list and audit.list never show verdicts to non-human actors",
-        until: "the records area (operations/audit.ts)",
-      },
-    ],
     // person.erase: records/erase-stores.ts folds emails with instr().
     "test/ai-embeddings.test.ts": [
       {
@@ -61,13 +54,6 @@ export const area: PostgresArea = {
       {
         name: "cannot be re-tagged by a caller: per-call headers and options never change the tag",
         until: "the commerce area (entitlements.ts)",
-      },
-    ],
-    // search.global: operations/search.ts still runs FTS5's MATCH (onto searchDocs, step 6).
-    "test/ai-relevance.test.ts": [
-      {
-        name: "does worse with full-text search alone (the semantic list earns its place)",
-        until: "the records area (operations/search.ts onto searchDocs)",
       },
     ],
     // Runs SQLite's migration 0351 (env.TEST_MIGRATIONS); the Postgres baseline is past it.

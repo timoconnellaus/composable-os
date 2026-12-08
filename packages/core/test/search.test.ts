@@ -1,19 +1,24 @@
 // search.global on a 10k-record seed: correctness, prefix search, highlighting and the 200 ms
 // acceptance target (stage 1 criterion 9).
-import { env } from "cloudflare:workers";
 import { SEED_FIXTURES, seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, ftsQuery, highlight, invoke, searchTerms } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { insertOrganisation } from "./fixtures.ts";
 import { context, createUser } from "./helpers.ts";
 
 let user: ActingUser;
 
+/** seedDatabase's D1 surface over the run's database (D1 or the file's Postgres schema). */
+const seedTarget = {
+  prepare: (sql: string) => rawSql.statement(sql),
+  batch: (statements: unknown[]) => rawSql.batch(statements as RawStatement[]),
+};
+
 beforeAll(async () => {
   user = await createUser("viewer");
   const started = Date.now();
-  const counts = await seedDatabase(env.DB);
+  const counts = await seedDatabase(seedTarget);
   const docs = await rawSql.first<{
     n: number;
   }>("SELECT COUNT(*) AS n FROM core_search_docs");
