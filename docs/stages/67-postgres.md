@@ -1131,6 +1131,15 @@ here (CONTRIBUTING.md, Working in parallel).
   to GitHub for it; it now defaults to `BUILD_HOST`. The two desk cases in `bookings.spec.ts` waited
   for a "Front desk" tab the fixture product (#821) labels "Book someone in" (the run's page
   snapshot shows it); the full e2e suite had not run on main since #821. Not yet confirmed by a CI run.
+  **"npm packages" after #844 (branch `postgres-6-npm`):** full run 48101364398 failed the fresh
+  client repo's `apps/mobile` type-check: native-base's new icon parts import
+  `lucide-react-native` (with `react-native-svg`), which its `block.json` declares, but
+  `cos create --with-mobile` copied the Account tab's blocks and dropped the packages they import
+  (in this repository the template type-checks against `blocks/node_modules`, so nothing showed
+  it). `cos create` now adds the copied blocks' packages to the mobile app's `package.json`
+  (`cos add`, in a repo that is the client's, still prints the install command);
+  `client-repo.test.ts` checks every copied block's packages are there. The release check
+  (`build-release.ts`, `npm-packages.ts`, `check-npm-packages.ts`) passes locally.
 
 - **Step 10** — in progress — branch `postgres-step-10-host` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
   **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1
