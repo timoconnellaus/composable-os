@@ -6,7 +6,6 @@
 // no other operation in the registry. The reach ends with the assignment and follows its coach.
 // The role's client (roles.json) backs the coach's client view and session screen, and nothing
 // a coach must not call.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type AnyOperation,
@@ -24,6 +23,7 @@ import { toManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import roles from "../../../packages/core/api/v1/roles.json";
 import programsPack from "../../../packs/programs/index.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db } from "./helpers.ts";
 import {
   ASSIGNMENT,
@@ -64,11 +64,15 @@ async function staffAccount(name: string, role: "member" | "viewer" = "member") 
   const id = newId("user");
   const email = `${id}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role } as ActingUser;
 }
 

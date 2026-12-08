@@ -8,6 +8,7 @@ import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { handleApi, handleCustomerAuth } from "../src/server/http/api.ts";
 import { boundTestEnv, sentCodes, WEB_ORIGIN } from "./bound-env.ts";
+import { rawSql } from "./database.ts";
 import { callAs, ORIGIN, signUp, type TestUser, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
@@ -21,12 +22,17 @@ async function order(email: string, state: string, paid: number): Promise<string
   const person = await asAdmin("person.create", { givenName: "Guest", emails: [{ email }] });
   const id = newId("order");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order (id, person_id, email, currency, total, paid, state, placed_as, created_at, updated_at)
      VALUES (?, ?, ?, 'EUR', 4500, ?, ?, 'public', ?, ?)`,
-  )
-    .bind(id, person.id, email, paid, state, now, now)
-    .run();
+    id,
+    person.id,
+    email,
+    paid,
+    state,
+    now,
+    now,
+  );
   return id;
 }
 

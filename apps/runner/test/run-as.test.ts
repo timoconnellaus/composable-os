@@ -21,6 +21,7 @@ import { pollIntegrationEvents } from "../src/automations/integration-events.ts"
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
 import { runRow, runsOf, setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { context, createAdmin, createMember, db, install, unique } from "./helpers.ts";
 
@@ -125,11 +126,10 @@ async function automationRow(id: string) {
 }
 
 async function pausedNotices(automationId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ user_id: string; title: string }>(
     "SELECT user_id, title FROM core_notifications WHERE type = 'automation.paused' AND link LIKE ?",
-  )
-    .bind(`%${automationId}%`)
-    .all<{ user_id: string; title: string }>();
+    `%${automationId}%`,
+  );
   return results;
 }
 
@@ -210,10 +210,10 @@ describe("AC4: run-as bindings", () => {
     expect(bound.pausedReason).toBeNull();
     expect(bound.connections[0]?.binding).toMatchObject({ connectionId: mine, boundBy: member.id });
     expect(await automationRow(WELCOME)).toMatchObject({ paused_reason: null });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ outcome: string; user_id: string }>(
       "SELECT outcome, user_id FROM core_audit WHERE operation = 'automation.bindConnection' AND outcome = 'ok'",
-    ).all<{ outcome: string; user_id: string }>();
-    expect(audit.results).toEqual([{ outcome: "ok", user_id: member.id }]);
+    );
+    expect(audit).toEqual([{ outcome: "ok", user_id: member.id }]);
   });
 
   it("a step reaches the bound connection as its owner; outbound waits for review, then the run resumes", async () => {
@@ -399,9 +399,9 @@ describe("AC5: webhook and sync-event triggers", () => {
     ).toBe(200);
     const unconsumed = async () =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_integration_event WHERE source = 'webhook' AND consumed_at IS NULL",
-        ).first<{ n: number }>()
+        )
       )?.n ?? 0;
     await vi.waitFor(async () => expect(await unconsumed()).toBe(2), { timeout: 10_000 });
 
@@ -420,8 +420,8 @@ describe("AC5: webhook and sync-event triggers", () => {
       type: "webhook",
       integration: { source: "webhook", type: "invoice.paid" },
     });
-    const task = await env.DB.prepare("SELECT title FROM core_task WHERE title = 'Paid 42'").all();
-    expect(task.results).toHaveLength(1);
+    const task = await rawSql.all("SELECT title FROM core_task WHERE title = 'Paid 42'");
+    expect(task).toHaveLength(1);
     expect(await unconsumed()).toBe(0);
     // A second tick finds nothing; re-dispatching the same event starts nothing new.
     expect(await pollIntegrationEvents(env)).toMatchObject({ consumed: 0 });
@@ -452,9 +452,7 @@ describe("AC5: webhook and sync-event triggers", () => {
       body: "Private email stand-in",
       links: [{ object: "person", id: person.id }],
     });
-    await env.DB.prepare("UPDATE core_activity SET private_to = ? WHERE id = ?")
-      .bind(admin.id, hidden.id)
-      .run();
+    await rawSql.run("UPDATE core_activity SET private_to = ? WHERE id = ?", admin.id, hidden.id);
     const now = new Date().toISOString();
     const event = (activityId: string, personIds: string[], type = "email.received") => ({
       source: "sync" as const,
@@ -489,10 +487,11 @@ describe("AC5: webhook and sync-event triggers", () => {
     });
     const runs = await runsOf(EMAILED);
     expect(runs.map((r) => r.record_id)).toEqual([shared.id]);
-    const task = await env.DB.prepare("SELECT title FROM core_task WHERE title = ?")
-      .bind(`Reply to ${shared.id}`)
-      .all();
-    expect(task.results).toHaveLength(1);
+    const task = await rawSql.all(
+      "SELECT title FROM core_task WHERE title = ?",
+      `Reply to ${shared.id}`,
+    );
+    expect(task).toHaveLength(1);
   });
 });
 

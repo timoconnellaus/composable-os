@@ -3,7 +3,6 @@
 // reports, in the real host with the Equipment pack installed as shipped, its tools run in the
 // sandbox, real D1. A signed-in member calls the pack's one customer tool (reportFaultAsMember,
 // over my.create) and reads with my.list; nothing is opened to the public.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -14,6 +13,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, queriesOf, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
@@ -113,11 +113,14 @@ const notFound = (r: { code?: string; inner: string | null }) =>
 async function staffAccount(name: string, permissions: string[]) {
   const id = `usr_${unique("q")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("q")}@example.com`, now, now)
-    .run();
+    id,
+    name,
+    `${unique("q")}@example.com`,
+    now,
+    now,
+  );
   const user = { id, email: "", name, role: "member" } as ActingUser;
   if (permissions.length) await run("user.setPermissions", { id, permissions }, staff(admin));
   return user;
@@ -175,18 +178,17 @@ const report = (
 
 /** The faults on an item, as stored. */
 async function faultsOn(itemId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    id: string;
+    item: string;
+    description: string;
+    severity: string;
+    state: string;
+    reporter: string | null;
+  }>(
     "SELECT id, item, description, severity, state, reporter FROM x_equipment_fault WHERE item = ? ORDER BY created_at, id",
-  )
-    .bind(itemId)
-    .all<{
-      id: string;
-      item: string;
-      description: string;
-      severity: string;
-      state: string;
-      reporter: string | null;
-    }>();
+    itemId,
+  );
   return results;
 }
 
@@ -202,9 +204,10 @@ beforeAll(async () => {
   const a = await newCustomer(staff(admin), "ann", { givenName: "Annwyl" });
   ann = a.principal;
   bob = (await newCustomer(staff(admin), "bob")).principal;
-  const row = await env.DB.prepare("SELECT manifest FROM core_extensions WHERE id = ?")
-    .bind("equipment")
-    .first<{ manifest: string }>();
+  const row = await rawSql.first<{ manifest: string }>(
+    "SELECT manifest FROM core_extensions WHERE id = ?",
+    "equipment",
+  );
   const tool = JSON.parse(row?.manifest ?? "{}").tools?.reportFaultAsMember;
   const keys = Object.keys(tool?.inputSchema?.properties ?? {});
   if (!keys.includes("itemId") && keys.includes("item")) itemKey = "item";

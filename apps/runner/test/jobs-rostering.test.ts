@@ -4,7 +4,6 @@
 // qualified for the visit type (AC 4); it is on Rostering's week and in the person's calendar
 // feed, and the time claim holds across a duty shift and a visit, so one person is never on both
 // at once (AC 5).
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -14,6 +13,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -83,11 +83,14 @@ async function refusal(call: Promise<unknown>) {
 async function staffAccount(name: string) {
   const id = `usr_${unique("jr")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("jr")}@example.com`, now, now)
-    .run();
+    id,
+    name,
+    `${unique("jr")}@example.com`,
+    now,
+    now,
+  );
   return { id, email: "", name, role: "member" } as ActingUser;
 }
 
@@ -139,9 +142,9 @@ beforeAll(async () => {
   crew = await staffAccount("Kit Crew");
   visitType = String(
     (
-      await env.DB.prepare("SELECT id FROM rec_x_jobs_visittype WHERE name = 'Plumbing'").first<{
+      await rawSql.first<{
         id: string;
-      }>()
+      }>("SELECT id FROM rec_x_jobs_visittype WHERE name = 'Plumbing'")
     )?.id,
   );
 }, 180_000);

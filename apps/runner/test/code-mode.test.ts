@@ -1,9 +1,9 @@
 // Code Mode (ADR 0042, AC8): a script runs in a Dynamic Worker as the connected user's MCP actor,
 // through the same gate and simulation as MCP tools. Tagging 30 people is one bulk-write pending
 // action in the caller's change set, and the script's own later reads see it applied.
-import { env } from "cloudflare:workers";
 import { type ActingUser, invokeByName, PERMISSIONS } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { call, context, createAdmin, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -31,9 +31,10 @@ function run(code: string, sessionId = `cap_${unique()}`, reason?: string) {
 
 beforeAll(async () => {
   admin = await createAdmin();
-  await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-    .bind(JSON.stringify({ preset: "balanced" }))
-    .run();
+  await rawSql.run(
+    "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+    JSON.stringify({ preset: "balanced" }),
+  );
 });
 
 describe("Code Mode", () => {
@@ -74,11 +75,10 @@ export default async function () {
       "person.get",
     ]);
     expect(result.pending).toHaveLength(1);
-    const pending = await env.DB.prepare(
+    const pending = await rawSql.first(
       "SELECT a.operation, a.risk, a.actor, a.bulk_size, a.reason, c.session_id FROM core_pending_action a JOIN core_change_set c ON c.id = a.change_set_id WHERE a.id = ?",
-    )
-      .bind(result.pending[0]?.actionId)
-      .first();
+      result.pending[0]?.actionId,
+    );
     expect(pending).toEqual({
       operation: "person.updateMany",
       risk: "bulk-write",
