@@ -30,11 +30,12 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "node scripts/test.mjs",
     "test:two-clients": "node scripts/test-two-clients.mjs",
     "open-operations": "node scripts/write-open-operations.mjs",
     "api-contract": "node scripts/write-api-contract.mjs",
-    "relevance:real": "RELEVANCE_REAL=1 vitest run test/ai-relevance.test.ts --silent=false"
+    "relevance:real": "RELEVANCE_REAL=1 vitest run test/ai-relevance.test.ts --silent=false",
+    "test:postgres": "vitest run --config vitest.postgres.config.ts"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.5.1",

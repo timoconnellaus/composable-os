@@ -21,6 +21,7 @@
     "cos": "node packages/create-composable-os/build.mjs && node packages/create-composable-os/dist/cli.js",
     "types": "turbo run types",
     "db:seed": "pnpm --filter @composable-os/db seed",
+    "db:postgres": "node scripts/postgres.mjs",
     "upstream:check": "node scripts/upstream-sync-check.mjs",
     "ai:replay-cache": "node scripts/ai-replay-cache.mjs",
     "eval:calibrate": "pnpm --filter @composable-os/evals-judge calibrate",

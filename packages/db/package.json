@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./postgres": "./src/postgres.ts",
     "./seed": "./src/seed.ts",
     "./client-db": "./src/client-db.ts",
     "./client-db-service": "./src/client-db-service.ts",
@@ -35,18 +36,21 @@
     "postinstall": "node scripts/schema-version.mjs",
     "build": "node scripts/schema-version.mjs",
     "typecheck": "node scripts/schema-version.mjs && tsc --noEmit",
-    "test": "node scripts/schema-version.mjs && vitest run",
-    "seed": "node scripts/seed.ts"
+    "test": "node scripts/schema-version.mjs && vitest run && vitest run --config vitest.postgres.config.ts",
+    "seed": "node scripts/seed.ts",
+    "test:postgres": "vitest run --config vitest.postgres.config.ts"
   },
   "dependencies": {
     "@composable-os/products": "workspace:*",
     "@hpke/core": "1.9.0",
-    "kysely": "0.29.8"
+    "kysely": "0.29.8",
+    "pg": "8.23.1"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.5.1",
     "@cloudflare/workers-types": "5.20261104.1",
     "@composable-os/config": "workspace:*",
+    "@types/pg": "8.23.1",
     "esbuild": "0.28.2",
     "typescript": "6.0.3",
     "vitest": "5.1.0"

@@ -566,7 +566,13 @@ cannot upgrade a D1 host.
 Spec agreed (owner, 2026-12-08). No build step is built yet. Each build step changes its own bullet
 here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — The handle, a local server and the test run
+- **Step 1** — built — PR #808 — The handle, a local server and the test run: `createPostgresCrmDb`
+  in `@composable-os/db/postgres` (pg in pipeline mode, one round trip per read and per batch, the
+  schema's advisory lock, the path set transaction-local, the value conversions), `node
+  scripts/postgres.mjs` and CI's service container; the suites stay in workerd through a
+  Hyperdrive binding's local connection string, a fresh schema per test file. Core's
+  `integration-events.test.ts` runs there over a throwaway fixture, its pipeline case an expected
+  failure until step 5 (the pipeline's SQLite SQL).
 
 - **Step 2** — not built — needs: step 1 — Errors: the normal form, the decoder, `errors.ts` on a table
 
