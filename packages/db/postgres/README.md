@@ -7,6 +7,7 @@ switch (stage 67 step 14, ADR 1101). Nothing on SQLite or D1 reads these files.
 | --- | --- | --- |
 | `types.tsv` | The type map: every column of every core table, its Postgres type and the rule that placed it | The generator; `judgment` rows by a person |
 | `baseline.sql` | Tables, columns, defaults, primary keys, unique constraints, checks, indexes (partial and expression ones too) and foreign keys | The generator, from the map |
+| `search.sql` | Search by words: the functions that reduce text to words and build a query, and a generated `tsvector` column (`words`) with a GIN index on `core_search_docs` and `core_published_text`, in place of the two FTS5 tables and their six sync triggers | A person |
 | `seeds.sql` | The rows the SQLite migrations leave in an empty database (the agreements' revision row, the document counters' series, the starter journeys, the note kinds, the default settings …), in the map's types | The generator (`seeds.ts`), from a migrated SQLite database; its decisions by a person |
 | `views.sql` | The 36 views in their final form, in the map's types | A person |
 | `triggers/<area>.sql` | The triggers, ported by hand, one file per area (records, audit, capacity, subscriptions, rostering, checklists, agreements, commerce, finance, content), each table's triggers together | A person, by the conventions below |
@@ -26,7 +27,7 @@ place and on a check, default or index it has no rule to translate: add a `judgm
 rule, never a guess. `packages/db/test-postgres/baseline.test.ts` applies the files in their
 order (below) to a fresh schema in one batch and checks every column against the map;
 `seeds.test.ts` checks that every table SQLite's migrations leave rows in holds the same rows; `triggers.test.ts` checks that every SQLite trigger and view at the schema version is there
-by name (or is a listed exception, with its reason), that every rule code is raised, and tests
+by name (or is replaced, as the six search sync triggers are by `search.sql`), that every rule code is raised, and tests
 every write guard and a sample of each area's rules.
 
 ## The order a schema is built in
@@ -36,8 +37,9 @@ One batch, in this order (`test-postgres/baseline-files.ts`, `baselineStatements
 1. `baseline.sql`: the tables, indexes and foreign keys.
 2. `seeds.sql`: the seed rows, before any trigger exists, so no ported rule refuses one (some
    refuse exactly such an insert: a second `core_agreement_rev` row, a counter's series).
-3. `views.sql`.
-4. `triggers/<area>.sql`, in name order.
+3. `search.sql`.
+4. `views.sql`.
+5. `triggers/<area>.sql`, in name order.
 
 ## The seed rows
 
@@ -160,16 +162,69 @@ final form.
 - **`core_outside_version`** stands the suppressions' newest `created_at` in for SQLite's
   `max(rowid)`, which Postgres has not.
 
+## Search (step 6)
+
+`search.sql` replaces SQLite's FTS5 tables (`core_search`, 0006; `core_published_text_fts`,
+0970). Each content table gains `words`, a `tsvector` generated from the row (title or heading
+weight A, body weight B) with a GIN index; Postgres keeps it in step with the row, so the six FTS5
+sync triggers (`core_search_docs_ai/ad/au`, `core_published_text_ai/ad/au`) have nothing to do
+and are not ported (`triggers.test.ts` lists them as REPLACED and checks the column), and no
+reader joins on `rowid`. The triggers that rebuild a record's row in `core_search_docs` are
+ported in `triggers/records.sql`. The statements readers run are `src/search.ts`
+(`@composable-os/db/search`): `searchDocs` and `searchPublishedText`, tested in
+`test-postgres/search.test.ts`.
+
+- **A word** (`core_search_words`, on the text and on what is typed alike): decomposed (NFD),
+  the combining accents U+0300–U+036F dropped, recomposed (NFC), and every run of what is not a
+  letter or digit made one space; then the `simple` configuration lowers the case and does no
+  stemming and has no stop words. Not the `unaccent` extension the spec names: it would need
+  `CREATE EXTENSION` per database (in `prepareDatabase`), and it is not immutable, so a
+  generated column could use it only through a wrapper that claims it is; `normalize` is built
+  in and immutable, and removes accents as `remove_diacritics` did.
+- **Letters and digits are the database's** (`[[:alnum:]]` under its default collation): its
+  `LC_CTYPE` must be a UTF-8 locale (`C.UTF-8`, `en_US.UTF-8`), not `C`, under which only
+  ASCII letters count. `search.test.ts` checks that Greek is found.
+- **A query** (`core_search_query`): at most 8 distinct words of the text, each a prefix term
+  (`'ada':*`), all required (`&`), as `ftsQuery` builds them; or any (`|`, hybrid search's
+  second list); or whole words in titles only (`'ada':A`, the assistant's memory lookup,
+  FTS5's `title : (…)`). The words hold only letters and digits by then, so nothing typed
+  reaches `to_tsquery`'s syntax; NUL, which Postgres text cannot hold, is a space. No word: the
+  query is `NULL`, which matches nothing.
+- **Ranking**: `ts_rank_cd` with a body word weighed a tenth of a title word (`core_search_docs`)
+  or a fifth of a heading word (`core_published_text`), as the `bm25` weights were; ties by id.
+
+How it differs from SQLite's FTS5:
+
+- **The same records match** for letters with Latin accents, case, emails and domains split at
+  their punctuation, apostrophes, underscores, hyphens and decimal points, prefixes, and several
+  words. Letters with no decomposition (`ø`, `ł`, `ß`, `æ`) stay as they are.
+- **Other combining marks** (Hebrew points, the vowel signs of Indic scripts) are not letters to
+  `[[:alnum:]]`, so they split a word on Postgres; core's `searchTerms` drops every mark, so a
+  word in such a script may not be found.
+- **Order can differ.** `ts_rank_cd` counts how close and how weighed the matches are; `bm25`
+  weighed a word by how rare it is in the index and a short document over a long one. Title hits
+  still come before body hits.
+- **Snippets differ.** `ts_headline` reads the original text with Postgres's own parser, which
+  keeps an email, a host or a URL whole and keeps accents. So a match on the first part of an
+  email marks the whole address, a match on a later part (`example` in `ada@example.com`) or on
+  an accented word typed without its accent (`zoe` for `Zoë`) is not marked, and the snippet
+  is then the body's start with no mark (core then shows no snippet in `search.global` and the
+  plain body in `content.search`, as when FTS5 marked nothing). It picks its own fragment, counts words its own way and adds no `…` where it cuts.
+- **No `optimize`.** Erasing a person merged FTS5's segments so the erased words left its
+  storage; on Postgres the words are in the row, gone with it (its dead tuple until vacuum).
+- **A one- or two-letter prefix** scans more of the GIN index than FTS5's prefix indexes
+  (`prefix = '2 3'`) did; `content.search` already ignores one-letter words.
+
 ## Ported, and left (schema version 1870)
 
 | Part | At the SQLite schema | Ported | Left |
 | --- | --- | --- | --- |
 | Tables, columns, defaults, keys, uniques, checks, foreign keys | 286 tables, 2,882 columns | All, generated | Re-run on each merge |
 | Indexes | 418 (168 partial) | All, generated | Re-run on each merge |
-| Triggers | 369 on 117 tables | 363 | 6 search sync triggers (step 6) |
+| Triggers | 369 on 117 tables | 363 | 0: the other 6 are replaced (search sync, below) |
 | Of those, write guards (`core_*_guard_check`) | 13 | 13 | 0 |
-| Of those, search sync triggers | 6 | 0 | 6 (step 6: they go) |
+| Of those, search sync triggers | 6 | Replaced by the generated `words` columns (`search.sql`) | 0 |
 | Rule codes | 174 distinct, in 445 `RAISE(ABORT)` and 13 `RAISE(IGNORE)` | 174, held equal by `triggers.test.ts` | 0 |
 | Views | 36 | 36 | 0 |
 | Seed rows the migrations insert | 27 rows in 9 tables (and `core_meta`'s `schema_version`, the runner's) | All 27, generated in `seeds.sql` | 0 |
-| Full-text tables | 2 (`core_search`, `core_published_text_fts`) | 0 | 2 (step 6) |
+| Full-text tables | 2 (`core_search`, `core_published_text_fts`) | Both, as `tsvector` columns with GIN indexes (`search.sql`) | Core's readers (step 5) |

@@ -1,6 +1,6 @@
 // The Postgres baseline's files (packages/db/postgres), read at build time, and the statements that
-// build a fresh schema from them in order: the generated tables, the generated seed rows, the
-// views, then each area's triggers (README.md beside them).
+// build a fresh schema from them in order: the generated tables, the generated seed rows, search,
+// the views, then each area's triggers (README.md beside them).
 import { splitPostgresStatements } from "../testing/postgres.ts";
 
 export const files = import.meta.glob<string>("../postgres/**/*.{sql,tsv}", {
@@ -26,6 +26,7 @@ export const triggerFiles = Object.keys(files)
 export const baselineStatements = (): string[] => [
   ...splitPostgresStatements(read("baseline.sql")),
   ...splitPostgresStatements(read("seeds.sql")),
+  ...splitPostgresStatements(read("search.sql")),
   ...splitPostgresStatements(read("views.sql")),
   ...triggerFiles.flatMap((name) => splitPostgresStatements(read(name))),
 ];

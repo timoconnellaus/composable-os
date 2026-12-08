@@ -511,7 +511,7 @@ function main(): void {
     unplaced.push(`${stale}: a judgment in types.tsv for a column that no longer exists`);
 
   const report = [
-    `${rows.size} columns in ${tables.length} tables (${virtual.length} full-text tables left to step 6).`,
+    `${rows.size} columns in ${tables.length} tables (${virtual.length} full-text tables, replaced by search.sql).`,
     "Placed by rule:",
     ...[...counts].sort((a, b) => b[1] - a[1]).map(([rule, n]) => `  ${rule.padEnd(22)} ${n}`),
   ];
