@@ -104,14 +104,20 @@ export interface DeployablePackage {
  * the hosted control plane (hosts/crm/apps/control: crm-control and crm-dispatch, ADR 0210) is our own
  * service, deployed by docs/saas-go-live.md, never part of a customer's deployment. The proof Worker
  * of a client's database (apps/client-db-proof, stage 66 step 1, ADR 0612) is a measurement,
- * deployed only by hand by .github/workflows/client-db-proof.yml. The Worker that holds clients'
+ * deployed only by hand by .github/workflows/client-db-proof.yml, and so is the proof of the Postgres
+ * handle through Hyperdrive (apps/pg-proof, stage 67), by its own scripts/deploy.mjs. The Worker that holds clients'
  * databases (apps/client-db, stage 66 step 2, ADR 0614), the operator's Worker (apps/operator,
  * step 7, ADR 0618) and cos-front (apps/front, step 8, ADR 0619) are released as `fleet` Workers: optional, and deployed only on a deployment
  * whose state is a fleet's (packages/release fleet.ts), never on a single-client one, as is the checks
  * sandbox (apps/checks, stage 87 step 4, ADR 1092): cos-checks and its container, whose image
  * release.yml pushes to the fleet's account.
  */
-const NOT_RELEASED = new Set(["apps/marketing", "apps/docs", "apps/client-db-proof"]);
+const NOT_RELEASED = new Set([
+  "apps/marketing",
+  "apps/docs",
+  "apps/client-db-proof",
+  "apps/pg-proof",
+]);
 
 /** Every wrangler.jsonc under apps/ and packages/, sorted by directory. */
 export function readDeployablePackages(root: string): DeployablePackage[] {

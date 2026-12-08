@@ -418,7 +418,7 @@ export interface CoreAgreementDeskGuardTable {
 
 export interface CoreAgreementDeskSessionTable {
   id: string;
-  person_id: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  person_id: ColumnType<string | null, string | null | undefined, string | null>;
   dependant_ids: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
   device_id: string;
   claimed_device_id: ColumnType<string | null, string | null | undefined, string | null>;
@@ -564,7 +564,7 @@ export interface CoreAgreementVersionTable {
   published_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   published_by: string;
   draft_rev: number;
-  hash: ColumnType<JsonValue, JsonInput, JsonInput>;
+  hash: string;
 }
 
 export interface CoreAiCacheEstimateTable {
@@ -2096,9 +2096,9 @@ export interface CoreJourneyVersionTable {
   id: string;
   journey_id: string;
   number: number;
-  definition: string;
+  definition: ColumnType<JsonValue, JsonInput, JsonInput>;
   summary: string;
-  hash: ColumnType<JsonValue, JsonInput, JsonInput>;
+  hash: string;
   draft_rev: number;
   drafted_by: "person" | "assistant";
   published_at: ColumnType<Instant, Instant | Date, Instant | Date>;
@@ -3371,7 +3371,7 @@ export interface CoreRecordAcceptanceTable {
   record_id: string;
   point: string;
   decision: "accepted" | "declined";
-  fingerprint: ColumnType<JsonValue, JsonInput, JsonInput>;
+  fingerprint: string;
   snapshot: ColumnType<JsonValue, JsonInput, JsonInput>;
   document_id: ColumnType<string | null, string | null | undefined, string | null>;
   version_id: ColumnType<string | null, string | null | undefined, string | null>;

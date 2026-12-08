@@ -186,7 +186,7 @@ core_agreement_acceptance	id	TEXT	text	kysely-text
 core_agreement_acceptance	document_id	TEXT	text	kysely-text	
 core_agreement_acceptance	version_id	TEXT	text	kysely-text	
 core_agreement_acceptance	shown_hash	TEXT	text	kysely-text	
-core_agreement_acceptance	context	TEXT	text	kysely-text	
+core_agreement_acceptance	context	TEXT	text	judgment	JSON (core_agreement_acceptance_new requires it valid), kept as text: the host hashes its exact text into shown_hash, which jsonb would not keep
 core_agreement_acceptance	person_id	TEXT	text	kysely-text	
 core_agreement_acceptance	by	TEXT	text	kysely-text	
 core_agreement_acceptance	agent_person_id	TEXT	text	kysely-text	
@@ -233,7 +233,7 @@ core_agreement_copy	guardian_ended_at	TEXT	timestamptz	name-instant
 core_agreement_desk_guard	session_id	TEXT	text	kysely-text	
 core_agreement_desk_guard	device_id	TEXT	text	kysely-text	
 core_agreement_desk_session	id	TEXT	text	kysely-text	
-core_agreement_desk_session	person_id	TEXT	jsonb	comment-json	
+core_agreement_desk_session	person_id	TEXT	text	judgment	a Person's id: the triggers compare it with core_person.id; the comment's JSON list is dependant_ids
 core_agreement_desk_session	dependant_ids	TEXT	jsonb	check-json	
 core_agreement_desk_session	device_id	TEXT	text	kysely-text	
 core_agreement_desk_session	claimed_device_id	TEXT	text	kysely-text	
@@ -300,7 +300,7 @@ core_agreement_version	effective_from	TEXT	timestamptz	judgment	compared with no
 core_agreement_version	published_at	TEXT	timestamptz	name-instant	
 core_agreement_version	published_by	TEXT	text	kysely-text	
 core_agreement_version	draft_rev	INTEGER	bigint	kysely-number	
-core_agreement_version	hash	TEXT	jsonb	comment-json	
+core_agreement_version	hash	TEXT	text	judgment	a SHA-256 in hex (its check says 64 characters); core_agreement_acceptance_new compares it with shown_hash, which is text
 core_ai_cache_estimate	provider	TEXT	text	kysely-text	
 core_ai_cache_estimate	model	TEXT	text	kysely-text	
 core_ai_cache_estimate	state	TEXT	jsonb	check-json	
@@ -1318,9 +1318,9 @@ core_journey_step_log	detail	TEXT	jsonb	comment-json
 core_journey_version	id	TEXT	text	kysely-text	
 core_journey_version	journey_id	TEXT	text	kysely-text	
 core_journey_version	number	INTEGER	bigint	kysely-number	
-core_journey_version	definition	TEXT	text	kysely-text	
+core_journey_version	definition	TEXT	jsonb	judgment	the journey's JSON definition: core_journey_version_from_draft requires it equal to core_journey.draft, which is jsonb
 core_journey_version	summary	TEXT	text	kysely-text	
-core_journey_version	hash	TEXT	jsonb	comment-json	
+core_journey_version	hash	TEXT	text	judgment	a SHA-256 in hex (64 characters, its check says so); the comment names the JSON it is the hash of, not its own kind
 core_journey_version	draft_rev	INTEGER	bigint	kysely-number	
 core_journey_version	drafted_by	TEXT	text	kysely-text	
 core_journey_version	published_at	TEXT	timestamptz	name-instant	
@@ -2197,7 +2197,7 @@ core_record_acceptance	object	TEXT	text	kysely-text
 core_record_acceptance	record_id	TEXT	text	kysely-text	
 core_record_acceptance	point	TEXT	text	kysely-text	
 core_record_acceptance	decision	TEXT	text	kysely-text	
-core_record_acceptance	fingerprint	TEXT	jsonb	comment-json	
+core_record_acceptance	fingerprint	TEXT	text	judgment	a SHA-256 in hex of the snapshot (its check says 64 characters); the comment names the JSON it is the hash of
 core_record_acceptance	snapshot	TEXT	jsonb	check-json	
 core_record_acceptance	document_id	TEXT	text	kysely-text	
 core_record_acceptance	version_id	TEXT	text	kysely-text	

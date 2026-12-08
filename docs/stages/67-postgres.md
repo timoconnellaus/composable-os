@@ -572,7 +572,16 @@ here (CONTRIBUTING.md, Working in parallel).
   scripts/postgres.mjs` and CI's service container; the suites stay in workerd through a
   Hyperdrive binding's local connection string, a fresh schema per test file. Core's
   `integration-events.test.ts` runs there over a throwaway fixture, its pipeline case an expected
-  failure until step 5 (the pipeline's SQLite SQL).
+  failure until step 5 (the pipeline's SQLite SQL). Seen on a real Hyperdrive and Neon (2026-12-08,
+  [`docs/research/postgres-through-hyperdrive.md`](../research/postgres-through-hyperdrive.md),
+  `apps/pg-proof`), where step 1 could not check: pipelined units pass through and keep one server
+  connection for the transaction; 200 interleaved reads of two schemas saw no wrong row; Neon allows
+  the role's empty default path (it reaches Hyperdrive's older connections only as they are
+  replaced). Not as step 1 assumed: a unit is one round trip from the Worker to Hyperdrive, but
+  Hyperdrive forwards each statement's Sync to Postgres in turn (about 2 ms each beside the
+  database: a read 11 ms against a bare query's 5, a batch of 20 statements 47); one Sync per unit
+  costs one round trip (7 ms) and is what the handle should send. Every closed connection emits an
+  `error` event ("This socket has been closed") that needs a listener.
 
 - **Step 2** — built — PR #819 — Errors: the normal form, the decoder, `errors.ts` on a table
   `@composable-os/db/errors` (`database-error.ts`): `rule` (code, detail), `unique` (table, columns
@@ -583,15 +592,18 @@ here (CONTRIBUTING.md, Working in parallel).
   check); core's other readers and `sql-export.ts` read the normal form. The baseline generator keeps
   a named CHECK's name. Left: nothing retries a `serialization` failure yet.
 
-- **Step 3** — in progress — branch `postgres-step-3-baseline` — The baseline: generator, ported triggers, views, checks, guards, date functions, the rule-code check
-  First part built: the generator (`packages/db/scripts/postgres-baseline/generate.ts`, re-run with
+- **Step 3** — built — PR #817 — The baseline: generator, ported triggers, views, checks, guards, date functions, the rule-code check
+  The generator (`packages/db/scripts/postgres-baseline/generate.ts`, re-run with
   `pnpm --filter @composable-os/db postgres:baseline`, `--check` for stale files) writes the
-  reviewed type map (`packages/db/postgres/types.tsv`, 2,882 columns of 286 tables, 45 by judgment),
+  reviewed type map (`packages/db/postgres/types.tsv`, 2,882 columns of 286 tables, 51 by judgment),
   `baseline.sql` (tables, defaults, keys, uniques, checks, 418 indexes, foreign keys) and the
-  Kysely types `src/schema-postgres.ts`; four triggers ported by hand as worked examples
-  (`triggers.sql`), the conventions in `packages/db/postgres/README.md`; `baseline.test.ts` applies
-  both to a fresh schema. Left: 365 triggers (12 write guards), 36 views, 2 full-text tables
-  (step 6), the rule-code check (168 of 174 codes unported).
+  Kysely types `src/schema-postgres.ts`. Ported by hand (conventions and differences in
+  `packages/db/postgres/README.md`): 363 of 369 triggers in `triggers/<area>.sql` (all 13 write
+  guards, all 174 rule codes), all 36 views in `views.sql`. `test-postgres/baseline.test.ts` and
+  `triggers.test.ts` apply them to a fresh schema in one batch, hold every trigger, view and rule
+  code to the SQLite migrations at 1870, and test every guard and a sample of each area. Left: the
+  6 search sync triggers and 2 full-text tables (step 6); the migrations' seed rows (`core_agreement_rev`'s,
+  `core_document_counter`'s and others), not in the baseline.
 
 - **Step 4** — built — PR #814 — Fixtures: `rawSql` (`run`, `first`, `all`, and `statement` and
   `batch` for the tests that batch) in `packages/core/test/database.ts`, over `env.DB` in the D1 run

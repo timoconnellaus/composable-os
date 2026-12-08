@@ -7,7 +7,8 @@ switch (stage 67 step 14, ADR 1101). Nothing on SQLite or D1 reads these files.
 | --- | --- | --- |
 | `types.tsv` | The type map: every column of every core table, its Postgres type and the rule that placed it | The generator; `judgment` rows by a person |
 | `baseline.sql` | Tables, columns, defaults, primary keys, unique constraints, checks, indexes (partial and expression ones too) and foreign keys | The generator, from the map |
-| `triggers.sql` | The triggers, ported by hand | A person, by the conventions below |
+| `views.sql` | The 36 views in their final form, in the map's types | A person |
+| `triggers/<area>.sql` | The triggers, ported by hand, one file per area (records, audit, capacity, subscriptions, rostering, checklists, agreements, commerce, finance, content), each table's triggers together | A person, by the conventions below |
 | `../src/schema-postgres.ts` | The Kysely table types for Postgres, beside the SQLite ones in `schema.ts` | The generator, from the map |
 
 ## Running the generator
@@ -21,8 +22,11 @@ node packages/db/scripts/postgres-baseline/generate.ts --check  # fail if any of
 database, reads the tables back, places a type for every column and writes the three files. Run
 it after every merge of `main` into `postgres`. It fails, naming each one, on a column it cannot
 place and on a check, default or index it has no rule to translate: add a `judgment` row or a
-rule, never a guess. `packages/db/test-postgres/baseline.test.ts` applies `baseline.sql` and
-`triggers.sql` to a fresh schema and checks every column against the map.
+rule, never a guess. `packages/db/test-postgres/baseline.test.ts` applies `baseline.sql`,
+`views.sql` and `triggers/` to a fresh schema in one batch and checks every column against the
+map; `triggers.test.ts` checks that every SQLite trigger and view at the schema version is there
+by name (or is a listed exception, with its reason), that every rule code is raised, and tests
+every write guard and a sample of each area's rules.
 
 ## How a column's type is placed
 
@@ -70,7 +74,8 @@ an instant), it stays `text` by judgment, marked TWO KINDS, until core splits or
 ## Porting a trigger (the conventions)
 
 Every SQLite trigger becomes a PL/pgSQL function and a trigger, both with the trigger's SQLite
-name, in `triggers.sql`.
+name, in its area's file in `triggers/`, after a comment naming the migration that made its
+final form.
 
 - **The rule code is the whole message.** `RAISE(ABORT, 'core_x')` is
   `RAISE EXCEPTION 'core_x'` (SQLSTATE P0001, raise_exception), so the error decoder (step 2)
@@ -80,16 +85,21 @@ name, in `triggers.sql`.
 - **`RAISE(IGNORE)` is `RETURN NULL`** from a `BEFORE … FOR EACH ROW` trigger: the row is not
   written and the statement goes on. A trigger that lets the row through ends `RETURN NEW` (`OLD`
   for `DELETE`). The guard tables (`core_*_guard`) store nothing: their function always ends
-  `RETURN NULL`.
+  `RETURN NULL`, but for `core_record_accept_guard`, which SQLite stores when the acceptance is
+  there (its trigger has no `RAISE(IGNORE)`), and so does the port.
 - **`SELECT CASE WHEN … THEN RAISE(…) END`** becomes `IF … ELSIF … END IF` in the same order,
   so the first matching branch raises, as SQLite's `CASE` does.
 - **`WHEN` and `UPDATE OF`** are kept on the `CREATE TRIGGER`: Postgres has both, with the same
-  meaning (`UPDATE OF` fires when the column is named in `SET`).
+  meaning (`UPDATE OF` fires when the column is named in `SET`). Postgres refuses a subquery in
+  `WHEN`: such a condition goes into the function as an `IF`, and its comment says so.
 - **Order.** SQLite fires a table's triggers for one event newest first; Postgres fires them in
   name order. Where two triggers on one table and event can refuse the same write with different
   codes, the Postgres name gets a prefix that sorts them as SQLite fired them:
   `<table>_<nn>_<rest>`, `nn` counting from `10` in SQLite's firing order (the one created last
-  is `10`). Where no write can meet two of them, the names stay as they are.
+  is `10`). Where no write can meet two of them, the names stay as they are. In practice the
+  prefix was given mechanically: to every trigger of a table, timing and event where two or more
+  raise different codes (32 groups, 86 triggers), since proving that no write meets two was not
+  sure in every case. The function keeps the SQLite name.
 - **Recursion.** D1 runs with recursive triggers off (0811, 0815, 0851 say so): a trigger's own
   writes do not fire it again. Postgres always fires them. A ported trigger that writes to a
   table whose triggers could lead back to it is created with
@@ -105,7 +115,23 @@ name, in `triggers.sql`.
   client's schema), so one file serves every client's schema.
 - **Writing the file:** one statement per `;` at a line's end; a function body is
   `$$ … $$`, with `$$` alone on the line that ends it (`splitPostgresStatements`,
-  `testing/postgres.ts`, splits it so). Each ported trigger gets a test that it raises its code.
+  `testing/postgres.ts`, splits it so). The write guards and a sample of each area are tested
+  (`triggers.test.ts`); every rule code is checked by name.
+
+## Where the port behaves differently
+
+- **JSON compares by value.** A `jsonb` column equals another with the same value, not the same
+  text (SQLite compared JSON as text).
+- **JSON in a message** is `json_build_object`'s text: the keys in SQLite's order, with spaces
+  SQLite did not write (`{"object" : "class", …}`); it parses to the same value.
+- **AFTER row triggers** run at the end of the statement, not after each row: a trigger that
+  counts rows of its table (`core_user_first_admin`, `core_invoice_event_in_order`) sees every
+  row of a many-row statement. Core writes those rows one at a time.
+- **`now()`** is the transaction's start time for every statement of a batch.
+- **`string_agg`** orders as its `ORDER BY` says; SQLite's `group_concat` had no order. Where the
+  order matters it is given.
+- **`core_outside_version`** stands the suppressions' newest `created_at` in for SQLite's
+  `max(rowid)`, which Postgres has not.
 
 ## Ported, and left (schema version 1870)
 
@@ -113,9 +139,10 @@ name, in `triggers.sql`.
 | --- | --- | --- | --- |
 | Tables, columns, defaults, keys, uniques, checks, foreign keys | 286 tables, 2,882 columns | All, generated | Re-run on each merge |
 | Indexes | 418 (168 partial) | All, generated | Re-run on each merge |
-| Triggers | 369 on 117 tables | 4 (`core_write_guard_check`, `core_staff_time_insert`, `core_staff_time_update`, `core_agreement_document_draft_rev`) | 365 |
-| Of those, write guards (`core_*_guard_check`) | 13 | 1 (`core_write_guard`) | 12 |
+| Triggers | 369 on 117 tables | 363 | 6 search sync triggers (step 6) |
+| Of those, write guards (`core_*_guard_check`) | 13 | 13 | 0 |
 | Of those, search sync triggers | 6 | 0 | 6 (step 6: they go) |
-| Rule codes | 174 distinct, in 445 `RAISE(ABORT)` and 13 `RAISE(IGNORE)` | 6 codes | 168, and the check that holds the lists equal |
-| Views | 36 | 0 | 36 |
+| Rule codes | 174 distinct, in 445 `RAISE(ABORT)` and 13 `RAISE(IGNORE)` | 174, held equal by `triggers.test.ts` | 0 |
+| Views | 36 | 36 | 0 |
+| Seed rows the migrations insert (such as `core_agreement_rev`'s row 1 and `core_document_counter`'s series, which their triggers then refuse to insert) | Among 43 top-level `INSERT`s, some of which only copy rows across a table rebuild | 0 | All: the baseline is the schema; where the seeds go is not decided here |
 | Full-text tables | 2 (`core_search`, `core_published_text_fts`) | 0 | 2 (step 6) |
