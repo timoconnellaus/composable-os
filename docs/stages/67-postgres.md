@@ -1093,6 +1093,15 @@ here (CONTRIBUTING.md, Working in parallel).
   failing. Seen on the way, for step 13: `catalogue()` scans `pg_class` for `current_schema()`
   (no index on the namespace alone), so its cost grows with every client's schema in a fleet's
   database.
+  **Main merged in (branch `postgres-5-main`):** #825, #828 and #844; the CLI's and the release
+  build's conflicts keep both sides (the Postgres flags and `manifest.postgres` beside #825's
+  `--images-pushed`, `--checksums-only`, `manifest.platform` and `manifest.host`). The baseline's
+  `--check` is clean and the fixtures codemod moves nothing. Run 48089357780's two failures were not
+  Postgres's: CI's "npm packages" built the default build host's release (the fixture, since stage
+  92 Part D) while `check-npm-packages.ts` asked `cos create` for `DEFAULT_HOST`'s (crm), which went
+  to GitHub for it; it now defaults to `BUILD_HOST`. The two desk cases in `bookings.spec.ts` waited
+  for a "Front desk" tab the fixture product (#821) labels "Book someone in" (the run's page
+  snapshot shows it); the full e2e suite had not run on main since #821. Not yet confirmed by a CI run.
 
 - **Step 10** — in progress — branch `postgres-step-10-host` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
   **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1
