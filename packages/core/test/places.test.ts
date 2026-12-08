@@ -18,6 +18,7 @@ import {
   setDeployedProduct,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
 
@@ -80,7 +81,7 @@ async function install(
   manifest: { id: string; version: string },
   source: "shipped" | "runtime" = "shipped",
 ) {
-  await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(manifest.id).run();
+  await rawSql.run("DELETE FROM core_extensions WHERE id = ?", manifest.id);
   await db.query
     .insertInto("core_extensions")
     .values({
@@ -100,9 +101,7 @@ async function install(
 async function account(role: "admin" | "member" | "viewer", packRole?: string) {
   const user = await createUser(role);
   if (packRole) {
-    await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-      .bind(packRole, user.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", packRole, user.id);
   }
   return user;
 }
@@ -120,7 +119,7 @@ let owner: ActingUser;
 beforeAll(async () => {
   setBuiltScreens(BUILT);
   owner = await createUser("admin");
-  await env.DB.prepare("DELETE FROM core_extensions").run();
+  await rawSql.run("DELETE FROM core_extensions");
   for (const id of TWELVE) await install(manifestOf(id));
   setDeployedProduct({ [PRODUCT_VAR]: "gym" });
 });
@@ -306,7 +305,7 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
   });
 
   it("drops an uninstalled pack's tabs, and a place left with none", async () => {
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id IN ('shop', 'equipment')").run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id IN ('shop', 'equipment')");
     try {
       const answer = await placesOf(await account("admin"));
       expect(labels(answer)).not.toContain("Equipment");
@@ -334,7 +333,7 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
       expect(tabsOf(answer, "payments")).toContain("Discounts");
       expect(tabsOf(answer, "payments").slice(0, 2)).toEqual(["Orders", "Recurring payments"]);
     } finally {
-      await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'offers'").run();
+      await rawSql.run("DELETE FROM core_extensions WHERE id = 'offers'");
     }
   });
 
@@ -347,7 +346,7 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
       expect(answer.places.at(-1)).toMatchObject({ key: "garden", label: "Garden" });
       expect(tabsOf(answer, "garden")).toEqual(["Garden plots"]);
     } finally {
-      await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'studio'").run();
+      await rawSql.run("DELETE FROM core_extensions WHERE id = 'studio'");
     }
   });
 
@@ -362,7 +361,7 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     // The pipeline's own reads, plus the account's rights and the installed manifests: the same
     // two statements `screens.mine` reads, the preset being code.
     expect(many).toBe(await counted("screens.mine"));
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id NOT IN ('bookings')").run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id NOT IN ('bookings')");
     try {
       expect(await counted("places.mine")).toBe(many);
     } finally {

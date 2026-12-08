@@ -32,6 +32,7 @@ import {
   markFailed,
   type VisiblePackItem,
 } from "../src/today/pack.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { db } from "./helpers.ts";
 import {
@@ -126,14 +127,14 @@ describe.skipIf(clientScopesHeld())("module-level state on a host that serves ma
   it("keeps each client's schema names apart (dashboards' and Today's validator)", async () => {
     forgetSchemaNames();
     const view = `x_${extId("ownview")}_v`;
-    await env.DB.prepare(`CREATE VIEW ${view} AS SELECT 1 AS one`).run();
+    await rawSql.run(`CREATE VIEW ${view} AS SELECT 1 AS one`);
     try {
       const own = await asOwnClient(() => schemaNames(db.query));
       expect(own.has(view)).toBe(true);
       const theirs = await asOtherClient(() => schemaNames(otherDb.query));
       expect(theirs.has(view)).toBe(false);
     } finally {
-      await env.DB.prepare(`DROP VIEW ${view}`).run();
+      await rawSql.run(`DROP VIEW ${view}`);
       forgetSchemaNames();
     }
   });
@@ -156,11 +157,11 @@ describe.skipIf(clientScopesHeld())("module-level state on a host that serves ma
 
   it("puts the client in the public content cache's key, though a copied database shares its epoch (review of #522, M3)", async () => {
     const object = `probe${extId("content")}.page`;
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_content_generation (object_type, generation, epoch, changed_at) VALUES (?, 1, 'same-epoch', ?)",
-    )
-      .bind(object, new Date().toISOString())
-      .run();
+      object,
+      new Date().toISOString(),
+    );
     const stored = new Map<string, Response>();
     setContentCacheStore({
       async match(request) {

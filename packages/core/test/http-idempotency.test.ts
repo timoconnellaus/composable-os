@@ -28,6 +28,7 @@ import {
   PUBLIC,
   REQUEST,
 } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { opRequest, surfaceOver } from "./http-helpers.ts";
 
@@ -126,11 +127,11 @@ async function send(
 
 const requestsOf = async (customer: Customer, text: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ n: number }>(
       `SELECT count(*) AS n FROM ${objectTableOf(REQUEST)} WHERE text = ? AND asker = ?`,
+      text,
+      customer.principal.personId,
     )
-      .bind(text, customer.principal.personId)
-      .first<{ n: number }>()
   )?.n;
 
 describe("a write with a key", () => {
@@ -455,10 +456,8 @@ describe("claims", () => {
     ];
     await db.batch(statements("one"));
     await expect(db.batch(statements("two"))).rejects.toThrow(/UNIQUE/);
-    const metas = await env.DB.prepare("SELECT key FROM core_meta WHERE key LIKE ?")
-      .bind(`${marker}%`)
-      .all();
-    expect(metas.results).toEqual([{ key: `${marker}:one` }]);
+    const metas = await rawSql.all("SELECT key FROM core_meta WHERE key LIKE ?", `${marker}%`);
+    expect(metas).toEqual([{ key: `${marker}:one` }]);
   });
 });
 
@@ -517,11 +516,14 @@ it("erasing a person removes their stored replies, and any other reply that name
   const c = await createCustomer(admin, "C");
   // The fixtures' principals have no account row; this one needs one for erase to find.
   const at = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_customer (id, person_id, email, email_verified, status, link_state, created_at, updated_at) VALUES (?, ?, ?, 1, 'active', 'linked', ?, ?)",
-  )
-    .bind(c.principal.customerId, c.principal.personId, `${unique("c")}@example.com`, at, at)
-    .run();
+    c.principal.customerId,
+    c.principal.personId,
+    `${unique("c")}@example.com`,
+    at,
+    at,
+  );
   const mine = crypto.randomUUID();
   await send("fixture.countedCreate", { text: unique("erase") }, outside(c.principal), mine);
   // A staff write about them, whose stored reply holds their name.

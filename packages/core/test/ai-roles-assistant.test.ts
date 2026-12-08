@@ -21,6 +21,7 @@ import {
   SHIPPED_ROLES,
 } from "../src/index.ts";
 import { fakeOpenAiServer, testRunner } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 
 const DEEPSEEK = {
@@ -32,7 +33,7 @@ const DEEPSEEK = {
 let warn: ReturnType<typeof vi.spyOn>;
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = ?").bind(AI_SETTINGS).run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = ?", AI_SETTINGS);
   resetLegacyRoleWarnings();
   warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -93,21 +94,23 @@ describe("the old `assistant` role", () => {
   it("is moved to assistant.core in stored admin settings by migration 0351", async () => {
     const legacy = JSON.stringify({ roles: { assistant: DEEPSEEK, build: DEEPSEEK }, byok: [] });
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, NULL)",
-    )
-      .bind(AI_SETTINGS, legacy, now)
-      .run();
+      AI_SETTINGS,
+      legacy,
+      now,
+    );
     // Before the migration the code still reads it, with a warning.
     expect((await loadAiSettings(db.query)).roles["assistant.core"]).toEqual(DEEPSEEK);
     expect(String(warn.mock.calls[0]?.[0])).toMatch(/ai_settings/);
 
     const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0351_"));
     expect(migration).toBeDefined();
-    for (const query of migration?.queries ?? []) await env.DB.prepare(query).run();
-    const row = await env.DB.prepare("SELECT value FROM core_settings WHERE key = ?")
-      .bind(AI_SETTINGS)
-      .first<{ value: string }>();
+    for (const query of migration?.queries ?? []) await rawSql.run(query);
+    const row = await rawSql.first<{ value: string }>(
+      "SELECT value FROM core_settings WHERE key = ?",
+      AI_SETTINGS,
+    );
     const stored = JSON.parse(row?.value ?? "{}") as { roles: Record<string, unknown> };
     expect(Object.keys(stored.roles).sort()).toEqual(["assistant.core", "build"]);
     expect(stored.roles["assistant.core"]).toEqual(DEEPSEEK);
@@ -120,12 +123,11 @@ describe("the old `assistant` role", () => {
   it("counts old usage rows under assistant.core", async () => {
     const { workspaceUsage } = await import("../src/index.ts");
     const day = new Date().toISOString().slice(0, 10);
-    await env.DB.prepare("DELETE FROM core_ai_usage").run();
-    await env.DB.prepare(
+    await rawSql.run("DELETE FROM core_ai_usage");
+    await rawSql.run(
       "INSERT INTO core_ai_usage (day, role, provider, billed, requests, tokens_in, tokens_out) VALUES (?, 'assistant', 'workers-ai', 0, 2, 10, 5)",
-    )
-      .bind(day)
-      .run();
+      day,
+    );
     const usage = await workspaceUsage(db.query, 7);
     expect(usage.roles.map((r) => r.role)).toEqual(["assistant.core"]);
   });

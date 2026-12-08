@@ -17,6 +17,7 @@ import {
 } from "../src/index.ts";
 import { ELIGIBLE_MAX } from "../src/staffing/eligibility.ts";
 import { MAX_TAKEN_OFF } from "../src/staffing/leave.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
@@ -149,24 +150,19 @@ const tool = (account: string): InvocationContext => ({
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
   await reconcile(fixture, NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(
-      ext,
-      JSON.stringify({
-        grantable: [`${ext}:manage`, `${ext}:pay`],
-        staffing: { rosters: `${ext}:manage`, pays: `${ext}:pay` },
-      }),
-      admin.id,
-      NOW,
-      NOW,
-    )
-    .run();
+    ext,
+    JSON.stringify({
+      grantable: [`${ext}:manage`, `${ext}:pay`],
+      staffing: { rosters: `${ext}:manage`, pays: `${ext}:pay` },
+    }),
+    admin.id,
+    NOW,
+    NOW,
+  );
   cleaner = (await createUser("member")).id;
   const kinds: string[] = [];
   for (const name of ["Cleaning", "Front desk", "Opening", "Closing"]) {
@@ -177,28 +173,37 @@ beforeAll(async () => {
     )) as { id: string };
     kinds.push(made.id);
   }
-  const people: D1PreparedStatement[] = [];
+  const people: RawStatement[] = [];
   for (const [k, kindId] of kinds.entries()) {
     for (let i = 0; i < ELIGIBLE_MAX; i++) {
       const id = `usr_lvcost_${k}_${i}`;
       people.push(
-        env.DB.prepare(
+        rawSql.statement(
           "INSERT INTO core_user (id, name, email, email_verified, role, created_at, updated_at) VALUES (?, ?, ?, 1, 'member', ?, ?)",
-        ).bind(id, `Colleague ${k} ${i}`, `${id}@example.com`, NOW, NOW),
-        env.DB.prepare(
+          id,
+          `Colleague ${k} ${i}`,
+          `${id}@example.com`,
+          NOW,
+          NOW,
+        ),
+        rawSql.statement(
           "INSERT INTO core_staff_qualification (account_id, kind_object, kind_record, set_by, set_at) VALUES (?, ?, ?, ?, ?)",
-        ).bind(id, KIND, kindId, admin.id, NOW),
+          id,
+          KIND,
+          kindId,
+          admin.id,
+          NOW,
+        ),
       );
     }
   }
-  for (let i = 0; i < people.length; i += 200) await env.DB.batch(people.slice(i, i + 200));
+  for (let i = 0; i < people.length; i += 200) await rawSql.batch(people.slice(i, i + 200));
   const object = getObject(DUTY);
   const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
   const table = objectTableOf(DUTY) as string;
   const insert = (id: string, staff: string, starts: string, kindId = kinds[0] as string) =>
-    env.DB.prepare(
+    rawSql.statement(
       `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("kind")}, ${col("staff")}, ${col("startsAt")}, ${col("endsAt")}, ${col("state")}) VALUES (?, ?, ?, 'Clean', ?, ?, ?, ?, 'scheduled')`,
-    ).bind(
       id,
       NOW,
       NOW,
@@ -207,7 +212,7 @@ beforeAll(async () => {
       starts,
       new Date(Date.parse(starts) + 3_600_000).toISOString(),
     );
-  const statements: D1PreparedStatement[] = [];
+  const statements: RawStatement[] = [];
   // A shift a day for 1,000 days before now.
   const first = Date.parse(NOW) - HISTORY_DAYS * 86_400_000;
   for (let d = 0; d < HISTORY_DAYS; d++) {
@@ -227,7 +232,7 @@ beforeAll(async () => {
       );
     }
   }
-  for (let i = 0; i < statements.length; i += 200) await env.DB.batch(statements.slice(i, i + 200));
+  for (let i = 0; i < statements.length; i += 200) await rawSql.batch(statements.slice(i, i + 200));
   annual = (
     (await invokeByName(
       "staffing.leave.saveType",
@@ -270,20 +275,20 @@ describe("approving leave at its largest", () => {
     expect(done.offered.length).toBe(MAX_TAKEN_OFF);
     expect(done.offered.every((o) => o.told === ELIGIBLE_MAX)).toBe(true);
     // Each of the 400 told once, with their ten shifts.
-    const told = await env.DB.prepare(
+    const told = await rawSql.first<{ n: number; people: number }>(
       "SELECT count(*) AS n, count(DISTINCT user_id) AS people FROM core_notifications WHERE title = '10 shifts offered to you'",
-    ).first<{ n: number; people: number }>();
+    );
     expect(told).toEqual({ n: 400, people: 400 });
     // Measured 2026-11-24; D1 allows 1,000 an invocation.
     expect(queries).toBeLessThan(800);
     expect(mostBound).toBeLessThan(100);
     // The 1,000 past shifts are never read.
     expect(rowsRead).toBeLessThan(40_000);
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND starts > ?",
-    )
-      .bind(cleaner, Date.parse(NOW) / 1000)
-      .first<{ n: number }>();
+      cleaner,
+      Date.parse(NOW) / 1000,
+    );
     expect(left?.n).toBe(0);
     console.log(`leave approval: ${queries} queries, ${rowsRead} rows read`);
   });
@@ -293,16 +298,15 @@ describe("approving leave at its largest", () => {
     const object = getObject(DUTY);
     const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
     const table = objectTableOf(DUTY) as string;
-    const kind = await env.DB.prepare(`SELECT id FROM ${objectTableOf(KIND)} LIMIT 1`).first<{
+    const kind = await rawSql.first<{
       id: string;
-    }>();
-    const statements: D1PreparedStatement[] = [];
+    }>(`SELECT id FROM ${objectTableOf(KIND)} LIMIT 1`);
+    const statements: RawStatement[] = [];
     for (let i = 0; i <= MAX_TAKEN_OFF; i++) {
       const starts = new Date(Date.parse("2026-07-01T00:00:00.000Z") + i * 7_200_000).toISOString();
       statements.push(
-        env.DB.prepare(
+        rawSql.statement(
           `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("kind")}, ${col("staff")}, ${col("startsAt")}, ${col("endsAt")}, ${col("state")}) VALUES (?, ?, ?, 'Clean', ?, ?, ?, ?, 'scheduled')`,
-        ).bind(
           `m${i}`,
           NOW,
           NOW,
@@ -313,7 +317,7 @@ describe("approving leave at its largest", () => {
         ),
       );
     }
-    await env.DB.batch(statements);
+    await rawSql.batch(statements);
     const asked = (await invokeByName(
       "staffing.leave.request",
       { type: annual, startDate: "2026-07-01", endDate: "2026-07-05" },

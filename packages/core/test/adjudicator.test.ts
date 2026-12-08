@@ -1,7 +1,6 @@
 // The policy adjudicator (ADR 0031, ADR 0204): judging, prompt safety, JSON-mode validation and
 // repair, modes off / shadow / active, the floor and alwaysReview, deny semantics, hiding verdicts
 // from the actor, auditing, the sweep, the settings operations and the agreement rate.
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -26,6 +25,7 @@ import {
   runAdjudicatorSweep,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 const POLICY = `# Acme CRM written policy
@@ -92,26 +92,25 @@ async function queue(promise: Promise<unknown>): Promise<PendingApproval> {
 }
 
 async function setMode(mode: "off" | "shadow" | "active", threshold = 0.8) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
-  )
-    .bind(
-      JSON.stringify({ mode, threshold, enabledAt: "2000-01-01T00:00:00.000Z" }),
-      new Date().toISOString(),
-    )
-    .run();
+    JSON.stringify({ mode, threshold, enabledAt: "2000-01-01T00:00:00.000Z" }),
+    new Date().toISOString(),
+  );
 }
 
 async function adjudication(actionId: string) {
-  return env.DB.prepare("SELECT * FROM core_adjudication WHERE action_id = ?")
-    .bind(actionId)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_adjudication WHERE action_id = ?",
+    actionId,
+  );
 }
 
 async function pendingRow(actionId: string) {
-  return env.DB.prepare("SELECT * FROM core_pending_action WHERE id = ?")
-    .bind(actionId)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_pending_action WHERE id = ?",
+    actionId,
+  );
 }
 
 beforeAll(async () => {
@@ -321,9 +320,10 @@ describe("modes", () => {
       threshold: 0.8,
     });
     expect(row?.policy_hash).toMatch(/^[0-9a-f]{64}$/);
-    const audit = await env.DB.prepare("SELECT * FROM core_audit WHERE id = ?")
-      .bind(row?.audit_id)
-      .first<Record<string, string>>();
+    const audit = await rawSql.first<Record<string, string>>(
+      "SELECT * FROM core_audit WHERE id = ?",
+      row?.audit_id,
+    );
     expect(audit).toMatchObject({
       operation: "adjudicator.verdict",
       pending_action_id: p.actionId,
@@ -350,16 +350,16 @@ describe("modes", () => {
     expect(result).toMatchObject({ status: "judged", outcome: "approved" });
     const row = await pendingRow(p.actionId);
     expect(row).toMatchObject({ status: "applied", decided_by: "adjudicator" });
-    const person = await env.DB.prepare("SELECT id FROM core_person WHERE display_name = ?")
-      .bind(name)
-      .first<{ id: string }>();
+    const person = await rawSql.first<{ id: string }>(
+      "SELECT id FROM core_person WHERE display_name = ?",
+      name,
+    );
     expect(person).not.toBeNull();
     // The applied change is audited as the original actor, linked to the action.
-    const applied = await env.DB.prepare(
+    const applied = await rawSql.first(
       "SELECT actor, user_id, outcome FROM core_audit WHERE pending_action_id = ? AND operation = 'person.create' AND outcome = 'ok'",
-    )
-      .bind(p.actionId)
-      .first();
+      p.actionId,
+    );
     expect(applied).toMatchObject({ actor: "mcp", user_id: member.id });
     expect(await adjudication(p.actionId)).toMatchObject({ acted: 1, outcome: "approved" });
   });
@@ -600,11 +600,10 @@ describe("settings operations", () => {
       context(admin),
     );
     expect(same.policy?.version).toBe(2);
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_audit WHERE operation IN ('adjudicator.update', 'adjudicator.setPolicy') AND user_id = ?",
-    )
-      .bind(admin.id)
-      .first<{ n: number }>();
+      admin.id,
+    );
     expect(audit?.n).toBeGreaterThanOrEqual(4);
     await invoke("adjudicator.setPolicy", { text: POLICY }, context(admin));
   });

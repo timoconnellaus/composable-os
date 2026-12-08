@@ -1,8 +1,8 @@
 // AC2: formula fields compile to SQLite in the rec_* views, so they filter and sort in lists, and
 // check reports their errors. Grammar and type rules are unit-tested in packages/sdk.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { check, extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -130,9 +130,10 @@ describe("formula fields in views", () => {
   });
 
   it("keeps string literals inert in the generated view", async () => {
-    const sql = await env.DB.prepare("SELECT sql FROM sqlite_master WHERE name = ?")
-      .bind(`rec_x_${id}_deal`)
-      .first<{ sql: string }>();
+    const sql = await rawSql.first<{ sql: string }>(
+      "SELECT sql FROM sqlite_master WHERE name = ?",
+      `rec_x_${id}_deal`,
+    );
     expect(sql?.sql).toContain("' — it''s '");
   });
 });

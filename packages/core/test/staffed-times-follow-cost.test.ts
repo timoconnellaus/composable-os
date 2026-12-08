@@ -7,6 +7,7 @@ import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
 import { TIMES_FOLLOWERS_MAX } from "../src/staffing/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
@@ -129,11 +130,13 @@ const ctx = (): InvocationContext => ({
 beforeAll(async () => {
   admin = await createUser("admin");
   await reconcile(fixture, NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-  )
-    .bind(ext, admin.id, NOW, NOW)
-    .run();
+    ext,
+    admin.id,
+    NOW,
+    NOW,
+  );
   const kind = (await invokeByName(
     "record.create",
     { object: `${ext}.vtype`, values: { name: "Electrical" } },
@@ -180,11 +183,10 @@ describe("moving a visit with its whole crew", () => {
     // Measured at about 14 a crew place (360 for 25); D1 allows 1,000 per invocation, and the
     // tool that moves a visit does more in the same call.
     expect(queries).toBeLessThan(450);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ starts: number }>(
       "SELECT DISTINCT starts FROM core_staff_time WHERE account_id IN (SELECT value FROM json_each(?))",
-    )
-      .bind(JSON.stringify(crew))
-      .all<{ starts: number }>();
+      JSON.stringify(crew),
+    );
     expect(results).toEqual([{ starts: Date.parse("2031-06-03T09:00:00.000Z") / 1000 }]);
   });
 });

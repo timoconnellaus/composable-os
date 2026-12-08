@@ -39,6 +39,7 @@ import {
   readyVideo,
 } from "./access-fixtures.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -438,10 +439,10 @@ describe("media.play follows the same answer (criteria 3, 4 and 5)", () => {
       ),
     ).toEqual(NOT_FOUND);
     // An audited call keeps no token.
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all<{ result: string }>(
       "SELECT result FROM core_audit WHERE operation = 'media.play' AND result IS NOT NULL",
-    ).all<{ result: string }>();
-    for (const row of rows.results) expect(row.result).not.toMatch(/eyJ/);
+    );
+    for (const row of rows) expect(row.result).not.toMatch(/eyJ/);
   });
 
   it("what a published version shows is written with its reach", async () => {
@@ -556,9 +557,12 @@ describe("the seam takes a third kind of source (criterion 6)", () => {
     await invoke("record.publish", { object: `${EXT}.course`, id: course }, context(admin));
     passHolder = await member(admin, "Pass");
     other = await member(admin, "NoPass");
-    await env.DB.prepare("INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?)")
-      .bind(SETTING, JSON.stringify({ [passHolder.personId]: [course] }), new Date().toISOString())
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?)",
+      SETTING,
+      JSON.stringify({ [passHolder.personId]: [course] }),
+      new Date().toISOString(),
+    );
   });
 
   afterAll(() => unregisterAccessSource(KIND));

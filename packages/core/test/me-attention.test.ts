@@ -18,6 +18,7 @@ import type { ExtensionManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ActingUser, AttentionItem, CustomerPrincipal } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, run } from "./order-fixtures.ts";
@@ -253,11 +254,10 @@ async function subscription(
     ...extra,
   };
   const names = Object.keys(columns);
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_subscription (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
-  )
-    .bind(...Object.values(columns))
-    .run();
+    ...Object.values(columns),
+  );
   return id;
 }
 
@@ -267,11 +267,11 @@ async function moveSubscription(
   set: Record<string, string | number | null>,
 ) {
   const names = Object.keys(set);
-  await env.DB.prepare(
+  await rawSql.run(
     `UPDATE core_subscription SET ${names.map((n) => `${n} = ?`).join(", ")}, version = version + 1 WHERE id = ?`,
-  )
-    .bind(...Object.values(set), id)
-    .run();
+    ...Object.values(set),
+    id,
+  );
 }
 
 async function liveDocument(title: string): Promise<string> {
@@ -661,19 +661,19 @@ describe("a document is listed as me.agreements.due answers it", () => {
     const doc = await liveDocument("Fixture tampered");
     const before = await attention(buyer);
     expect(before.items.some((i) => i.kind === "agree" && i.record.id === doc)).toBe(true);
-    await env.DB.prepare("DROP TRIGGER core_agreement_version_no_update").run();
+    await rawSql.run("DROP TRIGGER core_agreement_version_no_update");
     try {
-      await env.DB.prepare("UPDATE core_agreement_version SET body = ? WHERE document_id = ?")
-        .bind(JSON.stringify({ blocks: [] }), doc)
-        .run();
+      await rawSql.run(
+        "UPDATE core_agreement_version SET body = ? WHERE document_id = ?",
+        JSON.stringify({ blocks: [] }),
+        doc,
+      );
     } finally {
-      await env.DB.prepare(
-        `CREATE TRIGGER core_agreement_version_no_update
+      await rawSql.run(`CREATE TRIGGER core_agreement_version_no_update
          BEFORE UPDATE ON core_agreement_version
          BEGIN
            SELECT RAISE(ABORT, 'core_agreement_version_immutable');
-         END`,
-      ).run();
+         END`);
     }
     const due = await run<{ people: { due: { documentId: string }[] }[] }>(
       "me.agreements.due",

@@ -19,6 +19,7 @@ import {
   resolveRelative,
   seedRecordId,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -36,16 +37,18 @@ let other: ActingUser;
 async function installDeals() {
   await reconcile(manifest);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:deals', 'Deals', 'deals@extensions.crm.invalid', 0, ?, ?, 'member', 'extension')",
-  )
-    .bind(now, now)
-    .run();
-  await env.DB.prepare(
+    now,
+    now,
+  );
+  await rawSql.run(
     "INSERT OR REPLACE INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('deals', 'shipped', 'active', ?, 'test', ?, 'extension:deals', ?, ?)",
-  )
-    .bind(manifest.version, JSON.stringify(manifest), now, now)
-    .run();
+    manifest.version,
+    JSON.stringify(manifest),
+    now,
+    now,
+  );
 }
 
 beforeAll(async () => {
@@ -138,16 +141,16 @@ describe("the Deals dashboards", () => {
         },
         context(owner, { clock, widgetCache: memoryWidgetCache() }),
       );
-    const won = await env.DB.prepare(
+    const won = await rawSql.first<{ value: number; n: number }>(
       "SELECT coalesce(sum(value), 0) AS value, count(*) AS n FROM rec_x_deals_deal WHERE status = 'won' AND closed_at >= '2026-07-01' AND closed_at < '2026-11-01'",
-    ).first<{ value: number; n: number }>();
+    );
     const kpi = await run("won");
     expect(kpi.rows[0]).toMatchObject({ value: won?.value, deals: won?.n });
     // The KPI compares with the previous period.
     expect(kpi.previous?.params.date_to).toBe(kpi.params.date_from);
-    const lost = await env.DB.prepare(
+    const lost = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_deals_deal WHERE status = 'lost' AND closed_at >= '2026-07-01' AND closed_at < '2026-11-01'",
-    ).first<{ n: number }>();
+    );
     const rate = await run("win-rate");
     expect(rate.rows[0]?.value).toBeCloseTo(
       (100 * Number(won?.n)) / (Number(won?.n) + Number(lost?.n)),
@@ -155,9 +158,9 @@ describe("the Deals dashboards", () => {
     );
     // Weighted forecast: value × probability.
     const forecast = await run("weighted-forecast");
-    const weighted = await env.DB.prepare(
+    const weighted = await rawSql.first<{ w: number }>(
       "SELECT round(sum(coalesce(value, 0) * coalesce(probability, 0) / 100.0), 2) AS w FROM rec_x_deals_deal WHERE status = 'open'",
-    ).first<{ w: number }>();
+    );
     const sum = forecast.rows.reduce((t, r) => t + Number(r.weighted), 0);
     expect(sum).toBeCloseTo(Number(weighted?.w), 0);
   });
@@ -202,17 +205,16 @@ describe("shipped saved views", () => {
     const mine = shipped[0];
     if (!mine) throw new Error("no view");
     const ids = await listIds("deals.deal", mine.spec.filter);
-    const expected = await env.DB.prepare(
+    const expected = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_deals_deal WHERE status = 'open' AND owner = ?",
-    )
-      .bind(owner.id)
-      .first<{ n: number }>();
+      owner.id,
+    );
     expect(ids.length).toBe(expected?.n);
     const closing = shipped[1];
     const monthIds = await listIds("deals.deal", closing?.spec.filter);
-    const month = await env.DB.prepare(
+    const month = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_deals_deal WHERE status = 'open' AND expected_close >= '2026-11-01' AND expected_close < '2026-12-01'",
-    ).first<{ n: number }>();
+    );
     expect(monthIds.length).toBe(month?.n);
     await expect(
       invoke("view.update", { id: mine.id, name: "Mine" }, context(owner)),
@@ -257,13 +259,12 @@ describe("the deals board", () => {
       },
       context(owner),
     );
-    const expected = await env.DB.prepare(
+    const expected = await rawSql.all<{ stage: string; n: number; s: number }>(
       "SELECT stage, count(*) AS n, sum(value) AS s FROM rec_x_deals_deal WHERE pipeline = ? GROUP BY stage",
-    )
-      .bind(NB)
-      .all<{ stage: string; n: number; s: number }>();
-    expect(groups.groups.length).toBe(expected.results.length);
-    for (const row of expected.results) {
+      NB,
+    );
+    expect(groups.groups.length).toBe(expected.length);
+    for (const row of expected) {
       expect(groups.groups.find((g) => g.value === row.stage)).toMatchObject({
         count: row.n,
         sum: row.s,

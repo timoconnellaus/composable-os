@@ -1,6 +1,5 @@
 // The invocation pipeline against real D1: role and actor checks, gate (preset + floor), audit rows
 // with field diffs, timeline-worthy system activities, and atomic commit.
-import { env } from "cloudflare:workers";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -20,6 +19,7 @@ import {
   UnknownOperationError,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import {
   auditChanges,
   auditRows,
@@ -132,11 +132,10 @@ describe("gate", () => {
     ).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(PendingApprovalError);
     expect((error as PendingApprovalError).code).toBe("pending_approval");
-    const count = await env.DB.prepare(
+    const count = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person WHERE display_name = ?",
-    )
-      .bind(name)
-      .first<{ n: number }>();
+      name,
+    );
     expect(count?.n).toBe(0);
     const rows = await auditRows("person.create", member.id);
     expect(rows.at(-1)).toMatchObject({
@@ -163,14 +162,13 @@ describe("gate", () => {
     await invoke("person.get", { id: person.id }, mcp);
     await invoke("person.get", { id: person.id }, mcp);
     expect(await auditRows("person.get", member.id)).toEqual([]);
-    const counts = await env.DB.prepare(
+    const counts = await rawSql.all<Record<string, unknown>>(
       "SELECT * FROM core_audit_read_counts WHERE operation = 'person.get' AND user_id = ?",
-    )
-      .bind(member.id)
-      .all<Record<string, unknown>>();
-    expect(counts.results).toHaveLength(1);
-    expect(counts.results[0]).toMatchObject({ actor: "mcp", caller: "claude", count: 2 });
-    expect(String(counts.results[0]?.hour)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/);
+      member.id,
+    );
+    expect(counts).toHaveLength(1);
+    expect(counts[0]).toMatchObject({ actor: "mcp", caller: "claude", count: 2 });
+    expect(String(counts[0]?.hour)).toMatch(/^\d{4}-\d\d-\d\dT\d\d:00:00\.000Z$/);
   });
 
   it("still audits AI reads that fail or are refused, one row each", async () => {
@@ -316,9 +314,7 @@ describe("atomicity", () => {
       },
     });
     await expect(invokeOperation(op, {}, context(member))).rejects.toBeInstanceOf(ConflictError);
-    const person = await env.DB.prepare("SELECT id FROM core_person WHERE id = ?")
-      .bind(recordId)
-      .first();
+    const person = await rawSql.first("SELECT id FROM core_person WHERE id = ?", recordId);
     expect(person).toBeNull();
     expect(await timeline("person", recordId)).toEqual([]);
     expect(await auditChanges(recordId)).toEqual([]);

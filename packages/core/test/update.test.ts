@@ -2,7 +2,6 @@
 // runtime extension (AC5), channels (AC7), human-admin-only apply and rollback with history and
 // audit, the release cache, and the CLI fallback without a token. The real runtime (download,
 // verification, Cloudflare API) is tested in cos-app and packages/release.
-import { env } from "cloudflare:workers";
 import type {
   Channel,
   DeploymentState,
@@ -19,6 +18,7 @@ import {
   invokeByName,
   type UpdaterRuntime,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditRows, context, createUser } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -86,17 +86,17 @@ function runtime(overrides: Partial<UpdaterRuntime> = {}): UpdaterRuntime {
 }
 
 async function resetRuns() {
-  await env.DB.prepare("DELETE FROM core_update_runs").run();
-  await env.DB.prepare("DELETE FROM core_release_cache").run();
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = 'update_channel'").run();
+  await rawSql.run("DELETE FROM core_update_runs");
+  await rawSql.run("DELETE FROM core_release_cache");
+  await rawSql.run("DELETE FROM core_settings WHERE key = 'update_channel'");
 }
 
 beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
-  const applied = await env.DB.prepare("SELECT name FROM core_migrations ORDER BY id").all<{
+  const applied = await rawSql.all<{
     name: string;
-  }>();
+  }>("SELECT name FROM core_migrations ORDER BY id");
   for (const [version, contract] of [
     ["1.0.0", { version: 1, supported: [1] }],
     ["1.1.0", { version: 1, supported: [1] }],
@@ -108,14 +108,14 @@ beforeAll(async () => {
       contract: { version: contract.version, supported: [...contract.supported] },
     });
     // This database's real migrations, so preflight sees nothing unknown.
-    manifest.migrations = applied.results.map((m) => ({ name: m.name, sha256: "" }));
+    manifest.migrations = applied.map((m) => ({ name: m.name, sha256: "" }));
     manifests.set(version, manifest);
   }
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_install (key, value, updated_at) VALUES ('deployment', ?, ?)",
-  )
-    .bind(JSON.stringify(STATE), new Date().toISOString())
-    .run();
+    JSON.stringify(STATE),
+    new Date().toISOString(),
+  );
 });
 
 beforeEach(async () => {
@@ -152,9 +152,9 @@ describe("update.status and channels", () => {
     };
     expect(beta.channel).toBe("beta");
     expect(beta.releases.map((r) => r.version)).toContain("1.2.0-beta.1");
-    const stored = await env.DB.prepare("SELECT value FROM core_install").first<{
+    const stored = await rawSql.first<{
       value: string;
-    }>();
+    }>("SELECT value FROM core_install");
     expect(JSON.parse(stored?.value ?? "{}").channel).toBe("beta");
     await invokeByName("update.setChannel", { channel: "stable" }, ctx);
   });
@@ -182,14 +182,17 @@ describe("update.status and channels", () => {
 describe("pausing automations (Stage 5 kill switch)", () => {
   const killSwitch = async () =>
     (
-      await env.DB.prepare("SELECT value FROM core_settings WHERE key = ?")
-        .bind(AUTOMATION_SETTINGS.killSwitch)
-        .first<{ value: string }>()
+      await rawSql.first<{ value: string }>(
+        "SELECT value FROM core_settings WHERE key = ?",
+        AUTOMATION_SETTINGS.killSwitch,
+      )
     )?.value;
   const setKillSwitch = (on: boolean) =>
-    env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = ?")
-      .bind(JSON.stringify(on), AUTOMATION_SETTINGS.killSwitch)
-      .run();
+    rawSql.run(
+      "UPDATE core_settings SET value = ? WHERE key = ?",
+      JSON.stringify(on),
+      AUTOMATION_SETTINGS.killSwitch,
+    );
 
   /** A runtime whose update observes the kill switch between pause and resume. */
   function observing(seen: string[], outcome: "succeeded" | "rolled_back" = "succeeded") {
@@ -238,12 +241,13 @@ describe("pausing automations (Stage 5 kill switch)", () => {
 describe("preflight and apply", () => {
   it("preflight blocks an update that would break a runtime extension, and says why (AC5)", async () => {
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at)
        VALUES ('scoring', 'runtime', 'active', '1.0.0', 'c1', '{"contractVersion":1}', ?, ?, ?)`,
-    )
-      .bind(admin.id, now, now)
-      .run();
+      admin.id,
+      now,
+      now,
+    );
     try {
       const ctx = context(admin, { updater: runtime() });
       const result = (await invokeByName("update.preflight", { version: "2.0.0" }, ctx)) as {
@@ -262,7 +266,7 @@ describe("preflight and apply", () => {
       };
       expect(ok.ok).toBe(true);
     } finally {
-      await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'scoring'").run();
+      await rawSql.run("DELETE FROM core_extensions WHERE id = 'scoring'");
     }
   });
 
@@ -270,7 +274,7 @@ describe("preflight and apply", () => {
     const ctx = context(admin, { updater: runtime() });
     const result = await invokeByName("update.apply", { version: "1.1.0" }, ctx);
     expect(result).toMatchObject({ status: "succeeded", from: "1.0.0", to: "1.1.0" });
-    const run = await env.DB.prepare("SELECT * FROM core_update_runs").first<RunRecord>();
+    const run = await rawSql.first<RunRecord>("SELECT * FROM core_update_runs");
     expect(run).toMatchObject({
       status: "succeeded",
       surface: "ui",
@@ -318,10 +322,10 @@ describe("preflight and apply", () => {
     expect(status.runs.find((r) => r.id === runId)?.canRollBack).toBe(true);
     await invokeByName("update.rollback", { runId }, ctx);
     expect(calls).toContain("rollback:1.0.0");
-    const runs = await env.DB.prepare(
+    const runs = await rawSql.all(
       "SELECT kind, status FROM core_update_runs ORDER BY started_at, kind DESC",
-    ).all();
-    expect(runs.results).toEqual(
+    );
+    expect(runs).toEqual(
       expect.arrayContaining([
         { kind: "update", status: "rolled_back" },
         { kind: "rollback", status: "succeeded" },
@@ -354,7 +358,7 @@ describe("preflight and apply", () => {
     );
     expect(queued).toMatchObject({ code: "pending_approval" });
     expect(calls.filter((c) => c.startsWith("apply:"))).toEqual([]);
-    const count = await env.DB.prepare("SELECT count(*) AS n FROM core_update_runs").first();
+    const count = await rawSql.first("SELECT count(*) AS n FROM core_update_runs");
     expect(count?.n).toBe(0);
     const actionId = (queued as { details: { actionId: string } }).details.actionId;
     const view = (await invokeByName("approval.status", { actionId }, context(admin))) as {
@@ -365,9 +369,9 @@ describe("preflight and apply", () => {
     expect(calls.filter((c) => c.startsWith("apply:"))).toEqual(["apply:1.1.0"]);
 
     // The rollback of that update, the same way.
-    const run = await env.DB.prepare(
+    const run = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_update_runs WHERE kind = 'update' AND status = 'succeeded'",
-    ).first<{ id: string }>();
+    );
     const back = await invokeByName("update.rollback", { runId: run?.id }, ctx).catch(
       (e: unknown) => e,
     );

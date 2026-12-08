@@ -13,6 +13,7 @@ import deals from "@composable-os/pack-deals";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
 import baseline from "./fixtures/visibility-staff-baseline.json";
 
@@ -105,9 +106,9 @@ async function measure(name: string, input: unknown, user: ActingUser): Promise<
 }
 
 async function firstId(table: string, where = "1 = 1"): Promise<string> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ id: string }>(
     `SELECT id FROM ${table} WHERE ${where} ORDER BY id LIMIT 1`,
-  ).first<{ id: string }>();
+  );
   if (!row) throw new Error(`No row in ${table}`);
   return row.id;
 }
@@ -116,14 +117,15 @@ const actual: Record<string, Measured> = {};
 
 beforeAll(async () => {
   for (const user of [admin, member]) {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-    )
-      .bind(user.id, user.name, user.email, NOW, NOW)
-      .run();
-    await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?")
-      .bind(user.role, user.id)
-      .run();
+      user.id,
+      user.name,
+      user.email,
+      NOW,
+      NOW,
+    );
+    await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", user.role, user.id);
   }
   await reconcile(toManifest(deals), NOW);
   await seedDatabase(env.DB, {
@@ -136,20 +138,19 @@ beforeAll(async () => {
     dealsUntil: "2026-11-01",
   });
   // Something in the Trash, so trash.list and the `includeDeleted` loads read real rows.
-  await env.DB.prepare(
+  await rawSql.run(
     "UPDATE core_person SET deleted_at = ? WHERE id IN (SELECT id FROM core_person ORDER BY id DESC LIMIT 3)",
-  )
-    .bind(NOW)
-    .run();
+    NOW,
+  );
 
   const person = await firstId("rec_person", "organisation_id IS NOT NULL");
   const organisation = await firstId("rec_organisation");
   const activity = await firstId("rec_activity");
   const task = await firstId("rec_task");
   const deal = await firstId("rec_x_deals_deal");
-  const linked = await env.DB.prepare(
+  const linked = await rawSql.first<{ object: string; id: string }>(
     "SELECT object_type AS object, record_id AS id FROM core_activity_links ORDER BY activity_id LIMIT 1",
-  ).first<{ object: string; id: string }>();
+  );
   const page1 = (await invokeByName(
     "person.list",
     { limit: 50 },

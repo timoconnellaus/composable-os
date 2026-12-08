@@ -3,7 +3,6 @@
 // for every actor, in the CSV import and in the approval queue's dry run; a size limit; refs that
 // must name live records; declared paths as columns of the rec_* view that lists filter, sort
 // and query.sql read; and private parts left out of what a customer reads.
-import { env } from "cloudflare:workers";
 import {
   checkDocumentSchema,
   type DocumentSchema,
@@ -22,6 +21,7 @@ import {
   setExtensionObjects,
 } from "../src/index.ts";
 import { call, outside } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, refusal, setPreset, unique } from "./helpers.ts";
 
@@ -354,18 +354,18 @@ describe("in the host (ADR 0445)", () => {
         actor: "mcp",
         origin: { surface: "mcp", clientId: "c", clientName: "Test", sessionId: `doc_${unique()}` },
       });
-      const before = await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{
+      const before = await rawSql.first<{
         n: number;
-      }>();
+      }>("SELECT count(*) AS n FROM core_pending_action");
       const dry = await refusal(
         invoke("record.create", { object: PLAN, values: { name: "Queued", layout: broken } }, mcp),
       );
       expect(dry.message).toBe(
         `Invalid value for ${PLAN}.layout: layout.level: Expected one of easy, hard`,
       );
-      const after = await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{
+      const after = await rawSql.first<{
         n: number;
-      }>();
+      }>("SELECT count(*) AS n FROM core_pending_action");
       expect(after?.n).toBe(before?.n);
       // A valid one is queued as any write is.
       const queued = await refusal(

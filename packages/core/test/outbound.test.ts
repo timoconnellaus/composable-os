@@ -1,7 +1,6 @@
 // Outbound approvals (stage 6 AC2, ADR 0051): gatekeeper actions mirrored into the approval queue
 // as `outbound` items, in mixed change sets, with dependencies on provisional CRM ids, in-order
 // apply per facet, rejection cascades and the autoApprovable + admin-enabled rule.
-import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -11,6 +10,7 @@ import {
   PendingApprovalError,
   submitOutbound,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 interface Calls {
@@ -96,9 +96,10 @@ function reject(input: Record<string, unknown>) {
 }
 
 async function row(id: string) {
-  return env.DB.prepare("SELECT * FROM core_pending_action WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_pending_action WHERE id = ?",
+    id,
+  );
 }
 
 beforeEach(async () => {
@@ -133,12 +134,11 @@ describe("gate for outbound actions", () => {
       ),
     ).rejects.toThrow(/cannot be called by mcp/);
     await invokeByName("outbound.setAutoApprove", { tag, enabled: true }, context(admin));
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all(
       "SELECT outcome FROM core_audit WHERE operation = 'outbound.setAutoApprove' AND user_id = ?",
-    )
-      .bind(admin.id)
-      .all();
-    expect(audit.results).toContainEqual({ outcome: "ok" });
+      admin.id,
+    );
+    expect(audit).toContainEqual({ outcome: "ok" });
 
     expect(
       (await submitOutbound(db, submission(3, { tag, autoApprovable: true, facetKey: "f3" })))
@@ -298,12 +298,11 @@ describe("outbound items in the approval queue", () => {
       { connectionId, facetKey: "f1", action: 2 },
     ]);
     expect((await row(b.pending.actionId))?.status).toBe("applied");
-    const audits = await env.DB.prepare(
+    const audits = await rawSql.all(
       "SELECT gate_decision, outcome FROM core_audit WHERE pending_action_id = ? ORDER BY at",
-    )
-      .bind(b.pending.actionId)
-      .all();
-    expect(audits.results).toEqual([
+      b.pending.actionId,
+    );
+    expect(audits).toEqual([
       { gate_decision: "review", outcome: "review" },
       { gate_decision: "review", outcome: "ok" },
     ]);

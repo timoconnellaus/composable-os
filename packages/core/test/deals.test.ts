@@ -9,6 +9,7 @@ import deals from "@composable-os/pack-deals";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, seedRecordId } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
 import { context, createUser, db as plainDb } from "./helpers.ts";
 
@@ -63,9 +64,9 @@ beforeAll(async () => {
     owners: [admin.id, member.id],
     dealsUntil: "2026-11-01",
   });
-  const org = await env.DB.prepare(
+  const org = await rawSql.first<{ organisation: string }>(
     "SELECT organisation FROM x_deals_deal GROUP BY organisation ORDER BY count(*) DESC LIMIT 1",
-  ).first<{ organisation: string }>();
+  );
   orgId = org?.organisation as string;
   ownerId = member.id;
 }, 120_000);
@@ -91,11 +92,15 @@ describe("Deals on the host", () => {
   });
 
   it("seeds pipelines and stages once, and re-reconciling changes nothing", async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{
+      name: string;
+      type: string;
+      probability: number;
+      required_fields: string;
+    }>(
       "SELECT s.name, s.type, s.probability, s.required_fields FROM rec_x_deals_stage s WHERE s.pipeline = ? ORDER BY s.position",
-    )
-      .bind(NB)
-      .all<{ name: string; type: string; probability: number; required_fields: string }>();
+      NB,
+    );
     expect(results.map((r) => [r.name, r.type, r.probability])).toEqual([
       ["Lead", "open", 10],
       ["Qualified", "open", 25],
@@ -146,28 +151,25 @@ describe("Deals on the host", () => {
   });
 
   it("seeded demo deals are consistent with their stage history", async () => {
-    const bad = await env.DB.prepare(
-      `SELECT count(*) AS n FROM rec_x_deals_deal d
+    const bad = await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM rec_x_deals_deal d
        JOIN rec_stage_history h ON h.record_id = d.id AND h.is_current = 1
-       WHERE h.stage_id != d.stage OR h.stage_type != d.status`,
-    ).first<{ n: number }>();
+       WHERE h.stage_id != d.stage OR h.stage_type != d.status`);
     expect(bad?.n).toBe(0);
-    const current = await env.DB.prepare(
+    const current = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM rec_stage_history WHERE object_type = 'deals.deal' AND is_current = 1",
-    ).first<{ n: number }>();
+    );
     expect(current?.n).toBe(DEALS);
-    const closed = await env.DB.prepare(
+    const closed = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_deals_deal WHERE (status = 'open') != (closed_at IS NULL)",
-    ).first<{ n: number }>();
+    );
     expect(closed?.n).toBe(0);
   });
 
   it("a demo deal keeps moving under the stage rules", async () => {
-    const open = await env.DB.prepare(
+    const open = await rawSql.first<{ id: string }>(
       "SELECT id FROM rec_x_deals_deal WHERE status = 'open' AND pipeline = ? LIMIT 1",
-    )
-      .bind(NB)
-      .first<{ id: string }>();
+      NB,
+    );
     await expect(
       invokeByName(
         "record.update",
@@ -185,11 +187,10 @@ describe("Deals on the host", () => {
 describe("rows read on hot deal queries", () => {
   /** Live deals matching `where`: what an index walk reads (index entry plus row). */
   async function matching(where: string, ...params: unknown[]): Promise<number> {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ n: number }>(
       `SELECT count(*) AS n FROM x_deals_deal WHERE deleted_at IS NULL AND ${where}`,
-    )
-      .bind(...params)
-      .first<{ n: number }>();
+      ...params,
+    );
     return row?.n ?? 0;
   }
   /** At most an index walk over the matches (2 rows each) plus overhead; a scan reads every deal. */
@@ -251,10 +252,10 @@ describe("rows read on hot deal queries", () => {
   });
 
   it("stage history of one deal reads by its index", async () => {
-    const one = await env.DB.prepare("SELECT id FROM x_deals_deal LIMIT 1").first<{ id: string }>();
-    const schema = await env.DB.prepare("SELECT count(*) AS n FROM sqlite_master").first<{
+    const one = await rawSql.first<{ id: string }>("SELECT id FROM x_deals_deal LIMIT 1");
+    const schema = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM sqlite_master");
     expect(
       await read("query.sql", {
         sql: "SELECT stage_id, entered_at, left_at FROM rec_stage_history WHERE object_type = 'deals.deal' AND record_id = ? ORDER BY entered_at",
@@ -266,11 +267,10 @@ describe("rows read on hot deal queries", () => {
   });
 
   it("a stage move reads a handful of rows", async () => {
-    const open = await env.DB.prepare(
+    const open = await rawSql.first<{ id: string }>(
       "SELECT id FROM rec_x_deals_deal WHERE status = 'open' AND pipeline = ? LIMIT 1",
-    )
-      .bind(NB)
-      .first<{ id: string }>();
+      NB,
+    );
     expect(
       await read("record.update", {
         object: "deals.deal",
@@ -283,9 +283,10 @@ describe("rows read on hot deal queries", () => {
 
 describe("CSV import and export of deals", () => {
   it("previews, then imports deals by names, with stage rules and history", async () => {
-    const org = await env.DB.prepare("SELECT id, name FROM rec_organisation WHERE id = ?")
-      .bind(orgId)
-      .first<{ id: string; name: string }>();
+    const org = await rawSql.first<{ id: string; name: string }>(
+      "SELECT id, name FROM rec_organisation WHERE id = ?",
+      orgId,
+    );
     const csv = [
       "Name,Value,Pipeline,Stage,Organisation,Owner,Expected close,Lost reason",
       `Imported one,"$12,000",New business,Proposal,${org?.name},${member.email},2026-12-01,`,
@@ -337,11 +338,11 @@ describe("CSV import and export of deals", () => {
       context(member),
     )) as { values: Record<string, unknown> };
     expect(second.values).toMatchObject({ stage: seedRecordId("deals", "stage", "nbLead") });
-    const historyRows = await env.DB.prepare(
+    const historyRows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_transition_history WHERE record_id IN (?, ?)",
-    )
-      .bind(done.created[0], done.created[1])
-      .first<{ n: number }>();
+      done.created[0],
+      done.created[1],
+    );
     expect(historyRows?.n).toBe(2);
   });
 

@@ -5,6 +5,7 @@ import { createCrmDb } from "@composable-os/db";
 import { seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, refreshSchemaRegistry } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { createUser, unique } from "./helpers.ts";
 
 const PEOPLE = 3000;
@@ -104,13 +105,13 @@ describe("duplicate rows read", () => {
     // phone and website lists) once, plus the profiles of records that share a key.
     expect(first.backfill).toBeLessThan((PEOPLE + ORGANISATIONS) * 2);
     expect(first.full).toBeLessThan((PEOPLE + ORGANISATIONS) * 8);
-    const keyed = await env.DB.prepare(
+    const keyed = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_person WHERE name_key IS NULL",
-    ).first<{ n: number }>();
+    );
     expect(keyed?.n).toBe(0);
-    const pairs = await env.DB.prepare(
+    const pairs = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_duplicate_pair WHERE object = 'person' AND status = 'open'",
-    ).first<{ n: number }>();
+    );
     // The seed reuses given and family names, so it has same-name people.
     expect(pairs?.n).toBeGreaterThan(0);
   }, 120_000);
@@ -145,9 +146,9 @@ describe("duplicate rows read", () => {
   });
 
   it("the incremental scan reads in proportion to the records changed", async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_person WHERE deleted_at IS NULL ORDER BY id LIMIT 10",
-    ).all<{ id: string }>();
+    );
     for (const { id } of results) {
       await invokeByName(
         "person.update",

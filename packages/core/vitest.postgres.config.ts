@@ -16,7 +16,7 @@ import { postgresUrl } from "../db/testing/postgres-url.ts";
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 /** The test files that run on Postgres so far. */
-export const POSTGRES_TEST_FILES = ["test/integration-events.test.ts"];
+export const POSTGRES_TEST_FILES = ["test/integration-events.test.ts", "test/raw-sql.test.ts"];
 
 /**
  * Cases that fail on Postgres until a later step, by file and name, with why. Each runs as
@@ -64,9 +64,26 @@ const postgresHelpers: Plugin = {
   },
 };
 
+/**
+ * `./database.ts` (the test run's database and `rawSql`, stage 67 step 4), imported from anywhere in
+ * test/, is test/postgres/database.ts: the same exports over the file's schema.
+ */
+const postgresDatabase: Plugin = {
+  name: "cos-postgres-database",
+  enforce: "pre",
+  resolveId(source, importer) {
+    if (source !== "./database.ts" || !importer) return null;
+    const file = importer.split("?")[0] ?? "";
+    return file.startsWith(here("./test/")) && !file.startsWith(here("./test/postgres/"))
+      ? here("./test/postgres/database.ts")
+      : null;
+  },
+};
+
 export default defineConfig({
   plugins: [
     postgresHelpers,
+    postgresDatabase,
     knownFailures,
     cloudflareTest({
       miniflare: {

@@ -17,6 +17,7 @@ import {
   movementStatements,
   PendingApprovalError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import {
@@ -302,9 +303,7 @@ describe("stock on an object that already has records", () => {
     expect(await issuesOf(next)).toEqual(["stock_change objects.thing.stock"]);
     // Had it applied, the record's counter would still say unlimited.
     expect(
-      await env.DB.prepare("SELECT places FROM core_capacity WHERE record_id = ?")
-        .bind(unlimited)
-        .first(),
+      await rawSql.first("SELECT places FROM core_capacity WHERE record_id = ?", unlimited),
     ).toEqual({ places: null });
   });
 
@@ -570,11 +569,10 @@ describe("an order's stock", () => {
     await pay(order);
     expect(await stockOf(VARIANT, small)).toMatchObject({ onHand: 3, held: 0, available: 3 });
     expect(await stockOf(VARIANT, large)).toMatchObject({ onHand: 2, held: 0, available: 2 });
-    const { results: lines } = await env.DB.prepare(
+    const lines = await rawSql.all<{ id: string; record_id: string }>(
       "SELECT id, record_id FROM core_order_line WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .all<{ id: string; record_id: string }>();
+      order.id,
+    );
     const lineOf = (record: string) => lines.find((l) => l.record_id === record)?.id;
     expect((await movements(VARIANT, small))[0]).toMatchObject({
       quantity: -2,
@@ -591,11 +589,11 @@ describe("an order's stock", () => {
     });
 
     // The ledger's sum is on hand.
-    const sum = await env.DB.prepare(
+    const sum = await rawSql.first<{ n: number }>(
       "SELECT sum(quantity) AS n FROM core_stock_movement WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(VARIANT, small)
-      .first<{ n: number }>();
+      VARIANT,
+      small,
+    );
     expect(sum?.n).toBe(3);
 
     await moveOrder(order.id, "refunded");
@@ -671,34 +669,44 @@ describe("an order's stock", () => {
 describe("the ledger", () => {
   it("no movement can be changed or deleted, by any statement shape", async () => {
     const id = await variantWith(6);
-    const [row] = (
-      await env.DB.prepare("SELECT * FROM core_stock_movement WHERE record_id = ?")
-        .bind(id)
-        .all<Record<string, unknown>>()
-    ).results;
+    const [row] = await rawSql.all<Record<string, unknown>>(
+      "SELECT * FROM core_stock_movement WHERE record_id = ?",
+      id,
+    );
     const movement = row as Record<string, unknown>;
     const shapes = [
-      env.DB.prepare("UPDATE core_stock_movement SET quantity = 60 WHERE id = ?").bind(movement.id),
-      env.DB.prepare("UPDATE OR REPLACE core_stock_movement SET note = 'x' WHERE id = ?").bind(
+      rawSql.statement("UPDATE core_stock_movement SET quantity = 60 WHERE id = ?", movement.id),
+      rawSql.statement(
+        "UPDATE OR REPLACE core_stock_movement SET note = 'x' WHERE id = ?",
         movement.id,
       ),
-      env.DB.prepare("DELETE FROM core_stock_movement WHERE id = ?").bind(movement.id),
-      env.DB.prepare(
+      rawSql.statement("DELETE FROM core_stock_movement WHERE id = ?", movement.id),
+      rawSql.statement(
         "INSERT OR REPLACE INTO core_stock_movement (id, object_type, record_id, quantity, kind, source_type, source_id, at) VALUES (?, ?, ?, 60, 'adjusted', 'user', 'x', ?)",
-      ).bind(movement.id, VARIANT, id, movement.at),
-      env.DB.prepare(
+        movement.id,
+        VARIANT,
+        id,
+        movement.at,
+      ),
+      rawSql.statement(
         "REPLACE INTO core_stock_movement (id, object_type, record_id, quantity, kind, source_type, source_id, at) VALUES (?, ?, ?, 60, 'adjusted', 'user', 'x', ?)",
-      ).bind(movement.id, VARIANT, id, movement.at),
-      env.DB.prepare(
+        movement.id,
+        VARIANT,
+        id,
+        movement.at,
+      ),
+      rawSql.statement(
         "INSERT INTO core_stock_movement (id, object_type, record_id, quantity, kind, source_type, source_id, at) VALUES (?, ?, ?, 60, 'adjusted', 'user', 'x', ?) ON CONFLICT (id) DO UPDATE SET quantity = 60",
-      ).bind(movement.id, VARIANT, id, movement.at),
+        movement.id,
+        VARIANT,
+        id,
+        movement.at,
+      ),
     ];
     for (const shape of shapes) {
-      await expect(shape.run()).rejects.toThrow(/core_stock_movement_immutable/);
+      await expect(rawSql.run(shape)).rejects.toThrow(/core_stock_movement_immutable/);
     }
-    const after = await env.DB.prepare("SELECT * FROM core_stock_movement WHERE id = ?")
-      .bind(movement.id)
-      .first();
+    const after = await rawSql.first("SELECT * FROM core_stock_movement WHERE id = ?", movement.id);
     expect(after).toEqual(movement);
   });
 });

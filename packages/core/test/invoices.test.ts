@@ -20,6 +20,7 @@ import {
   invoke,
   numberStatements,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import {
   createBuyer,
@@ -99,9 +100,9 @@ async function draftInvoice(extra: Record<string, unknown> = {}, by = admin) {
 
 /** Issues a draft as stage 35 step 3 will: the next number in the issuing batch. */
 async function issueRaw(id: string, extra: Record<string, unknown> = {}) {
-  const row = (await env.DB.prepare("SELECT version FROM core_invoice WHERE id = ?")
-    .bind(id)
-    .first()) as { version: number };
+  const row = (await rawSql.first("SELECT version FROM core_invoice WHERE id = ?", id)) as {
+    version: number;
+  };
   await db.batch(
     numberStatements(db.query, "invoice", id, row.version, {
       state: "issued",
@@ -113,9 +114,10 @@ async function issueRaw(id: string, extra: Record<string, unknown> = {}) {
       ...extra,
     }),
   );
-  return (await env.DB.prepare("SELECT * FROM core_invoice WHERE id = ?")
-    .bind(id)
-    .first()) as Record<string, unknown>;
+  return (await rawSql.first("SELECT * FROM core_invoice WHERE id = ?", id)) as Record<
+    string,
+    unknown
+  >;
 }
 
 const AI_ACTORS: { actor: Actor; origin: InvocationContext["origin"] }[] = [
@@ -168,9 +170,10 @@ describe("drafts", () => {
     ]);
     const read = await invoke("invoice.get", { id: invoice.id }, context(member));
     expect(read).toEqual(invoice);
-    const row = await env.DB.prepare("SELECT number, number_seq FROM core_invoice WHERE id = ?")
-      .bind(invoice.id)
-      .first();
+    const row = await rawSql.first(
+      "SELECT number, number_seq FROM core_invoice WHERE id = ?",
+      invoice.id,
+    );
     expect(row).toEqual({ number: null, number_seq: null });
   });
 
@@ -288,9 +291,7 @@ describe("drafts", () => {
     expect(list.items.map((q: { id: string }) => q.id)).toContain(quote.id);
     await invoke("quote.delete", { id: quote.id }, context(admin));
     expect(
-      await env.DB.prepare("SELECT COUNT(*) AS n FROM core_quote_line WHERE quote_id = ?")
-        .bind(quote.id)
-        .first(),
+      await rawSql.first("SELECT COUNT(*) AS n FROM core_quote_line WHERE quote_id = ?", quote.id),
     ).toEqual({ n: 0 });
   });
 
@@ -316,11 +317,11 @@ describe("drafts", () => {
       ),
     );
     expect(viaExtension.code).toBe("forbidden");
-    const count = await env.DB.prepare(
+    const count = await rawSql.first(
       "SELECT COUNT(*) AS n FROM core_invoice WHERE created_by IN (?, ?)",
-    )
-      .bind(member.id, extensionAccount.id)
-      .first();
+      member.id,
+      extensionAccount.id,
+    );
     expect(count).toEqual({ n: 0 });
   });
 
@@ -346,9 +347,9 @@ describe("numbering", () => {
   it("twenty issues at once take twenty different consecutive numbers", async () => {
     const drafts = [];
     for (let n = 0; n < 20; n += 1) drafts.push((await draftInvoice()).id as string);
-    const before = (await env.DB.prepare(
+    const before = (await rawSql.first(
       "SELECT next_number FROM core_document_counter WHERE series = 'invoice'",
-    ).first()) as { next_number: number };
+    )) as { next_number: number };
     const issued = await Promise.all(drafts.map((id) => issueRaw(id)));
     const seqs = issued.map((r) => Number(r.number_seq)).sort((a, b) => a - b);
     expect(new Set(seqs).size).toBe(20);
@@ -357,44 +358,45 @@ describe("numbering", () => {
       expect(row.number).toBe(`INV-${String(row.number_seq).padStart(4, "0")}`);
       expect(row.state).toBe("issued");
     }
-    const after = (await env.DB.prepare(
+    const after = (await rawSql.first(
       "SELECT next_number FROM core_document_counter WHERE series = 'invoice'",
-    ).first()) as { next_number: number };
+    )) as { next_number: number };
     expect(after.next_number).toBe(before.next_number + 20);
   });
 
   it("a failed issue uses no number", async () => {
     const id = (await draftInvoice()).id as string;
-    const before = await env.DB.prepare(
+    const before = await rawSql.first(
       "SELECT next_number, version FROM core_document_counter WHERE series = 'invoice'",
-    ).first();
-    const row = (await env.DB.prepare("SELECT version FROM core_invoice WHERE id = ?")
-      .bind(id)
-      .first()) as { version: number };
+    );
+    const row = (await rawSql.first("SELECT version FROM core_invoice WHERE id = ?", id)) as {
+      version: number;
+    };
     // The batch fails after the number was given (a stale read of the document here).
     await expect(
       db.batch(numberStatements(db.query, "invoice", id, row.version + 5, { state: "issued" })),
     ).rejects.toThrow(/core_document_stale/);
     expect(
-      await env.DB.prepare(
+      await rawSql.first(
         "SELECT next_number, version FROM core_document_counter WHERE series = 'invoice'",
-      ).first(),
+      ),
     ).toEqual(before);
-    expect(
-      await env.DB.prepare("SELECT state, number FROM core_invoice WHERE id = ?").bind(id).first(),
-    ).toEqual({ state: "draft", number: null });
+    expect(await rawSql.first("SELECT state, number FROM core_invoice WHERE id = ?", id)).toEqual({
+      state: "draft",
+      number: null,
+    });
     // A number other than the series' own is refused, and an issued invoice keeps the one it has.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_invoice SET number = 'INV-9999', number_seq = 9999, state = 'issued', version = version + 1 WHERE id = ?",
-      )
-        .bind(id)
-        .run(),
+        id,
+      ),
     ).rejects.toThrow(/core_document_number/);
     await expect(
-      env.DB.prepare("UPDATE core_invoice SET state = 'issued', version = version + 1 WHERE id = ?")
-        .bind(id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_invoice SET state = 'issued', version = version + 1 WHERE id = ?",
+        id,
+      ),
     ).rejects.toThrow(/core_document_number/);
   });
 
@@ -458,23 +460,23 @@ describe("numbering", () => {
     }
     // The database holds the same rule for any writer.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_document_counter SET next_number = 1, version = version + 1 WHERE series = 'invoice'",
-      ).run(),
+      ),
     ).rejects.toThrow(/core_document_counter_back/);
     // A write that does not name the version it read (it moves by exactly one) is refused.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_document_counter SET next_number = next_number + 1 WHERE series = 'invoice'",
-      ).run(),
+      ),
     ).rejects.toThrow(/core_document_counter_back/);
     await expect(
-      env.DB.prepare("DELETE FROM core_document_counter WHERE series = 'invoice'").run(),
+      rawSql.run("DELETE FROM core_document_counter WHERE series = 'invoice'"),
     ).rejects.toThrow(/core_document_counter_back/);
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT OR REPLACE INTO core_document_counter (series, prefix, next_number) VALUES ('invoice', 'X', 1)",
-      ).run(),
+      ),
     ).rejects.toThrow(/core_document_counter_back/);
     // The next issue takes the raised number.
     const issued = await issueRaw((await draftInvoice()).id as string);
@@ -514,31 +516,27 @@ describe("an issued document is never changed", () => {
          unit_price, line_net, line_tax, line_total, source, created_at)
        VALUES ('inl_x', ?, 9, 'x', 1000, 1, 1, 0, 1, 'custom', 'now')`,
     ]) {
-      await expect(env.DB.prepare(statement).bind(invoice.id).run(), statement).rejects.toThrow(
+      await expect(rawSql.run(statement, invoice.id), statement).rejects.toThrow(
         /core_document_immutable/,
       );
     }
     // A REPLACE is an insert: it cannot get round the delete trigger.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT OR REPLACE INTO core_invoice (id, currency, tax_mode, payment_terms_days,
            created_at, created_by, updated_at, updated_by) VALUES (?, 'AUD', 'inclusive', 14, 'now', 'u', 'now', 'u')`,
-      )
-        .bind(invoice.id)
-        .run(),
+        invoice.id,
+      ),
     ).rejects.toThrow(/core_document_immutable/);
     // Without its version moving, nothing changes at all (a write from an old read).
     await expect(
-      env.DB.prepare("UPDATE core_invoice SET reminders_paused = 1 WHERE id = ?")
-        .bind(invoice.id)
-        .run(),
+      rawSql.run("UPDATE core_invoice SET reminders_paused = 1 WHERE id = ?", invoice.id),
     ).rejects.toThrow(/core_document_stale/);
     // What host code may still move: its state, the reminders, part payments, the due date.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_invoice SET state = 'sent', reminders_paused = 1, allow_part_payments = 1, due_on = '2026-12-31', version = version + 1 WHERE id = ?",
-    )
-      .bind(invoice.id)
-      .run();
+      invoice.id,
+    );
     const read = await invoke("invoice.get", { id: invoice.id }, context(admin));
     expect(read).toMatchObject({
       state: "sent",
@@ -562,12 +560,11 @@ describe("an issued document is never changed", () => {
     await issueRaw(issued);
     await invoke("person.erase", { id: billed }, context(admin));
     expect(
-      await env.DB.prepare(
+      await rawSql.all(
         "SELECT person_id, bill_to_name, state FROM core_invoice WHERE id IN (?, ?) ORDER BY state",
-      )
-        .bind(draft, issued)
-        .all()
-        .then((r) => r.results),
+        draft,
+        issued,
+      ),
     ).toEqual([
       { person_id: null, bill_to_name: null, state: "draft" },
       { person_id: null, bill_to_name: "Fixture Person", state: "issued" },
@@ -619,17 +616,16 @@ describe("the document event log", () => {
       `INSERT OR REPLACE INTO core_invoice_event (seq, document_kind, document_id, event, at)
        VALUES (?, 'invoice', 'inv_x', 'voided', 'now')`,
     ]) {
-      await expect(env.DB.prepare(statement).bind(first.seq).run(), statement).rejects.toThrow(
+      await expect(rawSql.run(statement, first.seq), statement).rejects.toThrow(
         /core_invoice_event_immutable/,
       );
     }
     // A row with an explicit seq below the newest is refused (a reader past it would miss it).
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_invoice_event (seq, document_kind, document_id, event, at) VALUES (?, 'invoice', 'inv_x', 'voided', 'now')",
-      )
-        .bind(0)
-        .run(),
+        0,
+      ),
     ).rejects.toThrow(/core_invoice_event_immutable/);
     // The log is invoices:payments': a member without it is refused.
     expect((await refusal(invoke("invoice.events", {}, context(member)))).code).toBe("forbidden");
@@ -668,19 +664,17 @@ describe("the invoice settings", () => {
       context(otherAdmin),
     );
     for (const user of [admin, otherAdmin]) {
-      const notice = await env.DB.prepare(
+      const notice = await rawSql.first<{ title: string; body: string }>(
         "SELECT title, body FROM core_notifications WHERE user_id = ? AND title LIKE '%bank details%' ORDER BY created_at DESC",
-      )
-        .bind(user.id)
-        .first<{ title: string; body: string }>();
+        user.id,
+      );
       expect(notice?.title).toMatch(/bank details/);
       expect(notice?.body).not.toContain(account);
     }
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT a.input, a.result, c.diff FROM core_audit a LEFT JOIN core_audit_changes c ON c.audit_id = a.id WHERE a.operation = 'invoice.settings.update' AND a.user_id = ?",
-    )
-      .bind(otherAdmin.id)
-      .all();
+      otherAdmin.id,
+    );
     expect(results.length).toBeGreaterThan(0);
     expect(JSON.stringify(results)).not.toContain(account);
     const read = await invoke("invoice.settings.get", {}, context(member));
@@ -785,9 +779,10 @@ describe("what dashboards and query.sql read", () => {
   it("rec_invoice carries numbers, states, amounts and ids, never an address, notes or bank details", async () => {
     const invoice = await draftInvoice({ notes: "Fixture note text", siteAddress: "Fixture site" });
     await issueRaw(invoice.id, { bill_to_address: "Fixture address line" });
-    const row = (await env.DB.prepare("SELECT * FROM rec_invoice WHERE id = ?")
-      .bind(invoice.id)
-      .first()) as Record<string, unknown>;
+    const row = (await rawSql.first(
+      "SELECT * FROM rec_invoice WHERE id = ?",
+      invoice.id,
+    )) as Record<string, unknown>;
     expect(row).toMatchObject({ id: invoice.id, total: invoice.total, person_id: personId });
     const text = JSON.stringify(row);
     for (const hidden of [
@@ -812,7 +807,7 @@ describe("what dashboards and query.sql read", () => {
 describe("the database's rules hold for any writer", () => {
   const version = async (table: string, id: string) =>
     (
-      (await env.DB.prepare(`SELECT version FROM ${table} WHERE id = ?`).bind(id).first()) as {
+      (await rawSql.first(`SELECT version FROM ${table} WHERE id = ?`, id)) as {
         version: number;
       }
     ).version;
@@ -839,9 +834,7 @@ describe("the database's rules hold for any writer", () => {
       "UPDATE core_invoice SET organisation_id = NULL, total = 1, net_total = 1, tax_total = 0 WHERE id = ?1",
     ]) {
       await expect(
-        env.DB.prepare(statement)
-          .bind(...(statement.includes("?2") ? [invoice.id, other] : [invoice.id]))
-          .run(),
+        rawSql.run(statement, ...(statement.includes("?2") ? [invoice.id, other] : [invoice.id])),
         statement,
       ).rejects.toThrow(/core_document_stale/);
     }
@@ -860,15 +853,14 @@ describe("the database's rules hold for any writer", () => {
       `UPDATE core_invoice SET state = 'issued', number = '${first.number}', version = version + 1 WHERE id = ?`,
       "UPDATE core_invoice SET number = 'INV-7777', version = version + 1 WHERE id = ?",
     ]) {
-      await expect(env.DB.prepare(statement).bind(id).run(), statement).rejects.toThrow(
-        /core_document_number/,
-      );
+      await expect(rawSql.run(statement, id), statement).rejects.toThrow(/core_document_number/);
     }
     // An issued document's printed number never moves away from its seq.
     await expect(
-      env.DB.prepare("UPDATE core_invoice SET number = 'X-1', version = version + 1 WHERE id = ?")
-        .bind(first.id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_invoice SET number = 'X-1', version = version + 1 WHERE id = ?",
+        first.id,
+      ),
     ).rejects.toThrow(/core_document_(number|immutable)/);
   });
 
@@ -881,32 +873,36 @@ describe("the database's rules hold for any writer", () => {
         sent_at: new Date().toISOString(),
       }),
     );
-    const sent = (await env.DB.prepare("SELECT number, number_seq FROM core_quote WHERE id = ?")
-      .bind(quote)
-      .first()) as { number: string; number_seq: number };
+    const sent = (await rawSql.first(
+      "SELECT number, number_seq FROM core_quote WHERE id = ?",
+      quote,
+    )) as { number: string; number_seq: number };
     const draft = (await invoke("quote.create", {}, context(admin))).id as string;
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE OR REPLACE core_quote SET state = 'sent', number = ?, number_seq = ?, version = version + 1 WHERE id = ?",
-      )
-        .bind(sent.number, sent.number_seq, draft)
-        .run(),
+        sent.number,
+        sent.number_seq,
+        draft,
+      ),
     ).rejects.toThrow(/core_document_number/);
-    expect(
-      await env.DB.prepare("SELECT state, number FROM core_quote WHERE id = ?").bind(quote).first(),
-    ).toEqual({ state: "sent", number: sent.number });
+    expect(await rawSql.first("SELECT state, number FROM core_quote WHERE id = ?", quote)).toEqual({
+      state: "sent",
+      number: sent.number,
+    });
     // And a final state stays final (accepting needs an acceptance, migration 1032, so the final
     // state here is a decline).
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_quote SET state = 'declined', version = version + 1 WHERE id = ?",
-    )
-      .bind(quote)
-      .run();
+      quote,
+    );
     for (const state of ["sent", "accepted"]) {
       await expect(
-        env.DB.prepare("UPDATE core_quote SET state = ?, version = version + 1 WHERE id = ?")
-          .bind(state, quote)
-          .run(),
+        rawSql.run(
+          "UPDATE core_quote SET state = ?, version = version + 1 WHERE id = ?",
+          state,
+          quote,
+        ),
       ).rejects.toThrow(/core_document_immutable/);
     }
   });

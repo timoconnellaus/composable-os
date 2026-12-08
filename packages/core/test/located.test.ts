@@ -9,7 +9,6 @@
 // approved, MCP, an import and a series' generation, and by the database for a path that does not
 // read first; a used room's location cannot change. A closed location takes nothing new. Against
 // real D1, in one file whose locations build up test by test (the order matters).
-import { env } from "cloudflare:workers";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -21,6 +20,7 @@ import {
   PendingApprovalError,
   runRecurringDue,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { auditChanges, context, createUser, db, setPreset, unique } from "./helpers.ts";
 
@@ -191,11 +191,10 @@ async function tick(now: string) {
 }
 
 async function classesOf(link: "series" | "run", id: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ id: string; starts: string; zone: string; location: string }>(
     `SELECT id, ${column(KLASS, "startsAt")} AS starts, ${column(KLASS, "timezone")} AS zone, ${column(KLASS, "location")} AS location FROM ${table(KLASS)} WHERE ${column(KLASS, link)} = ? AND deleted_at IS NULL ORDER BY 2`,
-  )
-    .bind(id)
-    .all<{ id: string; starts: string; zone: string; location: string }>();
+    id,
+  );
   return results;
 }
 
@@ -204,11 +203,13 @@ let harbour: string;
 beforeAll(async () => {
   admin = await createUser("admin");
   // The organisation, and so its main location, in Sydney.
-  await env.DB.batch([
-    env.DB.prepare(
+  await rawSql.batch([
+    rawSql.statement(
       "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    ).bind(JSON.stringify(SYDNEY), NOW),
-    env.DB.prepare("UPDATE core_location SET timezone = ? WHERE main = 1").bind(SYDNEY),
+      JSON.stringify(SYDNEY),
+      NOW,
+    ),
+    rawSql.statement("UPDATE core_location SET timezone = ? WHERE main = 1", SYDNEY),
   ]);
   await reconcile(fixture(ext));
 }, 60_000);
@@ -311,9 +312,14 @@ describe("one location", () => {
     const applied = await reconcile(after);
     expect(applied.issues).toEqual([]);
     const read = async () => {
-      const { results } = await env.DB.prepare(
+      const results = await rawSql.all<{
+        id: string;
+        location: string;
+        zone: string;
+        updated_at: string;
+      }>(
         `SELECT id, ${column(`${id}.hall`, "location")} AS location, ${column(`${id}.hall`, "timezone")} AS zone, updated_at FROM ${table(`${id}.hall`)} ORDER BY id`,
-      ).all<{ id: string; location: string; zone: string; updated_at: string }>();
+      );
       return results;
     };
     const filled = await read();
@@ -462,11 +468,10 @@ describe("two locations", () => {
     expect(await tick("2031-05-01T00:00:00.000Z")).toBeGreaterThan(0);
     expect(await classesOf("run", run.id)).toEqual([]);
     // Tried again in an hour, not every minute (it is not a conflict).
-    const due = await env.DB.prepare(
+    const due = await rawSql.first<{ next_run_at: string }>(
       "SELECT next_run_at FROM core_recurrence_series WHERE record_id = ?",
-    )
-      .bind(run.id)
-      .first<{ next_run_at: string }>();
+      run.id,
+    );
     expect(due?.next_run_at).toBe("2031-05-01T01:00:00.000Z");
   });
 
@@ -514,11 +519,10 @@ describe("two locations", () => {
     );
     expect(JSON.stringify(imported)).toMatch(/"outcome":"invalid"/);
     expect(JSON.stringify(imported)).toContain("not at this class's location");
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       `SELECT id FROM ${table(KLASS)} WHERE ${column(KLASS, "room")} = ?`,
-    )
-      .bind(room.id)
-      .all();
+      room.id,
+    );
     expect(results).toEqual([]);
   });
 
@@ -540,21 +544,25 @@ describe("two locations", () => {
     const R = table(ROOM);
     const K = table(KLASS);
     await expect(
-      env.DB.prepare(`UPDATE ${R} SET ${column(ROOM, "location")} = ? WHERE id = ?`)
-        .bind(harbour, room.id)
-        .run(),
+      rawSql.run(`UPDATE ${R} SET ${column(ROOM, "location")} = ? WHERE id = ?`, harbour, room.id),
     ).rejects.toThrow(/core_location_in_use/);
     await expect(
-      env.DB.prepare(`UPDATE ${K} SET ${column(KLASS, "location")} = ? WHERE id = ?`)
-        .bind(harbour, klass.id)
-        .run(),
+      rawSql.run(
+        `UPDATE ${K} SET ${column(KLASS, "location")} = ? WHERE id = ?`,
+        harbour,
+        klass.id,
+      ),
     ).rejects.toThrow(/core_location_mismatch/);
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO ${K} (id, created_at, updated_at, ${column(KLASS, "room")}, ${column(KLASS, "location")}, ${column(KLASS, "startsAt")}, ${column(KLASS, "endsAt")}) VALUES ('raw_class', ?, ?, ?, ?, ?, ?)`,
-      )
-        .bind(NOW, NOW, room.id, harbour, "2031-05-08T08:00:00.000Z", "2031-05-08T09:00:00.000Z")
-        .run(),
+        NOW,
+        NOW,
+        room.id,
+        harbour,
+        "2031-05-08T08:00:00.000Z",
+        "2031-05-08T09:00:00.000Z",
+      ),
     ).rejects.toThrow(/core_location_mismatch/);
     // In the Trash it uses nothing: the room may move, and the class cannot come back.
     await invoke("record.delete", { object: KLASS, id: klass.id }, as());
@@ -587,9 +595,9 @@ describe("two locations", () => {
     const nowhere = await create(`${id}.hall`, { name: "Shed" });
     expect(nowhere.values.location ?? null).toBeNull();
     await reconcile(hall(true));
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ id: string; location: string; zone: string }>(
       `SELECT id, ${column(`${id}.hall`, "location")} AS location, ${column(`${id}.hall`, "timezone")} AS zone FROM ${table(`${id}.hall`)}`,
-    ).all<{ id: string; location: string; zone: string }>();
+    );
     const byId = new Map(results.map((r) => [r.id, r]));
     expect(byId.get(there.id)).toMatchObject({ location: harbour, zone: LONDON });
     expect(byId.get(nowhere.id)).toMatchObject({ location: MAIN_LOCATION_ID, zone: SYDNEY });
@@ -791,9 +799,10 @@ describe("records filed under the main location", () => {
       ]),
     });
     const at = async (object: string, rid: string) => {
-      const row = await env.DB.prepare(`SELECT * FROM ${table(object)} WHERE id = ?`)
-        .bind(rid)
-        .first<Record<string, unknown>>();
+      const row = await rawSql.first<Record<string, unknown>>(
+        `SELECT * FROM ${table(object)} WHERE id = ?`,
+        rid,
+      );
       return {
         location: row?.[column(object, "location")],
         ...(object === ROOM ? {} : { room: row?.[column(object, "room")] }),
@@ -854,11 +863,11 @@ describe("long names", () => {
     // Its room's trigger, with a fitted name, refuses a raw move too.
     await create(`${id}.${other}`, { name: "Near", room: room.id, location: MAIN_LOCATION_ID });
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `UPDATE ${table(`${id}.${long}`)} SET ${column(`${id}.${long}`, "location")} = ? WHERE id = ?`,
-      )
-        .bind(harbour, room.id)
-        .run(),
+        harbour,
+        room.id,
+      ),
     ).rejects.toThrow(/core_location_in_use/);
   });
 });

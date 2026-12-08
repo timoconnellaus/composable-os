@@ -16,6 +16,7 @@ import {
   invoke,
   type OutsideInvocationContext,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -36,12 +37,15 @@ async function customer(): Promise<CustomerPrincipal> {
   const personId = await person();
   const id = `cus_${unique("c")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at)
      VALUES (?, ?, ?, 1, ?, ?)`,
-  )
-    .bind(id, personId, `${unique("m")}@customers.example`, now, now)
-    .run();
+    id,
+    personId,
+    `${unique("m")}@customers.example`,
+    now,
+    now,
+  );
   return { kind: "customer", customerId: id, personId };
 }
 
@@ -61,16 +65,16 @@ async function refused(promise: Promise<unknown>): Promise<string> {
 }
 
 const columns = (id: string) =>
-  env.DB.prepare("SELECT birth_day, birth_month FROM core_person WHERE id = ?")
-    .bind(id)
-    .first<{ birth_day: number | null; birth_month: number | null }>();
+  rawSql.first<{ birth_day: number | null; birth_month: number | null }>(
+    "SELECT birth_day, birth_month FROM core_person WHERE id = ?",
+    id,
+  );
 
 const mark = (id: string) =>
-  env.DB.prepare(
+  rawSql.first<{ standing: string }>(
     "SELECT standing FROM core_value_mark WHERE object_type = 'person' AND record_id = ? AND field = 'birthday'",
-  )
-    .bind(id)
-    .first<{ standing: string }>();
+    id,
+  );
 
 const setBirthday = (id: string, birthday: unknown, ctx = context(admin)) =>
   invoke("person.setBirthday", { id, birthday } as never, ctx);
@@ -79,9 +83,12 @@ describe("the fields", () => {
   it("are day and month, both or neither, a day the month has", async () => {
     const id = await person();
     const set = (day: unknown, month: unknown) =>
-      env.DB.prepare("UPDATE core_person SET birth_day = ?, birth_month = ? WHERE id = ?")
-        .bind(day, month, id)
-        .run();
+      rawSql.run(
+        "UPDATE core_person SET birth_day = ?, birth_month = ? WHERE id = ?",
+        day,
+        month,
+        id,
+      );
     for (const [day, month] of [
       [31, 4],
       [30, 2],
@@ -99,9 +106,9 @@ describe("the fields", () => {
   });
 
   it("are in no rec_* view, so in no export or dashboard", async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT name FROM pragma_table_info('rec_person') WHERE name LIKE 'birth%'",
-    ).all();
+    );
     expect(results).toEqual([]);
   });
 });
@@ -114,12 +121,11 @@ describe("person.setBirthday", () => {
     expect(after.birthday).toEqual({ day: 14, month: 3 });
     expect(await columns(id)).toEqual({ birth_day: 14, birth_month: 3 });
     expect((await mark(id))?.standing).toBe("person");
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ diff: string }>(
       `SELECT c.diff FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id
         WHERE a.operation = 'person.setBirthday' AND c.record_id = ?`,
-    )
-      .bind(id)
-      .first<{ diff: string }>();
+      id,
+    );
     expect(JSON.parse(audit?.diff ?? "{}")).toEqual({
       birthday: { before: null, after: { day: 14, month: 3 } },
     });
@@ -318,17 +324,18 @@ describe("a birthday set meanwhile", () => {
     const id = await person();
     await setBirthday(id, { day: 4, month: 4 });
     const guard = (day: number | null, month: number | null) =>
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_birthday_guard (person_id, birth_day, birth_month) VALUES (?, ?, ?)",
-      )
-        .bind(id, day, month)
-        .run();
+        id,
+        day,
+        month,
+      );
     await expect(guard(null, null)).rejects.toThrow(/core_birthday_changed/);
     await expect(guard(5, 4)).rejects.toThrow(/core_birthday_changed/);
     await guard(4, 4);
-    const kept = await env.DB.prepare("SELECT count(*) AS n FROM core_birthday_guard").first<{
+    const kept = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_birthday_guard");
     expect(kept?.n).toBe(0);
   });
 
@@ -465,13 +472,15 @@ describe("the birthday entry rule", () => {
     expect(statements).toBe(pages);
     expect(BIRTHDAY_PAGE).toBeLessThanOrEqual(500);
 
-    const plan = await env.DB.prepare(
+    const plan = await rawSql.all<{ detail: string }>(
       `EXPLAIN QUERY PLAN SELECT id FROM core_person
         WHERE birth_month = ? AND birth_day IN (?) AND deleted_at IS NULL
           AND merged_into_id IS NULL AND id > ? ORDER BY id LIMIT ?`,
-    )
-      .bind(7, 17, "", 500)
-      .all<{ detail: string }>();
-    expect(plan.results.map((r) => r.detail).join("\n")).toContain("core_person_birthday_idx");
+      7,
+      17,
+      "",
+      500,
+    );
+    expect(plan.map((r) => r.detail).join("\n")).toContain("core_person_birthday_idx");
   });
 });

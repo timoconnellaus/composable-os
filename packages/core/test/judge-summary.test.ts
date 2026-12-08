@@ -3,7 +3,6 @@
 // storing and the summary is flagged; a cached summary is never checked again; reading one asks
 // nothing; record summaries fail open with a "Not checked" mark and change-set summaries are
 // withheld; off changes nothing; private activities and the agent's reasons never reach `state`.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -22,6 +21,7 @@ import {
   unavailableJudge,
 } from "../src/index.ts";
 import { testRunner } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
 
 const LABELS = ["supported", "adds", "contradicts", "not_a_claim"] as const;
@@ -39,7 +39,7 @@ const { models } = testRunner({
 
 beforeAll(async () => {
   member = await createUser("member");
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = ?").bind(AI_SETTINGS).run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = ?", AI_SETTINGS);
 });
 
 /** A judge that marks every statement mentioning "agreed" as `adds`, the rest as supported. */
@@ -74,9 +74,10 @@ async function person() {
 }
 
 async function storedChecks(subjectId: string) {
-  return env.DB.prepare("SELECT text, checks FROM core_ai_summary WHERE subject_id = ?")
-    .bind(subjectId)
-    .first<{ text: string; checks: string | null }>();
+  return rawSql.first<{ text: string; checks: string | null }>(
+    "SELECT text, checks FROM core_ai_summary WHERE subject_id = ?",
+    subjectId,
+  );
 }
 
 describe("splitting into statements", () => {
@@ -176,9 +177,7 @@ describe("summary.statements in summary.generate", () => {
       },
       ctx(undefined),
     );
-    await env.DB.prepare("UPDATE core_activity SET private_to = ? WHERE id = ?")
-      .bind(member.id, note.id)
-      .run();
+    await rawSql.run("UPDATE core_activity SET private_to = ? WHERE id = ?", member.id, note.id);
     await invoke(
       "activity.log",
       {
@@ -265,11 +264,11 @@ describe("change-set summaries", () => {
 
 describe("spend (ADR 0234)", () => {
   const usage = () =>
-    env.DB.prepare(
-      "SELECT calls, input_tokens FROM core_judge_usage WHERE day = ? AND placement = 'summary.statements'",
-    )
-      .bind(new Date().toISOString().slice(0, 10))
-      .first<{ calls: number; input_tokens: number }>()
+    rawSql
+      .first<{ calls: number; input_tokens: number }>(
+        "SELECT calls, input_tokens FROM core_judge_usage WHERE day = ? AND placement = 'summary.statements'",
+        new Date().toISOString().slice(0, 10),
+      )
       .then((r) => ({ calls: r?.calls ?? 0, tokens: r?.input_tokens ?? 0 }));
 
   it("counts each check in the batch that stores the summary; a failed one with no tokens; off nothing", async () => {

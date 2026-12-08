@@ -1,7 +1,6 @@
 // Provider keys never touch D1 (stage 7 AC 2, ADR 0151): ai.setProviderKey sends the key to the
 // Cloudflare API (Workers secrets or AI Gateway BYOK) and nothing in the database, the audit log
 // or the response holds it afterwards. Usage per role comes from AI Gateway's logs.
-import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
   AI_SETTINGS,
@@ -10,6 +9,7 @@ import {
   invoke,
   loadAiSettings,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 const KEY = "sk-live-NEVER-IN-D1-7f3a9c1e5b2d";
@@ -81,13 +81,13 @@ const route = (c: ApiCall) =>
 
 /** Every text value in every table of the database. */
 async function everyStoredValue(): Promise<string> {
-  const tables = await env.DB.prepare(
+  const tables = await rawSql.all<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search_%' AND name <> 'core_search'",
-  ).all<{ name: string }>();
+  );
   const parts: string[] = [];
-  for (const { name } of tables.results) {
-    const rows = await env.DB.prepare(`SELECT * FROM "${name}"`).all();
-    parts.push(JSON.stringify(rows.results));
+  for (const { name } of tables) {
+    const rows = await rawSql.all(`SELECT * FROM "${name}"`);
+    parts.push(JSON.stringify(rows));
   }
   return parts.join("\n");
 }
@@ -123,11 +123,10 @@ describe("provider keys", () => {
     expect(stored).not.toContain(KEY);
     expect(stored).not.toContain("NEVER-IN-D1");
     // The audit row records that a key was set, with the input redacted.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'ai.setProviderKey' AND user_id = ?",
-    )
-      .bind(admin.id)
-      .first<{ input: string; result: string }>();
+      admin.id,
+    );
     expect(JSON.parse(audit?.input ?? "{}")).toMatchObject({
       provider: "openai",
       apiKey: "[redacted]",
@@ -165,9 +164,10 @@ describe("provider keys", () => {
     expect((await loadAiSettings((await import("./helpers.ts")).db.query)).byok).toContain(
       "google",
     );
-    const row = await env.DB.prepare("SELECT value FROM core_settings WHERE key = ?")
-      .bind(AI_SETTINGS)
-      .first<{ value: string }>();
+    const row = await rawSql.first<{ value: string }>(
+      "SELECT value FROM core_settings WHERE key = ?",
+      AI_SETTINGS,
+    );
     expect(row?.value).not.toContain(KEY);
     expect(await everyStoredValue()).not.toContain(KEY);
   });

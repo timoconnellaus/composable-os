@@ -11,7 +11,6 @@
 // inputs are built from each operation's input schema. A newly opened operation is covered
 // without being added here. If one is opened whose input this cannot fill, the test fails and
 // says so.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { objectTableOf } from "../src/extensions/schema.ts";
@@ -57,6 +56,7 @@ import {
   TIER,
   VISIT,
 } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -713,9 +713,10 @@ export function isolationSuite(how: string, call: CallFn): void {
       );
       expect(made.ok, JSON.stringify(made)).toBe(true);
       const id = (made as { value: { id: string } }).value.id;
-      const row = await env.DB.prepare(`SELECT * FROM ${objectTableOf(VISIT)} WHERE id = ?`)
-        .bind(id)
-        .first<Record<string, unknown>>();
+      const row = await rawSql.first<Record<string, unknown>>(
+        `SELECT * FROM ${objectTableOf(VISIT)} WHERE id = ?`,
+        id,
+      );
       expect(Object.values(row ?? {})).toContain(kid);
       expect(Object.values(row ?? {})).toContain(a.principal.personId);
       // B's child, B, a guessed Person, A's child on an object that is read only to guardians,

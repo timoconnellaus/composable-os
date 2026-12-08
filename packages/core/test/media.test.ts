@@ -16,6 +16,7 @@ import {
   sniffMediaType,
 } from "../src/index.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -387,16 +388,12 @@ describe("the Trash and the purge (criterion 9)", () => {
       } as never),
     );
     expect(purged.purged.map((p) => p.id)).toContain(item.id);
-    const queued = await env.DB.prepare("SELECT key FROM core_blob_deletion WHERE key = ?")
-      .bind(key)
-      .first();
+    const queued = await rawSql.first("SELECT key FROM core_blob_deletion WHERE key = ?", key);
     expect(queued).not.toBeNull();
     expect(await bucket.head(key)).not.toBeNull();
     await drainAllBlobDeletions(db.query, blobs);
     expect(await bucket.head(key)).toBeNull();
-    expect(
-      await env.DB.prepare("SELECT key FROM core_blob_deletion WHERE key = ?").bind(key).first(),
-    ).toBeNull();
+    expect(await rawSql.first("SELECT key FROM core_blob_deletion WHERE key = ?", key)).toBeNull();
   });
 });
 
@@ -451,11 +448,10 @@ describe("serving follows the reader's fields, and every use (issue #181)", () =
       context(admin),
     );
     await invoke("record.publish", { object: POST, id: live.id }, context(admin));
-    const uses = await env.DB.prepare(
+    const uses = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_published_media WHERE media_id = ?",
-    )
-      .bind(picture.id)
-      .first<{ n: number }>();
+      picture.id,
+    );
     expect(uses?.n).toBe(22);
     expect(await publicServe(picture.id)).toMatchObject({ ok: true, value: { public: true } });
   });
@@ -472,25 +468,23 @@ describe("serving follows the reader's fields, and every use (issue #181)", () =
       context(admin),
     );
     await invoke("record.publish", { object: POST, id: post.id }, context(admin));
-    const written = await env.DB.prepare(
+    const written = await rawSql.all<{ media_id: string; field: string }>(
       "SELECT media_id, field FROM core_published_media WHERE record_id = ? ORDER BY field",
-    )
-      .bind(post.id)
-      .all<{ media_id: string; field: string }>();
-    const backfill = await env.DB.prepare(
+      post.id,
+    );
+    const backfill = await rawSql.all<{ media_id: string; field: string }>(
       `SELECT j.value AS media_id,
          substr(substr(j.fullkey, 3), 1, instr(substr(j.fullkey, 3) || '.', '.') - 1) AS field
        FROM core_publish_version v, json_tree(v.content) j
        WHERE v.current = 1 AND v.record_id = ? AND j.key = 'media' AND j.type = 'text'
          AND j.value LIKE 'med\\_%' ESCAPE '\\'
        ORDER BY field`,
-    )
-      .bind(post.id)
-      .all<{ media_id: string; field: string }>();
-    expect(written.results).toEqual([
+      post.id,
+    );
+    expect(written).toEqual([
       { media_id: one.id, field: "body" },
       { media_id: two.id, field: "cover" },
     ]);
-    expect(backfill.results).toEqual(written.results);
+    expect(backfill).toEqual(written);
   });
 });

@@ -10,7 +10,6 @@
 //
 // The triggers read the database's clock (a claim that has ended is history), so the records
 // here are years ahead ("to come") or years back ("past") of any real clock.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -20,6 +19,7 @@ import {
   objectTableOf,
   runRecurringDue,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -217,11 +217,15 @@ async function room(name: string, exclusive = true) {
 }
 
 async function claims(thing: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    object_type: string;
+    record_id: string;
+    starts: number;
+    ends: number;
+  }>(
     "SELECT object_type, record_id, starts, ends FROM core_thing_time WHERE thing_record = ? ORDER BY starts",
-  )
-    .bind(thing)
-    .all<{ object_type: string; record_id: string; starts: number; ends: number }>();
+    thing,
+  );
   return results;
 }
 
@@ -280,11 +284,10 @@ describe("the declaration", () => {
   });
 
   it("builds the triggers on the object's, the thing's and the margins' tables", async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE ? ORDER BY name",
-    )
-      .bind(`%${table(SESSION)}%`)
-      .all<{ name: string }>();
+      `%${table(SESSION)}%`,
+    );
     const S = table(SESSION);
     const via = column(SESSION, "service");
     expect(results.map((r) => r.name)).toEqual(
@@ -604,10 +607,7 @@ describe("every statement shape", () => {
     });
     return { studio, a: a.id as string, b: b.id as string };
   }
-  const run = (sql: string, ...binds: unknown[]) =>
-    env.DB.prepare(sql)
-      .bind(...binds)
-      .run();
+  const run = (sql: string, ...binds: unknown[]) => rawSql.run(sql, ...binds);
   const fails = (p: Promise<unknown>) => expect(p).rejects.toThrow(/core_thing_double_booked/);
 
   it("refuses an overlap written to the occupant's own table, whatever the statement", async () => {
@@ -790,18 +790,16 @@ describe("series", () => {
       ["2031-06-09", null],
       ["2031-06-16", studio],
     ]);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ field: string }>(
       "SELECT field FROM core_recurrence_exception WHERE record_id = ?",
-    )
-      .bind(made[1]?.id)
-      .all<{ field: string }>();
+      made[1]?.id,
+    );
     expect(results).toEqual([{ field: "room" }]);
-    const notices = await env.DB.prepare(
+    const notices = await rawSql.all<{ title: string; body: string }>(
       "SELECT title, body FROM core_notifications WHERE user_id = ? AND title LIKE 'Made with no room:%'",
-    )
-      .bind(admin.id)
-      .all<{ title: string; body: string }>();
-    expect(notices.results).toEqual([
+      admin.id,
+    );
+    expect(notices).toEqual([
       {
         title: "Made with no room: Monday flow on 2031-06-09",
         body: "Series studio is already taken at that time, so Monday flow on 2031-06-09 was made with no room. Give it another room or move it.",
@@ -835,11 +833,15 @@ describe("a time that is not a real time", () => {
     // Written past the record operations: refused by the trigger, not let in claiming nothing.
     const T = table(KLASS);
     const insert = (id: string, ends: string) =>
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO ${T} (id, created_at, updated_at, ${column(KLASS, "room")}, ${column(KLASS, "startsAt")}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
-      )
-        .bind(id, NOW, NOW, studio, at("18", "09:10"), ends)
-        .run();
+        id,
+        NOW,
+        NOW,
+        studio,
+        at("18", "09:10"),
+        ends,
+      );
     await expect(insert("unread1", "2031-06-18T99:00:00Z")).rejects.toThrow(
       /core_thing_time_unreadable/,
     );
@@ -847,11 +849,13 @@ describe("a time that is not a real time", () => {
     expect(await claims(studio)).toHaveLength(1);
     // In a shared room nothing is claimed, so nothing is refused there.
     const floor = await room("Clock floor", false);
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO ${T} (id, created_at, updated_at, ${column(KLASS, "room")}, ${column(KLASS, "startsAt")}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES ('unread3', ?, ?, ?, ?, '', 'scheduled')`,
-    )
-      .bind(NOW, NOW, floor, at("18", "09:10"))
-      .run();
+      NOW,
+      NOW,
+      floor,
+      at("18", "09:10"),
+    );
   });
 });
 
@@ -983,26 +987,26 @@ describe("installing over records that already clash", () => {
     );
     expect((await claims(studio as string)).map((c) => c.record_id)).toEqual([one.id]);
     // A claim a raw REPLACE left behind (its row gone) is healed by the next reconcile.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_thing_time (object_type, record_id, thing_object, thing_record, starts, ends) VALUES (?, 'gone', ?, ?, 1, 2)",
-    )
-      .bind(`${id}.klass`, `${id}.room`, studio)
-      .run();
+      `${id}.klass`,
+      `${id}.room`,
+      studio,
+    );
     await reconcile(rooms(id), after);
     expect((await claims(studio as string)).map((c) => c.record_id)).toEqual([one.id]);
     // Taking the declaration away drops its claims and its triggers.
     await reconcile(rooms(id, { occupies: false }), after);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT object_type FROM core_thing_time WHERE thing_record = ? AND object_type = ?",
-    )
-      .bind(studio, `${id}.klass`)
-      .all();
+      studio,
+      `${id}.klass`,
+    );
     expect(results).toEqual([]);
-    const triggers = await env.DB.prepare(
+    const triggers = await rawSql.all(
       "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE ?",
-    )
-      .bind(`%x_${id}_klass__occupies%`)
-      .all();
-    expect(triggers.results).toEqual([]);
+      `%x_${id}_klass__occupies%`,
+    );
+    expect(triggers).toEqual([]);
   });
 });

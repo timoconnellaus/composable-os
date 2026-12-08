@@ -20,6 +20,7 @@ import {
   objectTableOf,
   runRecurringDue,
 } from "../src/index.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -230,19 +231,17 @@ beforeAll(async () => {
   staff = await createUser("member");
   door = await createUser("member");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
   // A fixed role's account (a pack role: the door, a coach).
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-    .bind(`${ext}.door`, door.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", `${ext}.door`, door.id);
   await reconcile(fixture(ext), NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-  )
-    .bind(ext, admin.id, NOW, NOW)
-    .run();
+    ext,
+    admin.id,
+    NOW,
+    NOW,
+  );
 }, 60_000);
 
 async function create(object: string, values: Record<string, unknown>) {
@@ -603,7 +602,7 @@ describe("what the calendar costs", () => {
     const object = getObject(USE);
     const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
     const table = objectTableOf(USE) as string;
-    const statements: D1PreparedStatement[] = [];
+    const statements: RawStatement[] = [];
     ids.forEach((roomId, r) => {
       for (let n = 0; n < 20; n += 1) {
         const starts = new Date(
@@ -611,14 +610,20 @@ describe("what the calendar costs", () => {
         ).toISOString();
         const ends = new Date(Date.parse(starts) + 3_600_000).toISOString();
         statements.push(
-          env.DB.prepare(
+          rawSql.statement(
             `INSERT INTO ${table} (id, created_at, updated_at, ${col("hirer")}, ${col("startsAt")}, ${col("endsAt")}, ${col("room")}, ${col("state")}) VALUES (?, ?, ?, 'Someone', ?, ?, ?, 'confirmed')`,
-          ).bind(`cost${r}x${n}`, NOW, NOW, starts, ends, roomId),
+            `cost${r}x${n}`,
+            NOW,
+            NOW,
+            starts,
+            ends,
+            roomId,
+          ),
         );
       }
     });
     for (let i = 0; i < statements.length; i += 200)
-      await env.DB.batch(statements.slice(i, i + 200));
+      await rawSql.batch(statements.slice(i, i + 200));
 
     let queries = 0;
     const metered = new Proxy(env.DB, {

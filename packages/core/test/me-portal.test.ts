@@ -20,6 +20,7 @@ import {
   checkManifest,
   type PortalSection,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, run } from "./order-fixtures.ts";
@@ -99,7 +100,7 @@ async function install(
   status = "active",
   source: "shipped" | "runtime" = "shipped",
 ) {
-  await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(m.id).run();
+  await rawSql.run("DELETE FROM core_extensions WHERE id = ?", m.id);
   await db.query
     .insertInto("core_extensions")
     .values({
@@ -173,11 +174,10 @@ async function subscription(payer: Buyer, state: string): Promise<string> {
     version: 0,
   };
   const names = Object.keys(columns);
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_subscription (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
-  )
-    .bind(...Object.values(columns))
-    .run();
+    ...Object.values(columns),
+  );
   return id;
 }
 
@@ -269,11 +269,10 @@ describe("me.portal (stage 48, ADR 0710)", () => {
     const id = await subscription(buyer, "ended");
     expect((await portal(buyer)).paysSubscription).toBe(false);
     expect(await keys(buyer)).not.toContain("payment");
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription SET state = 'past_due', version = version + 1 WHERE id = ?",
-    )
-      .bind(id)
-      .run();
+      id,
+    );
     const out = await portal(buyer);
     expect(out.paysSubscription).toBe(true);
     expect(out.sections.map((s) => s.key)).toContain("payment");
@@ -288,7 +287,7 @@ describe("me.portal (stage 48, ADR 0710)", () => {
     // A runtime extension's `portal` is ignored at run time (check and install refuse it).
     await install(gym, "active", "runtime");
     expect(await packKeys(buyer)).toEqual([]);
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(gym.id).run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id = ?", gym.id);
     expect(await packKeys(buyer)).toEqual([]);
     await install(gym);
     expect(await packKeys(buyer)).toEqual([`${gym.id}.bookings`]);

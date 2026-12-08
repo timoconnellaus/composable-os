@@ -14,6 +14,7 @@ import {
   PendingApprovalError,
   runAdjudicatorSweep,
 } from "../src/index.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 const PENDING = 400;
@@ -74,11 +75,11 @@ let member: ActingUser;
 let fresh: { actionId: string; changeSetId: string };
 
 async function setMode(mode: "off" | "shadow") {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
-  )
-    .bind(JSON.stringify({ mode, threshold: 0.8, enabledAt: null }), new Date().toISOString())
-    .run();
+    JSON.stringify({ mode, threshold: 0.8, enabledAt: null }),
+    new Date().toISOString(),
+  );
 }
 
 beforeAll(async () => {
@@ -89,39 +90,52 @@ beforeAll(async () => {
   const old = new Date(Date.now() - 3_600_000).toISOString();
   const expires = new Date(Date.now() + 86_400_000).toISOString();
   const set = newId("changeSet");
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_change_set (id, user_id, actor, origin, created_at, updated_at) VALUES (?, ?, 'mcp', '{}', ?, ?)",
-  )
-    .bind(set, member.id, now, now)
-    .run();
+    set,
+    member.id,
+    now,
+    now,
+  );
   // Many pending actions, half of them already judged, plus decided history.
-  const statements: D1PreparedStatement[] = [];
+  const statements: RawStatement[] = [];
   for (let i = 0; i < PENDING; i++) {
     const id = newId("pendingAction");
     const status = i % 4 === 0 ? "applied" : "pending";
     statements.push(
-      env.DB.prepare(
+      rawSql.statement(
         `INSERT INTO core_pending_action (id, change_set_id, operation, risk, input, reason, actor,
           user_id, origin, preview, simulated, status, created_at, expires_at, review_source, decided_by)
          VALUES (?, ?, 'person.create', 'write', '{}', 'r', 'mcp', ?, '{}', '[]', '{}', ?, ?, ?, 'policy', ?)`,
-      ).bind(id, set, member.id, status, old, expires, status === "applied" ? admin.id : null),
+        id,
+        set,
+        member.id,
+        status,
+        old,
+        expires,
+        status === "applied" ? admin.id : null,
+      ),
     );
     if (i % 2 === 0) {
       statements.push(
-        env.DB.prepare(
+        rawSql.statement(
           `INSERT INTO core_adjudication (id, action_id, judged_at, mode, verdict, confidence, reason,
             outcome, threshold, audit_id) VALUES (?, ?, ?, 'shadow', 'approve', 0.9, 'r', 'recorded', 0.8, 'aud_x')`,
-        ).bind(newId("adjudication"), id, i % 8 === 0 ? old : "2026-01-01T00:00:00.000Z"),
+          newId("adjudication"),
+          id,
+          i % 8 === 0 ? old : "2026-01-01T00:00:00.000Z",
+        ),
       );
     }
   }
   for (let i = 0; i < statements.length; i += 100) {
-    await env.DB.batch(statements.slice(i, i + 100));
+    await rawSql.batch(statements.slice(i, i + 100));
   }
   // One real queued action.
-  await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-    .bind(JSON.stringify({ preset: "cautious" }))
-    .run();
+  await rawSql.run(
+    "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+    JSON.stringify({ preset: "cautious" }),
+  );
   const error = await invoke(
     "person.create",
     { displayName: "Metered" },

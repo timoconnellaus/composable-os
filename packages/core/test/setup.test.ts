@@ -1,7 +1,7 @@
 // The setup wizard's state and sample data (ADR 0167).
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -90,9 +90,9 @@ describe("sample data", () => {
     expect(installed).toEqual({ organisations: 3, people: 6, tasks: 3 });
     const count = async (table: string) =>
       (
-        await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE deleted_at IS NULL`).first<{
+        await rawSql.first<{
           n: number;
-        }>()
+        }>(`SELECT COUNT(*) AS n FROM ${table} WHERE deleted_at IS NULL`)
       )?.n;
     expect(await count("core_person")).toBe(7);
     expect(await invokeByName("setup.status", {}, context(admin))).toMatchObject({
@@ -109,9 +109,7 @@ describe("sample data", () => {
     expect(await count("core_person")).toBe(1);
     expect(await count("core_organisation")).toBe(0);
     expect(await count("core_task")).toBe(0);
-    const mine = await env.DB.prepare("SELECT id FROM core_person WHERE id = ?")
-      .bind(own.id)
-      .first();
+    const mine = await rawSql.first("SELECT id FROM core_person WHERE id = ?", own.id);
     expect(mine).toBeTruthy();
     expect(await invokeByName("setup.status", {}, context(admin))).toMatchObject({
       sampleRecords: 0,

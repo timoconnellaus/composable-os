@@ -2,7 +2,6 @@
 // Platform AI, called through the one shared platform gateway with a tenant tag that only host
 // code sets; the customer's own keys are workspace secrets set through the control plane, called
 // directly (or through their own gateway), never billed, and never written to D1.
-import { env } from "cloudflare:workers";
 import {
   AI_SECRET_PATH,
   deploymentChannelKey,
@@ -23,6 +22,7 @@ import {
   workspaceUsage,
 } from "../src/index.ts";
 import { fakeAiBinding, fakeOpenAiServer } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 
 const TENANT = "tabc123xyz";
@@ -35,15 +35,12 @@ const PLATFORM = {
 const KEY = "sk-own-key-NEVER-IN-D1-9d8c7b";
 
 async function setPlan(plan: string, platformAi = true) {
-  await env.DB.prepare("DELETE FROM core_entitlements").run();
-  await env.DB.prepare(
+  await rawSql.run("DELETE FROM core_entitlements");
+  await rawSql.run(
     "INSERT INTO core_entitlements (key, value, updated_at) VALUES ('plan', ?, ?)",
-  )
-    .bind(
-      JSON.stringify({ plan, maxUsers: null, maxRecords: null, platformAi, updatedAt: "now" }),
-      "now",
-    )
-    .run();
+    JSON.stringify({ plan, maxUsers: null, maxRecords: null, platformAi, updatedAt: "now" }),
+    "now",
+  );
   clearEntitlementsCache();
 }
 
@@ -63,9 +60,9 @@ function hostedRunner(
     platformAi: async () =>
       JSON.parse(
         (
-          await env.DB.prepare("SELECT value FROM core_entitlements WHERE key = 'plan'").first<{
+          await rawSql.first<{
             value: string;
-          }>()
+          }>("SELECT value FROM core_entitlements WHERE key = 'plan'")
         )?.value ?? '{"platformAi":true}',
       ).platformAi,
     ...hostedModelOptions(runnerEnv, db.query),
@@ -76,10 +73,10 @@ function hostedRunner(
 
 beforeEach(async () => {
   await setPlan("team");
-  await env.DB.prepare("DELETE FROM core_ai_usage").run();
+  await rawSql.run("DELETE FROM core_ai_usage");
 });
 afterEach(async () => {
-  await env.DB.prepare("DELETE FROM core_entitlements").run();
+  await rawSql.run("DELETE FROM core_entitlements");
   clearEntitlementsCache();
 });
 
@@ -281,12 +278,12 @@ describe("the customer's own keys on a hosted deployment", () => {
     expect(out.stored).toBe("secret");
     expect(cp.received).toEqual([{ name: "AI_KEY_OPENAI", value: KEY }]);
     expect(JSON.stringify(out)).not.toContain(KEY);
-    const tables = await env.DB.prepare(
+    const tables = await rawSql.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search%'",
-    ).all<{ name: string }>();
-    for (const { name } of tables.results) {
-      const rows = await env.DB.prepare(`SELECT * FROM "${name}"`).all();
-      expect(JSON.stringify(rows.results)).not.toContain("NEVER-IN-D1");
+    );
+    for (const { name } of tables) {
+      const rows = await rawSql.all(`SELECT * FROM "${name}"`);
+      expect(JSON.stringify(rows)).not.toContain("NEVER-IN-D1");
     }
 
     await invoke("ai.deleteProviderKey", { provider: "openai" }, context(admin, { aiAdmin }));
@@ -326,11 +323,10 @@ describe("the customer's own keys on a hosted deployment", () => {
       gatewayId: "mine",
       token: "gateway-token-NEVER-IN-D1",
     });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string }>(
       "SELECT input FROM core_audit WHERE operation = 'ai.connectGateway' AND user_id = ?",
-    )
-      .bind(admin.id)
-      .first<{ input: string }>();
+      admin.id,
+    );
     expect(audit?.input).not.toContain("NEVER-IN-D1");
   });
 

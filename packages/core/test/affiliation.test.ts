@@ -1,7 +1,7 @@
 // affiliation.* and person.changeJob, end to end on real D1.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, ForbiddenError, invoke, ValidationError } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser, timeline, unique } from "./helpers.ts";
 
 let member: ActingUser;
@@ -72,11 +72,10 @@ describe("affiliation.create, update and end", () => {
       { personId: person.id, organisationId: orgs[1]?.id ?? "", primary: true },
       ctx(),
     );
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_affiliation WHERE person_id = ? AND is_primary = 1",
-    )
-      .bind(person.id)
-      .all<{ id: string }>();
+      person.id,
+    );
     expect(results.map((r) => r.id)).toEqual([second.id]);
 
     await expect(

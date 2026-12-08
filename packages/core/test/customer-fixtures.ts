@@ -5,7 +5,6 @@
 // then the declaration is attached to reconciled fixture objects in the field registry, and the
 // operations below stand in. They live in a registry of their own: nothing here is ever in the
 // core registry or in open-operations.json.
-import { env } from "cloudflare:workers";
 import { CompiledQuery, sql } from "kysely";
 import { z } from "zod";
 import { fieldStorage, objectTableOf } from "../src/extensions/schema.ts";
@@ -30,6 +29,7 @@ import {
   sortSchema,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, db, unique } from "./helpers.ts";
 
@@ -360,11 +360,10 @@ export async function installShop(): Promise<void> {
   await declareCustomers();
   // Real orders (stage 25): the item is for sale (it declares `sellable`), and the deployment
   // has a currency.
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at, updated_by) VALUES ('order_currency', '\"AUD\"', ?, NULL) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(new Date().toISOString())
-    .run();
+    new Date().toISOString(),
+  );
 }
 
 /**
@@ -376,17 +375,14 @@ export async function installShop(): Promise<void> {
 export async function giveOrders(admin: ActingUser, customer: Customer): Promise<void> {
   const tag = customer.principal.customerId.slice("cus_".length).toLowerCase();
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT OR IGNORE INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(
-      customer.principal.customerId,
-      customer.principal.personId,
-      `${tag}@orders.example`,
-      now,
-      now,
-    )
-    .run();
+    customer.principal.customerId,
+    customer.principal.personId,
+    `${tag}@orders.example`,
+    now,
+    now,
+  );
   customer.records.order = [];
   customer.records.orderLine = [];
   for (let n = 1; n <= 2; n += 1) {
@@ -824,31 +820,26 @@ export async function snapshot(customer: Customer): Promise<string> {
     const table = (objectTableOf(object) ??
       BASE_TABLES[object as keyof typeof BASE_TABLES]) as string;
     for (const id of ids) {
-      rows.push(await env.DB.prepare(`SELECT * FROM ${table} WHERE id = ?`).bind(id).first());
+      rows.push(await rawSql.first(`SELECT * FROM ${table} WHERE id = ?`, id));
     }
   }
   rows.push(
-    await env.DB.prepare("SELECT * FROM core_person WHERE id = ?")
-      .bind(customer.principal.personId)
-      .first(),
-    (
-      await env.DB.prepare("SELECT * FROM core_person_emails WHERE person_id = ? ORDER BY id")
-        .bind(customer.principal.personId)
-        .all()
-    ).results,
+    await rawSql.first("SELECT * FROM core_person WHERE id = ?", customer.principal.personId),
+    await rawSql.all(
+      "SELECT * FROM core_person_emails WHERE person_id = ? ORDER BY id",
+      customer.principal.personId,
+    ),
   );
   // Their children and the links (ADR 0540): no one else's call may change them either.
   for (const id of customer.dependants) {
-    rows.push(await env.DB.prepare("SELECT * FROM core_person WHERE id = ?").bind(id).first());
+    rows.push(await rawSql.first("SELECT * FROM core_person WHERE id = ?", id));
   }
   rows.push(
-    (
-      await env.DB.prepare(
-        "SELECT * FROM core_person_link WHERE guardian_id = ? OR dependant_id = ? ORDER BY id",
-      )
-        .bind(customer.principal.personId, customer.principal.personId)
-        .all()
-    ).results,
+    await rawSql.all(
+      "SELECT * FROM core_person_link WHERE guardian_id = ? OR dependant_id = ? ORDER BY id",
+      customer.principal.personId,
+      customer.principal.personId,
+    ),
   );
   return JSON.stringify(rows);
 }

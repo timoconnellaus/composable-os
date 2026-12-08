@@ -13,6 +13,7 @@ import {
   memoryEventSink,
   type ProviderSubscription,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import {
@@ -134,11 +135,11 @@ const startOrder = (buyer: Buyer, lines: Record<string, unknown>[], extra = {}) 
   );
 
 async function noticesTo(user: string, personId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string; body: string }>(
     "SELECT title, body FROM core_notifications WHERE user_id = ? AND link LIKE ?",
-  )
-    .bind(user, `%${personId}%`)
-    .all<{ title: string; body: string }>();
+    user,
+    `%${personId}%`,
+  );
   return results;
 }
 
@@ -146,13 +147,18 @@ async function noticesTo(user: string, personId: string) {
 async function signedIn(buyer: Buyer): Promise<void> {
   const now = new Date().toISOString();
   const later = new Date(Date.now() + DAY).toISOString();
-  await env.DB.batch([
-    env.DB.prepare(
+  await rawSql.batch([
+    rawSql.statement(
       "INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-    ).bind(`ses_${unique("s")}`, buyer.principal.customerId, unique("token"), later, now, now),
-    env.DB.prepare(
+      `ses_${unique("s")}`,
+      buyer.principal.customerId,
+      unique("token"),
+      later,
+      now,
+      now,
+    ),
+    rawSql.statement(
       "INSERT INTO core_device_session (id, audience, customer_id, device_name, access_hash, access_expires_at, refresh_hash, created_at, last_used_at) VALUES (?, 'customer', ?, 'Phone', ?, ?, ?, ?, ?)",
-    ).bind(
       `dvs_${unique("d")}`,
       buyer.principal.customerId,
       unique("a"),
@@ -169,9 +175,10 @@ async function sessionsOf(buyer: Buyer): Promise<{ web: number; device: number }
   const count = async (table: string) =>
     Number(
       (
-        await env.DB.prepare(`SELECT count(*) AS n FROM ${table} WHERE customer_id = ?`)
-          .bind(buyer.principal.customerId)
-          .first<{ n: number }>()
+        await rawSql.first<{ n: number }>(
+          `SELECT count(*) AS n FROM ${table} WHERE customer_id = ?`,
+          buyer.principal.customerId,
+        )
       )?.n,
     );
   return { web: await count("core_customer_session"), device: await count("core_device_session") };
@@ -312,15 +319,15 @@ describe("the preview (criterion 10)", () => {
     // Asking is read-only: nothing at the provider, nothing in D1.
     expect(gw.changes.length).toBe(calls);
     expect((await orderRow(unpaid.id)).state).toBe("pending");
-    const account = await env.DB.prepare("SELECT status FROM core_customer WHERE id = ?")
-      .bind(buyer.principal.customerId)
-      .first<{ status: string }>();
+    const account = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_customer WHERE id = ?",
+      buyer.principal.customerId,
+    );
     expect(account?.status).toBe("active");
-    const requests = await env.DB.prepare(
+    const requests = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_erase_request WHERE person_id = ?",
-    )
-      .bind(buyer.principal.personId)
-      .first<{ n: number }>();
+      buyer.principal.personId,
+    );
     expect(Number(requests?.n)).toBe(0);
   });
 
@@ -339,9 +346,11 @@ describe("the preview (criterion 10)", () => {
     const payer = await createBuyer(admin, "payer");
     const { id } = await subscribed(payer);
     const holder = await createBuyer(admin, "holder");
-    await env.DB.prepare("UPDATE core_subscription SET holder_person_id = ? WHERE id = ?")
-      .bind(holder.principal.personId, id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_subscription SET holder_person_id = ? WHERE id = ?",
+      holder.principal.personId,
+      id,
+    );
     expect((await preview(holder)).subscriptions).toEqual([]);
     expect((await preview(payer)).subscriptions.map((s) => s.id)).toEqual([id]);
   });
@@ -379,17 +388,17 @@ describe("confirming (criterion 10)", () => {
     expect(await orderRow(unpaid.id)).toMatchObject({ state: "cancelled" });
     // A part-paid order is staff's: left as it was.
     expect(await orderRow(deposit.id)).toMatchObject({ state: "part_paid" });
-    const account = await env.DB.prepare("SELECT status FROM core_customer WHERE id = ?")
-      .bind(buyer.principal.customerId)
-      .first<{ status: string }>();
+    const account = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_customer WHERE id = ?",
+      buyer.principal.customerId,
+    );
     expect(account?.status).toBe("disabled");
     // Every session ends, web and app, and the erase request is open with the due date given.
     expect(await sessionsOf(buyer)).toEqual({ web: 0, device: 0 });
-    const request = await env.DB.prepare(
+    const request = await rawSql.first(
       "SELECT status, customer_id, due_at FROM core_erase_request WHERE person_id = ?",
-    )
-      .bind(buyer.principal.personId)
-      .first();
+      buyer.principal.personId,
+    );
     expect(request).toEqual({
       status: "open",
       customer_id: buyer.principal.customerId,
@@ -406,11 +415,10 @@ describe("confirming (criterion 10)", () => {
     expect(notice?.body).toContain("1 unpaid order cancelled.");
     // The record shows the end once the provider's event says so, as for any cancel.
     await deliver(read(subscription, { cancelAtPeriodEnd: true }), "updated");
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT state, cancel_at_period_end FROM core_subscription WHERE id = ?",
-    )
-      .bind(subscription)
-      .first();
+      subscription,
+    );
     expect(row).toMatchObject({ state: "active", cancel_at_period_end: 1 });
   });
 
@@ -481,12 +489,17 @@ describe("confirming (criterion 10)", () => {
     const { id } = await subscribed(buyer);
     const now = new Date().toISOString();
     const deadline = new Date(Date.now() + DAY).toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_subscription_cool_off (subscription_id, holder_person_id, asked_by, days, window_ends_at, state, call_outcome, asked_at, deadline_at, last_asked_at, updated_at)
        VALUES (?, ?, 'payer', 14, ?, 'asked', 'pending', ?, ?, ?, ?)`,
-    )
-      .bind(id, buyer.principal.personId, deadline, now, deadline, now, now)
-      .run();
+      id,
+      buyer.principal.personId,
+      deadline,
+      now,
+      deadline,
+      now,
+      now,
+    );
     const seen = await preview(buyer);
     expect(seen.subscriptions).toMatchObject([{ id, ending: "cooling_off", endsAt: null }]);
     const calls = gw.changes.length;
@@ -507,11 +520,13 @@ describe("confirming (criterion 10)", () => {
     const { id } = await subscribed(buyer);
     const visit = await create(VISIT, { name: unique("Visit"), person: buyer.principal.personId });
     await create(VISIT, { name: unique("Visit"), person: buyer.principal.personId });
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_subscription_grant (subscription_id, object_type, record_id, created_at) VALUES (?, ?, ?, ?)",
-    )
-      .bind(id, VISIT, visit, new Date().toISOString())
-      .run();
+      id,
+      VISIT,
+      visit,
+      new Date().toISOString(),
+    );
     expect((await preview(buyer)).leftForStaff.records).toEqual([
       { object: VISIT, label: "Visit", count: 1 },
     ]);
@@ -528,9 +543,10 @@ describe("confirming (criterion 10)", () => {
     } as typeof runtime;
     await expect(confirm(buyer, seen.expect, { integrations: failing })).rejects.toThrow();
     expect((await orderRow(unpaid.id)).state).toBe("pending");
-    const account = await env.DB.prepare("SELECT status FROM core_customer WHERE id = ?")
-      .bind(buyer.principal.customerId)
-      .first<{ status: string }>();
+    const account = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_customer WHERE id = ?",
+      buyer.principal.customerId,
+    );
     expect(account?.status).toBe("active");
   });
 });

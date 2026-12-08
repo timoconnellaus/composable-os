@@ -1,7 +1,6 @@
 // "Enrich now" (stage 6a): a manual ZoomInfo enrichment is an outbound action. A person's click
 // applies it and fills empty fields through the pipeline; an AI's request waits for approval;
 // without a ZoomInfo connection nothing happens.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -10,6 +9,7 @@ import {
   invokeByName,
   newId,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -85,9 +85,9 @@ beforeAll(async () => {
 
 describe("enrichment.enrichNow", () => {
   it("is unavailable without a ZoomInfo connection", async () => {
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_integration_connection SET status = 'disconnected' WHERE vendor = 'zoominfo'",
-    ).run();
+    );
     const org = (await invokeByName(
       "organisation.create",
       { name: unique("Acme") },
@@ -103,26 +103,23 @@ describe("enrichment.enrichNow", () => {
 
   it("applies for a person's click and fills empty fields; waits for an AI", async () => {
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'zoominfo', 'org', ?, 'ZoomInfo', 'active', ?, ?, ?)",
-    )
-      .bind(
-        newId("connection"),
-        admin.id,
-        JSON.stringify([
-          {
-            key: "acct",
-            url: "https://x",
-            pattern: "https://*",
-            title: "Account",
-            tsType: "ZoomInfoSession",
-            bindingName: "ZOOMINFO",
-          },
-        ]),
-        now,
-        now,
-      )
-      .run();
+      newId("connection"),
+      admin.id,
+      JSON.stringify([
+        {
+          key: "acct",
+          url: "https://x",
+          pattern: "https://*",
+          title: "Account",
+          tsType: "ZoomInfoSession",
+          bindingName: "ZOOMINFO",
+        },
+      ]),
+      now,
+      now,
+    );
     const org = (await invokeByName(
       "organisation.create",
       { name: unique("Acme") },

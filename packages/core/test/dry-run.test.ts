@@ -23,6 +23,7 @@ import {
   toolInputs,
   toolOf,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
 
 const nested = (ctx: { actor: never; user: never; origin: never }) => ({
@@ -258,52 +259,52 @@ const mcp = (sessionId = session(), extra: Partial<InvocationContext> = {}) =>
   });
 
 async function taskTitled(title: string) {
-  return env.DB.prepare("SELECT id, title, deleted_at FROM core_task WHERE title = ?")
-    .bind(title)
-    .first<{ id: string; title: string; deleted_at: string | null }>();
+  return rawSql.first<{ id: string; title: string; deleted_at: string | null }>(
+    "SELECT id, title, deleted_at FROM core_task WHERE title = ?",
+    title,
+  );
 }
 
 async function personNamed(given: string) {
-  return env.DB.prepare("SELECT id FROM core_person WHERE given_name = ? AND deleted_at IS NULL")
-    .bind(given)
-    .first<{ id: string }>();
+  return rawSql.first<{ id: string }>(
+    "SELECT id FROM core_person WHERE given_name = ? AND deleted_at IS NULL",
+    given,
+  );
 }
 
 /** A task linked to `id` (its follow-up names the nested create's provisional id). */
 async function taskLinkedTo(title: string, personId: string | undefined) {
   if (!personId) return null;
-  return env.DB.prepare(
+  return rawSql.first<{ id: string }>(
     "SELECT t.id FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE t.title = ? AND l.record_id = ?",
-  )
-    .bind(title, personId)
-    .first<{ id: string }>();
+    title,
+    personId,
+  );
 }
 
 async function setting(key: string) {
-  return env.DB.prepare("SELECT value FROM core_settings WHERE key = ?").bind(key).first();
+  return rawSql.first("SELECT value FROM core_settings WHERE key = ?", key);
 }
 
 async function pendingRow(actionId: string) {
-  return env.DB.prepare(
+  return rawSql.first<{
+    operation: string;
+    status: string;
+    status_reason: string | null;
+    depends_on: string;
+    preview: string;
+    error: string | null;
+  }>(
     "SELECT operation, status, status_reason, depends_on, preview, error FROM core_pending_action WHERE id = ?",
-  )
-    .bind(actionId)
-    .first<{
-      operation: string;
-      status: string;
-      status_reason: string | null;
-      depends_on: string;
-      preview: string;
-      error: string | null;
-    }>();
+    actionId,
+  );
 }
 
 async function actionsIn(changeSetId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ id: string; operation: string; status: string }>(
     "SELECT id, operation, status FROM core_pending_action WHERE change_set_id = ? ORDER BY created_at, id",
-  )
-    .bind(changeSetId)
-    .all<{ id: string; operation: string; status: string }>();
+    changeSetId,
+  );
   return results;
 }
 
@@ -579,11 +580,10 @@ describe("a dry run", () => {
 
   it("a nested call refused in a dry run leaves no audit row: it did not happen", async () => {
     const viewer = await createUser("member");
-    const before = await env.DB.prepare(
+    const before = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE operation = 'sample.install' AND user_id = ?",
-    )
-      .bind(viewer.id)
-      .first<{ n: number }>();
+      viewer.id,
+    );
     await invokeByName(
       "dryRunTest.nestedForbidden",
       {},
@@ -592,11 +592,10 @@ describe("a dry run", () => {
         origin: { surface: "mcp", sessionId: session() },
       }),
     ).catch((e: unknown) => e);
-    const after = await env.DB.prepare(
+    const after = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE operation = 'sample.install' AND user_id = ?",
-    )
-      .bind(viewer.id)
-      .first<{ n: number }>();
+      viewer.id,
+    );
     expect(after?.n).toBe(before?.n);
   });
 
@@ -675,9 +674,7 @@ describe("a dry run", () => {
       }),
     );
     expect(planned).toEqual([expect.objectContaining({ object: "task", action: "create" })]);
-    const { results } = await env.DB.prepare("SELECT id FROM core_task WHERE title = ?")
-      .bind(title)
-      .all();
+    const results = await rawSql.all("SELECT id FROM core_task WHERE title = ?", title);
     expect(results).toHaveLength(1);
   });
 });
@@ -696,17 +693,14 @@ describe("migration 0600", () => {
     const fixed = await queue();
     // A tool action queued before the fix (no `notRun` marker), and one the fixed code queued
     // (it writes the marker): Workers live before the migration ran must not be flagged.
-    await env.DB.prepare("UPDATE core_pending_action SET operation = 'x.demo.wipe' WHERE id = ?")
-      .bind(tool)
-      .run();
-    await env.DB.prepare(
+    await rawSql.run("UPDATE core_pending_action SET operation = 'x.demo.wipe' WHERE id = ?", tool);
+    await rawSql.run(
       "UPDATE core_pending_action SET operation = 'x.demo.wipe', simulated = json_set(simulated, '$.notRun', json('true')) WHERE id = ?",
-    )
-      .bind(fixed)
-      .run();
+      fixed,
+    );
     const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0600_"));
     expect(migration).toBeTruthy();
-    for (const query of migration?.queries ?? []) await env.DB.prepare(query).run();
+    for (const query of migration?.queries ?? []) await rawSql.run(query);
     const view = async (actionId: string) =>
       (
         (await invokeByName("approval.status", { actionId }, context(admin))) as {

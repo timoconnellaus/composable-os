@@ -23,6 +23,7 @@ import {
   streamApiProvider,
   type VideoHost,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 import {
   asOtherClient,
@@ -147,9 +148,10 @@ describe.skipIf(clientScopesHeld())(
         invoke("media.videoUpload", { name: "intro.mp4", bytes: 4096 }, context(ownAdmin)),
       );
       const id = asked.item.id;
-      const row = await env.DB.prepare("SELECT * FROM core_media WHERE id = ?")
-        .bind(id)
-        .first<Record<string, unknown>>();
+      const row = await rawSql.first<Record<string, unknown>>(
+        "SELECT * FROM core_media WHERE id = ?",
+        id,
+      );
       const uid = String(row?.stream_uid);
       expect(account.fake.video(uid)?.creator).toBe("own-client");
       account.fake.finish(uid);
@@ -161,9 +163,10 @@ describe.skipIf(clientScopesHeld())(
       expect(played.token).toBeTruthy();
 
       // The same row in the other client's database: its video host refuses the video.
-      const ready = await env.DB.prepare("SELECT * FROM core_media WHERE id = ?")
-        .bind(id)
-        .first<Record<string, unknown>>();
+      const ready = await rawSql.first<Record<string, unknown>>(
+        "SELECT * FROM core_media WHERE id = ?",
+        id,
+      );
       const columns = Object.keys(ready ?? {});
       await otherDatabase
         .prepare(

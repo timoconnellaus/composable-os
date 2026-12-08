@@ -16,6 +16,7 @@ import {
   purgeNotifications,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -67,11 +68,10 @@ async function ticket(owner: string | null): Promise<string> {
 }
 
 async function rows(userId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM core_notifications WHERE user_id = ? ORDER BY created_at, id",
-  )
-    .bind(userId)
-    .all<Record<string, unknown>>();
+    userId,
+  );
   return results;
 }
 
@@ -267,12 +267,14 @@ describe("the inbox", () => {
   let reader: ActingUser;
   beforeAll(async () => {
     reader = await createUser("viewer");
-    const stmt = env.DB.prepare(
-      "INSERT INTO core_notifications (id, user_id, type, title, link, created_at) VALUES (?, ?, 'system.message', ?, ?, ?)",
-    );
-    await env.DB.batch(
+    const stmt = (...params: unknown[]) =>
+      rawSql.statement(
+        "INSERT INTO core_notifications (id, user_id, type, title, link, created_at) VALUES (?, ?, 'system.message', ?, ?, ?)",
+        ...params,
+      );
+    await rawSql.batch(
       Array.from({ length: 5 }, (_, i) =>
-        stmt.bind(
+        stmt(
           newId("notification"),
           reader.id,
           `n${i}`,
@@ -374,9 +376,7 @@ const metered = new Proxy(env.DB, {
 const meteredDb = createCrmDb(metered);
 
 async function plan(query: string, ...params: unknown[]): Promise<string> {
-  const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN ${query}`)
-    .bind(...params)
-    .all<{ detail: string }>();
+  const results = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${query}`, ...params);
   return results.map((r) => r.detail).join("\n");
 }
 
@@ -387,23 +387,21 @@ describe("cost", () => {
     busy = await createUser("member");
     light = await createUser("member");
     // 3,000 notifications for someone else, 40 for `light` (10 unread).
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 3000)
        SELECT printf('ntf_busy%06d', i), ?, 'system.message', 'x',
          strftime('%Y-%m-%dT%H:%M:%fZ', '2026-10-01', '+' || i || ' minutes'), NULL FROM k`,
-    )
-      .bind(busy.id)
-      .run();
-    await env.DB.prepare(
+      busy.id,
+    );
+    await rawSql.run(
       `INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 40)
        SELECT printf('ntf_light%06d', i), ?, 'system.message', 'x',
          strftime('%Y-%m-%dT%H:%M:%fZ', '2026-10-01', '+' || i || ' minutes'),
          CASE WHEN i <= 30 THEN '2026-10-02T00:00:00.000Z' END FROM k`,
-    )
-      .bind(light.id)
-      .run();
+      light.id,
+    );
   });
 
   it("lists a page and counts unread through the user indexes", async () => {
@@ -435,26 +433,25 @@ describe("cost", () => {
   it("purges notifications older than 90 days in index-ordered chunks", async () => {
     const now = "2027-01-15T00:00:00.000Z"; // cutoff 2026-10-17: every seeded row is older
     const recent = newId("notification");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_notifications (id, user_id, type, title, created_at) VALUES (?, ?, 'system.message', 'recent', ?)",
-    )
-      .bind(recent, light.id, "2027-01-10T00:00:00.000Z")
-      .run();
+      recent,
+      light.id,
+      "2027-01-10T00:00:00.000Z",
+    );
     const purgePlan = await plan(
       "SELECT id FROM core_notifications WHERE created_at < ? ORDER BY created_at LIMIT 500",
       "2026-10-17T00:00:00.000Z",
     );
     expect(purgePlan).toMatch(/core_notifications_created_idx/);
-    const before = await env.DB.prepare(
+    const before = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE created_at < '2026-10-17T00:00:00.000Z'",
-    ).first<{ n: number }>();
+    );
     rowsRead = 0;
     const result = await purgeNotifications(meteredDb.query, now, { chunk: 1000 });
     expect(result).toEqual({ deleted: Number(before?.n), more: false });
     expect(rowsRead).toBeLessThan(Number(before?.n) * 8);
-    const left = await env.DB.prepare("SELECT id FROM core_notifications WHERE id = ?")
-      .bind(recent)
-      .first();
+    const left = await rawSql.first("SELECT id FROM core_notifications WHERE id = ?", recent);
     expect(left).not.toBeNull();
   });
 });

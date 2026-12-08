@@ -2,7 +2,6 @@
 // unverified) can sign in by code. The address is the account's own: the code goes to it, so it
 // cannot verify an address the person does not control, and a code sent to an address the account
 // no longer has confirms nothing. A person only, own account only, not on MCP.
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -12,6 +11,7 @@ import {
   invoke,
   staffMayGetCode,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser, db, refusal } from "./helpers.ts";
 
 let owner: ActingUser;
@@ -31,24 +31,23 @@ const as = (user: ActingUser, extra: Partial<InvocationContext> = {}) =>
   context(user, { hostMail, ...extra } as never);
 
 const verified = async (id: string) =>
-  (
-    await env.DB.prepare("SELECT email_verified AS v FROM core_user WHERE id = ?")
-      .bind(id)
-      .first<{ v: number }>()
-  )?.v;
+  (await rawSql.first<{ v: number }>("SELECT email_verified AS v FROM core_user WHERE id = ?", id))
+    ?.v;
 
 /** A fresh unverified account, as the first admin's password sign-up leaves it. */
 async function unverified(role: "admin" | "member" = "admin"): Promise<ActingUser> {
   const user = await createUser(role);
-  await env.DB.prepare("UPDATE core_user SET email_verified = 0 WHERE id = ?").bind(user.id).run();
+  await rawSql.run("UPDATE core_user SET email_verified = 0 WHERE id = ?", user.id);
   return user;
 }
 
 /** Lets a new code be asked for at once (the resend wait is 30 seconds). */
 const age = (id: string) =>
-  env.DB.prepare("UPDATE core_email_confirmation SET created_at = ? WHERE user_id = ?")
-    .bind(new Date(Date.now() - 60_000).toISOString(), id)
-    .run();
+  rawSql.run(
+    "UPDATE core_email_confirmation SET created_at = ? WHERE user_id = ?",
+    new Date(Date.now() - 60_000).toISOString(),
+    id,
+  );
 
 beforeAll(async () => {
   owner = await unverified();
@@ -90,9 +89,7 @@ describe("confirming your own email address", () => {
     await invoke("user.sendEmailConfirmation", {}, as(user));
     const code = sent[0]?.code as string;
     const changed = `moved-${user.email}`;
-    await env.DB.prepare("UPDATE core_user SET email = ? WHERE id = ?")
-      .bind(changed, user.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET email = ? WHERE id = ?", changed, user.id);
     expect(
       await invoke("user.confirmEmail", { code }, as({ ...user, email: changed })),
     ).toMatchObject({ confirmed: false });
@@ -125,9 +122,11 @@ describe("confirming your own email address", () => {
   it("an expired code confirms nothing", async () => {
     const user = await unverified();
     await invoke("user.sendEmailConfirmation", {}, as(user));
-    await env.DB.prepare("UPDATE core_email_confirmation SET expires_at = ? WHERE user_id = ?")
-      .bind(new Date(Date.now() - 1000).toISOString(), user.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_email_confirmation SET expires_at = ? WHERE user_id = ?",
+      new Date(Date.now() - 1000).toISOString(),
+      user.id,
+    );
     expect(
       await invoke("user.confirmEmail", { code: sent[0]?.code as string }, as(user)),
     ).toMatchObject({ confirmed: false });

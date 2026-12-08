@@ -19,6 +19,7 @@ import {
   signPreviewTicket,
   verifyPreviewTicket,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
 const copyDb = (env as unknown as { DRAFT_COPY: D1Database }).DRAFT_COPY;
@@ -35,9 +36,10 @@ const port: BuildPreview = {
     if (watchTitle) {
       liveDashboardWhenFilled =
         (
-          await env.DB.prepare("SELECT id FROM core_dashboards WHERE title = ?")
-            .bind(watchTitle)
-            .first<{ id: string }>()
+          await rawSql.first<{ id: string }>(
+            "SELECT id FROM core_dashboards WHERE title = ?",
+            watchTitle,
+          )
         )?.id ?? "none";
     }
     log.push("fill");

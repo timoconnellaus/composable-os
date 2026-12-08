@@ -19,6 +19,7 @@ import {
 import { SNIPPET_CLOSE, SNIPPET_OPEN } from "../src/operations/search.ts";
 import { publishWrites } from "../src/records/publish.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -102,9 +103,10 @@ const ids = async (q: string) => {
 
 const indexRows = async (id: string) =>
   (
-    await env.DB.prepare("SELECT count(*) AS n FROM core_published_text WHERE record_id = ?")
-      .bind(id)
-      .first<{ n: number }>()
+    await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_published_text WHERE record_id = ?",
+      id,
+    )
   )?.n;
 
 beforeAll(async () => {
@@ -258,8 +260,8 @@ describe("the minute cron's catching up", () => {
     await publish(id);
     expect(await ids("platypus")).toEqual([id]);
     // As a database from before the index: no rows, nothing caught up.
-    await env.DB.prepare("DELETE FROM core_published_text WHERE object_type = ?").bind(PAGE).run();
-    await env.DB.prepare("DELETE FROM core_settings WHERE key = 'published_text_index'").run();
+    await rawSql.run("DELETE FROM core_published_text WHERE object_type = ?", PAGE);
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'published_text_index'");
     expect(await ids("platypus")).toEqual([]);
     const first = await runReindexDue(db);
     expect(first.records).toBeGreaterThan(0);
@@ -354,9 +356,10 @@ describe("erasing a person a published page mentions (review of PR #340, finding
 
   const generation = async (object: string) =>
     (
-      await env.DB.prepare("SELECT generation FROM core_content_generation WHERE object_type = ?")
-        .bind(object)
-        .first<{ generation: number }>()
+      await rawSql.first<{ generation: number }>(
+        "SELECT generation FROM core_content_generation WHERE object_type = ?",
+        object,
+      )
     )?.generation ?? 0;
 
   it("remakes the page's rows without them, moves the cache's key, and leaves none for a page erased with them", async () => {

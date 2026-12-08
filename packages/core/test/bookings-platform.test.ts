@@ -10,7 +10,6 @@
 // booleans, a formula among them (a class that is not scheduled); and a spender marked paid
 // another way (`waived`) enters its spend state spending nothing, and the mark cannot change while
 // it is in one. Every clock is injected.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -29,6 +28,7 @@ import {
 } from "../src/index.ts";
 import { FOLLOWER_QUERIES_MAX, FOLLOWERS_MAX } from "../src/records/follows.ts";
 import { meterQueries } from "../src/records/query-meter.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal as refused, unique } from "./helpers.ts";
 
@@ -266,42 +266,38 @@ const previewAt = async (id: string, now: number) =>
 
 async function setting(value: Record<string, unknown> | null) {
   if (value === null) {
-    await env.DB.prepare("DELETE FROM core_extension_settings WHERE extension_id = ?")
-      .bind(ext)
-      .run();
+    await rawSql.run("DELETE FROM core_extension_settings WHERE extension_id = ?", ext);
     return;
   }
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extension_settings (extension_id, value, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT (extension_id) DO UPDATE SET value = excluded.value",
-  )
-    .bind(ext, JSON.stringify(value), new Date(T).toISOString(), admin.id)
-    .run();
+    ext,
+    JSON.stringify(value),
+    new Date(T).toISOString(),
+    admin.id,
+  );
 }
 
 const usesOf = async (bookingId: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_allowance_use WHERE spender_id = ? AND returned_at IS NULL",
+      bookingId,
     )
-      .bind(bookingId)
-      .first<{ n: number }>()
   )?.n ?? 0;
 
 beforeAll(async () => {
   admin = await createUser("admin");
   await reconcile(fixture(ext));
   // Installed, as the host keeps it: its manifest holds the setting's default (60 minutes).
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'runtime', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(
-      ext,
-      JSON.stringify(fixture(ext)),
-      admin.id,
-      new Date(T).toISOString(),
-      new Date(T).toISOString(),
-    )
-    .run();
+    ext,
+    JSON.stringify(fixture(ext)),
+    admin.id,
+    new Date(T).toISOString(),
+    new Date(T).toISOString(),
+  );
   const person = (await invoke(
     "person.create",
     { givenName: unique("Member"), emails: [{ email: `${unique("m")}@bkp.example` }] },
@@ -467,11 +463,11 @@ describe("a class cancelled moves its bookings with it (follows)", () => {
     expect(await state(a)).toBe("cancelled_by_us");
     expect(await state(desk)).toBe("cancelled_by_us");
     expect(await loadPassLeft()).toBe(left);
-    const counter = await env.DB.prepare(
+    const counter = await rawSql.first<{ held: number; taken: number }>(
       "SELECT held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(KLASS, id)
-      .first<{ held: number; taken: number }>();
+      KLASS,
+      id,
+    );
     expect(counter).toMatchObject({ held: 0, taken: 0 });
   });
 });

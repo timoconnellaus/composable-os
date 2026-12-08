@@ -15,6 +15,7 @@ import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -246,32 +247,29 @@ async function entry(account: string, from: string, to: string | null, o: EntryO
   entryCount += 1;
   const id = `tme_rec${entryCount}`;
   const state = o.state ?? "approved";
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_time_entry (id, account_id, starts, ends, break_minutes, zone, local_date,
       against_object, against_record, how, state, recorded_starts, recorded_ends, approved_by,
       approved_at, made_by, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'entered', ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      account,
-      at(from),
-      to === null ? null : at(to),
-      o.breakMinutes ?? 0,
-      ZONE,
-      from.slice(0, 10),
-      o.against?.object ?? null,
-      o.against?.id ?? null,
-      state,
-      o.recorded ? at(o.recorded[0]) : null,
-      o.recorded ? at(o.recorded[1]) : null,
-      state === "approved" ? (o.approvedBy ?? admin.id) : null,
-      state === "approved" ? BEFORE : null,
-      account,
-      BEFORE,
-      BEFORE,
-    )
-    .run();
+    id,
+    account,
+    at(from),
+    to === null ? null : at(to),
+    o.breakMinutes ?? 0,
+    ZONE,
+    from.slice(0, 10),
+    o.against?.object ?? null,
+    o.against?.id ?? null,
+    state,
+    o.recorded ? at(o.recorded[0]) : null,
+    o.recorded ? at(o.recorded[1]) : null,
+    state === "approved" ? (o.approvedBy ?? admin.id) : null,
+    state === "approved" ? BEFORE : null,
+    account,
+    BEFORE,
+    BEFORE,
+  );
   return id;
 }
 
@@ -287,89 +285,103 @@ async function leave(
   const id = `lvr_rec${requestCount}`;
   const first = days[0]?.[0] as string;
   const last = days.at(-1)?.[0] as string;
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_leave_request (id, account_id, type_id, start_date, end_date, zone, starts_at,
       ends_at, state, asked_by, asked_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      account,
-      type,
-      first,
-      last,
-      ZONE,
-      iso(`${first}T00:00`),
-      new Date((at(`${last}T00:00`) + 86_400) * 1000).toISOString(),
-      account,
-      BEFORE,
-      BEFORE,
-    )
-    .run();
+    id,
+    account,
+    type,
+    first,
+    last,
+    ZONE,
+    iso(`${first}T00:00`),
+    new Date((at(`${last}T00:00`) + 86_400) * 1000).toISOString(),
+    account,
+    BEFORE,
+    BEFORE,
+  );
   for (const [date, amount] of days) {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_leave_day (request_id, date, asked, approved) VALUES (?, ?, ?, ?)",
-    )
-      .bind(id, date, amount, state === "approved" ? amount : null)
-      .run();
+      id,
+      date,
+      amount,
+      state === "approved" ? amount : null,
+    );
   }
   if (state === "approved") {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_leave_balance_entry (id, account_id, type_id, amount, why, request_id, made_by, made_at) VALUES (?, ?, ?, ?, 'approved', ?, ?, ?)",
-    )
-      .bind(`lvb_${id}`, account, type, -days.reduce((s, [, a]) => s + a, 0), id, admin.id, BEFORE)
-      .run();
-    await env.DB.prepare(
+      `lvb_${id}`,
+      account,
+      type,
+      -days.reduce((s, [, a]) => s + a, 0),
+      id,
+      admin.id,
+      BEFORE,
+    );
+    await rawSql.run(
       "UPDATE core_leave_request SET state = 'approved', decided_by = ?, decided_at = ? WHERE id = ?",
-    )
-      .bind(admin.id, BEFORE, id)
-      .run();
+      admin.id,
+      BEFORE,
+      id,
+    );
   }
   return id;
 }
 
 async function leaveType(id: string, name: string, unit: "hours" | "days", paid: boolean) {
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_leave_type (id, name, unit, keeps_balance, below_zero, paid, active, position,
       created_by, created_at, updated_by, updated_at)
      VALUES (?, ?, ?, 1, 'warn', ?, 1, 0, ?, ?, ?, ?)`,
-  )
-    .bind(id, name, unit, paid ? 1 : 0, admin.id, BEFORE, admin.id, BEFORE)
-    .run();
+    id,
+    name,
+    unit,
+    paid ? 1 : 0,
+    admin.id,
+    BEFORE,
+    admin.id,
+    BEFORE,
+  );
 }
 
 const setSettings = (values: Record<string, unknown>) =>
-  env.DB.prepare(
+  rawSql.run(
     "INSERT INTO core_extension_settings (extension_id, value, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT (extension_id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-  )
-    .bind(ext, JSON.stringify(values), new Date().toISOString(), admin.id)
-    .run();
+    ext,
+    JSON.stringify(values),
+    new Date().toISOString(),
+    admin.id,
+  );
 
 beforeAll(async () => {
   admin = await createUser("admin");
-  await env.DB.prepare("UPDATE core_user SET name = 'Owner Oz' WHERE id = ?").bind(admin.id).run();
+  await rawSql.run("UPDATE core_user SET name = 'Owner Oz' WHERE id = ?", admin.id);
   admin = { ...admin, name: "Owner Oz" };
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(ZONE), BEFORE)
-    .run();
+    JSON.stringify(ZONE),
+    BEFORE,
+  );
   await reconcile(fixture, BEFORE);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, BEFORE, BEFORE)
-    .run();
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    BEFORE,
+    BEFORE,
+  );
   // Until the switch is set the period counts the roster (set in the first test).
   await setSettings({ payPeriodStart: START });
 
   for (const name of ["Hourly Ari", "Class Bo", "Salaried Cy", "Cleaner Di"]) {
     const user = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET name = ? WHERE id = ?").bind(name, user.id).run();
+    await rawSql.run("UPDATE core_user SET name = ? WHERE id = ?", name, user.id);
     const key = name.split(" ")[1] as string;
     people[key] = { ...user, name };
     if (key !== "Di") profile[key] = await create(COACH, { name, user: user.id });
@@ -806,17 +818,18 @@ describe("the lock (criterion 8)", () => {
     expect((await totals()).waiting?.entries).toEqual([
       expect.objectContaining({ name: "Cleaner Di", count: 1 }),
     ]);
-    await env.DB.prepare("DELETE FROM core_time_entry WHERE id = ?").bind(waitingId).run();
+    await rawSql.run("DELETE FROM core_time_entry WHERE id = ?", waitingId);
 
     const asked = await leave(di, "lvt_annual", [["2026-04-26", 120]], "requested");
     expect((await refusal(pay("staffing.payPeriod.lock", { start: START }))).details).toMatchObject(
       { rule: "leave_waiting", count: 1 },
     );
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_leave_request SET state = 'declined', decided_by = ?, decided_at = ? WHERE id = ?",
-    )
-      .bind(admin.id, BEFORE, asked)
-      .run();
+      admin.id,
+      BEFORE,
+      asked,
+    );
   });
 
   // Another writer commits right after the lock has read what still waits (its leave count), before
@@ -857,9 +870,10 @@ describe("the lock (criterion 8)", () => {
   }
   const periods = async () =>
     (
-      await env.DB.prepare("SELECT count(*) AS n FROM core_pay_period WHERE start_date = ?")
-        .bind(START)
-        .first<{ n: number }>()
+      await rawSql.first<{ n: number }>(
+        "SELECT count(*) AS n FROM core_pay_period WHERE start_date = ?",
+        START,
+      )
     )?.n;
 
   it("is refused when an entry is opened after it read what waits", async () => {
@@ -872,30 +886,27 @@ describe("the lock (criterion 8)", () => {
     expect(fire.done).toBe(true);
     expect(e.details?.rule).toBe("roster_changed");
     expect(await periods()).toBe(0);
-    expect(
-      await env.DB.prepare("SELECT state FROM core_time_entry WHERE id = ?").bind(opened).first(),
-    ).toEqual({ state: "open" });
-    await env.DB.prepare("DELETE FROM core_time_entry WHERE id = ?").bind(opened).run();
+    expect(await rawSql.first("SELECT state FROM core_time_entry WHERE id = ?", opened)).toEqual({
+      state: "open",
+    });
+    await rawSql.run("DELETE FROM core_time_entry WHERE id = ?", opened);
   });
 
   it("is refused when an approved entry is reopened after it read what waits, in the same millisecond", async () => {
     // Its latest change is left as it was, so only the guard that nothing waits can see it.
-    const approved = await env.DB.prepare(
+    const approved = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_time_entry WHERE state = 'approved' AND local_date >= ? AND local_date <= '2026-04-26' ORDER BY id LIMIT 1",
-    )
-      .bind(START)
-      .first<{ id: string }>();
+      START,
+    );
     const id = approved?.id as string;
     const { fire, ctx } = racing(() =>
-      env.DB.prepare("UPDATE core_time_entry SET state = 'waiting' WHERE id = ?").bind(id).run(),
+      rawSql.run("UPDATE core_time_entry SET state = 'waiting' WHERE id = ?", id),
     );
     const e = await refusal(invokeByName("staffing.payPeriod.lock", { start: START }, ctx));
     expect(fire.done).toBe(true);
     expect(e.details?.rule).toBe("roster_changed");
     expect(await periods()).toBe(0);
-    await env.DB.prepare("UPDATE core_time_entry SET state = 'approved' WHERE id = ?")
-      .bind(id)
-      .run();
+    await rawSql.run("UPDATE core_time_entry SET state = 'approved' WHERE id = ?", id);
   });
 
   it("is refused when leave is requested after it read what waits", async () => {
@@ -908,11 +919,12 @@ describe("the lock (criterion 8)", () => {
     expect(fire.done).toBe(true);
     expect(e.details?.rule).toBe("roster_changed");
     expect(await periods()).toBe(0);
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_leave_request SET state = 'declined', decided_by = ?, decided_at = ? WHERE id = ?",
-    )
-      .bind(admin.id, BEFORE, asked)
-      .run();
+      admin.id,
+      BEFORE,
+      asked,
+    );
   });
 
   it("writes the lines and the leave as the preview had them", async () => {
@@ -930,10 +942,7 @@ describe("the lock (criterion 8)", () => {
   it("refuses every change to an entry, a leave request or day and a balance entry in it", async () => {
     const di = people.Di?.id as string;
     const locked = /core_pay_period_locked/;
-    const run = (q: string, ...binds: unknown[]) =>
-      env.DB.prepare(q)
-        .bind(...binds)
-        .run();
+    const run = (q: string, ...binds: unknown[]) => rawSql.run(q, ...binds);
     // Entries: a new one, and every statement shape on one already there.
     await expect(entry(di, "2026-04-25T09:00", "2026-04-25T10:00")).rejects.toThrow(locked);
     const old = "tme_rec4";
@@ -1020,9 +1029,7 @@ describe("the lock (criterion 8)", () => {
     expect(v2.leave).toEqual(v1.leave);
     // Reopened, a correction counts on the next lock.
     await pay("staffing.payPeriod.reopen", { start: START, reason: "Di's break was 30" });
-    await env.DB.prepare(
-      "UPDATE core_time_entry SET break_minutes = 30 WHERE id = 'tme_rec4'",
-    ).run();
+    await rawSql.run("UPDATE core_time_entry SET break_minutes = 30 WHERE id = 'tme_rec4'");
     await pay("staffing.payPeriod.lock", { start: START });
     const v3 = await totals();
     expect(v3.lines.find((l) => l.title === "Clean D3")).toMatchObject({
@@ -1104,23 +1111,26 @@ describe("the switch date", () => {
   });
 
   it("reads lines locked before migration 1272 as roster lines", async () => {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_pay_period (id, start_date, end_date, zone, starts, ends, version, state, locked_by, locked_at) VALUES ('ppe_old', '2026-03-30', '2026-04-12', ?, ?, ?, 1, 'locking', ?, ?)",
-    )
-      .bind(ZONE, at("2026-03-30T00:00") - 3600, at("2026-04-13T00:00"), admin.id, BEFORE)
-      .run();
+      ZONE,
+      at("2026-03-30T00:00") - 3600,
+      at("2026-04-13T00:00"),
+      admin.id,
+      BEFORE,
+    );
     // Written as the lock wrote it before the migration: none of the new columns.
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_pay_line (period_id, n, account_id, name, email, basis, object_type,
         record_id, kind_name, title, starts, ends, local_date, local_start, local_end,
         shift_minutes, before_minutes, after_minutes, counted_minutes, counted, flagged)
        VALUES ('ppe_old', 1, ?, 'Cleaner Di', 'di@example.com', 'by_time', ?, 'old_shift',
         'Cleaning', 'Clean', 0, 10800, '2026-04-01', '2026-04-01 18:00', '2026-04-01 21:00',
         180, 15, 10, 205, 1, 0)`,
-    )
-      .bind(people.Di?.id, DUTY)
-      .run();
-    await env.DB.prepare("UPDATE core_pay_period SET state = 'locked' WHERE id = 'ppe_old'").run();
+      people.Di?.id,
+      DUTY,
+    );
+    await rawSql.run("UPDATE core_pay_period SET state = 'locked' WHERE id = 'ppe_old'");
     const old = await pay<Totals>("staffing.payPeriod.totals", { start: "2026-03-30" });
     expect(old.lines).toEqual([
       expect.objectContaining({

@@ -27,6 +27,7 @@ import {
   STOCK_MOVES_STATEMENTS,
   stockMoveStatements,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { CURRENCY, orderRegistry, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -235,23 +236,26 @@ beforeAll(async () => {
   const m = shop(ext);
   await reconcile(m);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(m), admin.id, now, now)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-    .bind(JSON.stringify([KEEP]), granted.id)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-    .bind(`${ext}.stockroom`, stockroom.id)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-    .bind(`${ext}.door`, door.id)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-    .bind(now, gone.id)
-    .run();
+    ext,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
+  await rawSql.run(
+    "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+    JSON.stringify([KEEP]),
+    granted.id,
+  );
+  await rawSql.run(
+    "UPDATE core_user SET pack_role = ? WHERE id = ?",
+    `${ext}.stockroom`,
+    stockroom.id,
+  );
+  await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", `${ext}.door`, door.id);
+  await rawSql.run("UPDATE core_user SET deactivated_at = ? WHERE id = ?", now, gone.id);
   await run("order.settings.update", { currency: CURRENCY }, context(admin));
   here = {
     object: `${ext}.delivery`,
@@ -338,11 +342,10 @@ async function stateOf(object: string, id: string): Promise<unknown> {
 
 /** Who has been told a variant is low, by account, and how many times each. */
 async function toldOf(variant: string): Promise<Record<string, number>> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ user_id: string; n: number }>(
     "SELECT user_id, count(*) AS n FROM core_notifications WHERE dedupe_key LIKE 'stock_low:%' AND json_extract(link, '$.id') = ? GROUP BY user_id",
-  )
-    .bind(variant)
-    .all<{ user_id: string; n: number }>();
+    variant,
+  );
   return Object.fromEntries(results.map((r) => [r.user_id, Number(r.n)]));
 }
 
@@ -657,13 +660,11 @@ describe("low stock", () => {
     await pay(first);
     expect((await stockOf(variant)).onHand).toBe(5);
     expect(Object.keys(await told()).sort()).toEqual(keepers);
-    const [notice] = (
-      await env.DB.prepare(
-        "SELECT title, body, type FROM core_notifications WHERE user_id = ? AND json_extract(link, '$.id') = ?",
-      )
-        .bind(member.id, variant)
-        .all<{ title: string; body: string; type: string }>()
-    ).results;
+    const [notice] = await rawSql.all<{ title: string; body: string; type: string }>(
+      "SELECT title, body, type FROM core_notifications WHERE user_id = ? AND json_extract(link, '$.id') = ?",
+      member.id,
+      variant,
+    );
     expect(notice).toMatchObject({ type: "system.message" });
     expect(notice?.title).toMatch(/ is low: 5 on hand$/);
     expect(notice?.body).toBe("At or below its reorder level of 5. Reorder quantity: 12.");
@@ -887,11 +888,10 @@ describe("a crossing is told once, however long it lasts", () => {
     await pay(await startAsGuest([{ object: VARIANT, id: variant, quantity: 1 }]));
     expect(Object.keys(await toldOf(variant))).toHaveLength(3);
     // As notifications/purge.ts does after 90 days.
-    await env.DB.prepare(
+    await rawSql.run(
       "DELETE FROM core_notifications WHERE dedupe_key LIKE 'stock_low:%' AND json_extract(link, '$.id') = ?",
-    )
-      .bind(variant)
-      .run();
+      variant,
+    );
     await pay(await startAsGuest([{ object: VARIANT, id: variant, quantity: 1 }]));
     expect(await toldOf(variant)).toEqual({});
     // A rise and a fall is a new crossing.

@@ -13,6 +13,7 @@ import {
   ValidationError,
   validateReadOnlySql,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 let viewer: ActingUser;
@@ -21,9 +22,9 @@ let schema: Set<string>;
 beforeAll(async () => {
   viewer = await createUser("viewer");
   await seedDatabase(env.DB, { people: 300, organisations: 50, activities: 50, tasks: 50 });
-  const { results } = await env.DB.prepare("SELECT name FROM sqlite_master").all<{
+  const results = await rawSql.all<{
     name: string;
-  }>();
+  }>("SELECT name FROM sqlite_master");
   schema = new Set(results.map((r) => r.name));
 }, 60_000);
 
@@ -115,9 +116,9 @@ describe("query.sql: allowed queries", () => {
     expect(result.rows).toEqual([{ n: 0 }]);
     const echo = await run("SELECT ? AS v", { params: [payload] });
     expect(echo.rows).toEqual([{ v: payload }]);
-    const still = await env.DB.prepare("SELECT COUNT(*) AS n FROM core_person").first<{
+    const still = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT COUNT(*) AS n FROM core_person");
     expect(still?.n).toBeGreaterThan(0);
     await expect(run("SELECT ? AS a", { params: [] })).rejects.toThrow(/1 parameter/);
     await expect(run("SELECT 1", { params: [1] })).rejects.toThrow(/0 parameter/);
@@ -275,11 +276,10 @@ describe("query.sql: rejections", () => {
   });
 
   it("does not audit human reads", async () => {
-    const none = await env.DB.prepare(
+    const none = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_audit WHERE operation = 'query.sql' AND user_id = ?",
-    )
-      .bind(viewer.id)
-      .first<{ n: number }>();
+      viewer.id,
+    );
     expect(none?.n).toBe(0);
   });
 });

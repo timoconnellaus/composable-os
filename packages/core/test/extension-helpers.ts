@@ -1,6 +1,5 @@
 // Helpers for reconciler and record tests: build manifests and apply their reconcile plans
 // directly (the runtime path, extension.install, is covered in apps/runner).
-import { env } from "cloudflare:workers";
 import { type ExtensionManifest, manifestSchema } from "@composable-os/sdk";
 import {
   applyPlan,
@@ -9,6 +8,7 @@ import {
   type ReconcilePlan,
   refreshSchemaRegistry,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { db } from "./helpers.ts";
 
 let counter = 0;
@@ -46,15 +46,14 @@ export async function check(m: ExtensionManifest) {
 }
 
 export async function columns(table: string): Promise<string[]> {
-  const { results } = await env.DB.prepare(`SELECT name FROM pragma_table_info(?)`)
-    .bind(table)
-    .all<{ name: string }>();
+  const results = await rawSql.all<{ name: string }>(
+    `SELECT name FROM pragma_table_info(?)`,
+    table,
+  );
   return results.map((r) => r.name);
 }
 
 export async function exists(name: string): Promise<boolean> {
-  const row = await env.DB.prepare("SELECT 1 AS x FROM sqlite_master WHERE name = ?")
-    .bind(name)
-    .first();
+  const row = await rawSql.first("SELECT 1 AS x FROM sqlite_master WHERE name = ?", name);
   return row !== null;
 }

@@ -2,7 +2,6 @@
 // live, only in the past, only when the demo job set it (and every call under it keeps it), and
 // every audit row written under it keeps the real time beside it. A request cannot smuggle a
 // carried mark in.
-import { env } from "cloudflare:workers";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -13,6 +12,7 @@ import {
   invokeOperation,
   setDeployedTestEnvironment,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 const PAST = "2026-01-05T09:00:00.000Z";
@@ -115,11 +115,10 @@ describe("a carried clock (ADR 1060)", () => {
   it("keeps the real time beside the carried one on every audit row", async () => {
     setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
     await invokeOperation(now, {}, ctx({ carriedAt: PAST }));
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ at: string; origin: string }>(
       "SELECT at, origin FROM core_audit WHERE operation = 'testclock.now' AND user_id = ? ORDER BY rowid DESC LIMIT 1",
-    )
-      .bind(admin.id)
-      .first<{ at: string; origin: string }>();
+      admin.id,
+    );
     expect(row?.at).toBe(PAST);
     const origin = JSON.parse(row?.origin ?? "{}") as { carried?: { at: string; realAt: string } };
     expect(origin.carried?.at).toBe(PAST);
@@ -137,11 +136,10 @@ describe("a carried clock (ADR 1060)", () => {
     );
     expect(out.carriedAt).toBeNull();
     expect(Date.now() - Date.parse(out.now)).toBeLessThan(60_000);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ origin: string }>(
       "SELECT origin FROM core_audit WHERE operation = 'testclock.now' AND user_id = ? ORDER BY rowid DESC LIMIT 1",
-    )
-      .bind(admin.id)
-      .first<{ origin: string }>();
+      admin.id,
+    );
     expect(row?.origin).not.toContain("carried");
   });
 });

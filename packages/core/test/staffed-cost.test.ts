@@ -12,6 +12,7 @@ import {
   invokeByName,
   objectTableOf,
 } from "../src/index.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
@@ -141,41 +142,48 @@ beforeAll(async () => {
   const object = getObject(KLASS);
   const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
   const table = objectTableOf(KLASS) as string;
-  const statements: D1PreparedStatement[] = [];
+  const statements: RawStatement[] = [];
   for (let i = 1; i <= HISTORY; i += 1) {
     const day = new Date(Date.parse(NOW) - i * 86_400_000);
     const starts = new Date(day.getTime() + 6 * 3_600_000).toISOString();
     const ends = new Date(day.getTime() + 7 * 3_600_000).toISOString();
     statements.push(
-      env.DB.prepare(
+      rawSql.statement(
         `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("startsAt")}, ${col("endsAt")}, ${col("coach")}, ${col("state")}) VALUES (?, ?, ?, 'Past', ?, ?, ?, 'done')`,
-      ).bind(`past${i}`, NOW, NOW, starts, ends, profile),
+        `past${i}`,
+        NOW,
+        NOW,
+        starts,
+        ends,
+        profile,
+      ),
     );
   }
-  for (let i = 0; i < statements.length; i += 200) await env.DB.batch(statements.slice(i, i + 200));
-  const held = await env.DB.prepare(
+  for (let i = 0; i < statements.length; i += 200) await rawSql.batch(statements.slice(i, i + 200));
+  const held = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ?",
-  )
-    .bind(coachUser.id)
-    .first<{ n: number }>();
+    coachUser.id,
+  );
   expect(held?.n).toBe(HISTORY);
 }, 180_000);
 
 describe("the time claim's cost with a long history", () => {
   it("a new class for an account with 2,000 past claims reads a handful of claims", async () => {
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND ends > ? AND starts < ?",
-    )
-      .bind(coachUser.id, Date.parse(NOW) / 1000 + 3600, Date.parse(NOW) / 1000 + 7200)
-      .first<{ n: number }>();
+      coachUser.id,
+      Date.parse(NOW) / 1000 + 3600,
+      Date.parse(NOW) / 1000 + 7200,
+    );
     expect(rows?.n).toBe(0);
     // The overlap check alone, as the trigger and the read before the write run it.
-    const plan = await env.DB.prepare(
+    const plan = await rawSql.all<{ detail: string }>(
       "EXPLAIN QUERY PLAN SELECT 1 FROM core_staff_time c WHERE c.account_id = ? AND c.ends > ? AND c.starts < ?",
-    )
-      .bind(coachUser.id, 1, 2)
-      .all<{ detail: string }>();
-    expect(plan.results.map((r) => r.detail).join(" ")).toContain("core_staff_time_account");
+      coachUser.id,
+      1,
+      2,
+    );
+    expect(plan.map((r) => r.detail).join(" ")).toContain("core_staff_time_account");
     rowsRead = 0;
     await invokeByName(
       "record.create",
@@ -206,11 +214,10 @@ describe("the time claim's cost with a long history", () => {
     expect(queries).toBeLessThan(60);
     // Re-deriving the 2,000 claims in order of start: a few rows each (2.0M rows before).
     expect(rowsRead).toBeLessThan(60_000);
-    const held = await env.DB.prepare(
+    const held = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ?",
-    )
-      .bind(next.id)
-      .first<{ n: number }>();
+      next.id,
+    );
     expect(held?.n).toBe(HISTORY + 1);
   });
 
@@ -246,14 +253,16 @@ describe("offers, takes, the uncovered read and leaving with a long history", ()
   let long: ActingUser;
 
   beforeAll(async () => {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-    )
-      .bind(ext, admin.id, NOW, NOW)
-      .run();
-    const row = await env.DB.prepare(
+      ext,
+      admin.id,
+      NOW,
+      NOW,
+    );
+    const row = await rawSql.first<{ account_id: string }>(
       "SELECT account_id FROM core_staff_time WHERE record_id = 'past1'",
-    ).first<{ account_id: string }>();
+    );
     long = { ...coachUser, id: row?.account_id as string };
   });
 
@@ -323,11 +332,11 @@ describe("offers, takes, the uncovered read and leaving with a long history", ()
       },
       ctx(),
     );
-    const future = await env.DB.prepare(
+    const future = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND starts > ?",
-    )
-      .bind(long.id, Date.parse(NOW) / 1000)
-      .first<{ n: number }>();
+      long.id,
+      Date.parse(NOW) / 1000,
+    );
     rowsRead = 0;
     queries = 0;
     const done = (await invokeByName(
@@ -338,11 +347,10 @@ describe("offers, takes, the uncovered read and leaving with a long history", ()
     expect(done.roster.shifts).toBe(future?.n);
     expect(queries).toBeLessThan(120);
     expect(rowsRead).toBeLessThan(600);
-    const past = await env.DB.prepare(
+    const past = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ?",
-    )
-      .bind(long.id)
-      .first<{ n: number }>();
+      long.id,
+    );
     expect(past?.n).toBe(HISTORY);
   });
 });
