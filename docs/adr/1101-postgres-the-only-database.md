@@ -96,3 +96,8 @@ to put at risk.
   and type that treats a boolean as 0 or 1, a date as text or JSON as a string changes.
 - **The first gym's host,** set up on D1 in its own Cloudflare account, is not upgraded past the
   switch; it is installed again on the fleet once the move is built. No data is carried.
+
+## Amended 2026-12-08: one fleet for each group of products
+[ADR 1180](1180-products-in-repositories-of-their-own.md): decision 5 is narrowed. Products that
+are deployed together (gym and trades) share a fleet and a repository; another group (insurance,
+when it comes) has a deployment and a repository of its own.

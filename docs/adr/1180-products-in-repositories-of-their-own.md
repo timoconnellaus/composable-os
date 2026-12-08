@@ -110,3 +110,12 @@ The spec's, open to override (stage 92 says why each):
 - **Docs and the site describe the platform,** and point at the CRM repository as the example.
 - **Old releases stay where they are.** A client repository on an old platform release (the first
   gym client's own one among them) keeps deploying from it.
+
+## Amended 2026-12-08: a repository is a group of products deployed together
+The owner, answering stage 92's first question the same day: "it's one repo for a group of
+products. Tradies and gym will go together. Insurance coming soon will need its own". A product
+repository holds the products that share a deployment, and builds and deploys that deployment.
+`Composable-OS/products` is the gym and trades group. A later group gets a repository and a
+deployment of its own. A repository for each product was offered and not chosen. This narrows
+[ADR 1101](1101-postgres-the-only-database.md)'s decision 5 from one fleet for every product to
+one fleet for each group.

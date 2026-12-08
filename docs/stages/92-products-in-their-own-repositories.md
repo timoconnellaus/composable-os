@@ -198,8 +198,14 @@ From the interview "Products in a private repo" of 2026-12-08, and his change th
 5. **It is done now,** beside the Postgres move (stage 67), not after it.
 6. **The gym product as it is today stays readable in the public repository's history;** history
    is not rewritten.
+7. **A product repository is for a group of products that are deployed together.** "There might be
+   separate deployments though - so it's one repo for a group of products. Tradies and gym will go
+   together. Insurance coming soon will need its own" (his answer to this spec's first question).
+   `Composable-OS/products` is the gym and trades group and its fleet. A later group (insurance)
+   gets a repository and a deployment of its own, made the same way. He was offered a repository
+   for each product and did not choose it.
 
-Standing decisions this keeps: one fleet for every product (ADR 1101); the public repository is
+Standing decisions: one fleet for every product (ADR 1101) is narrowed by decision 7 to one fleet for each group of products; the public repository is
 licensed FSL-1.1; a client's repository is ours while it is hosted (ADR 0610). The repositories
 `Composable-OS/crm` (public) and `Composable-OS/products` (private) exist, empty, in the
 `Composable-OS` organisation; filling them is step 4 and step 5. The platform stays
