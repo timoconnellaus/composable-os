@@ -4,9 +4,12 @@
 // placeholders, and numbers them `$1…`; the SQL itself is not translated.
 import { CompiledQuery } from "kysely";
 import { numberPlaceholders } from "../src/overlap.ts";
-import { db } from "./postgres-schema.ts";
+import { createPostgresCrmDb } from "../src/postgres.ts";
+import { type DatabaseMeter, meterPostgres } from "./database-meter.ts";
+import { connection, db, schema } from "./postgres-schema.ts";
 import type { RawSql, RawStatement } from "./raw-sql.ts";
 
+export type { DatabaseMeter } from "./database-meter.ts";
 export type { RawSql, RawStatement } from "./raw-sql.ts";
 export { db };
 
@@ -34,3 +37,8 @@ export const rawSql: RawSql = {
     await db.batch(statements.map(compile));
   },
 };
+
+/** A handle over the file's schema that counts statements and round trips (database-meter.ts). */
+export function meterDatabase(): DatabaseMeter {
+  return meterPostgres(connection, (metered) => createPostgresCrmDb({ connection: metered, schema }));
+}

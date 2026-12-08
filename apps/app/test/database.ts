@@ -6,8 +6,10 @@
 // scripts/postgres-fixtures-codemod.mjs moves tests written with `env.DB.prepare(…)` onto `rawSql`.
 import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
+import { type DatabaseMeter, meterD1 } from "@composable-os/db/testing/database-meter";
 import type { RawSql, RawStatement } from "@composable-os/db/testing/raw-sql";
 
+export type { DatabaseMeter } from "@composable-os/db/testing/database-meter";
 export type { RawSql, RawStatement } from "@composable-os/db/testing/raw-sql";
 
 /** The handle the code under test is given. */
@@ -38,3 +40,8 @@ export const rawSql: RawSql = {
     await env.DB.batch(statements.map(prepare));
   },
 };
+
+/** A handle over `env.DB` that counts statements and round trips (the Postgres run's: its schema). */
+export function meterDatabase(): DatabaseMeter {
+  return meterD1(env.DB, createCrmDb);
+}
