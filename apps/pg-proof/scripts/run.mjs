@@ -64,6 +64,8 @@ const steps = [
   ["connectPerRequest", "GET", "/connect?n=1", requests],
   ["page", "GET", "/page?n=5"],
   ["pagePerRequest", "GET", "/page?n=1", requests],
+  ["oneSync", "GET", "/one-sync"],
+  ["escaped", "GET", "/escaped"],
   ["where", "GET", "/where"],
   ["teardown", "POST", "/teardown"],
 ];

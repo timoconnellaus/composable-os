@@ -24,6 +24,7 @@ import {
 } from "@composable-os/db/postgres";
 import { type Kysely, sql } from "kysely";
 import pg from "pg";
+import { oneSync } from "./one-sync.ts";
 
 type ProofEnv = Env & { PROOF_KEY?: string };
 
@@ -43,7 +44,8 @@ const SCHEMAS = ["proof_a", "proof_b", "proof_t"] as const;
 const escaped = { unhandled: 0, poolErrors: 0, last: [] as string[] };
 function note(kind: "unhandled" | "poolErrors", reason: unknown) {
   escaped[kind] += 1;
-  if (escaped.last.length < 20) escaped.last.push(`${kind}: ${String(reason).slice(0, 200)}`);
+  if (escaped.last.length >= 20) escaped.last.shift();
+  escaped.last.push(`${kind}: ${String(reason).slice(0, 200)}`);
 }
 addEventListener("unhandledrejection", (event) => {
   note("unhandled", (event as PromiseRejectionEvent).reason);
@@ -52,6 +54,13 @@ addEventListener("unhandledrejection", (event) => {
 
 function poolOf(env: ProofEnv, max: number): pg.Pool {
   const pool = createPostgresPool(env.HYPERDRIVE.connectionString, { max });
+  pool.on("error", (error) => note("poolErrors", error));
+  return pool;
+}
+
+/** A pool of plain (not pipelined) clients, for src/one-sync.ts. */
+function plainPoolOf(env: ProofEnv, max: number): pg.Pool {
+  const pool = new pg.Pool({ connectionString: env.HYPERDRIVE.connectionString, max });
   pool.on("error", (error) => note("poolErrors", error));
   return pool;
 }
@@ -253,6 +262,20 @@ async function timing(env: ProofEnv, n: number) {
     const { db, q } = handleOf(pool, "proof_t");
     // Warm: the connection is open before anything is timed.
     await q.selectFrom("item").selectAll().execute();
+    // A pool of plain clients (not pipelined) for the one-Sync units: pg refuses a submittable on a
+    // pipelined client.
+    const plain = plainPoolOf(env, 1);
+    const onPlain = async (work: (client: pg.PoolClient) => Promise<void>) => {
+      const client = await plain.connect();
+      try {
+        await work(client);
+      } finally {
+        client.release();
+      }
+    };
+    await onPlain(async (client) => {
+      await client.query("SELECT 1");
+    });
     const onClient = async (work: (client: pg.PoolClient) => Promise<void>) => {
       const client = await pool.connect();
       try {
@@ -278,6 +301,66 @@ async function timing(env: ProofEnv, n: number) {
           await client.query("SELECT * FROM person WHERE id = $1", ["p001"]);
           await client.query("COMMIT");
         }),
+      // A whole read unit as one simple-protocol message (literals only, no parameters).
+      readAsOneSimpleQuery: () =>
+        onClient(async (client) => {
+          await client.query(
+            "BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY; SELECT set_config('search_path', '\"proof_t\", extensions', true); SELECT * FROM person WHERE id = 'p001'; COMMIT",
+          );
+        }),
+      // Five statements outside a transaction, sent together on the pipelined client.
+      fivePipelinedNoTransaction: () =>
+        onClient(async (client) => {
+          await Promise.all([0, 1, 2, 3, 4].map((i) => client.query("SELECT $1::int AS i", [i])));
+        }),
+      ...Object.fromEntries(
+        [1, 2, 10, 20].map((size) => [
+          `batchOf${size}Select1`,
+          () => db.batch(Array.from({ length: size }, () => sql`SELECT 1`.compile(q))),
+        ]),
+      ),
+      oneSyncRead: () =>
+        onPlain(async (client) => {
+          await oneSync(client, [
+            { sql: "SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY", parameters: [] },
+            {
+              sql: "SELECT set_config('search_path', $1, true)",
+              parameters: ['"proof_t", extensions'],
+            },
+            { sql: "SELECT * FROM person WHERE id = $1", parameters: ["p001"] },
+          ]);
+        }),
+      oneSyncBatchOf5: () =>
+        onPlain(async (client) => {
+          await oneSync(client, [
+            {
+              sql: "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+              parameters: ["proof_t"],
+            },
+            {
+              sql: "SELECT set_config('search_path', $1, true)",
+              parameters: ['"proof_t", extensions'],
+            },
+            ...Array.from({ length: 5 }, () => ({
+              sql: "INSERT INTO hit DEFAULT VALUES",
+              parameters: [],
+            })),
+          ]);
+        }),
+      oneSyncBatchOf20Select1: () =>
+        onPlain(async (client) => {
+          await oneSync(client, [
+            {
+              sql: "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
+              parameters: ["proof_t"],
+            },
+            {
+              sql: "SELECT set_config('search_path', $1, true)",
+              parameters: ['"proof_t", extensions'],
+            },
+            ...Array.from({ length: 20 }, () => ({ sql: "SELECT 1", parameters: [] })),
+          ]);
+        }),
       bareSelect1: () =>
         onClient(async (client) => {
           await client.query("SELECT 1");
@@ -292,6 +375,7 @@ async function timing(env: ProofEnv, n: number) {
       }
     }
     await db.batch([sql`DELETE FROM hit`.compile(q)]);
+    await endPool(plain);
     return Object.fromEntries(
       Object.entries(times).map(([k, v]) => [k, { ...stats(v), all: v.map(tenth) }]),
     );
@@ -505,6 +589,102 @@ async function page(env: ProofEnv, n: number) {
   };
 }
 
+/** Whether a one-Sync unit behaves as a transaction through Hyperdrive (src/one-sync.ts). */
+async function oneSyncChecks(env: ProofEnv) {
+  const pool = poolOf(env, 1);
+  const plain = plainPoolOf(env, 1);
+  const out: Record<string, unknown> = {};
+  const path = {
+    sql: "SELECT set_config('search_path', $1, true)",
+    parameters: ['"proof_t", extensions'],
+  };
+  const run = async (name: string, statements: Parameters<typeof oneSync>[1]) => {
+    const client = await plain.connect();
+    try {
+      const { results, txStatus } = await oneSync(client, statements);
+      out[name] = {
+        ok: true,
+        txStatus,
+        results: results.map((r) => ({ command: r.command, rows: r.rows })),
+      };
+    } catch (error) {
+      out[name] = {
+        ok: false,
+        txStatus: (error as { txStatus?: string }).txStatus,
+        error: errorOf(error),
+      };
+    } finally {
+      client.release();
+    }
+  };
+  try {
+    await run("one", [{ sql: "SELECT 1 AS one", parameters: [] }]);
+    await run("two", [
+      { sql: "SELECT 1 AS one", parameters: [] },
+      { sql: "SELECT $1::int AS two", parameters: [2] },
+    ]);
+    await run("read", [
+      { sql: "SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY", parameters: [] },
+      path,
+      {
+        sql: "SELECT id, who, current_setting('transaction_read_only') AS ro FROM item WHERE id = $1",
+        parameters: ["shared"],
+      },
+    ]);
+    await run("readOnlyRefusesAWrite", [
+      { sql: "SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY", parameters: [] },
+      path,
+      { sql: "INSERT INTO item (id, who) VALUES ($1, $2)", parameters: ["os0", "t"] },
+    ]);
+    await run("batch", [
+      { sql: "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", parameters: ["proof_t"] },
+      path,
+      { sql: "INSERT INTO item (id, who) VALUES ($1, $2)", parameters: ["os1", "t"] },
+      { sql: "SELECT set_config('proof.marker', 'one-sync', true)", parameters: [] },
+      {
+        sql: "SELECT pg_backend_pid() AS pid, current_setting('proof.marker', true) AS marker",
+        parameters: [],
+      },
+      {
+        sql: "SELECT pg_backend_pid() AS pid, now() = statement_timestamp() AS same_tx_clock",
+        parameters: [],
+      },
+    ]);
+    await run("failedBatch", [
+      { sql: "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", parameters: ["proof_t"] },
+      path,
+      { sql: "INSERT INTO item (id, who) VALUES ($1, $2)", parameters: ["os2", "t"] },
+      { sql: "INSERT INTO item (id, who) VALUES ($1, $2)", parameters: ["os1", "duplicate"] },
+      { sql: "INSERT INTO item (id, who) VALUES ($1, $2)", parameters: ["os3", "t"] },
+    ]);
+    // The plain connection after the failed units: idle, nothing left open.
+    const after = await plain.connect();
+    try {
+      out.plainConnectionAfterFailures = {
+        txStatus: (after as unknown as { _txStatus?: string })._txStatus ?? null,
+        inTransaction: (await after.query("SELECT now() = statement_timestamp() AS fresh")).rows[0],
+      };
+    } finally {
+      after.release();
+    }
+    const { q, db } = handleOf(pool, "proof_t");
+    out.kept = (
+      await q.selectFrom("item").select("id").where("id", "like", "os%").orderBy("id").execute()
+    ).map((r) => r.id);
+    await db.batch([q.deleteFrom("item").where("id", "like", "os%")]);
+    const client = await pool.connect();
+    try {
+      out.pathAfter = await rolePath(client);
+    } finally {
+      client.release();
+    }
+    return out;
+  } finally {
+    await endPool(pool);
+    await endPool(plain);
+  }
+}
+
 async function teardown(env: ProofEnv) {
   const pool = poolOf(env, 1);
   try {
@@ -566,6 +746,8 @@ export default {
       "GET /connect": () => connect(env, count(url, "n", 5, 30)),
       "GET /page": () => page(env, count(url, "n", 3, 20)),
       "POST /teardown": () => teardown(env),
+      "GET /escaped": async () => escaped,
+      "GET /one-sync": () => oneSyncChecks(env),
     };
     const route = routes[`${request.method} ${url.pathname}`];
     if (!route) return Response.json({ error: "not found" }, { status: 404 });

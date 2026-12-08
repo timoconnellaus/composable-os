@@ -572,7 +572,16 @@ here (CONTRIBUTING.md, Working in parallel).
   scripts/postgres.mjs` and CI's service container; the suites stay in workerd through a
   Hyperdrive binding's local connection string, a fresh schema per test file. Core's
   `integration-events.test.ts` runs there over a throwaway fixture, its pipeline case an expected
-  failure until step 5 (the pipeline's SQLite SQL).
+  failure until step 5 (the pipeline's SQLite SQL). Seen on a real Hyperdrive and Neon (2026-12-08,
+  [`docs/research/postgres-through-hyperdrive.md`](../research/postgres-through-hyperdrive.md),
+  `apps/pg-proof`), where step 1 could not check: pipelined units pass through and keep one server
+  connection for the transaction; 200 interleaved reads of two schemas saw no wrong row; Neon allows
+  the role's empty default path (it reaches Hyperdrive's older connections only as they are
+  replaced). Not as step 1 assumed: a unit is one round trip from the Worker to Hyperdrive, but
+  Hyperdrive forwards each statement's Sync to Postgres in turn (about 2 ms each beside the
+  database: a read 11 ms against a bare query's 5, a batch of 20 statements 47); one Sync per unit
+  costs one round trip (7 ms) and is what the handle should send. Every closed connection emits an
+  `error` event ("This socket has been closed") that needs a listener.
 
 - **Step 2** — not built — needs: step 1 — Errors: the normal form, the decoder, `errors.ts` on a table
 
