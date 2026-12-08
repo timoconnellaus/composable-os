@@ -32,7 +32,7 @@ Web. Checkout for a site (stage 84 step 1): how the basket gets to the buyer (po
 
 Web. An item's page for a site (stage 84 step 1): its pictures, name, price and description, a choice for each of its options (Size, Colour), how many, whether the version chosen is low or sold out, and "Add to basket". [The block](/reference/blocks/shop-item/).
 
-<img class="cos-screen" src="/screens/shop-item.png" alt="shop-item, drawn with dummy data" width="900" height="534" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/shop-item.png" alt="shop-item, drawn with dummy data" width="900" height="539" loading="lazy" decoding="async" />
 
 ### shop-items
 

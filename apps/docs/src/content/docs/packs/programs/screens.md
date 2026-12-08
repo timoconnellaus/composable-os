@@ -90,7 +90,7 @@ Native. A member's day, for the mobile app (stage 41): their own sessions on a d
 
 Web. History and progress (stage 41): per exercise, a person's sets over time and their bests; per program, sessions done against planned. [The block](/reference/blocks/programs-progress/).
 
-<img class="cos-screen" src="/screens/programs-progress.png" alt="programs-progress, drawn with dummy data" width="820" height="1256" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-progress.png" alt="programs-progress, drawn with dummy data" width="820" height="671" loading="lazy" decoding="async" />
 
 ### programs-session
 
@@ -102,4 +102,4 @@ Web. One session to do (stage 41): the workout logger, built on the web base lay
 
 Web. A member's day (stage 41): their own sessions on a date, each opened to do it. [The block](/reference/blocks/programs-today/).
 
-<img class="cos-screen" src="/screens/programs-today.png" alt="programs-today, drawn with dummy data" width="880" height="1708" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-today.png" alt="programs-today, drawn with dummy data" width="880" height="1950" loading="lazy" decoding="async" />
