@@ -2096,9 +2096,9 @@ export interface CoreJourneyVersionTable {
   id: string;
   journey_id: string;
   number: number;
-  definition: string;
+  definition: ColumnType<JsonValue, JsonInput, JsonInput>;
   summary: string;
-  hash: ColumnType<JsonValue, JsonInput, JsonInput>;
+  hash: string;
   draft_rev: number;
   drafted_by: "person" | "assistant";
   published_at: ColumnType<Instant, Instant | Date, Instant | Date>;

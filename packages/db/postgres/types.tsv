@@ -1318,9 +1318,9 @@ core_journey_step_log	detail	TEXT	jsonb	comment-json
 core_journey_version	id	TEXT	text	kysely-text	
 core_journey_version	journey_id	TEXT	text	kysely-text	
 core_journey_version	number	INTEGER	bigint	kysely-number	
-core_journey_version	definition	TEXT	text	kysely-text	
+core_journey_version	definition	TEXT	jsonb	judgment	the journey's JSON definition: core_journey_version_from_draft requires it equal to core_journey.draft, which is jsonb
 core_journey_version	summary	TEXT	text	kysely-text	
-core_journey_version	hash	TEXT	jsonb	comment-json	
+core_journey_version	hash	TEXT	text	judgment	a SHA-256 in hex (64 characters, its check says so); the comment names the JSON it is the hash of, not its own kind
 core_journey_version	draft_rev	INTEGER	bigint	kysely-number	
 core_journey_version	drafted_by	TEXT	text	kysely-text	
 core_journey_version	published_at	TEXT	timestamptz	name-instant	

@@ -1,5 +1,5 @@
-// The Postgres baseline (stage 67 step 3): the generated tables (packages/db/postgres/baseline.sql)
-// and the hand-ported triggers (triggers.sql) apply to a fresh schema, every table and column of the
+// The Postgres baseline (stage 67 step 3): the generated tables (packages/db/postgres/baseline.sql),
+// the hand-ported views (views.sql) and triggers (triggers/*.sql) apply to a fresh schema, every table and column of the
 // reviewed type map (types.tsv) is there with its mapped type and nothing else is, and the ported
 // triggers raise the SQLite rule codes, or store nothing where SQLite said RAISE(IGNORE).
 import { CompiledQuery, type Kysely, sql } from "kysely";
@@ -8,11 +8,17 @@ import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, splitPostgresStatements, testPool } from "../testing/postgres.ts";
 
-const files = import.meta.glob<string>("../postgres/*.{sql,tsv}", {
+const files = import.meta.glob<string>("../postgres/**/*.{sql,tsv}", {
   query: "?raw",
   import: "default",
   eager: true,
 });
+/** The trigger files, in name order (each area's triggers; README.md beside them). */
+const triggerFiles = Object.keys(files)
+  .filter((path) => path.startsWith("../postgres/triggers/"))
+  .map((path) => path.slice("../postgres/".length))
+  .sort();
+
 const read = (name: string): string => {
   const text = files[`../postgres/${name}`];
   if (text === undefined) throw new Error(`packages/db/postgres/${name} is missing`);
@@ -60,7 +66,10 @@ beforeAll(async () => {
   q = db.query as unknown as typeof q;
   const statements = [
     ...splitPostgresStatements(read("baseline.sql")),
-    ...splitPostgresStatements(read("triggers.sql")),
+    ...(files["../postgres/views.sql"] === undefined
+      ? []
+      : splitPostgresStatements(read("views.sql"))),
+    ...triggerFiles.flatMap((name) => splitPostgresStatements(read(name))),
   ];
   await db.batch(statements.map((statement) => CompiledQuery.raw(statement)));
 });
