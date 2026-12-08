@@ -9,7 +9,7 @@ stage builds), [1002](../adr/1002-products-built-once-added-to-or-bespoke.md) (p
 [0422](../adr/0422-client-repos-and-one-command-as-built.md) (packs, client repositories, the client
 kit), [0610](../adr/0610-three-homes-for-a-client-hosted-by-default.md),
 [0611](../adr/0611-one-host-a-database-per-client.md) and
-[1101](../adr/1101-postgres-the-only-database.md) (one fleet), [1170](../adr/1170-a-quick-check-on-pull-requests-the-full-suite-nightly.md)
+[1101](../adr/1101-postgres-the-only-database.md) (one fleet, now one for each group of products), [1170](../adr/1170-a-quick-check-on-pull-requests-the-full-suite-nightly.md)
 (CI); stages [81](81-products.md), [91](91-product-composition.md) and [67](67-postgres.md); code:
 `products/`, `hosts/`, `packages/product`, `packages/demo-data`, `packages/core/src/product.ts`,
 `packages/core/src/operations/demo.ts`, `packages/db/src/registry.ts`,
@@ -17,7 +17,9 @@ kit), [0610](../adr/0610-three-homes-for-a-client-hosted-by-default.md),
 `packages/create-composable-os/src/` (`client-repo.ts`, `main.ts`, `fleet/`), `scripts/release/`,
 `.github/workflows/`, `apps/docs/scripts/extract.mjs`.
 
-Status: **spec proposed (2026-12-08).** Nothing is built. ADR 1180 holds the decisions.
+Status: **spec agreed (owner, 2026-12-08).** He answered the spec's questions in his interview of
+the same day (below, "Decided by the owner", decisions 7 to 11). ADR 1180 holds the decisions.
+Build may start.
 
 ## Goal
 
@@ -53,10 +55,11 @@ never broken on the way, and the first gym client's way to deploy keeps working.
   `index.ts` (`hosts`, `DEFAULT_HOST = crm`, `FLEET_HOST = composable`) and `active.ts` (the
   module a build replaces; it points at `crm`). Both hosts name `updateRepository:
   "timoconnellaus/composable-os"`.
-- **The parked control plane**, `hosts/crm/apps/control` (`@composable-os/control`): 22,819 lines of
-  TypeScript and SQL, depending on `@composable-os/core`, `hosts` and `release` from the workspace,
-  none of them published. ADR 1101 decision 7 parks it; stage 67 leaves it out and names its
-  removal, with the namespace placement, as COS-69.
+- **The parked control plane**, `hosts/crm/apps/control` (`@composable-os/control`): 50 files,
+  22,819 lines of TypeScript, SQL and scripts (23,023 with its configs), depending on
+  `@composable-os/core`, `hosts` and `release` from the workspace, none of them published. ADR 1101
+  decision 7 parked it; stage 67 left it out and named its removal, with the namespace placement,
+  as COS-69. This stage deletes it (decision 9, Part J).
 - **The domain briefs**: `docs/domains/` (`README.md`, `trades.md`, `insurance.md`, `law.md`; 488
   lines).
 - **Skills for products**: `skills/product-gym` and `skills/product-tradies`, linked from
@@ -178,7 +181,8 @@ gym or `docs/domains`; most are ADRs and stage specs, which are records and keep
 
 ## Decided by the owner (2026-12-08)
 
-From the interview "Products in a private repo" of 2026-12-08, and his change the same day:
+From the interview "Products in a private repo" of 2026-12-08, his change the same day (decision 4),
+and his answers to this spec's questions and agreement to it the same day (decisions 7 to 11):
 
 1. **These move to a private repository:** the product definitions (the gym now; trades, still to
    be written, is written there and never in public), their demo data and scenario tests, the
@@ -205,6 +209,23 @@ From the interview "Products in a private repo" of 2026-12-08, and his change th
    `Composable-OS/products` is the gym and trades group and its fleet. A later group (insurance)
    gets a repository and a deployment of its own, made the same way. He was offered a repository
    for each product and did not choose it.
+8. **A product repository builds its host from the platform's source at a released version,**
+   checked against that release's manifest (Part C). The host's Workers are not npm packages, and
+   publishing the some forty workspace packages they need was not chosen; "depends on the
+   published platform packages" (decision 3) holds for everything a person writes in a product
+   repository (types, checks, the CLI, the SDK, packs). A git submodule was rejected (ADR 1180).
+9. **The parked stage 10 control plane is deleted in this stage:** "Delete it now as part of this
+   stage". The spec had recommended leaving it parked until COS-69; he did not take that. With it
+   go everything that exists only for it and, since nothing else then deploys a host into a
+   Workers for Platforms dispatch namespace, the deploy engine's namespace path, which is what
+   COS-69 was to remove. COS-69 is superseded by step 8 (Part J).
+10. **The fleet's release is verified by checksums only,** inside the same private repository and
+    behind its reviewed environments. No new GitHub plan: the `Composable-OS` organisation is on
+    GitHub Free, where build attestations in a private repository are not available. The cost,
+    plainly: trust in what the fleet runs rests on who can push to and release from
+    `Composable-OS/products`, not on a signature anyone can check.
+11. **The CRM repository is licensed FSL-1.1-ALv2 with the CLA,** the same as the platform. MIT, as
+    blocks are, was offered and not chosen.
 
 Standing decisions: one fleet for every product (ADR 1101) is narrowed by decision 7 to one fleet for each group of products; the public repository is
 licensed FSL-1.1; a client's repository is ours while it is hosted (ADR 0610). The repositories
@@ -276,6 +297,13 @@ products/released.json  this repository's products' history
   before: the fleet stays host `composable`, the CRM host `crm`.
 - **`--platform-source <dir>`** on the last two, for the platform's own CI and for running a
   product repository against an unreleased platform (Part E).
+- **The fleet's release is checked by its checksums** (decision 10). The private repository's
+  release workflow builds it, twice, and publishes it as a release of `Composable-OS/products` with
+  `SHA256SUMS` and no attestation. Its fleet workflow, in the same repository and behind the same
+  reviewed environments, fetches it with that repository's token and checks every file against
+  `SHA256SUMS`: `cos fleet install` and `upgrade` gain `--checksums-only`, refused unless the
+  release is in the repository the run is in (`GITHUB_REPOSITORY`). `--require-gh` stays for a
+  public release. The CRM repository is public and keeps attestations as the platform has them.
 - **Versions.** A product repository's release has its own version; it moves when its products,
   its host or its platform version change.
 
@@ -433,13 +461,71 @@ generated docs pages with an "edit this page" link):
 - **This stage's nightly** checks out `Composable-OS/crm`, and the private repository's checks out
   the platform by name; each names the other once.
 
+### Part J: the stage 10 control plane deleted (decision 9)
+
+Nothing in it is deployed, and nothing else imports it. It is deleted in step 8, which needs no
+other step and touches no file another step does (except the two noted below), so it runs first
+and alone. **COS-69 is superseded by step 8.** What it removes, from the code on 2026-12-08:
+
+- **The control plane:** `hosts/crm/apps/control`, 50 files, 22,819 lines of TypeScript, SQL and
+  scripts (23,023 with its configs): two Workers (`crm-control`, `crm-dispatch`), its own D1
+  migration, 5 unit test files and 1 Playwright spec. `pnpm-workspace.yaml`'s `hosts/*/apps/*` and
+  the lockfile's entries with it.
+- **CI:** the `e2e-control` job in `.github/workflows/ci.yml` and its place in the e2e gathering
+  job's `needs` and result line, and the lanes comment that names it.
+- **The namespace path in `packages/release`:**
+  - `src/deploy.ts`: `dispatchNamespace` and `tags` in the deployment state, `hostnameMode:
+    "dispatch"`, the script client that addresses a namespace (`forNamespace`), and the 10 places
+    `namespaced` changes an upload (no versions API, no containers, no crons, no Workflows, no
+    workers.dev or domains, script tags);
+  - `src/cloudflare.ts`: the client's `namespace` option and `forNamespace`, the namespace scripts
+    path and its refusal of what a namespace cannot do, `getDispatchNamespace`,
+    `createDispatchNamespace` and `deleteScriptsByTag` (none called outside the control plane);
+  - `src/testing/fake-cloudflare.ts`: the fake namespace (35 lines name it);
+  - `test/namespace.test.ts` (129 lines), and the `"dispatch"` case of `test/basics.test.ts`.
+- **The deployment-to-control-plane channel (ADR 0250),** which exists only to reach the control
+  plane: `packages/release/src/channel.ts` (142 lines), `packages/core/src/ai/hosted-admin.ts` (161
+  lines) and its tests (`packages/core/test/ai-hosted.test.ts`, 340 lines,
+  `apps/runner/test/ai-hosted.test.ts`), the app's branch that picks it (`apps/app/src/server/ai.ts`,
+  `isHosted`), and the `COS_CONTROL_URL` and `COS_CONTROL_KEY` vars (`apps/app/wrangler.jsonc`,
+  `packages/db/src/client-env-names.ts`).
+- **Docs:** `docs/saas-go-live.md` (202 lines); `docs/architecture.md`'s control plane diagram and
+  bullets (the hosted section's control plane, the layout line `apps/control/`, the "what is not
+  decided" bullet about it); the "Hosted platform AI" row of `docs/parallel-work.md`'s reserved
+  areas; the control plane's rows in `docs/cloudflare-costs.md` (3); `CONTEXT.md`'s `crm-control`
+  entry and the generated glossary page; `docs/handoff.md`'s line; the comment in
+  `scripts/release/manifest-lib.ts`.
+- **Dated notes,** no rewrite: ADRs 0210 and 1101, and `docs/stages/10-saas.md`. The stage 10 spec
+  and ADRs 0210 to 0215 stay as records.
+
+**Stays,** because it is shared and used without the control plane: the deploy engine itself
+(`installRelease`, `runUpdate`, `runRollback`, `healthSmoke`, the kill switch, `d1ApiMigrations`
+until stage 67 replaces it), `CloudflareClient`, `gateway.ts` (a self-hosted deployment's AI
+Gateway), `listReleases` and `fetchVerifiedRelease`, the fixture release and `FakeCloudflare`
+without the namespace, `@composable-os/core/cron`, and core's entitlements and support grants (Out
+of scope).
+
+**Could not be settled from the code:** `COS_TENANT_ID` (`apps/app/wrangler.jsonc`,
+`apps/runner/wrangler.jsonc`, `client-env-names.ts`) tags a hosted tenant's Platform AI calls (ADR
+0213). It was set by the control plane; whether the fleet reads it for its own clients was not
+established. Step 8 deletes it only if nothing on the fleet's path reads it, and says which in its
+Status line.
+
+**Where it meets other work.** `packages/db/src/client-env-names.ts` is in `packages/db`, and
+`packages/release/src/deploy.ts` is rewritten by stage 67 step 12 (the deploy engine on Postgres):
+step 8 lands before stage 67 step 12, or after it on top of it, coordinated with that branch. The
+stage 67 spec's line naming COS-69 is that stage's to correct.
+
 ## Out of scope
 
 - Moving packs (the owner's decision 2) or the gatekeepers.
-- Publishing the host's packages to npm (ADR 1180 decision 9).
+- Publishing the host's packages to npm (decision 8).
 - The trades product itself (stage 89 and stage 91 step 3), written in the private repository.
 - A bespoke client on the shared host (stage 81 step 7).
-- Removing the control plane (COS-69).
+- Core's entitlements (ADR 0211) and support grants (ADR 0212). The control plane wrote their rows,
+  but they are core's and used without it (stage 87's monthly limit reads the entitlements; the
+  support operations are core's), and their tables are in the schema stage 67 is rewriting.
+- The stage 10 spec and ADRs 0210 to 0215: they stay as records, with dated notes.
 
 ## Acceptance criteria
 
@@ -470,6 +556,21 @@ generated docs pages with an "edit this page" link):
     in its own repository, run by the owner).
 11. `docs/architecture.md`, `CONTEXT.md`, the docs site, `SITE.md` and the skills say what is true;
     ADRs 0400, 0422, 1002 and 1160 carry dated notes.
+12. After step 8, `hosts/crm/apps/control`, `docs/saas-go-live.md`, `packages/release/test/namespace.test.ts`
+    and the `e2e-control` CI job are gone; no file outside the historical records names
+    `@composable-os/control`, `crm-control` or `crm-dispatch`; `pnpm install`, `pnpm lint`,
+    `pnpm typecheck` and every unit shard pass.
+13. `DeploymentState` has no `dispatchNamespace` or `tags`, `hostnameMode` has no `"dispatch"`,
+    `CloudflareClient` has no namespace, and the fake has none; every other `packages/release` test,
+    the CLI's install, upgrade, rollback and fleet tests and the app's updater tests pass unchanged.
+14. `channel.ts`, `hosted-admin.ts` and `COS_CONTROL_URL` and `COS_CONTROL_KEY` are gone, Settings →
+    AI on a single-client host and on the fleet behaves as before (their tests pass), and step 8's
+    Status line says what it found for `COS_TENANT_ID`.
+15. ADRs 0210 and 1101 and `docs/stages/10-saas.md` carry dated notes that the control plane and
+    the namespace path were deleted by stage 92 step 8; COS-69 is closed as superseded.
+16. A fleet release of `Composable-OS/products` is installed and upgraded with `--checksums-only`
+    from its own workflow; the same flag is refused for a release of another repository, and a
+    changed file is refused by its checksum.
 
 ## Dependencies
 
@@ -495,32 +596,33 @@ the next.
 | 5 | The private repository filled: gym, its demo and scenarios, domain briefs, product skills, `hosts/composable`, the fleet's workflows and scripts; its first release on the staging fleet | 3, the owner's environments and secrets in the private repository | `Composable-OS/products` |
 | 6 | Removed from the platform; the fixture alone; the guard; the nightly runs the CRM repository | 4, 5, the private repository's release on the staging fleet | `products/`, `hosts/`, `packages/demo-data`, `docs/domains`, `skills/`, `.github/workflows`, `scripts/check-products.mjs`, `nightly.yml` |
 | 7 | Docs, the docs site, the site, skills and ADR notes | 6 | `docs/`, `CONTEXT.md`, `apps/docs`, `apps/marketing`, `skills/` |
+| 8 | The stage 10 control plane deleted, with the namespace path and the control channel (Part J; supersedes COS-69) | — | `hosts/crm/apps/control`, `.github/workflows/ci.yml`, `packages/release`, `packages/core/src/ai/hosted-admin.ts`, `apps/app/src/server/ai.ts`, `apps/app/wrangler.jsonc`, `packages/db/src/client-env-names.ts`, `docs/` |
 
-**In parallel:** 1, then 2 and 3 side by side; 4 and 5 side by side; 6; 7.
+**In parallel:** 8 first and alone (it needs nothing, and is done before others change
+`packages/release`), and before stage 67 step 12; then 1, then 2 and 3 side by side; 4 and 5 side by side; 6; 7. The `--checksums-only`
+flag (Part C, decision 10) is step 3's.
 
 ## Decided by this spec, open to override
+
+Agreed with the spec (owner, 2026-12-08). Item 2 of the first draft, the build from the
+platform's tagged source, is now the owner's decision 8.
 
 1. **The catalogue is one aliased module** (`COS_PRODUCTS`), the way `COS_HOST` already works,
    rather than a registry products add themselves to at run time: the host is built for its
    products, which is decision 3.
-2. **A product repository builds its host from the platform's tagged source,** verified by the
-   release's manifest, rather than from npm. "Depends on the published platform packages" (decision
-   3) holds for everything a person writes in it (types, checks, the CLI, the SDK, packs); the host's
-   Workers need some forty workspace packages that are not published, and publishing them all would
-   be a second release process to keep for one consumer. A git submodule was rejected (ADR 1180).
-3. **The CLI reads products from the release** (`products.json` widened, `catalog.json` added), so
+2. **The CLI reads products from the release** (`products.json` widened, `catalog.json` added), so
    the published CLI holds no product.
-4. **The platform keeps a fixture host and a fixture product,** with test variants `fixture-<name>`.
-5. **The CRM repository's scenarios run nightly and before a release, not on pull requests** (Part
+3. **The platform keeps a fixture host and a fixture product,** with test variants `fixture-<name>`.
+4. **The CRM repository's scenarios run nightly and before a release, not on pull requests** (Part
    E).
-6. **A product repository releases with its own version,** and its manifest names its platform.
-7. **The demo moves into the product's folder** (`products/<id>/demo/`), so a product is one folder.
-8. **Each repository keeps its own `released.json`.** The gym's and the CRM's history leave with
+5. **A product repository releases with its own version,** and its manifest names its platform.
+6. **The demo moves into the product's folder** (`products/<id>/demo/`), so a product is one folder.
+7. **Each repository keeps its own `released.json`.** The gym's and the CRM's history leave with
    them.
-9. **The fleet's workflows and runbook move to the private repository** with the fleet's host; the
+8. **The fleet's workflows and runbook move to the private repository** with the fleet's host; the
    fake-Cloudflare tests of `cos fleet` and `cos client` stay in the platform.
-10. **The marketing site's gym page stays,** and the docs site's generated solution pages go.
-11. **The files are copied into the new repositories, not extracted with their history:** the history
+9. **The marketing site's gym page stays,** and the docs site's generated solution pages go.
+10. **The files are copied into the new repositories, not extracted with their history:** the history
     stays readable in the platform (decision 6), and a filtered history in the private repository
     would add nothing the platform does not show.
 
@@ -531,15 +633,17 @@ the next.
   to the fixture.
 - **Three repositories drift apart.** Each pins a platform version; the nightlies run each against
   `main`, so a break is seen within a day, not at the next upgrade.
-- **The release verification of a private repository** (question 2).
+- **The fleet's release carries no signature** (decision 10). Anyone who can push to and release
+  from `Composable-OS/products` can change what the fleet runs; its reviewed environments and who
+  holds write access are the whole defence.
 - **Stage 67 and this stage both change the registry and the CI layout.** Part G says how they meet.
 
 ## Status
 
-Spec proposed (2026-12-08). Each build step changes its own line here (CONTRIBUTING.md, Working in
-parallel).
+Spec agreed (owner, 2026-12-08). Each build step changes its own line here (CONTRIBUTING.md,
+Working in parallel).
 
-- **Step 1** — not built — needs: the owner's agreement on the spec — The catalogue is a build input; the CLI and the kit read products from the release
+- **Step 1** — not built — The catalogue is a build input; the CLI and the kit read products from the release
 
 - **Step 2** — not built — needs: step 1 — The fixture product and the fixture host; tests moved to them
 
@@ -553,25 +657,18 @@ parallel).
 
 - **Step 7** — not built — needs: step 6 — Docs, the docs site, the site, skills and ADR notes
 
+- **Step 8** — not built — The stage 10 control plane deleted, with the namespace path and the control channel (supersedes COS-69)
+
 ## Questions for the owner
 
-1. **Where does the parked control plane go** (`hosts/crm/apps/control`, 22,819 lines: the stage 10
-   sign-up, plans, Stripe billing and Workers for Platforms provisioning)? It cannot build in the
-   CRM repository: it depends on `@composable-os/core` and `release` from the workspace, which are not
-   published. ADR 1101 decision 7 says sign-up, if it is ever built, goes in front of the shared
-   host, not the CRM, and COS-69 removes it. **Recommended:** leave it parked in the platform,
-   moved to `apps/control` when `hosts/crm` leaves, until COS-69 deletes it.
-2. **How is the fleet's release verified?** Today `cos fleet install` and `upgrade` check a
-   release's SHA-256 against `SHA256SUMS` and its GitHub build attestation, and the fleet workflow
-   requires the full check (`--require-gh`). GitHub's documentation says build attestations in a
-   private repository need GitHub Enterprise Cloud; the account's plan could not be read here.
-   **Recommended:** no new plan. The private repository's release workflow builds the release,
-   keeps it as a release of that repository with `SHA256SUMS`, and the fleet workflow, in the same
-   repository and behind the same reviewed environments, verifies the checksums with its own token
-   and skips the attestation. The trust then rests on who can push to and release from the private
-   repository: only you and the coordinator's sessions. The alternative is Enterprise Cloud, at its
-   price per user, to keep attestations.
-3. **The CRM repository's licence.** It is the worked example people copy. **Recommended:**
-   FSL-1.1-ALv2 with the CLA, the same as the platform, so a copy of the CRM is under the same terms
-   as the platform it runs on. MIT, as blocks are (ADR 0401), would let anyone ship a copy of the CRM
-   product freely.
+None open. The owner answered all of them on 2026-12-08:
+
+1. One repository for each group of products deployed together: decision 7 (and ADR 1180's
+   amendment, ADR 1101's).
+2. The build from the platform's tagged source, checked against the release's manifest: decision
+   8, moved there from "Decided by this spec".
+3. The parked control plane: deleted in this stage, decision 9, Part J and step 8 (not left parked
+   as the spec had recommended).
+4. The fleet's release verified by checksums only, no new GitHub plan: decision 10, Part C, the
+   Risks.
+5. The CRM repository's licence, FSL-1.1-ALv2 with the CLA: decision 11.
