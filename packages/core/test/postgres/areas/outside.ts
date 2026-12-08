@@ -86,5 +86,12 @@ export const area: PostgresArea = {
         until: "the foundation's statement meter",
       },
     ],
+    // record.import refuses with a ValidationError before the author-only check (operations/import.ts).
+    "test/publishable-author.test.ts": [
+      {
+        name: "staff are refused every author's field, by update, create, import and a restored version",
+        until: "the records area: record.import's author-only check (operations/import.ts)",
+      },
+    ],
   },
 };
