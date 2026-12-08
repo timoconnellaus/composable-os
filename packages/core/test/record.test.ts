@@ -204,7 +204,7 @@ describe("record operations", () => {
   it("never resolves an extension principal as a signed-in user", async () => {
     const now = new Date().toISOString();
     await rawSql.run(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:zz', 'zz', 'zz@extensions.crm.invalid', 0, ?, ?, 'extension')",
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:zz', 'zz', 'zz@extensions.crm.invalid', false, ?, ?, 'extension')",
       now,
       now,
     );

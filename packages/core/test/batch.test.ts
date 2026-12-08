@@ -1,5 +1,6 @@
 // Batch variants (person/organisation updateMany and deleteMany): diffs per record, timeline
 // posts, all-or-nothing within a call, and the gate seeing the real bulk size.
+import { jsonColumn } from "@composable-os/db";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -128,7 +129,7 @@ describe("person.deleteMany", () => {
     }
     const audit = (await auditRows("person.deleteMany", member.id)).at(-1);
     expect(audit).toMatchObject({ risk: "destructive", outcome: "ok" });
-    expect(JSON.parse(String(audit?.result))).toMatchObject({ count: 3 });
+    expect(jsonColumn(audit?.result)).toMatchObject({ count: 3 });
   });
 });
 

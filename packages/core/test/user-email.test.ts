@@ -2,6 +2,7 @@
 // unverified) can sign in by code. The address is the account's own: the code goes to it, so it
 // cannot verify an address the person does not control, and a code sent to an address the account
 // no longer has confirms nothing. A person only, own account only, not on MCP.
+import { flag } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -31,13 +32,19 @@ const as = (user: ActingUser, extra: Partial<InvocationContext> = {}) =>
   context(user, { hostMail, ...extra } as never);
 
 const verified = async (id: string) =>
-  (await rawSql.first<{ v: number }>("SELECT email_verified AS v FROM core_user WHERE id = ?", id))
-    ?.v;
+  flag(
+    (
+      await rawSql.first<{ v: unknown }>(
+        "SELECT email_verified AS v FROM core_user WHERE id = ?",
+        id,
+      )
+    )?.v,
+  );
 
 /** A fresh unverified account, as the first admin's password sign-up leaves it. */
 async function unverified(role: "admin" | "member" = "admin"): Promise<ActingUser> {
   const user = await createUser(role);
-  await rawSql.run("UPDATE core_user SET email_verified = 0 WHERE id = ?", user.id);
+  await rawSql.run("UPDATE core_user SET email_verified = false WHERE id = ?", user.id);
   return user;
 }
 
@@ -76,7 +83,7 @@ describe("confirming your own email address", () => {
     expect(await invoke("user.confirmEmail", { code }, as(owner))).toMatchObject({
       confirmed: true,
     });
-    expect(await verified(owner.id)).toBe(1);
+    expect(await verified(owner.id)).toBe(true);
     // Now sign-in by an emailed code may go to it.
     expect(await staffMayGetCode(db.query, owner.email, new Date())).toBe(true);
     expect((await auditChanges(owner.id)).map((c) => c.diff)).toContainEqual({
@@ -93,7 +100,7 @@ describe("confirming your own email address", () => {
     expect(
       await invoke("user.confirmEmail", { code }, as({ ...user, email: changed })),
     ).toMatchObject({ confirmed: false });
-    expect(await verified(user.id)).toBe(0);
+    expect(await verified(user.id)).toBe(false);
   });
 
   it("one account's code does nothing for another", async () => {
@@ -104,7 +111,7 @@ describe("confirming your own email address", () => {
     expect((await refusal(invoke("user.confirmEmail", { code }, as(b)))).code).toBe(
       "invalid_input",
     );
-    expect(await verified(b.id)).toBe(0);
+    expect(await verified(b.id)).toBe(false);
   });
 
   it("three wrong tries end the code", async () => {
@@ -116,7 +123,7 @@ describe("confirming your own email address", () => {
     expect((await refusal(invoke("user.confirmEmail", { code }, as(user)))).code).toBe(
       "invalid_input",
     );
-    expect(await verified(user.id)).toBe(0);
+    expect(await verified(user.id)).toBe(false);
   });
 
   it("an expired code confirms nothing", async () => {
@@ -130,7 +137,7 @@ describe("confirming your own email address", () => {
     expect(
       await invoke("user.confirmEmail", { code: sent[0]?.code as string }, as(user)),
     ).toMatchObject({ confirmed: false });
-    expect(await verified(user.id)).toBe(0);
+    expect(await verified(user.id)).toBe(false);
   });
 
   it("is refused, and sends nothing, while sign-in mail is not ready", async () => {

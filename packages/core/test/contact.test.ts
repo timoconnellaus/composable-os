@@ -62,7 +62,7 @@ async function member(label: string): Promise<CustomerPrincipal & { email: strin
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
     customerId,
     person.id,
     email,
@@ -429,7 +429,7 @@ describe("a held routine message approved after its kind is gone", () => {
          channel, recipient, recipient_rule, recipient_key, recipient_person_id, trigger_type,
          idempotency_key, routine, status, subject, body, pending_action_id, created_at, updated_at)
        VALUES (?, 'uninstalled.reminder', 'm', 'uninstalled', 'x', 'rec_1', 'email', ?, 'person', ?,
-         ?, 'record', ?, 0, 'waiting', 'Hi', 'Hello', ?, ?, ?)`,
+         ?, 'record', ?, false, 'waiting', 'Hi', 'Hello', ?, ?, ?)`,
       id,
       address,
       address,

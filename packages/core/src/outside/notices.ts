@@ -7,7 +7,7 @@
 // a log row is due) and no write. A notice is one batch: the notifications (one a holder, at most
 // 500 holders) and the list's `told_*_at`, guarded by `IS NULL` and by a dedupe key per list, so
 // a list is told each thing once whatever the ticks do. The notices name no person.
-import { type CrmDb, flag } from "@composable-os/db";
+import { type CrmDb, dialectSql, flag } from "@composable-os/db";
 import { sql } from "kysely";
 import { notifyStatements } from "../notifications/send.ts";
 import {
@@ -33,7 +33,12 @@ async function managers(db: CrmDb["query"]): Promise<string[]> {
     .where((eb) =>
       eb.or([
         eb("role", "=", "admin"),
-        sql<boolean>`json_valid(granted_permissions) AND EXISTS (SELECT 1 FROM json_each(granted_permissions) g WHERE g.value = 'bookingSystem:manage')`,
+        dialectSql(db, {
+          postgres: () =>
+            sql<boolean>`jsonb_typeof(granted_permissions) = 'array' AND jsonb_exists(granted_permissions, 'bookingSystem:manage')`,
+          sqlite: () =>
+            sql<boolean>`json_valid(granted_permissions) AND EXISTS (SELECT 1 FROM json_each(granted_permissions) g WHERE g.value = 'bookingSystem:manage')`,
+        }),
       ]),
     )
     .orderBy("id")
@@ -73,7 +78,12 @@ export async function runOutsideListsDue(db: CrmDb, at: Date): Promise<ListNotic
       // Only once it may be due: within 3 days of the largest age by UTC's day, a day early for
       // the business's zone. Before then a quiet minute reads nothing more (the review, M5).
       .where(
-        sql<boolean>`l.exported_on <= date(${now}, '+1 day', '-' || (coalesce(s.largest_age_days, ${DEFAULT_LARGEST_AGE_DAYS}) - ${TOO_OLD_NOTICE_DAYS}) || ' days')`,
+        dialectSql(db.query, {
+          postgres: () =>
+            sql<boolean>`l.exported_on <= CAST(${now.slice(0, 10)} AS date) + CAST(1 - (coalesce(s.largest_age_days, ${DEFAULT_LARGEST_AGE_DAYS}) - ${TOO_OLD_NOTICE_DAYS}) AS integer)`,
+          sqlite: () =>
+            sql<boolean>`l.exported_on <= date(${now}, '+1 day', '-' || (coalesce(s.largest_age_days, ${DEFAULT_LARGEST_AGE_DAYS}) - ${TOO_OLD_NOTICE_DAYS}) || ' days')`,
+        }),
       )
       .executeTakeFirst(),
     db.query

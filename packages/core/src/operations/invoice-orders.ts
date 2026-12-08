@@ -153,13 +153,13 @@ export const invoiceAllowPartPayments = defineOperation({
   async handler(input, ctx) {
     const { doc } = await owingInvoice(ctx, input.id);
     checkVersion(doc, input.version);
-    const allow = input.allow ? 1 : 0;
-    if (doc.allow_part_payments !== allow) {
+    if (flag(doc.allow_part_payments) !== input.allow) {
       ctx.write(
         ctx.db
           .updateTable("core_invoice")
           .set({
-            allow_part_payments: allow,
+            // Bound, so Postgres reads it as its boolean (the column is SQLite-typed until the switch).
+            allow_part_payments: input.allow ? 1 : 0,
             version: doc.version + 1,
             updated_at: ctx.now,
             updated_by: ctx.user.id,
@@ -585,6 +585,7 @@ export const creditNoteList = defineOperation({
       .select(["id", "number", "state", "settle", "total", "issued_on", "created_at"])
       .where("invoice_id", "=", input.invoiceId)
       .orderBy("created_at")
+      .orderBy("id")
       .limit(200)
       .execute()) as {
       id: string;

@@ -47,12 +47,15 @@ async function scan(mode: "full" | "incremental" = "full") {
 
 async function pair(object: string, x: string, y: string) {
   const [a, b] = x < y ? [x, y] : [y, x];
-  return rawSql.first<{ status: string; rules: string; details: string }>(
+  const row = await rawSql.first<{ status: string; rules: unknown; details: unknown }>(
     "SELECT status, rules, details FROM core_duplicate_pair WHERE object = ? AND a_id = ? AND b_id = ?",
     object,
     a,
     b,
   );
+  // rules and details are JSON: text on D1, parsed by the driver on Postgres. Compared as text.
+  const text = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
+  return row ? { status: row.status, rules: text(row.rules), details: text(row.details) } : null;
 }
 
 async function groupsFor(object: "person" | "organisation", ids: string[]) {

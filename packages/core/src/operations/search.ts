@@ -1,5 +1,8 @@
 // search.global: Cmd-K search over people, organisations, activities and tasks, using the FTS5
-// index core_search (migration 0006). Every query word is a prefix match, so it works as you type.
+// index core_search (migration 0006) on D1, and core_search_docs' words on Postgres (stage 67
+// step 6, `searchDocs`). Every query word is a prefix match, so it works as you type.
+import { onPostgres } from "@composable-os/db";
+import { searchDocs } from "@composable-os/db/search";
 import { sql } from "kysely";
 import { z } from "zod";
 import { getObject, isCoreObject, listObjects } from "../fields/index.ts";
@@ -224,11 +227,20 @@ export const searchGlobal = defineOperation({
     const terms = searchTerms(input.query);
     if (!terms.length) return { hits: [] };
     const objects = input.objects ?? listObjects().map((o) => o.name);
-    const matches = await sql<{
-      object_type: string;
-      record_id: string;
-      snip: string | null;
-    }>`
+    // Until the switch: FTS5 on D1, the generated words column on Postgres, ranked alike (titles
+    // over bodies, ties by id) with the same snippet marks.
+    const matches = onPostgres(ctx.db)
+      ? await searchDocs({
+          words: terms.join(" "),
+          objects,
+          limit: input.limit,
+          snippet: { open: SNIPPET_OPEN, close: SNIPPET_CLOSE, words: 10 },
+        }).execute(ctx.db)
+      : await sql<{
+          object_type: string;
+          record_id: string;
+          snip: string | null;
+        }>`
       SELECT d.object_type, d.record_id,
         snippet(core_search, 1, ${SNIPPET_OPEN}, ${SNIPPET_CLOSE}, '…', 10) AS snip
       FROM core_search

@@ -52,7 +52,7 @@ describe("the first month and the first close at once", () => {
     expect(out.periods.some((p) => p.month < "2030-03")).toBe(false);
     const jan = await rawSql
       .run(
-        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_jan', '2030-01', '2030-01-01', '2030-01-31', 'UTC', 1, 2, 1, 'closing', 'x', 'x', 0, 0, 0)",
+        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_jan', '2030-01', '2030-01-01', '2030-01-31', 'UTC', 1, 2, 1, 'closing', 'x', '2030-01-01T00:00:00.000Z', 0, 0, 0)",
       )
       .catch((e: unknown) => String(e));
     expect(String(jan)).toMatch(/core_finance_period_order/);

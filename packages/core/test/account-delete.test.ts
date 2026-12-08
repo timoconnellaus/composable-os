@@ -4,8 +4,6 @@
 // refunded or charged; an unpaid order is cancelled; bookings and tickets are counted for staff,
 // never changed; admins are told what was left; a preview that changed meanwhile is a conflict.
 // The statement count holds the confirm to D1's limits with the most it acts on.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   ACCOUNT_DELETE_MOST,
@@ -13,7 +11,7 @@ import {
   memoryEventSink,
   type ProviderSubscription,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import {
@@ -553,46 +551,16 @@ describe("confirming (criterion 10)", () => {
 
 // --- Statements ---------------------------------------------------------------------------------
 
-/** What one call ran on D1: each statement's bound variables. */
-let ran: number[] = [];
-const counted = new Proxy(env.DB, {
-  get(target, key) {
-    if (key === "prepare") {
-      return (query: string) => {
-        const statement = target.prepare(query);
-        return new Proxy(statement, {
-          get(inner, name) {
-            if (name === "bind") {
-              return (...values: unknown[]) => {
-                ran.push(values.length);
-                return inner.bind(...values);
-              };
-            }
-            const value = Reflect.get(inner, name);
-            if (typeof value === "function") {
-              if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                ran.push(0);
-              }
-              return value.bind(inner);
-            }
-            return value;
-          },
-        });
-      };
-    }
-    const value = Reflect.get(target, key);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const countedDb = createCrmDb(counted);
-
 describe("statements (D1's limits)", () => {
   it("the preview reads a fixed number, and the confirm with the most it acts on stays in bounds", async () => {
+    // Statements, the same count on both databases (test/database-meter.ts).
+    const meter = meterDatabase();
+    const countedDb = meter.db;
     const few = await createBuyer(admin, "few");
     await startOrder(few, [{ id: ticket }]);
-    ran = [];
+    meter.reset();
     await run("me.deleteAccount", {}, await asSignedIn(few, { db: countedDb }));
-    const fewReads = ran.length;
+    const fewReads = meter.statements;
 
     const many = await createBuyer(admin, "many");
     for (let n = 0; n < ACCOUNT_DELETE_MOST + 2; n += 1) await startOrder(many, [{ id: ticket }]);
@@ -600,7 +568,7 @@ describe("statements (D1's limits)", () => {
     for (let n = 0; n < 5; n += 1) {
       await create(VISIT, { name: unique("Visit"), person: many.principal.personId });
     }
-    ran = [];
+    meter.reset();
     const seen = await run<Preview>(
       "me.deleteAccount",
       {},
@@ -608,21 +576,21 @@ describe("statements (D1's limits)", () => {
     );
     // As many statements for twenty-two orders, twenty-two subscriptions and five visits as for
     // one order: one more, the read of their cooling offs, when there are subscriptions at all.
-    expect(ran.length).toBe(fewReads + 1);
+    expect(meter.statements).toBe(fewReads + 1);
     expect(seen.orders).toHaveLength(ACCOUNT_DELETE_MOST);
     expect(seen.leftForStaff.moreUnpaidOrders).toBe(2);
     expect(seen.subscriptions).toHaveLength(ACCOUNT_DELETE_MOST);
     expect(seen.leftForStaff.subscriptions.map((s) => s.why)).toEqual(["more", "more"]);
 
-    ran = [];
+    meter.reset();
     const calls = gw.changes.length;
     await confirm(many, seen.expect, { db: countedDb });
     expect(gw.changes.length - calls).toBe(ACCOUNT_DELETE_MOST);
     console.log(
-      `STATEMENTS preview=${fewReads + 1} confirm=${ran.length} maxBound=${Math.max(...ran)}`,
+      `STATEMENTS preview=${fewReads + 1} confirm=${meter.statements} maxBound=${Math.max(...meter.bound)}`,
     );
-    expect(ran.length).toBeLessThan(1000);
-    expect(Math.max(...ran)).toBeLessThanOrEqual(100);
+    expect(meter.statements).toBeLessThan(1000);
+    expect(Math.max(...meter.bound)).toBeLessThanOrEqual(100);
   });
 });
 

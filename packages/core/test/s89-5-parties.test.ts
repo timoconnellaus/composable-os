@@ -3,11 +3,12 @@
 // object that declares `parties: { roles }` with that object's own permissions, every record a
 // person or organisation is on across objects, the Trash, merge and erase carrying parties, and
 // Deals' participants carried onto parties when the pack upgrades (dry run counted first).
+import { tableColumns } from "@composable-os/db";
 import deals from "@composable-os/pack-deals";
 import { type ExtensionManifest, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import dealsBefore from "./fixtures/s89-5-deals-before.json";
 import { context, createUser, refusal, unique } from "./helpers.ts";
@@ -123,10 +124,7 @@ const partyRows = async (value: string) =>
 
 describe("core_party (migration 1830)", () => {
   it("given the migrations, then core_party holds the record, a person or an organisation, a role, a note and who added it", async () => {
-    const results = await rawSql.all<{
-      name: string;
-    }>("SELECT name FROM pragma_table_info('core_party')");
-    const cols = results.map((r) => r.name);
+    const cols = await tableColumns(db, "core_party");
     expect(cols.length).toBeGreaterThan(0);
     for (const part of [/record/, /person/, /organisation/, /role/, /note/, /added|by/]) {
       expect(
@@ -318,12 +316,12 @@ describe("Deals' participants are carried onto parties", () => {
     await reconcile(before);
     const stamp = new Date().toISOString();
     await rawSql.run(
-      "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:deals', 'Deals', 'deals@extensions.crm.invalid', 0, ?, ?, 'member', 'extension')",
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:deals', 'Deals', 'deals@extensions.crm.invalid', false, ?, ?, 'member', 'extension') ON CONFLICT DO NOTHING",
       stamp,
       stamp,
     );
     await rawSql.run(
-      "INSERT OR REPLACE INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('deals', 'shipped', 'active', ?, 'test', ?, 'extension:deals', ?, ?)",
+      "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('deals', 'shipped', 'active', ?, 'test', ?, 'extension:deals', ?, ?) ON CONFLICT (id) DO UPDATE SET source = excluded.source, status = excluded.status, version = excluded.version, commit_oid = excluded.commit_oid, manifest = excluded.manifest, user_id = excluded.user_id, installed_at = excluded.installed_at, updated_at = excluded.updated_at",
       before.version,
       JSON.stringify(before),
       stamp,

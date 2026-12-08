@@ -356,7 +356,7 @@ describe("states on the transition engine", () => {
       },
     ]);
     const results = await rawSql.all(
-      "SELECT state, is_final, is_current, entered_as FROM rec_state_history WHERE record_id = ?",
+      "SELECT state, CAST(is_final AS integer) AS is_final, CAST(is_current AS integer) AS is_current, entered_as FROM rec_state_history WHERE record_id = ?",
       order.id,
     );
     expect(results).toEqual([
@@ -564,7 +564,7 @@ describe("a host move", () => {
     const principal = { ...member, id: `extension:${ext}` };
     const now = new Date().toISOString();
     await rawSql.run(
-      "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, kind, role) VALUES (?, ?, ?, 0, ?, ?, 'extension', 'member')",
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind, role) VALUES (?, ?, ?, false, ?, ?, 'extension', 'member') ON CONFLICT DO NOTHING",
       principal.id,
       ext,
       `${ext}@extensions.crm.invalid`,
@@ -666,7 +666,7 @@ describe("a host move", () => {
 describe("the approval queue's dry run", () => {
   async function counts(id: string) {
     const pending = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'record.update' AND input LIKE ?",
+      "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'record.update' AND CAST(input AS text) LIKE ?",
       `%${id}%`,
     );
     return { pending: pending?.n, history: (await history(id)).length, state: await stored(id) };
@@ -760,7 +760,7 @@ describe("stages and states on the one engine", () => {
     );
     await update(order.id, { state: "review" });
     const results = await rawSql.all(
-      "SELECT object_type, form, position_id AS stage_id, position_type AS stage_type, left_at IS NULL AS current, entered_as FROM core_transition_history WHERE record_id IN (?, ?) ORDER BY object_type, entered_at, left_at IS NULL",
+      "SELECT object_type, form, position_id AS stage_id, position_type AS stage_type, CAST(left_at IS NULL AS integer) AS current, entered_as FROM core_transition_history WHERE record_id IN (?, ?) ORDER BY object_type, entered_at, left_at IS NULL",
       job.id,
       order.id,
     );
@@ -934,7 +934,7 @@ describe("a state field's column", () => {
     );
     expect(await get()).toBe("done");
     const results = await rawSql.all(
-      "SELECT state, is_final, is_current FROM rec_state_history WHERE record_id = ?",
+      "SELECT state, CAST(is_final AS integer) AS is_final, CAST(is_current AS integer) AS is_current FROM rec_state_history WHERE record_id = ?",
       old.id,
     );
     expect(results).toEqual([{ state: "done", is_final: 1, is_current: 1 }]);

@@ -66,7 +66,7 @@ async function customer(given = unique("Sam"), family = unique("Rivers")): Promi
   const now = new Date().toISOString();
   await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at)
-     VALUES (?, ?, ?, 1, ?, ?)`,
+     VALUES (?, ?, ?, true, ?, ?)`,
     id,
     personId,
     `${unique("m")}@customers.example`,

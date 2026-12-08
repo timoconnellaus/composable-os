@@ -4,7 +4,7 @@
 // preview and the version a close then writes agree. The book entries are read only from closed
 // versions: a preview's are never offered (Accounting sync's read, stage 61).
 
-import { jsonColumn } from "@composable-os/db";
+import { jsonColumn, jsonList } from "@composable-os/db";
 import { sql } from "kysely";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -69,7 +69,7 @@ async function userNames(ctx: HandlerContext, ids: readonly (string | null | und
   // One JSON parameter, however many staff a year of refunds names (D1: 100 variables).
   const rows = (
     await sql<{ id: string; name: string }>`
-      SELECT id, name FROM core_user WHERE id IN (SELECT value FROM json_each(${JSON.stringify(unique)}))
+      SELECT id, name FROM core_user WHERE id IN ${jsonList(unique)}
     `.execute(ctx.db)
   ).rows;
   return new Map(rows.map((r) => [r.id, r.name]));

@@ -4,7 +4,7 @@
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, loadCustomer, newId } from "../src/index.ts";
-import { call } from "./customer-fixtures.ts";
+import { call, failingTrigger } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -24,7 +24,7 @@ async function account(sessions = 2): Promise<{ id: string; personId: string; em
   const now = new Date().toISOString();
   await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at, last_sign_in_at)
-     VALUES (?, ?, ?, 1, ?, ?, ?)`,
+     VALUES (?, ?, ?, true, ?, ?, ?)`,
     id,
     person.id,
     email,
@@ -167,13 +167,17 @@ describe("customer.disable, enable and revokeSessions", () => {
     const { id } = await account(2);
     // A batch that fails part-way leaves both as they were (D1 batches are one transaction).
     // Make the status update fail by a trigger, then check the sessions survived.
-    await rawSql.run(`CREATE TRIGGER test_block_disable BEFORE UPDATE OF status ON core_customer
-       WHEN NEW.id = '${id}' BEGIN SELECT RAISE(ABORT, 'blocked'); END`);
+    const drop = await failingTrigger(
+      "test_block_disable",
+      "core_customer",
+      "UPDATE OF status",
+      `NEW.id = '${id}'`,
+    );
     try {
       const outcome = await call("customer.disable", { id }, context(admin));
       expect(outcome.ok).toBe(false);
     } finally {
-      await rawSql.run("DROP TRIGGER test_block_disable");
+      await drop();
     }
     expect(await sessionCount(id)).toBe(2);
     expect((await loadCustomer(db.query, id))?.status).toBe("active");

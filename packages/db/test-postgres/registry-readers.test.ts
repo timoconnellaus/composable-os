@@ -162,12 +162,12 @@ describe("a workspace transfer's admission on Postgres", () => {
 });
 
 describe("a client's level through its handle", () => {
-  it("is its schema's version, made from the baseline with no migration applied", async () => {
+  it("is its schema's version, made from the baseline and recorded as it (step 11)", async () => {
     await createClientSchema(connection, "gym-a", baseline(), { prefix });
     const level = await getMigrationLevel(clientDatabase(connection, "gym-a", { prefix }));
     expect(level).toMatchObject({
-      latest: null,
-      applied: 0,
+      latest: `${baseline().version}_baseline.sql`,
+      applied: 1,
       schemaVersion: baseline().version,
     });
   }, 180_000);

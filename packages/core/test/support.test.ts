@@ -1,5 +1,6 @@
 // Support grants (ADR 0212): requested by the control plane, approved by a human admin here,
 // time-limited, audited, and acting only as a separate support user (no impersonation).
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -219,7 +220,7 @@ describe("support.session.start", () => {
     expect(result.grantId).toBe(id);
     const rows = await auditRows("support.session.start", support.id);
     expect(rows).toHaveLength(1);
-    expect(JSON.parse(String(rows[0]?.input))).toEqual({ grantId: id, staffEmail: email });
+    expect(jsonColumn(rows[0]?.input)).toEqual({ grantId: id, staffEmail: email });
 
     await expect(
       invoke("support.session.start", { grantId: id, staffEmail: email }, context(admin)),

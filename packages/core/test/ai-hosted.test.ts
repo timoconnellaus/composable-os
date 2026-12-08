@@ -3,6 +3,7 @@
 // customer's own keys are called directly (or through their own gateway) and never billed. The
 // channel that set those keys through the stage 10 control plane (ADR 0250) was deleted by stage 92
 // step 8.
+import { jsonColumn } from "@composable-os/db";
 import { generateText } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -52,10 +53,10 @@ function hostedRunner(
     fakes: fakeModels(),
     fetch: server.fetch,
     platformAi: async () =>
-      JSON.parse(
+      jsonColumn<{ platformAi: boolean }>(
         (
           await rawSql.first<{
-            value: string;
+            value: unknown;
           }>("SELECT value FROM core_entitlements WHERE key = 'plan'")
         )?.value ?? '{"platformAi":true}',
       ).platformAi,

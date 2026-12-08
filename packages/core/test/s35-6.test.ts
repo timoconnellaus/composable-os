@@ -7,8 +7,6 @@
 // recover it the way only a test can: they watch the 256 random bits the send draws and find the
 // one whose SHA-256 (as every other token here, ADR 0428 and the feeds) is the hash kept on the
 // quote's row.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   type ActingUser,
@@ -19,7 +17,7 @@ import {
 } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
 import { rawSql } from "./database.ts";
-import { context, createUser, setPreset, unique } from "./helpers.ts";
+import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
 
 const DAY = 86_400_000;
@@ -593,7 +591,7 @@ describe("expiry (criterion 7)", () => {
     const stillDraft = await draft({ validUntil: day(2) });
 
     // The host's own daily sweep, as its cron runs it.
-    await runQuotesDue(createCrmDb(env.DB), { clock: () => new Date(Date.now() + 5 * DAY) });
+    await runQuotesDue(db, { clock: () => new Date(Date.now() + 5 * DAY) });
     expect(await quoteRow(due.quote.id)).toMatchObject({ state: "expired" });
     expect(await quoteRow(notYet.quote.id)).toMatchObject({ state: "sent" });
     expect(await quoteRow(accepted.quote.id)).toMatchObject({ state: "accepted" });

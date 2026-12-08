@@ -1100,7 +1100,7 @@ async function applyDefaults(
       .select("value")
       .where("extension_id", "=", object.extension)
       .executeTakeFirst();
-    settings = row ? (JSON.parse(row.value) as Record<string, unknown>) : {};
+    settings = row ? jsonColumn<Record<string, unknown>>(row.value) : {};
   }
   const out = { ...named };
   for (const field of fields) {

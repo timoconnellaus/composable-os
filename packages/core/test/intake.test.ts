@@ -1284,7 +1284,7 @@ describe("the review of PR #376", () => {
       }
     }
     const people = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_person_emails WHERE email = ? AND live = 1",
+      "SELECT count(*) AS n FROM core_person_emails WHERE email = ? AND live",
       email,
     );
     expect(Number(people?.n)).toBe(1);

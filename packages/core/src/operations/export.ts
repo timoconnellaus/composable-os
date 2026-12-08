@@ -1,12 +1,13 @@
 // export.csv: a list (object + filter JSON + sort + columns) as CSV. Headers are field names, and
 // people/organisation exports re-import with import.csv.* (the importer recognises the headers).
+import { dialectOf, jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
 import { formattedCell } from "../fields/field-types.ts";
 import { getObject } from "../fields/index.ts";
 import { compileFilter, filterSchema } from "../filter.ts";
-import { resolveSort, sortSchema } from "../list.ts";
+import { resolveSort, sortExpression, sortSchema } from "../list.ts";
 import { defineOperation } from "../operation.ts";
 import { visibleSource } from "../visibility/index.ts";
 import { toCsv } from "./import.ts";
@@ -87,9 +88,11 @@ export const exportCsv = defineOperation({
 
     const { sort, field } = resolveSort(object, input.sort ?? undefined);
     const alias = object.source;
-    const ref = sql.ref(`${alias}.${field.column}`);
-    const order = sql`${field.type === "text" ? sql`${ref} COLLATE NOCASE` : ref} ${sql.raw(sort.direction === "asc" ? "ASC" : "DESC")}, ${sql.ref(`${alias}.id`)} ${sql.raw(sort.direction === "asc" ? "ASC" : "DESC")}`;
-    const where = input.filter ? sql`WHERE ${compileFilter(object, input.filter, alias)}` : sql``;
+    const dialect = dialectOf(ctx.db);
+    const order = sql`${sortExpression(field, alias, dialect)} ${sql.raw(sort.direction === "asc" ? "ASC" : "DESC")}, ${sql.ref(`${alias}.id`)} ${sql.raw(sort.direction === "asc" ? "ASC" : "DESC")}`;
+    const where = input.filter
+      ? sql`WHERE ${compileFilter(object, input.filter, alias, dialect)}`
+      : sql``;
     const select = sql.join(fields.map((f) => sql.ref(`${alias}.${f.column}`)));
     const result = await sql<Record<string, unknown>>`
       SELECT ${select} FROM ${visibleSource(ctx, object)} ${where} ORDER BY ${order} LIMIT ${input.maxRows + 1}
@@ -98,7 +101,7 @@ export const exportCsv = defineOperation({
     const rows = result.rows.slice(0, input.maxRows);
     const text = (value: unknown, f: (typeof fields)[number]): string => {
       if (value === null || value === undefined) return "";
-      if (f.multi) return (JSON.parse(String(value)) as unknown[]).map(String).join("; ");
+      if (f.multi) return jsonColumn<unknown[]>(value).map(String).join("; ");
       // A time or a weekday as a person reads it (U14); the import reads it back.
       return formattedCell(f.format, value) ?? String(value);
     };

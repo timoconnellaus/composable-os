@@ -285,7 +285,7 @@ export async function runTransition<P extends Placement>(
       }
       ctx.write(
         CompiledQuery.raw(
-          `UPDATE core_transition_history SET left_at = ? WHERE object_type = ? AND record_id = ? AND left_at IS NULL AND EXISTS (SELECT 1 FROM ${object.source} WHERE id = ? AND ${column} IS ?)`,
+          `UPDATE core_transition_history SET left_at = ? WHERE object_type = ? AND record_id = ? AND left_at IS NULL AND EXISTS (SELECT 1 FROM ${object.source} WHERE id = ? AND ${column} IS NOT DISTINCT FROM ?)`,
           [ctx.now, object.name, id, id, storedPosition(before[lifecycle.field])],
         ),
       );

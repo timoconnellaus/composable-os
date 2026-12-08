@@ -195,7 +195,7 @@ describe("me.get", () => {
     expect(me.value).toMatchObject({ signInEmail: mine.email, signInEmailVerified: true });
     // An unverified account says so: the field reports the column, it does not assume.
     await rawSql.run(
-      "UPDATE core_customer SET email_verified = 0 WHERE id = ?",
+      "UPDATE core_customer SET email_verified = false WHERE id = ?",
       b2.principal.customerId,
     );
     const unverified = (await call("me.get", {}, outside(b2.principal))) as {
@@ -384,7 +384,7 @@ async function account(customer: Customer): Promise<Account> {
   const email = `${customer.principal.customerId.toLowerCase()}@customers.example`;
   await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at)
-     VALUES (?, ?, ?, 1, ?, ?)`,
+     VALUES (?, ?, ?, true, ?, ?)`,
     customer.principal.customerId,
     customer.principal.personId,
     email,
