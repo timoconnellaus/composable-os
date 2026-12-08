@@ -6,7 +6,8 @@
 //
 // Customer facts never live here: they go on the record as a note (ADR 0342 decision 5).
 import { type PendingLine, pendingTailBlock, type TailBlock } from "@composable-os/agent-core";
-import { type CoreDatabase, flag } from "@composable-os/db";
+import { type CoreDatabase, dialectSql, flag, jsonColumn, jsonColumnOf } from "@composable-os/db";
+import { searchDocs } from "@composable-os/db/search";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
@@ -113,10 +114,10 @@ const COLUMNS = [
   "updated_at",
 ] as const;
 
-function parseJson<T>(value: string | null, fallback: T): T {
-  if (!value) return fallback;
+function parseJson<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined || value === "") return fallback;
   try {
-    return JSON.parse(value) as T;
+    return jsonColumn<T>(value);
   } catch {
     return fallback;
   }
@@ -190,7 +191,7 @@ export async function teamGovernance(db: Kysely<CoreDatabase>): Promise<TeamGove
     .select("value")
     .where("key", "=", TEAM_GOVERNANCE_SETTING)
     .executeTakeFirst();
-  const value = parseJson<unknown>(row?.value ?? null, null);
+  const value = row ? jsonColumnOf(db, row.value) : null;
   return (TEAM_GOVERNANCE as readonly unknown[]).includes(value)
     ? (value as TeamGovernance)
     : DEFAULT_TEAM_GOVERNANCE;
@@ -607,15 +608,26 @@ export async function customersNamedIn(
   const own = new Set(searchTerms(ownName ?? ""));
   const words = searchTerms(nameWords(text).join(" ")).filter((w) => !own.has(w));
   if (!words.length) return { names: [], ids: [] };
-  // searchTerms leaves letters and digits only, so no FTS syntax gets through.
-  const match = `title : (${words.map((w) => `"${w}"`).join(" OR ")})`;
-  const hits = await sql<{ object_type: string; record_id: string; title: string }>`
-    SELECT d.object_type, d.record_id, d.title
-    FROM core_search
-    JOIN core_search_docs d ON d.id = core_search.rowid
-    WHERE core_search MATCH ${match} AND d.object_type IN ('person', 'organisation')
-    LIMIT 50
-  `.execute(db);
+  const hits = await dialectSql<{ object_type: string; record_id: string; title: string }>(db, {
+    postgres: () =>
+      searchDocs({
+        words: words.join(" "),
+        titleOnly: true,
+        prefix: false,
+        every: false,
+        objects: ["person", "organisation"],
+        limit: 50,
+      }),
+    // searchTerms leaves letters and digits only, so no FTS syntax gets through.
+    sqlite: () => sql`
+      SELECT d.object_type, d.record_id, d.title
+      FROM core_search
+      JOIN core_search_docs d ON d.id = core_search.rowid
+      WHERE core_search MATCH ${`title : (${words.map((w) => `"${w}"`).join(" OR ")})`}
+        AND d.object_type IN ('person', 'organisation')
+      LIMIT 50
+    `,
+  }).execute(db);
   const line = searchTerms(text).join(" ");
   const names = new Set<string>();
   const ids: string[] = [];
@@ -654,6 +666,18 @@ export async function memoryRefs(
   return [...new Set([...written, ...named.ids])];
 }
 
+/**
+ * The strings of a list as a row source with one text column, `value`, in one bound parameter
+ * (D1 caps a statement's parameters at 100): `.selectFrom(textRows(db, refs).as("j"))`.
+ */
+export function textRows(db: Kysely<CoreDatabase>, values: readonly string[]) {
+  const json = JSON.stringify(values);
+  return dialectSql<{ value: string }>(db, {
+    postgres: () => sql`jsonb_array_elements_text(CAST(${json} AS jsonb))`,
+    sqlite: () => sql`json_each(${json})`,
+  });
+}
+
 /** Queues a line's refs. A line keeps refs it had: a team line's history still holds old text. */
 export function queueMemoryRefs(ctx: HandlerContext, id: string, refs: readonly string[]): void {
   if (!refs.length) return;
@@ -664,7 +688,7 @@ export function queueMemoryRefs(ctx: HandlerContext, id: string, refs: readonly 
       .columns(["memory_id", "ref"])
       .expression(
         ctx.db
-          .selectFrom(sql<{ value: string }>`json_each(${JSON.stringify(refs)})`.as("j"))
+          .selectFrom(textRows(ctx.db, refs).as("j"))
           .select([sql<string>`${id}`.as("memory_id"), "j.value as ref"]),
       ),
   );
@@ -740,13 +764,10 @@ export async function queueEraseMemory(
           : []),
         ...(terms.length
           ? [
-              eb(
-                mentionsSql(
-                  terms,
-                  sql`text || ' ' || coalesce(condition, '') || ' ' || coalesce(history, '')`,
-                ),
-                "=",
-                sql<boolean>`1`,
+              // The JSON columns as text (jsonb on Postgres).
+              mentionsSql(
+                terms,
+                sql`text || ' ' || coalesce(CAST(condition AS text), '') || ' ' || coalesce(CAST(history AS text), '')`,
               ),
             ]
           : []),

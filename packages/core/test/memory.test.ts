@@ -273,7 +273,7 @@ describe("conditional lines", () => {
     );
     await rawSql.run(
       `INSERT INTO core_affiliation (id, person_id, organisation_id, is_current, created_at, updated_at)
-       SELECT 'aff_' || id, id, ?, 1, ?, ? FROM core_person WHERE id LIKE ?`,
+       SELECT 'aff_' || id, id, ?, true, ?, ? FROM core_person WHERE id LIKE ?`,
       org.id,
       stamp,
       stamp,

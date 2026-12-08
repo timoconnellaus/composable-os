@@ -10,7 +10,7 @@
 // 3. Incremental scan (nightly, and after an import): only records changed since the cursor
 //    (updated_at), each looked up against the name-key index, phone numbers and domains. Reads
 //    follow the number of changed records, not the table size.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, dialectSql, jsonColumnOf } from "@composable-os/db";
 import { type Kysely, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { zonedTime } from "../automations/cron.ts";
@@ -81,7 +81,7 @@ export async function loadScanState(db: Kysely<CoreDatabase>): Promise<ScanState
     .where("key", "=", DUPLICATE_SCAN_KEY)
     .executeTakeFirst();
   try {
-    return scanStateSchema.parse(row ? JSON.parse(row.value) : {});
+    return scanStateSchema.parse(row ? jsonColumnOf(db, row.value) : {});
   } catch {
     return scanStateSchema.parse({});
   }
@@ -97,7 +97,10 @@ export function queueScanAfterImport(ctx: ScanContext): void {
     ctx.db
       .updateTable("core_settings")
       .set({
-        value: sql<string>`json_set(value, '$.incrementalMore', json('true'))`,
+        value: dialectSql(ctx.db, {
+          postgres: () => sql<string>`jsonb_set(value, '{incrementalMore}', 'true')`,
+          sqlite: () => sql<string>`json_set(value, '$.incrementalMore', json('true'))`,
+        }),
         updated_at: ctx.now,
       })
       .where("key", "=", DUPLICATE_SCAN_KEY),
@@ -302,9 +305,12 @@ async function backfillChunk(
   if (keyed.length) {
     const table = object === "person" ? "core_person" : "core_organisation";
     ctx.write(
-      sql`${sql.raw(`UPDATE ${table} SET name_key = j.k FROM (SELECT json_extract(value, '$.id') AS id, json_extract(value, '$.key') AS k FROM json_each(`)}${JSON.stringify(keyed)}${sql.raw(`)) AS j WHERE ${table}.id = j.id`)}`.compile(
-        ctx.db,
-      ),
+      dialectSql(ctx.db, {
+        postgres: () =>
+          sql`${sql.raw(`UPDATE ${table} SET name_key = j.value ->> 'key' FROM jsonb_array_elements(CAST(`)}${JSON.stringify(keyed)}${sql.raw(` AS jsonb)) AS j(value) WHERE ${table}.id = j.value ->> 'id'`)}`,
+        sqlite: () =>
+          sql`${sql.raw(`UPDATE ${table} SET name_key = j.k FROM (SELECT json_extract(value, '$.id') AS id, json_extract(value, '$.key') AS k FROM json_each(`)}${JSON.stringify(keyed)}${sql.raw(`)) AS j WHERE ${table}.id = j.id`)}`,
+      }).compile(ctx.db),
     );
   }
   const last = rows.at(-1);

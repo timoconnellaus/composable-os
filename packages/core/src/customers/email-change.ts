@@ -21,7 +21,7 @@
 // request replaces an open one; staff may cancel one. Requests are limited per account and per
 // mailbox, counted from these rows (D1), so the limit holds across isolates and is the same for
 // every address.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, typed } from "@composable-os/db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import { type Kysely, sql } from "kysely";
@@ -272,7 +272,8 @@ export async function startEmailChange(
     INSERT INTO core_customer_email_change (id, customer_id, new_email, new_mailbox, old_email,
       started_by, code_hash, expires_at, tries_left, created_at, ended_at, end_reason)
     SELECT ${id}, ${customerId}, ${address}, ${mailbox}, ${account.email}, ${startedBy}, ${hash},
-      ${expiresAt}, ${EMAIL_CHANGE_TRIES}, ${ctx.now}, ${ctx.now}, 'unsent'
+      ${typed(ctx.db, expiresAt, "timestamptz")}, CAST(${EMAIL_CHANGE_TRIES} AS bigint),
+      ${typed(ctx.db, ctx.now, "timestamptz")}, ${typed(ctx.db, ctx.now, "timestamptz")}, 'unsent'
     WHERE (SELECT count(*) FROM core_customer_email_change
         WHERE customer_id = ${customerId} AND created_at > ${hourAgo}) < ${EMAIL_CHANGE_ACCOUNT_LIMIT}
       AND (SELECT count(*) FROM core_customer_email_change

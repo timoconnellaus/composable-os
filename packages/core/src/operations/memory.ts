@@ -10,6 +10,7 @@
 
 import { jsonColumn } from "@composable-os/db";
 import { z } from "zod";
+import { sortedJson } from "../ai/sorted-json.ts";
 import {
   customersNamedIn,
   DEFAULT_TEAM_GOVERNANCE,
@@ -445,10 +446,18 @@ export const memoryUpdate = defineOperation({
         field: "text",
       });
     }
-    const condition = input.condition ? JSON.stringify(input.condition) : row.condition;
+    // Compared by content: Postgres reads jsonb parsed, its keys in jsonb's order.
+    const stored: unknown = row.condition === null ? null : jsonColumn(row.condition);
+    const condition = input.condition
+      ? JSON.stringify(input.condition)
+      : stored === null
+        ? null
+        : JSON.stringify(stored);
     const label = input.condition ? describeCondition(input.condition) : row.condition_label;
     const status = input.confirm && row.status === "proposed" ? "active" : row.status;
-    const changed = text !== row.text || condition !== row.condition;
+    const changed =
+      text !== row.text ||
+      (input.condition !== undefined && sortedJson(input.condition) !== sortedJson(stored));
     const nowActive = status === "active" && (changed || row.status !== "active");
     const next: MemoryRow = {
       ...row,
@@ -473,7 +482,7 @@ export const memoryUpdate = defineOperation({
         .where("id", "=", row.id),
     );
     if (changed) {
-      const parsed = condition ? (JSON.parse(condition) as MemoryCondition) : null;
+      const parsed = condition ? jsonColumn<MemoryCondition>(condition) : null;
       queueMemoryRefs(ctx, row.id, await memoryRefs(ctx.db, text, parsed, ctx.user.name));
     }
     const replaces = input.confirm ? replacedBy(row) : null;

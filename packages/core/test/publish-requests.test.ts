@@ -175,7 +175,7 @@ describe("an AI actor's publish request always waits for a person", () => {
   it("the adjudicator, even sure and active, never approves one", async () => {
     await setPreset("autonomous");
     await rawSql.run(
-      "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
       JSON.stringify({ mode: "active", threshold: 0.5, enabledAt: "2000-01-01T00:00:00.000Z" }),
       new Date().toISOString(),
     );

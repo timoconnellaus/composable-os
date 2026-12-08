@@ -91,7 +91,7 @@ function toKind(row: NoteKindRow): NoteKind {
     levels: levelsFrom(row.lowest_level),
     sections: jsonColumn(row.sections) as NoteKindSection[],
     filesAllowed: flag(row.files_allowed),
-    evidence: row.evidence === 1,
+    evidence: flag(row.evidence),
     retentionYears: row.retention_years,
     active: flag(row.active),
     position: row.position,

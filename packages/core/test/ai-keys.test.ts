@@ -2,7 +2,7 @@
 // Cloudflare API (Workers secrets or AI Gateway BYOK) and nothing in the database, the audit log
 // or the response holds it afterwards. Usage per role comes from AI Gateway's logs.
 
-import { jsonColumn } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import {
   AI_SETTINGS,
@@ -11,7 +11,7 @@ import {
   invoke,
   loadAiSettings,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 const KEY = "sk-live-NEVER-IN-D1-7f3a9c1e5b2d";
@@ -83,8 +83,8 @@ const route = (c: ApiCall) =>
 
 /** Every text value in every table of the database. */
 async function everyStoredValue(): Promise<string> {
-  const tables = await rawSql.all<{ name: string }>(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search_%' AND name <> 'core_search'",
+  const tables = (await catalogue(db, ["table"])).filter(
+    (t) => !t.name.startsWith("core_search_") && t.name !== "core_search",
   );
   const parts: string[] = [];
   for (const { name } of tables) {

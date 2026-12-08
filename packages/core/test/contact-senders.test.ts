@@ -3,6 +3,7 @@
 // `peopleSendOf`, which actions send to people.
 // The runner's tests (apps/runner/test/consent-senders.test.ts) prove it at the integration host,
 // where every caller's send passes; these pin the rule for each kind of sender and message.
+import { onPostgres } from "@composable-os/db";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -196,17 +197,20 @@ describe("the mailbox an address reaches (B3)", () => {
     for (const address of addresses) {
       const row = await sql<{
         key: string;
-      }>`SELECT ${mailboxSql("t.email")} AS key FROM (SELECT ${address} AS email) t`.execute(
+      }>`SELECT ${mailboxSql("t.email", db.query)} AS key FROM (SELECT CAST(${address} AS text) AS email) t`.execute(
         db.query,
       );
       expect(row.rows[0]?.key, address).toBe(recipientKey("email", address));
     }
-    const plan = await sql<{
-      detail: string;
-    }>`EXPLAIN QUERY PLAN SELECT e.person_id FROM core_person_emails e WHERE ${mailboxSql("e.email")} IN ('a@gmail.com')`.execute(
-      db.query,
-    );
-    expect(plan.rows.map((r) => r.detail).join(" ")).toContain("core_person_emails_mailbox_idx");
+    const lookup = sql`SELECT e.person_id FROM core_person_emails e WHERE ${mailboxSql("e.email", db.query)} IN ('a@gmail.com')`;
+    const plan = onPostgres(db.query)
+      ? (await sql<Record<string, string>>`EXPLAIN ${lookup}`.execute(db.query)).rows
+          .map((r) => Object.values(r).join(" "))
+          .join(" ")
+      : (await sql<{ detail: string }>`EXPLAIN QUERY PLAN ${lookup}`.execute(db.query)).rows
+          .map((r) => r.detail)
+          .join(" ");
+    expect(plan).toContain("core_person_emails_mailbox_idx");
   });
 });
 

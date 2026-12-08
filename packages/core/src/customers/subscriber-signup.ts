@@ -8,7 +8,7 @@
 //
 // Looked at on every code request the switch could answer (with the memoised answer) and on the
 // runner's minute tick, so a plan put on sale is reported within a minute even before anyone asks.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonColumnOf } from "@composable-os/db";
 import type { Compilable, Kysely } from "kysely";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
@@ -34,7 +34,7 @@ async function loadState(db: Kysely<CoreDatabase>): Promise<WatchState | null> {
     .executeTakeFirst();
   if (!row) return null;
   try {
-    const value = JSON.parse(row.value) as Partial<WatchState>;
+    const value = jsonColumnOf<Partial<WatchState>>(db, row.value);
     return typeof value.onSale === "boolean" && typeof value.at === "string"
       ? { onSale: value.onSale, plan: value.plan ?? null, at: value.at }
       : null;

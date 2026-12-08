@@ -1,5 +1,6 @@
 // person.erase / organisation.erase: hard delete now, plus the sanctioned audit redaction
 // (ADR 0019). Ordinary updates and deletes of audit rows stay refused.
+import { onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -9,7 +10,7 @@ import {
   type PendingApproval,
   PendingApprovalError,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { insertActivity, insertTask } from "./fixtures.ts";
 import { auditChanges, context, createUser, setPreset, timeline, unique } from "./helpers.ts";
 
@@ -328,7 +329,10 @@ describe("person.erase across activity, task, import and search", () => {
     const storedTerms = async () =>
       (
         await rawSql.first<{ n: number }>(
-          "SELECT COUNT(*) AS n FROM core_search_data WHERE instr(CAST(block AS TEXT), ?) > 0",
+          // FTS5's own storage on D1; the generated words column on Postgres (stage 67 step 6).
+          onPostgres(db)
+            ? "SELECT COUNT(*) AS n FROM core_search_docs WHERE strpos(CAST(words AS text), ?) > 0"
+            : "SELECT COUNT(*) AS n FROM core_search_data WHERE instr(CAST(block AS TEXT), ?) > 0",
           tag,
         )
       )?.n;

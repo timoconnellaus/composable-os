@@ -680,6 +680,19 @@ here (CONTRIBUTING.md, Working in parallel).
   53 s and 2 m 40 s for 63 files (vitest 69 s and 113 s); the D1 thirds 8 m 16 s, 7 m 51 s (fast
   lane) and 6 m 51 s, against 9 m 38 s, 5 m 19 s and 11 m 15 s with the Postgres files in them.
   No cross-area blocker sits in a foundation file. Left: the areas.
+  **The `ai` area** (PR #832): 24 of its 28 test files run on Postgres (10 before), 9 cases
+  known failures: 8 waiting on other areas (records: `operations/audit.ts`, `erase-stores.ts`,
+  `search.global`; commerce: `entitlements.ts`; extensions: `extensions/intent.ts`), one on
+  step 10 (a test that runs SQLite's migration 0351). Settings read with `jsonColumnOf`, the area's
+  JSON readers take parsed `jsonb`, embedding's `json_each`/`json_extract` onto `jsonRows` and
+  `->>`, hybrid search's lexical lists and `customersNamedIn` onto `searchDocs` (FTS5 kept as
+  the SQLite arm), summaries' sources through a fork; an installed manifest's automations and a
+  memory condition are compared by content (`src/ai/sorted-json.ts`), as `jsonb` reorders keys.
+  adjudicator-rows-read and ai-rows-read hold their paths to statements on the shared meter (D1's
+  rows read kept on D1 until the switch). Left out until another area: judge-outbound and
+  judge-job-change (messaging), judge-widget (`operations/query.ts` reads `sqlite_master`),
+  ai-rows-read (`seedDatabase`'s SQL is SQLite's, `packages/db/src/seed.ts`).
+
   **Commerce** (PR #843): orders' settings and the plan row read as `jsonb` (`jsonColumnOf`,
   `jsonColumn`); stock's moves, counters, sold movements and low-stock notices without
   `json_extract`, `json_each`, `randomblob`, `json_object` or `INSERT OR IGNORE` (`jsonRows`,
@@ -700,6 +713,27 @@ here (CONTRIBUTING.md, Working in parallel).
   `beforeAll`). The outbound kind's `max(boolean, boolean)` that stopped other areas' files is
   `(a OR b)`. A flag compared bare misses D1's partial indexes written `WHERE x = 1`: such reads
   keep a bound `1` or `= 1` on D1 (`dialectSql`).
+  **Platform** (PR #836, branch `postgres-step-5-platform`): an approval's JSON columns read on
+  both (`operations/approval.ts` and `today/host.ts` parsed with a fallback, which on Postgres
+  silently gave the fallback: empty previews, no dependencies, wrong statuses); Today's pack items
+  as `jsonb_build_array` on Postgres and their pair read with `jsonColumn`; the retention setting
+  read with `jsonColumnOf`; the pending actions' compaction forked (`jsonb_agg`,
+  `jsonb_build_object`, `jsonb_array_elements`; its sizes on Postgres are of the `jsonb`'s text);
+  a compacted action's `input` reads as the JSON `null` it holds; a support user's
+  `email_verified` written `false`; tests' reads of `jsonb` columns with `jsonColumn`, and
+  `retention.test.ts`'s fixtures in forms both run. Cost tests: `acting-user-cost` and
+  `assignment` held to statements (`meterDatabase`; assignment's rows budget dropped, it counted
+  only reads run with `all`); `retention`'s rows and query plans kept on D1 only.
+  `test/other-client.ts` on `secondDatabase("other-client")` (`otherRawSql`; `otherDatabase`
+  kept for the files that still read the D1 binding). Messaging's list updated with the
+  coordinator's go-ahead (the approval fix changes its outcomes). 23 of 30 files on Postgres
+  (9 before), with known failures until the records, ai and extensions areas, the
+  foundation (`pipeline.ts`'s read count) and step 10 (migration 0600). Left, waiting on others:
+  `approvals` (records' `search.global`), `cross-flow` (`operations/import.ts`), the three
+  `today` files (`query.ts`'s `sqlite_master`; `finance/book.ts`), `setup` (`location.ts`'s
+  NOCASE, `customers/accounts.ts`'s `instr`), `s35-6` (`orders/settings.ts`,
+  `operations/agreement.ts`), and `rows-read` (D1's `rows_read` and seeding only).
+
   **finance** (PR #845): `accounting/`, `finance/`, `invoices/` and
   their operations on both databases. 16 of finance's 23 files on Postgres (2 before), with known
   failures `until` the records area (its erase's `instr`), the commerce area (the currency
@@ -714,6 +748,37 @@ here (CONTRIBUTING.md, Working in parallel).
   `invoices`, `quotes`, `finance-invoices` (commerce's currency setting and `order-fixtures.ts`'s
   `email_verified`, `staff-discounts.ts`, `agreement.ts`, `records/transitions.ts`), the cost
   tests (to move onto `meterDatabase`), `invoice-orders` (step 7).
+
+  **Records** (PR #839): the records area's source on one path for both databases. Text filters
+  and sorts are `lower()` off D1 (D1 keeps `COLLATE NOCASE` and its indexes; a LIKE is lowered
+  too), a list orders NULLs as SQLite does, tags match `lower(name)`; flags, JSON, IN lists,
+  `INSERT OR` forms, instants and the catalogue as the overlap helpers say; CSV import's bulk
+  inserts and updates read a jsonb array of rows (`jsonb_populate_recordset`); a merge's relation
+  repoint and an erase's x_* scan fork `json_each`; `search.global` reads `searchDocs` on
+  Postgres; erase runs FTS5's `optimize` on D1 only. 35 of the area's 48 files are in its list
+  (9 before), 56 cases known failures waiting on other areas (outside's `json_each` and folded
+  address, extensions' build-change scan, messaging, ai, bookings, staffing, platform's approval
+  input), the statement meter, or steps 7 and 8. Not listed: `update.test.ts` (`core_migrations`,
+  step 10), `record-views.test.ts` (D1's own binding), `s89-5-parties.test.ts` (the known-failures
+  plugin also matches `packs/deals/test/s89-5-parties.test.ts?raw`), and the six files that install
+  a pack and the four on the statement meter.
+
+  **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 33 of its 47 test files run on
+  Postgres (4 before), 75 cases in them known failures (`areas/outside.ts`; nearly all the records
+  area's: `list.ts` NOCASE, `records/transitions.ts`' `IS ?`, `records/erase.ts`, `records/publish.ts`,
+  the merge's `sqlite_master`; the rest ai's `guesses.ts` upsert, bookings' locations, extensions'
+  `content/cache.ts` `randomblob` and `query.sql`, platform's approval, the pipeline's read counts,
+  three cases still on a D1 meter). Changed: `foldedSql` and `mailboxSql` take the handle
+  (`strpos` on Postgres, as the baseline's indexes); the outside copy's JSON loads
+  (`jsonb_populate_recordset`), erase lists, mapping edits and notices' date arithmetic; the
+  customers' `json_object`/`json_group_array`/`strftime` forks; flags and settings read and written
+  in both forms; `me-portal` and `account-delete`'s cost cases on `meterDatabase`. Not listed yet:
+  access, audiences-isolation, me-attention, customer-calendar-feed (a `beforeAll` stops on
+  `content/cache.ts` or `records/transitions.ts`); intake, publish-requests, publishable-author,
+  published-text (most cases on those, and publish-requests' cases are named by a template);
+  outside-erase and outside-erase-scenarios (`records/erase.ts`); outside-bounds,
+  outside-file-bounds, outside-ingest-cost, visibility-staff-unchanged (D1 meters over the whole
+  file, to move onto `meterDatabase`).
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`

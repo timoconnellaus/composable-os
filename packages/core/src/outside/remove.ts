@@ -16,8 +16,9 @@
 // list); staff's "nobody here" decisions (`core_outside_unlinked`: a keyed hash of a ref, no
 // person); the timeline's "Linked to the booking system's list" activities (a Person's history,
 // naming no address); the audit.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
-import { CompiledQuery, type Kysely } from "kysely";
+import { type CoreDatabase, type CrmDb, dialectValue } from "@composable-os/db";
+import { type CompiledQuery, type Kysely, type RawBuilder, type SqlBool, sql } from "kysely";
+import { jsonList } from "../records/common.ts";
 import { LIST_KINDS, type ListKind } from "./settings.ts";
 
 type Db = Kysely<CoreDatabase>;
@@ -79,35 +80,34 @@ export async function planRemoval(
     .execute();
   const lists = markLists ? current.filter((l) => kinds.includes(l.kind)).map((l) => l.kind) : [];
   // The lists whose rows stay: every current list but those this call removes.
-  const keep = JSON.stringify(current.filter((l) => !lists.includes(l.kind)).map((l) => l.id));
+  const keep = current.filter((l) => !lists.includes(l.kind)).map((l) => l.id);
   // Which rows a pass may take, as SQL over this file's own constants (nothing from a caller
   // reaches the text; `keep` is bound): a table's rows of no kept list; To match's rows whose
   // outside row is on no kept list.
-  const scope = (p: { table: string; match?: "person" | "staff" }) =>
+  const scope = (p: { table: string; match?: "person" | "staff" }): RawBuilder<SqlBool> =>
     p.match
-      ? `t.kind = '${p.match}' AND NOT EXISTS (SELECT 1 FROM ${
-          p.match === "person" ? "core_outside_person" : "core_outside_staff"
-        } o WHERE o.ref = t.ref AND o.list_id IN (SELECT value FROM json_each(?1)))`
-      : "t.list_id NOT IN (SELECT value FROM json_each(?1))";
-  // One SELECT of scalar subqueries: no compound SELECT, one bound parameter.
-  const counted = await db.executeQuery<Record<string, number>>(
-    CompiledQuery.raw(
-      `SELECT ${parts
-        .map((p, i) => `(SELECT count(*) FROM ${p.table} t WHERE ${scope(p)}) AS n${i}`)
-        .join(", ")}`,
-      [keep],
+      ? sql<SqlBool>`t.kind = ${sql.lit(p.match)} AND NOT EXISTS (SELECT 1 FROM ${sql.id(
+          p.match === "person" ? "core_outside_person" : "core_outside_staff",
+        )} o WHERE o.ref = t.ref AND o.list_id IN ${jsonList(keep)})`
+      : sql<SqlBool>`t.list_id NOT IN ${jsonList(keep)}`;
+  // One SELECT of scalar subqueries: no compound SELECT, one bound parameter a subquery.
+  const counted = await sql<Record<string, number>>`SELECT ${sql.join(
+    parts.map(
+      (p, i) =>
+        sql`(SELECT count(*) FROM ${sql.id(p.table)} t WHERE ${scope(p)}) AS ${sql.ref(`n${i}`)}`,
     ),
-  );
+  )}`.execute(db);
   const counts = new Map(
     parts.map((p, i) => [key(p), Number(counted.rows[0]?.[`n${i}`] ?? 0)] as const),
   );
+  // A row's own address in its table: SQLite's rowid, Postgres's ctid.
+  const rowId = sql.raw(dialectValue(db, { postgres: "ctid", sqlite: "rowid" }));
 
   const statements: CompiledQuery[] = [];
   if (lists.length) {
     statements.push(
-      CompiledQuery.raw(
-        "UPDATE core_outside_list SET state = 'removed', ended_at = ? WHERE state = 'current' AND kind IN (SELECT value FROM json_each(?))",
-        [now, JSON.stringify(lists)],
+      sql`UPDATE core_outside_list SET state = 'removed', ended_at = ${now} WHERE state = 'current' AND kind IN ${jsonList(lists)}`.compile(
+        db,
       ),
     );
   }
@@ -118,9 +118,8 @@ export async function planRemoval(
     let left = counts.get(key(p)) ?? 0;
     while (left > 0 && deletes < maxStatements) {
       statements.push(
-        CompiledQuery.raw(
-          `DELETE FROM ${p.table} WHERE rowid IN (SELECT t.rowid FROM ${p.table} t WHERE ${scope(p)} LIMIT ?2)`,
-          [keep, passRows],
+        sql`DELETE FROM ${sql.id(p.table)} WHERE ${rowId} IN (SELECT t.${rowId} FROM ${sql.id(p.table)} t WHERE ${scope(p)} LIMIT ${passRows})`.compile(
+          db,
         ),
       );
       deletes += 1;

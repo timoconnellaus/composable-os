@@ -13,6 +13,8 @@ import {
   type CoreDatabase,
   type CrmDb,
   flag,
+  jsonColumn,
+  jsonColumnOf,
   type ReviewSource,
 } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
@@ -108,7 +110,7 @@ export async function loadAdjudicatorSettings(
     .executeTakeFirst();
   if (!row) return ADJUDICATOR_OFF;
   try {
-    const parsed = adjudicatorSettingsSchema.safeParse(JSON.parse(row.value));
+    const parsed = adjudicatorSettingsSchema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data : ADJUDICATOR_OFF;
   } catch {
     return ADJUDICATOR_OFF;
@@ -229,10 +231,10 @@ async function loadActingUser(db: Kysely<CoreDatabase>, id: string): Promise<Act
   return { id: row.id, email: row.email, name: row.name, role };
 }
 
-function parse<T>(text: string | null, fallback: T): T {
-  if (text === null) return fallback;
+function parse<T>(text: unknown, fallback: T): T {
+  if (text === null || text === undefined) return fallback;
   try {
-    return JSON.parse(text) as T;
+    return jsonColumn<T>(text);
   } catch {
     return fallback;
   }

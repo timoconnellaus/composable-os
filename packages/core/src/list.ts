@@ -1,5 +1,6 @@
 // Shared plumbing for `<object>.list` operations: input schema (filter, sort, cursor, limit,
 // fields), keyset cursor pagination and field selection.
+import { type Dialect, dialectOf } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type SelectQueryBuilder, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "./errors.ts";
@@ -99,9 +100,28 @@ export function resolveSort(
   return { sort: resolved, field: field as FieldDefinition & { column: string } };
 }
 
-function sortExpression(field: FieldDefinition & { column: string }, alias: string) {
+/**
+ * The sort column: text without case. On D1 (the dialect named) SQLite's NOCASE, so the page walks
+ * the column's NOCASE index; otherwise lower(), which both run (Postgres has no NOCASE; core's
+ * columns are `COLLATE "C"` there, so lower() orders as SQLite's NOCASE does, by code unit).
+ */
+export function sortExpression(
+  field: FieldDefinition & { column: string },
+  alias: string,
+  dialect?: Dialect,
+): RawBuilder<unknown> {
   const ref = sql.ref(`${alias}.${field.column}`);
-  return field.type === "text" ? sql`${ref} COLLATE NOCASE` : ref;
+  if (field.type !== "text") return sql`${ref}`;
+  return dialect === "sqlite" ? sql`${ref} COLLATE NOCASE` : sql`lower(${ref})`;
+}
+
+/** A cursor's value as `sortExpression` compares it. */
+function sortValue(
+  field: FieldDefinition & { column: string },
+  value: string | number,
+  dialect?: Dialect,
+): RawBuilder<unknown> {
+  return field.type === "text" && dialect !== "sqlite" ? sql`lower(${value})` : sql`${value}`;
 }
 
 /** Keyset condition for "rows after the cursor" in (sort column, id) order. SQLite sorts NULLs
@@ -110,8 +130,10 @@ function afterCursor(
   field: FieldDefinition & { column: string },
   alias: string,
   cursor: CursorPayload,
+  dialect?: Dialect,
 ): RawBuilder<SqlBool> {
-  const col = sortExpression(field, alias);
+  const col = sortExpression(field, alias, dialect);
+  const v = cursor.v === null ? null : sortValue(field, cursor.v, dialect);
   const raw = sql.ref(`${alias}.${field.column}`);
   const id = sql.ref(`${alias}.id`);
   if (field.name === "id") {
@@ -122,11 +144,11 @@ function afterCursor(
   if (cursor.d === "asc") {
     return cursor.v === null
       ? sql<SqlBool>`((${raw} IS NULL AND ${id} > ${cursor.id}) OR ${raw} IS NOT NULL)`
-      : sql<SqlBool>`(${col} > ${cursor.v} OR (${col} = ${cursor.v} AND ${id} > ${cursor.id}))`;
+      : sql<SqlBool>`(${col} > ${v} OR (${col} = ${v} AND ${id} > ${cursor.id}))`;
   }
   return cursor.v === null
     ? sql<SqlBool>`(${raw} IS NULL AND ${id} < ${cursor.id})`
-    : sql<SqlBool>`(${col} < ${cursor.v} OR ${raw} IS NULL OR (${col} = ${cursor.v} AND ${id} < ${cursor.id}))`;
+    : sql<SqlBool>`(${col} < ${v} OR ${raw} IS NULL OR (${col} = ${v} AND ${id} < ${cursor.id}))`;
 }
 
 export interface ListPage<Row> {
@@ -192,26 +214,40 @@ export async function runListQuery<Row extends { id: string }>(
   const query = where ? source.where(where) : source;
   // Filter and sort against the fields the caller may see: for a customer, a field the object
   // does not list is an unknown field here.
-  return pageQuery(query, visibleObject(ctx, object), input, object.source);
+  return pageQuery(query, visibleObject(ctx, object), input, object.source, dialectOf(ctx.db));
 }
 
 /**
  * Applies filter, cursor, sort and limit to `query` (a select aliased `alias`), runs it and
  * returns one page. The query must select the `id` column and the sort field's column under their
  * own names. For lists of things that are not records (users); records go through `runListQuery`.
+ * `dialect` (`dialectOf(db)`), where the caller knows it, lets D1 sort and filter text through its
+ * NOCASE indexes; without it, the forms both databases run.
  */
 export async function pageQuery<DB, TB extends keyof DB, Row extends { id: string }>(
   query: SelectQueryBuilder<DB, TB, Row>,
   object: ObjectDefinition,
   input: Pick<ListInput, "filter" | "sort" | "cursor" | "limit">,
   alias: string = object.source,
+  dialect?: Dialect,
 ): Promise<ListPage<Row>> {
   const { sort, field } = resolveSort(object, input.sort);
   let q = query;
-  if (input.filter) q = q.where(compileFilter(object, input.filter, alias));
-  if (input.cursor) q = q.where(afterCursor(field, alias, decodeCursor(input.cursor, sort)));
+  if (input.filter) q = q.where(compileFilter(object, input.filter, alias, dialect));
+  if (input.cursor) {
+    q = q.where(afterCursor(field, alias, decodeCursor(input.cursor, sort), dialect));
+  }
   const direction = sql.raw(sort.direction === "asc" ? "ASC" : "DESC");
-  if (field.name !== "id") q = q.orderBy(sql`${sortExpression(field, alias)} ${direction}`);
+  if (field.name !== "id") {
+    // SQLite's NULL order (first ascending, last descending), which the cursor follows, said
+    // outright where it is not the default (Postgres sorts NULLs last ascending). D1 keeps the
+    // bare form, so its index walk is unchanged.
+    const nulls =
+      dialect === "sqlite"
+        ? sql``
+        : sql.raw(sort.direction === "asc" ? " NULLS FIRST" : " NULLS LAST");
+    q = q.orderBy(sql`${sortExpression(field, alias, dialect)} ${direction}${nulls}`);
+  }
   q = q.orderBy(sql`${sql.ref(`${alias}.id`)} ${direction}`);
 
   const limit = input.limit ?? LIST_DEFAULT_LIMIT;

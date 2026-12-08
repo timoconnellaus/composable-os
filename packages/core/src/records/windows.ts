@@ -126,7 +126,7 @@ export async function extensionSettingValues(
       ).settings ?? {},
     ).map(([name, s]) => [name, s.default ?? null]),
   );
-  return { ...defaults, ...(stored ? (JSON.parse(stored.value) as Record<string, unknown>) : {}) };
+  return { ...defaults, ...(stored ? jsonColumn<Record<string, unknown>>(stored.value) : {}) };
 }
 
 /**

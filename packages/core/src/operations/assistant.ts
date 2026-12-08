@@ -8,7 +8,7 @@ import { sql } from "kysely";
 import { z } from "zod";
 import { cacheEstimateSchema, cacheReviewSchema, writeCacheReview } from "../ai/cache-review.ts";
 import { type AssistantContext, assistantContextSchema } from "../assistant/context.ts";
-import { queueDeleteMemoryFromMessages } from "../assistant/memory.ts";
+import { queueDeleteMemoryFromMessages, textRows } from "../assistant/memory.ts";
 import { conversationRefPattern, MAX_REFS_PER_TURN } from "../assistant/scrub.ts";
 import { ConfigError, NotFoundError } from "../errors.ts";
 import { newId } from "../ids.ts";
@@ -180,7 +180,7 @@ export const threadFinishTurn = defineOperation({
           .columns(["thread_id", "ref"])
           .expression(
             ctx.db
-              .selectFrom(sql<{ value: string }>`json_each(${JSON.stringify(input.refs)})`.as("j"))
+              .selectFrom(textRows(ctx.db, input.refs).as("j"))
               .select([sql<string>`${input.id}`.as("thread_id"), "j.value as ref"]),
           ),
       );

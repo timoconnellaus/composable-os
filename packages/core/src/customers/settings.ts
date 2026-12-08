@@ -1,7 +1,7 @@
 // Who may sign up as a customer (stage 22, ADR 0402): a product setting, `open`, `buyers` (ADR
 // 0458) or `invite_only`, and anyone starting a subscription on top of it (ADR 0459). The default
 // is `invite_only` with nothing on top. Only a human admin changes them (customer.settings.update).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 
@@ -28,7 +28,7 @@ export async function loadCustomerSignup(db: Kysely<CoreDatabase>): Promise<Cust
     .executeTakeFirst();
   if (!row) return DEFAULT_CUSTOMER_SIGNUP;
   try {
-    const parsed = customerSignupModeSchema.safeParse(JSON.parse(row.value));
+    const parsed = customerSignupModeSchema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data : DEFAULT_CUSTOMER_SIGNUP;
   } catch {
     return DEFAULT_CUSTOMER_SIGNUP;
@@ -55,7 +55,7 @@ export async function loadCustomerSignupSubscribers(db: Kysely<CoreDatabase>): P
     .executeTakeFirst();
   if (!row) return DEFAULT_CUSTOMER_SIGNUP_SUBSCRIBERS;
   try {
-    return JSON.parse(row.value) === true;
+    return jsonColumnOf(db, row.value) === true;
   } catch {
     return DEFAULT_CUSTOMER_SIGNUP_SUBSCRIBERS;
   }
@@ -77,7 +77,7 @@ export async function loadEraseDueDays(db: Kysely<CoreDatabase>): Promise<number
     .executeTakeFirst();
   if (!row) return DEFAULT_ERASE_DUE_DAYS;
   try {
-    const parsed = eraseDueDaysSchema.safeParse(JSON.parse(row.value));
+    const parsed = eraseDueDaysSchema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data : DEFAULT_ERASE_DUE_DAYS;
   } catch {
     return DEFAULT_ERASE_DUE_DAYS;
@@ -104,7 +104,7 @@ export async function loadCustomerEmailConnection(
     .executeTakeFirst();
   if (!row) return null;
   try {
-    const value = JSON.parse(row.value) as unknown;
+    const value = jsonColumnOf(db, row.value) as unknown;
     return typeof value === "string" && value ? value : null;
   } catch {
     return null;
@@ -131,7 +131,7 @@ export async function loadAttentionDays(db: Kysely<CoreDatabase>): Promise<numbe
     .executeTakeFirst();
   if (!row) return DEFAULT_ATTENTION_DAYS;
   try {
-    const parsed = attentionDaysSchema.safeParse(JSON.parse(row.value));
+    const parsed = attentionDaysSchema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data : DEFAULT_ATTENTION_DAYS;
   } catch {
     return DEFAULT_ATTENTION_DAYS;

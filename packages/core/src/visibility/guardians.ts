@@ -12,7 +12,7 @@
 // their own batch (`linkGuardStatement`), so a link ended a moment before cannot be written
 // through. One hop only: a dependant's own dependants are not their guardian's, and the link has a
 // direction: a dependant never acts for their guardian.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, flag, onPostgres } from "@composable-os/db";
 import { CompiledQuery, type Kysely, type RawBuilder, sql } from "kysely";
 import { listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -270,13 +270,16 @@ export interface AddressHolder {
  * The mailbox an address column reaches, in SQL: migration 0916's indexed expression, which must
  * stay exactly this one (`mailboxKey` in customers/limits.ts is the same rule in code, and the
  * suppression list hashes addresses by it): the `+tag` dropped on every domain, and on gmail.com
- * and googlemail.com the dots too, the domain gmail.com.
+ * and googlemail.com the dots too, the domain gmail.com. `db` says which database's form: SQLite's
+ * `instr` is Postgres's `strpos` (the baseline's index is written with it); with no `db`,
+ * SQLite's (until the switch, when `db` goes and the form is `strpos`).
  */
-export function mailboxSql(column: string) {
+export function mailboxSql(column: string, db?: CrmDb | Kysely<CoreDatabase>) {
   const e = sql.ref(column);
-  const local = sql`CASE WHEN instr(${e}, '+') > 1 AND instr(${e}, '+') < instr(${e}, '@') THEN substr(${e}, 1, instr(${e}, '+') - 1) ELSE substr(${e}, 1, instr(${e}, '@') - 1) END`;
-  const tagless = sql`CASE WHEN instr(${e}, '+') > 1 AND instr(${e}, '+') < instr(${e}, '@') THEN substr(${e}, 1, instr(${e}, '+') - 1) || substr(${e}, instr(${e}, '@')) ELSE ${e} END`;
-  return sql<string>`(CASE WHEN substr(${e}, instr(${e}, '@') + 1) IN ('gmail.com', 'googlemail.com') THEN replace(${local}, '.', '') || '@gmail.com' ELSE ${tagless} END)`;
+  const instr = sql.raw(db && onPostgres(db) ? "strpos" : "instr");
+  const local = sql`CASE WHEN ${instr}(${e}, '+') > 1 AND ${instr}(${e}, '+') < ${instr}(${e}, '@') THEN substr(${e}, 1, ${instr}(${e}, '+') - 1) ELSE substr(${e}, 1, ${instr}(${e}, '@') - 1) END`;
+  const tagless = sql`CASE WHEN ${instr}(${e}, '+') > 1 AND ${instr}(${e}, '+') < ${instr}(${e}, '@') THEN substr(${e}, 1, ${instr}(${e}, '+') - 1) || substr(${e}, ${instr}(${e}, '@')) ELSE ${e} END`;
+  return sql<string>`(CASE WHEN substr(${e}, ${instr}(${e}, '@') + 1) IN ('gmail.com', 'googlemail.com') THEN replace(${local}, '.', '') || '@gmail.com' ELSE ${tagless} END)`;
 }
 
 /**
@@ -291,14 +294,14 @@ export async function peopleAtAddresses(
 ): Promise<Map<string, AddressHolder[]>> {
   const out = new Map<string, AddressHolder[]>();
   const all = [...new Set(mailboxes)];
-  const form = mailboxSql("e.email");
+  const form = mailboxSql("e.email", db);
   for (let i = 0; i < all.length; i += ADDRESSES_PER_STATEMENT) {
     const chunk = all.slice(i, i + ADDRESSES_PER_STATEMENT);
     const { rows } = await sql<{
       folded: string;
       id: string;
       child: number;
-    }>`SELECT ${form} AS folded, p.id AS id, ${childSql()} AS child FROM core_person_emails e JOIN core_person p ON p.id = e.person_id AND p.deleted_at IS NULL WHERE e.live = 1 AND ${form} IN (${sql.join(chunk)})`.execute(
+    }>`SELECT ${form} AS folded, p.id AS id, ${childSql()} AS child FROM core_person_emails e JOIN core_person p ON p.id = e.person_id AND p.deleted_at IS NULL WHERE e.live AND ${form} IN (${sql.join(chunk)})`.execute(
       db,
     );
     collectHolders(out, rows);
@@ -343,7 +346,7 @@ function collectHolders(
   for (const row of rows) {
     const holders = out.get(row.folded) ?? [];
     if (!holders.some((h) => h.id === row.id)) {
-      holders.push({ id: row.id, child: Number(row.child) === 1 });
+      holders.push({ id: row.id, child: flag(row.child) });
     }
     out.set(row.folded, holders);
   }

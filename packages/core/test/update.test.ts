@@ -2,6 +2,7 @@
 // runtime extension (AC5), channels (AC7), human-admin-only apply and rollback with history and
 // audit, the release cache, and the CLI fallback without a token. The real runtime (download,
 // verification, Cloudflare API) is tested in cos-app and packages/release.
+import { jsonColumn } from "@composable-os/db";
 import type {
   Channel,
   DeploymentState,
@@ -153,9 +154,9 @@ describe("update.status and channels", () => {
     expect(beta.channel).toBe("beta");
     expect(beta.releases.map((r) => r.version)).toContain("1.2.0-beta.1");
     const stored = await rawSql.first<{
-      value: string;
+      value: unknown;
     }>("SELECT value FROM core_install");
-    expect(JSON.parse(stored?.value ?? "{}").channel).toBe("beta");
+    expect(jsonColumn<{ channel?: string }>(stored?.value ?? "{}").channel).toBe("beta");
     await invokeByName("update.setChannel", { channel: "stable" }, ctx);
   });
 
