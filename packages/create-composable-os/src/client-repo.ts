@@ -563,8 +563,16 @@ export async function create(argv: string[], flags: Flags, deps: Deps): Promise<
   if (mobile && product.mobile && kit.has("blocks/native-account/block.json")) {
     const { copyBlocks, saveLock } = await import("./blocks.ts");
     const lock = {};
-    copyBlocks(root, product, kit, version, ["native-account"], lock);
+    const { needs } = copyBlocks(root, product, kit, version, ["native-account"], lock);
     saveLock(root, lock);
+    // The packages the copied files import (native-base's icons: lucide-react-native and
+    // react-native-svg) go into the app's package.json, so the first pnpm install brings them;
+    // cos add, in a repo that is the client's, prints the install command instead.
+    const manifest = join(root, product.mobile.dir, "package.json");
+    writeFileSync(
+      manifest,
+      withDependencies(readFileSync(manifest, "utf8"), "dependencies", Object.fromEntries(needs)),
+    );
   }
   await generateClients(root, product, kit, io);
   // What cos wrote of the host modules, so cos upgrade can tell an edited one (ADR 0451).
