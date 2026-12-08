@@ -39,6 +39,7 @@ import {
   TWO_CLIENT_PRESETS,
   TWO_CLIENTS,
 } from "@composable-os/db/testing/two-clients";
+import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -84,12 +85,14 @@ async function setUp(id: string): Promise<Client> {
   const cEnv = await clientEnv(id);
   const userId = newId("user");
   const now = new Date().toISOString();
-  await cEnv.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, 1, ?, ?, 'admin')",
-  )
+  await asD1(cEnv.DB)
+    .prepare(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, TRUE, ?, ?, 'admin')",
+    )
     .bind(userId, `admin-${userId}@example.com`, now, now)
     .run();
-  await cEnv.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
+  await asD1(cEnv.DB)
+    .prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
     .bind(JSON.stringify({ preset: "balanced" }))
     .run();
   const admin: ActingUser = {
@@ -172,9 +175,10 @@ describe("a record-triggered automation on a many-client host (review of #522, S
       const runs = await runsOf(client, "onCreate");
       expect(runs.map((r) => r.status)).toEqual(["completed"]);
       // The step's task, in this client's database only.
-      const tasks = await client.env.DB.prepare(
-        "SELECT t.title AS title FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ?",
-      )
+      const tasks = await asD1(client.env.DB)
+        .prepare(
+          "SELECT t.title AS title FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ?",
+        )
         .bind(item.id)
         .all<{ title: string }>();
       expect(tasks.results.map((t) => t.title)).toEqual([`Follow up Item of ${client.id}`]);
@@ -234,9 +238,9 @@ describe("a fan-out tick on a many-client host (review of #522, M5)", () => {
       expect(result.explicitAcks).toEqual(["tick-a"]);
     });
     expect((await runsOf(client, "nightly")).map((r) => r.status)).toContain("completed");
-    const waiting = await client.env.DB.prepare(
-      "SELECT count(*) AS n FROM core_integration_event WHERE consumed_at IS NULL",
-    ).first<{ n: number }>();
+    const waiting = await asD1(client.env.DB)
+      .prepare("SELECT count(*) AS n FROM core_integration_event WHERE consumed_at IS NULL")
+      .first<{ n: number }>();
     expect(waiting?.n).toBe(0);
   });
 });
@@ -284,9 +288,10 @@ describe("a parked automation event, handed back once its client is served (revi
       const result = await getQueueResult(batch, ctx);
       expect(result.retryMessages).toEqual([]);
     });
-    const tasks = await client.env.DB.prepare(
-      "SELECT t.title AS title FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ?",
-    )
+    const tasks = await asD1(client.env.DB)
+      .prepare(
+        "SELECT t.title AS title FROM core_task t JOIN core_task_links l ON l.task_id = t.id WHERE l.record_id = ?",
+      )
       .bind(item.id)
       .all<{ title: string }>();
     expect(tasks.results.map((t) => t.title)).toEqual(["Follow up Parked"]);

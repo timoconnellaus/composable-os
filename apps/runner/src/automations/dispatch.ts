@@ -35,7 +35,7 @@ import {
   waitingFor,
   workflowInstanceId,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb, jsonColumn } from "@composable-os/db";
 import type { AutomationJournalEntry, AutomationTriggerType } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { deliverNotificationRoutes } from "../notifications/deliver.ts";
@@ -689,7 +689,7 @@ export async function runDeferredDue(
   const startedIds: string[] = [];
   let waiting = held;
   for (const automation of due) {
-    const spec = JSON.parse(automation.spec) as AutomationDefinition["spec"];
+    const spec = jsonColumn<AutomationDefinition["spec"]>(automation.spec);
     const rows = await db
       .selectFrom("core_automation_runs")
       .select([
@@ -741,7 +741,7 @@ export async function runDeferredDue(
         waiting += rows.length - n;
         break;
       }
-      const t = JSON.parse(row.trigger) as StoredTrigger;
+      const t = jsonColumn<StoredTrigger>(row.trigger);
       const chain = t.chain ?? [];
       instances.push({
         id: row.workflow_id,

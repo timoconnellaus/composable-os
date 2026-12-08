@@ -8,6 +8,7 @@ import { env } from "cloudflare:workers";
 import { runnerCallerProps } from "@composable-os/db/client-entries";
 import { clientPacks } from "@composable-os/db/registry";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
+import { twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
 import Runner from "../src/index.ts";
 
@@ -60,7 +61,7 @@ const productPacks = clientPacks("fixture-b", undefined) ?? [];
 
 beforeAll(async () => {
   await setUpTwoClients(env);
-  const registry = (env as unknown as { REGISTRY: D1Database }).REGISTRY;
+  const registry = twoClientRegistryDb(env);
   await registry.batch([
     registry
       .prepare(

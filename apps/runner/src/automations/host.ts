@@ -23,7 +23,7 @@ import {
   waitingFor,
   zonedTime,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import type {
   AutomationEvent,
   AutomationJournalEntry,
@@ -534,7 +534,7 @@ async function rerun(
         "and on, so it cannot run again until it is",
     );
   }
-  const trigger = JSON.parse(run.trigger) as {
+  const trigger = jsonColumn<{
     /** Set when an erase redacted the run (ADR 0320): its record and inputs are gone. */
     erased?: boolean;
     eventId?: string;
@@ -545,19 +545,21 @@ async function rerun(
     manual?: AutomationRunParams["manual"];
     chain?: string[];
     originalRunId?: string;
-  };
+  }>(run.trigger);
   if (trigger.erased) {
     throw new Error("This run was about a record that has been erased, so it cannot run again");
   }
   // The steps that completed (their values were kept) replay without running again.
   const journal: AutomationJournalEntry[] = [];
   if (mode === "retry") {
-    for (const step of JSON.parse(run.steps) as {
-      name: string;
-      kind: AutomationJournalEntry["kind"];
-      status: string;
-      value?: unknown;
-    }[]) {
+    for (const step of jsonColumn<
+      {
+        name: string;
+        kind: AutomationJournalEntry["kind"];
+        status: string;
+        value?: unknown;
+      }[]
+    >(run.steps)) {
       if (step.kind === "do" && step.status === "completed" && "value" in step) {
         journal.push({ name: step.name, kind: "do", value: step.value ?? null });
       } else if (step.kind !== "do" && step.status !== "failed") {

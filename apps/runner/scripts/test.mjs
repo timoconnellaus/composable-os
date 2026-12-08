@@ -19,6 +19,8 @@ const extras = [
   [["vitest", "run", "--config", "vitest.products.config.ts", ...rest]],
   [
     ["vitest", "run", "--config", "vitest.two-client.config.ts", ...rest],
+    // The two-client files listed to run on a fleet on Postgres (stage 67 step 10).
+    ["vitest", "run", "--config", "vitest.two-client.postgres.config.ts", ...rest],
     ["node", "scripts/bundle-budget.mjs"],
   ],
 ];

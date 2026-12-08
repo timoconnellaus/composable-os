@@ -17,6 +17,7 @@ import { operatorCallerProps, PROOF, propsProof } from "@composable-os/db/client
 import type { ClientId } from "@composable-os/db/registry";
 import { addClientRows, beginOperation, readClient } from "@composable-os/db/registry-writes";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
+import { twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import type { TransferFile, WorkspaceFlags } from "@composable-os/db/workspace-transfer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WorkspaceTransfer } from "../src/extensions/transfer.ts";
@@ -27,7 +28,7 @@ const { a, b, paused, moving } = TWO_CLIENTS;
 const KEY = "two-client-suite-binding-key-0123456789abcdef";
 const PROPS_KEY = (env as unknown as { COS_PROPS_KEY: string }).COS_PROPS_KEY;
 const NEW = "gym-new";
-const registry = (env as unknown as { REGISTRY: D1Database }).REGISTRY;
+const registry = twoClientRegistryDb(env);
 const AUTHOR = { name: "Admin", email: "admin@gym-a.test" };
 
 /** The entry as a binding with `props` reaches it. */
