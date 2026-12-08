@@ -19,6 +19,7 @@ import {
   type CustomerPrincipal,
   createFakeStream,
   type ExtensionHost,
+  extensionDashboardId,
   getObject,
   type InvocationContext,
   type OutsideInvocationContext,
@@ -814,6 +815,18 @@ describe("progress and session lessons (criteria 8 and 9)", () => {
     expect(after.complete).toBe(false);
   });
 
+  it("staff's numbers name each course and count its lessons done", async () => {
+    // The query's camelCase columns are read back by name: quoted, as Postgres folds a bare name
+    // to lower case (stage 67), and the course filter bound as a parameter.
+    const stats = await run<{ courses: { courseId: string; lessonsDone: number }[] }>(
+      "x.courses.stats",
+      { courseId },
+      staff(admin),
+    );
+    expect(stats.courses.map((c) => c.courseId)).toEqual([courseId]);
+    expect(stats.courses[0]?.lessonsDone).toBeGreaterThanOrEqual(3);
+  });
+
   it("someone without access gets no assignment, no session, and cannot log or keep progress", async () => {
     const outsider = await createCustomer("outsider");
     const them = as(outsider.principal);
@@ -1016,5 +1029,37 @@ describe("the hooks (step 7, ADR 0453)", () => {
     const now = Date.parse("2026-11-22T10:00:00Z");
     expect(refreshInMs("2026-11-22T11:00:00Z", now)).toBe(55 * 60_000);
     expect(refreshInMs("2026-11-22T10:01:00Z", now)).toBe(10_000);
+  });
+});
+
+describe("the Courses dashboard and stats on the progress above (stage 67)", () => {
+  it("runs every widget over the rec_* views, and stats counts by course and week", async () => {
+    const dashboardId = extensionDashboardId("courses", "courses");
+    const dashboard = await run<{ widgets: { id: string }[] }>(
+      "dashboard.get",
+      { id: dashboardId },
+      staff(admin),
+    );
+    expect(dashboard.widgets.map((w) => w.id)).toEqual(
+      expect.arrayContaining(["completed", "done-by-week", "quiet"]),
+    );
+    for (const widget of dashboard.widgets) {
+      const result = await run<{ rows: unknown[] }>(
+        "widget.run",
+        { dashboardId, widgetId: widget.id, refresh: true },
+        staff(admin),
+      );
+      expect(Array.isArray(result.rows), widget.id).toBe(true);
+    }
+    const stats = await run<{
+      courses: { courseId: string; lessonsDone: number }[];
+      byWeek: { week: string; done: number }[];
+    }>("x.courses.stats", {}, staff(admin));
+    expect(stats.courses.every((c) => c.courseId.startsWith("rec_"))).toBe(true);
+    const done = stats.courses.reduce((n, c) => n + c.lessonsDone, 0);
+    expect(done).toBeGreaterThan(0);
+    // Each week is the Monday it starts, and the weeks hold every lesson done.
+    expect(stats.byWeek.every((w) => new Date(`${w.week}T00:00:00Z`).getUTCDay() === 1)).toBe(true);
+    expect(stats.byWeek.reduce((n, w) => n + w.done, 0)).toBe(done);
   });
 });

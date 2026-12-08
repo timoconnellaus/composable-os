@@ -106,7 +106,7 @@ function loadRows(db: Kysely<CoreDatabase>, where: { id?: string; userId?: strin
   let query = db.selectFrom("core_agent_job").selectAll();
   if (where.id) query = query.where("id", "=", where.id);
   if (where.userId) query = query.where("user_id", "=", where.userId);
-  return query.orderBy("created_at", "desc").limit(50).execute();
+  return query.orderBy("created_at", "desc").orderBy("id", "desc").limit(50).execute();
 }
 
 function json<T>(value: unknown, fallback: T): T {

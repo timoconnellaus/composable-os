@@ -133,6 +133,62 @@ describe("a unit is one transaction", () => {
     await idleWithNoPath();
   });
 
+  it("a read's READ ONLY is the server's: a write it cannot see coming is refused there (25006)", async () => {
+    // A statement that reads like a read and writes: the handle sends it as a read; the server
+    // refuses it, and the handle runs it again as a write (the write path is the one that may).
+    await db.batch([sql`CREATE SEQUENCE IF NOT EXISTS seq`.compile(q)]);
+    const reader = db.readOnly?.();
+    if (!reader) throw new Error("expected a read-only handle");
+    const rq = reader.query as unknown as Kysely<Tables>;
+    const sneaky = sql`WITH x AS (INSERT INTO item VALUES ('sneaky', 1) RETURNING id) SELECT id FROM x`;
+    await expect(sneaky.execute(rq)).rejects.toBeInstanceOf(ReadOnlyDatabaseError);
+    await expect(sql`SELECT nextval('seq') AS n`.execute(rq)).rejects.toBeInstanceOf(
+      ReadOnlyDatabaseError,
+    );
+    expect(await ids()).toEqual(["base"]);
+    await idleWithNoPath();
+  });
+
+  it("runs at the level asked or not at all: a session at another level refuses the unit (25001)", async () => {
+    // The one connection's default made REPEATABLE READ, as a role's or a database's setting would.
+    const client = await pool.connect();
+    await client.query("SET default_transaction_isolation = 'repeatable read'");
+    client.release();
+    try {
+      const read = await sql`SELECT current_setting('transaction_isolation') AS iso`
+        .execute(q)
+        .catch((thrown: unknown) => thrown);
+      expect(read).toBeInstanceOf(DatabaseError);
+      expect((read as DatabaseError).failure.sqlState).toBe("25001");
+      const write = await db
+        .batch([q.insertInto("item").values({ id: "other-level", n: 1 }).compile()])
+        .catch((thrown: unknown) => thrown);
+      expect((write as DatabaseError).failure.sqlState).toBe("25001");
+    } finally {
+      const reset = await pool.connect();
+      await reset.query("RESET default_transaction_isolation");
+      reset.release();
+    }
+    expect(await ids()).toEqual(["base"]);
+  });
+
+  it("sets its level and READ ONLY with no warning to the client or the server's log", async () => {
+    const client = await pool.connect();
+    const notices: string[] = [];
+    const heard = (notice: { message?: string }) => notices.push(String(notice.message));
+    client.on("notice", heard);
+    client.release();
+    try {
+      await sql`SELECT 1 AS n`.execute(q);
+      await db.batch([q.updateTable("item").set({ n: 1 }).where("id", "=", "base").compile()]);
+    } finally {
+      const again = await pool.connect();
+      again.off("notice", heard);
+      again.release();
+    }
+    expect(notices).toEqual([]);
+  });
+
   it("a read that fails is followed by a unit that works, on the same connection", async () => {
     await expect(sql`SELECT 1 / 0 AS n`.execute(q)).rejects.toBeInstanceOf(DatabaseError);
     await expect(sql`SELECT * FROM no_such_table`.execute(q)).rejects.toBeInstanceOf(DatabaseError);

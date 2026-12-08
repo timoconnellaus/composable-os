@@ -99,7 +99,7 @@ export const connectedAppList = defineOperation({
   async handler(input, ctx) {
     let q = appQuery(ctx.db).where("a.user_id", "=", ctx.user.id);
     if (!input.includeRevoked) q = q.where("a.revoked_at", "is", null);
-    const rows = await q.orderBy("a.created_at", "desc").execute();
+    const rows = await q.orderBy("a.created_at", "desc").orderBy("a.id", "desc").execute();
     return { items: rows.map(toApp) };
   },
 });
@@ -117,7 +117,7 @@ export const connectedAppListAll = defineOperation({
   async handler(input, ctx) {
     let q = appQuery(ctx.db);
     if (!input.includeRevoked) q = q.where("a.revoked_at", "is", null);
-    const rows = await q.orderBy("a.created_at", "desc").execute();
+    const rows = await q.orderBy("a.created_at", "desc").orderBy("a.id", "desc").execute();
     return { items: rows.map(toApp) };
   },
 });

@@ -72,6 +72,43 @@ export interface HyperdriveLike {
 
 const connections = new WeakMap<object, PostgresConnection>();
 
+/** The protocol's Terminate message: 'X' and its length. */
+const TERMINATE = new Uint8Array([0x58, 0, 0, 0, 4]);
+
+/** What `endServerFirst` reads of pg's client, which @types/pg does not declare. */
+interface EndingClient {
+  _ending?: boolean;
+  _ended?: boolean;
+  connection?: {
+    stream?: { write?: (data: Uint8Array) => unknown };
+    once?: (event: "end", listener: () => void) => unknown;
+  };
+}
+
+/**
+ * Ends a unit's client the way the protocol describes: Terminate, then the server closes the
+ * socket and the client's side follows. pg's `end()` closes its side straight after writing
+ * Terminate, and the side that closes first holds the connection's TIME_WAIT. Through Docker
+ * Desktop's port proxy (the local Postgres and CI's) a client-first close at a few hundred
+ * connections a second, a unit each, failed new connections with "Connection terminated
+ * unexpectedly" and nothing in the server's log: 9,491 of 38,400 units in 40 s from one test file
+ * (stage 67 step 9); server-first, none. Through Hyperdrive the order changes nothing the code sees.
+ * A server that does not close within 5 s is closed on as before. Nothing waits for any of it.
+ */
+function endServerFirst(client: pg.Client): void {
+  const own = client as unknown as EndingClient;
+  const wire = own.connection;
+  if (own._ended || !wire?.stream?.write || !wire.once) {
+    void client.end().catch(() => {});
+    return;
+  }
+  // The server's close is then the end pg expects, not "Connection terminated unexpectedly".
+  own._ending = true;
+  const fallback = setTimeout(() => void client.end().catch(() => {}), 5_000);
+  wire.once("end", () => clearTimeout(fallback));
+  wire.stream.write(TERMINATE);
+}
+
 /**
  * The connection source over a Hyperdrive binding, one per binding object (so the handle's caches
  * keyed by it are one per deployment): each unit gets a pg client of its own, connected for it and
@@ -96,9 +133,7 @@ export function hyperdriveConnection(
         throw error;
       }
       const own = client as unknown as PoolClient;
-      own.release = () => {
-        void client.end().catch(() => {});
-      };
+      own.release = () => endServerFirst(client);
       return own;
     },
   };

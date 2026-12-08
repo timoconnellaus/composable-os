@@ -452,6 +452,7 @@ export const meAgreementsList = defineOperation({
         people.map((p) => p.personId),
       )
       .orderBy("a.accepted_at", "desc")
+      .orderBy("a.id", "desc")
       .limit(500)
       .execute()) as AcceptanceRow[];
     const me = customerOf(ctx).personId;
@@ -799,6 +800,7 @@ export const agreementPerson = defineOperation({
     const rows = (await acceptanceRows(ctx)
       .where("a.person_id", "=", input.personId)
       .orderBy("a.accepted_at", "desc")
+      .orderBy("a.id", "desc")
       .limit(200)
       .execute()) as AcceptanceRow[];
     const [people, users, mark] = await Promise.all([
@@ -1173,6 +1175,7 @@ export const agreementHealthReviews = defineOperation({
       .where("a.person_id", "is not", null)
       .where("a.erased_at", "is", null)
       .orderBy("a.accepted_at", "desc")
+      .orderBy("a.id", "desc")
       .limit(500)
       .execute();
     const people = [...new Set(rows.map((r) => r.person_id as string))];

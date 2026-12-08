@@ -6,8 +6,8 @@
 // connection, because Hyperdrive and every production pooler hand a connection to another caller
 // between transactions:
 //
-//   a read     SET TRANSACTION … READ ONLY · set_config(search_path, …, true) · the statement
-//   a batch    SET TRANSACTION … READ COMMITTED · the client's lock · set_config(…) · the statements
+//   a read     set_config(transaction_isolation, transaction_read_only) · the path · the statement
+//   a batch    set_config(transaction_isolation) · the client's lock · the path · the statements
 //
 // A unit goes to the server as ONE extended-protocol message group: Parse, Bind, Describe and
 // Execute for each statement, then a single Sync, with no BEGIN or COMMIT. Postgres runs such a
@@ -221,11 +221,19 @@ interface Statement {
 }
 
 /**
- * A unit's first statement: the implicit transaction's level, and for a read its refusal to write.
- * It must come before any statement that takes a snapshot, so it is always first.
+ * A unit's first statement: the implicit transaction's level, and for a read its refusal to write,
+ * both transaction-local. Not `SET TRANSACTION`: in a group with no BEGIN the server applies it
+ * (the implicit transaction runs to the Sync) but warns "SET TRANSACTION can only be used in
+ * transaction blocks" on every unit, to the client and the server's log (357,686 lines in 15
+ * minutes of the local suites). `set_config` says nothing. It runs in a SELECT, after the
+ * statement's snapshot, so the level can no longer change: where the session's default is another
+ * level the server refuses it (25001, "SET TRANSACTION ISOLATION LEVEL must be called before any
+ * query") and the unit runs nothing, never at another level. READ ONLY can be set at any time
+ * before a write.
  */
-const READ_START = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY";
-const WRITE_START = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED";
+const READ_START =
+  "SELECT set_config('transaction_isolation', 'read committed', true), set_config('transaction_read_only', 'on', true)";
+const WRITE_START = "SELECT set_config('transaction_isolation', 'read committed', true)";
 /** One per unit: the path (client's schema, then extensions), UTC and ISO dates, all transaction-local. */
 const SETTINGS =
   "SELECT set_config('search_path', $1, true), set_config('TimeZone', 'UTC', true), set_config('DateStyle', 'ISO, YMD', true)";

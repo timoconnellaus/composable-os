@@ -142,6 +142,13 @@ Items 1 and 2 are built (PR #822) and measured above.
    plain pg client, as `apps/pg-proof/src/one-sync.ts`, with the handle's type readers and
    `numAffectedRows` added. Beside the database this makes a read 11 to 7 ms and a batch of 5
    21 to 7.
+   *Amended 2026-12-08 (stage 67 step 9):* the first statement is now
+   `SELECT set_config('transaction_isolation', 'read committed', true)`, with
+   `set_config('transaction_read_only', 'on', true)` for a read. `SET TRANSACTION` applied (the
+   implicit transaction runs to the Sync; a write in a read was refused) but the server warned
+   "SET TRANSACTION can only be used in transaction blocks" for every unit, to the client and its
+   log. `set_config` is silent; it runs after the statement's snapshot, so a session whose default
+   is another level refuses the unit (`25001`) rather than running it at that level.
 2. **Listen for `error` on every pool and client** `createPostgresPool` makes, so ending one
    (or the runtime closing its socket) cannot throw.
 3. **Run `prepareDatabase` before a database takes traffic,** or the empty default path reaches

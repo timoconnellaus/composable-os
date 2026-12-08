@@ -301,3 +301,36 @@ describe("a client's schema, made and dropped", () => {
     ).rejects.toMatchObject({ failure: { sqlState: "42P01" } });
   });
 });
+
+describe("a unit's connection over the binding", () => {
+  it("ends server first: Terminate, the server closes, and the client never closes on it", async () => {
+    // The client that closes first holds the connection's TIME_WAIT; at a connection a unit,
+    // client-first closes through Docker Desktop's port proxy failed new connections with
+    // "Connection terminated unexpectedly" (endServerFirst, postgres-fleet.ts).
+    const client = await connection.connect();
+    const pid = (await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]
+      ?.pid;
+    const heard: Error[] = [];
+    client.on("error", (error) => heard.push(error));
+    let closedByClient = false;
+    const end = client.end.bind(client);
+    client.end = (() => {
+      closedByClient = true;
+      return end();
+    }) as typeof client.end;
+    const wire = (client as unknown as { connection: { once(event: "end", f: () => void): void } })
+      .connection;
+    const ended = new Promise<void>((resolve) => wire.once("end", resolve));
+    client.release();
+    await ended;
+    expect(closedByClient).toBe(false);
+    expect(heard).toEqual([]);
+    const other = await connection.connect();
+    try {
+      const left = await other.query("SELECT 1 FROM pg_stat_activity WHERE pid = $1", [pid]);
+      expect(left.rows).toEqual([]);
+    } finally {
+      other.release();
+    }
+  });
+});

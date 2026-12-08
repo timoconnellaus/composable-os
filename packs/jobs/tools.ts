@@ -1531,7 +1531,7 @@ async function unbilledRows(
         "SELECT j.id AS job_id, j.title AS job_title, j.billing AS billing, l.id AS line_id, " +
         "l.kind AS kind, l.description AS description, l.quantity AS quantity, l.unit AS unit, " +
         "l.unit_price AS unit_price, " +
-        "CAST(round(round(coalesce(l.quantity, 0) * coalesce(l.unit_price, 0) * 100, 6)) AS INTEGER) AS amount, " +
+        "CAST(round(round(CAST(coalesce(l.quantity, 0) * coalesce(l.unit_price, 0) * 100 AS NUMERIC), 6)) AS BIGINT) AS amount, " +
         "l.tax_code AS tax_code, l.item_code AS item_code, l.invoice AS invoice " +
         "FROM rec_x_jobs_line l JOIN rec_x_jobs_job j ON j.id = l.job " +
         "WHERE l.state = 'approved' AND (" +

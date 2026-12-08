@@ -346,6 +346,7 @@ export const automationGet = defineOperation({
           }),
         )
         .orderBy("started_at", "desc")
+        .orderBy("id", "desc")
         .limit(1)
         .executeTakeFirst(),
       row.installed_by

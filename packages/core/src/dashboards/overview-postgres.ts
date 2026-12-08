@@ -79,6 +79,25 @@ GROUP BY month ORDER BY month`,
   WHERE l.object_type IN ('courses.course', 'courses.bundle') AND o.state IN ('paid', 'part_paid')
   AND o.paid_at >= :paid_from AND o.paid_at < :paid_to
 GROUP BY month, l.title ORDER BY month, item`,
+  "courses/courses/done-by-week": `SELECT to_char(date_trunc('week', p.done_at), 'YYYY-MM-DD') AS week, count(*) AS done
+FROM rec_x_courses_progress p WHERE p.state = 'done' AND p.done_at >= :paid_from AND p.done_at < :paid_to
+GROUP BY date_trunc('week', p.done_at) ORDER BY week`,
+  "courses/courses/quiet": `SELECT p.id AS id, p.display_name AS student,
+  (SELECT max(g.updated_at) FROM rec_x_courses_progress g WHERE g.holder = p.id) AS last_seen
+FROM rec_x_courses_enrolment e JOIN rec_person p ON p.id = e.holder
+WHERE e.status = 'active' AND NOT EXISTS (
+  SELECT 1 FROM rec_x_courses_progress g WHERE g.holder = e.holder
+  AND g.updated_at >= CAST(:today AS date) - 14)
+GROUP BY p.id, p.display_name ORDER BY last_seen NULLS FIRST, student LIMIT 50`,
+  "leads/leads/converted-this-month": `SELECT count(*) AS value,
+  to_char(date_trunc('month', CAST(:today AS date)), 'YYYY-MM-DD') AS month_start
+FROM rec_x_leads_lead l
+WHERE l.status = 'converted' AND l.converted_at >= date_trunc('month', CAST(:today AS date))
+  AND (:owner IS NULL OR l.owner = :owner)`,
+  "leads/leads/per-week": `SELECT to_char(date_trunc('week', l.created_at), 'YYYY-MM-DD') AS week, count(*) AS leads
+FROM rec_x_leads_lead l
+WHERE l.created_at >= :created_from AND l.created_at < :created_to AND (:owner IS NULL OR l.owner = :owner)
+GROUP BY date_trunc('week', l.created_at) ORDER BY week`,
   "memberships/memberships/revenue-by-month": `SELECT to_char(o.paid_at, 'YYYY-MM') AS month, sum(o.net) / 100.0 AS revenue
 FROM rec_order o JOIN rec_subscription s ON s.id = o.subscription_id
 WHERE s.plan_object = 'memberships.plan' AND o.state IN ('paid', 'part_paid', 'refunded')
