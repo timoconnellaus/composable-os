@@ -38,13 +38,6 @@ export const area: PostgresArea = {
     "test/waitlist.test.ts",
   ],
   knownFailures: {
-    "test/acknowledgements.test.ts": [
-      // records/acknowledge.ts compares who must read by JSON.stringify, and jsonb keeps keys in its own order, so an unchanged value reads as a change.
-      {
-        name: "is changed by a person; once published, by one who manages; never by an AI",
-        until: "the records area",
-      },
-    ],
     "test/agreement-acceptances.test.ts": [
       // query.sql answers an internal error (it reads sqlite_master), not invalid_input.
       {

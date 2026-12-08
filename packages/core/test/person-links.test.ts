@@ -4,6 +4,7 @@
 // dependant going to the Trash, stops it at once, the write's own batch included (the guard); and
 // a merge and an erase of either Person.
 
+import { jsonColumn } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
 import { CompiledQuery } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -908,7 +909,7 @@ describe("merging and erasing People with links", () => {
       "SELECT preview FROM core_pending_action WHERE id = ?",
       again,
     );
-    expect(preview?.preview).toContain("1 moved, 0 ended, 0 deleted");
+    expect(JSON.stringify(jsonColumn(preview?.preview))).toContain("1 moved, 0 ended, 0 deleted");
   });
 
   it("a merge that moves a live link needs people:link: a member is refused, an admin is not", async () => {

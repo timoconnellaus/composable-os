@@ -59,12 +59,12 @@ export async function queueRepointRelations(
       continue;
     }
     if (onPostgres(ctx.db)) {
-      // The many-relation's JSON array of ids (text, as the reconciler writes it), the duplicate's
-      // id replaced by the survivor's once, in the array's order.
+      // The many-relation's JSON array of ids (jsonb, as the reconciler makes it; a text column takes
+      // the jsonb by assignment), the duplicate's id replaced by the survivor's once, in the array's order.
       ctx.write(
         CompiledQuery.raw(
           `UPDATE ${t} SET ${c} = (
-             SELECT CAST(jsonb_agg(v ORDER BY k) AS text) FROM (
+             SELECT jsonb_agg(v ORDER BY k) FROM (
                SELECT CASE WHEN j.value = $1 THEN $2 ELSE j.value END AS v, min(j.k) AS k
                FROM jsonb_array_elements_text(CAST(${t}.${c} AS jsonb)) WITH ORDINALITY AS j(value, k)
                GROUP BY 1

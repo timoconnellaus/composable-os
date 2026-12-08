@@ -4,7 +4,7 @@
 // columns ADR 0019 keeps on purpose). Also: the organisation equivalent (which keeps a body a person
 // is still on, rewritten without its terms; ADR 0320 amendment), sync dropping an erased
 // address on re-ingest, the erase log and its re-apply, and the per-store helpers.
-import { catalogue } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -530,9 +530,9 @@ describe("person.erase reaches every store", () => {
       `SELECT contact, watchers, contact_email, summary FROM x_${ext}_ticket WHERE id = ?`,
       ticketId,
     );
-    expect(ticket).toMatchObject({
+    expect({ ...ticket, watchers: jsonColumn(ticket?.watchers) }).toMatchObject({
       contact: null,
-      watchers: JSON.stringify([bystander.id]),
+      watchers: [bystander.id],
       contact_email: null,
       summary: "Printer broken for [erased]",
     });
@@ -549,19 +549,25 @@ describe("person.erase reaches every store", () => {
     expect(hits).toEqual([]);
 
     // Names, in the contexts known to be about them.
-    const aboutThem = await rawSql.first<{
-      runs: string;
-      notes: number;
-      links: number;
-      nicks: string;
-    }>(
-      `SELECT (SELECT json_group_array(trigger || steps || coalesce(report, '') || coalesce(status_reason, '')) FROM core_automation_runs WHERE id = ?1) AS runs,
-              (SELECT count(*) FROM core_notifications WHERE user_id = ?2) AS notes,
-              (SELECT count(*) FROM x_${ext}_link) AS links,
-              (SELECT coalesce(group_concat(nickname), '') FROM x_${ext}_person) AS nicks`,
-      aboutRun,
+    const runs = (
+      await rawSql.all<{ t: string }>(
+        "SELECT CAST(trigger AS text) || CAST(steps AS text) || coalesce(CAST(report AS text), '') || coalesce(status_reason, '') AS t FROM core_automation_runs WHERE id = ?",
+        aboutRun,
+      )
+    )
+      .map((r) => r.t)
+      .join("\n");
+    const counts = await rawSql.first<{ notes: number; links: number }>(
+      `SELECT (SELECT count(*) FROM core_notifications WHERE user_id = ?) AS notes,
+              (SELECT count(*) FROM x_${ext}_link) AS links`,
       member.id,
     );
+    const nicks = (
+      await rawSql.all<{ nickname: string | null }>(`SELECT nickname FROM x_${ext}_person`)
+    )
+      .map((r) => r.nickname ?? "")
+      .join(",");
+    const aboutThem = { runs, notes: Number(counts?.notes), links: Number(counts?.links), nicks };
     expect(aboutThem?.runs).not.toContain(given);
     expect(aboutThem?.runs).not.toContain(family);
     expect(aboutThem?.notes).toBe(0);
@@ -570,7 +576,7 @@ describe("person.erase reaches every store", () => {
       "SELECT steps FROM core_automation_runs WHERE id = ?",
       mentionRun,
     );
-    expect(mention?.steps).toContain("Unrelated line");
+    expect(JSON.stringify(jsonColumn(mention?.steps))).toContain("Unrelated line");
 
     // The address is on the erased-address list, as a hash only.
     const listed = await rawSql.first<{ n: number }>(
