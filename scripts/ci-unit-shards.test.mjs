@@ -62,6 +62,25 @@ test("a package in two shards fails", () => {
   assert.match(coverageProblems(["a", "b"], runs).join(), /a is in more than one shard/);
 });
 
+test("a package in two groups runs a different suite in each", () => {
+  const d1 = (i) => ({ ...core(i, 2), suite: "d1", args: ["--db=d1", `--shard=${i}/2`] });
+  const pg = { name: "core postgres 1/1", group: "core postgres", suite: "postgres" };
+  const runs = [
+    { shard: d1(1), packages: ["core"] },
+    { shard: d1(2), packages: ["core"] },
+    { shard: { ...pg, args: ["--db=postgres", "--shard=1/1"] }, packages: ["core"] },
+  ];
+  assert.deepEqual(coverageProblems(["core"], runs), []);
+  const same = [...runs.slice(0, 2), { ...runs[2], shard: { ...runs[2].shard, suite: "d1" } }];
+  assert.match(coverageProblems(["core"], same).join(), /core is in more than one shard/);
+  const unnamed = [
+    ...runs.slice(0, 2),
+    { ...runs[2], shard: { ...runs[2].shard, suite: undefined } },
+  ];
+  assert.match(coverageProblems(["core"], unnamed).join(), /core is in more than one shard/);
+  assert.ok(SHARDS.some((s) => s.name.startsWith("core postgres ")));
+});
+
 test("a split package must have every part, 1/n to n/n", () => {
   const missing = [
     { shard: core(1, 3), packages: ["core"] },
