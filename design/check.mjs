@@ -6,10 +6,13 @@
 // Fails when two top-level layers on a page overlap: a frame or a component set that grew over
 // its neighbour hides part of both from whoever reviews the page.
 //
-// In a product file (one with a "Components" page) it also lists the plain layers inside screens:
+// In a product file (design/apps/<product>.figcraft) it also lists the plain layers inside screens:
 // a screen is built only from instances (design/README.md, How the design files are laid out), so
 // each plain frame or text there is a part that should be a component. It lists them and does not
 // fail, until the count reaches none.
+//
+// Fails when a layer carries a raw value where a library variable belongs: a fill, stroke, text
+// colour, corner radius, gap, padding, font family, weight or size that is not bound.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -63,9 +66,10 @@ function documentOf(file) {
 
 /** Plain layers inside the screens of a product file, as "page / screen: layer (kind)". */
 function plainLayersInScreens(file) {
+  // A product file is design/apps/<product>.figcraft; the libraries and the older files are not.
+  if (!/\/apps\/[^/]+\.figcraft$/.test(file)) return [];
   const { pages, nodes } = documentOf(file);
   const named = (id) => nodes[id]?.name;
-  if (!pages.some((page) => named(page) === "Components")) return [];
   const isInstance = (node) => node.kind?.type === "instance" || node.type === "instance";
   const found = [];
   const walk = (id, where) => {
@@ -93,11 +97,62 @@ function plainLayersInScreens(file) {
   return found;
 }
 
+/**
+ * Layers that carry a raw value where a library variable belongs (design/README.md, How the
+ * design files are laid out): a fill, stroke, text colour, corner radius, gap, padding, font
+ * family, weight or size that is not bound. Layers an instance brings with it are the
+ * component's and are counted in the component's own file. Returns "page: layer (kinds)".
+ */
+function unboundValues(file) {
+  const { pages, nodes } = documentOf(file);
+  const found = [];
+  const painted = (paints) =>
+    (paints ?? []).some((paint) => paint.visible !== false && paint.type !== "image");
+  const walk = (id, page) => {
+    const node = nodes[id];
+    if (!node) return;
+    if (!node.mirror && !node.source) {
+      const bound = Object.keys(node.bound ?? {});
+      const has = (start) => bound.some((key) => key.startsWith(start));
+      const kinds = [];
+      if (painted(node.fills) && !has("fill"))
+        kinds.push(node.type === "text" ? "text colour" : "fill");
+      if (painted(node.strokes) && !has("stroke")) kinds.push("stroke");
+      if (
+        (node.corners?.radii ?? []).some((radius) => radius > 0) &&
+        !has("cornerRadius") &&
+        !has("topLeftRadius")
+      )
+        kinds.push("corner radius");
+      if (node.layout?.mode && node.layout.mode !== "none") {
+        if (node.layout.gap > 0 && !has("gap") && !has("itemSpacing")) kinds.push("gap");
+        if ((node.layout.padding ?? []).some((side) => side > 0) && !has("padding"))
+          kinds.push("padding");
+      }
+      if (node.type === "text") {
+        if (!has("fontFamily")) kinds.push("font family");
+        if (!has("fontWeight") && !has("fontStyle")) kinds.push("font weight");
+        if (!has("fontSize")) kinds.push("font size");
+      }
+      if (kinds.length > 0) found.push({ page, layer: node.name ?? node.type, kinds });
+    }
+    for (const child of node.children ?? []) walk(child, page);
+  };
+  for (const page of pages)
+    for (const child of nodes[page].children ?? []) walk(child, nodes[page].name);
+  return found;
+}
+
 const files = process.argv.length > 2 ? process.argv.slice(2) : filesUnder(root);
 const problems = [];
 const plain = [];
+const unbound = [];
 for (const file of files) {
-  plain.push(...plainLayersInScreens(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
+  plain.push(
+    ...plainLayersInScreens(file).map((line) => `${relative(process.cwd(), file)}, ${line}`),
+  );
+  const raw = unboundValues(file);
+  if (raw.length > 0) unbound.push({ file: relative(process.cwd(), file), raw });
   const [pages] = run(file, [{ command: "page.list", params: {} }]);
   for (const page of pages) {
     if (page.divider) continue;
@@ -131,6 +186,24 @@ if (plain.length > 0) {
     `\n${plain.length} plain layer${plain.length === 1 ? "" : "s"} inside screens: each should be an instance of a component.\n`,
   );
 }
+if (unbound.length > 0) {
+  // Every layer is listed for a file with few; a file with many gets a count for each page.
+  for (const { file, raw } of unbound) {
+    if (raw.length <= 200 || process.env.DESIGN_CHECK_LIST === "1") {
+      for (const { page, layer, kinds } of raw)
+        console.error(`${file}, page "${page}": ${layer} (${kinds.join(", ")})`);
+    } else {
+      const perPage = new Map();
+      for (const { page } of raw) perPage.set(page, (perPage.get(page) ?? 0) + 1);
+      for (const [page, count] of perPage)
+        console.error(`${file}, page "${page}": ${count} layers`);
+    }
+    console.error(`${file}: ${raw.length} layer${raw.length === 1 ? "" : "s"} with a raw value\n`);
+  }
+  console.error(
+    "A raw value belongs only in the library's variables: bind each to a variable. DESIGN_CHECK_LIST=1 lists every layer.\n",
+  );
+}
 if (problems.length > 0) {
   console.error(problems.join("\n"));
   console.error(
@@ -138,6 +211,7 @@ if (problems.length > 0) {
   );
   process.exit(1);
 }
+if (unbound.length > 0) process.exit(1);
 console.log(
   `${files.length} design file${files.length === 1 ? "" : "s"} checked: nothing overlaps.`,
 );

@@ -115,6 +115,13 @@ flow.
   on its "Components" page. `node design/check.mjs` lists the plain layers left inside screens.
 - A part drawn twice becomes a component. If a second product needs it, it moves to the library.
 - A page holds more than one theme, so the theme is set on each screen's frame, not on the page.
+- No layer in any design file carries a raw value. Every fill, stroke, text colour, corner radius,
+  gap, padding, font family, weight and size is bound to a library variable or comes from a
+  component. Raw values exist only inside the library's variables. `node design/check.mjs` lists
+  each layer with a raw value and fails on any. Where no variable fits, none is invented in a
+  product file: the library gains it.
+- Still missing from the library, so still raw in `apps/gym.figcraft` (52 layers): spacing steps for
+  gap and padding, and a text size for the gym's name on the member shell (15).
 
 ## Working on a file
 
