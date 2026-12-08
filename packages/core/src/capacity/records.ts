@@ -237,8 +237,12 @@ export function backfillCounters(input: {
   placesColumn: string;
   pool?: { column: string; object: string } | undefined;
   now: string;
+  /** Postgres (stage 67 step 7): the places column is a number, so its kind needs no test. */
+  pg?: boolean;
 }): CompiledQuery {
-  const places = `CASE WHEN typeof(t.${input.placesColumn}) IN ('integer', 'real') AND t.${input.placesColumn} >= 0 THEN CAST(t.${input.placesColumn} AS INTEGER) END`;
+  const places = input.pg
+    ? `CASE WHEN t.${input.placesColumn} >= 0 THEN CAST(trunc(t.${input.placesColumn}) AS bigint) END`
+    : `CASE WHEN typeof(t.${input.placesColumn}) IN ('integer', 'real') AND t.${input.placesColumn} >= 0 THEN CAST(t.${input.placesColumn} AS INTEGER) END`;
   const poolRecord = input.pool
     ? `(SELECT p.record_id FROM core_capacity p WHERE p.object_type = ? AND p.record_id = t.${input.pool.column})`
     : "NULL";
