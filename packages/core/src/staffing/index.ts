@@ -18,7 +18,7 @@
 //   them in the database (staffing/sql.ts); what is here fills them in a create's values, and reads
 //   before a write of the record that every shift following it stays free, naming whoever would be
 //   on two shifts at once, with each shift's warnings and notices.
-import { dialectOf } from "@composable-os/db";
+import { dialectOf, onPostgres } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { addDaysToDate } from "../automations/cron.ts";
 import {
@@ -194,7 +194,7 @@ async function marginsOf(
   if (!table) return { before: 0, after: 0 };
   const row = await sql
     .raw<{ before: number; after: number }>(
-      `SELECT ${marginSeconds(column(def.claimBefore), dialectOf(ctx.db))} AS before, ${marginSeconds(column(def.claimAfter), dialectOf(ctx.db))} AS after FROM ${table} m WHERE m.id = ${literal(kind)}`,
+      `SELECT ${marginSeconds(column(def.claimBefore), onPostgres(ctx.db))} AS before, ${marginSeconds(column(def.claimAfter), onPostgres(ctx.db))} AS after FROM ${table} m WHERE m.id = ${literal(kind)}`,
     )
     .execute(ctx.db);
   return {
@@ -1056,10 +1056,9 @@ export async function holderWritten(
       continue;
     }
     const mine = selectClaims(
-      t,
+      { ...t, pg: onPostgres(ctx.db) },
       `r.${t.who} = ${literal(id)}`,
       literal(account),
-      dialectOf(ctx.db),
     );
     const outside = await sql
       .raw<{
