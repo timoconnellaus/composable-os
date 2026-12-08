@@ -111,8 +111,9 @@ A client repo (stage 24)
                                          --accept: record them as merged by hand)
                                          (cos add with no block lists them, with their skins)
   cos product copy <product>             in a client repo: a bespoke product started from one the
-                                         platform ships (gym, crm): its menu written into
-                                         product.ts, to change freely, and its packs listed;
+                                         repo's release ships (its client kit's products.json):
+                                         its menu written into product.ts, to change freely,
+                                         and its packs listed;
                                          cos deploy checks the menu and pins it by hash
   cos client generate                    in a client repo: each app's typed client, again (and
                                          the mobile app's brand.ts from product.ts)
