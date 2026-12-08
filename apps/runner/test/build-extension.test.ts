@@ -24,6 +24,7 @@ import { createCrmDb } from "@composable-os/db";
 import { previewCopyOf } from "@composable-os/db/client-draft";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { extensionHost } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createAdmin, db, install, refusal, source, unique } from "./helpers.ts";
 
 const copy = previewCopyOf(env);
@@ -309,11 +310,11 @@ describe("an extension in the draft (criteria 1, 4)", () => {
       .executeTakeFirstOrThrow();
     expect(row).toEqual({ commit_oid: built.commit, status: "active", source: "runtime" });
     // Applied by the person publishing, on the builder's surface: never queued.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first(
       "SELECT actor, outcome, pending_action_id FROM core_audit WHERE operation = 'extension.apply' AND user_id = ? AND input LIKE ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(owner.id, `%${built.commit}%`)
-      .first();
+      owner.id,
+      `%${built.commit}%`,
+    );
     expect(audit).toEqual({ actor: "human", outcome: "ok", pending_action_id: null });
   });
 
@@ -407,9 +408,10 @@ describe("removing a field and going back (criterion 5)", () => {
     expect(removed.failed).toBeNull();
     // Hidden, never dropped: the column and its value are still there.
     expect(await columnsOf(env.DB, `x_${id}_project`)).toContain("budget");
-    const kept = await env.DB.prepare(`SELECT budget FROM x_${id}_project WHERE id = ?`)
-      .bind(made.id)
-      .first<{ budget: number }>();
+    const kept = await rawSql.first<{ budget: number }>(
+      `SELECT budget FROM x_${id}_project WHERE id = ?`,
+      made.id,
+    );
     expect(kept?.budget).toBe(1200);
 
     await asPerson("build.goBack", { version: first.version });

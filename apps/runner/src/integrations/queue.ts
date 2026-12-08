@@ -201,22 +201,26 @@ export class HostQueue extends RpcTarget {
     const now = new Date().toISOString();
     const o = caller.origin;
     try {
-      await this.#host.env.DB.prepare(
-        `INSERT INTO core_audit_read_counts (hour, actor, user_id, caller, operation, count, simulated, first_at, last_at)
-         VALUES (?, ?, ?, ?, ?, 1, 0, ?, ?)
-         ON CONFLICT (hour, actor, user_id, caller, operation)
-         DO UPDATE SET count = count + 1, last_at = excluded.last_at`,
-      )
-        .bind(
-          readCountHour(now),
-          caller.actor,
-          caller.userId,
-          o.sessionId ?? o.extensionId ?? o.automationId ?? o.clientId ?? "",
-          `gatekeeper.${this.#host.vendor}.observe`,
-          now,
-          now,
+      await createCrmDb(this.#host.env.DB)
+        .query.insertInto("core_audit_read_counts")
+        .values({
+          hour: readCountHour(now),
+          actor: caller.actor,
+          user_id: caller.userId,
+          caller: o.sessionId ?? o.extensionId ?? o.automationId ?? o.clientId ?? "",
+          operation: `gatekeeper.${this.#host.vendor}.observe`,
+          count: 1,
+          simulated: 0,
+          first_at: now,
+          last_at: now,
+        })
+        .onConflict((oc) =>
+          oc.columns(["hour", "actor", "user_id", "caller", "operation"]).doUpdateSet((eb) => ({
+            count: eb("core_audit_read_counts.count", "+", 1),
+            last_at: eb.ref("excluded.last_at"),
+          })),
         )
-        .run();
+        .execute();
     } catch (error) {
       console.error("failed to count an observation", error);
     }

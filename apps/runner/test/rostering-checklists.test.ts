@@ -22,6 +22,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, queriesOf, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -113,11 +114,15 @@ async function account(name: string, role: "member" | "viewer" = "member"): Prom
   const id = newId("user");
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role };
 }
 /** A staff account given a pack role by a human admin. */
@@ -184,15 +189,13 @@ const tick = (user: ActingUser, id: string, step: number, extra: Record<string, 
 const done = (user: ActingUser, id: string, extra: Record<string, unknown> = {}) =>
   run("x.rostering.checklistDone", { object: SHIFT, id, ...extra }, asUser(user));
 const runRow = (record: string) =>
-  env.DB.prepare("SELECT * FROM core_checklist_run WHERE object_type = ? AND record_id = ?")
-    .bind(SHIFT, record)
-    .first<{
-      id: string;
-      state: string;
-      account_id: string | null;
-      missed_steps: string | null;
-      opens: number;
-    }>();
+  rawSql.first<{
+    id: string;
+    state: string;
+    account_id: string | null;
+    missed_steps: string | null;
+    opens: number;
+  }>("SELECT * FROM core_checklist_run WHERE object_type = ? AND record_id = ?", SHIFT, record);
 
 beforeAll(async () => {
   admin = await createAdmin();
@@ -398,7 +401,7 @@ describe("who ticks", () => {
       "SELECT coalesce(error, '') || logs || operations AS t FROM core_extension_runs",
       "SELECT title || coalesce(body, '') AS t FROM core_notifications",
     ]) {
-      const { results } = await env.DB.prepare(query).all<{ t: string }>();
+      const results = await rawSql.all<{ t: string }>(query);
       expect(results.map((r) => r.t).join("\n"), query).not.toContain("Two floats short");
     }
     expect((await view(person, s)).run?.steps[0]?.tick?.note).toBe("Two floats short");
@@ -429,9 +432,10 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
     expect(await rule(done(person, s))).toBe("checklist_closed");
     const id = r?.id as string;
     const tickId = (
-      await env.DB.prepare("SELECT id FROM core_checklist_tick WHERE run_id = ? LIMIT 1")
-        .bind(id)
-        .first<{ id: string }>()
+      await rawSql.first<{ id: string }>(
+        "SELECT id FROM core_checklist_tick WHERE run_id = ? LIMIT 1",
+        id,
+      )
     )?.id as string;
     const now = new Date().toISOString();
     const otherPerson = await account(unique("Other Ot"));
@@ -477,13 +481,10 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
         [SHIFT, s, now],
       ],
     ] as const) {
-      const error = await env.DB.prepare(statement[0])
-        .bind(...statement[1])
-        .run()
-        .then(
-          () => null,
-          (e: Error) => e.message,
-        );
+      const error = await rawSql.run(statement[0], ...statement[1]).then(
+        () => null,
+        (e: Error) => e.message,
+      );
       expect([statement[0], error]).toEqual([
         statement[0],
         expect.stringMatching(/core_checklist_(closed|fixed)/),
@@ -495,9 +496,7 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
     // A correction is a note beside it, by someone who rosters, never a change to a tick.
     await run("x.rostering.checklistCorrect", { run: id, text: "The alarm was set late" }, staff());
     const noteId = (
-      await env.DB.prepare("SELECT id FROM core_checklist_note WHERE run_id = ?")
-        .bind(id)
-        .first<{ id: string }>()
+      await rawSql.first<{ id: string }>("SELECT id FROM core_checklist_note WHERE run_id = ?", id)
     )?.id as string;
     for (const statement of [
       [
@@ -512,13 +511,10 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
       ["UPDATE core_checklist_note SET text = 'x' WHERE id = ?", [noteId]],
       ["DELETE FROM core_checklist_note WHERE id = ?", [noteId]],
     ] as const) {
-      const error = await env.DB.prepare(statement[0])
-        .bind(...statement[1])
-        .run()
-        .then(
-          () => null,
-          (e: Error) => e.message,
-        );
+      const error = await rawSql.run(statement[0], ...statement[1]).then(
+        () => null,
+        (e: Error) => e.message,
+      );
       expect([statement[0], error]).toEqual([
         statement[0],
         expect.stringMatching(/core_checklist_fixed/),
@@ -550,16 +546,15 @@ describe("a run not done by its close and grace is missed", () => {
     expect(JSON.parse(r?.missed_steps ?? "[]")).toEqual([1]);
     const v = await view(person, s);
     expect(v.run?.steps.map((x) => x.missed)).toEqual([false, true]);
-    const told = await env.DB.prepare(
+    const told = await rawSql.all<{ user_id: string; body: string; human_only: number }>(
       "SELECT user_id, title, body, human_only FROM core_notifications WHERE title LIKE ?",
-    )
-      .bind(`%${name}%`)
-      .all<{ user_id: string; body: string; human_only: number }>();
-    expect(told.results.map((n) => n.user_id)).toContain(admin.id);
-    expect(
-      told.results.every((n) => n.body.includes("Heating on") && !n.body.includes("Unlock")),
-    ).toBe(true);
-    expect(told.results.every((n) => n.human_only === 1)).toBe(true);
+      `%${name}%`,
+    );
+    expect(told.map((n) => n.user_id)).toContain(admin.id);
+    expect(told.every((n) => n.body.includes("Heating on") && !n.body.includes("Unlock"))).toBe(
+      true,
+    );
+    expect(told.every((n) => n.human_only === 1)).toBe(true);
     // Missed is closed too.
     expect(await rule(tick(person, s, 1))).toMatch(/checklist_(closed|window)/);
   });
@@ -578,10 +573,10 @@ describe("a run is read by its person and those who roster only", () => {
     expect((await view(admin, s)).run?.steps[0]?.tick?.note).toBe("Plasters low");
     expect(await rule(view(colleague, s))).toBe("not_found");
     // In no rec_* view: no view of the database names a checklist table.
-    const views = await env.DB.prepare(
+    const views = await rawSql.all<{ name: string }>(
       "SELECT name FROM sqlite_schema WHERE type = 'view' AND sql LIKE '%core_checklist%'",
-    ).all<{ name: string }>();
-    expect(views.results).toEqual([]);
+    );
+    expect(views).toEqual([]);
     // So no SQL a member may run, and no export of any object, reaches it.
     const sql = await refusal(
       run(
@@ -664,7 +659,7 @@ describe("the shift changes mid-run", () => {
     expect((await runRow(cancelled))?.state).toBe("cancelled");
     expect((await runRow(trashed))?.state).toBe("cancelled");
     // The Trash's purge of a shift with a closed run is not refused by the run's triggers.
-    await env.DB.prepare(`DELETE FROM ${"x_rostering_shift"} WHERE id = ?`).bind(trashed).run();
+    await rawSql.run(`DELETE FROM ${"x_rostering_shift"} WHERE id = ?`, trashed);
   });
 
   it("its person deactivated mid-run: the shift under way keeps them, someone who rosters ticks for them", async () => {
@@ -756,9 +751,10 @@ describe("which checklist a duty carries is a rosterer's (the review of PR #298,
     const rosterer = await account(unique("Rosterer Rs"));
     await run("user.setPermissions", { id: rosterer.id, permissions: [MANAGE] }, staff());
     await run("approval.approve", { actionIds: [actionId] }, asUser(rosterer));
-    const stored = await env.DB.prepare("SELECT checklist FROM x_rostering_duty WHERE id = ?")
-      .bind(duty)
-      .first<{ checklist: string }>();
+    const stored = await rawSql.first<{ checklist: string }>(
+      "SELECT checklist FROM x_rostering_duty WHERE id = ?",
+      duty,
+    );
     expect(stored?.checklist).toBe(second);
     await run(
       "record.update",
@@ -836,20 +832,24 @@ describe("cancelling or binning a shift that has started is a rosterer's (item 1
     await cron();
     // Only a path that does not ask who rosters leaves this mark (a product with no rosterers'
     // declaration): the host's rule at the close is what is checked here.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_checklist_run SET ended_at = ?, ended_by = NULL WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(new Date().toISOString(), SHIFT, s)
-      .run();
-    await env.DB.prepare("UPDATE x_rostering_shift SET deleted_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), s)
-      .run();
+      new Date().toISOString(),
+      SHIFT,
+      s,
+    );
+    await rawSql.run(
+      "UPDATE x_rostering_shift SET deleted_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      s,
+    );
     await cron(new Date(Date.now() + 6 * MINUTE));
     expect((await runRow(s))?.state).toBe("missed");
-    const told = await env.DB.prepare("SELECT body FROM core_notifications WHERE title LIKE ?")
-      .bind(`%${name}%`)
-      .all<{ body: string }>();
-    expect(told.results.length).toBeGreaterThan(0);
+    const told = await rawSql.all<{ body: string }>(
+      "SELECT body FROM core_notifications WHERE title LIKE ?",
+      `%${name}%`,
+    );
+    expect(told.length).toBeGreaterThan(0);
   });
 });
 
@@ -891,12 +891,11 @@ describe("reassigned mid-run, and every tick kept (items 3 and 4)", () => {
     expect(asFirst.run?.steps[0]?.history[0]?.note).toBe("Earlier words");
     // A clear is a tick too.
     await tick(admin, s, 0, { state: "clear", forWhy: "Do it again" });
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all<{ state: string }>(
       "SELECT t.state FROM core_checklist_tick t JOIN core_checklist_run r ON r.id = t.run_id WHERE r.record_id = ? AND t.position = 0 ORDER BY t.ticked_at, t.id",
-    )
-      .bind(s)
-      .all<{ state: string }>();
-    expect(rows.results.map((r) => r.state)).toEqual(["done", "not_done", "cleared"]);
+      s,
+    );
+    expect(rows.map((r) => r.state)).toEqual(["done", "not_done", "cleared"]);
     expect((await view(admin, s)).run?.steps[0]?.tick).toBeNull();
   });
 
@@ -905,11 +904,10 @@ describe("reassigned mid-run, and every tick kept (items 3 and 4)", () => {
     const person = await account(unique("Insert In"));
     const s = await shiftOf(duty, -10 * MINUTE, person.id);
     await tick(person, s, 0);
-    const t = await env.DB.prepare(
+    const t = await rawSql.first<{ id: string; run_id: string }>(
       "SELECT t.id, t.run_id FROM core_checklist_tick t JOIN core_checklist_run r ON r.id = t.run_id WHERE r.record_id = ?",
-    )
-      .bind(s)
-      .first<{ id: string; run_id: string }>();
+      s,
+    );
     const now = new Date().toISOString();
     for (const statement of [
       ["UPDATE core_checklist_tick SET note = 'x' WHERE id = ?", [t?.id]],
@@ -924,13 +922,10 @@ describe("reassigned mid-run, and every tick kept (items 3 and 4)", () => {
         [t?.id, t?.run_id, now],
       ],
     ] as const) {
-      const error = await env.DB.prepare(statement[0])
-        .bind(...statement[1])
-        .run()
-        .then(
-          () => null,
-          (e: Error) => e.message,
-        );
+      const error = await rawSql.run(statement[0], ...statement[1]).then(
+        () => null,
+        (e: Error) => e.message,
+      );
       expect([statement[0], error]).toEqual([
         statement[0],
         expect.stringMatching(/core_checklist_fixed/),
@@ -940,11 +935,8 @@ describe("reassigned mid-run, and every tick kept (items 3 and 4)", () => {
     const second = await shiftOf(duty, -9 * MINUTE, (await account(unique("Db Db"))).id);
     await cron();
     const r = await runRow(second);
-    const incomplete = await env.DB.prepare(
-      "UPDATE core_checklist_run SET state = 'done', closed_at = ? WHERE id = ?",
-    )
-      .bind(now, r?.id)
-      .run()
+    const incomplete = await rawSql
+      .run("UPDATE core_checklist_run SET state = 'done', closed_at = ? WHERE id = ?", now, r?.id)
       .then(
         () => null,
         (e: Error) => e.message,
@@ -989,11 +981,9 @@ describe("the cron's quiet minute and its floor (items 6 and 7)", () => {
     for (let i = 0; i < 5; i++) await runChecklistDue(db, { clock: () => at });
     const count = async () =>
       (
-        await env.DB.prepare(
-          "SELECT count(*) AS n FROM core_audit WHERE operation = 'checklist.due'",
-        ).first<{
+        await rawSql.first<{
           n: number;
-        }>()
+        }>("SELECT count(*) AS n FROM core_audit WHERE operation = 'checklist.due'")
       )?.n;
     const before = await count();
     for (let i = 0; i < 3; i++) await runChecklistDue(db, { clock: () => at });
@@ -1007,8 +997,7 @@ describe("the cron's quiet minute and its floor (items 6 and 7)", () => {
     const s = await shiftOf(duty, 45 * DAY, (await account(unique("Floor Fl"))).id);
     const floor = { automation: { write: "review" as const } };
     const pending = async () =>
-      (await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{ n: number }>())
-        ?.n ?? 0;
+      (await rawSql.first<{ n: number }>("SELECT count(*) AS n FROM core_pending_action"))?.n ?? 0;
     const before = await pending();
     await runChecklistDue(db, { floor, clock: () => new Date(Date.now() + 45 * DAY - HOUR) });
     expect(await pending()).toBe(before);
@@ -1031,11 +1020,10 @@ describe("the largest checklist (item 8) and required steps only (item 9)", () =
     }
     const at = new Date(Date.now() + 50 * DAY - HOUR);
     await runChecklistDue(db, { clock: () => at });
-    const made = await env.DB.prepare(
+    const made = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_checklist_run WHERE record_id IN (SELECT value FROM json_each(?))",
-    )
-      .bind(JSON.stringify(ids))
-      .first<{ n: number }>();
+      JSON.stringify(ids),
+    );
     expect(made?.n).toBe(200);
     // Missed: only the required steps nobody ticked.
     const late = new Date(Date.now() + 50 * DAY + 8 * HOUR + 3 * HOUR);
@@ -1167,9 +1155,9 @@ describe("a run keeps its checklist once open, and the minute stays quiet (secon
     await run("record.update", { object: DUTY, id: duty, values: { checklist: second } }, staff());
     const count = async () =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_audit WHERE operation = 'checklist.due'",
-        ).first<{ n: number }>()
+        )
       )?.n;
     // Settle anything else, then two quiet minutes.
     for (let i = 0; i < 3; i++) await cron();
@@ -1199,11 +1187,14 @@ describe("a step's ticks are capped (second review, item 6)", () => {
     expect(step.historyTruncated).toBe(true);
     // The database holds it too, for every writer.
     const runId = (await runRow(s))?.id;
-    const error = await env.DB.prepare(
-      "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES ('ckt_over', ?, 0, 'done', ?, ?, 0, ?)",
-    )
-      .bind(runId, person.id, person.id, new Date().toISOString())
-      .run()
+    const error = await rawSql
+      .run(
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES ('ckt_over', ?, 0, 'done', ?, ?, 0, ?)",
+        runId,
+        person.id,
+        person.id,
+        new Date().toISOString(),
+      )
       .then(
         () => null,
         (e: Error) => e.message,

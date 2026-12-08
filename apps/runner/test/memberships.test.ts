@@ -23,6 +23,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
 import { filesByName, packFiles } from "./pack-files.ts";
 
@@ -223,11 +224,10 @@ describe("a membership, through the fake provider", () => {
     expect(membership.period?.left).toBe(3);
     // The membership starting is the member's journey signal, written by the host in the batch
     // that granted it (stage 53, ADR 0802): a trial is a start, not a trial ended.
-    const { results: signals } = await env.DB.prepare(
+    const signals = await rawSql.all(
       "SELECT signal, record_id, standing, bulk FROM core_person_signal WHERE person_id = ?",
-    )
-      .bind(member.personId)
-      .all();
+      member.personId,
+    );
     expect(signals).toEqual([
       { signal: "memberships.started", record_id: membership.id, standing: "host", bulk: 0 },
     ]);
@@ -445,11 +445,10 @@ describe("passes", () => {
     expect(JSON.stringify(again)).toContain("once_per_person");
     const bought = await refusal(run("x.memberships.buy", { passTypeId: intro }, as(member)));
     expect(JSON.stringify(bought)).toContain("once_per_person");
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT state, source, given_by, order_id FROM core_sellable_once WHERE person_id = ?",
-    )
-      .bind(member.personId)
-      .first();
+      member.personId,
+    );
     expect(row).toEqual({ state: "used", source: "by_hand", given_by: admin.id, order_id: null });
   });
 });

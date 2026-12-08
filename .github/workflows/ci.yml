@@ -222,12 +222,13 @@ jobs:
       matrix: ${{ fromJSON(needs.changes.outputs.unit_matrix) }}
     # The local Postgres the Postgres suites reach (stage 67, ADR 1101): the same image and host
     # port as `node scripts/postgres.mjs`, for the shards that run them: core's Postgres shards
-    # (`core postgres i/n`, each its share of the files the areas list, packages/core/scripts/test.mjs)
-    # and the rest (@composable-os/db). Core's D1 thirds run no Postgres. Another shard's image is
-    # empty, which starts no service.
+    # (`core postgres i/n`, each its share of the files the areas list, packages/core/scripts/test.mjs),
+    # the app's and the runner's (each runs its share of its listed files, apps/*/scripts/test.mjs)
+    # and the rest (@composable-os/db, @composable-os/auth). Core's D1 thirds run no Postgres.
+    # Another shard's image is empty, which starts no service.
     services:
       postgres:
-        image: ${{ (startsWith(matrix.shard, 'core postgres ') || matrix.shard == 'the rest') && 'postgres:17' || '' }}
+        image: ${{ (startsWith(matrix.shard, 'core postgres ') || startsWith(matrix.shard, 'app ') || startsWith(matrix.shard, 'runner ') || matrix.shard == 'the rest') && 'postgres:17' || '' }}
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: cos

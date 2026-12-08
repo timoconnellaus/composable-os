@@ -8,6 +8,7 @@ import { createCrmDb } from "@composable-os/db";
 import { manifestSchema } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runOperation } from "../src/server/operations.ts";
+import { rawSql } from "./database.ts";
 import {
   appFor,
   call,
@@ -108,11 +109,10 @@ describe("an MCP client asks for a publish; a person approves (criterion 12)", (
       expect(asked.data).toMatchObject({ status: "pending_approval", operation: "record.publish" });
       const actionId = asked.data.actionId as string;
       // Not live while it waits.
-      const before = await env.DB.prepare(
+      const before = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_publish_version WHERE record_id = ?",
-      )
-        .bind(id)
-        .first<{ n: number }>();
+        id,
+      );
       expect(before?.n).toBe(0);
       // The client cannot approve it, by either approval operation.
       for (const [name, input] of [
@@ -152,11 +152,10 @@ describe("an MCP client asks for a publish; a person approves (criterion 12)", (
     };
     expect(out.results[0]?.status).toBe("failed");
     expect(out.results[0]?.statusReason).toMatch(/changed after this publish was asked for/);
-    const versions = await env.DB.prepare(
+    const versions = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_publish_version WHERE record_id = ?",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(versions?.n).toBe(0);
   });
 });

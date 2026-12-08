@@ -26,6 +26,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { formPage, formPageClient } from "../../../packs/forms/client/page.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -279,9 +280,10 @@ describe("a personal link's page (the security review of PR #458)", { timeout: 6
     const token = await linkToken(db.query, made.id, member.personId, now);
     const used = async () =>
       (
-        await env.DB.prepare("SELECT used_at FROM core_intake_link WHERE id = ?")
-          .bind(made.id)
-          .first<{ used_at: string | null }>()
+        await rawSql.first<{ used_at: string | null }>(
+          "SELECT used_at FROM core_intake_link WHERE id = ?",
+          made.id,
+        )
       )?.used_at ?? null;
 
     // Opened three times (the person, a mail scanner, a reload): the page each time, nothing used.

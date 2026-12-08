@@ -6,7 +6,7 @@
 // the statements a paid order's confirm costs. Acceptance criteria 1, 3, 4 (as far as orders go),
 // 10 (order.start refuses), 16, 17 (stock.adjust), 19 (the runtime refusal) and 20 (the confirm).
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, onPostgres } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -674,6 +674,9 @@ describe("the ledger", () => {
       id,
     );
     const movement = row as Record<string, unknown>;
+    // SQLite's own statement shapes (`OR REPLACE`, `REPLACE INTO`) are tried on D1 only:
+    // Postgres has none of them.
+    const sqliteOnly = /OR REPLACE|^REPLACE/;
     const shapes = [
       rawSql.statement("UPDATE core_stock_movement SET quantity = 60 WHERE id = ?", movement.id),
       rawSql.statement(
@@ -704,6 +707,7 @@ describe("the ledger", () => {
       ),
     ];
     for (const shape of shapes) {
+      if (onPostgres(db.query) && sqliteOnly.test(shape.sql)) continue;
       await expect(rawSql.run(shape)).rejects.toThrow(/core_stock_movement_immutable/);
     }
     const after = await rawSql.first("SELECT * FROM core_stock_movement WHERE id = ?", movement.id);
@@ -715,38 +719,41 @@ describe("the ledger", () => {
 
 describe("what a paid order's confirm costs", () => {
   let queries = 0;
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                  return async (...args: unknown[]) => {
-                    queries += 1;
-                    return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  };
-                }
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      if (prop === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          queries += statements.length;
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const meteredDb = createCrmDb(metered);
+  // Built on first use: the Postgres run has no D1 binding to meter (the foundation's statement
+  // meter replaces it, stage 67 step 5).
+  const metered = () =>
+    new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === "prepare") {
+          return (query: string) => {
+            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
+              new Proxy(stmt, {
+                get(s, p) {
+                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
+                  if (p === "all" || p === "run" || p === "first" || p === "raw") {
+                    return async (...args: unknown[]) => {
+                      queries += 1;
+                      return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
+                    };
+                  }
+                  const value = Reflect.get(s, p);
+                  return typeof value === "function" ? value.bind(s) : value;
+                },
+              });
+            return wrap(target.prepare(query));
+          };
+        }
+        if (prop === "batch") {
+          return async (statements: D1PreparedStatement[]) => {
+            queries += statements.length;
+            return target.batch(statements);
+          };
+        }
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  const meteredDb = () => createCrmDb(metered());
   const { invokeByName } = createInvoker(orderRegistry);
 
   async function paidCost(lines: number): Promise<number> {
@@ -757,7 +764,7 @@ describe("what a paid order's confirm costs", () => {
     await invokeByName(
       "fixture.verifiedPayment",
       { orderId: order.id, amount: order.total, eventId: unique("evt") },
-      context(admin, { actor: "automation", db: meteredDb }),
+      context(admin, { actor: "automation", db: meteredDb() }),
     );
     for (const id of ids) expect((await stockOf(VARIANT, id)).onHand).toBe(2);
     return queries;

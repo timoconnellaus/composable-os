@@ -15,8 +15,8 @@ export interface PostgresArea {
    */
   files: string[];
   /**
-   * Cases that must fail for now, by file (which is also in `files`): each runs as `it.fails`,
-   * so it turns red the day it passes.
+   * Cases known to fail for now, by file (which is also in `files`): each is run and may fail;
+   * one that passes prints "STALE KNOWN FAILURE" and is taken off the list by its area.
    */
   knownFailures: Record<string, KnownFailure[]>;
 }

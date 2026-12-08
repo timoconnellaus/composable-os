@@ -10,6 +10,7 @@ import { installShippedExtensions } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { minuteTick } from "../src/index.ts";
 import { runOrdersTick } from "../src/integrations/payments.ts";
+import { rawSql } from "./database.ts";
 import { db, host } from "./helpers.ts";
 import { fullScans, meterStatements } from "./statement-meter.ts";
 
@@ -33,16 +34,18 @@ const metered = { ...env, DB: meter.db } as typeof env;
 
 /** Day checklist runs still open and closing a week on: on file, not due. */
 async function seedChecklistRuns(n: number, closes: number): Promise<void> {
-  const insert = env.DB.prepare(
-    `INSERT INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name, steps,
+  const insert = (...params: unknown[]) =>
+    rawSql.statement(
+      `INSERT INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name, steps,
        opens, closes, state, made_at, doers_kind)
      VALUES (?, 'checklist.day', ?, 'chk_idle_cost', 1, 'Opening', '[{"text":"Lights","required":true}]',
        ?, ?, 'open', '2026-11-24T00:00:00.000Z', 'staff')`,
-  );
+      ...params,
+    );
   for (let at = 0; at < n; at += 100) {
-    await env.DB.batch(
+    await rawSql.batch(
       Array.from({ length: Math.min(100, n - at) }, (_, i) =>
-        insert.bind(`ckr_idle_cost_${at + i}`, `day_idle_cost_${at + i}`, closes - 3600, closes),
+        insert(`ckr_idle_cost_${at + i}`, `day_idle_cost_${at + i}`, closes - 3600, closes),
       ),
     );
   }
@@ -106,22 +109,22 @@ describe("an idle minute", () => {
   it("a step with work still runs it: an order past its time is expired, and audited", async () => {
     const at = new Date(start + 30 * 60_000);
     const past = new Date(at.getTime() - 60_000).toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_order (id, email, currency, total, state, expires_at, placed_as, created_at, updated_at) VALUES ('ord_idle_cost_due', 'buyer@example.com', 'AUD', 100, 'pending', ?, 'public', ?, ?)",
-    )
-      .bind(past, past, past)
-      .run();
+      past,
+      past,
+      past,
+    );
     const result = await runOrdersTick(env, at);
     expect(result.expired).toBe(1);
-    const order = await env.DB.prepare(
+    const order = await rawSql.first<{ state: string }>(
       "SELECT state FROM core_order WHERE id = 'ord_idle_cost_due'",
-    ).first<{ state: string }>();
+    );
     expect(order?.state).toBe("expired");
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit WHERE operation = 'order.expireDue' AND at = ?",
-    )
-      .bind(at.toISOString())
-      .first<{ n: number }>();
+      at.toISOString(),
+    );
     expect(audit?.n).toBe(1);
   });
 

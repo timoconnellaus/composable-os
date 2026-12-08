@@ -20,6 +20,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { minuteTick } from "../src/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -221,11 +222,10 @@ beforeAll(async () => {
 }, 120_000);
 
 async function subscriptionOf(personId: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ id: string; state: string }>(
     "SELECT id, state FROM core_subscription WHERE holder_person_id = ? ORDER BY created_at DESC",
-  )
-    .bind(personId)
-    .first<{ id: string; state: string }>();
+    personId,
+  );
 }
 
 async function coolOffWith(n: number, extras = false) {
@@ -268,11 +268,10 @@ async function coolOffWith(n: number, extras = false) {
     async () =>
       expect(
         (
-          await env.DB.prepare(
+          await rawSql.first<{ state: string }>(
             "SELECT state FROM core_subscription_cool_off WHERE subscription_id = ?",
+            sub?.id,
           )
-            .bind(sub?.id)
-            .first<{ state: string }>()
         )?.state,
       ).toBe("ended"),
     { timeout: 30_000 },
@@ -280,21 +279,19 @@ async function coolOffWith(n: number, extras = false) {
   const endBatch = Math.max(0, ...batches);
   // The minute cron's follow-ups, until nothing is left to release.
   for (let i = 0; i < 10; i += 1) {
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ release_left: number }>(
       "SELECT release_left FROM core_subscription_cool_off WHERE subscription_id = ?",
-    )
-      .bind(sub?.id)
-      .first<{ release_left: number }>();
+      sub?.id,
+    );
     if (!left?.release_left) break;
     await runCoolOffSweep(db, { integrations });
   }
   watching = false;
   const states = await Promise.all(bookings.map(async (b) => (await get(BOOKING, b)).state));
-  const dues = await env.DB.prepare(
+  const dues = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_sellable_refund_due d JOIN core_order o ON o.id = d.order_id WHERE o.subscription_id = ?",
-  )
-    .bind(sub?.id)
-    .first<{ n: number }>();
+    sub?.id,
+  );
   return {
     sub: sub?.id as string,
     states,
@@ -358,11 +355,10 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
       async () =>
         expect(
           (
-            await env.DB.prepare(
+            await rawSql.first<{ state: string }>(
               "SELECT state FROM core_subscription_cool_off WHERE subscription_id = ?",
+              sub?.id,
             )
-              .bind(sub?.id)
-              .first<{ state: string }>()
           )?.state,
         ).toBe("ended"),
       { timeout: 30_000 },
@@ -389,13 +385,10 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
       subs.push(sub?.id as string);
     }
     const states = async () =>
-      (
-        await env.DB.prepare(
-          `SELECT state, release_left, mail_state FROM core_subscription_cool_off WHERE subscription_id IN (${subs.map(() => "?").join(", ")})`,
-        )
-          .bind(...subs)
-          .all<{ state: string; release_left: number; mail_state: string | null }>()
-      ).results;
+      await rawSql.all<{ state: string; release_left: number; mail_state: string | null }>(
+        `SELECT state, release_left, mail_state FROM core_subscription_cool_off WHERE subscription_id IN (${subs.map(() => "?").join(", ")})`,
+        ...subs,
+      );
     await vi.waitFor(
       async () => expect((await states()).every((r) => r.state === "ended")).toBe(true),
       { timeout: 60_000 },

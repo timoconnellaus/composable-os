@@ -30,6 +30,7 @@ import {
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -197,11 +198,14 @@ async function createStaff(name: string): Promise<ActingUser> {
   const id = `usr_${unique("staff")}`;
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, email, now, now)
-    .run();
+    id,
+    name,
+    email,
+    now,
+    now,
+  );
   return { id, email, name, role: "member" };
 }
 
