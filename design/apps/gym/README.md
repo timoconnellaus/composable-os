@@ -75,8 +75,7 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 ## Not drawn yet
 
 - Staff: giving a class back after a late cancel, and the toast after a
-  check-in. In "Move someone to another class" the class is drawn in a text field; it should be a
-  picker (U27).
+  check-in.
 - The website: signing in, a class cancelled by the gym, and the other questions at phone width. The
   page behind a question is not dimmed.
 - The tab bar of the member app has no picture of its own. Its 320 wide frame is in `member/_shell`.
