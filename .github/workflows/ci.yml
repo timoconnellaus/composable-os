@@ -8,7 +8,9 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    # `postgres`: stage 67's long-lived branch, where pull requests each green can merge apart into
+    # red. Taken out at the switch (step 14).
+    branches: [main, postgres]
   # Ready for a merge queue: the event fires only if one is configured on main, and never otherwise.
   merge_group:
   workflow_call:
