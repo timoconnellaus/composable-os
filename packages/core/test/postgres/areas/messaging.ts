@@ -128,53 +128,10 @@ export const area: PostgresArea = {
         until: "the outside area (visibility/notes.ts: SELECT NULL WHERE 0)",
       },
     ],
-    "test/journey-birthday.test.ts": [
-      {
-        name: "erase removes the birthday and its mark",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-      {
-        name: "a merge keeps the survivor's birthday, or takes the duplicate's with its mark",
-        until: "the outside area (visibility/notes.ts: SELECT NULL WHERE 0)",
-      },
-      {
-        name: "an AI's merge may not replace the member's birthday with one it set",
-        until: "the outside area (visibility/notes.ts: SELECT NULL WHERE 0)",
-      },
-      {
-        name: "an AI's merge that leaves the member's birthday as it is goes on",
-        until: "the outside area (outside/erase.ts: json_each over m.candidates)",
-      },
-    ],
-    "test/journey-signals.test.ts": [
-      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
-      {
-        name: "merge moves the duplicate's signals to the survivor, keeping the later of each",
-        until:
-          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
-      },
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
-      {
-        name: "erase deletes the Person's signals",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-    ],
     "test/journeys.test.ts": [
       {
         name: "runs a handful of statements, each with few bound variables",
         until: "the foundation's statement meter",
-      },
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
-      {
-        name: "erase removes a Person's entries and step log",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-      {
-        name: "purging a Person from the Trash removes their entries and step log (finding 3)",
-        until: "the bookings area (agreements: json_group_array over dependant_ids)",
       },
     ],
     "test/notification-delivery.test.ts": [
@@ -222,22 +179,6 @@ export const area: PostgresArea = {
       {
         name: "a failed apply fails the item and skips what depends on it, dropping it on its facet",
         until: "the outside area (customers/accounts.ts: instr in the folded email)",
-      },
-    ],
-    "test/routine-mail-review.test.ts": [
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
-      {
-        name: "a Person's erase deletes the rows about them, those sent to a guardian included",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-    ],
-    "test/routines.test.ts": [
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
-      {
-        name: "takes the subject out of the routine, and pauses it",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     "test/sync.test.ts": [

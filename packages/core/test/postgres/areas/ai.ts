@@ -36,11 +36,10 @@ export const area: PostgresArea = {
   ],
   knownFailures: {
     "test/ai-embeddings.test.ts": [
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
+      // The test's check reads core_ai_summary.sources (jsonb) with LIKE: CAST(sources AS text).
       {
         name: "removes the person's vectors, their activities' vectors and summaries about them",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
+        until: "the ai area: ai-embeddings.test.ts's LIKE on a jsonb column",
       },
     ],
     // extensions/intent.ts parseIntentCheck JSON.parses core_extension_proposals.intent_check.
@@ -52,14 +51,6 @@ export const area: PostgresArea = {
       {
         name: "an unchecked proposal is stored and shown as not checked",
         until: "the extensions area (extensions/intent.ts)",
-      },
-    ],
-    "test/memory.test.ts": [
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
-      {
-        name: "deletes lines that name the erased person, by ref, by term and in a team line's history",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
   },

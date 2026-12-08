@@ -852,22 +852,22 @@ here (CONTRIBUTING.md, Working in parallel).
   plugin also matches `packs/deals/test/s89-5-parties.test.ts?raw`), and the six files that install
   a pack and the four on the statement meter.
 
-  **Records, second pass** (branch `postgres-2-records`, merged locally): 43 of the area's 48
-  files on Postgres (35 before), 5 cases known failures: the foundation's part 3 (an extension's
-  definitions in key order, `operations/query.ts`' `sqlite_master`, a race hook for tests),
-  extensions' related filter (`json_each(r2.<column>)`), and folded-address's D1 query plan and
-  `rows_written`. Changed: an erase reads and searches an extension table's text columns as text
-  and compares its relations as text (rich text and many-relations are `jsonb` since step 7); a
-  merge writes a many-relation back as `jsonb`; who must read is compared with `valuesEqual`
-  (`jsonb` keeps its own key order); `record.list` gives `mineWhere` the handle; a location's
-  name sorts and compares by `lower(name)`; the current published version is read by the bare
-  flag. Tests in forms both run (`jsonColumn`/`jsonColumnOf`, booleans, quoted aliases,
-  `databaseFailure`), `note-levels` and `person-codes` on `meterDatabase`, `search` seeds
-  through `rawSql`. No other area's list waits on the records area: its entries that pass are
-  off, and those still failing name what they now stop on (nearly all extensions' `build/erase.ts`
-  and bookings' `agreements/people.ts`, both since fixed on `postgres`). Not listed:
-  `search`, `duplicates-rows-read` and `erase-rows-read` (`seedDatabase`'s SQL is SQLite's,
-  the foundation's), `record-views` (D1's own binding and SQLite's migrations), `update`
+  **Records, second pass** (branch `postgres-2-records`, merged locally): 46 of the area's 48
+  files on Postgres (35 before), one case a known failure (folded-address's D1 query plan and
+  `rows_written`, which have no Postgres twin). Changed: an erase reads and searches an extension
+  table's text columns as text and compares its relations as text (rich text and many-relations
+  are `jsonb` since step 7); a merge writes a many-relation back as `jsonb`; who must read is
+  compared with `valuesEqual` (`jsonb` keeps its own key order); `record.list` gives
+  `mineWhere` the handle; a location's name sorts and compares by `lower(name)`; the current
+  published version is read by the bare flag. Tests in forms both run (`jsonColumn`/
+  `jsonColumnOf`, booleans, quoted aliases, `databaseFailure`); `note-levels` and
+  `person-codes` on `meterDatabase` and the race hook; `search`, `duplicates-rows-read` and
+  `erase-rows-read` seed through `rawSql` in the run's dialect, their statement counts on both
+  and D1's rows read on D1 only. No area's list waits on the records area: entries that pass are
+  off in every list (the ai, bookings, commerce, extensions, finance, messaging, outside and
+  platform lists), and the few still failing name what they stop on now (other areas' tests
+  reading a flag or `jsonb` as D1's text). Not listed: `record-views` (D1's own binding and
+  SQLite's migrations, the extensions area's `record-views.ts`) and `update`
   (`core_migrations`, step 10).
 
   **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 33 of its 47 test files run on

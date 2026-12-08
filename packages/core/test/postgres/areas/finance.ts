@@ -23,42 +23,5 @@ export const area: PostgresArea = {
     "test/invoice-tax.test.ts",
     "test/proposal.test.ts",
   ],
-  knownFailures: {
-    "test/finance-day-summaries.test.ts": [
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
-      {
-        name: "a person's name leaves every closed version's refunds; figures and entries stay",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-    ],
-    "test/finance-order.test.ts": [
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
-      {
-        name: "a reopen's reason is erased with the person it names; nothing else of the version changes",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-    ],
-    "test/finance-review.test.ts": [
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
-      {
-        name: "a guest's address is not kept in a closed Refunds row, which the erase reaches by Person only",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
-      {
-        name: "an erase between the close's read and its batch fails the close; retried, the name is gone",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-      // Reads April's entries, which the case before closes after its erase.
-      {
-        name: "a member granted finance:read reads over a read-scope MCP connection, never the file",
-        until:
-          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-    ],
-  },
+  knownFailures: {},
 };

@@ -41,13 +41,6 @@ export const area: PostgresArea = {
         until: "the extensions area: JSON.parse in extensions/schema.ts",
       },
     ],
-    "test/retention.test.ts": [
-      // The read count is pipeline.ts's max() of two instants (greatest on Postgres).
-      {
-        name: "erases a person that MCP read and that a compacted pending action touched",
-        until: "the foundation: src/pipeline.ts's read count (greatest)",
-      },
-    ],
     "test/support.test.ts": [
       // The test reads a jsonb input with String(): "[object Object]".
       {
