@@ -27,6 +27,7 @@ export const area: PostgresArea = {
     "test/stock.test.ts",
     "test/subscription-access.test.ts",
     "test/subscription-changes.test.ts",
+    "test/subscription-cooling-off.test.ts",
     "test/subscription-erase.test.ts",
     "test/subscription-offers.test.ts",
     "test/subscription-sweep-hourly.test.ts",
