@@ -4,7 +4,8 @@
 // handful of statements, each binding one list (D1: 1,000 statements per invocation, 100 bound
 // variables per statement; the local runtime enforces neither).
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb, jsonList, onPostgres } from "@composable-os/db";
+import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { newConversationStatement } from "../src/inbox/index.ts";
 import { type ActingUser, invoke } from "../src/index.ts";
@@ -16,45 +17,57 @@ let statements = 0;
 let maxBound = 0;
 let rowsRead = 0;
 
-/** env.DB, counting every statement prepared (reads, and each statement of a batch). */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        statements += 1;
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") {
-                return (...args: unknown[]) => {
-                  maxBound = Math.max(maxBound, args.length);
-                  return wrap(s.bind(...args));
-                };
-              }
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-                  rowsRead += meta?.rows_read ?? 0;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      // Hand D1 its own statements: the proxies above only count.
-      return (batch: D1PreparedStatement[]) => target.batch(batch);
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const meteredDb = createCrmDb(metered);
+/**
+ * env.DB, counting every statement prepared (reads, and each statement of a batch). D1's own: the
+ * Postgres run has no env.DB, so it is built on first use and its cases fail there until the
+ * foundation's statement meter.
+ */
+let meteredHandle: CrmDb | undefined;
+function meteredDb(): CrmDb {
+  if (onPostgres(db))
+    throw new Error("D1's statement meter: until the foundation's statement meter");
+  meteredHandle ??= createCrmDb(meteredD1());
+  return meteredHandle;
+}
+
+const meteredD1 = () =>
+  new Proxy(env.DB, {
+    get(target, prop) {
+      if (prop === "prepare") {
+        return (query: string) => {
+          statements += 1;
+          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
+            new Proxy(stmt, {
+              get(s, p) {
+                if (p === "bind") {
+                  return (...args: unknown[]) => {
+                    maxBound = Math.max(maxBound, args.length);
+                    return wrap(s.bind(...args));
+                  };
+                }
+                if (p === "all" || p === "run" || p === "first" || p === "raw") {
+                  return async (...args: unknown[]) => {
+                    const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
+                    const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
+                    rowsRead += meta?.rows_read ?? 0;
+                    return result;
+                  };
+                }
+                const value = Reflect.get(s, p);
+                return typeof value === "function" ? value.bind(s) : value;
+              },
+            });
+          return wrap(target.prepare(query));
+        };
+      }
+      if (prop === "batch") {
+        // Hand D1 its own statements: the proxies above only count.
+        return (batch: D1PreparedStatement[]) => target.batch(batch);
+      }
+      const value = Reflect.get(target, prop);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -79,19 +92,24 @@ async function seed(personId: string, count: number, messages: number) {
     ids.push(created.id);
   }
   for (const id of ids) {
-    await rawSql.run(
-      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
-       INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, author_actor,
-         created_at, updated_at, conversation_id)
-       SELECT 'act_' || ? || '_' || i, 'email', 'Re', 'Message ' || i, '{"direction":"inbound"}',
-         strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || i || ' minutes'), 'system', ?, ?, ?
-       FROM n`,
-      messages,
-      id,
-      now,
-      now,
-      id,
-    );
+    // Message i is i minutes old; nine rows a statement keeps under D1's 100 bound values.
+    const rows = Array.from({ length: messages }, (_, n) => ({
+      id: `act_${id}_${n + 1}`,
+      type: "email",
+      subject: "Re",
+      body: `Message ${n + 1}`,
+      payload: JSON.stringify({ direction: "inbound" }),
+      occurred_at: new Date(Date.now() - (n + 1) * 60_000).toISOString(),
+      author_actor: "system",
+      created_at: now,
+      updated_at: now,
+      conversation_id: id,
+    }));
+    const inserts = [];
+    for (let i = 0; i < rows.length; i += 9) {
+      inserts.push(db.query.insertInto("core_activity").values(rows.slice(i, i + 9)));
+    }
+    await db.batch(inserts);
     await rawSql.run(
       `INSERT INTO core_activity_links (activity_id, object_type, record_id)
        SELECT id, 'person', ? FROM core_activity WHERE conversation_id = ?`,
@@ -116,7 +134,7 @@ describe("the inbox's cost", () => {
     await seed(many.id, 60, 1);
     const list = (personId: string) =>
       cost(() =>
-        invoke("inbox.list", { personId, limit: 100 }, { ...context(member), db: meteredDb }),
+        invoke("inbox.list", { personId, limit: 100 }, { ...context(member), db: meteredDb() }),
       );
     const small = await list(few.id);
     const large = await list(many.id);
@@ -135,7 +153,7 @@ describe("the inbox's cost", () => {
       const out = await invoke(
         "inbox.list",
         { view: "unassigned", limit: 10 },
-        { ...context(member), db: meteredDb },
+        { ...context(member), db: meteredDb() },
       );
       return { rows: rowsRead, items: out.items.length };
     };
@@ -156,7 +174,7 @@ describe("the inbox's cost", () => {
       ...(await seed(person.id, 1, 400)),
     ]);
     const get = (id: string) =>
-      cost(() => invoke("conversation.get", { id }, { ...context(member), db: meteredDb }));
+      cost(() => invoke("conversation.get", { id }, { ...context(member), db: meteredDb() }));
     const small = await get(short as string);
     const large = await get(long as string);
     expect(small.result.messages).toHaveLength(1);
@@ -173,21 +191,22 @@ describe("the inbox's cost", () => {
     const one = await createPerson(member);
     await seed(one.id, 1, 1);
     const small = await cost(() =>
-      invoke("person.erase", { id: one.id }, { ...context(admin), db: meteredDb }),
+      invoke("person.erase", { id: one.id }, { ...context(admin), db: meteredDb() }),
     );
     const person = await createPerson(member);
     const ids = await seed(person.id, 12, 100);
     maxBound = 0;
     const erase = await cost(() =>
-      invoke("person.erase", { id: person.id }, { ...context(admin), db: meteredDb }),
+      invoke("person.erase", { id: person.id }, { ...context(admin), db: meteredDb() }),
     );
     expect(small.statements).toBeGreaterThan(0);
     expect(erase.statements - small.statements).toBeLessThan(1_200 / 10);
     expect(maxBound).toBeLessThanOrEqual(100);
-    const left = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_activity WHERE conversation_id IN (SELECT value FROM json_each(?))",
-      JSON.stringify(ids),
-    );
-    expect(left?.n).toBe(0);
+    const left = await db.query
+      .selectFrom("core_activity")
+      .select(sql<number>`count(*)`.as("n"))
+      .where("conversation_id", "in", jsonList(ids))
+      .executeTakeFirst();
+    expect(Number(left?.n)).toBe(0);
   });
 });
