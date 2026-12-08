@@ -1,7 +1,7 @@
 # Tradies designs
 
-The FigCraft designs of the Tradies product: the office's staff app in `staff/` (desktop 1280 and
-phone 390) and the crew's and storeperson's phone app in `mobile/` (390). Rules for every design
+The FigCraft designs of the Tradies product, in `design/apps/trade.figcraft`: the office's staff app
+(desktop 1280 and phone 390) and the crew's and storeperson's phone app (390). Rules for every design
 are in [`design/README.md`](../../README.md); what the owner agreed these screens are is in
 `.kim/plans/2026-12-08-tradies-staff-app-the-first-three-areas.md`.
 
@@ -14,29 +14,32 @@ are in [`design/README.md`](../../README.md); what the owner agreed these screen
 
 ## The files
 
-One file per screen or flow. Each has a page **Options** (the main screen as two or three options,
-frames "A · …", "B · …") and a page **Flow** (the recommended option with its states). Each
-frame's picture is beside the file as `<flow>/<frame-name-in-kebab>.png`.
+One file holds the product: `design/apps/trade.figcraft` (`design/README.md`, How the design files
+are laid out). An area is a page, with the office and the crew app together.
 
-| Area | Files in `staff/` |
+| Page | What it holds |
 | --- | --- |
-| Real estate work | `work-orders`, `work-order`, `arrange-access`, `properties`, `agencies`, `job-report`, `agency-invoice` |
-| Scheduling | `schedule`, `book-visit`, `move-visit`, `plan-the-day` |
-| Stock | `stock` (with the Stock slice's Home on its page Home), `transfers`, `stock-takes` |
-| The frame | `_shell` (the library "Trade shell") |
+| Cover | What the file is |
+| Components | The office shell (`Trade shell / desktop`, `Trade shell / phone`) and the crew app's shell (`Trade app`) |
+| Real estate work | Work orders, A work order, Arrange access, Properties, Agencies, Job report, Agency invoice |
+| Scheduling | Schedule, Book a visit, Move a visit, Plan the day, and the crew app's My day (the crew's day on a map) |
+| Stock | Stock (with the Stock slice's Home), Transfers, Stocktakes; the crew app's Van stock, Use a part and Transfer; the storeperson's Stock, Receive a delivery and Stocktake |
 
-| Who | Files in `mobile/` |
-| --- | --- |
-| Crew | `van-stock`, `use-part`, `transfer`, `my-day` (the crew's day on a map; being drawn 2026-12-08) |
-| Storeperson | `stock` (what the Warehouse holds), `transfer` (loading a van), `receive-delivery`, `stock-take` |
-| The frame | `_shell` (the library "Trade mobile shell") |
+Each flow is a section. Inside it, **Options** holds the main screen as two or three options
+(frames "A · …", "B · …") and **Flow** the recommended option with its states.
+
+Each frame's picture is in the area's folder as `<area>/<flow>-<frame-name-in-kebab>.png`; a crew
+app flow's pictures start with `crew-`.
+
+The 23 older files under `staff/` and `mobile/` hold the same screens and are to be removed once
+the owner has looked at the new file.
 
 Not drawn yet: the Jobs and Team slices' Home, Customer jobs, Paid invoices, Jobs and Stock
 settings, the storeperson's Stock tab on the phone.
 
 ## The frame: slices
 
-Every staff screen sits in `staff/_shell.figcraft`, published as the library **Trade shell**
+Every staff screen sits in the office shell, on the Components page of `design/apps/trade.figcraft`
 (components `Trade shell / desktop` and `Trade shell / phone`). It is the library's
 `Shell / desktop · slices` and `Shell / phone · slices` (ADR 1080, stage 86 Part C, drawn from
 PR #650) filled in for Tradies. Two properties pick the screen's place:
@@ -77,10 +80,10 @@ Decided here, for the owner to confirm:
 
 ## The phone app's frame
 
-Every phone screen sits in `mobile/_shell.figcraft`, published as the library **Trade mobile
-shell** (component `Trade app`, properties `role` and `tab`). Its parts come from
-`design/library-native.figcraft` (the library "Composable OS native library": the native base
-parts, and on Patterns the crew app's parts: `BackHeader`, `SearchField`, `Stepper` and the icons are
+Every phone screen sits in the crew app's shell, on the Components page of
+`design/apps/trade.figcraft` (component `Trade app`, properties `role` and `tab`). Its parts come
+from the `Native · …` pages of `design/library.figcraft` (the native base parts, and on Native ·
+Patterns the crew app's parts: `BackHeader`, `SearchField`, `Stepper` and the icons are
 built in `blocks/native-base`; `StockRow`, `CheckRow`, `CountRow`, `QuantityRow`, `Keypad`, `Notice`
 and `NoticeBar` are designed and not built).
 

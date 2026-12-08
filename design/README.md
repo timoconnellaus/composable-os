@@ -145,8 +145,8 @@ Foundations pages show each brand's colours.
 
 ## How the design files are laid out
 
-On trial with the gym product (`apps/gym.figcraft`); the Tradies files still have one file for each
-flow.
+Both products are laid out this way: `apps/gym.figcraft` and `apps/trade.figcraft`. The older files,
+one for each flow, stay beside them until the owner removes them.
 
 - One library holds everything shared. One file for each product (Tradies, Gym), with a page for
   each area and a section for each screen. Both sides of an area (staff and member, office and crew)
@@ -162,8 +162,6 @@ flow.
   component. Raw values exist only inside the library's variables. `node design/check.mjs` lists
   each layer with a raw value and fails on any. Where no variable fits, none is invented in a
   product file: the library gains it.
-- Still missing from the library, so still raw in `apps/gym.figcraft` (52 layers): spacing steps for
-  gap and padding, and a text size for the gym's name on the member shell (15).
 
 ## Working on a file
 
