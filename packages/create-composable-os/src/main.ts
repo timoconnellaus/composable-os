@@ -69,6 +69,7 @@ import {
   runRollback,
   runsViaApi,
   runUpdate,
+  sameRepository,
   saveRunViaApi,
   toHex,
   varWorkers,
@@ -180,6 +181,24 @@ Installing a product with no client repo
   cos client generate --out <dir>        in a checkout: write a product's typed client (customer.ts
                                          and staff.ts) from its registry; see cos client --help
 
+A product repository (stage 92; a group of products deployed together, built like a client repo)
+  cos product check [--bundle-dir <dir> [--unverified]]
+                                         each product in products/catalogue.ts against the
+                                         catalog.json of the platform version platform.json pins
+                                         (what a product may name), products/released.json, its
+                                         demo's setup keys and its scenarios; no build
+  cos product test [--platform-source <dir>] [--host <id>]
+                                         the platform's source at the commit that version's
+                                         manifest names (checked against SHA256SUMS and its
+                                         attestation, cached by commit), and every product's
+                                         product test and scenarios run on its runner, in workerd
+  cos release build --version <x.y.z> [--out release-out] [--platform-source <dir>]
+                    [--repository <owner/repo>] [--commit <sha>]
+                                         the repository's host, with its products, built from that
+                                         source twice and the hashes compared; the manifest names
+                                         the platform version and commit (--platform-source: an
+                                         unreleased platform's checkout, as the platform's CI runs)
+
 A host of many clients (stage 66; docs/deploying.md "A host of many clients")
   cos fleet keys --env <live|staging> --out <file>
                                          the deployment's keys, written only to <file> (mode
@@ -289,6 +308,9 @@ Options
   --repo <owner/repo>    where releases come from (default: the product's own repository)
   --no-gh                skip \`gh attestation verify\` even if gh is installed
   --require-gh           fail unless \`gh attestation verify\` passes (full Sigstore check)
+  --checksums-only       a release of a private repository (a fleet's, stage 92): every file checked
+                         against SHA256SUMS, no build attestation; only inside that repository's
+                         own GitHub Actions run (GITHUB_REPOSITORY), with its token in GITHUB_TOKEN
   --wait                 after install, wait until /api/health answers
   --import <dir>         a client's export (cos client export --out) installed as this new
                          deployment: its database, files and secrets; staff and customers stay
@@ -357,6 +379,7 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       "help",
       "no-gh",
       "require-gh",
+      "checksums-only",
       "wait",
       "store-update-token",
       "json",
@@ -380,6 +403,7 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       "show-email",
       "without-secrets",
       "skip-staging",
+      "images-pushed",
       "take-over",
       "desk",
       "adopt",
@@ -421,6 +445,8 @@ export interface Env {
   /** Set by GitHub Actions: the forced failure is refused outside the staging check's run. */
   GITHUB_ACTIONS?: string;
   GITHUB_WORKFLOW_REF?: string;
+  /** Set by GitHub Actions: the repository the run is in (`--checksums-only`, stage 92 Part C). */
+  GITHUB_REPOSITORY?: string;
 }
 
 export interface Deps {
@@ -462,6 +488,11 @@ export interface ReleaseSource {
   bundleDir?: string;
   /** With bundleDir: skip the attestation check (local test builds only). */
   unverified: boolean;
+  /**
+   * Every file checked against SHA256SUMS, no build attestation (stage 92 Part C, decision 10):
+   * a release of the private repository the run is in, downloaded with its token.
+   */
+  checksumsOnly?: boolean;
 }
 
 export interface Session extends ReleaseSource {
@@ -580,6 +611,8 @@ export function releaseSource(flags: Flags, deps: Deps, product: HostDefinition)
     throw new CliError("--unverified only applies to --bundle-dir");
   let extra: ExtraVerifier | undefined;
   if (!flags["no-gh"] && deps.ghVerifier) extra = deps.ghVerifier;
+  const checksumsOnly = Boolean(flags["checksums-only"]);
+  if (checksumsOnly) checksumsOnlyAllowed(flags, env, repository);
   if (flags["require-gh"] && !deps.ghVerifier) {
     throw new CliError("--require-gh: the GitHub CLI (gh) is not installed.");
   }
@@ -587,10 +620,26 @@ export function releaseSource(flags: Flags, deps: Deps, product: HostDefinition)
     product,
     github,
     repository,
-    extra,
+    extra: checksumsOnly ? undefined : extra,
     ...(bundleDir ? { bundleDir } : {}),
     unverified: Boolean(flags.unverified),
+    ...(checksumsOnly ? { checksumsOnly } : {}),
   };
+}
+
+/**
+ * `--checksums-only` (stage 92 Part C, decision 10): a release with no build attestation, checked
+ * by its SHA256SUMS alone, is taken only inside the repository that published it, where who can
+ * push and release is the whole defence: GitHub Actions' GITHUB_REPOSITORY must be the release's.
+ */
+function checksumsOnlyAllowed(flags: Flags, env: Env, repository: string): void {
+  if (flags["require-gh"]) throw new CliError("--checksums-only and --require-gh: give one");
+  if (flags.unverified) throw new CliError("--checksums-only and --unverified: give one");
+  if (!env.GITHUB_REPOSITORY || !sameRepository(env.GITHUB_REPOSITORY, repository)) {
+    throw new CliError(
+      `--checksums-only takes a release only from the repository this run is in: the release is ${repository}'s, and this run is ${env.GITHUB_REPOSITORY ? `in ${env.GITHUB_REPOSITORY}` : "not in a GitHub Actions run (no GITHUB_REPOSITORY)"}. A release of another repository is checked by its build attestation.`,
+    );
+  }
 }
 
 export async function verified(s: ReleaseSource, version: string, deps: Deps) {
@@ -603,6 +652,7 @@ export async function verified(s: ReleaseSource, version: string, deps: Deps) {
     const bytes = new Uint8Array(readFileSync(local));
     const sums = readFileSync(join(s.bundleDir as string, "SHA256SUMS"), "utf8");
     if (s.unverified) deps.io.err("  WARNING: --unverified: skipping the build attestation check.");
+    const skipProvenance = s.unverified || Boolean(s.checksumsOnly);
     const { digest } = await verifyBundleBytes({
       bytes,
       product: s.product.id,
@@ -610,8 +660,8 @@ export async function verified(s: ReleaseSource, version: string, deps: Deps) {
       sums,
       repository: s.repository,
       github: s.github,
-      skipProvenance: s.unverified,
-      ...(s.extra && !s.unverified ? { extra: s.extra } : {}),
+      skipProvenance,
+      ...(s.extra && !skipProvenance ? { extra: s.extra } : {}),
     });
     const bundle = await openBundle(bytes);
     if (bundle.manifest.version !== version) {
@@ -628,9 +678,12 @@ export async function verified(s: ReleaseSource, version: string, deps: Deps) {
   const release = await fetchVerifiedRelease(version, {
     ...s.github,
     ...(s.extra ? { extra: s.extra } : {}),
+    ...(s.checksumsOnly ? { checksumsOnly: true } : {}),
   });
   deps.io.out(
-    `  sha256 ${release.digest} matches SHA256SUMS and its build attestation (${s.repository}, release workflow, v${version})${s.extra ? "; gh attestation verify passed" : ""}`,
+    s.checksumsOnly
+      ? `  sha256 ${release.digest} matches SHA256SUMS (${s.repository}, v${version}); --checksums-only: no build attestation is checked, as this run is in ${s.repository}`
+      : `  sha256 ${release.digest} matches SHA256SUMS and its build attestation (${s.repository}, release workflow, v${version})${s.extra ? "; gh attestation verify passed" : ""}`,
   );
   return release;
 }
@@ -1930,9 +1983,31 @@ async function subscriptions(argv: string[], deps: Deps): Promise<number> {
   }
 }
 
-/** `cos product copy <product>` in a client repo (stage 81 step 6): a bespoke product's menu. */
+/**
+ * `cos product copy <product>` in a client repo (stage 81 step 6): a bespoke product's menu.
+ * `cos product check` and `cos product test` in a product repository (stage 92 Part C).
+ */
 async function productCommand(argv: string[], deps: Deps): Promise<number> {
-  const usage = "Usage: cos product copy <product> [--dir <repo>]";
+  const usage =
+    "Usage: cos product copy <product> [--dir <repo>]\n       cos product check [--dir <repo>] [--bundle-dir <dir> [--unverified]]\n       cos product test [--dir <repo>] [--platform-source <dir>] [--host <id>]";
+  if (argv[0] === "check" || argv[0] === "test") {
+    let parsed: ReturnType<typeof parseArgs>;
+    try {
+      parsed = parseArgs(argv);
+    } catch (error) {
+      deps.io.err(`${(error as Error).message}\n${usage}`);
+      return 2;
+    }
+    const repo = await import("./product-repo.ts");
+    try {
+      return argv[0] === "check"
+        ? await repo.productCheck(parsed.flags, deps)
+        : await repo.productTest(parsed.flags, deps);
+    } catch (error) {
+      deps.io.err(`Error: ${(error as Error).message}`);
+      return 1;
+    }
+  }
   if (argv[0] !== "copy") {
     deps.io.err(usage);
     return 2;
@@ -1949,6 +2024,30 @@ async function productCommand(argv: string[], deps: Deps): Promise<number> {
   const repo = await import("./client-repo.ts");
   try {
     return await repo.productCopy(positional, parsed.flags, deps);
+  } catch (error) {
+    deps.io.err(`Error: ${(error as Error).message}`);
+    return 1;
+  }
+}
+
+/** `cos release build --version <v>` in a product repository (stage 92 Part C). */
+async function releaseCommand(argv: string[], deps: Deps): Promise<number> {
+  const usage =
+    "Usage: cos release build --version <x.y.z> [--dir <repo>] [--out <dir>] [--host <id>]\n       [--platform-source <dir>] [--repository <owner/repo>] [--commit <sha>] [--images-pushed]";
+  if (argv[0] !== "build") {
+    deps.io.err(usage);
+    return 2;
+  }
+  let parsed: ReturnType<typeof parseArgs>;
+  try {
+    parsed = parseArgs(argv);
+  } catch (error) {
+    deps.io.err(`${(error as Error).message}\n${usage}`);
+    return 2;
+  }
+  const repo = await import("./product-repo.ts");
+  try {
+    return await repo.releaseBuild(parsed.flags, deps);
   } catch (error) {
     deps.io.err(`Error: ${(error as Error).message}`);
     return 1;
@@ -1974,6 +2073,7 @@ export async function runCli(argv: string[], input: Deps): Promise<number> {
   }
   if (argv[0] === "app") return (await import("./app.ts")).runApp(argv.slice(1), deps);
   if (argv[0] === "product") return productCommand(argv.slice(1), deps);
+  if (argv[0] === "release") return releaseCommand(argv.slice(1), deps);
   // Commands that take one argument before their flags (stage 24).
   const positional =
     ["create", "add", "diff"].includes(argv[0] ?? "") && argv[1] && !argv[1].startsWith("-")

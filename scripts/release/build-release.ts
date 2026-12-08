@@ -20,6 +20,11 @@
 // the fleet's registry, so the manifest names them; without it, it names none and a fleet runs
 // without the sandbox (ADR 1092).
 //
+// --commit and --platform-version (stage 92 Part C, what `cos release build` gives in a product
+// repository): the commit the manifest names (the product repository's) and the platform version
+// its host is built from. The manifest's `platform` names that version and this checkout's commit;
+// without them, the release names itself (its version and commit, GITHUB_SHA else git's HEAD).
+//
 // --host is a product id (hosts/<id>/host.ts) or the path of a product.ts; the default is
 // the repository's default product. The Workers, their resources, the release files and the
 // strings the UI shows are named from it, and nothing else about the build changes.
@@ -149,6 +154,19 @@ function run(cwd: string, command: string, args: string[], env: Record<string, s
   });
 }
 
+/** The commit checked out at `dir`, or null when it is not a git checkout. */
+function gitHead(dir: string): string | null {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: dir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
 /** Flags renamed by stage 81 step 1 (ADR 1002), still read for one release, with a warning. */
 const RENAMED_FLAGS: Readonly<Record<string, string>> = { product: "host", products: "hosts" };
 
@@ -245,12 +263,15 @@ async function main() {
  * product check reads them (products/test/kit-catalog.test.ts, under vitest, since the packs and
  * core's registry are TypeScript a plain Node import does not load whole), written to a file.
  */
-function kitCatalogOf(productEnv: Record<string, string>): KitCatalog {
+function kitCatalogOf(): KitCatalog {
   const dir = mkdtempSync(join(tmpdir(), "cos-catalog-"));
   try {
     const file = join(dir, "catalog.json");
+    // Read with the platform's own host and catalogue, whatever the build is for: what a product
+    // may name is every carried pack and core, and the test checks the platform's fixture with it.
     run(join(ROOT, "products"), "pnpm", ["exec", "vitest", "run", "test/kit-catalog.test.ts"], {
-      ...productEnv,
+      [HOST_ENV]: "",
+      [PRODUCTS_ENV]: "",
       COS_CATALOG_JSON: file,
     });
     return JSON.parse(readFileSync(file, "utf8")) as KitCatalog;
@@ -282,9 +303,16 @@ async function buildOne(
   const repository = String(
     args.repository ?? process.env.GITHUB_REPOSITORY ?? product.updateRepository,
   );
-  const commit =
+  // This checkout's commit: the platform's. A product repository's build names its own commit as
+  // the release's (--commit); the platform's release is its own commit.
+  const platformCommit =
+    gitHead(ROOT) ??
     process.env.GITHUB_SHA ??
-    execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+    (() => {
+      throw new Error("the platform's commit is unknown: build from a git checkout");
+    })();
+  const commit =
+    typeof args.commit === "string" ? args.commit : (process.env.GITHUB_SHA ?? platformCommit);
   const wranglerVersion = JSON.parse(
     readFileSync(join(ROOT, "apps/app/node_modules/wrangler/package.json"), "utf8"),
   ).version as string;
@@ -358,9 +386,17 @@ async function buildOne(
   const kit = collectClientKit(ROOT, repositoryPackIds(ROOT), {
     // The catalogue is loaded by plain import: its `products` are the build's `Product`s.
     products: kitProducts(catalogue.products as Readonly<Record<string, Product>>),
-    catalog: kitCatalogOf(productEnv),
+    catalog: kitCatalogOf(),
   });
   manifest.client = await clientKitEntry(kit);
+  // The platform the host is built from (stage 92 Part C): this checkout's commit, at the version
+  // a product repository pins, else the release's own.
+  manifest.platform = {
+    version: typeof args["platform-version"] === "string" ? args["platform-version"] : version,
+    commit: platformCommit,
+  };
+  // The host it is built for, as data (stage 92 Part B): a CLI that does not carry it reads it here.
+  manifest.host = JSON.parse(JSON.stringify(product)) as Record<string, unknown>;
 
   const manifestText = `${stableStringify(manifest)}\n`;
   const enc = new TextEncoder();

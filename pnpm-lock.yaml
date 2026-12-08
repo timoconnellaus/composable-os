@@ -1099,6 +1099,9 @@ importers:
       '@composable-os/db':
         specifier: workspace:*
         version: link:../db
+      '@composable-os/demo-data':
+        specifier: workspace:*
+        version: link:../demo-data
       '@composable-os/extension-check':
         specifier: workspace:*
         version: link:../extension-check
