@@ -13,6 +13,7 @@ import {
   TWO_CLIENT_LABELS,
   TWO_CLIENTS,
 } from "@composable-os/db/testing/two-clients";
+import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { currentProductName } from "../src/components/product-name.ts";
 import { type AppParts, hostFetch } from "../src/server/entry.ts";
@@ -51,16 +52,23 @@ async function hostMailConnection(clientEnvironment: Env, sender: string): Promi
       bindingName: "EMAIL_SEND",
     },
   ]);
-  await clientEnvironment.DB.batch([
-    clientEnvironment.DB.prepare(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, 1, ?, ?, 'admin')",
-    ).bind(user, `${user}@staff.test`, now, now),
-    clientEnvironment.DB.prepare(
-      "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
-    ).bind(connection, user, resources, now, now),
-    clientEnvironment.DB.prepare(
-      "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES (?, ?, ?)",
-    ).bind(CUSTOMER_EMAIL_CONNECTION_SETTING, JSON.stringify(connection), now),
+  const db = asD1(clientEnvironment.DB);
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, TRUE, ?, ?, 'admin')",
+      )
+      .bind(user, `${user}@staff.test`, now, now),
+    db
+      .prepare(
+        "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
+      )
+      .bind(connection, user, resources, now, now),
+    db
+      .prepare(
+        "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+      )
+      .bind(CUSTOMER_EMAIL_CONNECTION_SETTING, JSON.stringify(connection), now),
   ]);
   return connection;
 }
@@ -120,9 +128,9 @@ function signUp(hostname: string, email: string, token?: string): Promise<Respon
 }
 
 async function people(id: string): Promise<{ email: string; role: string }[]> {
-  const { results } = await (await clientEnv(id)).DB.prepare(
-    "SELECT email, role FROM core_user WHERE kind = 'human' ORDER BY created_at",
-  ).all<{ email: string; role: string }>();
+  const { results } = await asD1((await clientEnv(id)).DB)
+    .prepare("SELECT email, role FROM core_user WHERE kind = 'human' ORDER BY created_at")
+    .all<{ email: string; role: string }>();
   return results;
 }
 

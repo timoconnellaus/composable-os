@@ -9,7 +9,11 @@ import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineWorkersTestConfig, TEST_CATALOGUE } from "@composable-os/config/vitest";
 import { clientAppProps } from "@composable-os/db/client-proofs";
 import { TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
-import { addClientDbService, TEST_PROPS_KEY } from "@composable-os/db/testing/vitest";
+import {
+  addClientDbService,
+  TEST_PROPS_KEY,
+  twoClientRegistry,
+} from "@composable-os/db/testing/vitest";
 import { mergeConfig } from "vitest/config";
 
 const migrationsDir = fileURLToPath(new URL("../../packages/db/migrations", import.meta.url));
@@ -76,62 +80,66 @@ export default mergeConfig(
     workers: async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
       main: "./test-two-clients/worker.ts",
-      miniflare: await addClientDbService({
-        d1Databases: ["REGISTRY"],
-        // Each client's parked messages, counted and capped (client-parking.ts), as step 7 binds it.
-        durableObjects: {
-          CLIENT_PARKING_LEDGER: { className: "ParkingLedger", useSQLite: true },
-        },
-        bindings: {
-          TEST_MIGRATIONS: await readD1Migrations(migrationsDir),
-          REGISTRY_MIGRATIONS: await readD1Migrations(registryMigrationsDir),
-          // Which of its clients' environments this deployment holds (ADR 0613).
-          COS_HOST_ENVIRONMENT: "live",
-          // The host's object-naming key (client-proofs.ts); its props key is addClientDbService's.
-          COS_BINDING_KEY: BINDING_KEY_FOR_TESTS,
-          // The deployment's one callback address (step 6, ADR 0616; entry.ts routes it first).
-          COS_CALLBACK_HOSTNAME: "callbacks.test",
-          // The root every client's auth, desk and support secrets are derived from (ADR 0616).
-          COS_ROOT_KEY: Buffer.from(Array.from({ length: 32 }, (_, i) => i * 7 + 3)).toString(
-            "base64url",
-          ),
-          // The control plane's support key (ADR 0212): the public half the host checks with, and
-          // for the suite the private half it signs support tokens with.
-          COS_SUPPORT_PUBLIC_KEY: SUPPORT_KEYS.publicKey,
-          SUPPORT_TEST_PRIVATE_JWK: SUPPORT_KEYS.privateJwk,
-          // The deployment's own: a client's environment never holds it (step 6 derives each
-          // client's). The suite shows a client's sign-in refuses without its own.
-          BETTER_AUTH_SECRET: "the-host-wide-secret-the-host-wide-secret",
-          AI_FAKE_MODEL: "true",
-        },
-        serviceBindings: {
-          RUNNER: "cos-runner",
-          WEB_GYM_A: "web-gym-a",
-          WEB_NO_CLIENT: "web-no-client",
-          WEB_PAUSED: "web-paused",
-          WEB_NOBODY: "web-nobody",
-          WEB_FORGED: "web-forged",
-          WEB_UNPROVEN: "web-unproven",
-          WEB_EARLIER: "web-earlier",
-        },
-        workers: [
-          {
-            name: "cos-runner",
-            modules: true,
-            script: RUNNER_STUB,
-            compatibilityDate: "2026-10-01",
+      // On Postgres (vitest.two-client.postgres.config.ts): the registry and the clients' schemas
+      // in the run's own database through HYPERDRIVE, in place of REGISTRY (stage 67 step 10).
+      miniflare: twoClientRegistry(
+        await addClientDbService({
+          d1Databases: ["REGISTRY"],
+          // Each client's parked messages, counted and capped (client-parking.ts), as step 7 binds it.
+          durableObjects: {
+            CLIENT_PARKING_LEDGER: { className: "ParkingLedger", useSQLite: true },
           },
-          webApp("web-gym-a", propsFor(TWO_CLIENTS.a)),
-          webApp("web-no-client"),
-          webApp("web-paused", propsFor(TWO_CLIENTS.paused)),
-          webApp("web-nobody", clientAppProps(TEST_PROPS_KEY, "live", "gym-nobody", null)),
-          // gym-b named with gym-a's proof, and gym-b with none: what code without the key mints.
-          webApp("web-forged", { client: "gym-b", proof: propsFor(TWO_CLIENTS.a).proof }),
-          webApp("web-unproven", { client: "gym-b" }),
-          // gym-a's props as they were for an earlier client of the id (another generation, S3).
-          webApp("web-earlier", clientAppProps(TEST_PROPS_KEY, "live", "gym-a", "f6".repeat(16))),
-        ],
-      }),
+          bindings: {
+            TEST_MIGRATIONS: await readD1Migrations(migrationsDir),
+            REGISTRY_MIGRATIONS: await readD1Migrations(registryMigrationsDir),
+            // Which of its clients' environments this deployment holds (ADR 0613).
+            COS_HOST_ENVIRONMENT: "live",
+            // The host's object-naming key (client-proofs.ts); its props key is addClientDbService's.
+            COS_BINDING_KEY: BINDING_KEY_FOR_TESTS,
+            // The deployment's one callback address (step 6, ADR 0616; entry.ts routes it first).
+            COS_CALLBACK_HOSTNAME: "callbacks.test",
+            // The root every client's auth, desk and support secrets are derived from (ADR 0616).
+            COS_ROOT_KEY: Buffer.from(Array.from({ length: 32 }, (_, i) => i * 7 + 3)).toString(
+              "base64url",
+            ),
+            // The control plane's support key (ADR 0212): the public half the host checks with, and
+            // for the suite the private half it signs support tokens with.
+            COS_SUPPORT_PUBLIC_KEY: SUPPORT_KEYS.publicKey,
+            SUPPORT_TEST_PRIVATE_JWK: SUPPORT_KEYS.privateJwk,
+            // The deployment's own: a client's environment never holds it (step 6 derives each
+            // client's). The suite shows a client's sign-in refuses without its own.
+            BETTER_AUTH_SECRET: "the-host-wide-secret-the-host-wide-secret",
+            AI_FAKE_MODEL: "true",
+          },
+          serviceBindings: {
+            RUNNER: "cos-runner",
+            WEB_GYM_A: "web-gym-a",
+            WEB_NO_CLIENT: "web-no-client",
+            WEB_PAUSED: "web-paused",
+            WEB_NOBODY: "web-nobody",
+            WEB_FORGED: "web-forged",
+            WEB_UNPROVEN: "web-unproven",
+            WEB_EARLIER: "web-earlier",
+          },
+          workers: [
+            {
+              name: "cos-runner",
+              modules: true,
+              script: RUNNER_STUB,
+              compatibilityDate: "2026-10-01",
+            },
+            webApp("web-gym-a", propsFor(TWO_CLIENTS.a)),
+            webApp("web-no-client"),
+            webApp("web-paused", propsFor(TWO_CLIENTS.paused)),
+            webApp("web-nobody", clientAppProps(TEST_PROPS_KEY, "live", "gym-nobody", null)),
+            // gym-b named with gym-a's proof, and gym-b with none: what code without the key mints.
+            webApp("web-forged", { client: "gym-b", proof: propsFor(TWO_CLIENTS.a).proof }),
+            webApp("web-unproven", { client: "gym-b" }),
+            // gym-a's props as they were for an earlier client of the id (another generation, S3).
+            webApp("web-earlier", clientAppProps(TEST_PROPS_KEY, "live", "gym-a", "f6".repeat(16))),
+          ],
+        }),
+      ),
     }),
   }),
   {

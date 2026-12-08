@@ -89,7 +89,7 @@ beforeAll(async () => {
   const id = `usr_${unique("coach")}`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach', ?, 1, ?, ?, 'member')",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach', ?, TRUE, ?, ?, 'member')",
     id,
     `${id}@example.com`,
     now,
@@ -105,7 +105,7 @@ async function coachRole(): Promise<ActingUser> {
   const id = `usr_${unique("kim")}`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach Kim', ?, 1, ?, ?, 'member')",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach Kim', ?, TRUE, ?, ?, 'member')",
     id,
     `${id}@example.com`,
     now,

@@ -78,7 +78,7 @@ async function staff(): Promise<LiveCaller> {
   const id = newId("user");
   const at = new Date().toISOString();
   await host.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Fixture coach', ?, 1, ?, ?)",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Fixture coach', ?, TRUE, ?, ?)",
   )
     .bind(id, `${id.toLowerCase()}@example.test`, at, at)
     .run();

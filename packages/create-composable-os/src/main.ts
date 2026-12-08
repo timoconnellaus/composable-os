@@ -26,6 +26,7 @@ import {
 } from "@composable-os/product";
 import {
   apiKillSwitchStore,
+  appliedMigrationsOfRun,
   appliedMigrationsViaApi,
   applyBundleMigrations,
   BACKUP_NEEDED,
@@ -1524,17 +1525,6 @@ async function locate(s: Session, flags: Flags, deps: Deps) {
 }
 
 /** The migrations the update in a run record applied (on Postgres, kept in its preflight). */
-function migrationsOfRun(run: RunRecord): string[] {
-  if (!run.preflight) return [];
-  try {
-    const parsed = JSON.parse(run.preflight) as { applied?: unknown; migrations?: unknown };
-    const list = Array.isArray(parsed.applied) ? parsed.applied : parsed.migrations;
-    return Array.isArray(list) ? list.filter((m): m is string => typeof m === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
 function printPreflight(io: Io, result: PreflightResult) {
   io.out(`Preflight ${result.from ?? "?"} → ${result.to}: ${result.ok ? "OK" : "BLOCKED"}`);
   io.out(`  migrations: ${result.migrations.length ? result.migrations.join(", ") : "none"}`);
@@ -1747,7 +1737,7 @@ async function rollback(flags: Flags, deps: Deps): Promise<number> {
   // On Postgres (stage 67 step 12) a rollback redeploys the previous release's Workers and
   // restores no data. When the update changed the schema, the database is restored first, with
   // its provider, from the backup taken before the update, and that is confirmed here.
-  const updateMigrations = database ? migrationsOfRun(last) : [];
+  const updateMigrations = database ? appliedMigrationsOfRun(last) : [];
   let databaseRestored = Boolean(flags["database-restored"]);
   if (database) {
     io.out(

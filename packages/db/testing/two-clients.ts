@@ -88,10 +88,108 @@ interface TwoClientBindings {
 
 let ready: Promise<void> | undefined;
 
-/** The registry and the clients' databases, made once per test file's isolate. */
+/**
+ * The registry and the clients' databases, made once per test file's isolate: on D1 (the
+ * REGISTRY binding and cos-client-db), or on a fleet on Postgres (`COS_REGISTRY = "postgres"`,
+ * stage 67 step 10) the `registry` schema and a schema per client in the run's own database
+ * (vitest.ts `twoClientRegistry`), made again for each file.
+ */
 export function setUpTwoClients(env: object): Promise<void> {
-  ready ??= setUp(env as TwoClientBindings);
+  ready ??= onPostgresFleet(env)
+    ? setUpPostgres(env as { HYPERDRIVE: Hyperdrive })
+    : setUp(env as TwoClientBindings);
   return ready;
+}
+
+/**
+ * Whether the suite's host is a fleet on Postgres (`COS_REGISTRY`; registry-kind.ts checks the rest
+ * where the host reads it). Read here without that module, which loads the Postgres handle: the
+ * vitest configs load this file in Node for its names.
+ */
+const onPostgresFleet = (env: object) =>
+  (env as { COS_REGISTRY?: string }).COS_REGISTRY === "postgres";
+
+/** The clients that have a database (`behind` has none: the operator never made it). */
+const WITH_DATABASES = [TWO_CLIENTS.a, TWO_CLIENTS.b, TWO_CLIENTS.paused, TWO_CLIENTS.moving];
+
+/**
+ * The same deployment on Postgres: the registry made from registry.sql and written in Postgres's
+ * forms, and each client's schema made from the baseline as `cos client add` makes it
+ * (createClientSchema), its version the baseline's. Every file starts from none of them.
+ */
+async function setUpPostgres(env: { HYPERDRIVE: Hyperdrive }): Promise<void> {
+  const [fleet, { dropSchema }, { baseline, read }, { CompiledQuery }] = await Promise.all([
+    import("../src/postgres-fleet.ts"),
+    import("../src/postgres.ts"),
+    import("./postgres-baseline.ts"),
+    import("kysely"),
+  ]);
+  const raw = (text: string, parameters: unknown[] = []) => CompiledQuery.raw(text, parameters);
+  const connection = fleet.hyperdriveConnection(env.HYPERDRIVE);
+  for (const c of WITH_DATABASES) await fleet.dropClientSchema(connection, c.id);
+  await dropSchema(connection, fleet.REGISTRY_SCHEMA);
+  await fleet.prepareFleetDatabase(connection, read("registry.sql"));
+  const version = baseline().version;
+  const { a, b, paused, moving, behind } = TWO_CLIENTS;
+  // The registry writes a client's generation itself (registry.sql: secret_generation_ours and
+  // filled); the suites' clients have known ones, so the stand-in turns the two off for its
+  // inserts and back on, in the one transaction. No deployment's registry is written so.
+  const client = (c: { id: string; generation: string }, status: string, schema: number | null) =>
+    raw(
+      "INSERT INTO registry_clients (id, environment, status, tier, schema_version, secret_generation) VALUES ($1, 'live', $2, 'standard', $3, $4)",
+      [c.id, status, schema, c.generation],
+    );
+  const hostname = (name: string, id: string, surface: string, verified = true) =>
+    raw(
+      "INSERT INTO registry_hostnames (hostname, client, surface, verified) VALUES ($1, $2, $3, $4)",
+      [name, id, surface, verified],
+    );
+  const setting = (id: string, name: string, value: string) =>
+    raw("INSERT INTO registry_settings (client, name, value) VALUES ($1, $2, $3)", [
+      id,
+      name,
+      value,
+    ]);
+  const generated = ["registry_clients_12_secret_generation_ours", "registry_clients_90_filled"];
+  await fleet.registryDb(connection).batch([
+    ...generated.map((name) => raw(`ALTER TABLE registry_clients DISABLE TRIGGER ${name}`)),
+    client(a, "active", version),
+    client(b, "active", version),
+    client(paused, "paused", version),
+    client(moving, "moving", version),
+    client(behind, "active", null),
+    ...generated.map((name) => raw(`ALTER TABLE registry_clients ENABLE TRIGGER ${name}`)),
+    ...[a, b, paused, moving, behind].map((c) => hostname(c.hostname, c.id, "staff")),
+    hostname(NOT_STAFF_HOSTNAMES.unverified, b.id, "staff", false),
+    hostname(NOT_STAFF_HOSTNAMES.web, a.id, "web"),
+    hostname(NOT_STAFF_HOSTNAMES.desk, a.id, "desk"),
+    hostname(PREVIEW_HOSTNAMES.a, a.id, "preview"),
+    hostname(PREVIEW_HOSTNAMES.b, b.id, "preview"),
+    ...SENDER_DOMAINS.map(({ domain, client: id, verified }) =>
+      raw(
+        "INSERT INTO registry_sender_domains (domain, client, verified, verified_at) VALUES ($1, $2, $3, $4)",
+        [domain, id, verified, verified ? "2026-11-27T00:00:00Z" : null],
+      ),
+    ),
+    setting(a.id, "API_ALLOWED_ORIGINS", TWO_CLIENT_SCREENS_ORIGIN),
+    ...[a.id, b.id].map((id) => setting(id, "AUTH_ALLOW_SIGNUP", "true")),
+    setting(a.id, "COS_CLIENT_NAME", TWO_CLIENT_LABELS.a),
+    setting(b.id, "COS_CLIENT_NAME", TWO_CLIENT_LABELS.b),
+    setting(a.id, "COS_PRESET", TWO_CLIENT_PRESETS.a),
+    setting(b.id, "COS_PRESET", TWO_CLIENT_PRESETS.b),
+    setting(
+      TWO_CLIENT_FIRST_ADMIN.client,
+      "COS_FIRST_ADMIN",
+      JSON.stringify({
+        email: TWO_CLIENT_FIRST_ADMIN.email,
+        sha256: await sha256Hex(TWO_CLIENT_FIRST_ADMIN.token),
+        expires: "2100-01-01T00:00:00.000Z",
+      }),
+    ),
+  ]);
+  // As the operator's `cos client add` makes each (stage 67 step 11), one at a time: a schema's
+  // whole baseline is one transaction, and the lock table is the server's.
+  for (const c of WITH_DATABASES) await fleet.createClientSchema(connection, c.id, baseline());
 }
 
 async function setUp(env: TwoClientBindings): Promise<void> {

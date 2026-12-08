@@ -26,13 +26,18 @@ const twoClientRuns = named.length
   : twoClientFiles.map((file) => ["vitest.two-client.config.ts", [...flags, file]]);
 
 // The files listed to run on Postgres (vitest.postgres.config.ts, stage 67 step 10), split by the
-// same shard flag; left out when files are named. It needs a Postgres: `node scripts/postgres.mjs`
+// same shard flag; left out when files are named. The two-client files listed to run on a fleet on
+// Postgres (vitest.two-client.postgres.config.ts) run with the two-client suite, one file at a time
+// in the run's own database. It needs a Postgres: `node scripts/postgres.mjs`
 // locally, the service container in CI.
 const runs = [
   ["vitest.config.ts", args],
   ...(named.length ? [] : [["vitest.postgres.config.ts", args]]),
   ["vitest.node.config.ts", args],
   ...(!shard || shard[1] === "1" ? twoClientRuns : []),
+  ...(named.length || (shard && shard[1] !== "1")
+    ? []
+    : [["vitest.two-client.postgres.config.ts", flags]]),
 ];
 for (const [config, runArgs] of runs) {
   const run = spawnSync("vitest", ["run", "-c", config, ...runArgs], { stdio: "inherit" });

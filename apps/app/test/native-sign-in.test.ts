@@ -142,8 +142,8 @@ beforeAll(async () => {
   admin = await signUp(hostEnv as never, "admin");
   const now = new Date().toISOString();
   await rawSql.run(
-    `INSERT OR IGNORE INTO core_extensions (id, source, status, version, commit_oid, manifest,
-       user_id, installed_at, updated_at) VALUES ('doorfix', 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)`,
+    `INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest,
+       user_id, installed_at, updated_at) VALUES ('doorfix', 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
     JSON.stringify(DOOR_PACK),
     admin.id,
     now,

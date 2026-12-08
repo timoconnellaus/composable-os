@@ -100,6 +100,39 @@ export async function withClientDb<T extends MiniflareLike>(miniflare: T): Promi
 }
 
 /**
+ * The two-client suites on Postgres (stage 67 step 10): the run's own database on the server
+ * (`COS_TWO_CLIENT_DATABASE`, chosen once per run), made and dropped by
+ * two-clients-postgres-setup.ts. A many-client host's schemas have fixed names (`registry`,
+ * `c_<client id>`) that the Workers under test read; a database of the run's own keeps two runs
+ * on one shared server apart without a name a deployment could be given.
+ */
+export function twoClientPostgresUrl(): string {
+  const random = Math.floor(Math.random() * 0x1_0000_0000).toString(16);
+  process.env.COS_TWO_CLIENT_DATABASE ??= `cos_two_${process.pid}_${random}`;
+  const url = new URL(postgresUrl());
+  url.pathname = `/${process.env.COS_TWO_CLIENT_DATABASE}`;
+  return url.toString();
+}
+
+/**
+ * A two-client suite's Miniflare options as a fleet on Postgres has them, when the suite runs on
+ * Postgres (`COS_TEST_DB=postgres`): no `REGISTRY` D1, `COS_REGISTRY = "postgres"` and a
+ * `HYPERDRIVE` binding to the run's database (`twoClientPostgresUrl`). Unchanged otherwise.
+ */
+export function twoClientRegistry<T extends MiniflareLike>(miniflare: T): T {
+  if (!usingPostgres()) return miniflare;
+  const d1 = miniflare.d1Databases as string[] | undefined;
+  const bindings = (miniflare as { bindings?: Record<string, unknown> }).bindings;
+  const hyperdrives = (miniflare as { hyperdrives?: Record<string, string> }).hyperdrives;
+  return {
+    ...miniflare,
+    d1Databases: (d1 ?? []).filter((name) => name !== "REGISTRY"),
+    bindings: { ...bindings, COS_REGISTRY: "postgres" },
+    hyperdrives: { ...hyperdrives, HYPERDRIVE: twoClientPostgresUrl() },
+  };
+}
+
+/**
  * A Worker shaped as `cos-client-db` (apps/client-db) is, named `name`: `ClientDb` and the
  * query-only entrypoint `ClientDbQueries`, for a suite or a Worker that binds them by script name
  * (the proof Worker's tests use it as its `cos-client-db-proof-db`).

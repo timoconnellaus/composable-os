@@ -6,7 +6,7 @@
 // (`env.DB.prepare`) fails, as it would on a fleet.
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll } from "vitest";
-import { CORE_SCHEMA_VERSION } from "../src/index.ts";
+import { POSTGRES_SCHEMA_VERSION } from "../src/index.ts";
 import { buildSchema, dropBuiltSchema } from "./postgres-baseline.ts";
 import { connectionString, db, schema } from "./postgres-schema.ts";
 
@@ -15,7 +15,9 @@ bindings.DB = db;
 if (bindings.DB !== db) throw new Error("COS_TEST_DB=postgres: env.DB could not be replaced");
 
 beforeAll(async () => {
-  await buildSchema(connectionString, schema, { schemaVersion: CORE_SCHEMA_VERSION });
+  // As createClientSchema makes a client's: the baseline's version (buildSchema records its
+  // core_migrations row).
+  await buildSchema(connectionString, schema, { schemaVersion: POSTGRES_SCHEMA_VERSION });
 });
 
 afterAll(async () => {

@@ -3,7 +3,8 @@
 // (postgres-env-db.ts) and the test's `./database.ts` (postgres-database.ts) share it: a setup file
 // runs in the test file's own module graph.
 import { env } from "cloudflare:workers";
-import { createPostgresCrmDb, createPostgresPool } from "../src/postgres.ts";
+import { createPostgresCrmDb } from "../src/postgres.ts";
+import { hyperdriveConnection } from "../src/postgres-fleet.ts";
 
 const hyperdrive = (env as unknown as { HYPERDRIVE?: Hyperdrive }).HYPERDRIVE;
 if (!hyperdrive) {
@@ -13,9 +14,14 @@ if (!hyperdrive) {
 /** The local Postgres, through the Hyperdrive binding's local connection string. */
 export const connectionString = hyperdrive.connectionString;
 
-export const pool = createPostgresPool(connectionString, { max: 4 });
+/**
+ * A connection of its own for each unit of work, as a deployment's Hyperdrive connection is
+ * (hyperdriveConnection), not a pool: a socket is bound to the I/O context that opened it, and the
+ * Durable Objects under test (an outbox, a gatekeeper) reach the same `env.DB` from their own.
+ */
+const connection = hyperdriveConnection(hyperdrive);
 
 export const schema = `t_${crypto.getRandomValues(new Uint32Array(2)).join("")}`;
 
 /** The handle the code under test is given: the file's schema on Postgres. */
-export const db = createPostgresCrmDb({ connection: pool, schema });
+export const db = createPostgresCrmDb({ connection, schema });

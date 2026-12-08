@@ -50,10 +50,12 @@ export type ClientRefusal = "paused" | "moving" | "updating";
  */
 export function clientRefusal(
   client: Pick<ClientRecord, "status" | "schemaVersion">,
+  /** The version the code expects (the directory's `codeSchemaVersion`; D1's by default). */
+  codeVersion?: number,
 ): ClientRefusal | null {
   if (client.status === "paused") return "paused";
   if (client.status === "moving") return "moving";
-  if (isSchemaBehind(client)) return "updating";
+  if (isSchemaBehind(client, codeVersion)) return "updating";
   return null;
 }
 
@@ -827,7 +829,7 @@ export async function fanOutCron(
   const clients: ClientId[] = [];
   for (const id of await directory.activeClients()) {
     const record = snapshot.clients.get(id);
-    if (record && !clientRefusal(record)) clients.push(id);
+    if (record && !clientRefusal(record, directory.codeSchemaVersion)) clients.push(id);
   }
   for (let i = 0; i < clients.length; i += FANOUT_BATCH_MAX) {
     await queue.sendBatch(

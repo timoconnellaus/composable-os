@@ -38,6 +38,7 @@ import {
   TWO_CLIENT_SCREENS_ORIGIN,
   TWO_CLIENTS,
 } from "@composable-os/db/testing/two-clients";
+import { asD1 } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { threadStub } from "../src/server/assistant/http.ts";
 import { builderStub } from "../src/server/build/http.ts";
@@ -878,13 +879,18 @@ describe("erase on a host of many clients (criterion 14, ADR 0320)", () => {
       const personId = ((await made.json()) as { data: { id: string } }).data.id;
       const activityId = newId("activity");
       const at = new Date().toISOString();
-      await cEnv.DB.batch([
-        cEnv.DB.prepare(
-          "INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, created_at, updated_at, body_ref) VALUES (?, 'email', 'Hello Erin', 'Dear Erin', '{}', ?, ?, ?, 'email-bodies/shared-key')",
-        ).bind(activityId, at, at, at),
-        cEnv.DB.prepare(
-          "INSERT INTO core_activity_links (activity_id, object_type, record_id) VALUES (?, 'person', ?)",
-        ).bind(activityId, personId),
+      const db = asD1(cEnv.DB);
+      await db.batch([
+        db
+          .prepare(
+            "INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, created_at, updated_at, body_ref) VALUES (?, 'email', 'Hello Erin', 'Dear Erin', '{}', ?, ?, ?, 'email-bodies/shared-key')",
+          )
+          .bind(activityId, at, at, at),
+        db
+          .prepare(
+            "INSERT INTO core_activity_links (activity_id, object_type, record_id) VALUES (?, 'person', ?)",
+          )
+          .bind(activityId, personId),
       ]);
       await cEnv.BLOBS.put("email-bodies/shared-key", `Dear Erin, from ${c.id}`);
       return { personId, activityId, cEnv };
@@ -895,7 +901,8 @@ describe("erase on a host of many clients (criterion 14, ADR 0320)", () => {
     expect(erased.status, await erased.clone().text()).toBe(200);
     const count = async (cEnv: Env, sql: string, ...params: string[]) =>
       (
-        await cEnv.DB.prepare(sql)
+        await asD1(cEnv.DB)
+          .prepare(sql)
           .bind(...params)
           .first<{ n: number }>()
       )?.n;

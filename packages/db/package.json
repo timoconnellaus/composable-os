@@ -30,6 +30,7 @@
     "./client-objects": "./src/client-objects.ts",
     "./client-draft": "./src/client-draft.ts",
     "./testing/two-clients": "./testing/two-clients.ts",
+    "./testing/two-clients-db": "./testing/two-clients-db.ts",
     "./registry-sealing": "./src/registry-sealing.ts",
     "./registry-writes": "./src/registry-writes.ts",
     "./sql-split": "./src/sql-split.ts",

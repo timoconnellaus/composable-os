@@ -1125,15 +1125,44 @@ here (CONTRIBUTING.md, Working in parallel).
   `validateSchema` is off on Postgres (it reads every schema's tables, on each request's instance);
   on Postgres `/api/health` reports the schema behind until the switch (the baseline's 1870 against
   `CORE_SCHEMA_VERSION`, as part 1 found for the directory).
-  **Left of step 10:** the two-client suites on a Postgres fleet: their set-up writes the registry
-  through `registry-writes.ts` and `setUpTwoClients` on D1 (the operator's writers, step 11), and
-  the entries use the fixed `registry` and `c_<id>` schemas, which a shared local database cannot
-  give each run; the runner's second shard surveyed; the apps' lists grown as step 5's areas land;
-  `HostBindings.DB`'s `D1Database` half and the apps' `Env.DB` from `wrangler types` (the switch).
-  Not this step's: the operator's readers and writers (`operator.ts`, `registry-writes.ts`,
-  `registry-senders.ts`) and bundling `registry.sql` and the baseline (step 11); the Workers'
-  `HYPERDRIVE` binding and `COS_REGISTRY` in wrangler, the deploy engine, a single-client
-  deployment on Postgres and local development (step 12).
+  **Part 3, built (branch `postgres-3-step10`):** the two-client suites on a fleet on Postgres:
+  `vitest.two-client.postgres.config.ts` in each app (`twoClientRegistry`: `COS_REGISTRY = "postgres"`
+  and `HYPERDRIVE` in place of `REGISTRY`), its files in `test-two-clients/postgres-list.ts`, run by
+  each app's test script; `setUpTwoClients` on Postgres builds the registry from `registry.sql` and
+  each client by `createClientSchema`; `@composable-os/db/testing/two-clients-db` gives the suites
+  either database (`asD1`, `twoClientRegistryDb`, `makeTwoClientDatabase`). The app's 6 of 7 files
+  pass (60 cases), the runner's 6 of 7 (76, 2 known failures). The runner's automation runs append a
+  step with jsonb concatenation on Postgres, read manifests, triggers, steps and specs with
+  `jsonColumn`, and the shipped stamp's rows with `jsonb_agg`. The in-app updater on Postgres
+  (`apps/app/src/server/updater.ts`): over the `HYPERDRIVE` binding's `postgresDeployment` (one
+  client's schema, never a fleet), an upgrade refused until the backup is confirmed (`BACKUP_NEEDED`,
+  a failed run at step "backup"), migrations by `migrateClientSchema` with no bookmark, a rollback
+  only with `databaseRestored` and the run's applied migrations (`appliedMigrationsOfRun`, moved to
+  `@composable-os/release`). The version checks: `expectedSchemaVersion("postgres")` is the baseline's
+  (`POSTGRES_SCHEMA_VERSION`, generated from the baseline's header and `postgres/migrations/`), used by
+  `getMigrationLevel` on Postgres and by the directory (`ClientDirectory.codeSchemaVersion`), so
+  `/api/health` and a client on the baseline are up to date. `scripts/dev-postgres.mjs` records the
+  baseline's `core_migrations` row (as `buildSchema` now does for the tests' schemas).
+  The apps' `env.DB` on Postgres takes a connection per unit (`hyperdriveConnection`), not a pool: a
+  pooled socket opened in a test was refused in a Durable Object under test, which hung most of the
+  runner's files. Every file not listed was then run alone: the lists grow to 80 of the app's 99
+  files and 48 of the runner's 129; the D1-only `email_verified` 1/0 and `INSERT OR IGNORE` in the
+  tests' own SQL are in forms both run. Deviations: the two-client suites keep the fleet's fixed
+  schema names and give each run a database of its own (`cos_two_<pid>_<n>`, made and dropped with
+  its query readers' roles by `two-clients-postgres-setup.ts`), one file at a time, instead of a
+  schema prefix, which the Workers under test could only be given by a setting a deployment could
+  be given too.
+  Core's `update.apply` and `update.rollback` pass it `backupTaken` and `databaseRestored` (step 9).
+  **Left of step 10:** a client's builder preview copy on a fleet (`preview.test.ts` is not listed, the
+  runner's draft-scope case a known failure); `products.test.ts`'s statement count, which reads
+  `CLIENT_DB_QUERIES` (a meter over the client's handle on Postgres); core's product setup of a stage
+  on Postgres (`shipped-stamp`'s known failure); the files not yet listed, most failing a case or two
+  on core's SQL (a jsonb column parsed as text, `LIKE` on jsonb, SQLite's `round`, `substr` and
+  `instr`) or the test's own D1-only SQL and statement counts; `HostBindings.DB`'s `D1Database` half
+  and the apps' `Env.DB` from `wrangler types` (the switch). Not this step's: the operator's readers
+  and writers and bundling `registry.sql` and the baseline (step 11); the Workers' `HYPERDRIVE`
+  binding and `COS_REGISTRY` in wrangler, the deploy engine, a single-client deployment on Postgres
+  and local development (step 12).
 
 - **Step 11** — built — PR #841 — The operator's commands and the builder's preview copy, beside the
   D1 path and switched as step 10's host is (`COS_REGISTRY = "postgres"` with `HYPERDRIVE`; `cos`

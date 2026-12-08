@@ -23,7 +23,7 @@ import {
   type SourceIssue,
   toolRunStanding,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import {
   type AutomationRunRequest,
   type ExtensionManifest,
@@ -328,7 +328,7 @@ export class Executor {
         },
       };
     }
-    const manifest = JSON.parse(row.manifest) as ExtensionManifest;
+    const manifest = jsonColumn<ExtensionManifest>(row.manifest);
     const modules = moduleSet(manifest.permissions.modules);
     const workerId = this.#clientWorkerId(
       await toolWorkerId({ extensionId: input.id, commit: input.commit, modules }),
@@ -605,7 +605,7 @@ export class Executor {
         workerId: null,
       };
     }
-    const manifest = JSON.parse(row.manifest) as ExtensionManifest;
+    const manifest = jsonColumn<ExtensionManifest>(row.manifest);
     const modules = moduleSet(manifest.permissions.modules);
     const workerId = this.#clientWorkerId(
       await toolWorkerId({

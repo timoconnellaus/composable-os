@@ -4,12 +4,15 @@
 import { env } from "cloudflare:workers";
 import {
   applyBundleMigrations,
+  BACKUP_NEEDED,
   CloudflareClient,
   type DeploymentState,
   d1ApiMigrations,
   deployWorkers,
+  installRelease,
   neededResources,
   openBundle,
+  parseConnectionString,
   provisionResources,
   type RunRecord,
   writeDeploymentState,
@@ -18,7 +21,10 @@ import {
   buildFixtureRelease,
   FakeCloudflare,
   FakeGitHub,
+  FIXTURE_POSTGRES,
   FIXTURE_PRODUCT_DEFINITION,
+  type MemoryDeployment,
+  memoryDeployment,
   type SqlEngine,
 } from "@composable-os/release/testing";
 import { describe, expect, it } from "vitest";
@@ -81,7 +87,7 @@ async function world() {
     apiBase: "https://cf.test/client/v4",
     fetch: cf.fetch,
   });
-  const runtime = (version = "1.0.0") =>
+  const runtime = (version = "1.0.0", database?: MemoryDeployment) =>
     updaterRuntimeFor(
       {
         DB: env.DB,
@@ -96,6 +102,7 @@ async function world() {
         cloudflareFetch: cf.fetch,
         smoke: async () => {},
         product: FIXTURE_PRODUCT_DEFINITION,
+        ...(database ? { database: () => database } : {}),
       },
     );
   return { cf, github, api, runtime };
@@ -321,5 +328,103 @@ describe("self-updater runtime", () => {
       expect(cf.scripts.get(worker)?.secrets.get("AI_GATEWAY_TOKEN")).toBe(token?.value);
       expect(cf.liveBinding(worker, "AI_GATEWAY_REST")?.text).toBe("true");
     }
+  });
+});
+
+describe("self-updater runtime on Postgres (stage 67)", () => {
+  // A made-up connection string: the fake Cloudflare's Hyperdrive is given it, nothing reaches it.
+  const CONNECTION = "postgres://owner:Made-Up-Pa55word-for-tests@db.example.test:5432/cos";
+  const postgresRelease = (version: string, extra: Record<string, string> = {}) =>
+    buildFixtureRelease({ version, postgres: { ...FIXTURE_POSTGRES, ...extra } });
+
+  async function installed() {
+    const w = await world();
+    const v1 = await postgresRelease("1.0.0");
+    const v2 = await postgresRelease("1.1.0", { "migrations/1900_more.sql": "SELECT 1;" });
+    await w.github.publish(v1);
+    await w.github.publish(v2);
+    const database = memoryDeployment();
+    const { state } = await installRelease({
+      api: w.api,
+      bundle: await openBundle(v1.bundle),
+      state: {
+        version: "1.0.0",
+        accountId: ACCOUNT,
+        hostname: "demo-app.example.workers.dev",
+        hostnameMode: "workers.dev",
+        identityProvider: "better-auth",
+        channel: "stable",
+        gatekeepers: [],
+        workerNames: {},
+        vars: {},
+        resources: {},
+      },
+      secrets: { "demo-app": { BETTER_AUTH_SECRET: "s".repeat(64) } },
+      postgres: { origin: parseConnectionString(CONNECTION), database },
+    });
+    return { ...w, database, state };
+  }
+
+  it("refuses an update until the provider's backup is confirmed, before anything changes", async () => {
+    const { cf, database, state, runtime } = await installed();
+    const records: RunRecord[] = [];
+    const callsBefore = cf.calls.length;
+    const outcome = await runtime("1.0.0", database).apply({
+      version: "1.1.0",
+      state,
+      run: runRecord("1.0.0", "1.1.0"),
+      record: async (r) => {
+        records.push(r);
+      },
+      automations: noAutomations,
+    });
+    expect(outcome).toMatchObject({ status: "failed", error: BACKUP_NEEDED, migrations: [] });
+    expect(records.at(-1)).toMatchObject({ status: "failed", step: "backup" });
+    expect(cf.calls.length).toBe(callsBefore);
+    expect(database.applied).not.toContain("1900_more.sql");
+  });
+
+  it("migrates through the deployment database with no bookmark, and records what it applied", async () => {
+    const { cf, database, state, runtime } = await installed();
+    const steps: string[] = [];
+    const records: RunRecord[] = [];
+    const update = runtime("1.0.0", database);
+    const outcome = await update.apply({
+      version: "1.1.0",
+      state,
+      run: runRecord("1.0.0", "1.1.0"),
+      record: async (r) => {
+        if (r.step) steps.push(r.step);
+        records.push({ ...r });
+      },
+      automations: noAutomations,
+      backupTaken: true,
+    } as Parameters<typeof update.apply>[0]);
+    expect(outcome).toMatchObject({
+      status: "succeeded",
+      bookmark: null,
+      migrations: ["1900_more.sql"],
+    });
+    expect(steps).toEqual(["pause", "migrate", "switch", "smoke", "resume", "done"]);
+    expect(database.state?.version).toBe("1.1.0");
+    expect(cf.calls.some((c) => c.path.includes("time_travel"))).toBe(false);
+    expect(cf.d1.size).toBe(0);
+    expect(JSON.parse(records.at(-1)?.preflight ?? "{}")).toMatchObject({
+      applied: ["1900_more.sql"],
+    });
+
+    // The rollback restores no data: after migrations it needs the restore confirmed.
+    const run = records.at(-1) as RunRecord;
+    const rolled = { ...state, version: "1.1.0" };
+    await expect(
+      update.rollback({ run, state: rolled, automations: noAutomations }),
+    ).rejects.toThrow(/Restore the database/);
+    await update.rollback({
+      run,
+      state: rolled,
+      automations: noAutomations,
+      databaseRestored: true,
+    } as Parameters<typeof update.rollback>[0]);
+    expect(database.state?.version).toBe("1.0.0");
   });
 });

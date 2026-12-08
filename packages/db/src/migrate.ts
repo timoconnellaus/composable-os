@@ -4,8 +4,9 @@
 
 import { CompiledQuery } from "kysely";
 import { catalogue } from "./catalogue.ts";
-import { CORE_SCHEMA_VERSION } from "./generated/schema-version.ts";
+import { CORE_SCHEMA_VERSION, POSTGRES_SCHEMA_VERSION } from "./generated/schema-version.ts";
 import type { CrmDb } from "./handle.ts";
+import { onPostgres } from "./overlap.ts";
 
 /** One migration file: its file name and its SQL split into statements. */
 export interface Migration {
@@ -27,7 +28,16 @@ export const MIGRATIONS_TABLE = "core_migrations";
  * applyMigrations writes that to core_meta after applying, and getMigrationLevel reads it the same
  * way, which also covers `wrangler d1 migrations apply` (it runs only the files).
  */
-export { CORE_SCHEMA_VERSION };
+export { CORE_SCHEMA_VERSION, POSTGRES_SCHEMA_VERSION };
+
+/**
+ * The schema version this code expects of a database (stage 67, until the switch): on Postgres the
+ * baseline's version or a later Postgres migration's (`POSTGRES_SCHEMA_VERSION`), which the
+ * SQLite files' `CORE_SCHEMA_VERSION` passes as soon as `main` adds a migration; on D1 that one.
+ */
+export function expectedSchemaVersion(database: "d1" | "postgres"): number {
+  return database === "postgres" ? POSTGRES_SCHEMA_VERSION : CORE_SCHEMA_VERSION;
+}
 
 const createMigrationsTable = (table: string) => `CREATE TABLE IF NOT EXISTS ${table} (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -114,7 +124,7 @@ export interface MigrationLevel {
   applied: number;
   /** `core_meta.schema_version`, or null if the meta table does not exist yet. */
   schemaVersion: number | null;
-  /** The version this code expects (`CORE_SCHEMA_VERSION`). */
+  /** The version this code expects (`expectedSchemaVersion`: on Postgres the baseline's). */
   expectedSchemaVersion: number;
   /** True when the database is at exactly the version this code expects. */
   upToDate: boolean;
@@ -183,10 +193,9 @@ function handleLevelSource(db: CrmDb): LevelSource {
  * binding, or a handle (a client's `DB` on a fleet on Postgres).
  */
 export async function getMigrationLevel(db: D1Database | CrmDb): Promise<MigrationLevel> {
-  const source =
-    typeof (db as Partial<D1Database>).prepare === "function"
-      ? d1LevelSource(db as D1Database)
-      : handleLevelSource(db as CrmDb);
+  const d1 = typeof (db as Partial<D1Database>).prepare === "function";
+  const source = d1 ? d1LevelSource(db as D1Database) : handleLevelSource(db as CrmDb);
+  const expected = expectedSchemaVersion(!d1 && onPostgres(db as CrmDb) ? "postgres" : "d1");
   const names = await source.tables();
 
   let latest: string | null = null;
@@ -214,7 +223,7 @@ export async function getMigrationLevel(db: D1Database | CrmDb): Promise<Migrati
     latest,
     applied,
     schemaVersion,
-    expectedSchemaVersion: CORE_SCHEMA_VERSION,
-    upToDate: schemaVersion === CORE_SCHEMA_VERSION,
+    expectedSchemaVersion: expected,
+    upToDate: schemaVersion === expected,
   };
 }

@@ -170,7 +170,7 @@ async function member(label: string): Promise<CustomerPrincipal> {
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
     customerId,
     person.id,
     email,
@@ -186,7 +186,7 @@ async function coach(name: string): Promise<ActingUser> {
   const email = `${unique("coach")}@example.com`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
     id,
     name,
     email,

@@ -7,7 +7,7 @@ import { rawSql } from "./database.ts";
 export async function ensureAdmin(principal: Principal) {
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?) ON CONFLICT (id) DO NOTHING",
     principal.userId,
     principal.name,
     principal.email,

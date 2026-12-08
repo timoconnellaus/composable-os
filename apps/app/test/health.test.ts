@@ -1,8 +1,14 @@
 import { env } from "cloudflare:workers";
-import { CORE_SCHEMA_VERSION } from "@composable-os/db";
+import { createCrmDb, expectedSchemaVersion, onPostgres } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { getHealth, healthResponse } from "../src/server/health.ts";
 import { rawSql } from "./database.ts";
+
+// The newest migration a database of this run records: D1's last file, or on Postgres the
+// baseline's own row (createClientSchema's).
+const postgres = onPostgres(createCrmDb(env.DB));
+const schemaVersion = expectedSchemaVersion(postgres ? "postgres" : "d1");
+const latest = postgres ? `${schemaVersion}_baseline.sql` : env.TEST_MIGRATIONS.at(-1)?.name;
 
 describe("GET /api/health", () => {
   it("reports version, commit, migration level and a successful runner ping", async () => {
@@ -16,8 +22,8 @@ describe("GET /api/health", () => {
       identityProvider: "better-auth",
       database: {
         ok: true,
-        latest: env.TEST_MIGRATIONS.at(-1)?.name,
-        schemaVersion: CORE_SCHEMA_VERSION,
+        latest,
+        schemaVersion,
         upToDate: true,
       },
       runner: { ok: true, worker: "cos-runner" },

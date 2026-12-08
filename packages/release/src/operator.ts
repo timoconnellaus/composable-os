@@ -81,6 +81,22 @@ export interface RunRecord {
   finished_at: string | null;
 }
 
+/**
+ * The migrations an update run applied, as its record keeps them on Postgres (stage 67 step 12):
+ * `applied` in its preflight JSON, written when the update ends (`cos upgrade` and the in-app
+ * updater), else the preflight's pending `migrations`. What a rollback on Postgres asks about.
+ */
+export function appliedMigrationsOfRun(run: Pick<RunRecord, "preflight">): string[] {
+  if (!run.preflight) return [];
+  try {
+    const parsed = JSON.parse(run.preflight) as { applied?: unknown; migrations?: unknown };
+    const list = Array.isArray(parsed.applied) ? parsed.applied : parsed.migrations;
+    return Array.isArray(list) ? list.filter((m): m is string => typeof m === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Inserts or replaces a run row (after a Time Travel restore the row may be gone: re-insert). */
 export async function saveRunViaApi(
   api: CloudflareClient,

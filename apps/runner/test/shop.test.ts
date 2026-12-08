@@ -199,7 +199,7 @@ async function createStaff(name: string): Promise<ActingUser> {
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
     id,
     name,
     email,

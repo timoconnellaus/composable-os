@@ -54,7 +54,18 @@ export function postgresSuite(
     root,
     list,
     helper = "test/database.ts",
-  }: { root: string; list: PostgresList; helper?: string },
+    twoClients = false,
+  }: {
+    root: string;
+    list: PostgresList;
+    helper?: string;
+    /**
+     * A two-client suite (`vitest.two-client.postgres.config.ts`): the run's own database
+     * (two-clients-postgres-setup.ts) in place of the shared one, and one file at a time, since
+     * each file makes the fleet's fixed schemas (`registry`, `c_<id>`) again in it.
+     */
+    twoClients?: boolean;
+  },
 ): ViteUserConfig {
   const named = process.env.COS_POSTGRES_FILES?.trim();
   const files = named
@@ -104,7 +115,10 @@ export function postgresSuite(
       passWithNoTests: true,
       // Vitest keeps transformed modules between runs, keyed by the file, not by the run's swaps.
       fsModuleCache: false,
-      globalSetup: [here("./postgres-global-setup.ts")],
+      globalSetup: [
+        here(twoClients ? "./two-clients-postgres-setup.ts" : "./postgres-global-setup.ts"),
+      ],
+      ...(twoClients ? { fileParallelism: false } : {}),
       hookTimeout: 120_000,
     },
   };

@@ -6,9 +6,10 @@
 import { env } from "cloudflare:workers";
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ClientDirectory, type HostBindings } from "../src/client-environment.ts";
 import { type FrontEnv, frontFetch, lookUpWebHostname } from "../src/front.ts";
 import type { CrmDb } from "../src/handle.ts";
-import { getMigrationLevel } from "../src/migrate.ts";
+import { getMigrationLevel, POSTGRES_SCHEMA_VERSION } from "../src/migrate.ts";
 import { dropSchema } from "../src/postgres.ts";
 import {
   clientDatabase,
@@ -169,6 +170,16 @@ describe("a client's level through its handle", () => {
       latest: `${baseline().version}_baseline.sql`,
       applied: 1,
       schemaVersion: baseline().version,
+      // Until the switch the code expects the baseline's version on Postgres, not the SQLite
+      // files' CORE_SCHEMA_VERSION, which passes it as soon as main adds a migration.
+      expectedSchemaVersion: baseline().version,
+      upToDate: true,
     });
   }, 180_000);
+
+  it("is the version the directory expects of a client on Postgres", () => {
+    expect(POSTGRES_SCHEMA_VERSION).toBe(baseline().version);
+    const directory = new ClientDirectory(host as unknown as HostBindings, { registrySchema });
+    expect(directory.codeSchemaVersion).toBe(baseline().version);
+  });
 });

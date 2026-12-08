@@ -127,7 +127,7 @@ const newToken = () => {
 async function person(name: string, role: "admin" | "member" = "member"): Promise<Person> {
   const id = newId("user");
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
     id,
     name,
     `${unique("feed")}@example.com`,

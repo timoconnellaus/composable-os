@@ -121,7 +121,7 @@ async function staffAccount(name: string) {
   const id = `usr_${unique("e")}`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
     id,
     name,
     `${unique("e")}@example.com`,

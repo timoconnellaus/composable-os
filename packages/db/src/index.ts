@@ -15,12 +15,14 @@ export {
 export {
   applyMigrations,
   CORE_SCHEMA_VERSION,
+  expectedSchemaVersion,
   getMigrationLevel,
   highestMigration,
   MIGRATIONS_TABLE,
   type Migration,
   type MigrationLevel,
   migrationNumber,
+  POSTGRES_SCHEMA_VERSION,
 } from "./migrate.ts";
 export {
   type CastType,

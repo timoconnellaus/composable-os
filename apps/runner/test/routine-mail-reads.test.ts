@@ -70,7 +70,7 @@ describe("an address is its own (the third review, A1 and A2)", { timeout: 90_00
     // The attacker signs in with it: the sign-in matches the Person by that address.
     const now = new Date().toISOString();
     await rawSql.run(
-      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
       `cus_${unique("a1")}`,
       personId,
       attacker,
