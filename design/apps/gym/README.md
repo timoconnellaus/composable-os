@@ -33,7 +33,7 @@ Each file's pictures are in the folder beside it, one for each frame.
 | Book someone into a full class | [desktop](staff/timetable/book-someone-into-a-full-class.png) |
 | Cancel a class | [desktop](staff/timetable/cancel-a-class.png) |
 | Move someone to another class | [desktop](staff/timetable/move-someone-to-another-class.png) |
-| Check-in for a class | [phone](staff/timetable/check-in-for-a-class-phone.png) |
+| Check-in for a class, a register to tick | [phone](staff/timetable/check-in-for-a-class-phone.png) |
 | Today for the front desk: every class still to run with when check-in opens, and the ones done | [desktop](staff/timetable/today-front-desk.png) |
 | Today for the owner: the classes that are full or nearly empty this week, then today's | [desktop](staff/timetable/today-the-owner.png) |
 | Today for a coach: their own classes today and tomorrow | [desktop](staff/timetable/today-a-coach.png) |
@@ -77,8 +77,7 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 
 - Staff: giving a class back after a late cancel, and the toast after a
   check-in.
-- The website: signing in, and the other questions at phone width. The
-  page behind a question is not dimmed.
+- The website: signing in, and the other questions at phone width.
 - The tab bar of the member app has no picture of its own. Its 320 wide frame is in `member/_shell`.
 
 ## The themes

@@ -34,6 +34,18 @@ one list; tabs would hide the waitlist behind a press.
 A question that states the cost before the press: in time or late, what the member loses, who is
 told, who gets the place. No option was drawn: the rule is that the cost is said first.
 
+### Today for a role with nothing to list
+
+A coach's Today had an empty navy sidebar: the Today slice has no menu of its own and a coach does not see the business's pages. Considered: list what the coach uses there (their classes, the timetable), or no sidebar. **Drawn: no sidebar**, and the page takes the width. The slices across the top already reach the timetable, so a list would repeat them (U2). The gym shell has the variant `sidebar=none`.
+
+### The top bar on a phone
+
+The bar cut the business's name to "Ghetto Mov…". Considered: the name gives way to a mark, or a button goes. **Drawn: Build goes from the phone bar.** Setting the product up is desk work (U25), and the gym has no mark yet to stand for its name. The owner confirms in GUESSES.md, item 14.
+
+### Check-in on a phone
+
+First drawn as two groups with a full-width "Check in" button under each person. **Drawn now: one list in name order with a tick box at the end of each row.** The row shows the person and their membership, which is all a check-in does, so it acts in place (U30 as amended). The tick is the one mark for "checked in" (U49); the time sits beside the membership. Not chosen: a button per row, which made five buttons in a column and split the class into two lists.
+
 ## Member's phone app
 
 ### Classes (`member/book-class.figcraft`)

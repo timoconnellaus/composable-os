@@ -21,7 +21,7 @@ None of these is in `docs/ui-rules.md` yet. Each names the flaw, its cause, and 
 12. **A grid's rows mean one thing.** In the staff week, Tuesday's 3:30 pm class sat beside Monday's 4:30 pm class. Cause: each day was a stack of its own classes, so a row was only a position. No rule covers it. Proposed rule: in a grid of days, a row is one time; where a day has nothing at that time the cell is empty.
 13. The headings in the member app and website are drawn in Impact, standing in for the gym's Anton. Anton is not installed on this Mac and FigCraft's font download is turned off, which only the owner turns on. The face is one theme variable (`headingFamily`, `heading-family`): set it to Anton once the font is installed and re-render.
 
-14. The staff top bar had no room for a name of 13 letters ("Dana Whitlock" was cut at the edge). Cause: the bar was drawn only with the owner's short name; U48 covers rows, and the same holds for a bar. In the gym shell the search field is narrower and its keyboard hint is hidden. On a phone the business's name is still cut ("Ghetto Mov…"): the bar holds the name and four buttons. Which gives way on a phone, the name or a button?
+14. The staff top bar had no room for a name of 13 letters ("Dana Whitlock" was cut at the edge). Cause: the bar was drawn only with the owner's short name; U48 covers rows, and the same holds for a bar. In the gym shell the search field is narrower and its keyboard hint is hidden. On a phone the bar cut the business's name ("Ghetto Mov…"). Drawn: the phone bar has no Build button, so the name fits. Is that right, or should the name give way to a mark?
 
 ## For the gym to confirm
 
