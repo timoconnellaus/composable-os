@@ -15,7 +15,7 @@ import {
   validateManifest,
   waitingPacks,
 } from "@composable-os/sdk";
-import { type Kysely, sql } from "kysely";
+import type { Kysely } from "kysely";
 import { allowanceHostIssues } from "../allowance/check.ts";
 import { automationSyncStatements } from "../automations/registry.ts";
 import { calendarEntryHostIssues } from "../customers/calendar-entry-check.ts";
@@ -802,9 +802,9 @@ async function storedFeatures(db: Kysely<CoreDatabase>, id: string): Promise<str
 }
 
 /** A JSON array of strings from a column, or empty. */
-function jsonList(text: string | null | undefined): string[] {
+function jsonList(text: unknown): string[] {
   try {
-    const value = JSON.parse(text ?? "[]") as unknown;
+    const value = jsonColumn(text ?? "[]") as unknown;
     return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
   } catch {
     return [];
@@ -863,17 +863,25 @@ async function roleJoinsOf(
   }
   const keys = Object.keys(manifest.roles ?? {}).filter((key) => !Object.hasOwn(before, key));
   if (!keys.length) return [];
+  // By pack role, summed here by the role's key (what follows its first "."), which both
+  // databases group alike.
   const rows = await db
     .selectFrom("core_user")
-    .select(sql<string>`substr(pack_role, instr(pack_role, '.') + 1)`.as("key"))
+    .select("pack_role")
     .select((eb) => eb.fn.countAll<number>().as("holders"))
     .where("kind", "=", "human")
     .where("deactivated_at", "is", null)
     .where("pack_role", "is not", null)
-    .groupBy("key")
+    .groupBy("pack_role")
     .execute();
+  const byKey = new Map<string, number>();
+  for (const row of rows) {
+    const role = row.pack_role ?? "";
+    const roleKey = role.slice(role.indexOf(".") + 1);
+    byKey.set(roleKey, (byKey.get(roleKey) ?? 0) + Number(row.holders));
+  }
   return keys.flatMap((key) => {
-    const holders = Number(rows.find((r) => r.key === key)?.holders ?? 0);
+    const holders = byKey.get(key) ?? 0;
     const label = manifest.roles?.[key]?.label ?? key;
     return holders > 0 ? [{ key, label, holders }] : [];
   });
