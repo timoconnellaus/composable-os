@@ -19,7 +19,6 @@
 // happened before the room was claimed is history, never a reason to refuse an edit of it. Every
 // claim that has not ended meets core_thing_time's own triggers, which refuse an overlap for every
 // statement shape.
-import type { Dialect } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { fitName, ident } from "../extensions/naming.ts";
 import { literal } from "../staffing/sql.ts";
@@ -53,30 +52,15 @@ export interface OccupiesTables {
 /** The database's clock, unix seconds (a claim that has ended is history). */
 export const DB_NOW = "CAST(strftime('%s', 'now') AS INTEGER)";
 
-/** The database's clock on Postgres: whole unix seconds, as SQLite's strftime('%s') gives. */
-const PG_NOW = "CAST(floor(extract(epoch FROM now())) AS bigint)";
-
-const nowOf = (dialect: Dialect) => (dialect === "postgres" ? PG_NOW : DB_NOW);
-
-/**
- * A time column of the row `r` as whole unix seconds: SQLite reads ISO text (NULL when it cannot),
- * Postgres a timestamptz (the cast is a no-op on a typed column).
- */
-const seconds = (column: string, dialect: Dialect = "sqlite") =>
-  dialect === "postgres"
-    ? `CAST(floor(extract(epoch FROM CAST(r.${ident(column)} AS timestamptz))) AS bigint)`
-    : `CAST(strftime('%s', r.${ident(column)}) AS INTEGER)`;
+const seconds = (column: string) => `CAST(strftime('%s', r.${ident(column)}) AS INTEGER)`;
 
 /** A margin in whole seconds, as SQL over the row `r` (never negative; empty is none). */
-function marginExpr(m: MarginColumn | undefined, dialect: Dialect): string {
+function marginExpr(m: MarginColumn | undefined): string {
   if (!m) return "0";
   const value = m.via
     ? `(SELECT m.${ident(m.column)} FROM ${ident(m.via.table)} m WHERE m.id = r.${ident(m.via.column)})`
     : `r.${ident(m.column)}`;
-  // SQLite's scalar max is Postgres's greatest; SQLite's CAST cuts to a whole number, as trunc.
-  return dialect === "postgres"
-    ? `CAST(trunc(greatest(0, coalesce(${value}, 0)) * 60) AS bigint)`
-    : `CAST(max(0, coalesce(${value}, 0)) * 60 AS INTEGER)`;
+  return `CAST(max(0, coalesce(${value}, 0)) * 60 AS INTEGER)`;
 }
 
 /** The relation columns a margin is read through (each gets its own triggers and index). */
@@ -95,45 +79,30 @@ export function marginVias(
 }
 
 /** The thing ids a row names, joined as `h` (one record, or each of many). */
-function thingsJoin(t: OccupiesTables, dialect: Dialect): string {
+function thingsJoin(t: OccupiesTables): string {
   const holder = ident(t.holder.table);
   const column = `r.${ident(t.thing)}`;
-  if (t.many && dialect === "postgres") {
-    // A relation to many is a jsonb array on Postgres; anything else names no thing.
-    return ` CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(${column}) = 'array' THEN ${column} ELSE CAST('[]' AS jsonb) END) AS j(value) JOIN ${holder} h ON h.id = j.value`;
-  }
   return t.many
     ? ` JOIN json_each(CASE WHEN json_valid(${column}) THEN ${column} ELSE '[]' END) j JOIN ${holder} h ON h.id = j.value`
     : ` JOIN ${holder} h ON h.id = ${column}`;
-}
-
-/** The thing's `only` flag set, over `h`: SQLite's 1, Postgres's boolean. */
-function claimed(t: OccupiesTables, dialect: Dialect): string {
-  const only = `h.${ident(t.holder.only ?? "")}`;
-  return dialect === "postgres" ? only : `${only} = 1`;
 }
 
 /**
  * The claims the rows of `t` meeting `where` (over the row `r` and its thing `h`) give, as a
  * SELECT of object_type, record_id, thing_object, thing_record, starts, ends.
  */
-export function selectClaims(
-  t: OccupiesTables,
-  where: string,
-  dialect: Dialect = "sqlite",
-): string {
-  const only = t.holder.only ? ` AND ${claimed(t, dialect)}` : "";
-  const s = (column: string) => seconds(column, dialect);
+export function selectClaims(t: OccupiesTables, where: string): string {
+  const only = t.holder.only ? ` AND h.${ident(t.holder.only)} = 1` : "";
   return (
     `SELECT DISTINCT ${literal(t.object)} AS object_type, r.id AS record_id, ` +
     `${literal(t.holder.object)} AS thing_object, h.id AS thing_record, ` +
-    `${s(t.starts)} - ${marginExpr(t.before, dialect)} AS starts, ` +
-    `${s(t.ends)} + ${marginExpr(t.after, dialect)} AS ends ` +
-    `FROM ${ident(t.table)} r${thingsJoin(t, dialect)} ` +
+    `${seconds(t.starts)} - ${marginExpr(t.before)} AS starts, ` +
+    `${seconds(t.ends)} + ${marginExpr(t.after)} AS ends ` +
+    `FROM ${ident(t.table)} r${thingsJoin(t)} ` +
     `WHERE (${where}) AND r.deleted_at IS NULL${only} ` +
     `AND r.${ident(t.state)} IN (${t.live.map(literal).join(", ")}) ` +
-    `AND ${s(t.starts)} IS NOT NULL AND ${s(t.ends)} IS NOT NULL ` +
-    `AND ${s(t.ends)} > ${s(t.starts)}`
+    `AND ${seconds(t.starts)} IS NOT NULL AND ${seconds(t.ends)} IS NOT NULL ` +
+    `AND ${seconds(t.ends)} > ${seconds(t.starts)}`
   );
 }
 
@@ -163,14 +132,7 @@ const HELD_END =
  * reconcile's clashQuery refuses it). Used inside triggers, so no WITH clause (SQLite allows none
  * there).
  */
-export function deriveClaims(
-  t: OccupiesTables,
-  where: string,
-  now?: string,
-  dialect: Dialect = "sqlite",
-): string {
-  const pg = dialect === "postgres";
-  now ??= nowOf(dialect);
+export function deriveClaims(t: OccupiesTables, where: string, now = DB_NOW): string {
   const live = `CASE WHEN ends > ${now} THEN`;
   return (
     "INSERT INTO core_thing_time (object_type, record_id, thing_object, thing_record, starts, ends) " +
@@ -179,10 +141,10 @@ export function deriveClaims(
     `MAX(ends) OVER (${BEFORE}) AS prev_end, ` +
     `MAX(${live} ends END) OVER (${BEFORE}) AS prev_live_end, ` +
     `MIN(${live} starts END) OVER (${AFTER}) AS next_live_start ` +
-    `FROM (${selectClaims(t, where, dialect)}) d) w) x ` +
+    `FROM (${selectClaims(t, where)}) d) w) x ` +
     `WHERE x.ends > ${now} OR x.prev_live_end > x.starts OR x.next_live_start < x.ends ` +
     `OR (x.held_end > x.starts AND x.held_end > ${now}) ` +
-    `OR NOT (coalesce(x.prev_end > x.starts, ${pg ? "false" : "0"}) OR coalesce(x.held_end > x.starts, ${pg ? "false" : "0"})) ` +
+    "OR NOT (coalesce(x.prev_end > x.starts, 0) OR coalesce(x.held_end > x.starts, 0)) " +
     "ORDER BY starts"
   );
 }
@@ -209,50 +171,9 @@ export function occupiesTriggerNames(t: OccupiesTables): string[] {
   return occupiesTriggerNamesUnfitted(t).map(fitName);
 }
 
-/** The table each of occupiesTriggerNames' triggers is on, in their order. */
-function occupiesTriggerTables(t: OccupiesTables): string[] {
-  return [
-    ...[t.table, t.table, t.table],
-    ...[t.holder.table, t.holder.table, t.holder.table],
-    ...marginVias(t).flatMap((v) => [v.table, v.table, v.table]),
-  ];
-}
-
-/**
- * DROP TRIGGER statements for an object's triggers (safe when they do not exist). On Postgres a
- * trigger is dropped from its table, with the function it runs (named as the trigger).
- */
-export function dropOccupiesTriggers(t: OccupiesTables, dialect: Dialect = "sqlite"): string[] {
-  const names = occupiesTriggerNames(t);
-  if (dialect !== "postgres") return names.map((name) => `DROP TRIGGER IF EXISTS ${ident(name)}`);
-  const tables = occupiesTriggerTables(t);
-  return names.flatMap((name, i) => [
-    `DROP TRIGGER IF EXISTS ${ident(name)} ON ${ident(tables[i] as string)}`,
-    `DROP FUNCTION IF EXISTS ${ident(name)}()`,
-  ]);
-}
-
-/**
- * A trigger in the database's form: SQLite's `BEGIN … END` body, or on Postgres a plpgsql
- * function of the same name and a trigger running it for each row. `on` is `AFTER INSERT ON t`
- * and the like; `body` is the statements, each ending in `;`, written for that database.
- */
-export function triggerSql(dialect: Dialect, name: string, on: string, body: string): string[] {
-  if (dialect !== "postgres") return [`CREATE TRIGGER ${name} ${on} BEGIN ${body} END`];
-  return [
-    `CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN ${body} RETURN NULL; END $$`,
-    `CREATE TRIGGER ${name} ${on} FOR EACH ROW EXECUTE FUNCTION ${name}()`,
-  ];
-}
-
-/**
- * A refusal when `from` (FROM … WHERE …) finds a row: SQLite's RAISE in a SELECT, Postgres's
- * RAISE EXCEPTION (the rule code is the whole message on both).
- */
-export function refuseWhen(dialect: Dialect, code: string, from: string): string {
-  return dialect === "postgres"
-    ? `IF EXISTS (SELECT 1 ${from}) THEN RAISE EXCEPTION '${code}'; END IF;`
-    : `SELECT RAISE(ABORT, '${code}') ${from};`;
+/** DROP TRIGGER statements for an object's triggers (safe when they do not exist). */
+export function dropOccupiesTriggers(t: OccupiesTables): string[] {
+  return occupiesTriggerNames(t).map((name) => `DROP TRIGGER IF EXISTS ${ident(name)}`);
 }
 
 /** The columns of the occupant's table an index helps the triggers find it by. */
@@ -261,9 +182,7 @@ export function occupiesIndexColumns(t: OccupiesTables): string[] {
 }
 
 /** CREATE TRIGGER statements keeping an object's claims (run after its columns exist). */
-export function createOccupiesTriggers(t: OccupiesTables, dialect: Dialect = "sqlite"): string[] {
-  const s = (column: string) => seconds(column, dialect);
-  const derive = (where: string) => deriveClaims(t, where, undefined, dialect);
+export function createOccupiesTriggers(t: OccupiesTables): string[] {
   const object = literal(t.object);
   const table = ident(t.table);
   const names = occupiesTriggerNames(t).map(ident);
@@ -287,57 +206,30 @@ export function createOccupiesTriggers(t: OccupiesTables, dialect: Dialect = "sq
   // it, or it could sit inside another's time in the room: an end at or before its start, or a
   // start or end missing or not a time the database can read (`T99:00` passes a pattern check).
   const inClaimedThing =
-    `FROM ${table} r${thingsJoin(t, dialect)} WHERE r.id = NEW.id AND r.deleted_at IS NULL` +
-    `${t.holder.only ? ` AND ${claimed(t, dialect)}` : ""} ` +
+    `FROM ${table} r${thingsJoin(t)} WHERE r.id = NEW.id AND r.deleted_at IS NULL` +
+    `${t.holder.only ? ` AND h.${ident(t.holder.only)} = 1` : ""} ` +
     `AND r.${ident(t.state)} IN (${t.live.map(literal).join(", ")})`;
   const backwards =
-    `${refuseWhen(dialect, "core_thing_time_unreadable", `${inClaimedThing} AND (${s(t.starts)} IS NULL OR ${s(t.ends)} IS NULL)`)} ` +
-    refuseWhen(
-      dialect,
-      "core_thing_time_backwards",
-      `${inClaimedThing} AND ${s(t.ends)} <= ${s(t.starts)}`,
-    );
+    `SELECT RAISE(ABORT, 'core_thing_time_unreadable') ${inClaimedThing} ` +
+    `AND (${seconds(t.starts)} IS NULL OR ${seconds(t.ends)} IS NULL); ` +
+    `SELECT RAISE(ABORT, 'core_thing_time_backwards') ${inClaimedThing} ` +
+    `AND ${seconds(t.ends)} <= ${seconds(t.starts)};`;
   const out = [
-    ...triggerSql(
-      dialect,
-      ins as string,
-      `AFTER INSERT ON ${table}`,
-      `${backwards} ${clear("NEW.id")} ${derive("r.id = NEW.id")};`,
-    ),
-    ...triggerSql(
-      dialect,
-      upd as string,
-      `AFTER UPDATE OF ${columns.join(", ")} ON ${table}`,
-      `${backwards} ${clear("OLD.id, NEW.id")} ${derive("r.id = NEW.id")};`,
-    ),
-    ...triggerSql(dialect, del as string, `AFTER DELETE ON ${table}`, clear("OLD.id")),
+    `CREATE TRIGGER ${ins} AFTER INSERT ON ${table} BEGIN ${backwards} ${clear("NEW.id")} ${deriveClaims(t, "r.id = NEW.id")}; END`,
+    `CREATE TRIGGER ${upd} AFTER UPDATE OF ${columns.join(", ")} ON ${table} BEGIN ${backwards} ${clear("OLD.id, NEW.id")} ${deriveClaims(t, "r.id = NEW.id")}; END`,
+    `CREATE TRIGGER ${del} AFTER DELETE ON ${table} BEGIN ${clear("OLD.id")} END`,
   ];
   // The thing: its claims derived again when it comes, goes, changes id or its flag changes.
   const holder = ident(t.holder.table);
   const thingObject = literal(t.holder.object);
   const naming = (ids: string) => (t.many ? `h.id IN (${ids})` : `r.${ident(t.thing)} IN (${ids})`);
   const rederiveThing = (ids: string) =>
-    `DELETE FROM core_thing_time WHERE object_type = ${object} AND thing_object = ${thingObject} AND thing_record IN (${ids}); ${derive(naming(ids))};`;
+    `DELETE FROM core_thing_time WHERE object_type = ${object} AND thing_object = ${thingObject} AND thing_record IN (${ids}); ${deriveClaims(t, naming(ids))};`;
   const holderColumns = ["id", ...(t.holder.only ? [t.holder.only] : [])].map(ident);
   out.push(
-    ...triggerSql(
-      dialect,
-      holderIns as string,
-      `AFTER INSERT ON ${holder}`,
-      rederiveThing("NEW.id"),
-    ),
-    ...triggerSql(
-      dialect,
-      holderUpd as string,
-      `AFTER UPDATE OF ${holderColumns.join(", ")} ON ${holder}`,
-      rederiveThing("OLD.id, NEW.id"),
-    ),
-    ...triggerSql(
-      dialect,
-      holderDel as string,
-      `AFTER DELETE ON ${holder}`,
-      rederiveThing("OLD.id"),
-    ),
+    `CREATE TRIGGER ${holderIns} AFTER INSERT ON ${holder} BEGIN ${rederiveThing("NEW.id")} END`,
+    `CREATE TRIGGER ${holderUpd} AFTER UPDATE OF ${holderColumns.join(", ")} ON ${holder} BEGIN ${rederiveThing("OLD.id, NEW.id")} END`,
+    `CREATE TRIGGER ${holderDel} AFTER DELETE ON ${holder} BEGIN ${rederiveThing("OLD.id")} END`,
   );
   // The margins' records (a service): a changed margin re-derives the records naming it.
   vias.forEach((v, i) => {
@@ -347,17 +239,12 @@ export function createOccupiesTriggers(t: OccupiesTables, dialect: Dialect = "sq
     // A record in the Trash holds no claim, so the clear reads only the others, through the
     // partial index on the relation (`… WHERE deleted_at IS NULL`), never the whole table.
     const rederive = (ids: string) =>
-      `${clear(`SELECT r.id FROM ${table} r WHERE ${via} IN (${ids}) AND r.deleted_at IS NULL`)} ${derive(`${via} IN (${ids})`)};`;
+      `${clear(`SELECT r.id FROM ${table} r WHERE ${via} IN (${ids}) AND r.deleted_at IS NULL`)} ${deriveClaims(t, `${via} IN (${ids})`)};`;
     const watched = ["id", ...v.fields].map(ident).join(", ");
     out.push(
-      ...triggerSql(dialect, vIns as string, `AFTER INSERT ON ${source}`, rederive("NEW.id")),
-      ...triggerSql(
-        dialect,
-        vUpd as string,
-        `AFTER UPDATE OF ${watched} ON ${source}`,
-        rederive("OLD.id, NEW.id"),
-      ),
-      ...triggerSql(dialect, vDel as string, `AFTER DELETE ON ${source}`, rederive("OLD.id")),
+      `CREATE TRIGGER ${vIns} AFTER INSERT ON ${source} BEGIN ${rederive("NEW.id")} END`,
+      `CREATE TRIGGER ${vUpd} AFTER UPDATE OF ${watched} ON ${source} BEGIN ${rederive("OLD.id, NEW.id")} END`,
+      `CREATE TRIGGER ${vDel} AFTER DELETE ON ${source} BEGIN ${rederive("OLD.id")} END`,
     );
   });
   return out;
@@ -370,14 +257,10 @@ export function createOccupiesTriggers(t: OccupiesTables, dialect: Dialect = "sq
  * is left out (the reconcile reported it); the rest meet the triggers (the reconcile refused the
  * plan first, so only a race reaches them).
  */
-export function resyncClaims(
-  t: OccupiesTables,
-  now: number,
-  dialect: Dialect = "sqlite",
-): CompiledQuery[] {
+export function resyncClaims(t: OccupiesTables, now: number): CompiledQuery[] {
   return [
     CompiledQuery.raw("DELETE FROM core_thing_time WHERE object_type = ?", [t.object]),
-    CompiledQuery.raw(deriveClaims(t, "1 = 1", String(Math.floor(now)), dialect)),
+    CompiledQuery.raw(deriveClaims(t, "1 = 1", String(Math.floor(now)))),
   ];
 }
 
@@ -407,16 +290,11 @@ export interface ThingClashRow {
  * record it overlaps. Clashes involving a record that has not ended (by `now`, unix seconds) come
  * first. Read before the triggers are built.
  */
-export function clashQuery(
-  t: OccupiesTables,
-  now: number,
-  limit = 5,
-  dialect: Dialect = "sqlite",
-): string {
+export function clashQuery(t: OccupiesTables, now: number, limit = 5): string {
   const object = literal(t.object);
   const thingObject = literal(t.holder.object);
   return (
-    `WITH d AS MATERIALIZED (${selectClaims(t, "1 = 1", dialect)}), ` +
+    `WITH d AS MATERIALIZED (${selectClaims(t, "1 = 1")}), ` +
     "o AS MATERIALIZED (SELECT object_type, record_id, thing_record, starts, ends FROM d " +
     "UNION ALL SELECT object_type, record_id, thing_record, starts, ends FROM core_thing_time " +
     `WHERE object_type != ${object} AND thing_object = ${thingObject} ` +
@@ -432,6 +310,6 @@ export function clashQuery(
     "AND (b.starts < f.starts OR (b.starts = f.starts AND (b.object_type, b.record_id) < (f.object_type, f.record_id)))) " +
     "SELECT object_type, record_id, starts, ends, other_object, other, other_starts, other_ends, " +
     `count(*) OVER () AS total FROM p WHERE n = 1 AND (object_type = ${object} OR other_object = ${object}) ` +
-    `ORDER BY ${dialect === "postgres" ? "greatest" : "max"}(ends, other_ends) > ${Math.floor(now)} DESC, starts LIMIT ${limit}`
+    `ORDER BY max(ends, other_ends) > ${Math.floor(now)} DESC, starts LIMIT ${limit}`
   );
 }

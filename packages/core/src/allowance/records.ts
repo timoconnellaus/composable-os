@@ -16,7 +16,7 @@
 // In the approval queue's dry run (writes discarded) a spend is judged exactly as a real one is,
 // against the counters as they are plus what the same call has already spent or given back.
 
-import { dialectOf, flag } from "@composable-os/db";
+import { dialectOf, flag, onPostgres } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import {
   type AllowanceRefusalDetails,
@@ -299,7 +299,7 @@ export async function holderWrite(
     { id },
     zone,
     ctx.now,
-    dialectOf(ctx.db),
+    onPostgres(ctx.db),
   );
   if (before === null) return statements;
   const stored = await storedTerms(ctx, { object: object.name, id });
@@ -390,7 +390,7 @@ export async function holderTrash(
     { id },
     await orgZone(ctx),
     ctx.now,
-    dialectOf(ctx.db),
+    onPostgres(ctx.db),
   );
 }
 
