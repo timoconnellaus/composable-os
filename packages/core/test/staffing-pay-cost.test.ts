@@ -2,8 +2,8 @@
 // past duty shifts (three a day for 1,000 days) and a fortnight of 42. A period's totals and its
 // lock read the period's shifts through the start index (never the history) and a few small
 // tables; the lines are written a hundred to a statement (D1 allows 1,000 queries an invocation).
-import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
+import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -12,50 +12,13 @@ import {
   invokeByName,
   objectTableOf,
 } from "../src/index.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-let rowsRead = 0;
-let queries = 0;
-
-/** env.DB, counting meta.rows_read and statements for everything Kysely runs. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-                  rowsRead += meta?.rows_read ?? 0;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        const results = await target.batch(statements);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+const meter = meterDatabase();
+const metered = meter.db;
 const db = createCrmDb(metered);
 
 const ext = extId("paycost");
@@ -268,8 +231,7 @@ const own = (): InvocationContext => {
 
 describe("a person's own totals at the largest input (the owner's decision of 2026-11-24)", () => {
   it("a person with 1,000 days of history, in a period of 10,000 shifts, reads their own only", async () => {
-    queries = 0;
-    rowsRead = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.myPay", { start: BUSY }, own())) as {
       lines: unknown[];
       minutes: number;
@@ -277,45 +239,43 @@ describe("a person's own totals at the largest input (the owner's decision of 20
     expect(out.lines).toHaveLength(200);
     expect(out.minutes).toBe(200 * 60);
     // Far below D1's 1,000 a call (23 when written): their own shifts and a few small tables.
-    expect(queries).toBeLessThan(40);
+    expect(meter.statements).toBeLessThan(40);
     // Their own shifts (1,655 rows read when written), never the period's other 9,800 shifts or
     // the 3,000 of history.
-    expect(rowsRead).toBeLessThan(5_000);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(5_000);
   });
 
   it("the periods list is a handful of statements", async () => {
-    queries = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.myPay.periods", {}, own())) as {
       periods: unknown[];
     };
     expect(out.periods).toHaveLength(13);
-    expect(queries).toBeLessThan(20);
+    expect(meter.statements).toBeLessThan(20);
   });
 });
 
 describe("a pay period's cost with years of shifts", () => {
   it("its totals read the period's shifts, not the history", async () => {
-    queries = 0;
-    rowsRead = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.payPeriod.totals", { start: START }, tool())) as {
       lines: unknown[];
     };
     // UTC is the organisation's zone here: 1 to 14 June, three shifts a day.
     expect(out.lines).toHaveLength(42);
-    expect(queries).toBeLessThan(40);
+    expect(meter.statements).toBeLessThan(40);
     // Without the start index this read every one of the 3,000 shifts.
-    expect(rowsRead).toBeLessThan(600);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(600);
   });
 
   it("its lock reads the same, and writes its lines in a few statements", async () => {
-    queries = 0;
-    rowsRead = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.payPeriod.lock", { start: START }, tool())) as {
       version: number;
     };
     expect(out.version).toBe(1);
-    expect(queries).toBeLessThan(80);
-    expect(rowsRead).toBeLessThan(2_000);
+    expect(meter.statements).toBeLessThan(80);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(2_000);
     const lines = await rawSql.first<{
       n: number;
     }>("SELECT count(*) AS n FROM core_pay_line");
@@ -326,17 +286,14 @@ describe("a pay period's cost with years of shifts", () => {
     const object = getObject(DUTY);
     const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
     const table = objectTableOf(DUTY) as string;
-    const move = async (hour: number) =>
-      (
-        await env.DB.prepare(
-          `UPDATE ${table} SET ${col("startsAt")} = ?, ${col("endsAt")} = ? WHERE id = 'future1'`,
-        )
-          .bind(
-            `2026-12-01T${String(hour).padStart(2, "0")}:00:00.000Z`,
-            `2026-12-01T${String(hour + 1).padStart(2, "0")}:00:00.000Z`,
-          )
-          .run()
-      ).meta.rows_read;
+    // The rows the write reads (D1's rows_read; null on Postgres, where only the write is checked).
+    const move = async (hour: number) => {
+      meter.reset();
+      await sql`UPDATE ${sql.table(table)} SET ${sql.ref(col("startsAt"))} = ${`2026-12-01T${String(hour).padStart(2, "0")}:00:00.000Z`}, ${sql.ref(col("endsAt"))} = ${`2026-12-01T${String(hour + 1).padStart(2, "0")}:00:00.000Z`} WHERE id = 'future1'`.execute(
+        metered.query,
+      );
+      return meter.rowsRead;
+    };
     await rawSql.run(
       `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("startsAt")}, ${col("endsAt")}, ${col("state")}) VALUES ('future1', ?, ?, 'Later', '2026-12-01T00:00:00.000Z', '2026-12-01T01:00:00.000Z', 'scheduled')`,
       NOW,
@@ -370,7 +327,7 @@ describe("a pay period's cost with years of shifts", () => {
     }
     // A future shift moved: the lock's check reads the periods ending after it starts, none.
     const rows = await move(2);
-    expect(rows).toBeLessThan(60);
+    if (rows !== null) expect(rows).toBeLessThan(60);
   });
 
   it("a shift's write finds the locked periods through their index", async () => {

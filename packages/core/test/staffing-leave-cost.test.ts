@@ -5,7 +5,6 @@
 // and offer, the notices, the balance entry and the unavailability row; it reads the leave's
 // shifts through the claims index (never the history), and stays well inside D1's 1,000 queries
 // an invocation. A request's days are one statement with one bound value, however many.
-import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -17,56 +16,15 @@ import {
 } from "../src/index.ts";
 import { ELIGIBLE_MAX } from "../src/staffing/eligibility.ts";
 import { MAX_TAKEN_OFF } from "../src/staffing/leave.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-let rowsRead = 0;
-let queries = 0;
 let mostBound = 0;
 
-/** env.DB, counting meta.rows_read, statements and the most values bound to one. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") {
-                return (...args: unknown[]) => {
-                  mostBound = Math.max(mostBound, args.length);
-                  return wrap(s.bind(...args));
-                };
-              }
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-                  rowsRead += meta?.rows_read ?? 0;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        const results = await target.batch(statements);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+const meter = meterDatabase();
+const metered = meter.db;
 const db = createCrmDb(metered);
 
 const ext = extId("lvcost");
@@ -244,7 +202,7 @@ beforeAll(async () => {
 
 describe("approving leave at its largest", () => {
   it(`a request of 62 days is one statement for its days`, async () => {
-    queries = 0;
+    meter.reset();
     mostBound = 0;
     const extra = await createUser("member");
     const out = (await invokeByName(
@@ -254,7 +212,7 @@ describe("approving leave at its largest", () => {
     )) as { request: { days: unknown[] } };
     expect(out.request.days.length).toBe(62);
     expect(mostBound).toBeLessThan(100);
-    expect(queries).toBeLessThan(40);
+    expect(meter.statements).toBeLessThan(40);
   });
 
   it(`taking someone off ${MAX_TAKEN_OFF} shifts of four kinds, each offered to 100 people, stays well inside D1's limits`, async () => {
@@ -264,8 +222,7 @@ describe("approving leave at its largest", () => {
       tool(cleaner),
     )) as { request: { id: string }; shiftCount: number };
     expect(asked.shiftCount).toBe(MAX_TAKEN_OFF);
-    queries = 0;
-    rowsRead = 0;
+    meter.reset();
     mostBound = 0;
     const done = (await invokeByName(
       "staffing.leave.approve",
@@ -280,17 +237,17 @@ describe("approving leave at its largest", () => {
     );
     expect(told).toEqual({ n: 400, people: 400 });
     // Measured 2026-11-24; D1 allows 1,000 an invocation.
-    expect(queries).toBeLessThan(800);
+    expect(meter.statements).toBeLessThan(800);
     expect(mostBound).toBeLessThan(100);
     // The 1,000 past shifts are never read.
-    expect(rowsRead).toBeLessThan(40_000);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(40_000);
     const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND starts > ?",
       cleaner,
       Date.parse(NOW) / 1000,
     );
     expect(left?.n).toBe(0);
-    console.log(`leave approval: ${queries} queries, ${rowsRead} rows read`);
+    console.log(`leave approval: ${meter.statements} statements, ${meter.rowsRead} rows read`);
   });
 
   it(`more than ${MAX_TAKEN_OFF} covered shifts is refused whole, with what to do`, async () => {
@@ -336,12 +293,12 @@ describe("approving leave at its largest", () => {
         .slice(0, 10);
       await invokeByName("staffing.leave.request", { type: annual, startDate: day }, tool(many.id));
     }
-    queries = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.leave.pending", {}, tool(admin.id))) as {
       items: unknown[];
     };
     expect(out.items.length).toBe(50);
-    expect(queries).toBeLessThan(200);
-    console.log(`leave pending: ${queries} queries`);
+    expect(meter.statements).toBeLessThan(200);
+    console.log(`leave pending: ${meter.statements} statements`);
   });
 });

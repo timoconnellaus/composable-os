@@ -2,54 +2,16 @@
 // for a business with a year of time entries and leave. A period's totals and its lock read the
 // period's entries through their date index and its leave days through theirs, never the year;
 // a period of 10,000 entry lines is totalled in a few dozen statements.
-import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-let rowsRead = 0;
-let queries = 0;
-
-/** env.DB, counting meta.rows_read and statements for everything Kysely runs. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-                  rowsRead += meta?.rows_read ?? 0;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        const results = await target.batch(statements);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+const meter = meterDatabase();
+const metered = meter.db;
 const db = createCrmDb(metered);
 
 const ext = extId("recost");
@@ -210,8 +172,7 @@ beforeAll(async () => {
 
 describe("a pay period from recorded hours with a year of entries", () => {
   it("its totals read the period's entries and leave, not the year", async () => {
-    queries = 0;
-    rowsRead = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.payPeriod.totals", { start: START }, tool())) as {
       lines: unknown[];
       leave: unknown[];
@@ -219,20 +180,19 @@ describe("a pay period from recorded hours with a year of entries", () => {
     // 1 to 14 June: three entries a day, and two leave days.
     expect(out.lines).toHaveLength(42);
     expect(out.leave).toHaveLength(2);
-    expect(queries).toBeLessThan(40);
+    expect(meter.statements).toBeLessThan(40);
     // A read of the year's 1,140 entries (or 54 weeks of leave) would be far more.
-    expect(rowsRead).toBeLessThan(800);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(800);
   });
 
   it("its lock reads the same, and writes its lines in a few statements", async () => {
-    queries = 0;
-    rowsRead = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.payPeriod.lock", { start: START }, tool())) as {
       version: number;
     };
     expect(out.version).toBe(1);
-    expect(queries).toBeLessThan(80);
-    expect(rowsRead).toBeLessThan(2_500);
+    expect(meter.statements).toBeLessThan(80);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(2_500);
     const leave = await rawSql.first<{
       n: number;
     }>("SELECT count(*) AS n FROM core_pay_leave_line");
@@ -240,13 +200,13 @@ describe("a pay period from recorded hours with a year of entries", () => {
   });
 
   it("a period of 10,000 entry lines is totalled in a few dozen statements", async () => {
-    queries = 0;
+    meter.reset();
     const out = (await invokeByName("staffing.payPeriod.totals", { start: BUSY }, tool())) as {
       lines: unknown[];
       minutes: number;
     };
     expect(out.lines).toHaveLength(10_000);
     expect(out.minutes).toBe(10_000 * 60);
-    expect(queries).toBeLessThan(40);
+    expect(meter.statements).toBeLessThan(40);
   });
 });

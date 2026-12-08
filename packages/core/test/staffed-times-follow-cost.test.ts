@@ -2,55 +2,17 @@
 // visit, each a different person, moved by one record.update. The host reads each crew place before
 // the move (its person's other shifts, warnings, notices), so the call must stay far inside D1's
 // 1,000 queries per invocation; the copy itself is one statement (the visit's triggers).
-import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
 import { TIMES_FOLLOWERS_MAX } from "../src/staffing/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-let rowsRead = 0;
-let queries = 0;
-
-/** env.DB, counting meta.rows_read and statements for everything Kysely runs. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-                  rowsRead += meta?.rows_read ?? 0;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        const results = await target.batch(statements);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+const meter = meterDatabase();
+const metered = meter.db;
 const db = createCrmDb(metered);
 
 const ext = extId("stfcost");
@@ -170,7 +132,7 @@ beforeAll(async () => {
 
 describe("moving a visit with its whole crew", () => {
   it(`moves ${TIMES_FOLLOWERS_MAX} crew places far inside D1's limits`, async () => {
-    queries = 0;
+    meter.reset();
     await invokeByName(
       "record.update",
       {
@@ -182,7 +144,7 @@ describe("moving a visit with its whole crew", () => {
     );
     // Measured at about 14 a crew place (360 for 25); D1 allows 1,000 per invocation, and the
     // tool that moves a visit does more in the same call.
-    expect(queries).toBeLessThan(450);
+    expect(meter.statements).toBeLessThan(450);
     const results = await rawSql.all<{ starts: number }>(
       "SELECT DISTINCT starts FROM core_staff_time WHERE account_id IN (SELECT value FROM json_each(?))",
       JSON.stringify(crew),
