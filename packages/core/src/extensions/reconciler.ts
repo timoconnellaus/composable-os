@@ -11,7 +11,7 @@
 //   with a suggestion.
 // - It never touches core_* tables' schema. (Renaming an object re-points the object type of
 //   its tags, links and search entries: data, not schema.)
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, onPostgres } from "@composable-os/db";
 import {
   type ExtensionManifest,
   type FieldManifest,
@@ -193,10 +193,54 @@ function clone(state: SchemaState): SchemaState {
   return structuredClone(state);
 }
 
-function columnDdl(name: string, type: FieldTypeName): string {
+/**
+ * A field's column type on Postgres (stage 67, decision 9): a flag `boolean`, a date `date`, a
+ * date and time `timestamptz`, JSON (a document, a list of choices, a relation to many) `jsonb`,
+ * a number `double precision` as SQLite's REAL, and text compared by bytes (`COLLATE "C"`), as on
+ * SQLite.
+ */
+export function postgresColumnType(type: FieldTypeName, many = false): string {
   const storage = FIELD_TYPE_REGISTRY[type].storage;
   if (!storage) throw new Error(`${type} fields have no column`);
-  return `${ident(name)} ${storage}`;
+  if (type === "boolean") return "boolean";
+  if (type === "date") return "date";
+  if (type === "datetime") return "timestamptz";
+  if (FIELD_TYPE_REGISTRY[type].filterType({ type } as FieldManifest) === "json") return "jsonb";
+  if (type === "multiSelect" || (type === "relation" && many)) return "jsonb";
+  if (storage === "REAL") return "double precision";
+  if (storage === "INTEGER") return "bigint";
+  return 'text COLLATE "C"';
+}
+
+function columnDdl(name: string, spec: FieldManifest, pg: boolean): string {
+  const storage = FIELD_TYPE_REGISTRY[spec.type].storage;
+  if (!storage) throw new Error(`${spec.type} fields have no column`);
+  return `${ident(name)} ${pg ? postgresColumnType(spec.type, spec.many === true) : storage}`;
+}
+
+/** The columns every extension object's table starts with (ADR 0024), for SQLite or Postgres. */
+function objectTableColumns(pg: boolean): string {
+  return pg
+    ? 'id text COLLATE "C" PRIMARY KEY NOT NULL, created_at timestamptz NOT NULL, updated_at timestamptz NOT NULL, created_by text COLLATE "C", updated_by text COLLATE "C", deleted_at timestamptz, deleted_by text COLLATE "C"'
+    : "id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by TEXT, updated_by TEXT, deleted_at TEXT, deleted_by TEXT";
+}
+
+/** The longest name Postgres keeps (NAMEDATALEN - 1); a longer one is cut, silently. */
+const POSTGRES_NAME_MAX = 63;
+
+/**
+ * An index's name as the database keeps it: on Postgres a name past 63 bytes is fitted (cut and
+ * ended with a hash, as `fitName` does), so the name the reconciler compares with the catalogue is
+ * the one Postgres stores, and a reconcile run twice finds its indexes. Unchanged on SQLite.
+ */
+function indexName(name: string, pg: boolean): string {
+  if (!pg || name.length <= POSTGRES_NAME_MAX) return name;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < name.length; i += 1) {
+    hash ^= name.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return ident(`${name.slice(0, POSTGRES_NAME_MAX - 9)}_${hash.toString(16).padStart(8, "0")}`);
 }
 
 /**
@@ -233,6 +277,15 @@ function sameStorage(a: FieldTypeName, b: FieldTypeName): boolean {
 }
 
 const raw = (text: string) => CompiledQuery.raw(text);
+
+/**
+ * `(…)` of the text values of a JSON array bound as one `?` (the statement is raw: the handle
+ * numbers its `?`), for an `IN`: SQLite's `json_each`, Postgres's `jsonb_array_elements_text`.
+ */
+const jsonIds = (pg: boolean) =>
+  pg
+    ? "(SELECT v FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS v)"
+    : "(SELECT value FROM json_each(?))";
 
 /**
  * Plans reconciling `manifest` against the current state. Pure apart from reading state; nothing
@@ -308,7 +361,7 @@ async function uniqueFoldData(
       (o) => o.name === object.name && o.tableName === object.tableName && o.status === "active",
     );
     if (!before) continue; // A new object has no records.
-    for (const index of uniqueIndexes(next, object, ext)) {
+    for (const index of uniqueIndexes(next, object, ext, onPostgres(db))) {
       const rule = object.definition.unique?.[index.rule];
       if (!rule?.fold) continue;
       if ((current.indexes ?? []).some((i) => i.name === index.name)) continue;
@@ -324,10 +377,13 @@ async function uniqueFoldData(
         if (!column) continue; // A new field: no record has a value yet.
         const table = sql.table(object.tableName);
         const col = sql.ref(column);
+        // Any character outside printable ASCII: SQLite's GLOB class, Postgres's expression.
+        const outside = onPostgres(db) ? sql`${col} ~ '[^ -~]'` : sql`${col} GLOB '*[^ -~]*'`;
+        const list = onPostgres(db) ? sql`string_agg(id, ', ')` : sql`group_concat(id, ', ')`;
         const odd = await sql<{ n: number; ids: string | null }>`
-          SELECT count(*) AS n, (SELECT group_concat(id, ', ') FROM (SELECT id FROM ${table}
-            WHERE ${col} GLOB '*[^ -~]*' LIMIT ${FOLD_REPORT_IDS})) AS ids
-          FROM ${table} WHERE ${col} GLOB '*[^ -~]*'
+          SELECT count(*) AS n, (SELECT ${list} FROM (SELECT id FROM ${table}
+            WHERE ${outside} LIMIT ${FOLD_REPORT_IDS}) AS o) AS ids
+          FROM ${table} WHERE ${outside}
         `.execute(db);
         const n = Number(odd.rows[0]?.n ?? 0);
         if (n > 0) {
@@ -339,7 +395,7 @@ async function uniqueFoldData(
           continue;
         }
         statements.push(
-          sql`UPDATE ${table} SET ${col} = CASE WHEN trim(${col}) = '' THEN NULL ELSE upper(trim(${col})) END WHERE ${col} IS NOT NULL AND ${col} IS NOT upper(trim(${col}))`.compile(
+          sql`UPDATE ${table} SET ${col} = CASE WHEN trim(${col}) = '' THEN NULL ELSE upper(trim(${col})) END WHERE ${col} IS NOT NULL AND ${col} IS DISTINCT FROM upper(trim(${col}))`.compile(
             db,
           ),
         );
@@ -367,7 +423,7 @@ async function codeWordData(
       (o) => o.name === object.name && o.tableName === object.tableName && o.status === "active",
     );
     if (!before) continue; // A new object has no records.
-    for (const index of codeWordIndexes(next, object, ext)) {
+    for (const index of codeWordIndexes(next, object, ext, onPostgres(db))) {
       if ((current.indexes ?? []).some((i) => i.name === index.name)) continue;
       const exists = current.fields.some(
         (f) => f.tableName === object.tableName && f.columnName === index.column,
@@ -413,7 +469,7 @@ async function codeWordData(
 }
 
 /** A declared uniqueness rule's partial index (ADR 0502): its name, columns and condition. */
-function uniqueIndexes(state: SchemaState, object: ObjectState, ext: string) {
+function uniqueIndexes(state: SchemaState, object: ObjectState, ext: string, pg = false) {
   const out: { rule: number; name: string; columns: string[]; where: string }[] = [];
   (object.definition.unique ?? []).forEach((rule, i) => {
     const columnOf = (local: string) =>
@@ -438,7 +494,10 @@ function uniqueIndexes(state: SchemaState, object: ObjectState, ext: string) {
     // A rule that folds (ADR 0864) is another index: gaining `fold` checks the live records again.
     const hashed = rule.fold ? `${where}|fold` : where;
     // Fitted (naming.ts `fitName`): a name that fits is unchanged, so no index is renamed.
-    const name = ident(fitName(`${object.tableName}__${named.join("__")}__u${shortHash(hashed)}`));
+    const name = indexName(
+      ident(fitName(`${object.tableName}__${named.join("__")}__u${shortHash(hashed)}`)),
+      pg,
+    );
     out.push({ rule: i, name, columns: named, where });
   });
   return out;
@@ -449,7 +508,7 @@ function uniqueIndexes(state: SchemaState, object: ObjectState, ext: string) {
  * and the index a code is looked up by. A discount object's own `code` field, and the `word` field
  * of an object some discount of this extension names as its `codes`.
  */
-function codeWordIndexes(state: SchemaState, object: ObjectState, ext: string) {
+function codeWordIndexes(state: SchemaState, object: ObjectState, ext: string, pg = false) {
   const locals: string[] = [];
   const own = object.definition.discount?.code;
   if (own) locals.push(own);
@@ -470,7 +529,7 @@ function codeWordIndexes(state: SchemaState, object: ObjectState, ext: string) {
         f.tableName === object.tableName,
     )?.columnName;
     if (!column) return [];
-    const name = ident(`${object.tableName}__${column}__code`);
+    const name = indexName(ident(`${object.tableName}__${column}__code`), pg);
     const col = ident(column);
     return [
       {
@@ -510,7 +569,7 @@ async function dataIssues(
     if (!before || !installed) continue; // A new object has no records.
     const columnOf = (name: string | undefined) =>
       name ? installed.fields.find((f) => f.name === name)?.column : undefined;
-    for (const index of uniqueIndexes(next, object, ext)) {
+    for (const index of uniqueIndexes(next, object, ext, onPostgres(db))) {
       if ((current.indexes ?? []).some((i) => i.name === index.name)) continue;
       const rule = object.definition.unique?.[index.rule];
       const columns = (rule?.fields ?? []).map(columnOf);
@@ -519,7 +578,12 @@ async function dataIssues(
       if (rule.states && !stateColumn) continue;
       let query = anyDb
         .selectFrom(visibleSource(reader, installed))
-        .select(sql<string>`group_concat(id, ', ')`.as("ids"));
+        .select(
+          (onPostgres(db)
+            ? sql<string>`string_agg(id, ', ')`
+            : sql<string>`group_concat(id, ', ')`
+          ).as("ids"),
+        );
       for (const column of columns) query = query.where(column as string, "is not", null);
       // A value of spaces alone is no value once folded (ADR 0864).
       if (rule.fold) {
@@ -726,6 +790,7 @@ export function planFromState(
   orgZone = "UTC",
 ): ReconcilePlan {
   const ext = manifest.id;
+  const pg = onPostgres(db);
   const next = clone(current);
   const tableDdl: string[] = [];
   const dataStatements: CompiledQuery[] = [];
@@ -857,11 +922,9 @@ export function planFromState(
     const table = objectTable(ext, local);
     const columns = Object.entries(object.fields)
       .filter(([, field]) => hasColumn(field))
-      .map(
-        ([field, spec]) => columnDdl(columnName(field), spec.type) + stateDefault(object, field),
-      );
+      .map(([field, spec]) => columnDdl(columnName(field), spec, pg) + stateDefault(object, field));
     tableDdl.push(
-      `CREATE TABLE ${table} (id TEXT PRIMARY KEY NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by TEXT, updated_by TEXT, deleted_at TEXT, deleted_by TEXT${columns.length ? `, ${columns.join(", ")}` : ""})`,
+      `CREATE TABLE ${table} (${objectTableColumns(pg)}${columns.length ? `, ${columns.join(", ")}` : ""})`,
     );
     knownTables.add(table);
     next.objects.push({
@@ -1031,6 +1094,24 @@ export function planFromState(
             field: name,
             detail: `${existing.type} → ${spec.type}`,
           });
+          // SQLite keeps both in TEXT; on Postgres a date becoming a date and time is a new column
+          // type, each date its midnight UTC (the views are dropped before this and made after).
+          const from =
+            pg && existing.columnName
+              ? postgresColumnType(existing.type, spec.many === true)
+              : null;
+          const to =
+            pg && existing.columnName ? postgresColumnType(spec.type, spec.many === true) : null;
+          if (from !== to && existing.columnName) {
+            const column = ident(existing.columnName);
+            const using =
+              existing.type === "date" && spec.type === "datetime"
+                ? `(CAST(${column} AS timestamp) AT TIME ZONE 'UTC')`
+                : `CAST(${column} AS ${(to as string).replace(' COLLATE "C"', "")})`;
+            tableDdl.push(
+              `ALTER TABLE ${ident(existing.tableName)} ALTER COLUMN ${column} TYPE ${to} USING ${using}`,
+            );
+          }
           existing.type = spec.type;
         } else if ((existing.definition.many ?? false) !== (spec.many ?? false)) {
           issues.push({
@@ -1051,7 +1132,9 @@ export function planFromState(
       const column = hasColumn(spec) ? columnName(local) : null;
       if (column) {
         if (!own && !knownTables.has(table)) {
-          tableDdl.push(`CREATE TABLE ${table} (id TEXT PRIMARY KEY NOT NULL)`);
+          tableDdl.push(
+            `CREATE TABLE ${table} (${pg ? 'id text COLLATE "C" PRIMARY KEY NOT NULL' : "id TEXT PRIMARY KEY NOT NULL"})`,
+          );
           knownTables.add(table);
         }
         if (next.fields.some((f) => f.tableName === table && f.columnName === column)) {
@@ -1065,7 +1148,7 @@ export function planFromState(
         }
         const declaring = own ? manifest.objects[target.slice(ext.length + 1)] : undefined;
         tableDdl.push(
-          `ALTER TABLE ${table} ADD COLUMN ${columnDdl(column, spec.type)}${stateDefault(declaring, local)}`,
+          `ALTER TABLE ${table} ADD COLUMN ${columnDdl(column, spec, pg)}${stateDefault(declaring, local)}`,
         );
         // A time zone added to records that already exist is the deployment's zone, as a new
         // record's is (ADR 0460): no record is left without one, so a required zone never makes
@@ -1075,7 +1158,7 @@ export function planFromState(
           const at = declaring ? locatedZoneExpr(current, next, target, declaring, table) : null;
           dataStatements.push(
             CompiledQuery.raw(
-              `UPDATE ${table} SET ${ident(column)} = COALESCE(${at ? `${at}, ` : ""}(SELECT json_extract(value, '$') FROM core_settings WHERE key = ?), 'UTC') WHERE ${ident(column)} IS NULL`,
+              `UPDATE ${table} SET ${ident(column)} = COALESCE(${at ? `${at}, ` : ""}(SELECT ${pg ? "value #>> '{}'" : "json_extract(value, '$')"} FROM core_settings WHERE key = ?), 'UTC') WHERE ${ident(column)} IS NULL`,
               [ORG_TIMEZONE_SETTING],
             ),
           );
@@ -1188,14 +1271,14 @@ export function planFromState(
     // in the rule's states. A partial unique index, so the database refuses the second record
     // (or a move back into a counted state), whoever writes it and however many at once. Its
     // name carries a hash of the rule, so a changed rule is a new index.
-    for (const index of uniqueIndexes(next, object, ext)) {
+    for (const index of uniqueIndexes(next, object, ext, pg)) {
       wanted.set(
         index.name,
         `CREATE UNIQUE INDEX IF NOT EXISTS ${index.name} ON ${ident(object.tableName)} (${index.columns.join(", ")}) WHERE ${index.where}`,
       );
     }
     // A promo code's folded word (ADR 0940): one live record per word, looked up by this index.
-    for (const index of codeWordIndexes(next, object, ext)) wanted.set(index.name, index.ddl);
+    for (const index of codeWordIndexes(next, object, ext, pg)) wanted.set(index.name, index.ddl);
     // A shift's person (ADR 0621): its holder's triggers find its shifts by it.
     const staffed = staffedTables(next, object);
     if (staffed) {
@@ -1242,6 +1325,15 @@ export function planFromState(
         name,
         `CREATE INDEX IF NOT EXISTS ${name} ON ${ident(object.tableName)} (${ident(column)}) WHERE deleted_at IS NULL`,
       );
+    }
+    // On Postgres a name past 63 bytes is the fitted one (indexName), in the DDL and the compare.
+    if (pg) {
+      for (const [name, ddl] of [...wanted]) {
+        const fitted = indexName(name, pg);
+        if (fitted === name) continue;
+        wanted.delete(name);
+        wanted.set(fitted, ddl.replace(` ${name} ON `, ` ${fitted} ON `));
+      }
     }
     const existing = (current.indexes ?? []).filter(
       (index) => index.table === object.tableName && index.name.startsWith(`${object.tableName}__`),
@@ -1303,7 +1395,7 @@ export function planFromState(
       ...allowanceBackfill(next, ext, orgZone, now),
       ...titleBackfill(next, ext),
       ...exceptionCleanup(next, ext),
-      ...signalCleanup(current, next, ext),
+      ...signalCleanup(current, next, ext, pg),
     ],
     changes,
     issues,
@@ -1317,7 +1409,12 @@ export function planFromState(
  * declares: when each Person last did something it stopped naming is not kept. Nor are the
  * tallies (stage 82, ADR 1020) of a signal no longer counted.
  */
-function signalCleanup(current: SchemaState, next: SchemaState, ext: string): CompiledQuery[] {
+function signalCleanup(
+  current: SchemaState,
+  next: SchemaState,
+  ext: string,
+  pg: boolean,
+): CompiledQuery[] {
   const ids = (state: SchemaState, counted: boolean) =>
     new Set(
       state.objects
@@ -1331,10 +1428,9 @@ function signalCleanup(current: SchemaState, next: SchemaState, ext: string): Co
     const gone = [...ids(current, counted)].filter((id) => !kept.has(id));
     return gone.length
       ? [
-          CompiledQuery.raw(
-            `DELETE FROM ${table} WHERE signal IN (SELECT value FROM json_each(?))`,
-            [JSON.stringify(gone)],
-          ),
+          CompiledQuery.raw(`DELETE FROM ${table} WHERE signal IN ${jsonIds(pg)}`, [
+            JSON.stringify(gone),
+          ]),
         ]
       : [];
   };
@@ -1351,7 +1447,7 @@ function finishPlan(
   changes: SchemaChange[],
   issues: ReconcileIssue[],
 ): ReconcilePlan {
-  const views = buildViews(next);
+  const views = buildViews(next, onPostgres(db) ? "postgres" : "sqlite");
   for (const { object, field, error } of views.errors) {
     const f = next.fields.find((x) => x.object === object && x.name === field);
     if (f?.extensionId !== ext) continue;
@@ -1544,7 +1640,7 @@ export async function planDropHidden(
       ...(counted.length
         ? [
             CompiledQuery.raw(
-              "DELETE FROM core_person_tally WHERE signal IN (SELECT value FROM json_each(?))",
+              `DELETE FROM core_person_tally WHERE signal IN ${jsonIds(onPostgres(db))}`,
               [JSON.stringify(counted)],
             ),
           ]
@@ -2061,7 +2157,7 @@ function occupiesPlan(current: SchemaState, next: SchemaState, ext: string, at: 
  */
 function locationFill(table: string, column: string): CompiledQuery {
   return raw(
-    `UPDATE ${ident(table)} SET ${ident(column)} = (SELECT id FROM core_location WHERE main = 1) WHERE ${ident(column)} IS NULL`,
+    `UPDATE ${ident(table)} SET ${ident(column)} = (SELECT id FROM core_location WHERE main = true) WHERE ${ident(column)} IS NULL`,
   );
 }
 
