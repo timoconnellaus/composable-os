@@ -8,6 +8,7 @@ import {
   previewTicketKey,
   signPreviewTicket,
 } from "@composable-os/core";
+import { createCrmDb } from "@composable-os/db";
 import { isDraftScope, previewCopyOf } from "@composable-os/db/client-draft";
 import { clientOf, environmentFor } from "@composable-os/db/client-environment";
 import {
@@ -84,7 +85,7 @@ beforeAll(async () => {
   await asD1(draft.DB)
     .prepare("UPDATE core_meta SET value = 'copy' WHERE key = 'preview-test'")
     .run();
-  staffOfA = (await makePreviewViewers(draft.DB)).staff;
+  staffOfA = (await makePreviewViewers(createCrmDb(draft.DB))).staff;
 });
 
 describe("a client's preview hostname", () => {

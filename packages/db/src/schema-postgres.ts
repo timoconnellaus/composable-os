@@ -2917,7 +2917,7 @@ export interface CorePayoutSyncTable {
   >;
   pending: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   done: boolean;
-  since: ColumnType<Instant, Instant | Date, Instant | Date>;
+  since: CalendarDate;
   cursor: ColumnType<string | null, string | null | undefined, string | null>;
   reading: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   line_cursor: ColumnType<string | null, string | null | undefined, string | null>;

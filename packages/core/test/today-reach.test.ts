@@ -61,7 +61,7 @@ async function viewerOf(name: string): Promise<{ viewer: Viewer; rights: StaffRi
   const rights = await loadStaffRights(db.query, user.id);
   if (!rights.packRole) throw new Error(`no role ${name}`);
   const viewer: Viewer = {
-    ctx: { user, actor: "human", now: NOW } as never,
+    ctx: { user, actor: "human", now: NOW, db: db.query } as never,
     rights,
     person: true,
     zone: "UTC",
@@ -85,10 +85,10 @@ const viewsRead = (sql: string) =>
   lower(validateReadOnlySql(sql.replace(/:(today_from|today_to|now)\b/gi, "?"), names).views);
 
 /** The invariant, written apart from the rule it checks. */
-function checkPair(viewer: Viewer, item: PackItem): string | null {
+async function checkPair(viewer: Viewer, item: PackItem): Promise<string | null> {
   const role = viewer.rights.packRole;
   if (!role) return "no role";
-  const visible = visiblePackItem(viewer, item, names);
+  const visible = await visiblePackItem(viewer, item, names);
   if (!visible) return null;
   const reads = new Set(role.read.flatMap((o) => view(o) ?? []));
   const limited = new Set(
@@ -144,7 +144,7 @@ describe("a shipped pack role's Today holds nothing beyond its reach (ADR 0874)"
       for (const m of manifests) {
         for (const [key, spec] of Object.entries(m.todayItems ?? {})) {
           pairs += 1;
-          const problem = checkPair(viewer, {
+          const problem = await checkPair(viewer, {
             key: `${m.id}.${key}`,
             pack: m.id,
             name: key,
@@ -198,8 +198,8 @@ describe("a shipped pack role's Today holds nothing beyond its reach (ADR 0874)"
             },
           } as unknown as PackItem["spec"];
           const item = { key: `${m.id}.${label}`, pack: m.id, name: label, manifest: m, spec };
-          if (visiblePackItem(viewer, item, names)) visible += 1;
-          const problem = checkPair(viewer, item);
+          if (await visiblePackItem(viewer, item, names)) visible += 1;
+          const problem = await checkPair(viewer, item);
           if (problem) problems.push(`${problem} (${object}, ${label})`);
         }
       }

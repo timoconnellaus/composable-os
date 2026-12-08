@@ -12,6 +12,7 @@
 // - It never touches core_* tables' schema. (Renaming an object re-points the object type of
 //   its tags, links and search entries: data, not schema.)
 import { type CoreDatabase, onPostgres } from "@composable-os/db";
+import { queryReaderGrantsHere } from "@composable-os/db/query-reader";
 import {
   type ExtensionManifest,
   type FieldManifest,
@@ -1527,7 +1528,13 @@ function finishPlan(
   return {
     extension: ext,
     ddl,
-    statements: [...ddl.map(raw), ...dataStatements, ...stateWrites],
+    // A view made again loses its grants: the query reader's are given back (Postgres's alone).
+    statements: [
+      ...ddl.map(raw),
+      ...(onPostgres(db) ? [raw(queryReaderGrantsHere())] : []),
+      ...dataStatements,
+      ...stateWrites,
+    ],
     changes,
     issues,
     next,
@@ -1785,7 +1792,7 @@ function capacityBackfill(
   // Stock objects' records each get a counter with nothing on hand (ADR 0680).
   const stocked = state.objects
     .filter((o) => o.extensionId === ext && o.status === "active" && o.definition.stock)
-    .map((o) => backfillStockCounters({ object: o.name, table: ident(o.tableName), now }));
+    .map((o) => backfillStockCounters({ object: o.name, table: ident(o.tableName), now, pg }));
   const objects = state.objects.filter(
     (o) => o.extensionId === ext && o.status === "active" && o.definition.capacity,
   );

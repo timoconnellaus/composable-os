@@ -153,6 +153,9 @@ export function seedsSql(input: SeedsInput): Seeds {
           case "jsonb":
             // Compact, on one line: jsonb keeps the value, not the spacing.
             return quote(JSON.stringify(JSON.parse(String(value))));
+          case "json":
+            // As the migration wrote it: json keeps the text.
+            return quote(String(value));
           case "bytea":
             problems.push(`${where}: a blob, which seeds.ts has no rule for`);
             return "NULL";

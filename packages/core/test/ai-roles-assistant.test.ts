@@ -6,7 +6,7 @@
 // the compaction planner; and AssemblyAI is configured only when its key is set.
 
 import { env } from "cloudflare:workers";
-import { jsonColumn } from "@composable-os/db";
+import { jsonColumn, onPostgres } from "@composable-os/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AI_SETTINGS,
@@ -93,34 +93,39 @@ describe("the old `assistant` role", () => {
     expect(own["assistant.subagent"].model).toBe("@cf/openai/gpt-oss-120b");
   });
 
-  it("is moved to assistant.core in stored admin settings by migration 0351", async () => {
-    const legacy = JSON.stringify({ roles: { assistant: DEEPSEEK, build: DEEPSEEK }, byok: [] });
-    const now = new Date().toISOString();
-    await rawSql.run(
-      "INSERT INTO core_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, NULL)",
-      AI_SETTINGS,
-      legacy,
-      now,
-    );
-    // Before the migration the code still reads it, with a warning.
-    expect((await loadAiSettings(db.query)).roles["assistant.core"]).toEqual(DEEPSEEK);
-    expect(String(warn.mock.calls[0]?.[0])).toMatch(/ai_settings/);
+  // SQLite's data migration: a Postgres schema starts from the baseline, past it, and no host's
+  // data is carried over (stage 67, decision 11). D1 only; it goes at the switch.
+  it.skipIf(onPostgres(db))(
+    "is moved to assistant.core in stored admin settings by migration 0351",
+    async () => {
+      const legacy = JSON.stringify({ roles: { assistant: DEEPSEEK, build: DEEPSEEK }, byok: [] });
+      const now = new Date().toISOString();
+      await rawSql.run(
+        "INSERT INTO core_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, NULL)",
+        AI_SETTINGS,
+        legacy,
+        now,
+      );
+      // Before the migration the code still reads it, with a warning.
+      expect((await loadAiSettings(db.query)).roles["assistant.core"]).toEqual(DEEPSEEK);
+      expect(String(warn.mock.calls[0]?.[0])).toMatch(/ai_settings/);
 
-    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0351_"));
-    expect(migration).toBeDefined();
-    for (const query of migration?.queries ?? []) await rawSql.run(query);
-    const row = await rawSql.first<{ value: string }>(
-      "SELECT value FROM core_settings WHERE key = ?",
-      AI_SETTINGS,
-    );
-    const stored = jsonColumn<{ roles: Record<string, unknown> }>(row?.value ?? "{}");
-    expect(Object.keys(stored.roles).sort()).toEqual(["assistant.core", "build"]);
-    expect(stored.roles["assistant.core"]).toEqual(DEEPSEEK);
-    warn.mockClear();
-    resetLegacyRoleWarnings();
-    expect((await loadAiSettings(db.query)).roles["assistant.core"]).toEqual(DEEPSEEK);
-    expect(warn).not.toHaveBeenCalled();
-  });
+      const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0351_"));
+      expect(migration).toBeDefined();
+      for (const query of migration?.queries ?? []) await rawSql.run(query);
+      const row = await rawSql.first<{ value: string }>(
+        "SELECT value FROM core_settings WHERE key = ?",
+        AI_SETTINGS,
+      );
+      const stored = jsonColumn<{ roles: Record<string, unknown> }>(row?.value ?? "{}");
+      expect(Object.keys(stored.roles).sort()).toEqual(["assistant.core", "build"]);
+      expect(stored.roles["assistant.core"]).toEqual(DEEPSEEK);
+      warn.mockClear();
+      resetLegacyRoleWarnings();
+      expect((await loadAiSettings(db.query)).roles["assistant.core"]).toEqual(DEEPSEEK);
+      expect(warn).not.toHaveBeenCalled();
+    },
+  );
 
   it("counts old usage rows under assistant.core", async () => {
     const { workspaceUsage } = await import("../src/index.ts");

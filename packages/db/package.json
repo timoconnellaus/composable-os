@@ -13,6 +13,7 @@
     "./postgres-transfer": "./src/postgres-transfer.ts",
     "./postgres/*.sql": "./postgres/*.sql",
     "./postgres-draft": "./src/postgres-draft.ts",
+    "./query-reader": "./src/query-reader.ts",
     "./query-sql": "./src/query-sql.ts",
     "./errors": "./src/database-error.ts",
     "./search": "./src/search.ts",

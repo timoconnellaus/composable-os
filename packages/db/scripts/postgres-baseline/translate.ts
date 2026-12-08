@@ -206,14 +206,14 @@ function rewriteOnce(
         return [...tokens.slice(0, i), T("ident", "coalesce"), ...tokens.slice(i + 1)];
       if (name === "instr")
         return [...tokens.slice(0, i), T("ident", "strpos"), ...tokens.slice(i + 1)];
+      const json = argType === "jsonb" || argType === "json";
       if (name === "json_valid") {
-        if (argType !== "jsonb")
-          throw new Untranslatable(`${where}: json_valid() of a column that is not jsonb`);
+        // Both types refuse text that is not JSON on the way in.
+        if (!json) throw new Untranslatable(`${where}: json_valid() of a column that is not jsonb`);
         return [...tokens.slice(0, i), TRUE(), ...tokens.slice(close + 1)];
       }
       if (name === "json_type" || name === "json_array_length") {
-        if (argType !== "jsonb")
-          throw new Untranslatable(`${where}: ${name}() of a column that is not jsonb`);
+        if (!json) throw new Untranslatable(`${where}: ${name}() of a column that is not jsonb`);
         const after = tokens.slice(close + 1);
         if (
           name === "json_type" &&
@@ -229,11 +229,20 @@ function rewriteOnce(
         }
         return [
           ...tokens.slice(0, i),
-          T("ident", name === "json_type" ? "jsonb_typeof" : "jsonb_array_length"),
+          T(
+            "ident",
+            argType === "json"
+              ? name === "json_type"
+                ? "json_typeof"
+                : "json_array_length"
+              : name === "json_type"
+                ? "jsonb_typeof"
+                : "jsonb_array_length",
+          ),
           ...tokens.slice(i + 1),
         ];
       }
-      if (name === "length" && argType === "jsonb") {
+      if (name === "length" && json) {
         // A size limit on stored JSON holds its text.
         return [
           ...tokens.slice(0, i + 2),
@@ -375,14 +384,14 @@ export function translateDefault(tokens: Token[], type: PgType, where: string): 
     if (text === "1") return "true";
     throw new Untranslatable(`${where}: a flag's default ${text}`);
   }
-  if (type === "jsonb") {
+  if (type === "jsonb" || type === "json") {
     if (only?.kind === "string") {
       try {
         JSON.parse(only.value);
       } catch {
         throw new Untranslatable(`${where}: a JSON default that is not JSON: ${text}`);
       }
-      return `${only.text}::jsonb`;
+      return `${only.text}::${type}`;
     }
     throw new Untranslatable(`${where}: a JSON default ${text}`);
   }
