@@ -3,14 +3,6 @@
 // and ./README.md says how a file joins.
 import type { PostgresArea } from "./area.ts";
 
-// Wraps env.DB in a Proxy to land a write between a read and a batch: D1 only until the foundation
-// gives a hook over the handle for both databases.
-const METER = "the foundation: a race hook over the handle";
-// core_payout_sync.since holds a date (YYYY-MM-DD, the day a pass reads from) but the type map
-// makes it timestamptz (name-instant), so it reads back as an instant and a payout arriving on
-// that day compares below it and is not read again.
-const SINCE = "the type map: core_payout_sync.since as date";
-
 export const area: PostgresArea = {
   files: [
     "test/accounting-settings.test.ts",
@@ -32,10 +24,6 @@ export const area: PostgresArea = {
     "test/proposal.test.ts",
   ],
   knownFailures: {
-    // Wraps env.DB in a Proxy to land a write between the read and the batch.
-    "test/accounting-settings.test.ts": [
-      { name: "keeps the count the runner made between the read and the write", until: METER },
-    ],
     "test/finance-day-summaries.test.ts": [
       // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
@@ -50,12 +38,6 @@ export const area: PostgresArea = {
         name: "a reopen's reason is erased with the person it names; nothing else of the version changes",
         until:
           "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-    ],
-    "test/finance-payouts-outage.test.ts": [
-      {
-        name: "another account starts its own; the old marker is retired, not due every minute",
-        until: SINCE,
       },
     ],
     "test/finance-review.test.ts": [
@@ -76,13 +58,6 @@ export const area: PostgresArea = {
         name: "a member granted finance:read reads over a read-scope MCP connection, never the file",
         until:
           "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-      },
-    ],
-    // Wraps env.DB in a Proxy to land the first close between the settings' read and batch.
-    "test/finance-settings-guard.test.ts": [
-      {
-        name: "fails the settings change whole, and the first month stays the closed one",
-        until: METER,
       },
     ],
   },

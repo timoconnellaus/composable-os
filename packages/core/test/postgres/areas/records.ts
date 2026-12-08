@@ -76,6 +76,5 @@ export const area: PostgresArea = {
         until: U.meter,
       },
     ],
-    "test/record.test.ts": [{ name: "stores every type and reads it back", until: U.related }],
   },
 };

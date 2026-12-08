@@ -162,13 +162,6 @@ export const area: PostgresArea = {
           "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
     ],
-    "test/customer-pipeline.test.ts": [
-      // pipeline.ts counts reads with max() of two timestamptz into core_audit_read_counts.
-      {
-        name: "reads are counted per account and operation, not audited row by row",
-        until: "the foundation",
-      },
-    ],
     "test/intake-forms-pack.test.ts": [
       // The test expects a flag as 1; Postgres returns true.
       {

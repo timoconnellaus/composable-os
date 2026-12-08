@@ -130,15 +130,6 @@ export const area: PostgresArea = {
     ],
     "test/journey-birthday.test.ts": [
       {
-        name: "reads one indexed statement a page, however many People",
-        until: "the foundation's statement meter",
-      },
-      {
-        name: "person.setBirthday carries the guard: a batch planned from a stale read is refused",
-        until: "the foundation's statement meter",
-      },
-      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
-      {
         name: "erase removes the birthday and its mark",
         until:
           "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",

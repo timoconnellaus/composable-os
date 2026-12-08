@@ -7,6 +7,7 @@
 import pg from "pg";
 import { assertSchemaName, EXTENSIONS_SCHEMA } from "../src/postgres.ts";
 import { baselineFrom, type PostgresBaseline } from "../src/postgres-files.ts";
+import { dropQueryReaderStatements, queryReaderStatements } from "../src/query-sql.ts";
 
 export const files = import.meta.glob<string>("../postgres/**/*.{sql,tsv}", {
   query: "?raw",
@@ -87,6 +88,8 @@ export async function buildSchema(
       const chunk = all.slice(i, i + STATEMENTS_PER_TRANSACTION);
       await client.query(["BEGIN", path, ...chunk, "COMMIT"].join(";\n"));
     }
+    // Its query reader, as createClientSchema gives a client's (query SQL runs as it, step 8).
+    await client.query(["BEGIN", path, ...queryReaderStatements(name), "COMMIT"].join(";\n"));
   } finally {
     await client.end().catch(() => {});
   }
@@ -135,7 +138,17 @@ export async function dropBuiltSchema(connectionString: string, schema: string):
       // CASCADE takes the views over these tables with them; the schema's drop takes the rest.
       await client.query(`DROP TABLE IF EXISTS ${list} CASCADE`);
     }
-    await client.query(`DROP SCHEMA IF EXISTS "${name}" CASCADE`);
+    // The schema's query reader goes with it (a role is the cluster's, not the schema's).
+    const reader = dropQueryReaderStatements(name);
+    await client.query(
+      [
+        "BEGIN",
+        reader.before,
+        `DROP SCHEMA IF EXISTS "${name}" CASCADE`,
+        reader.after,
+        "COMMIT",
+      ].join(";\n"),
+    );
   } finally {
     await client.end().catch(() => {});
   }

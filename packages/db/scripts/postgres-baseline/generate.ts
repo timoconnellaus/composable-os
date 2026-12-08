@@ -170,6 +170,7 @@ const SQL_TYPE: Record<PgType, string> = {
   "double precision": "double precision",
   text: 'text COLLATE "C"',
   jsonb: "jsonb",
+  json: "json",
   timestamptz: "timestamptz",
   date: "date",
   time: "time",
@@ -356,6 +357,7 @@ function kyselyType(
     case "bigint identity":
       return "Generated<number>";
     case "jsonb":
+    case "json":
       select = "JsonValue";
       insert = "JsonInput";
       break;

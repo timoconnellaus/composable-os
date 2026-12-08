@@ -11,6 +11,7 @@ import {
   type AuditChangeAction,
   type CrmDb,
   databaseOf,
+  dialectSql,
   jsonColumn,
   onPostgres,
   type ReviewSource,
@@ -537,6 +538,17 @@ function readCaller(ctx: InvocationContext): string {
   return o.sessionId ?? o.extensionId ?? ctx.extension?.id ?? o.automationId ?? o.clientId ?? "";
 }
 
+/**
+ * A read count's later `last_at`, the row's or the new one: SQLite's scalar `max`, Postgres's
+ * `greatest` (Postgres has no scalar `max`).
+ */
+function laterOf(db: CrmDb) {
+  return dialectSql(db, {
+    postgres: () => sql<string>`greatest(core_audit_read_counts.last_at, excluded.last_at)`,
+    sqlite: () => sql<string>`max(core_audit_read_counts.last_at, excluded.last_at)`,
+  });
+}
+
 /** Counts one successful non-human read (an upsert of one row). Never throws. */
 async function countRead(
   op: AnyOperation,
@@ -563,7 +575,7 @@ async function countRead(
           oc.columns(["hour", "actor", "user_id", "caller", "operation"]).doUpdateSet((eb) => ({
             count: eb("core_audit_read_counts.count", "+", 1),
             simulated: eb("core_audit_read_counts.simulated", "+", eb.ref("excluded.simulated")),
-            last_at: sql<string>`max(core_audit_read_counts.last_at, excluded.last_at)`,
+            last_at: laterOf(ctx.db),
           })),
         ),
     ]);
@@ -3102,7 +3114,7 @@ async function countOutsideRead(
         .onConflict((oc) =>
           oc.columns(["hour", "actor", "user_id", "caller", "operation"]).doUpdateSet((eb) => ({
             count: eb("core_audit_read_counts.count", "+", 1),
-            last_at: sql<string>`max(core_audit_read_counts.last_at, excluded.last_at)`,
+            last_at: laterOf(db),
           })),
         ),
     ]);
