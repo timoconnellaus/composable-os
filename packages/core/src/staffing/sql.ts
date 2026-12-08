@@ -29,8 +29,28 @@
 // derive their claims and core_staff_time refuses the whole statement if one person would be on
 // two shifts at once; on the shift's table, an insert or a write of its link or its own times
 // copies them from the record again (a path that wrote them some other way is put right).
+import type { Dialect } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { fitName, ident } from "../extensions/naming.ts";
+
+/**
+ * A pack's date-and-time column or expression (ISO text on D1, `timestamptz` on Postgres once
+ * step 7's reconciler types it; the cast reads either) as whole unix seconds, as SQL text: what
+ * every staffing read and trigger compares with core_staff_time's seconds. Null stays null.
+ * Until the switch (stage 67 step 14) the SQLite arm stays beside it; the switch keeps Postgres's.
+ */
+export function epochSeconds(expr: string, dialect: Dialect): string {
+  return dialect === "postgres"
+    ? `CAST(floor(extract(epoch FROM CAST(${expr} AS timestamptz))) AS bigint)`
+    : `CAST(strftime('%s', ${expr}) AS INTEGER)`;
+}
+
+/** The database's clock as whole unix seconds, as SQL text (see epochSeconds). */
+export function epochNow(dialect: Dialect): string {
+  return dialect === "postgres"
+    ? "CAST(floor(extract(epoch FROM now())) AS bigint)"
+    : "CAST(strftime('%s', 'now') AS INTEGER)";
+}
 
 /** The columns and tables one staffed object's claim is derived from. */
 export interface StaffedTables {
