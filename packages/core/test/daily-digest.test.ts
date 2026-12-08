@@ -3,8 +3,7 @@
 // due and overdue, approvals for approvers only, unread notices; never activities), in-app and
 // email delivery, the in-app preference, exactly once per person per day across repeated ticks
 // and a lost cron state, the labelled AI overview and its fallback, and the reads it costs.
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn, onPostgres } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -20,7 +19,7 @@ import {
   plainDigest,
   runNotificationDelivery,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 // A synthetic clock: each scenario runs on its own day (the cron's digest day is one row).
@@ -396,50 +395,8 @@ describe("the AI overview", () => {
 
 // --- Cost --------------------------------------------------------------------------------------
 
-let rowsRead = 0;
-let recorded: { sql: string; params: unknown[] }[] = [];
-let metered: ReturnType<typeof createCrmDb> | undefined;
-/**
- * D1's rows_read meter over `env.DB`, built when first used: the Postgres run has no `env.DB`, so
- * its cases fail there (known failures until the foundation's statement meter), and the file loads.
- */
-function meteredDb(): ReturnType<typeof createCrmDb> {
-  if (onPostgres(db)) {
-    throw new Error(
-      "D1's rows_read meter has no Postgres form (until the foundation's statement meter)",
-    );
-  }
-  metered ??= createCrmDb(
-    new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
-                  if (p === "all") {
-                    return async () => {
-                      recorded.push({ sql: query, params });
-                      const result = await s.all();
-                      rowsRead += result.meta.rows_read;
-                      return result;
-                    };
-                  }
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query), []);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    }),
-  );
-  return metered;
-}
+/** The tick's cost: statements on both runs; D1's rows_read and query plans on D1 only. */
+const meter = meterDatabase();
 
 async function scans(): Promise<string[]> {
   const tables = [
@@ -450,7 +407,10 @@ async function scans(): Promise<string[]> {
     "core_user",
   ];
   const found: string[] = [];
-  for (const { sql, params } of recorded) {
+  // SQLite's plan of each read (EXPLAIN QUERY PLAN); Postgres's planner reads a small table
+  // without its index, so the statement count is the check both runs hold.
+  if (meter.dialect !== "d1") return found;
+  for (const { sql, params } of meter.log) {
     if (!/^\s*(SELECT|WITH)/i.test(sql)) continue;
     const plan = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params);
     for (const { detail } of plan) {
@@ -520,10 +480,9 @@ describe("cost", () => {
        WHERE id LIKE 'aud_new%'`);
     await setUpDay();
     moveTo(0, 8);
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     const report = await runNotificationDelivery({
-      db: meteredDb().query,
+      db: meter.db.query,
       now: now(),
       appOrigin: null,
       callIntegration: fakeCall,
@@ -531,18 +490,20 @@ describe("cost", () => {
     expect(report.digests.length).toBeGreaterThan(0);
     // The day's scan (500 audit + 1,000 change rows) once, plus a few dozen per person (about
     // 1,700 here), however many old audit rows and other people's overdue tasks there are.
-    expect(rowsRead).toBeLessThan(2_000);
-    expect(recorded.filter((r) => /\bFROM core_audit\s/.test(r.sql))).toHaveLength(1);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(2_000);
+    // One statement for the day's changes, then a few per person, whatever the table sizes.
+    expect(meter.statements).toBeLessThan(40);
+    expect(meter.log.filter((r) => /\bFROM core_audit\s/.test(r.sql))).toHaveLength(1);
     expect(await scans()).toEqual([]);
     // Outside the digest window a tick reads three settings rows.
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     await runNotificationDelivery({
-      db: meteredDb().query,
+      db: meter.db.query,
       now: new Date(clock + MINUTE),
       appOrigin: null,
       callIntegration: fakeCall,
     });
-    expect(rowsRead).toBeLessThan(10);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(10);
+    expect(meter.statements).toBe(3);
   });
 });

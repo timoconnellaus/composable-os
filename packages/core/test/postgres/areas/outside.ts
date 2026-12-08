@@ -53,39 +53,5 @@ export const area: PostgresArea = {
     "test/visibility-one-seam.test.ts",
     "test/visibility-staff-unchanged.test.ts",
   ],
-  knownFailures: {
-    "test/account-delete.test.ts": [
-      // The test expects a flag as 1; Postgres returns true.
-      {
-        name: "ends the subscription at the period's end, cancels the order, disables and tells admins",
-        until: "the outside area: the test compares a flag to 1 (read it with flag())",
-      },
-    ],
-    "test/customer-email-change.test.ts": [
-      // a Proxy over env.DB.
-      {
-        name: "a Person with twenty addresses changes theirs with every statement under 100 variables",
-        until: "the foundation's statement meter",
-      },
-    ],
-    "test/intake-forms-pack.test.ts": [
-      // The test expects a flag as 1; Postgres returns true.
-      {
-        name: "is titled after its form, keeps the rating and marks a ticked 'keep me updated'",
-        until: "the outside area: the test compares a flag to 1 (read it with flag())",
-      },
-    ],
-    "test/outside-file-review.test.ts": [
-      // builds a Proxy over env.DB.
-      {
-        name: "fails the whole batch: the erased row is not put back, and the load is told to run the dry run again",
-        until: "the foundation's statement meter",
-      },
-      // builds a Proxy over env.DB.
-      {
-        name: "fails it too for a link or an unlink in between",
-        until: "the foundation's statement meter",
-      },
-    ],
-  },
+  knownFailures: {},
 };

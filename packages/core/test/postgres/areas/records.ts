@@ -3,11 +3,6 @@
 // and ./README.md says how a file joins.
 import type { PostgresArea } from "./area.ts";
 
-/** What each known failure waits on: the first statement it fails on is another area's or step's. */
-const U = {
-  meter: "the cost tests' rewrite: D1's query plan and rows_written have no Postgres twin",
-} as const;
-
 export const area: PostgresArea = {
   files: [
     "test/affiliation.test.ts",
@@ -59,13 +54,5 @@ export const area: PostgresArea = {
     "test/view-audit.test.ts",
     "test/views.test.ts",
   ],
-  knownFailures: {
-    "test/folded-address.test.ts": [
-      // EXPLAIN QUERY PLAN and D1's rows_written on env.DB.
-      {
-        name: "is looked up through migration 0955's index, and writing an address costs no more for it",
-        until: U.meter,
-      },
-    ],
-  },
+  knownFailures: {},
 };

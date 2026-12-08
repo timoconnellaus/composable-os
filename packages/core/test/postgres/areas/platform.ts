@@ -36,13 +36,5 @@ export const area: PostgresArea = {
     "test/today-reach.test.ts",
     "test/today.test.ts",
   ],
-  knownFailures: {
-    "test/support.test.ts": [
-      // The test reads a jsonb input with String(): "[object Object]".
-      {
-        name: "approve creates a separate support user until the grant expires; revoke ends it",
-        until: "the platform area: the test reads core_audit.input with String() (jsonColumn)",
-      },
-    ],
-  },
+  knownFailures: {},
 };

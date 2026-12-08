@@ -4,8 +4,7 @@
 // sends, private activities that never leave the CRM, escalation of unread approvals, the daily
 // digest, channel route matching, and that every query keeps to its index.
 
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn, onPostgres } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -25,7 +24,7 @@ import {
   type RecordEventMessage,
   runNotificationDelivery,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, setPreset } from "./helpers.ts";
 
 // A synthetic clock, always moving forward: the delivery cursors are one row for the whole file.
@@ -662,56 +661,11 @@ describe("channel routes", () => {
 
 // --- Cost: indexes, rows read --------------------------------------------------------------------
 
-let rowsRead = 0;
-let recorded: { sql: string; params: unknown[] }[] = [];
-let metered: ReturnType<typeof createCrmDb> | undefined;
-/**
- * D1's rows_read meter over `env.DB`, built when first used: the Postgres run has no `env.DB`, so
- * its cases fail there (known failures until the foundation's statement meter), and the file loads.
- */
-function meteredDb(): ReturnType<typeof createCrmDb> {
-  if (onPostgres(db)) {
-    throw new Error(
-      "D1's rows_read meter has no Postgres form (until the foundation's statement meter)",
-    );
-  }
-  metered ??= createCrmDb(
-    new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                    return async (...args: unknown[]) => {
-                      recorded.push({ sql: query, params });
-                      const result = await s.all();
-                      rowsRead += result.meta.rows_read;
-                      if (p === "first") {
-                        const row = result.results[0] as Record<string, unknown> | undefined;
-                        const col = args[0] as string | undefined;
-                        return col ? (row?.[col] ?? null) : (row ?? null);
-                      }
-                      if (p === "raw") return result.results.map((r) => Object.values(r as object));
-                      return result;
-                    };
-                  }
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query), []);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    }),
-  );
-  return metered;
-}
+/** A tick's cost: statements on both runs; D1's rows_read and query plans on D1 only. */
+const meter = meterDatabase();
+const rowsReadBelow = (n: number) => {
+  if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(n);
+};
 
 /** Full scans of the delivery tables in the recorded statements' plans. */
 async function scans(extra: string[] = []): Promise<string[]> {
@@ -724,7 +678,10 @@ async function scans(extra: string[] = []): Promise<string[]> {
     "core_user",
   ];
   const found: string[] = [];
-  for (const { sql, params } of recorded) {
+  // SQLite's plan of each statement (EXPLAIN QUERY PLAN); Postgres's planner reads a small table
+  // without its index, so the statement count is the check both runs hold.
+  if (meter.dialect !== "d1") return found;
+  for (const { sql, params } of meter.log) {
     if (!/^\s*(SELECT|DELETE|UPDATE|WITH)/i.test(sql)) continue;
     const plan = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params);
     for (const { detail } of plan) {
@@ -781,30 +738,31 @@ describe("cost", () => {
       ctx(member),
     );
     for (let i = 0; i < 20; i++) await notify(member.id, `Cost ${i}`);
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     const report = await runNotificationDelivery({
-      db: meteredDb().query,
+      db: meter.db.query,
       now: advance(31 * SECOND),
       appOrigin: "https://crm.test",
       callIntegration: fakeCall,
     });
     expect(report.notifications.filter((r) => r.status === "sent")).toHaveLength(20);
-    expect(rowsRead).toBeLessThan(400);
+    rowsReadBelow(400);
+    // Twenty notices sent: a few statements each, the same on both runs.
+    expect(meter.statements).toBeLessThanOrEqual(50);
     expect(await scans()).toEqual([]);
   });
 
   it("an idle tick reads a handful of rows", async () => {
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     await runNotificationDelivery({
-      db: meteredDb().query,
+      db: meter.db.query,
       now: advance(MINUTE),
       appOrigin: null,
       callIntegration: fakeCall,
     });
     // The new-notice pass also reads the in-app digests written since the last tick.
-    expect(rowsRead).toBeLessThan(50);
+    rowsReadBelow(50);
+    expect(meter.statements).toBeLessThanOrEqual(7);
     expect(await scans()).toEqual([]);
   });
 
@@ -814,17 +772,17 @@ describe("cost", () => {
     day.setUTCHours(9, 0, 0, 0);
     clock = day.getTime();
     await notify(member.id, "Digest cost");
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     const report = await runNotificationDelivery({
-      db: meteredDb().query,
+      db: meter.db.query,
       now: now(),
       appOrigin: null,
       callIntegration: fakeCall,
     });
     // The member by email and in-app, the admin in-app (approvals waiting).
     expect(report.digests.map((d) => d.status)).toEqual(["sent", "sent"]);
-    expect(rowsRead).toBeLessThan(600);
+    rowsReadBelow(600);
+    expect(meter.statements).toBeLessThanOrEqual(27);
     expect(await scans()).toEqual([]);
   });
 
@@ -851,10 +809,9 @@ describe("cost", () => {
       (await invoke("notification.routes", {}, ctx(admin))).routes,
     );
     expect(matches).toHaveLength(1);
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     const results = await deliverRouteMatches({
-      db: meteredDb().query,
+      db: meter.db.query,
       matches,
       target: { connectionId: slackConnection, resource: "k1" },
       callIntegration: fakeCall,
@@ -862,7 +819,8 @@ describe("cost", () => {
       now: now().toISOString(),
     });
     expect(results.map((r) => r.status)).toEqual(["sent"]);
-    expect(rowsRead).toBeLessThan(30);
+    rowsReadBelow(30);
+    expect(meter.statements).toBeLessThanOrEqual(3);
     expect(await scans(["core_person", "core_email"])).toEqual([]);
   });
 
@@ -870,17 +828,13 @@ describe("cost", () => {
     const recent = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notification_delivery WHERE created_at >= '2030-06-01'",
     );
-    rowsRead = 0;
-    recorded = [];
-    const result = await purgeNotificationDeliveries(
-      meteredDb().query,
-      "2030-06-01T00:00:00.000Z",
-      {
-        chunk: 1000,
-      },
-    );
+    meter.reset();
+    const result = await purgeNotificationDeliveries(meter.db.query, "2030-06-01T00:00:00.000Z", {
+      chunk: 1000,
+    });
     expect(result).toEqual({ deleted: 3000, more: false });
-    expect(rowsRead).toBeLessThan(3000 * 8);
+    rowsReadBelow(3000 * 8);
+    expect(meter.statements).toBeLessThanOrEqual(4);
     expect(await scans()).toEqual([]);
     const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notification_delivery",

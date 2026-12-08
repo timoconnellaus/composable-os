@@ -106,7 +106,9 @@ describe("support.grant lifecycle", () => {
 
     // Every decision is in the audit log.
     for (const op of ["support.grant.approve", "support.grant.revoke"]) {
-      const rows = (await auditRows(op, admin.id)).filter((r) => String(r.input).includes(id));
+      const rows = (await auditRows(op, admin.id)).filter((r) =>
+        JSON.stringify(jsonColumn(r.input)).includes(id),
+      );
       expect(rows).toHaveLength(1);
       expect(rows[0]).toMatchObject({ outcome: "ok", actor: "human" });
     }

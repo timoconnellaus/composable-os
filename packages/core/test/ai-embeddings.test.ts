@@ -272,7 +272,7 @@ describe("erase (ADR 0019)", () => {
     );
     expect(left?.n).toBe(0);
     const summaries = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_ai_summary WHERE subject_id = ? OR sources LIKE ?",
+      "SELECT count(*) AS n FROM core_ai_summary WHERE subject_id = ? OR CAST(sources AS text) LIKE ?",
       person.id,
       `%${person.id}%`,
     );

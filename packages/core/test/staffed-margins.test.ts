@@ -25,6 +25,7 @@ import { feedShifts } from "../src/staffing/feed.ts";
 import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
+import { insertOrReplace } from "./replace-shapes.ts";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
   value,
@@ -446,7 +447,12 @@ describe("claim margins (a service's buffer)", () => {
     expect(await margin()).toBe(1200);
     // A REPLACE (an insert first): the replaced row's claims follow the new one.
     await rawSql.run(
-      `INSERT OR REPLACE INTO ${st} (id, ${name}, ${after}, created_at, updated_at) VALUES (?, 'PT shapes', 25, ?, ?)`,
+      insertOrReplace(
+        st,
+        ["id", name, after, "created_at", "updated_at"],
+        ["id"],
+        "VALUES (?, 'PT shapes', 25, ?, ?)",
+      ),
       pt,
       NOW,
       NOW,
@@ -738,7 +744,12 @@ describe("an account required", () => {
       rawSql.statement(`UPDATE ${ct} SET ${userCol} = NULL WHERE id = ?`, profile),
       rawSql.statement(`UPDATE ${ct} SET ${userCol} = '' WHERE id = ?`, profile),
       rawSql.statement(
-        `INSERT OR REPLACE INTO ${ct} (id, ${nameCol}, ${userCol}, created_at, updated_at) VALUES (?, 'Coach', NULL, ?, ?)`,
+        insertOrReplace(
+          ct,
+          ["id", nameCol, userCol, "created_at", "updated_at"],
+          ["id"],
+          "VALUES (?, 'Coach', NULL, ?, ?)",
+        ),
         profile,
         NOW,
         NOW,

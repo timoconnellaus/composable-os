@@ -4,13 +4,13 @@
 // even where an approval floor would make the load wait (S4); a file whose first row is data, or
 // a mapping that copies a person's data into the copy's own text, is refused (M3, M4). Against
 // real D1. Every person here is invented.
-import { env } from "cloudflare:workers";
-import { catalogue, createCrmDb, jsonColumn } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
 import { planMembers } from "../src/outside/ingest.ts";
 import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 const NOW = "2026-11-24T09:00:00.000Z";
 const char = (code: number) => String.fromCharCode(code);
@@ -247,32 +247,17 @@ describe("S3: an erase between a load's plan and its batch", () => {
     await load(admin, "members", file);
     const dry = await call<Preview>("outside.file.preview", { kind: "members", file }, admin);
     // The load's own batch: the erase commits first, after the load planned.
-    let erased = false;
-    const racing = createCrmDb(
-      new Proxy(env.DB, {
-        get(target, prop) {
-          if (prop === "batch") {
-            return async (statements: D1PreparedStatement[]) => {
-              if (!erased) {
-                erased = true;
-                await invokeByName("person.erase", { id: person }, ctx(admin));
-              }
-              return target.batch(statements);
-            };
-          }
-          const value = Reflect.get(target, prop);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      }),
-    );
+    const racing = racingDatabase(db, {
+      beforeBatch: () => invokeByName("person.erase", { id: person }, ctx(admin)),
+    });
     const e = await refusal(
       invokeByName(
         "outside.file.load",
         { kind: "members", file, fingerprint: dry.fingerprint },
-        ctx(admin, { db: racing }),
+        ctx(admin, { db: racing.db }),
       ),
     );
-    expect(erased).toBe(true);
+    expect(racing.fired).toBe(true);
     expect(e.code).toBe("conflict");
     expect(e.details).toMatchObject({ rule: "outside_preview_stale" });
     expect(
@@ -286,35 +271,22 @@ describe("S3: an erase between a load's plan and its batch", () => {
     const file = utf8(`Client ID,E-mail,First,Plan\n${tag}-1,a@${tag}.example.com,Ann,Gold\n`);
     await load(admin, "members", file);
     const dry = await call<Preview>("outside.file.preview", { kind: "members", file }, admin);
-    let done = false;
-    const racing = createCrmDb(
-      new Proxy(env.DB, {
-        get(target, prop) {
-          if (prop === "batch") {
-            return async (statements: D1PreparedStatement[]) => {
-              if (!done) {
-                done = true;
-                await invokeByName(
-                  "outside.unlink",
-                  { kind: "person", ref: `${tag}-1`, why: "not ours" },
-                  ctx(admin),
-                );
-              }
-              return target.batch(statements);
-            };
-          }
-          const value = Reflect.get(target, prop);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      }),
-    );
+    const racing = racingDatabase(db, {
+      beforeBatch: () =>
+        invokeByName(
+          "outside.unlink",
+          { kind: "person", ref: `${tag}-1`, why: "not ours" },
+          ctx(admin),
+        ),
+    });
     const e = await refusal(
       invokeByName(
         "outside.file.load",
         { kind: "members", file, fingerprint: dry.fingerprint },
-        ctx(admin, { db: racing }),
+        ctx(admin, { db: racing.db }),
       ),
     );
+    expect(racing.fired).toBe(true);
     expect(e.code).toBe("conflict");
     // The unlink stands.
     expect(

@@ -18,7 +18,7 @@ import {
   PendingApprovalError,
 } from "../src/index.ts";
 import { outside, PUBLIC } from "./customer-fixtures.ts";
-import { rawSql } from "./database.ts";
+import { dialect, rawSql } from "./database.ts";
 import { auditChanges, context, createUser, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -30,8 +30,6 @@ const MIGRATION = () => {
   return found;
 };
 
-// Read before a case changes anything: where there is no migration to run again (Postgres's
-// schema is the baseline, stage 67), the case stops before it deletes the main location.
 async function rerunMigration(migration = MIGRATION()) {
   await rawSql.batch(migration.queries.map((query) => rawSql.statement(query)));
 }
@@ -116,7 +114,9 @@ describe("the main location (migration 1390)", () => {
     expect(all[0]?.name).toBe(settings.orgName ?? MAIN_LOCATION_FALLBACK);
   });
 
-  it("runs again without change", async () => {
+  // SQLite's data migration run again: a Postgres schema starts from the baseline, past it, with no
+  // migration to run again (stage 67, decision 11). D1 only; it goes at the switch.
+  it.skipIf(dialect === "postgres")("runs again without change", async () => {
     const migration = MIGRATION();
     const before = await rows();
     await rerunMigration(migration);
@@ -124,45 +124,55 @@ describe("the main location (migration 1390)", () => {
     expect(await rows()).toEqual(before);
   });
 
-  it("is named after the organisation, in its zone, when the host already has them", async () => {
-    const migration = MIGRATION();
-    const before = await rows();
-    await rawSql.run("DELETE FROM core_location");
-    await setSetting("org_name", "Harbour Fitness");
-    await setSetting("org_timezone", "Australia/Sydney");
-    await rerunMigration(migration);
-    expect(await rows()).toMatchObject([
-      { id: MAIN_LOCATION_ID, name: "Harbour Fitness", timezone: "Australia/Sydney", main: 1 },
-    ]);
-    // Put the host back as the migration first left it.
-    await rawSql.run("DELETE FROM core_location");
-    await rawSql.run("DELETE FROM core_settings WHERE key IN ('org_name', 'org_timezone')");
-    for (const row of before) {
-      const keys = Object.keys(row);
-      await rawSql.run(
-        `INSERT INTO core_location (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
-        ...keys.map((k) => row[k]),
-      );
-    }
-  });
+  // SQLite's data migration run again: a Postgres schema starts from the baseline, past it, with no
+  // migration to run again (stage 67, decision 11). D1 only; it goes at the switch.
+  it.skipIf(dialect === "postgres")(
+    "is named after the organisation, in its zone, when the host already has them",
+    async () => {
+      const migration = MIGRATION();
+      const before = await rows();
+      await rawSql.run("DELETE FROM core_location");
+      await setSetting("org_name", "Harbour Fitness");
+      await setSetting("org_timezone", "Australia/Sydney");
+      await rerunMigration(migration);
+      expect(await rows()).toMatchObject([
+        { id: MAIN_LOCATION_ID, name: "Harbour Fitness", timezone: "Australia/Sydney", main: 1 },
+      ]);
+      // Put the host back as the migration first left it.
+      await rawSql.run("DELETE FROM core_location");
+      await rawSql.run("DELETE FROM core_settings WHERE key IN ('org_name', 'org_timezone')");
+      for (const row of before) {
+        const keys = Object.keys(row);
+        await rawSql.run(
+          `INSERT INTO core_location (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
+          ...keys.map((k) => row[k]),
+        );
+      }
+    },
+  );
 
-  it("is named the fallback on a host with no name yet, or a blank one", async () => {
-    const migration = MIGRATION();
-    const before = await rows();
-    await rawSql.run("DELETE FROM core_location");
-    await setSetting("org_name", "  ");
-    await rerunMigration(migration);
-    expect(await rows()).toMatchObject([{ name: MAIN_LOCATION_FALLBACK, main: 1 }]);
-    await rawSql.run("DELETE FROM core_location");
-    await rawSql.run("DELETE FROM core_settings WHERE key = 'org_name'");
-    for (const row of before) {
-      const keys = Object.keys(row);
-      await rawSql.run(
-        `INSERT INTO core_location (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
-        ...keys.map((k) => row[k]),
-      );
-    }
-  });
+  // SQLite's data migration run again: a Postgres schema starts from the baseline, past it, with no
+  // migration to run again (stage 67, decision 11). D1 only; it goes at the switch.
+  it.skipIf(dialect === "postgres")(
+    "is named the fallback on a host with no name yet, or a blank one",
+    async () => {
+      const migration = MIGRATION();
+      const before = await rows();
+      await rawSql.run("DELETE FROM core_location");
+      await setSetting("org_name", "  ");
+      await rerunMigration(migration);
+      expect(await rows()).toMatchObject([{ name: MAIN_LOCATION_FALLBACK, main: 1 }]);
+      await rawSql.run("DELETE FROM core_location");
+      await rawSql.run("DELETE FROM core_settings WHERE key = 'org_name'");
+      for (const row of before) {
+        const keys = Object.keys(row);
+        await rawSql.run(
+          `INSERT INTO core_location (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
+          ...keys.map((k) => row[k]),
+        );
+      }
+    },
+  );
 
   it("follows the organisation's zone, and its name while it has the one it was given", async () => {
     await invoke("settings.update", { timezone: "Europe/London" }, context(admin));
