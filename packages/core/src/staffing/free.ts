@@ -15,7 +15,7 @@
 // times, claims or hours there are (a statement count holds it, staffing-free.test.ts).
 // The database still decides a race: the claims' triggers refuse whichever batch commits second.
 import { type CoreDatabase, dialectOf, flag, jsonList } from "@composable-os/db";
-import { type CompiledQuery, type Kysely, sql } from "kysely";
+import { CompiledQuery, type Kysely, sql } from "kysely";
 import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
@@ -29,7 +29,7 @@ import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type KindRef, openRanges, type Range } from "./hours.ts";
 import { queuedClaims } from "./index.ts";
 import { kindObjectOf } from "./kinds.ts";
-import { epochSeconds } from "./sql.ts";
+import { epochSeconds, literal } from "./sql.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: x_* tables are not in CoreDatabase; names come from the registry.
 type AnyDb = Kysely<any>;
@@ -623,14 +623,15 @@ function clientGuard(
 ): CompiledQuery {
   const def = object.staffed as NonNullable<ObjectDefinition["staffed"]>;
   const table = objectTableOf(object.name) as string;
-  const col = (f: string | undefined) => sql.ref(columnOf(object, f) as string);
-  const s = sql.raw(epochSeconds(columnOf(object, def.starts) as string, dialectOf(db)));
-  const e = sql.raw(epochSeconds(columnOf(object, def.ends) as string, dialectOf(db)));
-  return sql`INSERT INTO core_client_guard (object_type, record_id, clashes)
-    SELECT ${object.name}, ${id ?? ""}, count(*) FROM ${sql.table(table)}
-    WHERE ${col(def.open?.client)} = ${client} AND deleted_at IS NULL
-      AND ${col(object.states?.field)} IN ${jsonList(def.live)}
-      AND id != ${id ?? ""} AND ${s} < ${ends} AND ${e} > ${starts}`.compile(db);
+  const col = (f: string | undefined) => columnOf(object, f) as string;
+  const s = epochSeconds(col(def.starts), dialectOf(db));
+  const e = epochSeconds(col(def.ends), dialectOf(db));
+  return CompiledQuery.raw(
+    `INSERT INTO core_client_guard (object_type, record_id, clashes) SELECT ?, ?, count(*) FROM ${table} ` +
+      `WHERE ${col(def.open?.client)} = ? AND deleted_at IS NULL AND ${col(object.states?.field)} IN (${def.live.map(literal).join(", ")}) ` +
+      `AND id != ? AND ${s} < ? AND ${e} > ?`,
+    [object.name, id ?? "", client, id ?? "", ends, starts],
+  );
 }
 
 // --- The room the host chooses (stage 49 step 5, ADR 0764) ----------------------------------------
