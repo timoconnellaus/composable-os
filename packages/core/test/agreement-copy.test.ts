@@ -1163,7 +1163,12 @@ describe("exactly once", () => {
     );
     // The sender's own check, apart from the erase trigger: a copy row still open whose
     // acceptance is erased (the trigger dropped, as a future migration might).
-    await rawSql.run("DROP TRIGGER core_agreement_copy_on_erase");
+    await rawSql.run(
+      dialectValue(db, {
+        postgres: "DROP TRIGGER core_agreement_copy_on_erase ON core_agreement_acceptance",
+        sqlite: "DROP TRIGGER core_agreement_copy_on_erase",
+      }),
+    );
     try {
       await run("person.erase", { id: buyer.principal.personId }, staff());
       expect(await copyRow(done.id)).toMatchObject({ state: "queued" });
@@ -1171,7 +1176,13 @@ describe("exactly once", () => {
       expect(await copyRow(done.id)).toMatchObject({ state: "cancelled" });
       expect(callsFor(done.id)).toHaveLength(0);
     } finally {
-      await rawSql.run(`CREATE TRIGGER core_agreement_copy_on_erase
+      // On Postgres the trigger's function stays: the trigger is made again over it.
+      await rawSql.run(
+        dialectValue(db, {
+          postgres: `CREATE TRIGGER core_agreement_copy_on_erase AFTER UPDATE OF erased_at ON core_agreement_acceptance
+            FOR EACH ROW WHEN (OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL)
+            EXECUTE FUNCTION core_agreement_copy_on_erase()`,
+          sqlite: `CREATE TRIGGER core_agreement_copy_on_erase
          AFTER UPDATE OF erased_at ON core_agreement_acceptance
          WHEN OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL
          BEGIN
@@ -1179,7 +1190,9 @@ describe("exactly once", () => {
            SET to_address = NULL, next_at = NULL, error = NULL, pending_action_id = NULL,
              state = CASE WHEN state IN ('sent', 'failed') THEN state ELSE 'cancelled' END
            WHERE acceptance_id = NEW.id;
-         END`);
+         END`,
+        }),
+      );
     }
   });
 });

@@ -12,8 +12,6 @@
 // voids it and the use spent stays spent; the intro offer is refused to a guest, held from the
 // order's start, used when paid, released when it expires, refused a second time, one of two
 // orders at once, and followed through a merge; a bad declaration is refused by the contract.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -25,7 +23,7 @@ import {
   type ProviderSubscription,
   toolOperation,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import {
@@ -38,35 +36,6 @@ import {
   run,
 } from "./order-fixtures.ts";
 import { paymentsDouble } from "./payments-double.ts";
-
-/**
- * `db` over D1, noting each statement's bound values in `bound` (the local runtime enforces
- * neither 1,000 statements per invocation nor 100 bound values per statement).
- */
-function countingDb(d1: D1Database, bound: number[]) {
-  const counted = new Proxy(d1, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (query: string) =>
-          new Proxy(target.prepare(query), {
-            get(inner, name) {
-              if (name === "bind") {
-                return (...values: unknown[]) => {
-                  bound.push(values.length);
-                  return inner.bind(...values);
-                };
-              }
-              const value = Reflect.get(inner, name);
-              return typeof value === "function" ? value.bind(inner) : value;
-            },
-          });
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  return createCrmDb(counted);
-}
 
 const GYM = extId("gym");
 const PLAN = `${GYM}.plan`;
@@ -903,19 +872,20 @@ describe("an intro offer: one per Person (onePerPerson, ADR 0512)", () => {
       ]),
     );
     const buyer = await createBuyer(admin, "many", `${tag}@gym.example`);
-    const bound: number[] = [];
-    const counted = countingDb(env.DB, bound);
+    // Each statement's bound values (D1 allows 100 a statement and 1,000 statements a call).
+    const meter = meterDatabase();
+    const counted = meter.db;
     const order = await startFor(outside(buyer.principal, { db: counted, events }), intro);
-    expect(bound.length).toBeLessThan(1000);
-    expect(Math.max(...bound)).toBeLessThan(100);
+    expect(meter.statements).toBeLessThan(1000);
+    expect(Math.max(...meter.bound)).toBeLessThan(100);
     expect((await onceRows(buyer.principal.personId)).map((r) => r.state)).toEqual(["held"]);
     // And one of the 150 is refused while it waits.
     const other = await createBuyer(admin, "many2", `${tag}+x@gym.example`);
-    bound.length = 0;
+    meter.reset();
     expect(
       await refusal(startFor(outside(other.principal, { db: counted, events }), intro)),
     ).toMatchObject({ details: { rule: "once_per_person", reason: "held" } });
-    expect(Math.max(...bound)).toBeLessThan(100);
+    expect(Math.max(...meter.bound)).toBeLessThan(100);
     expect(order.id).toBeTruthy();
   });
 

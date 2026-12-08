@@ -705,10 +705,13 @@ here (CONTRIBUTING.md, Working in parallel).
   booleans, JSON through `jsonColumn`/`jsonRows`/`jsonList`/`->>`, `lower()` for NOCASE,
   `IS NOT DISTINCT FROM`, instants bound in a SELECT list named `timestamptz`, julianday and
   strftime forked); the allowance's `total` period starts in year 1 (Postgres has no year 0).
-  11 of 31 files on Postgres (4 before), 17 cases known to fail with their `until`. The generated
-  triggers and backfills (occupies, agree, the allowance terms, the counters) are step 7's forms.
-  Waiting on others: commerce's `order-fixtures.ts` (`email_verified` as 1, the currency) blocks
-  four agreement files; records' `state IS ?` in transitions blocks allowance.
+  All 31 files on Postgres (4 before), 9 with no failure; 181 cases known to fail, every one
+  another's cause with its `until`: records 105 (`state IS ?` in transitions.ts above all,
+  publish.ts, windows.ts, erase.ts, list's `COLLATE NOCASE`), outside 52 (the folded address's
+  `instr()` in customers/accounts.ts, visibility/notes.ts, outside/erase.ts), messaging 8,
+  platform 6 (approval.ts's `parse()`), extensions 4, staffing 3, step 10's migrations 3. The cost
+  tests count with `meterDatabase()`; occupies' tests read triggers from either catalogue and
+  leave SQLite's REPLACE shapes to the D1 run.
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`

@@ -8,8 +8,12 @@ export const area: PostgresArea = {
     "test/acknowledge-notices.test.ts",
     "test/acknowledgements.test.ts",
     "test/agreement-acceptances.test.ts",
+    "test/agreement-copy.test.ts",
     "test/agreement-desk.test.ts",
     "test/agreement-due-bound.test.ts",
+    "test/agreement-enforcement-review.test.ts",
+    "test/agreement-enforcement.test.ts",
+    "test/agreement-erase.test.ts",
     "test/agreement-list-bound.test.ts",
     "test/agreement-signature-pad.test.ts",
     "test/agreements.test.ts",
@@ -23,6 +27,7 @@ export const area: PostgresArea = {
     "test/live.test.ts",
     "test/located.test.ts",
     "test/locations.test.ts",
+    "test/memberships-platform.test.ts",
     "test/moments.test.ts",
     "test/occupies-cost.test.ts",
     "test/occupies.test.ts",
@@ -33,6 +38,371 @@ export const area: PostgresArea = {
     "test/waitlist.test.ts",
   ],
   knownFailures: {
+    "test/agreement-copy.test.ts": [
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "a guest's acceptance sends nothing until its purchase settles, then goes to the address it was bought with",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "a guest's order that expires unpaid leaves no copy to send",
+        until: "the records area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "an acceptance erased before its copy went: never sent, and its address cleared",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "erased while a crashed sender held its claim: the sender that takes it over sends nothing",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "the sender itself sends nothing for an acceptance it finds erased",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a kept acceptance after erase is the manager's",
+        until: "the outside area",
+      },
+    ],
+    "test/agreement-enforcement.test.ts": [
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "a waiter taking a free place themselves is asked; the host moving them in is not",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "a visitor's pass needs the acceptances in the call; with them they are recorded with the order and no Person, and settle at payment",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "asks a member who has agreed the same as anyone, and deletes the acceptances of an order that expires unpaid",
+        until: "the records area",
+      },
+      // visibility/notes.ts: NOT IN (SELECT NULL WHERE 0).
+      {
+        name: "a merge committed between the read and the commit fails an order's and a visit's batch",
+        until: "the outside area",
+      },
+      // records/erase.ts: the pending actions' scrub binds a value that is not JSON.
+      {
+        name: "an erase committed between the read and the commit fails an order's and a visit's batch",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "keeps visits booked and a subscription renewing; the next visit and purchase ask; a small change asks nobody",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "refuses staff and a guest until staff say whose it is",
+        until: "the records area",
+      },
+    ],
+    "test/agreement-enforcement-review.test.ts": [
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "a guest ticket bought with a member's address never satisfies the member's next visit or purchase",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "stands; the child stays due for a guardian, and staff with agreements:manage are told",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "takes only a Person with the order's address, and a minor only once nothing is due",
+        until: "the records area",
+      },
+    ],
+    "test/agreement-erase.test.ts": [
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "deletes health answers, the minor mark, the health notice and a buyer's unpaid acceptances at once, and keeps the rest detached",
+        until: "the outside area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "a buyer's paid purchase nobody settled is kept detached, and can never settle to anyone after",
+        until: "the records area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "what is kept is read only by a person with agreements:manage: no other staff, customer or AI",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "erasing a guardian: their name, signature and account leave the child's acceptance, which is kept, and the child is due again",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a copy waiting for a person: its approval is turned down and redacted, the gatekeeper's send dropped, never sent",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a copy already sent: the gatekeeper's history line loses who it went to and what it said",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a scrub that fails stays owed, and the minute cron's copy step asks again until it is done",
+        until: "the outside area",
+      },
+      // person.erase fails inside the send (customers/accounts.ts: instr()), so the send is kept as failed.
+      {
+        name: "an erase that lands while the copy's send is in flight: the send's record is scrubbed after it",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "an erase while a crashed sender held the claim: the scrub comes first, and the late send is refused",
+        until: "the outside area",
+      },
+      // visibility/notes.ts: NOT IN (SELECT NULL WHERE 0).
+      {
+        name: "moves acceptances to the survivor unchanged, with a waiting copy and an unpaid guest order untouched; the preview counts them",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "deletes what is past the period with what sits beside it, never one on hold, one still owing a scrub, or one within the period",
+        until: "the outside area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "a guardian who agreed for the child, and a parent's purchase settled to the child: the guardian's account, sessions, orders, erased-address list and mail are untouched",
+        until: "the records area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "any number of addresses of their own is read in batches: nobody is un-erasable, none is cut",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "after the email channel moved, the old gatekeeper is scrubbed; a gone one is unreachable, admins told once, and it stays owed",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "who signed it and the note are the manager's only, and go when the guardian they may name is erased",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "every acceptance.get is audited with the acceptance and whether it was kept; kept.find records the ids it showed",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a checkout the provider confirms after the erase makes no subscription; an order paid after it is not honoured",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a value that is not a whole number purges nothing, in the host and the database alike",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "erasing a child whose record holds the family address leaves the guardian's order, checkout and acceptances alone; a purchase that is nobody's with it goes",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a gone gatekeeper, before or after a live one, never stops the live one being asked",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a failing gatekeeper never stops the others, and keeps the purge's clock from starting",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "all of them done: scrubbed; the purge after 30 days gone names exactly the gatekeepers left",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a connection that needs re-authorising is not gone: owed, its own notice, and no purge clock",
+        until: "the outside area",
+      },
+      // records/erase.ts: the pending actions' scrub binds a value that is not JSON.
+      {
+        name: "erasing guardian A clears the forms that name A; guardian B's and the child's own stay",
+        until: "the records area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a balance paid after the erase is never honoured: recorded late, admins told to refund it",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "the payer erased, the holder live: the checkout closes and loses the payer's address; the subscription keeps everything but that address",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "the holder erased, the payer live: the payer's checkout stays open and keeps the payer's address",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "erasing the child: the copy loses the guardian's address with the child's acceptance, and the guardian's address is never the child's to erase",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "erasing the guardian: their address leaves the child's copy, which is cancelled or scrubbed; the child's acceptance stays",
+        until: "the outside area",
+      },
+      // visibility/notes.ts: NOT IN (SELECT NULL WHERE 0).
+      {
+        name: "a merge moves whom the copy went to onto the survivor, and nothing else",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "goes only once that guardian is gone, recorded as their erase, and only with the address",
+        until: "the outside area",
+      },
+    ],
+    "test/memberships-platform.test.ts": [
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "is granted by the first event that reports it running, once, with the plan's terms",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "moves with it: past due for 30 days at most, paused and back, set to end, ended and final",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "a trial that becomes paid is the member joining (AC 2), written by the host in its batch",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "is a holder its member spends from while it runs, and not once it has ended",
+        until: "the records area",
+      },
+      // record.list orders a text field by `COLLATE NOCASE`.
+      {
+        name: "staff start one paid by one Person and held by another; a customer cannot name a holder",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "grants a pass valid from now for the type's days; a full refund voids it and spent uses stay",
+        until: "the records area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "is held from the order's start, used when paid, and refused a second time on any intro type",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "is given back when the unpaid order expires, so they can buy it again",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "gives one of two orders started at once, and holds one only on one line of one",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "follows a merge: the survivor has had theirs",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "counts a+1@ and a+2@ as one person (#225, ADR 0692); a.b@ and ab@ stay two",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "gives one of two orders started at once by a+1@ and a+2@: the database refuses the other",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "keeps every check to a few bound values however many People share the folded address",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "lets through a pass given by hand to a+2@ after a+1@ had theirs (a person's override)",
+        until: "the outside area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "a running membership cannot go to the Trash; an ended one can, and comes back ended",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "one put in the Trash while it ran (before this rule) is not restored once its grant moved on",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "an active pass cannot go to the Trash; a pass trashed before the rule is not restored live after its refund",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "staff cannot void a pass through the generic record operations, as a person or over MCP",
+        until: "the records area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "survivor used, merged held: the merged order, paid later, grants nothing and staff are told",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "survivor held, merged used: the survivor ends with the used one, and its own pending order grants nothing",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "both held: one hold is kept",
+        until: "the outside area",
+      },
+      // customers/accounts.ts: the folded address is written with instr().
+      {
+        name: "a late payment for an intro offer had since is refused with words saying so",
+        until: "the outside area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "the extension's own code writes a holder's terms only from a tool only a person with a permission calls",
+        until: "the records area",
+      },
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "refunding a paid period in full tells staff the membership keeps running",
+        until: "the records area",
+      },
+    ],
     "test/recurring-interval.test.ts": [
       // records/transitions.ts: `state IS ?`.
       {
@@ -528,11 +898,6 @@ export const area: PostgresArea = {
       },
       // operations/notification.ts: INDEXED BY and human_only = 0.
       {
-        name: "1: a health notice names no Person, so an AI reading notifications learns nobody",
-        until: "the messaging area",
-      },
-      // operations/notification.ts, as above.
-      {
         name: "1b, 3: an AI acting for a recipient sees no health notice at all, and no audited health read",
         until: "the messaging area",
       },
@@ -542,11 +907,6 @@ export const area: PostgresArea = {
       {
         name: "erase ends a Person's open session and keeps it detached",
         until: "the outside area",
-      },
-      // Meters D1's own binding (a Proxy of env.DB).
-      {
-        name: "documents and accept read a bounded number of statements, whatever the family",
-        until: "the foundation's statement meter",
       },
     ],
     "test/agreements.test.ts": [
