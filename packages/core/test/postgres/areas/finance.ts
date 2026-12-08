@@ -4,6 +4,7 @@
 import type { PostgresArea } from "./area.ts";
 
 const RECORDS = "the records area";
+const COMMERCE = "the commerce area";
 // Wraps env.DB in a Proxy to land a write between a read and a batch: D1 only until the foundation
 // gives a hook over the handle for both databases.
 const METER = "the foundation: a race hook over the handle";
@@ -51,11 +52,18 @@ export const area: PostgresArea = {
       },
     ],
     "test/finance-payouts-outage.test.ts": [
-      { name: "a key that lists payouts but not their lines loses none either", until: SINCE },
-      { name: "a page cursor that does not move stops the run as a failure", until: SINCE },
       {
         name: "another account starts its own; the old marker is retired, not due every minute",
         until: SINCE,
+      },
+    ],
+    // The preview reads the currency setting through orders/settings.ts (JSON.parse of a jsonb
+    // value: null on Postgres), the closed version names it; the second reads the first's file.
+    "test/finance-payouts.test.ts": [
+      { name: "writes payout entries from the same lines as the report", until: COMMERCE },
+      {
+        name: "a payout arriving in closed April, read in May, is May's, late, and April stays as it was",
+        until: COMMERCE,
       },
     ],
     "test/finance-review.test.ts": [
@@ -85,7 +93,7 @@ export const area: PostgresArea = {
     "test/finance-through-orders.test.ts": [
       {
         name: "each line's share of the money and of the provider's tax lands on its category and code",
-        until: "the commerce area",
+        until: COMMERCE,
       },
     ],
   },
