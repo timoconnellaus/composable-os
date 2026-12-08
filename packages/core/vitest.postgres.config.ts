@@ -5,7 +5,10 @@
 //
 // Which files run, and which of their cases are known to fail, is kept in one small file per area of
 // step 5's work list (test/postgres/areas/, README.md there), so sessions working side by side never
-// edit the same list. A known failure runs as `it.fails`: it must fail, so the list is kept true.
+// edit the same list. A known failure is run and may fail; one that passes is not an error (another
+// area's merge may be what fixed it, and that merge must not turn red for it): it prints
+// "STALE KNOWN FAILURE" so the area takes it off its list, and scripts/check-postgres-forms.mjs and
+// step 9 are where a stale entry is finally refused.
 //
 // COS_POSTGRES_FILES (comma-separated test files, or "all") runs those files instead of the lists,
 // with no known failures: how step 5's work list was surveyed, and how an area tries a file before
@@ -50,20 +53,41 @@ const KNOWN_FAILURES: Record<string, KnownFailure[]> = named
   }
 }
 
+/**
+ * What a known failure runs as: the case itself, whose failure is swallowed and whose pass is said
+ * aloud. A function declaration, so it is hoisted above the cases that call it.
+ */
+const KNOWN_FAILURE_HELPER = `
+function __cosKnownFailure(name, ...rest) {
+  const at = rest.findIndex((part) => typeof part === "function");
+  const run = rest[at];
+  rest[at] = async (...given) => {
+    try {
+      await run(...given);
+    } catch {
+      return;
+    }
+    console.warn("STALE KNOWN FAILURE: " + name);
+  };
+  return it(name, ...rest);
+}
+`;
+
 const knownFailures: Plugin = {
   name: "cos-postgres-known-failures",
   enforce: "pre",
   transform(code, id) {
     const file = id.split("?")[0] ?? "";
-    const entry = Object.entries(KNOWN_FAILURES).find(([test]) => file.endsWith(`/${test}`));
+    // Only core's own test file: a pack's test of the same name, imported as text, is not it.
+    const entry = Object.entries(KNOWN_FAILURES).find(([test]) => file === here(`./${test}`));
     if (!entry) return null;
     let out = code;
     for (const { name } of entry[1]) {
       const call = `it(${JSON.stringify(name)}`;
       if (!out.includes(call)) throw new Error(`${entry[0]} has no case ${JSON.stringify(name)}`);
-      out = out.replace(call, `it.fails(${JSON.stringify(name)}`);
+      out = out.replace(call, `__cosKnownFailure(${JSON.stringify(name)}`);
     }
-    return out;
+    return `${out}\n${KNOWN_FAILURE_HELPER}`;
   },
 };
 
