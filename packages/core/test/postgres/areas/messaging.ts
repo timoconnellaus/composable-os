@@ -157,7 +157,7 @@ export const area: PostgresArea = {
     "test/journey-signals.test.ts": [
       {
         name: "an AI's write a person approves records `person`; the queue's dry run records nothing",
-        until: "the platform area (operations/approval.ts: JSON.parse of the jsonb input)",
+        until: "the records area (records/transitions.ts: `IS ?`)",
       },
       {
         name: "a create and a move write the Person's rows in the write's batch, one per signal",
@@ -184,18 +184,6 @@ export const area: PostgresArea = {
       {
         name: "runs a handful of statements, each with few bound variables",
         until: "the foundation's statement meter",
-      },
-      {
-        name: "an AI's draft cannot run until a person publishes it; its publish is a request a person with the right approves, never the adjudicator",
-        until: "the platform area (operations/approval.ts: JSON.parse of the jsonb input)",
-      },
-      {
-        name: "an AI's manual entry no person approved is the AI's; one a person approved is the person's",
-        until: "the platform area (operations/approval.ts: JSON.parse of the jsonb input)",
-      },
-      {
-        name: "an AI's entry is approved only by someone who may add people (finding 4)",
-        until: "the platform area (operations/approval.ts: JSON.parse of the jsonb input)",
       },
       {
         name: "erase removes a Person's entries and step log",
@@ -242,11 +230,15 @@ export const area: PostgresArea = {
     "test/outbound.test.ts": [
       {
         name: "joins the caller's change set next to CRM changes and shows the gatekeeper's description",
-        until: "the platform area (operations/approval.ts: JSON.parse of jsonb columns)",
+        until: "the outside area (customers/accounts.ts: instr in the folded email)",
       },
       {
-        name: "depends on a provisional CRM id it mentions, and rejection cascades to it",
-        until: "the platform area (operations/approval.ts: JSON.parse of jsonb columns)",
+        name: "applies in action order per facet and refuses out-of-order approval",
+        until: "the outside area (customers/accounts.ts: instr in the folded email)",
+      },
+      {
+        name: "a failed apply fails the item and skips what depends on it, dropping it on its facet",
+        until: "the outside area (customers/accounts.ts: instr in the folded email)",
       },
     ],
     "test/routine-mail-review.test.ts": [
