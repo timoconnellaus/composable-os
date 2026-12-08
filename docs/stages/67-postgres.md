@@ -1496,7 +1496,24 @@ here (CONTRIBUTING.md, Working in parallel).
   (`migrateClientSchema`, the release's `postgres/migrations/` files, one transaction per
   client, a failed one left as it was and paused), the fleet database made ready
   (`prepareFleetDatabase`, idempotent) and the Workers uploaded once, the state written in the
-  `deployment` schema; `cos client` commands find the fleet's database from its state. **Left:** the app's in-app updater (`apps/app/src/server/updater.ts`,
+  `deployment` schema; `cos client` commands find the fleet's database from its state. **The app on Postgres** (the lane `gh workflow run ci.yml -f e2e_postgres=true`): every entry of
+  the app and the runner (fetch, cron, queue, workflows, Durable Objects, the OAuth provider's
+  props, the draft's preview copy, `requestEnv`'s fallback) takes its env from
+  `singleClientEnv` once, at the seam, so `DB` is the schema's handle everywhere and never a
+  per-call fallback; the env is an extensible copy (the OAuth provider adds `OAUTH_PROVIDER`) whose
+  `DB` cannot be replaced. A dev or e2e schema gets the query reader (`cos_query`, step 8) as a
+  release's single-client `prepare` does, so dashboards, widgets and the assistant's SQL run there.
+  The e2e specs write the run's database through `e2e/local-database.ts` (`localSql`, `seedLocal`:
+  the run's schema, or local D1), and `pnpm db:seed` seeds Postgres under
+  `COS_DEV_DATABASE=postgres`. Run 48185568384 (2026-12-08): shards 1 and 3 pass; shard 2 fails
+  `build.spec.ts`'s "adds a new kind of record" (a test fault, fixed: a label ending in s was read
+  as a plural) and "builds, publishes and goes back" (known: on CI the go-back draft was checked on
+  a preview copy that did not yet hold what Publish had just made, "No dashboard with id …"; the
+  same flow passes on the local Postgres); shard 4 fails three phone tests from one cause (known):
+  `sample.remove` erases each sample record in turn, and an erase is about 230 sequential units
+  on Postgres (about 1 s locally), so removing 12 records outruns the setup wizard spec's wait and
+  leaves the wizard open for `views-dashboards.spec.ts`'s calendar and Overview tests; batching the
+  erase's reads is the fix. **Left:** the app's in-app updater (`apps/app/src/server/updater.ts`,
   D1 REST) on Postgres, and the app's and runner's reads of `env.DB` outside the client
   environment (step 10); a
   single install on Postgres has no Postgres migration after the baseline until the switch.
