@@ -23,7 +23,7 @@
 import { currentProduct, productIdOf, sha256Hex } from "@composable-os/core";
 import { clientParts, type ProductLookup } from "@composable-os/db/registry";
 import { host } from "@composable-os/hosts/active";
-import { productById } from "@composable-os/products";
+import { productById } from "@composable-os/products/built";
 import { clientKeyOf } from "../client-scope.ts";
 import { PRODUCT_PACKS, SHIPPED_EXTENSIONS } from "../generated/shipped.ts";
 

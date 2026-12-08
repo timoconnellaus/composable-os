@@ -1,7 +1,9 @@
 // The demo gym's dataset as data: the same steps for the same anchor and seed, unique keys, every
 // ref naming an earlier step, dates relative to the anchor, and no set-up record of its own.
+
+import { DEMO_SEED, demoSetupKeys, isFind, isRef } from "@composable-os/demo-data";
 import { describe, expect, it } from "vitest";
-import { DEMO_SEED, demoDataset, demoSetupKeys, isFind, isRef } from "../src/index.ts";
+import { DEMO_DATASETS, demoDataset } from "../src/built.ts";
 
 const options = {
   anchor: "2026-12-01",
@@ -49,7 +51,7 @@ describe("the demo gym", () => {
 
   it("runs on top of the gym's setup: names its set-up records and makes none (stage 91)", () => {
     if (!gym) throw new Error("gym is a dataset");
-    expect(demoSetupKeys().gym).toEqual([
+    expect(demoSetupKeys(DEMO_DATASETS).gym).toEqual([
       "knowledge:section:safety",
       "knowledge:section:desk",
       "knowledge:helptopic:bookings",

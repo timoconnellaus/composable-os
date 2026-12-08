@@ -2,14 +2,13 @@
 // packs and core really offer, and `checkHistory` holds it to what releases shipped.
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { PRODUCTS } from "../src/built.ts";
 import {
   type Catalog,
   CORE_SETTINGS_NOT_SETUP,
   CORE_SETUP_SETTINGS,
   checkHistory,
   checkProduct,
-  crm,
-  gym,
   type Product,
   productSetupHash,
   type Released,
@@ -22,6 +21,9 @@ import {
 } from "../src/index.ts";
 import { carriedCatalog, carriedOperations } from "./carried.ts";
 import { fixtureProduct, fixtureReleased, fixtureSetup } from "./fixtures/fixture-product.ts";
+
+const gym = PRODUCTS.gym as Product;
+const crm = PRODUCTS.crm as Product;
 
 let catalog: Catalog;
 // Loading every pack and core's registry takes seconds; more on a busy CI runner.

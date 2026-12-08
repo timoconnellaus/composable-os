@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FLEET_HOST, hosts as repositoryProducts } from "@composable-os/hosts";
 import type { HostDefinition } from "@composable-os/product";
+import { releasedProducts } from "@composable-os/products/built";
 import {
   buildFixtureRelease,
   FIXTURE_PRODUCT_DEFINITION as DEMO,
@@ -41,6 +42,8 @@ async function publish(world: World, demo: FixtureRelease, alone = false) {
           client: {
             "packs.json": JSON.stringify(["deals", "leads", "lifecycle", "memberships", "offers"]),
             "contract/roles.json": JSON.stringify({ requires: { offers: ["memberships"] } }),
+            // The products it carries, whole (stage 92 Part B): what `--product` names.
+            "products.json": JSON.stringify(releasedProducts()),
           },
         }),
         demo,

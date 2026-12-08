@@ -3,9 +3,13 @@
 // COS_PACKS="*" did from the host's own packs, and its menu from the product.
 import { setDeployedProduct } from "@composable-os/core";
 import { hosts } from "@composable-os/hosts";
-import { crm, gym } from "@composable-os/products";
+import type { Product } from "@composable-os/products";
+import { PRODUCTS } from "@composable-os/products/built";
 import { afterEach, describe, expect, it } from "vitest";
 import { shippedExtensions } from "../src/extensions/shipped-list.ts";
+
+const crm = PRODUCTS.crm as Product;
+const gym = PRODUCTS.gym as Product;
 
 afterEach(() => setDeployedProduct(null));
 

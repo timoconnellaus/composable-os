@@ -4,7 +4,8 @@
 // lands where it suggests; and the read is two statements whatever is installed.
 import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
-import { gym } from "@composable-os/products";
+import type { Product } from "@composable-os/products";
+import { PRODUCTS } from "@composable-os/products/built";
 import { defineExtension, screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -20,6 +21,8 @@ import {
 import type { MyPlaces } from "../src/operations/places.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
+
+const gym = PRODUCTS.gym as Product;
 
 const NOW = new Date().toISOString();
 const manifests = releasePackExtensions.map((e) => toManifest(e));
@@ -326,7 +329,7 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     try {
       const answer = await placesOf(await account("admin"));
       // The gym's places are the gym's, in its order: the addition adds and moves nothing.
-      const owner = gym.menu.menus.admin.map(
+      const owner = (gym.menu.menus.admin ?? []).map(
         (key) => gym.menu.places.find((p) => p.key === key)?.label,
       );
       expect(labels(answer)).toEqual(owner);

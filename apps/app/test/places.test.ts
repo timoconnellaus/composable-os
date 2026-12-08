@@ -1,7 +1,7 @@
 // Stage 79 step 6 (ADR 1000): which place and tab a page is in, and that every icon a preset or a
 // neutral place names is one the sidebar draws (not the default).
 import { NEUTRAL_PLACE_ICONS } from "@composable-os/core";
-import { PRODUCTS } from "@composable-os/products";
+import { PRODUCTS } from "@composable-os/products/built";
 import { describe, expect, it } from "vitest";
 import { PLACE_ICONS, type Place, placeCommands, whereIs } from "../src/lib/places.ts";
 

@@ -3,7 +3,7 @@
 
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
-import { productById } from "@composable-os/products";
+import { productById } from "@composable-os/products/built";
 import { describe, expect, it, vi } from "vitest";
 import {
   devOrgPacks,

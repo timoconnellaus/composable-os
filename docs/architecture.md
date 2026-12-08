@@ -90,8 +90,9 @@ gatekeepers.
   update that would break a runtime extension; history and bookmarks in `core_update_runs`.
 - **Setup wizard** ([ADR 0167](adr/0167-first-run-setup-wizard.md)): `/setup` on the first admin
   visit; `setup.*` and `sample.*` operations.
-- **Demo data** (`packages/demo-data`, `packages/core/src/operations/demo.ts`): a dataset is a
-  product's demo, keyed by the product's id (the demo gym, `gym`; stage 91 Part G), a list of
+- **Demo data** (`packages/demo-data`, the framework; `products/<id>/demo/`, a product's dataset;
+  `packages/core/src/operations/demo.ts`): a dataset is a product's demo, listed in the build's
+  catalogue's `demos` (stage 92 Part A), keyed by the product's id (the demo gym, `gym`; stage 91 Part G), a list of
   steps, each an operation and its input, generated from a seed and the day it is loaded, with
   references to what earlier steps made. A client is offered its product's dataset only
   (`currentProduct`; another product's still loaded is offered to clear). It runs on top of the
@@ -545,8 +546,20 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `test:products`), whose setup file gives the harness its runtime (the
   runner's host, install, setup runner and pipeline; `apps/runner/test/products/`), since core
   depends on the products package. `checkProduct` fails a product with no scenario unless it is on
-  `SCENARIOS_PENDING` (empty; only shrinks). A release's client kit carries `products.json` (each product's packs
-  and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
+  `SCENARIOS_PENDING` (empty; only shrinks). **The catalogue is a build input** (stage 92 Part A, ADR 1180): `products/catalogue.ts` exports
+  the build's `products` and `demos`, and `COS_PRODUCTS` names another `catalogue.ts` as
+  `COS_HOST` names another host (`productsAlias()` in `packages/product/src/node.ts`, used by the
+  runner's build, the app's Vite config, the shared vitest preset and `build-release.ts`, which
+  refuses a host whose `defaultProduct` is not in it). The host's runtime reads it through
+  `@composable-os/products/built` (`productById`, `PRODUCT_IDS`, `DEMO_DATASETS`, the registry's
+  default `ProductLookup`); `@composable-os/products` itself names no product. A release's client
+  kit carries `products.json` (each product whole: label, packs, retired packs, parts, menu and setup
+  keys; `kitProducts`) and `catalog.json` (what a product may name: every carried pack's facts and
+  core's operations and pages, `kitCatalog`, which `checkProduct` takes with a repository's own
+  demos and scenarios through `catalogFromKit`). `cos` reads products only from them (stage 92
+  Part B): `cos client add --product`, the setting checks and `cos client product set` pass the
+  registry the release's products, and `cos product copy` copies a menu from the kit of the release
+  the client repository is on (a kit without menus is too old). `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
 - **Archetypes** (stage 89, ADR 1140; the mechanism and staged built, held and scheduled not
@@ -1442,9 +1455,11 @@ hosts/                 what is deployed (stage 81, ADR 1002): @composable-os/hos
   crm/                 the CRM's host: host.ts (its names, defaultProduct crm)
   composable/          the host of many clients a fleet is installed as (host.ts)
 products/              what a kind of business runs (stage 81, ADR 1002): @composable-os/products
+  catalogue.ts         the build's catalogue (stage 92): its products and demos; COS_PRODUCTS swaps it
   crm/                 the CRM product: product.ts (packs, menu, words) and scenarios/
-  gym/                 the gym product: product.ts, setup.ts and scenarios/ (stage 91)
-  src/                 Product, checkProduct, setup; testing/ the scenario harness (stage 91 Part H)
+  gym/                 the gym product: product.ts, setup.ts, demo/ (its dataset) and scenarios/
+  src/                 Product, checkProduct, setup, kit.ts (products.json, catalog.json); built.ts the
+                       catalogue as the host reads it; testing/ the scenario harness (stage 91 Part H)
   test/workerd/        each product's product test, run on cos-runner's test host
   released.json        every pack, setup key and part each product has released (checkHistory)
 skills/                agent skills for building on the platform (stage 21, ADR 0405) and in client repos (stage 24)

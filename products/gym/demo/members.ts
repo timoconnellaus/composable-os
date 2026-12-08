@@ -1,11 +1,16 @@
 // The demo gym's members: about 180 fictional people, the plans and passes on sale, what each
 // holds (active, paused, ended, failing to pay, on a trial, a class pack), and how each comes to
 // class: regulars in the same slots each week, drifters now and then, a few who no-show.
-import { defined, imports } from "../build.ts";
-import type { Random } from "../random.ts";
-import { addDays, localInstant } from "../time.ts";
-import type { DemoOptions, DemoStep } from "../types.ts";
-import { ref } from "../types.ts";
+import {
+  addDays,
+  type DemoOptions,
+  type DemoStep,
+  defined,
+  imports,
+  localInstant,
+  type Random,
+  ref,
+} from "@composable-os/demo-data";
 import { emailOf, FAMILY, GIVEN } from "./names.ts";
 import { SERIES } from "./timetable.ts";
 

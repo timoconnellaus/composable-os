@@ -19,7 +19,8 @@ import {
   readClientSettings,
   setClientSetting,
 } from "@composable-os/db/registry-writes";
-import { productById } from "@composable-os/products";
+import type { KitProduct } from "@composable-os/products";
+import { productById, releasedProducts } from "@composable-os/products/built";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addClient,
@@ -63,6 +64,8 @@ const operator = {
 const release: PackCatalogue = {
   carried: ["deals", "leads", "lifecycle", "ticketing", "content", "memberships", "offers"],
   requires: { offers: ["memberships"] },
+  // The products it carries, as its kit's products.json says (stage 92 Part B).
+  products: releasedProducts(),
 };
 
 let registry: D1Database;
@@ -400,6 +403,33 @@ describe("a client's product, COS_PRODUCT (stage 81 step 3)", () => {
     expect(settings.get("gym-a" as ClientId)?.COS_PRODUCT).toBe("crm");
     expect(settings.get("gym-b" as ClientId)?.COS_PRODUCT).toBe("gym");
   });
+
+  it("is checked against the release's products.json, never against cos's own (stage 92 Part B)", async () => {
+    // A release that carries a product this cos was not built with, and not the gym.
+    const { gym: carried } = releasedProducts();
+    const salon: PackCatalogue = {
+      ...release,
+      carried: [...release.carried, ...(carried?.packs ?? [])],
+      products: { salon: { ...(carried as KitProduct), label: "Salon" } },
+    };
+    expect(addSettingsProblems({ COS_PRODUCT: "salon" }, salon)).toEqual([]);
+    expect(addSettingsProblems({ COS_PRODUCT: "gym" }, salon)[0]).toMatch(
+      /COS_PRODUCT: one of the release's products \(salon\)/,
+    );
+    expect(addSettingsProblems({ COS_PRODUCT: "salon", COS_ADDITIONS: "ofers" }, salon)[0]).toMatch(
+      /COS_ADDITIONS names ofers, which this release does not carry/,
+    );
+    await addClient(ctx({ packs: salon }), { id: "gym-b", settings: { COS_PRODUCT: "salon" } });
+    expect((await own("gym-b")).COS_PRODUCT).toBe("salon");
+    // A release whose kit names no products: none may be named.
+    const none: PackCatalogue = { carried: release.carried, requires: release.requires };
+    expect(addSettingsProblems({ COS_PRODUCT: "crm" }, none)[0]).toMatch(
+      /one of the release's products, and it names none/,
+    );
+    await expect(
+      addClient(ctx({ packs: none }), { id: "gym-c", settings: { COS_PRODUCT: "crm" } }),
+    ).rejects.toThrow(/names no products/);
+  });
 });
 
 describe("the commands, through cos itself", () => {
@@ -409,7 +439,17 @@ describe("the commands, through cos itself", () => {
     const world = await startWorld();
     try {
       await world.github.publish(
-        await buildFixtureRelease({ version: "1.0.0", fleet: true, clientGatekeepers: true }),
+        await buildFixtureRelease({
+          version: "1.0.0",
+          fleet: true,
+          clientGatekeepers: true,
+          // Its kit: the packs it carries and its products (stage 92 Part B), which `--product`
+          // is checked against.
+          client: {
+            "packs.json": JSON.stringify(release.carried),
+            "products.json": JSON.stringify(releasedProducts()),
+          },
+        }),
       );
       const keysPath = join(mkdtempSync(join(tmpdir(), "s66s9-")), "staging.json");
       expect(

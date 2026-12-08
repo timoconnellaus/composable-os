@@ -2,6 +2,8 @@
 // @cloudflare/vitest-plugin (the renamed @cloudflare/vitest-pool-workers), against real bindings.
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
+// COS_PRODUCTS (stage 92 Part A): a test run is for the catalogue a build is for, as a build is.
+import { productsAlias } from "../product/src/node.ts";
 
 type CloudflareTestOptions = Parameters<typeof cloudflareTest>[0];
 
@@ -20,6 +22,7 @@ export function defineWorkersTestConfig({
 }: WorkersTestConfig) {
   return defineConfig({
     plugins: [cloudflareTest(workers)],
+    resolve: { alias: productsAlias() },
     test: {
       include,
       setupFiles,

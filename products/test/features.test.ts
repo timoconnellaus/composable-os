@@ -5,17 +5,18 @@
 // needs, never listed).
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { PRODUCTS, releasedProducts } from "../src/built.ts";
 import {
   type Catalog,
   checkHistory,
   checkProduct,
-  crm,
-  gym,
   type Product,
   type Released,
-  releasedProducts,
 } from "../src/index.ts";
 import { carriedCatalog } from "./carried.ts";
+
+const gym = PRODUCTS.gym as Product;
+const crm = PRODUCTS.crm as Product;
 
 let carried: Catalog;
 let catalog: Catalog;

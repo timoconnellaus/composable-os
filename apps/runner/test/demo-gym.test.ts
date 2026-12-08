@@ -1,4 +1,4 @@
-// The demo gym (packages/demo-data, core's demo job) loaded into a fresh client with the first
+// The demo gym (products/gym/demo, core's demo job) loaded into a fresh client with the first
 // client's twelve packs, through the real host and sandbox: on top of the gym product's setup
 // (stage 91 step 6), as the admin who pressed Load, a part at a time until done; every place and
 // tab of the gym's menu then has rows; a second load changes nothing; Clear removes exactly what
