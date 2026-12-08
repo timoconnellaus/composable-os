@@ -578,7 +578,18 @@ here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 3** — not built — needs: step 1 — The baseline: generator, ported triggers, views, checks, guards, date functions, the rule-code check
 
-- **Step 4** — not built — needs: step 1 — Fixtures: the test helper and the codemod
+- **Step 4** — built — PR #PRNUM — Fixtures: `rawSql` (`run`, `first`, `all`, and `statement` and
+  `batch` for the tests that batch) in `packages/core/test/database.ts`, over `env.DB` in the D1 run
+  and swapped for `test/postgres/database.ts` (the file's schema, `?` and `?NNN` numbered `$N`) in
+  the Postgres run, both checked by `raw-sql.test.ts`; `helpers.ts` takes `db` from it. The codemod,
+  `node scripts/postgres-fixtures-codemod.mjs [--dry-run] [--report] [<dir> <helper>]`, kept and
+  re-run on each merge of main, moved 2,314 calls in 260 files; two `.run()`s that read D1's
+  `rows_read` and the cost tests' metered bindings stay on `env.DB` until the cost tests are
+  rewritten. `--report` counts what step 5 has to change: 180 strings with a SQLite-only form
+  (`INSERT OR REPLACE` 35, `sqlite_master`/`PRAGMA` 33, SQLite's scalar functions 27, `rowid` 12,
+  `strftime` 10, `INSERT OR IGNORE` 8, triggers 7, `json_extract` 7, `json_each` 6, a 0 or 1 as a
+  boolean about 42). The apps' tests are left: the same codemod would move 129 calls in 34 of the
+  app's files and 564 in 102 of the runner's (7 by hand), for step 10.
 
 - **Step 5** — not built — needs: step 3 — Core's SQL moved to Postgres, the lint check reporting
 
