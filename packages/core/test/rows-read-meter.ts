@@ -1,3 +1,7 @@
+// D1 only, and going (stage 67 step 5): a file that uses this does not load on Postgres. Move it to
+// `meterDatabase()` (test/database.ts; ./database-meter.ts), which counts statements and round
+// trips on both runs and keeps `rowsRead` on D1 for the overlap; this file goes when no test uses it.
+//
 // D1 bills rows read, i.e. rows scanned, not rows returned (docs/research/cloudflare-cost-audit.md).
 // A cold call also scans sqlite_master once (the extension schema's index list, query.sql's
 // guard, erase's x_* tables): sqlite_master has no index, so that read is a row per table, index
