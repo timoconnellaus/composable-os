@@ -32,6 +32,8 @@ Each file's pictures are in the folder beside it, one for each frame.
 | A place came free and went to the first on the waitlist | [desktop](staff/timetable/a-place-came-free-with-undo.png) |
 | Book someone into a full class | [desktop](staff/timetable/book-someone-into-a-full-class.png) |
 | Cancel a class | [desktop](staff/timetable/cancel-a-class.png) |
+| Move someone to another class | [desktop](staff/timetable/move-someone-to-another-class.png) |
+| Check-in for a class | [phone](staff/timetable/check-in-for-a-class-phone.png) |
 | Today for the front desk: every class still to run with when check-in opens, and the ones done | [desktop](staff/timetable/today-front-desk.png) |
 | Today for the owner: the classes that are full or nearly empty this week, then today's | [desktop](staff/timetable/today-the-owner.png) |
 | Today for a coach: their own classes today and tomorrow | [desktop](staff/timetable/today-a-coach.png) |
@@ -66,8 +68,9 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 
 ## Not drawn yet
 
-- Staff: a class opened on a phone, moving a member to another class, giving a class back after a
-  late cancel and taking the register.
+- Staff: a class opened on a phone, giving a class back after a late cancel, and the toast after a
+  check-in. In "Move someone to another class" the class is drawn in a text field; it should be a
+  picker (U27).
 - The website: a class opened, my bookings, cancelling, the waitlist and signing in. Only the
   timetable and a booked class are drawn.
 - The tab bar of the member app has no picture of its own. Its 320 wide frame is in `member/_shell`.
