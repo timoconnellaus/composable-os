@@ -192,6 +192,7 @@ async function marginsOf(
     return local ? target?.fields.find((f) => f.name === local)?.column : undefined;
   };
   if (!table) return { before: 0, after: 0 };
+  // SQLite's scalar MAX/MIN, Postgres's greatest/least (staffing/sql.ts).
   const row = await sql
     .raw<{ before: number; after: number }>(
       `SELECT ${marginSeconds(column(def.claimBefore), onPostgres(ctx.db))} AS before, ${marginSeconds(column(def.claimAfter), onPostgres(ctx.db))} AS after FROM ${table} m WHERE m.id = ${literal(kind)}`,

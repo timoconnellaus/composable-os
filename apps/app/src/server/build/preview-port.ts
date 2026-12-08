@@ -66,7 +66,7 @@ export function buildPreviewFor(env: object, appOrigin?: string): BuildPreview |
     },
     discard: () => copy.discard(),
     restore: (bookmark) => copy.restore(bookmark),
-    database: () => scope().DB,
+    database: () => createCrmDb(scope().DB),
     invoke(operation, input, as) {
       const draft = scope();
       const ops = draft as unknown as OperationsEnv;

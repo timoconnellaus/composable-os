@@ -162,8 +162,11 @@ export function backfillStockCounters(input: {
   now: string;
   /** The handle the statement runs on: on Postgres the time is cast (an INSERT … SELECT's bound value is text there). */
   db?: CrmDb | Kysely<CoreDatabase>;
+  /** Or, where the caller has no handle (the reconciler's plan), whether it is Postgres. */
+  pg?: boolean;
 }): CompiledQuery {
-  const at = input.db && onPostgres(input.db) ? "CAST(? AS timestamptz)" : "?";
+  const pg = input.pg ?? (input.db ? onPostgres(input.db) : false);
+  const at = pg ? "CAST(? AS timestamptz)" : "?";
   return CompiledQuery.raw(
     `INSERT INTO core_capacity (object_type, record_id, places, updated_at) SELECT CAST(? AS text), t.id, 0, ${at} FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
     [input.object, input.now],

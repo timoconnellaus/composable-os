@@ -19,6 +19,8 @@ export const PG_TYPES = [
   "double precision",
   "text",
   "jsonb",
+  // JSON kept as written (key order, spacing): only by judgment, where the order is read.
+  "json",
   "timestamptz",
   "date",
   "time",
@@ -276,6 +278,7 @@ const RULE_NAMES: Record<PgType, string> = {
   "double precision": "float",
   text: "text",
   jsonb: "json",
+  json: "json-text",
   timestamptz: "instant",
   date: "date",
   time: "time",

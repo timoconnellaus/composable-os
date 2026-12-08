@@ -3,6 +3,9 @@
 // and nothing more (one hop, one direction, objects that opt in only); that ending a link, or the
 // dependant going to the Trash, stops it at once, the write's own batch included (the guard); and
 // a merge and an erase of either Person.
+
+import { jsonColumn } from "@composable-os/db";
+import { databaseFailure } from "@composable-os/db/errors";
 import { CompiledQuery } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -160,13 +163,17 @@ describe("who makes and ends a link", () => {
         parent,
       ),
     ).rejects.toThrow();
-    await expect(
-      rawSql.run(
+    const second = await rawSql
+      .run(
         "INSERT INTO core_person_link (id, guardian_id, dependant_id, created_by, created_at) VALUES ('pln_y', ?, ?, 'usr_x', 'now')",
         parent,
         child,
-      ),
-    ).rejects.toThrow(/UNIQUE|unique constraint/);
+      )
+      .then(
+        () => null,
+        (error: unknown) => databaseFailure(error).kind,
+      );
+    expect(second).toBe("unique");
     const listed = await invoke("person.link.list", { personId: child }, context(admin));
     expect(listed.items.map((l: { guardian: { id: string } }) => l.guardian.id)).toEqual([parent]);
   });
@@ -902,7 +909,7 @@ describe("merging and erasing People with links", () => {
       "SELECT preview FROM core_pending_action WHERE id = ?",
       again,
     );
-    expect(JSON.stringify(preview?.preview)).toContain("1 moved, 0 ended, 0 deleted");
+    expect(JSON.stringify(jsonColumn(preview?.preview))).toContain("1 moved, 0 ended, 0 deleted");
   });
 
   it("a merge that moves a live link needs people:link: a member is refused, an admin is not", async () => {

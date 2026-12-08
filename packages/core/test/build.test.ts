@@ -341,7 +341,7 @@ describe("erase (criterion 1)", () => {
       state: string;
       result: string | null;
     }>(
-      "SELECT input, words, state, result FROM core_build_change WHERE words LIKE 'Dashboard for %' ORDER BY made_at DESC LIMIT 1",
+      "SELECT CAST(input AS text) AS input, words, state, result FROM core_build_change WHERE words LIKE 'Dashboard for %' ORDER BY made_at DESC LIMIT 1",
     );
     expect(row?.input).toBe(JSON.stringify("[erased]"));
     expect(row?.words).not.toContain(created.id);

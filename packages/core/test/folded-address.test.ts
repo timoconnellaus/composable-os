@@ -43,7 +43,7 @@ async function addPerson(emails: string[]): Promise<string> {
 async function foldedOf(personId: string): Promise<string[]> {
   const rows = await db.query
     .selectFrom("core_person_emails as e")
-    .select(foldedSql("e.email").as("folded"))
+    .select(foldedSql("e.email", db.query).as("folded"))
     .where("e.person_id", "=", personId)
     .orderBy("e.position")
     .execute();
@@ -118,6 +118,6 @@ describe("the folded address", () => {
     expect(await same(none)).toEqual([none]);
     expect(samePeople(db.query, one).compile().parameters).toHaveLength(2);
     // foldedSql binds nothing: the index serves only the same expression.
-    expect(sql`${foldedSql("e.email")}`.compile(db.query).parameters).toEqual([]);
+    expect(sql`${foldedSql("e.email", db.query)}`.compile(db.query).parameters).toEqual([]);
   });
 });

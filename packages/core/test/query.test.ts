@@ -1,6 +1,5 @@
 // query.sql: the ADR 0010 / ADR 0020 guards (stage 1 criterion 8), against real D1.
-import { env } from "cloudflare:workers";
-import { seedDatabase } from "@composable-os/db/seed";
+import { catalogue } from "@composable-os/db";
 import { OLD_VIEW_PREFIX } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -13,19 +12,16 @@ import {
   ValidationError,
   validateReadOnlySql,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
-import { context, createUser } from "./helpers.ts";
+import { db, rawSql } from "./database.ts";
+import { context, createUser, seed } from "./helpers.ts";
 
 let viewer: ActingUser;
 let schema: Set<string>;
 
 beforeAll(async () => {
   viewer = await createUser("viewer");
-  await seedDatabase(env.DB, { people: 300, organisations: 50, activities: 50, tasks: 50 });
-  const results = await rawSql.all<{
-    name: string;
-  }>("SELECT name FROM sqlite_master");
-  schema = new Set(results.map((r) => r.name));
+  await seed({ people: 300, organisations: 50, activities: 50, tasks: 50 });
+  schema = new Set((await catalogue(db)).map((entry) => entry.name));
 }, 60_000);
 
 const run = (

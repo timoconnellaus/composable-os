@@ -295,6 +295,9 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     live
       .filter((f) => f.table_name === table && f.column_name && TEXT_TYPES.has(f.type))
       .map((f) => ({ column: f.column_name as string, type: f.type }));
+  // A text column as text on both databases (a rich text one is jsonb on Postgres), under its name,
+  // so the scrubbers read and write the JSON text D1 holds.
+  const textOf = (column: string) => `CAST(${q(column)} AS text) AS ${q(column)}`;
   const handled = new Set<string>();
 
   // 0. Restricted values (ADR 0811) of the records a Person wrote as their customer: read before
@@ -354,9 +357,9 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
           SELECT 1 FROM json_each(${col}) j WHERE j.value IN ${jsonListOf(s.recordIds)}))`,
     });
     const found = await sql<Record<string, unknown>>`
-      SELECT id, ${col} AS rel${sql.raw(texts.map((t) => `, ${q(t.column)}`).join(""))}
+      SELECT id, ${col} AS rel${sql.raw(texts.map((t) => `, ${textOf(t.column)}`).join(""))}
       FROM ${quoted(table)}
-      WHERE ${col} IN ${jsonListOf(s.recordIds)} OR ${inMany}`.execute(ctx.db);
+      WHERE CAST(${col} AS text) IN ${jsonListOf(s.recordIds)} OR ${inMany}`.execute(ctx.db);
     const object = objectOfTable.get(table);
     for (const row of found.rows) {
       const id = String(row.id);
@@ -480,10 +483,14 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       const texts = textColumns(table);
       if (!texts.length) continue;
       const found = await sql<Record<string, unknown>>`
-        SELECT id${sql.raw(texts.map((t) => `, ${q(t.column)}`).join(""))} FROM ${quoted(table)}
+        SELECT id${sql.raw(texts.map((t) => `, ${textOf(t.column)}`).join(""))} FROM ${quoted(table)}
         WHERE ${sql.join(
           texts.map((t) =>
-            mentionsSql(ctx.db, termsJson, sql`coalesce(${sql.raw(q(t.column))}, '')`),
+            mentionsSql(
+              ctx.db,
+              termsJson,
+              sql`coalesce(CAST(${sql.raw(q(t.column))} AS text), '')`,
+            ),
           ),
           sql` OR `,
         )}`.execute(ctx.db);

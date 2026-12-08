@@ -11,6 +11,8 @@
 //   client, the viewer, who it signs in as and an expiry 15 minutes away, signed with an HMAC key
 //   derived per client from its staff auth secret under its own purpose. A ticket for one client
 //   is no ticket at another's preview hostname, and the key signs nothing else.
+import type { CrmDb } from "@composable-os/db";
+import { sql } from "kysely";
 import { base64url, fromBase64url } from "../digest.ts";
 import { newId } from "../ids.ts";
 
@@ -165,11 +167,12 @@ export const SAMPLE_CUSTOMER = {
 };
 
 /** The copy's sample viewers, or null when they have not been made. */
-export async function previewViewersOf(db: D1Database): Promise<PreviewViewers | null> {
-  const row = await db
-    .prepare("SELECT value FROM core_meta WHERE key = ?")
-    .bind(PREVIEW_VIEWERS_KEY)
-    .first<{ value: string }>();
+export async function previewViewersOf(db: CrmDb): Promise<PreviewViewers | null> {
+  const row = await db.query
+    .selectFrom("core_meta")
+    .select("value")
+    .where("key", "=", PREVIEW_VIEWERS_KEY)
+    .executeTakeFirst();
   if (!row) return null;
   try {
     const parsed = JSON.parse(String(row.value)) as PreviewViewers;
@@ -186,10 +189,7 @@ export async function previewViewersOf(db: D1Database): Promise<PreviewViewers |
  * and a Person with a verified customer account. Only ever called on a copy (its caller fills the
  * copy first); the rows live and die with it. Answers the ones already made.
  */
-export async function makePreviewViewers(
-  db: D1Database,
-  now = new Date(),
-): Promise<PreviewViewers> {
+export async function makePreviewViewers(db: CrmDb, now = new Date()): Promise<PreviewViewers> {
   const made = await previewViewersOf(db);
   if (made) return made;
   const at = now.toISOString();
@@ -199,33 +199,25 @@ export async function makePreviewViewers(
   };
   const { staff, customer } = viewers;
   await db.batch([
-    db
-      .prepare(
-        "INSERT INTO core_user (id, name, email, email_verified, role, created_at, updated_at) VALUES (?, ?, ?, true, 'member', ?, ?)",
-      )
-      .bind(staff, SAMPLE_STAFF.name, SAMPLE_STAFF.email, at, at),
+    sql`INSERT INTO core_user (id, name, email, email_verified, role, created_at, updated_at) VALUES (${staff}, ${SAMPLE_STAFF.name}, ${SAMPLE_STAFF.email}, true, 'member', ${at}, ${at})`.compile(
+      db.query,
+    ),
     // A member always, even in a copy whose first account this would be (that one is made admin).
-    db.prepare("UPDATE core_user SET role = 'member' WHERE id = ?").bind(staff),
-    db
-      .prepare(
-        "INSERT INTO core_person (id, given_name, family_name, display_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-      )
-      .bind(
-        customer.personId,
-        SAMPLE_CUSTOMER.givenName,
-        SAMPLE_CUSTOMER.familyName,
-        `${SAMPLE_CUSTOMER.givenName} ${SAMPLE_CUSTOMER.familyName}`,
-        at,
-        at,
-      ),
-    db
-      .prepare(
-        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
-      )
-      .bind(customer.customerId, customer.personId, SAMPLE_CUSTOMER.email, at, at),
-    db
-      .prepare("INSERT INTO core_meta (key, value) VALUES (?, ?)")
-      .bind(PREVIEW_VIEWERS_KEY, JSON.stringify(viewers)),
+    db.query.updateTable("core_user").set({ role: "member" }).where("id", "=", staff),
+    db.query.insertInto("core_person").values({
+      id: customer.personId,
+      given_name: SAMPLE_CUSTOMER.givenName,
+      family_name: SAMPLE_CUSTOMER.familyName,
+      display_name: `${SAMPLE_CUSTOMER.givenName} ${SAMPLE_CUSTOMER.familyName}`,
+      created_at: at,
+      updated_at: at,
+    }),
+    sql`INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (${customer.customerId}, ${customer.personId}, ${SAMPLE_CUSTOMER.email}, true, ${at}, ${at})`.compile(
+      db.query,
+    ),
+    db.query
+      .insertInto("core_meta")
+      .values({ key: PREVIEW_VIEWERS_KEY, value: JSON.stringify(viewers) }),
   ]);
   return viewers;
 }

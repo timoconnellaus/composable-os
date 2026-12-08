@@ -2,8 +2,7 @@
 // The books are an org connection of a gatekeeper the catalogue marks `implements: "accounting"`
 // (the fake books here); nothing is sent in this step, so the tests read the settings, the mapping,
 // who may change them, and the outbox's own guards in the database.
-import { env } from "cloudflare:workers";
-import { createCrmDb, dialectValue, jsonColumn } from "@composable-os/db";
+import { dialectValue, jsonColumn } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -16,6 +15,7 @@ import {
 } from "../src/index.ts";
 import { db, rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 const NOW = "2026-11-24T00:00:00.000Z";
 const BOOKS = "books";
@@ -673,30 +673,16 @@ describe("a settings change made while the runner counts a day", () => {
     await update({ approveUntil: 20 });
     // The database as the operation sees it: just before its writes commit, the runner (step 4)
     // counts an approved day.
-    let counted = false;
-    const racing = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "batch") {
-          return async (statements: D1PreparedStatement[]) => {
-            if (!counted) {
-              counted = true;
-              await target
-                .prepare("UPDATE core_accounting_settings SET approved_days = approved_days + 1")
-                .run();
-            }
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
+    const racing = racingDatabase(db, {
+      beforeBatch: () =>
+        rawSql.run("UPDATE core_accounting_settings SET approved_days = approved_days + 1"),
     });
     await invoke(
       "accounting.settings.update",
       { settleDays: 5 },
-      context(admin, { db: createCrmDb(racing) }),
+      context(admin, { db: racing.db }),
     );
-    expect(counted).toBe(true);
+    expect(racing.fired).toBe(true);
     const row = await rawSql.first("SELECT * FROM core_accounting_settings");
     expect(row).toMatchObject({ settle_days: 5, approved_days: 1, approve_until: 20 });
   });

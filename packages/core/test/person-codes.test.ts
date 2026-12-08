@@ -8,8 +8,6 @@
 //   answers the same; the device and Person lock-outs.
 // - Identification: a Person in the Trash, an ended link, a revoked card find no one.
 // - Erase and merge; and what one identification costs.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -29,7 +27,7 @@ import {
   appCodeValue,
   parseAppPayload,
 } from "../src/people-codes/keys.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 const keys = personCodeKeys("test-auth-secret-for-person-codes");
@@ -654,22 +652,10 @@ describe("the review of PR #382", () => {
 
 describe("cost", () => {
   it("one identification runs a bounded handful of statements, each with few bound values", async () => {
-    let statements = 0;
+    // What each call runs, on either database (./database.ts).
+    const meter = meterDatabase();
     let mostBound = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            statements += 1;
-            mostBound = Math.max(mostBound, (query.match(/\?/g) ?? []).length);
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const counted = createCrmDb(metered).query;
+    const counted = meter.db.query;
     const parent = await customer();
     for (let n = 0; n < 3; n += 1) {
       const child = await person(unique("Kit"), unique("Lake"));
@@ -689,9 +675,10 @@ describe("cost", () => {
       { name: `${parent.given} ${parent.family}`, pin: "8153" },
     ];
     for (const input of tries) {
-      statements = 0;
+      meter.reset();
       await identifyPerson(counted, keys, at(), input);
-      expect(statements, JSON.stringify(input)).toBeLessThanOrEqual(6);
+      expect(meter.statements, JSON.stringify(input)).toBeLessThanOrEqual(6);
+      mostBound = Math.max(mostBound, ...meter.bound);
     }
     expect(mostBound).toBeLessThan(20);
   });

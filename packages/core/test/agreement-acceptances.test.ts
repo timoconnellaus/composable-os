@@ -972,14 +972,14 @@ describe("health answers are isolated", () => {
     expect(JSON.stringify(binding.calls)).not.toContain(SECRET);
     // No audit row, of any operation, holds the note or the name typed.
     const audit = await rawSql.all(
-      "SELECT input, result, error FROM core_audit WHERE input LIKE ? OR result LIKE ? OR error LIKE ?",
+      "SELECT input, result, error FROM core_audit WHERE CAST(input AS text) LIKE ? OR CAST(result AS text) LIKE ? OR CAST(error AS text) LIKE ?",
       `%${SECRET}%`,
       `%${SECRET}%`,
       `%${SECRET}%`,
     );
     expect(audit).toEqual([]);
     const changes = await rawSql.all(
-      "SELECT 1 FROM core_audit_changes WHERE diff LIKE ?",
+      "SELECT 1 FROM core_audit_changes WHERE CAST(diff AS text) LIKE ?",
       `%${SECRET}%`,
     );
     expect(changes).toEqual([]);

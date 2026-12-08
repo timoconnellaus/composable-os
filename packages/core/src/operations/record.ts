@@ -2275,7 +2275,7 @@ export const recordList = defineOperation({
     // that name its holder (ADR 0755): in the list's own query.
     const limits = [
       looksAfterWhere(ctx.roleLooksAfter, object.name, object.source),
-      mineWhere(ctx.roleMine, object.name, object.source, Date.parse(ctx.now)),
+      mineWhere(ctx.roleMine, object.name, object.source, Date.parse(ctx.now), ctx.db),
       // Or one that reads an object only as far as it changes it (ADR 1001).
       writesWhere(ctx.roleWrites, object.name, object.source),
     ].filter((w) => w !== undefined);

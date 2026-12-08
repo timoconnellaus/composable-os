@@ -803,7 +803,7 @@ describe("the views", () => {
     const out = (await invoke(
       "query.sql",
       {
-        sql: `SELECT c.places, c.held, c.available, count(k.id) AS claims FROM rec_capacity c JOIN rec_capacity_claim k ON k.object_type = c.object_type AND k.record_id = c.record_id WHERE c.record_id = '${klass}' GROUP BY c.record_id`,
+        sql: `SELECT c.places, c.held, c.available, count(k.id) AS claims FROM rec_capacity c JOIN rec_capacity_claim k ON k.object_type = c.object_type AND k.record_id = c.record_id WHERE c.record_id = '${klass}' GROUP BY c.record_id, c.places, c.held, c.available`,
       },
       context(admin),
     )) as { rows: Record<string, unknown>[] };

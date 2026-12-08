@@ -715,6 +715,59 @@ here (CONTRIBUTING.md, Working in parallel).
   Postgres (`INSERT OR REPLACE` in screen-versions; migration 0500's backfill in media). On purpose:
   `ALL_TIME` starts at 0001-01-01 (Postgres has no year 0); the shipped features are compared
   parsed (as text they never matched on Postgres).
+  **Foundation, part 3** (branch `postgres-foundation-3`, merged locally, no PR): the shared fixes
+  the areas asked for. Read counts' `last_at` with `greatest` on Postgres (`pipeline.ts`); the
+  README warns that a bare flag misses D1's partial indexes written `WHERE x = 1`.
+  `core_extension_fields`/`objects`.`definition` are `json` by judgment (the generator gained the
+  type: key order kept, which the reconciler's text comparison and document fields read) and
+  `core_payout_sync.since` is `date` by judgment; the baseline regenerated. A multi-valued
+  field's filter reads `jsonb_array_elements_text` on Postgres where the caller names the database
+  (`RelatedSource.values`); `marginsOf` and `backfillStockCounters` told the database by the
+  reconciler. `racingDatabase` (`test/racing-database.ts`): a write landed before a call's first
+  batch or after a matching read, on both runs (accounting-settings, finance-settings-guard,
+  journey-birthday, stock-moves); commerce's cost tests (stock, stock-moves, goods,
+  account-orders, the cooling off) on `meterDatabase`. `seed.ts` writes `ON CONFLICT DO NOTHING`
+  and `TRUE`/`FALSE` (`dialect: "postgres"` casts people's instants). Step 8's query SQL in
+  core: the extensions area's wiring (`checkReadOnlySql`, `runReadOnlySqlOnPostgres`) kept at the
+  merge over this branch's own; added the reader's grants given back by the reconciler after it
+  remakes the views (`queryReaderGrantsHere`, in `@composable-os/db/query-reader`, which loads no
+  `pg`) and a reader in a test file's schema (`buildSchema`), so query SQL runs in core's tests. The tests of SQLite's data migrations 0600 and 0351 run on D1 only. Files
+  that now pass joined their areas (ai: ai-rows-read, judge-job-change, judge-outbound,
+  judge-widget; commerce: account-orders, stock, stock-moves; extensions: dashboards,
+  dashboards-business-day; platform: today-items; records: document-field) and stale known
+  failures went (pipeline, customer-pipeline, record, client-scope, the race and meter cases,
+  the payouts). Left: staffing's items wait on its branch (`periodFingerprint`'s dialect in
+  staffing-pay's test, its flags and meters); flag columns written `1`/`0` through Kysely's
+  SQLite types (a bound `1` works on Postgres) change with `CoreDatabase` at the switch;
+  `rows-read.test.ts` (D1's rows budgets, seeds through `env.DB`), `query.test.ts` (seeds through
+  `env.DB`; its SQL is SQLite's) and `today.test.ts`' D1 meters; a filter compiled without the
+  database (automations, memory, routines, views) still writes `json_each` for a multi-valued
+  extension field; packs' Today items are checked by SQLite's validator; `/api/health`'s schema
+  version on Postgres; the runner's second shard survey; step 12's redactor and version checks.
+  **`extensions`, second pass** (branch `postgres-3-extensions`, merged locally): the builder's
+  preview copy on both databases: `BuildPreview.database()` is the copy's `CrmDb` (its viewers,
+  installed extensions and refused sends read through Kysely; cos-app's port wraps the draft's
+  binding), and `@composable-os/db/postgres-draft` copies and drops a copy by schema name
+  (`copySchema`, `dropSchemaCopy`; `copyClientSchema` and `dropDraftSchema` wrap them); core's
+  `secondDatabase("draft-copy")` fills itself as a copy of the run's database (`copyOfRun`:
+  `fillCopy` on D1, `copySchema` on Postgres, the whole baseline copied inside Postgres, so its
+  cases take up to 120 s under load) and throws itself away (`throwAway`). Wiring the copy into a
+  client's environment on Postgres (`client-draft.ts`'s `PreviewCopy`, the draft scope's
+  `D1Database` paths) is still step 10's. Today's pack items are checked with `checkReadOnlySql`
+  (Postgres's validator there; `visiblePackItem` is async); edited field options read with
+  `jsonColumn`. The rest of the first pass's list (`build/erase.ts`, `extension-ui.ts`, content,
+  `rosterers.ts`, `agreements/people.ts`) had already landed with the area merges. Every file
+  with a known failure (114) was run whole on Postgres: 245 of 341 known failures passed and came
+  off every area's list; twelve files passing whole joined their areas (platform 4, outside 3,
+  records 3, messaging 2); a seed helper over `rawSql` (`generateSeed` in the run's dialect) lets
+  `query` and `deals-dashboards` run on Postgres, 56 of 81 and 19 of 32 cases passing, not listed:
+  their failing cases are generated names (the known-failure list takes only literal names) that
+  compare the SQLite validator's words or run the Deals pack's SQLite dashboard SQL. Left in this
+  area: `http-idempotency`'s and `practitioner-principal`'s erase case (records'
+  `erase-stores.ts` search of an `x_*` table), `pack-role-mine` (records: `operations/record.ts`
+  and `mineWhere`), the cost files on D1's `rows_read` proxies (`deals`, `dashboards-rows-read`).
+  Each changed test file run alone on Postgres and on D1; db, core, cos-app and the runner
+  typechecked; the app's two-client preview test and the runner's build-extension test run.
   **The `ai` area** (PR #832): 24 of its 28 test files run on Postgres (10 before), 9 cases
   known failures: 8 waiting on other areas (records: `operations/audit.ts`, `erase-stores.ts`,
   `search.global`; commerce: `entitlements.ts`; extensions: `extensions/intent.ts`), one on
@@ -822,6 +875,24 @@ here (CONTRIBUTING.md, Working in parallel).
   step 10), `record-views.test.ts` (D1's own binding), `s89-5-parties.test.ts` (the known-failures
   plugin also matches `packs/deals/test/s89-5-parties.test.ts?raw`), and the six files that install
   a pack and the four on the statement meter.
+
+  **Records, second pass** (branch `postgres-2-records`, merged locally): 46 of the area's 48
+  files on Postgres (35 before), one case a known failure (folded-address's D1 query plan and
+  `rows_written`, which have no Postgres twin). Changed: an erase reads and searches an extension
+  table's text columns as text and compares its relations as text (rich text and many-relations
+  are `jsonb` since step 7); a merge writes a many-relation back as `jsonb`; who must read is
+  compared with `valuesEqual` (`jsonb` keeps its own key order); `record.list` gives
+  `mineWhere` the handle; a location's name sorts and compares by `lower(name)`; the current
+  published version is read by the bare flag. Tests in forms both run (`jsonColumn`/
+  `jsonColumnOf`, booleans, quoted aliases, `databaseFailure`); `note-levels` and
+  `person-codes` on `meterDatabase` and the race hook; `search`, `duplicates-rows-read` and
+  `erase-rows-read` seed through `rawSql` in the run's dialect, their statement counts on both
+  and D1's rows read on D1 only. No area's list waits on the records area: entries that pass are
+  off in every list (the ai, bookings, commerce, extensions, finance, messaging, outside and
+  platform lists), and the few still failing name what they stop on now (other areas' tests
+  reading a flag or `jsonb` as D1's text). Not listed: `record-views` (D1's own binding and
+  SQLite's migrations, the extensions area's `record-views.ts`) and `update`
+  (`core_migrations`, step 10).
 
   **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 33 of its 47 test files run on
   Postgres (4 before), 75 cases in them known failures (`areas/outside.ts`; nearly all the records

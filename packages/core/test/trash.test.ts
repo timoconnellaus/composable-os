@@ -226,10 +226,10 @@ describe("scheduled purge", () => {
 
     const leftovers = await rawSql.first(
       `SELECT
-        (SELECT COUNT(*) FROM core_activity_links WHERE activity_id = ?1) AS activityLinks,
-        (SELECT COUNT(*) FROM core_task_links WHERE task_id = ?2) AS taskLinks,
+        (SELECT COUNT(*) FROM core_activity_links WHERE activity_id = ?1) AS "activityLinks",
+        (SELECT COUNT(*) FROM core_task_links WHERE task_id = ?2) AS "taskLinks",
         (SELECT COUNT(*) FROM core_activity_links WHERE object_type = 'task' AND record_id = ?2)
-          AS linksToTask,
+          AS "linksToTask",
         (SELECT COUNT(*) FROM core_search_docs WHERE record_id IN (?1, ?2)) AS search`,
       oldNote.id,
       oldTask.id,

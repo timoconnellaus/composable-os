@@ -1520,6 +1520,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
             from: `${ident(source)} r2, json_each(r2.${column}) r`,
             link: "r2.id",
             column: "r.value",
+            values: { source: ident(source), column },
           },
         }
       : { column }),
@@ -1876,7 +1877,7 @@ function withEditedOptions(
       if (!edited || !field.definition.editableOptions) return field;
       const options = mergeOptions(
         (field.definition.options ?? []) as FieldOption[],
-        JSON.parse(edited) as FieldOption[],
+        jsonColumn<FieldOption[]>(edited),
       );
       return {
         ...field,

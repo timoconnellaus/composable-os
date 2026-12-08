@@ -4,8 +4,7 @@
 // one at a time, each opening audited. Both are out of every bulk path (timelines of those who may
 // not read them, search, query.sql, exports, the Trash, counts, embeddings, summaries, the audit
 // log an AI reads), no AI actor reads either with any grant, and the audit holds none of the text.
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn, onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { embeddingTexts } from "../src/ai/embedding.ts";
 import {
@@ -14,8 +13,9 @@ import {
   storeSummaryStatement,
 } from "../src/ai/summaries.ts";
 import { type ActingUser, type Actor, invoke } from "../src/index.ts";
-import { dialect, meterDatabase, rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { auditRows, context, createUser, db, refusal, unique } from "./helpers.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 let admin: ActingUser;
 let otherAdmin: ActingUser;
@@ -60,14 +60,13 @@ async function log(
 
 /** Every audit row and change that holds `text`, anywhere. */
 async function auditHolding(text: string): Promise<number> {
+  const find = onPostgres(db.query) ? "strpos" : "instr";
   const rows = await rawSql.first<{ n: number }>(
-    dialect === "postgres"
-      ? `SELECT (SELECT COUNT(*) FROM core_audit WHERE strpos(CAST(input AS text), ?1) > 0
-          OR strpos(CAST(result AS text), ?1) > 0 OR strpos(CAST(error AS text), ?1) > 0)
-        + (SELECT COUNT(*) FROM core_audit_changes WHERE strpos(CAST(diff AS text), ?1) > 0) AS n`
-      : `SELECT (SELECT COUNT(*) FROM core_audit WHERE instr(coalesce(input, ''), ?1) > 0
-          OR instr(coalesce(result, ''), ?1) > 0 OR instr(coalesce(error, ''), ?1) > 0)
-        + (SELECT COUNT(*) FROM core_audit_changes WHERE instr(diff, ?1) > 0) AS n`,
+    // instr on D1, strpos on Postgres; the JSON columns as their text.
+    `SELECT (SELECT COUNT(*) FROM core_audit WHERE ${find}(coalesce(CAST(input AS text), ''), ?1) > 0
+        OR ${find}(coalesce(CAST(result AS text), ''), ?1) > 0
+        OR ${find}(coalesce(CAST(error AS text), ''), ?1) > 0)
+      + (SELECT COUNT(*) FROM core_audit_changes WHERE ${find}(CAST(diff AS text), ?1) > 0) AS n`,
     text,
   );
   return Number(rows?.n ?? 0);
@@ -461,9 +460,8 @@ describe("the notes permissions", () => {
   });
 });
 
-/** The meter (test/database.ts): what one call ran, each statement's bound variables. */
+/** What one call runs, on either database: each statement's bound variables. */
 const meter = meterDatabase();
-const countedDb = meter.db;
 
 describe("the timeline read with the note scope, in a bounded number of statements", () => {
   it("does not grow with the notes on the page", async () => {
@@ -493,7 +491,7 @@ describe("the timeline read with the note scope, in a bounded number of statemen
       await invoke(
         "activity.listForRecord",
         { object: "person", recordId: busy, limit: 100 },
-        { ...as(carer), db: countedDb },
+        { ...as(carer), db: meter.db },
       );
       counts.push([...meter.bound]);
     }
@@ -619,28 +617,18 @@ describe("a note's level changed meanwhile", () => {
   it("fails a change planned from the old level whole", async () => {
     const note = (await log(author, "coaches", "Racing")).id;
     // The author's edit reads the note at `coaches`; an admin raises it before the edit commits.
-    const racing = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "batch") {
-          return async (statements: D1PreparedStatement[]) => {
-            await target
-              .prepare("UPDATE core_activity SET level = 'sensitive' WHERE id = ?")
-              .bind(note)
-              .run();
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
+    const racing = racingDatabase(db, {
+      beforeBatch: () =>
+        rawSql.run("UPDATE core_activity SET level = 'sensitive' WHERE id = ?", note),
     });
     const stale = await refusal(
       invoke(
         "activity.update",
         { id: note, body: "Edited from the old read" },
-        { ...as(author), db: createCrmDb(racing) },
+        { ...as(author), db: racing.db },
       ),
     );
+    expect(racing.fired).toBe(true);
     expect(stale.details?.rule).toBe("note_changed");
     const row = await rawSql.first<{ level: string; body: string }>(
       "SELECT level, body FROM core_activity WHERE id = ?",

@@ -13,7 +13,9 @@
 // member; who may (the payer, a guardian paying, staff with subscriptions:manage; never an AI);
 // a provider that fails or refuses leaves a state staff see and finish; retries do nothing twice;
 // erase and merge; and the reads are a fixed number of statements.
+
 import { flag } from "@composable-os/db";
+
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -31,7 +33,9 @@ import {
   runCoolOffSweep,
   runRefundsDue,
 } from "../src/index.ts";
+
 import { dialect, meterDatabase, rawSql } from "./database.ts";
+
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, refusal, run } from "./order-fixtures.ts";
@@ -1851,17 +1855,8 @@ describe("cost (D1's 1,000 statements per invocation)", () => {
 
 /** A database that counts the statements it runs, batch statements included, on either run. */
 function meteredDb() {
-  const counted = meterDatabase();
-  const meter = {
-    /** Statements since the last time this was set to 0. */
-    get queries(): number {
-      return counted.statements;
-    },
-    set queries(_zero: 0) {
-      counted.reset();
-    },
-  };
-  return { meter, crm: counted.db };
+  const meter = meterDatabase();
+  return { meter, crm: meter.db };
 }
 
 const actionStatus = async (actionId: string | undefined) =>
@@ -2381,12 +2376,12 @@ describe("the fourth review: the whole minute tick under D1's 1,000 statements",
     }
     const ticks: number[] = [];
     for (let n = 0; n < 30; n += 1) {
-      meter.queries = 0;
+      meter.reset();
       const out = await runCoolOffSweep(crm, {
         integrations: runtime,
         clock: at(endAt, (n + 1) * 60_000),
       });
-      ticks.push(meter.queries);
+      ticks.push(meter.statements);
       expect(out.releases).toBeLessThanOrEqual(1);
       const left = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_subscription_cool_off WHERE release_left OR mail_state IN ('due', 'sending')",
