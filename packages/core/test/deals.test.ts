@@ -1,50 +1,22 @@
 // Stage 4b on the host side, with the real Deals manifest (no sandbox: apps/runner/test/deals.test.ts
 // covers the executor): the reconciler's seeds and indexes, seed ids shared with `pnpm db:seed`,
-// the base currency setting, the stage behaviour on the demo dataset, and rows-read budgets for
-// the hot deal queries (D1 bills rows scanned).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
-import { seedRecordId as dbSeedRecordId, seedDatabase } from "@composable-os/db/seed";
+// the base currency setting, the stage behaviour on the demo dataset, and the cost of the hot deal
+// queries: their statements on both databases (meterDatabase, ./database.ts), their rows read on
+// D1 until the switch (D1 bills rows scanned).
+import { jsonColumn } from "@composable-os/db";
+import { seedRecordId as dbSeedRecordId } from "@composable-os/db/seed";
 import deals from "@composable-os/pack-deals";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, seedRecordId } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
-import { context, createUser, db as plainDb } from "./helpers.ts";
+import { context, createUser, db as plainDb, seed } from "./helpers.ts";
 
 const NB = seedRecordId("deals", "pipeline", "newBusiness");
 const DEALS = 3000;
-let rowsRead = 0;
-
-/** env.DB, counting meta.rows_read for every statement Kysely runs. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all") {
-                return async () => {
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+const meter = meterDatabase();
+const db = meter.db;
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -55,7 +27,7 @@ beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
   await reconcile(toManifest(deals));
-  await seedDatabase(env.DB, {
+  await seed({
     people: 600,
     organisations: 400,
     activities: 100,
@@ -71,10 +43,36 @@ beforeAll(async () => {
   ownerId = member.id;
 }, 120_000);
 
-async function read(name: string, input: unknown, user = member): Promise<number> {
-  rowsRead = 0;
+/** The query reader's own statements around a query on Postgres (packages/db/src/query-sql.ts). */
+const QUERY_READER = /^(SELECT pg_catalog\.set_config\(|RESET ALL$)/;
+/** A read of the catalogue (the meter's `schemaScans` counts the reader's settings too). */
+const CATALOGUE = /\bsqlite_(master|schema)\b|\bpg_catalog\.pg_\w+|\binformation_schema\./;
+
+/**
+ * What a call costs: its statements on both databases, but the query reader's own and the reads
+ * of the catalogue (a cold call's: the schema's names, and on Postgres a result's type names), and
+ * on D1 its rows read (null on Postgres).
+ */
+async function read(
+  name: string,
+  input: unknown,
+  user = member,
+): Promise<{ statements: number; rows: number | null }> {
+  meter.reset();
   await invokeByName(name, input, { actor: "human", user, origin: { surface: "ui" }, db });
-  return rowsRead;
+  const own = meter.log.filter((s) => !QUERY_READER.test(s.sql));
+  const scans = own.filter((s) => CATALOGUE.test(s.sql)).length;
+  expect(scans, name).toBeLessThanOrEqual(2);
+  return { statements: own.length - scans, rows: meter.rowsRead };
+}
+
+/** A call held to `statements` on both databases and, on D1 until the switch, to `rows` read. */
+function expectCost(
+  cost: { statements: number; rows: number | null },
+  budget: { statements: number; rows: number },
+): void {
+  expect(cost.statements).toBeLessThanOrEqual(budget.statements);
+  if (cost.rows !== null) expect(cost.rows).toBeLessThanOrEqual(budget.rows);
 }
 
 describe("Deals on the host", () => {
@@ -109,7 +107,7 @@ describe("Deals on the host", () => {
       ["Won", "won", 100],
       ["Lost", "lost", 0],
     ]);
-    expect(JSON.parse(results[2]?.required_fields ?? "[]")).toEqual(["value", "expectedClose"]);
+    expect(jsonColumn(results[2]?.required_fields ?? "[]")).toEqual(["value", "expectedClose"]);
     const again = await reconcile(toManifest(deals));
     expect(again.changes).toEqual([]);
   });
@@ -152,11 +150,11 @@ describe("Deals on the host", () => {
 
   it("seeded demo deals are consistent with their stage history", async () => {
     const bad = await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM rec_x_deals_deal d
-       JOIN rec_stage_history h ON h.record_id = d.id AND h.is_current = 1
+       JOIN rec_stage_history h ON h.record_id = d.id AND h.is_current
        WHERE h.stage_id != d.stage OR h.stage_type != d.status`);
     expect(bad?.n).toBe(0);
     const current = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM rec_stage_history WHERE object_type = 'deals.deal' AND is_current = 1",
+      "SELECT count(*) AS n FROM rec_stage_history WHERE object_type = 'deals.deal' AND is_current",
     );
     expect(current?.n).toBe(DEALS);
     const closed = await rawSql.first<{ n: number }>(
@@ -184,30 +182,33 @@ describe("Deals on the host", () => {
   });
 });
 
-describe("rows read on hot deal queries", () => {
+describe("the cost of hot deal queries", () => {
   /** Live deals matching `where`: what an index walk reads (index entry plus row). */
   async function matching(where: string, ...params: unknown[]): Promise<number> {
     const row = await rawSql.first<{ n: number }>(
       `SELECT count(*) AS n FROM x_deals_deal WHERE deleted_at IS NULL AND ${where}`,
       ...params,
     );
-    return row?.n ?? 0;
+    return Number(row?.n ?? 0);
   }
   /** At most an index walk over the matches (2 rows each) plus overhead; a scan reads every deal. */
   const budget = (n: number) => Math.min(2 * n + 150, DEALS);
+  /** A page of deals: the list's own reads (measured), whatever the filter. */
+  const LIST = 5;
 
   it("lists walk their indexes instead of scanning every deal", async () => {
     // Open deals by close date (My open deals, Closing this month): the sort index stops at 50.
-    expect(
+    expectCost(
       await read("record.list", {
         object: "deals.deal",
         filter: { field: "status", op: "eq", value: "open" },
         sort: { field: "expectedClose", direction: "asc" },
         limit: 50,
       }),
-    ).toBeLessThan(500);
+      { statements: LIST, rows: 499 },
+    );
     // An owner's open deals.
-    expect(
+    expectCost(
       await read("record.list", {
         object: "deals.deal",
         filter: {
@@ -218,26 +219,29 @@ describe("rows read on hot deal queries", () => {
         },
         limit: 50,
       }),
-    ).toBeLessThanOrEqual(budget(await matching("owner = ? AND status = 'open'", ownerId)));
+      { statements: LIST, rows: budget(await matching("owner = ? AND status = 'open'", ownerId)) },
+    );
     // An organisation's deals (the Deals tab).
-    expect(
+    expectCost(
       await read("record.list", {
         object: "deals.deal",
         filter: { field: "organisation", op: "eq", value: orgId },
         limit: 50,
       }),
-    ).toBeLessThanOrEqual(budget(await matching("organisation = ?", orgId)));
+      { statements: LIST, rows: budget(await matching("organisation = ?", orgId)) },
+    );
     // A board column: one stage.
     const proposal = seedRecordId("deals", "stage", "nbProposal");
-    expect(
+    expectCost(
       await read("record.list", {
         object: "deals.deal",
         filter: { field: "stage", op: "eq", value: proposal },
         limit: 50,
       }),
-    ).toBeLessThanOrEqual(budget(await matching("stage = ?", proposal)));
+      { statements: LIST, rows: budget(await matching("stage = ?", proposal)) },
+    );
     // Won in a period.
-    expect(
+    expectCost(
       await read("record.list", {
         object: "deals.deal",
         filter: {
@@ -248,22 +252,28 @@ describe("rows read on hot deal queries", () => {
         },
         limit: 50,
       }),
-    ).toBeLessThanOrEqual(budget(await matching("status = 'won' AND closed_at >= '2026-10-15'")));
+      {
+        statements: LIST,
+        rows: budget(await matching("status = 'won' AND closed_at >= '2026-10-15'")),
+      },
+    );
   });
 
   it("stage history of one deal reads by its index", async () => {
     const one = await rawSql.first<{ id: string }>("SELECT id FROM x_deals_deal LIMIT 1");
-    const schema = await rawSql.first<{
-      n: number;
-    }>("SELECT count(*) AS n FROM sqlite_master");
-    expect(
+    // query.sql's guard reads the catalogue (sqlite_master on D1, which grows with the schema);
+    // the history itself reads a few index rows, and a scan would read far more than this margin.
+    const schema =
+      meter.dialect === "d1"
+        ? await rawSql.first<{ n: number }>("SELECT count(*) AS n FROM sqlite_master")
+        : null;
+    expectCost(
       await read("query.sql", {
         sql: "SELECT stage_id, entered_at, left_at FROM rec_stage_history WHERE object_type = 'deals.deal' AND record_id = ? ORDER BY entered_at",
         params: [one?.id ?? ""],
       }),
-      // query.sql's guard reads sqlite_master, which grows with the schema; the history itself
-      // reads a few index rows, and a scan would read far more than this margin.
-    ).toBeLessThan((schema?.n ?? 0) + 100);
+      { statements: 4, rows: (schema?.n ?? 0) + 99 },
+    );
   });
 
   it("a stage move reads a handful of rows", async () => {
@@ -271,13 +281,14 @@ describe("rows read on hot deal queries", () => {
       "SELECT id FROM rec_x_deals_deal WHERE status = 'open' AND pipeline = ? LIMIT 1",
       NB,
     );
-    expect(
+    expectCost(
       await read("record.update", {
         object: "deals.deal",
         id: open?.id,
         values: { stage: seedRecordId("deals", "stage", "nbQualified"), owner: member.id },
       }),
-    ).toBeLessThan(200);
+      { statements: 16, rows: 199 },
+    );
   });
 });
 
