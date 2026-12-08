@@ -12,6 +12,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
 import { MAX_PLAN_STATEMENTS } from "../src/outside/ingest.ts";
 import { runOutsideListsDue } from "../src/outside/notices.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
 let queries = 0;
@@ -97,16 +98,16 @@ function b64(text: string): string {
 /** Persons `0 … n-1` with the addresses `p<i>@<tag>.example.com`, written straight in. */
 async function persons(tag: string, n: number) {
   const series = `WITH RECURSIVE s(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM s WHERE i < ${n - 1})`;
-  await env.DB.prepare(
+  await rawSql.run(
     `${series} INSERT INTO core_person (id, display_name, created_at, updated_at) SELECT 'per_' || ?1 || '_' || i, 'Bound ' || i, ?2, ?2 FROM s`,
-  )
-    .bind(tag, NOW)
-    .run();
-  await env.DB.prepare(
+    tag,
+    NOW,
+  );
+  await rawSql.run(
     `${series} INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) SELECT 'eml_' || ?1 || '_' || i, 'per_' || ?1 || '_' || i, 'p' || i || '@' || ?1 || '.example.com', 1, 0, ?2 FROM s`,
-  )
-    .bind(tag, NOW)
-    .run();
+    tag,
+    NOW,
+  );
 }
 
 function file(tag: string, rows: number, members: number) {
@@ -167,11 +168,10 @@ describe("the file source's bounds", () => {
       cost.push({ rows, preview, load, plan: dry.statements });
       expect(
         (
-          await env.DB.prepare(
+          await rawSql.first<{ n: number }>(
             "SELECT count(*) AS n FROM core_outside_person WHERE ref LIKE ? AND person_id IS NOT NULL",
+            `${tag}-%`,
           )
-            .bind(`${tag}-%`)
-            .first<{ n: number }>()
         )?.n,
       ).toBe(linked);
     }

@@ -22,6 +22,7 @@ import {
 } from "../src/index.ts";
 import { packRoleReaches } from "../src/pack-roles.ts";
 import { outside, PUBLIC } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { GPS_JPEG, GPS_PNG, GPS_WEBP } from "./fixtures/record-files/photos.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";
@@ -353,11 +354,11 @@ describe("an upload waits for its note", () => {
     expect(await bucket.head(key)).not.toBeNull();
     await purgeRecordFiles(db.query, new Date());
     expect(
-      await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(staged.id).first(),
+      await rawSql.first("SELECT id FROM core_record_file WHERE id = ?", staged.id),
     ).not.toBeNull();
     await purgeRecordFiles(db.query, new Date(Date.now() + 25 * 3_600_000));
     expect(
-      await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(staged.id).first(),
+      await rawSql.first("SELECT id FROM core_record_file WHERE id = ?", staged.id),
     ).toBeNull();
     await drainAllBlobDeletions(db.query, blobs);
     expect(await bucket.head(key)).toBeNull();
@@ -366,33 +367,30 @@ describe("an upload waits for its note", () => {
   it("is never stored when its row does not commit", async () => {
     const before = await bucket.list({ prefix: FILES_PREFIX });
     // The storage cap is held at commit: a row of a file a moment before took the room.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES ('record_files', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(JSON.stringify({ capBytes: 1024 * 1024 * 1024 }), new Date().toISOString())
-      .run();
+      JSON.stringify({ capBytes: 1024 * 1024 * 1024 }),
+      new Date().toISOString(),
+    );
     const filler = `fil_${unique("filler")}`;
     try {
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_record_file (id, key, name, type, bytes, sha256, uploaded_by, created_at) VALUES (?, ?, 'x', 'application/pdf', ?, ?, ?, ?)",
-      )
-        .bind(
-          filler,
-          `files/${filler}`,
-          1024 * 1024 * 1024 - 100,
-          "0".repeat(64),
-          admin.id,
-          new Date().toISOString(),
-        )
-        .run();
+        filler,
+        `files/${filler}`,
+        1024 * 1024 * 1024 - 100,
+        "0".repeat(64),
+        admin.id,
+        new Date().toISOString(),
+      );
       expect(await refusal(upload(author, jpeg()))).toMatchObject({
         details: { reason: "storage_full" },
       });
       const after = await bucket.list({ prefix: FILES_PREFIX });
       expect(after.objects.length).toBe(before.objects.length);
     } finally {
-      await env.DB.prepare("DELETE FROM core_record_file WHERE id = ?").bind(filler).run();
-      await env.DB.prepare("DELETE FROM core_settings WHERE key = 'record_files'").run();
+      await rawSql.run("DELETE FROM core_record_file WHERE id = ?", filler);
+      await rawSql.run("DELETE FROM core_settings WHERE key = 'record_files'");
     }
   });
 });
@@ -434,18 +432,21 @@ describe("limits", () => {
     try {
       // Room for the PDF below (under 100 bytes) and not for the photo (over 1,000).
       const fill = 1024 * 1024 * 1024 - usage.usedBytes - 1000;
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_record_file (id, key, name, type, bytes, sha256, uploaded_by, created_at) VALUES (?, ?, 'x', 'application/pdf', ?, ?, ?, ?)",
-      )
-        .bind(filler, `files/${filler}`, fill, "0".repeat(64), admin.id, new Date().toISOString())
-        .run();
+        filler,
+        `files/${filler}`,
+        fill,
+        "0".repeat(64),
+        admin.id,
+        new Date().toISOString(),
+      );
       // Nine tenths full: the upload goes, and every admin is told, naming no file or client.
       await upload(author, pdf());
-      const notice = await env.DB.prepare(
+      const notice = await rawSql.first<{ title: string; body: string }>(
         "SELECT title, body FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE 'files.storage:%'",
-      )
-        .bind(admin.id)
-        .first<{ title: string; body: string }>();
+        admin.id,
+      );
       expect(notice?.title).toBe("File storage is nearly full");
       // Past it: refused before the bytes are read and after.
       expect(await refusal(invoke("file.checkUpload", { bytes: 5000 }, as(author)))).toMatchObject({
@@ -455,8 +456,8 @@ describe("limits", () => {
         details: { reason: "storage_full" },
       });
     } finally {
-      await env.DB.prepare("DELETE FROM core_record_file WHERE id = ?").bind(filler).run();
-      await env.DB.prepare("DELETE FROM core_settings WHERE key = 'record_files'").run();
+      await rawSql.run("DELETE FROM core_record_file WHERE id = ?", filler);
+      await rawSql.run("DELETE FROM core_settings WHERE key = 'record_files'");
     }
   });
 });
@@ -478,11 +479,10 @@ describe("who is served a file (criterion 10)", () => {
     const id = files[0] as string;
     for (const user of [author, carer, admin]) {
       await serve(user, id);
-      const row = await env.DB.prepare(
+      const row = await rawSql.first<{ result: string }>(
         "SELECT result FROM core_audit WHERE operation = 'file.serve' AND user_id = ? ORDER BY at DESC LIMIT 1",
-      )
-        .bind(user.id)
-        .first<{ result: string }>();
+        user.id,
+      );
       expect(JSON.parse(row?.result ?? "null"), user.name).toEqual({ files: [id], notes: [note] });
     }
     expect((await refusal(serve(member, id))).code).toBe("not_found");
@@ -655,9 +655,10 @@ describe("never the media library (criterion 11)", () => {
     const { files } = await noteWith(author, "staff");
     const listed = await invoke("media.list", { limit: 200 }, as(admin));
     expect(listed.items.map((i) => i.id)).not.toContain(files[0]);
-    const row = await env.DB.prepare("SELECT sha256 FROM core_record_file WHERE id = ?")
-      .bind(files[0])
-      .first<{ sha256: string }>();
+    const row = await rawSql.first<{ sha256: string }>(
+      "SELECT sha256 FROM core_record_file WHERE id = ?",
+      files[0],
+    );
     const found = await invoke("media.findByHash", { sha256: [row?.sha256 ?? ""] }, as(admin));
     expect(found.items).toEqual([]);
   });
@@ -679,19 +680,17 @@ describe("the audit log (criterion 17)", () => {
     );
     await serve(author, stored.id);
     await invoke("file.delete", { id: stored.id }, as(author));
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       `SELECT (SELECT COUNT(*) FROM core_audit WHERE instr(input || coalesce(result, '') || coalesce(error, ''), ?1) > 0)
         + (SELECT COUNT(*) FROM core_audit_changes WHERE instr(diff, ?1) > 0) AS n`,
-    )
-      .bind(name)
-      .all<{ n: number }>();
+      name,
+    );
     expect(results[0]?.n).toBe(0);
     for (const needle of ["%PDF", "Catalog"]) {
-      const row = await env.DB.prepare(
+      const row = await rawSql.first<{ n: number }>(
         "SELECT COUNT(*) AS n FROM core_audit WHERE instr(input || coalesce(result, ''), ?) > 0",
-      )
-        .bind(needle)
-        .first<{ n: number }>();
+        needle,
+      );
       expect(row?.n, needle).toBe(0);
     }
   });
@@ -726,9 +725,7 @@ describe("deleting, the Trash, erase and merge", () => {
       } as never),
     );
     for (const id of files) {
-      expect(
-        await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(id).first(),
-      ).toBeNull();
+      expect(await rawSql.first("SELECT id FROM core_record_file WHERE id = ?", id)).toBeNull();
     }
     await drainAllBlobDeletions(db.query, blobs);
     for (const id of files) expect(await bucket.head(`${FILES_PREFIX}${id}`)).toBeNull();
@@ -759,9 +756,7 @@ describe("deleting, the Trash, erase and merge", () => {
     await invoke("person.erase", { id: p }, as(admin));
     for (const id of [...own.files, sharedUpload.id]) {
       expect((await refusal(serve(admin, id))).code).toBe("not_found");
-      expect(
-        await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(id).first(),
-      ).toBeNull();
+      expect(await rawSql.first("SELECT id FROM core_record_file WHERE id = ?", id)).toBeNull();
     }
     expect((await invoke("activity.get", { id: shared.id }, as(admin))).files).toBeUndefined();
     await drainAllBlobDeletions(db.query, blobs);
@@ -840,13 +835,18 @@ describe("bounded reads and purges (criterion 20)", () => {
       for (let i = 0; i < n; i++) {
         const id = `fil_${unique("old")}`;
         statements.push(
-          env.DB.prepare(
+          rawSql.statement(
             "INSERT INTO core_record_file (id, key, name, type, bytes, sha256, uploaded_by, created_at) VALUES (?, ?, 'x', 'application/pdf', 10, ?, ?, ?)",
-          ).bind(id, `files/${id}`, "0".repeat(64), admin.id, old),
+            id,
+            `files/${id}`,
+            "0".repeat(64),
+            admin.id,
+            old,
+          ),
         );
       }
       for (let i = 0; i < statements.length; i += 100)
-        await env.DB.batch(statements.slice(i, i + 100));
+        await rawSql.batch(statements.slice(i, i + 100));
     };
     await purgeRecordFiles(db.query);
     await stage(3);

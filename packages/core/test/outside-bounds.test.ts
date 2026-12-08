@@ -8,6 +8,7 @@ import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
 import { finishOutsideRemoval, planRemoval, REMOVE_MAX_STATEMENTS } from "../src/outside/remove.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
 let queries = 0;
@@ -75,10 +76,7 @@ const ctx = (user: ActingUser) => ({ ...context(user), db, clock: () => new Date
 async function seed(size: number, tag: string, personId: string, address: string) {
   const members = `ol_${tag}_m`;
   const timetable = `ol_${tag}_t`;
-  const run = (sqlText: string, ...params: unknown[]) =>
-    env.DB.prepare(sqlText)
-      .bind(...params)
-      .run();
+  const run = (sqlText: string, ...params: unknown[]) => rawSql.run(sqlText, ...params);
   await run(
     "UPDATE core_outside_list SET state = 'replaced', ended_at = ? WHERE state = 'current'",
     NOW,
@@ -158,9 +156,7 @@ async function seed(size: number, tag: string, personId: string, address: string
 }
 
 async function rows(table: string) {
-  return (
-    (await env.DB.prepare(`SELECT count(*) AS n FROM ${table}`).first<{ n: number }>())?.n ?? 0
-  );
+  return (await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM ${table}`))?.n ?? 0;
 }
 
 let admin: ActingUser;
@@ -195,17 +191,17 @@ describe("an erase over a large copy", () => {
       expect(compound).toBeLessThanOrEqual(5);
       // Theirs is gone; everyone else's stays.
       expect(
-        await env.DB.prepare("SELECT count(*) AS n FROM core_outside_booking WHERE person_ref = ?")
-          .bind(`${tag}-p0`)
-          .first<{ n: number }>(),
+        await rawSql.first<{ n: number }>(
+          "SELECT count(*) AS n FROM core_outside_booking WHERE person_ref = ?",
+          `${tag}-p0`,
+        ),
       ).toEqual({ n: 0 });
       expect(await rows("core_outside_person")).toBe(size - 1);
       expect(await rows("core_outside_booking")).toBe(size * 2 - 2);
-      const left = await env.DB.prepare(
+      const left = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_outside_match WHERE candidates LIKE ?",
-      )
-        .bind(`%${person}%`)
-        .first<{ n: number }>();
+        `%${person}%`,
+      );
       expect(left?.n).toBe(0);
     }
     // No more statements at 6,000 people than at 20 (the first erase may read the deployment's
@@ -278,9 +274,10 @@ describe("removing a large copy", () => {
         if (made === 1) {
           await personWith(`big5@${tag}.example.com`);
           expect(
-            await env.DB.prepare("SELECT person_id FROM core_outside_person WHERE ref = ?")
-              .bind(`${tag}-p5`)
-              .first<{ person_id: string | null }>(),
+            await rawSql.first<{ person_id: string | null }>(
+              "SELECT person_id FROM core_outside_person WHERE ref = ?",
+              `${tag}-p5`,
+            ),
           ).toEqual({ person_id: null });
         }
         expect(made).toBeLessThan(50);
@@ -295,11 +292,9 @@ describe("removing a large copy", () => {
       }
       expect(
         (
-          await env.DB.prepare(
-            "SELECT count(*) AS n FROM core_outside_match WHERE kind = 'person'",
-          ).first<{
+          await rawSql.first<{
             n: number;
-          }>()
+          }>("SELECT count(*) AS n FROM core_outside_match WHERE kind = 'person'")
         )?.n,
       ).toBe(0);
     }
@@ -318,13 +313,17 @@ describe("removing a large copy", () => {
     expect(first.remaining).toBeGreaterThan(0);
     // A list is loaded meanwhile (here written straight in): it is current, and must stay.
     const fresh = `ol_${tag}_fresh`;
-    await env.DB.batch([
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
         "INSERT INTO core_outside_list (id, kind, source, exported_on, loaded_by, loaded_at, state) VALUES (?, 'members', 'file', '2026-11-24', 'usr_x', ?, 'current')",
-      ).bind(fresh, NOW),
-      env.DB.prepare(
+        fresh,
+        NOW,
+      ),
+      rawSql.statement(
         "INSERT INTO core_outside_person (ref, list_id, member_status, active, why_kept) VALUES (?, ?, 'member', 1, 'member')",
-      ).bind(`${tag}-fresh`, fresh),
+        `${tag}-fresh`,
+        fresh,
+      ),
     ]);
     // Finishing by a call removes no current list.
     const finish = (await invokeByName(
@@ -334,16 +333,16 @@ describe("removing a large copy", () => {
     )) as { removed: string[]; done: boolean };
     expect(finish).toMatchObject({ removed: [], done: true });
     expect(await rows("core_outside_person")).toBe(1);
-    expect(
-      await env.DB.prepare("SELECT state FROM core_outside_list WHERE id = ?").bind(fresh).first(),
-    ).toEqual({ state: "current" });
+    expect(await rawSql.first("SELECT state FROM core_outside_list WHERE id = ?", fresh)).toEqual({
+      state: "current",
+    });
 
     // Left unfinished again: the daily maintenance finishes it, the current list untouched.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_outside_list SET state = 'removed', ended_at = ? WHERE id = ?",
-    )
-      .bind(NOW, fresh)
-      .run();
+      NOW,
+      fresh,
+    );
     const tag2 = unique("rg").toLowerCase();
     await seed(500, tag2, await personWith(`${tag2}@big.example.com`), `${tag2}@big.example.com`);
     const second = await planRemoval(db.query, ["members"], NOW, {
@@ -352,17 +351,21 @@ describe("removing a large copy", () => {
     });
     await db.batch(second.statements);
     const fresher = `ol_${tag2}_fresher`;
-    await env.DB.batch([
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
         "INSERT INTO core_outside_list (id, kind, source, exported_on, loaded_by, loaded_at, state) VALUES (?, 'members', 'file', '2026-11-24', 'usr_x', ?, 'current')",
-      ).bind(fresher, NOW),
-      env.DB.prepare(
+        fresher,
+        NOW,
+      ),
+      rawSql.statement(
         "INSERT INTO core_outside_person (ref, list_id, member_status, active, why_kept) VALUES (?, ?, 'member', 1, 'member')",
-      ).bind(`${tag2}-fresher`, fresher),
+        `${tag2}-fresher`,
+        fresher,
+      ),
     ]);
     expect(await finishOutsideRemoval(db, NOW)).toMatchObject({ remaining: 0 });
     expect(await rows("core_outside_membership")).toBe(0);
-    expect((await env.DB.prepare("SELECT ref FROM core_outside_person").all()).results).toEqual([
+    expect(await rawSql.all("SELECT ref FROM core_outside_person")).toEqual([
       { ref: `${tag2}-fresher` },
     ]);
     // Nothing to do: two reads.

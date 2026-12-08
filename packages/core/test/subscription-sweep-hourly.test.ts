@@ -6,6 +6,7 @@ import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { MISSING_EVENTS_AFTER_DAYS, newId, sweepSubscriptions } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { createUser } from "./helpers.ts";
 
 const db = createCrmDb(env.DB);
@@ -19,15 +20,17 @@ describe("events not arriving, swept hourly", () => {
   beforeAll(async () => {
     adminId = (await createUser("admin")).id;
     const now = new Date(ENDS).toISOString();
-    const insert = env.DB.prepare(
-      `INSERT INTO core_subscription (id, placed_as, plan_object, plan_id, plan_title, amount, currency,
+    const insert = (...params: unknown[]) =>
+      rawSql.statement(
+        `INSERT INTO core_subscription (id, placed_as, plan_object, plan_id, plan_title, amount, currency,
          interval, provider, provider_ref, observed_at, created_at, updated_at, state, current_period_end)
        VALUES (?, 'public', 'x_plan', 'plan_1', 'Monthly', 100, 'AUD', 'month', 'stripe', ?, ?, ?, ?, 'active', ?)`,
-    );
-    await env.DB.batch(
+        ...params,
+      );
+    await rawSql.batch(
       Array.from({ length: 100 }, (_, i) => {
         const id = newId("subscription");
-        return insert.bind(
+        return insert(
           id,
           `sub_burst_${i}`,
           now,
@@ -44,11 +47,10 @@ describe("events not arriving, swept hourly", () => {
     for (let t = from; t <= from + DAY + HOUR; t += HOUR) {
       await sweepSubscriptions(db, new Date(t).toISOString());
     }
-    const told = await env.DB.prepare(
+    const told = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE 'subscription.events_missing:%'",
-    )
-      .bind(adminId)
-      .first<{ n: number }>();
+      adminId,
+    );
     expect(told?.n).toBe(100);
   });
 

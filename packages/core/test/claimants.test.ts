@@ -6,7 +6,6 @@
 // before and late until the start), refuses them a staff-only class type, and resolves their
 // "cancel" to on-time or late by the host's clock. Staff are not bound. Orders' claims work as
 // before (their own tests). Every clock is injected.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -29,6 +28,7 @@ import {
   updateRecordAsHost,
 } from "../src/index.ts";
 import { call, declareCustomers, outside } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal as refused, unique } from "./helpers.ts";
 
@@ -206,11 +206,11 @@ async function book(
 }
 
 async function counter(id: string) {
-  return env.DB.prepare(
+  return rawSql.first(
     "SELECT places, held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(KLASS, id)
-    .first();
+    KLASS,
+    id,
+  );
 }
 
 async function state(id: string) {
@@ -416,11 +416,11 @@ describe("a booking claims its place", () => {
       }
     }
     expect(await counter(k)).toEqual({ places: 5, held: 0, taken: 5 });
-    const { results: rows } = await env.DB.prepare(
+    const rows = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM core_capacity_claim WHERE object_type = ? AND record_id = ? AND state = 'confirmed'",
-    )
-      .bind(KLASS, k)
-      .all<{ n: number }>();
+      KLASS,
+      k,
+    );
     expect(rows[0]?.n).toBe(5);
     // An MCP client is refused the same way.
     expect(
@@ -644,11 +644,11 @@ describe("review fixes: places are never held by nobody, and declarations follow
     expect(await counter(k)).toEqual({ places: 5, held: 0, taken: 0 });
     const left = await invoke("record.get", { object: BOOKING, id: kept }, context(admin));
     expect((left.values as Record<string, unknown>).person).toBeNull();
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ state: string }>(
       "SELECT state FROM core_capacity_claim WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(KLASS, k)
-      .all<{ state: string }>();
+      KLASS,
+      k,
+    );
     expect(results.map((r) => r.state)).toEqual(["released", "released"]);
   });
 
@@ -744,11 +744,11 @@ describe("review fixes: places are never held by nobody, and declarations follow
 /** How D1 names the fixture booking's declared rule's columns in a refusal. */
 async function declaredColumns(): Promise<string> {
   const column = async (name: string) =>
-    env.DB.prepare(
+    rawSql.first<{ table_name: string; column_name: string }>(
       "SELECT table_name, column_name FROM core_extension_fields WHERE object = ? AND local_name = ? AND status = 'active'",
-    )
-      .bind(BOOKING, name)
-      .first<{ table_name: string; column_name: string }>();
+      BOOKING,
+      name,
+    );
   const cols = [await column("person"), await column("klass")];
   return cols.map((c) => `${c?.table_name}.${c?.column_name}`).join(", ");
 }

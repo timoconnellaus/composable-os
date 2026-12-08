@@ -33,6 +33,7 @@ import {
 import { APPROVALS_READ } from "../src/today/host.ts";
 import { windowsOf } from "../src/today/items.ts";
 import { chunksOf, forgetFailedItems, ITEM_COLUMNS } from "../src/today/pack.ts";
+import { rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -78,11 +79,11 @@ const keys = (a: Answer) => a.items.map((i) => i.key);
 const itemOf = (a: Answer, key: string) => a.items.find((i) => i.key === key);
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 // --- A shipped fixture pack declaring items over the base views -----------------------------------
@@ -146,13 +147,19 @@ async function install(
   source: "shipped" | "runtime" = "shipped",
 ) {
   const now = new Date().toISOString();
-  await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(m.id).run();
-  await env.DB.prepare(
+  await rawSql.run("DELETE FROM core_extensions WHERE id = ?", m.id);
+  await rawSql.run(
     `INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at)
      VALUES (?, ?, ?, ?, 'test', ?, ?, ?, ?)`,
-  )
-    .bind(m.id, source, status, m.version, JSON.stringify(m), admin.id, now, now)
-    .run();
+    m.id,
+    source,
+    status,
+    m.version,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
 }
 
 const peopleItem = (opens: string[], extra: Record<string, unknown> = {}) => ({
@@ -174,9 +181,12 @@ async function person(at: string, name = unique("Day")) {
 
 async function account(role: "admin" | "member" | "viewer", packRole?: string, grants?: string[]) {
   const user = await createUser(role);
-  await env.DB.prepare("UPDATE core_user SET pack_role = ?, granted_permissions = ? WHERE id = ?")
-    .bind(packRole ?? null, grants ? JSON.stringify(grants) : null, user.id)
-    .run();
+  await rawSql.run(
+    "UPDATE core_user SET pack_role = ?, granted_permissions = ? WHERE id = ?",
+    packRole ?? null,
+    grants ? JSON.stringify(grants) : null,
+    user.id,
+  );
   return user;
 }
 
@@ -412,19 +422,26 @@ describe("an item's count equals its rows (proof a)", () => {
   it("for the changes waiting: an admin's and a member's own count, each equal to its rows", async () => {
     const set = newId("changeSet");
     const now = new Date(MORNING).toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_change_set (id, user_id, actor, origin, created_at, updated_at) VALUES (?, ?, 'assistant', '{}', ?, ?)",
-    )
-      .bind(set, member.id, now, now)
-      .run();
+      set,
+      member.id,
+      now,
+      now,
+    );
     const action = async (operation: string, risk: string, input: unknown) =>
-      env.DB.prepare(
+      rawSql.run(
         `INSERT INTO core_pending_action (id, change_set_id, operation, risk, input, reason, actor,
            user_id, origin, preview, simulated, created_at, expires_at)
          VALUES (?, ?, ?, ?, ?, 'review', 'assistant', ?, '{}', '[]', '{}', ?, '2099-01-01T00:00:00.000Z')`,
-      )
-        .bind(newId("pendingAction"), set, operation, risk, JSON.stringify(input), member.id, now)
-        .run();
+        newId("pendingAction"),
+        set,
+        operation,
+        risk,
+        JSON.stringify(input),
+        member.id,
+        now,
+      );
     await action("person.update", "write", { id: "per_x", values: { displayName: "A" } });
     await action("order.adjust", "write", { orderId: "ord_x" }); // an admin's (ADR 0691)
     await action("extension.apply", "extension", { id: "deals" }); // an admin's (ADR 0041)
@@ -450,11 +467,13 @@ describe("an item's count equals its rows (proof a)", () => {
   it("counts only what this person can approve and that would go out", async () => {
     const set = newId("changeSet");
     const now = new Date(MORNING).toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_change_set (id, user_id, actor, origin, created_at, updated_at) VALUES (?, ?, 'assistant', '{}', ?, ?)",
-    )
-      .bind(set, member.id, now, now)
-      .run();
+      set,
+      member.id,
+      now,
+      now,
+    );
     const ids: Record<string, string> = {};
     const action = async (
       name: string,
@@ -463,13 +482,18 @@ describe("an item's count equals its rows (proof a)", () => {
       connection: string | null = null,
     ) => {
       ids[name] = newId("pendingAction");
-      await env.DB.prepare(
+      await rawSql.run(
         `INSERT INTO core_pending_action (id, change_set_id, operation, risk, input, reason, actor,
            user_id, origin, preview, simulated, created_at, expires_at, connection_id)
          VALUES (?, ?, ?, 'write', ?, 'review', 'assistant', ?, '{}', '[]', '{}', ?, '2099-01-01T00:00:00.000Z', ?)`,
-      )
-        .bind(ids[name], set, operation, JSON.stringify(input), member.id, now, connection)
-        .run();
+        ids[name],
+        set,
+        operation,
+        JSON.stringify(input),
+        member.id,
+        now,
+        connection,
+      );
     };
     const before = {
       admin: itemOf(await today(admin), "host.approvals")?.value ?? 0,
@@ -486,11 +510,13 @@ describe("an item's count equals its rows (proof a)", () => {
     await action("restricted", `x.${rt}.assign`, {});
     // The member's own mailbox, and an AI's draft from it: only the member sends it (ADR 0678).
     const mailbox = newId("connection");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, created_at, updated_at) VALUES (?, 'fake', 'personal', ?, 'Mailbox', ?, ?)",
-    )
-      .bind(mailbox, member.id, now, now)
-      .run();
+      mailbox,
+      member.id,
+      now,
+      now,
+    );
     const to = (email: string) => [{ label: "To", value: email }];
     await action(
       "draft",
@@ -521,43 +547,38 @@ describe("an item's count equals its rows (proof a)", () => {
       // The member: their own draft only (not the restricted tool, not the blocked one).
       expect(m - before.member).toBe(1);
     } finally {
-      await env.DB.prepare("DELETE FROM core_pending_action WHERE change_set_id = ?")
-        .bind(set)
-        .run();
-      await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(rt).run();
+      await rawSql.run("DELETE FROM core_pending_action WHERE change_set_id = ?", set);
+      await rawSql.run("DELETE FROM core_extensions WHERE id = ?", rt);
     }
   });
 
   it("says when more are waiting than it counts (500+), never a silently smaller number", async () => {
     const set = newId("changeSet");
     const now = new Date(MORNING).toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_change_set (id, user_id, actor, origin, created_at, updated_at) VALUES (?, ?, 'assistant', '{}', ?, ?)",
-    )
-      .bind(set, member.id, now, now)
-      .run();
+      set,
+      member.id,
+      now,
+      now,
+    );
     const values = Array.from(
       { length: 20 },
       () =>
         "(?, ?, 'person.update', 'write', '{}', 'review', 'assistant', ?, '{}', '[]', '{}', ?, '2099-01-01T00:00:00.000Z')",
     ).join(", ");
     for (let i = 0; i < 26; i++) {
-      await env.DB.prepare(
+      await rawSql.run(
         `INSERT INTO core_pending_action (id, change_set_id, operation, risk, input, reason, actor, user_id, origin, preview, simulated, created_at, expires_at) VALUES ${values}`,
-      )
-        .bind(
-          ...Array.from({ length: 20 }, () => [newId("pendingAction"), set, member.id, now]).flat(),
-        )
-        .run();
+        ...Array.from({ length: 20 }, () => [newId("pendingAction"), set, member.id, now]).flat(),
+      );
     }
     try {
       const item = itemOf(await today(admin), "host.approvals");
       expect(item?.value).toBe(APPROVALS_READ);
       expect(item?.detail).toBe(`${APPROVALS_READ}+ waiting: the oldest ${APPROVALS_READ} counted`);
     } finally {
-      await env.DB.prepare("DELETE FROM core_pending_action WHERE change_set_id = ?")
-        .bind(set)
-        .run();
+      await rawSql.run("DELETE FROM core_pending_action WHERE change_set_id = ?", set);
     }
   });
 });
@@ -683,7 +704,7 @@ describe("a pack role's Today (proof b)", () => {
       const d = await today(day);
       expect(itemOf(d, `${gr}.grVisits`)).toMatchObject({ value: 2, compare: null });
     } finally {
-      await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(gr).run();
+      await rawSql.run("DELETE FROM core_extensions WHERE id = ?", gr);
     }
   });
 });
@@ -698,9 +719,7 @@ describe("the host's items", () => {
     expect(keys(await today(member, MORNING, { widgetCache: shared }))).not.toContain(
       "host.takings",
     );
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = NULL WHERE id = ?")
-      .bind(manager.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET granted_permissions = NULL WHERE id = ?", manager.id);
     // The same cache: the gate is the caller's, judged before anything is served.
     expect(keys(await today(manager, MORNING, { widgetCache: shared }))).not.toContain(
       "host.takings",
@@ -732,11 +751,12 @@ describe("the host's items", () => {
 
   it("an unread notice is counted, and its rows are the person's own", async () => {
     const before = itemOf(await today(member), "host.notices")?.value ?? 0;
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_notifications (id, user_id, type, title, body, created_at) VALUES (?, ?, 'system.message', 'Hello', NULL, ?)",
-    )
-      .bind(newId("notification"), member.id, MORNING)
-      .run();
+      newId("notification"),
+      member.id,
+      MORNING,
+    );
     const after = itemOf(await today(member), "host.notices");
     expect(after?.value).toBe(before + 1);
     expect((await rowsOf(member, "host.notices")).items.length).toBe(after?.value);
@@ -751,29 +771,38 @@ describe("takings (criterion 3)", () => {
     await setSetting("order_currency", "AUD");
     const order = async (total: number) => {
       const id = newId("order");
-      await env.DB.prepare(
+      await rawSql.run(
         `INSERT INTO core_order (id, currency, total, paid, refunded, state, placed_as, tax_amount, tax_refunded, discount, created_at, updated_at)
          VALUES (?, 'AUD', ?, ?, 0, 'paid', 'public', 0, 0, 0, ?, ?)`,
-      )
-        .bind(id, total, total, MORNING, MORNING)
-        .run();
-      await env.DB.prepare(
+        id,
+        total,
+        total,
+        MORNING,
+        MORNING,
+      );
+      await rawSql.run(
         `INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity, unit_price, line_total, line_discount, tax_amount, created_at)
          VALUES (?, ?, 1, 'person', 'per_x', 'Ten-class pass', 1, ?, ?, 0, 0, ?)`,
-      )
-        .bind(newId("orderLine"), id, total, total, MORNING)
-        .run();
+        newId("orderLine"),
+        id,
+        total,
+        total,
+        MORNING,
+      );
       return id;
     };
     let n = 0;
     const pay = async (orderId: string, amount: number, at: string) => {
       n += 1;
-      await env.DB.prepare(
+      await rawSql.run(
         `INSERT INTO core_order_payment (provider, event_id, order_id, amount, currency, outcome, payment_ref, received_at)
          VALUES ('fake', ?, ?, ?, 'AUD', 'applied', ?, ?)`,
-      )
-        .bind(`tday_${n}`, orderId, amount, `fpi_t${n}`, at)
-        .run();
+        `tday_${n}`,
+        orderId,
+        amount,
+        `fpi_t${n}`,
+        at,
+      );
     };
     const old = await order(5000);
     await pay(old, 5000, "2031-06-01T00:00:00.000Z");
@@ -781,12 +810,15 @@ describe("takings (criterion 3)", () => {
     await pay(a, 2000, "2031-06-14T15:00:00.000Z"); // 01:00 local today
     const b = await order(3000);
     await pay(b, 3000, "2031-06-14T13:30:00.000Z"); // 23:30 local yesterday
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_order_refund (id, order_id, provider, amount, currency, reason, status, requested_at, confirmed_at, created_at)
        VALUES (?, ?, 'fake', 1500, 'AUD', 'Moved away', 'confirmed', ?, ?, ?)`,
-    )
-      .bind(newId("refund"), old, MORNING, "2031-06-14T20:00:00.000Z", MORNING)
-      .run();
+      newId("refund"),
+      old,
+      MORNING,
+      "2031-06-14T20:00:00.000Z",
+      MORNING,
+    );
     const takings = itemOf(await today(admin), "host.takings");
     const report = (await invokeByName(
       "finance.report",
@@ -799,11 +831,10 @@ describe("takings (criterion 3)", () => {
     const rows = await rowsOf(admin, "host.takings");
     expect(rows.items.map((r) => r.label)).toEqual(["Ten-class pass"]);
     // Who looked at the money's rows is audited, naming the item and never a figure.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ result: string }>(
       "SELECT result FROM core_audit WHERE operation = 'today.rows' AND user_id = ? ORDER BY at DESC LIMIT 1",
-    )
-      .bind(admin.id)
-      .first<{ result: string }>();
+      admin.id,
+    );
     expect(audit?.result).toContain("host.takings");
     expect(audit?.result).not.toContain("500");
   });
@@ -825,7 +856,7 @@ describe("a pack not installed, disabled or not shipped (criterion 4)", () => {
       expect(keys(await today(admin)), status).not.toContain(`${id}.people`);
       await expect(rowsOf(admin, `${id}.people`)).rejects.toMatchObject({ code: "not_found" });
     }
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(id).run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id = ?", id);
     expect(keys(await today(admin))).not.toContain(`${id}.people`);
   });
 });
@@ -896,18 +927,17 @@ describe("cost (criterion 13, proof d)", () => {
     }
     for (let i = 0; i < 30; i++) await person("2031-06-14T16:00:00.000Z");
     const values = Array.from({ length: 30 }, () => "(?, ?, 'system.message', 'x', ?)").join(", ");
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_notifications (id, user_id, type, title, created_at) VALUES ${values}`,
-    )
-      .bind(...Array.from({ length: 30 }, () => [newId("notification"), admin.id, MORNING]).flat())
-      .run();
+      ...Array.from({ length: 30 }, () => [newId("notification"), admin.id, MORNING]).flat(),
+    );
     const many = await statementsOf(admin);
     expect(many.answer.items.length).toBeGreaterThanOrEqual(few.answer.items.length + 48);
     expect(many.statements).toBe(few.statements);
     // Bounded: well within D1's thousand a call.
     expect(many.statements).toBeLessThanOrEqual(25);
     for (const id of ids) {
-      await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(id).run();
+      await rawSql.run("DELETE FROM core_extensions WHERE id = ?", id);
     }
   });
 
@@ -957,7 +987,7 @@ describe("cost (criterion 13, proof d)", () => {
       ]);
       expect(keys(await today(member))).not.toContain("host.unreadable");
     } finally {
-      await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(id).run();
+      await rawSql.run("DELETE FROM core_extensions WHERE id = ?", id);
       forgetFailedItems();
     }
   });

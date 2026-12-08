@@ -10,6 +10,7 @@ import leads from "@composable-os/pack-leads";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, type Role } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -52,11 +53,10 @@ const newLead = (values: Record<string, unknown>) =>
   call<Record_>("record.create", { object: "leads.lead", values });
 
 async function auditDiff(recordId: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ diff: string; action: string }>(
     "SELECT diff, action FROM core_audit_changes WHERE record_id = ? ORDER BY rowid LIMIT 1",
-  )
-    .bind(recordId)
-    .first<{ diff: string; action: string }>();
+    recordId,
+  );
   return row ? { action: row.action, diff: JSON.parse(row.diff) } : null;
 }
 
@@ -90,11 +90,11 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM core_assignment_rule"),
-    env.DB.prepare("DELETE FROM core_assignment_state"),
-    env.DB.prepare("DELETE FROM core_assignment_fallback"),
-    env.DB.prepare("UPDATE core_user SET deactivated_at = NULL"),
+  await rawSql.batch([
+    rawSql.statement("DELETE FROM core_assignment_rule"),
+    rawSql.statement("DELETE FROM core_assignment_state"),
+    rawSql.statement("DELETE FROM core_assignment_fallback"),
+    rawSql.statement("UPDATE core_user SET deactivated_at = NULL"),
   ]);
 });
 
@@ -206,9 +206,11 @@ describe("rules", () => {
     expect((await newLead({ organisation })).values.owner ?? null).toBeNull();
     // A deactivated fallback owner assigns nobody.
     await call("assignment.setFallback", { object: "leads.lead", userId: kim.id });
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), kim.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      kim.id,
+    );
     expect((await newLead({ organisation })).values.owner ?? null).toBeNull();
   });
 
@@ -224,9 +226,11 @@ describe("rules", () => {
     const cycle = [sam.id, kim.id, lee.id];
     expect(owners).toEqual(owners.map((_, i) => cycle[i % 3]));
 
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), kim.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      kim.id,
+    );
     const after: (string | null)[] = [];
     for (let i = 0; i < 10; i += 1) after.push((await newPerson()).ownerId);
     expect(new Set(after)).toEqual(new Set([sam.id, lee.id]));
@@ -249,9 +253,11 @@ describe("rules", () => {
   it("skips a rule with no active users", async () => {
     await rule({ object: "person", conditions: [], method: "user", userIds: [sam.id] });
     await rule({ object: "person", conditions: [], method: "user", userIds: [kim.id] });
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), sam.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      sam.id,
+    );
     expect((await newPerson()).ownerId).toBe(kim.id);
   });
 
@@ -388,17 +394,17 @@ describe("authority", () => {
         code: "forbidden",
       });
     }
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT outcome FROM core_audit WHERE operation = 'assignment.setFallback' AND outcome = 'forbidden'",
-    ).all();
+    );
     expect(results.length).toBeGreaterThanOrEqual(5);
   });
 
   it("audits a human admin's changes", async () => {
     await rule({ object: "person", conditions: [], method: "user", userIds: [sam.id] });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ outcome: string; user_id: string }>(
       "SELECT outcome, user_id FROM core_audit WHERE operation = 'assignment.create' AND outcome = 'ok' ORDER BY at DESC LIMIT 1",
-    ).first<{ outcome: string; user_id: string }>();
+    );
     expect(row).toMatchObject({ user_id: admin.id });
   });
 });
@@ -417,15 +423,15 @@ describe("create paths", () => {
       .map((i) => `Row ${tag} ${i},r${i}${tag}@example.com,Org ${tag}`)
       .join("\n")}\n`;
     await call("import.csv.commit", { object: "person", csv });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ display_name: string; owner_id: string }>(
       "SELECT display_name, owner_id FROM core_person WHERE display_name LIKE ? ORDER BY display_name",
-    )
-      .bind(`Row ${tag}%`)
-      .all<{ display_name: string; owner_id: string }>();
+      `Row ${tag}%`,
+    );
     expect(results.map((r) => r.owner_id)).toEqual([sam.id, kim.id, sam.id, kim.id]);
-    const org = await env.DB.prepare("SELECT owner_id FROM core_organisation WHERE name = ?")
-      .bind(`Org ${tag}`)
-      .first<{ owner_id: string }>();
+    const org = await rawSql.first<{ owner_id: string }>(
+      "SELECT owner_id FROM core_organisation WHERE name = ?",
+      `Org ${tag}`,
+    );
     expect(org?.owner_id).toBe(lee.id);
     // One chunk, one state write: the next create continues the rotation.
     expect((await newPerson()).ownerId).toBe(sam.id);
@@ -435,9 +441,10 @@ describe("create paths", () => {
     await rule({ object: "organisation", conditions: [], method: "user", userIds: [sam.id] });
     const name = unique("Direct");
     await call("import.csv.commit", { object: "organisation", csv: `Name\n${name}\n` });
-    const org = await env.DB.prepare("SELECT owner_id FROM core_organisation WHERE name = ?")
-      .bind(name)
-      .first<{ owner_id: string }>();
+    const org = await rawSql.first<{ owner_id: string }>(
+      "SELECT owner_id FROM core_organisation WHERE name = ?",
+      name,
+    );
     expect(org?.owner_id).toBe(sam.id);
   });
 
@@ -468,11 +475,13 @@ describe("create paths", () => {
     const domain = `${unique("sc")}.example`;
     const email = `new@${domain}`;
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_suggested_contact (email, domain, name, message_count, first_seen_at, last_seen_at, status) VALUES (?, ?, 'New Contact', 3, ?, ?, 'open')",
-    )
-      .bind(email, domain, now, now)
-      .run();
+      email,
+      domain,
+      now,
+      now,
+    );
     const out = await call<{ added: { personId: string }[]; organisationIds: string[] }>(
       "suggestedContact.add",
       { emails: [email], createOrganisation: true },
@@ -489,9 +498,10 @@ describe("create paths", () => {
 
   it("assigns records created by MCP and assistant callers", async () => {
     await rule({ object: "person", conditions: [], method: "user", userIds: [sam.id] });
-    await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-      .bind(JSON.stringify({ preset: "autonomous" }))
-      .run();
+    await rawSql.run(
+      "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+      JSON.stringify({ preset: "autonomous" }),
+    );
     for (const actor of ["mcp", "assistant"] as const) {
       const person = (await invokeByName(
         "person.create",
@@ -532,11 +542,10 @@ describe("assignment.apply", () => {
       [lee.id, false],
     ]);
     expect((await call<{ ownerId: string }>("person.get", { id: b.id })).ownerId).toBe(kim.id);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ diff: string }>(
       "SELECT diff FROM core_audit_changes WHERE record_id = ? ORDER BY rowid DESC LIMIT 1",
-    )
-      .bind(a.id)
-      .all<{ diff: string }>();
+      a.id,
+    );
     expect(JSON.parse(results[0]?.diff ?? "{}").ownerId).toMatchObject({
       after: sam.id,
       assignedBy: "East",
@@ -678,11 +687,11 @@ describe("the lead object", () => {
     const { id: organisation } = await newOrganisation();
     const lead = await newLead({ organisation });
     expect(lead.values).toMatchObject({ status: "new", source: "other" });
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extension_settings (extension_id, value, updated_at) VALUES ('leads', ?, ?)",
-    )
-      .bind(JSON.stringify({ defaultSource: "website" }), new Date().toISOString())
-      .run();
+      JSON.stringify({ defaultSource: "website" }),
+      new Date().toISOString(),
+    );
     expect((await newLead({ organisation })).values.source).toBe("website");
     expect((await newLead({ organisation, source: "event" })).values.source).toBe("event");
   });

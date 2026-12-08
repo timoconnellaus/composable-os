@@ -1,10 +1,11 @@
 // Test helpers: users with each role and invocation contexts over the real D1 binding.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+// Test helpers: users with each role and invocation contexts over the test run's database
+// (test/database.ts: the D1 binding, or the file's schema on Postgres).
 import type { ActingUser, Actor, InvocationContext, Role } from "../src/index.ts";
 import { newId } from "../src/index.ts";
+import { db, rawSql } from "./database.ts";
 
-export const db = createCrmDb(env.DB);
+export { db };
 
 let counter = 0;
 /** A string unique within this test run, for emails, names and domains. */
@@ -18,13 +19,16 @@ export async function createUser(role: Role): Promise<ActingUser> {
   const id = newId("user");
   const email = `${unique(role)}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(id, `${role} user`, email, now, now)
-    .run();
+    id,
+    `${role} user`,
+    email,
+    now,
+    now,
+  );
   // The first user of a database becomes admin by trigger; pin the role we asked for.
-  await env.DB.prepare("UPDATE core_user SET role = ? WHERE id = ?").bind(role, id).run();
+  await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", role, id);
   return { id, email, name: `${role} user`, role };
 }
 
@@ -36,36 +40,46 @@ export function context(
 }
 
 export async function setPreset(preset: "cautious" | "balanced" | "autonomous") {
-  await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-    .bind(JSON.stringify({ preset }))
-    .run();
+  await rawSql.run(
+    "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+    JSON.stringify({ preset }),
+  );
 }
 
 export async function auditRows(operation: string, userId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM core_audit WHERE operation = ? AND user_id = ? ORDER BY at, id",
-  )
-    .bind(operation, userId)
-    .all<Record<string, unknown>>();
+    operation,
+    userId,
+  );
   return results;
 }
 
 export async function auditChanges(recordId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    action: string;
+    diff: string;
+    operation: string;
+    object_type: string;
+  }>(
     "SELECT c.*, a.operation FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? ORDER BY c.id",
-  )
-    .bind(recordId)
-    .all<{ action: string; diff: string; operation: string; object_type: string }>();
+    recordId,
+  );
   return results.map((row) => ({ ...row, diff: JSON.parse(row.diff) as Record<string, unknown> }));
 }
 
 export async function timeline(objectType: string, recordId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    type: string;
+    subject: string;
+    payload: string;
+    author_user_id: string;
+  }>(
     `SELECT a.* FROM core_activity a JOIN core_activity_links l ON l.activity_id = a.id
      WHERE l.object_type = ? AND l.record_id = ? ORDER BY a.id`,
-  )
-    .bind(objectType, recordId)
-    .all<{ type: string; subject: string; payload: string; author_user_id: string }>();
+    objectType,
+    recordId,
+  );
   return results.map((row) => ({
     ...row,
     payload: JSON.parse(row.payload) as Record<string, unknown>,

@@ -8,6 +8,7 @@ import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -126,50 +127,68 @@ beforeAll(async () => {
   const admin = await createUser("admin");
   extUser = await createUser("member");
   manager = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-    .bind(JSON.stringify([`${ext}:manage`]), manager.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
+    "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+    JSON.stringify([`${ext}:manage`]),
+    manager.id,
+  );
   await reconcile(manifest(ext, { objects } as never), NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, NOW, NOW)
-    .run();
-  const list: D1PreparedStatement[] = [];
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    NOW,
+    NOW,
+  );
+  const list: RawStatement[] = [];
   for (let i = 0; i < PEOPLE; i++) {
     const who = await createUser("member");
     people.push(who);
     // One waiting entry yesterday, 09:00 to 12:00 UTC.
     const starts = now - 86_400 - 3600;
     list.push(
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, made_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'UTC', ?, 'entered', 'waiting', ?, ?, ?)",
-      ).bind(`tme_wait${i}`, who.id, starts, starts + 3 * 3600, dateOf(starts), who.id, NOW, NOW),
+        `tme_wait${i}`,
+        who.id,
+        starts,
+        starts + 3 * 3600,
+        dateOf(starts),
+        who.id,
+        NOW,
+        NOW,
+      ),
     );
   }
   for (let i = 0; i < COUNTED; i++) {
     const who = people[i] as ActingUser;
     list.push(
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_staff_pay_basis (account_id, from_date, basis, set_by, set_at) VALUES (?, '2025-01-01', 'by_time', ?, ?)",
-      ).bind(who.id, admin.id, NOW),
+        who.id,
+        admin.id,
+        NOW,
+      ),
     );
     // A year of shifts (06:00 to 08:00) and entries against every other one, before yesterday.
     for (let d = 2; d <= DAYS; d++) {
       const day = now - d * 86_400 - 4 * 3600;
       list.push(
-        env.DB.prepare(
+        rawSql.statement(
           "INSERT INTO core_staff_time (object_type, record_id, account_id, starts, ends) VALUES (?, ?, ?, ?, ?)",
-        ).bind(DUTY, `shift_${i}_${d}`, who.id, day, day + 7200),
+          DUTY,
+          `shift_${i}_${d}`,
+          who.id,
+          day,
+          day + 7200,
+        ),
       );
       if (d % 2 === 0) {
         list.push(
-          env.DB.prepare(
+          rawSql.statement(
             "INSERT INTO core_time_entry (id, account_id, starts, ends, zone, local_date, against_object, against_record, how, state, made_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'UTC', ?, ?, ?, 'entered', 'approved', ?, ?, ?)",
-          ).bind(
             `tme_y${i}_${d}`,
             who.id,
             day,
@@ -185,7 +204,7 @@ beforeAll(async () => {
       }
     }
   }
-  for (let i = 0; i < list.length; i += 500) await env.DB.batch(list.slice(i, i + 500));
+  for (let i = 0; i < list.length; i += 500) await rawSql.batch(list.slice(i, i + 500));
 }, 600_000);
 
 describe("approving and the differences at size", () => {

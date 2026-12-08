@@ -10,6 +10,7 @@ import { closePlan, MAX_CLOSE_STATEMENTS, periodBook, readGuards } from "../src/
 import { monthRange } from "../src/finance/day.ts";
 import { type ActingUser, invokeByName, newId } from "../src/index.ts";
 import type { HandlerContext } from "../src/operation.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 import { meterRowsRead } from "./rows-read-meter.ts";
 
@@ -67,24 +68,18 @@ async function seed(prefix: string, n: number, from: string, span: number) {
   const start = Date.parse(from) / 1000;
   const series = `WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < ${n})`;
   const at = `strftime('%Y-%m-%dT%H:%M:%fZ', ${start} + ((i - 1) * ${span}) / ${n}, 'unixepoch')`;
-  await env.DB.batch([
-    env.DB.prepare(
-      `INSERT INTO core_order (id, currency, total, paid, state, placed_as, tax_amount, tax_country,
+  await rawSql.batch([
+    rawSql.statement(`INSERT INTO core_order (id, currency, total, paid, state, placed_as, tax_amount, tax_country,
          created_at, updated_at)
-       ${series} SELECT 'ord_${prefix}' || i, 'GBP', 1200, 1200, 'paid', 'public', 200, 'GB', ${at}, ${at} FROM s`,
-    ),
-    env.DB.prepare(
-      `INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity,
+       ${series} SELECT 'ord_${prefix}' || i, 'GBP', 1200, 1200, 'paid', 'public', 200, 'GB', ${at}, ${at} FROM s`),
+    rawSql.statement(`INSERT INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity,
          unit_price, line_total, tax_amount, tax_code, created_at)
        ${series} SELECT 'orl_${prefix}' || i, 'ord_${prefix}' || i, 1, 'x_none.thing', 'rec_' || (i % 50),
-         'Thing ' || (i % 50), 1, 1200, 1200, 200, 'txcd_S', ${at} FROM s`,
-    ),
-    env.DB.prepare(
-      `INSERT INTO core_order_payment (provider, event_id, order_id, amount, currency, outcome,
+         'Thing ' || (i % 50), 1, 1200, 1200, 200, 'txcd_S', ${at} FROM s`),
+    rawSql.statement(`INSERT INTO core_order_payment (provider, event_id, order_id, amount, currency, outcome,
          payment_ref, received_at, tax_amount, tax_country)
        ${series} SELECT 'fake', 'evt_${prefix}' || i, 'ord_${prefix}' || i, 1200, 'GBP', 'applied',
-         'pi_${prefix}' || i, ${at}, 200, 'GB' FROM s`,
-    ),
+         'pi_${prefix}' || i, ${at}, 200, 'GB' FROM s`),
   ]);
 }
 
@@ -97,11 +92,11 @@ beforeAll(async () => {
     ["order_currency", "GBP"],
     ["finance_installed_at", "2026-03-01T12:00:00.000Z"],
   ] as const) {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(key, JSON.stringify(value))
-      .run();
+      key,
+      JSON.stringify(value),
+    );
   }
   // March 2026 in London: 31 days less the hour the clocks went forward.
   await seed("m", ORDERS, "2026-03-01T00:00:00.000Z", 31 * 86_400 - 3_600);
@@ -181,19 +176,16 @@ describe("the cost of a month of 50,000 orders", () => {
     const before = await cost();
     // Fifty refunds in May of March's orders: each is checked against its own order's payments.
     for (let i = 1; i <= 50; i++) {
-      await env.DB.prepare(
+      await rawSql.run(
         `INSERT INTO core_order_refund (id, order_id, provider, payment_ref, amount, currency,
            status, confirmed_at, created_at)
          VALUES (?, ?, 'fake', ?, 100, 'GBP', 'confirmed', ?, ?)`,
-      )
-        .bind(
-          newId("refund"),
-          `ord_m${i}`,
-          `pi_m${i}`,
-          "2026-05-10T10:00:00.000Z",
-          "2026-05-10T10:00:00.000Z",
-        )
-        .run();
+        newId("refund"),
+        `ord_m${i}`,
+        `pi_m${i}`,
+        "2026-05-10T10:00:00.000Z",
+        "2026-05-10T10:00:00.000Z",
+      );
     }
     const after = await cost();
     // Without the order index each refund read every one of the 90,000 payments (4.5 million).

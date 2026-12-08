@@ -8,6 +8,7 @@ import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { newConversationStatement } from "../src/inbox/index.ts";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { createPerson } from "./fixtures.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -78,22 +79,25 @@ async function seed(personId: string, count: number, messages: number) {
     ids.push(created.id);
   }
   for (const id of ids) {
-    await env.DB.prepare(
+    await rawSql.run(
       `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
        INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, author_actor,
          created_at, updated_at, conversation_id)
        SELECT 'act_' || ? || '_' || i, 'email', 'Re', 'Message ' || i, '{"direction":"inbound"}',
          strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || i || ' minutes'), 'system', ?, ?, ?
        FROM n`,
-    )
-      .bind(messages, id, now, now, id)
-      .run();
-    await env.DB.prepare(
+      messages,
+      id,
+      now,
+      now,
+      id,
+    );
+    await rawSql.run(
       `INSERT INTO core_activity_links (activity_id, object_type, record_id)
        SELECT id, 'person', ? FROM core_activity WHERE conversation_id = ?`,
-    )
-      .bind(personId, id)
-      .run();
+      personId,
+      id,
+    );
   }
   return ids;
 }
@@ -180,11 +184,10 @@ describe("the inbox's cost", () => {
     expect(small.statements).toBeGreaterThan(0);
     expect(erase.statements - small.statements).toBeLessThan(1_200 / 10);
     expect(maxBound).toBeLessThanOrEqual(100);
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_activity WHERE conversation_id IN (SELECT value FROM json_each(?))",
-    )
-      .bind(JSON.stringify(ids))
-      .first<{ n: number }>();
+      JSON.stringify(ids),
+    );
     expect(left?.n).toBe(0);
   });
 });

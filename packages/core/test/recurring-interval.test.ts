@@ -18,6 +18,7 @@ import {
   ruleOf,
   runRecurringDue,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -165,11 +166,14 @@ interface Made {
 }
 
 async function made(planId: string): Promise<Made[]> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    local_date: string;
+    record_id: string;
+    edited_at: string | null;
+  }>(
     "SELECT local_date, record_id, edited_at FROM core_recurrence_occurrence WHERE series_id = ? ORDER BY local_date",
-  )
-    .bind(planId)
-    .all<{ local_date: string; record_id: string; edited_at: string | null }>();
+    planId,
+  );
   const out: Made[] = [];
   for (const row of results) {
     const record = await invoke(

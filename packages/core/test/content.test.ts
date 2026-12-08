@@ -3,7 +3,6 @@
 // the public reads by its slug; it is a draft, scheduled, published or unpublished; old versions
 // are kept and restored into the working copy; a changed slug redirects; a preview link shows a
 // working copy until it expires; a public read is cached until the next change.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -15,6 +14,7 @@ import {
   setContentCacheStore,
 } from "../src/index.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal } from "./helpers.ts";
 
@@ -288,11 +288,10 @@ describe("states (criterion 2)", () => {
     expect(cancelled.values).toMatchObject({ publishState: "draft", publishAt: null });
     await invoke("record.schedulePublish", { object: POST, id: post.id, at }, context(admin));
     await publish(post.id);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_publish_schedule WHERE record_id = ?",
-    )
-      .bind(post.id)
-      .first<{ n: number }>();
+      post.id,
+    );
     expect(rows?.n).toBe(0);
   });
 });
@@ -399,15 +398,12 @@ describe("slugs (criterion 8)", () => {
       code: "invalid_input",
     });
     // The database refuses a second one whatever wrote it.
-    const table = (await env.DB.prepare(
+    const table = (await rawSql.first<{ table_name: string }>(
       "SELECT table_name FROM core_extension_objects WHERE name = ?",
-    )
-      .bind(POST)
-      .first<{ table_name: string }>()) as { table_name: string };
+      POST,
+    )) as { table_name: string };
     await expect(
-      env.DB.prepare(`UPDATE ${table.table_name} SET slug = 'hello-world' WHERE id = ?`)
-        .bind(b.id)
-        .run(),
+      rawSql.run(`UPDATE ${table.table_name} SET slug = 'hello-world' WHERE id = ?`, b.id),
     ).rejects.toThrow(/UNIQUE/);
 
     // A published record's changed slug redirects; a draft's does not.
@@ -489,12 +485,12 @@ describe("preview links (criterion 10)", () => {
     );
     expect(await preview("preview-me", otherLink.token)).toEqual(NOT_FOUND());
     // The token is a credential: only its hash is kept, and the audit log never holds it.
-    const stored = await env.DB.prepare("SELECT token_hash FROM core_preview_link").all();
-    expect(JSON.stringify(stored.results)).not.toContain(link.token);
-    const audit = await env.DB.prepare(
+    const stored = await rawSql.all("SELECT token_hash FROM core_preview_link");
+    expect(JSON.stringify(stored)).not.toContain(link.token);
+    const audit = await rawSql.all(
       "SELECT * FROM core_audit WHERE operation = 'content.previewLink'",
-    ).all();
-    expect(JSON.stringify(audit.results)).not.toContain(link.token);
+    );
+    expect(JSON.stringify(audit)).not.toContain(link.token);
   });
 });
 
@@ -519,11 +515,10 @@ describe("the cache (criterion 11)", () => {
     const kept = entries.size;
     expect(kept).toBeGreaterThan(0);
     // Behind the pipeline's back the version changes: the cache still answers, so it was used.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_publish_version SET content = json_set(content, '$.title', 'Changed behind') WHERE record_id = ? AND current = 1",
-    )
-      .bind(post.id)
-      .run();
+      post.id,
+    );
     expect(await read("cached")).toMatchObject({
       ok: true,
       value: { values: { title: "Cached" } },

@@ -3,7 +3,6 @@
 // source counted in one month only, versions and fingerprints, the guard (finance_changed), and
 // what one close may hold (lines, entries, rows and their bytes, guards, statements: the review
 // of PR #337). Months here are closed in order, as the table holds every writer to.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   CLOSE_CHUNK_BYTES,
@@ -17,6 +16,7 @@ import {
 import { monthRange } from "../src/finance/day.ts";
 import { type BookEntry, checkEntry } from "../src/finance/entries.ts";
 import { type ActingUser, newId, toOperationError } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { createUser, db } from "./helpers.ts";
 
 const ZONE = "Pacific/Auckland";
@@ -31,11 +31,11 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 const day = (date: string, lines: BookEntry["lines"]): BookEntry => ({
@@ -107,10 +107,7 @@ describe("a closed version never changes", () => {
     return id;
   }
 
-  const raw = (sql: string, ...binds: unknown[]) =>
-    env.DB.prepare(sql)
-      .bind(...binds)
-      .run();
+  const raw = (sql: string, ...binds: unknown[]) => rawSql.run(sql, ...binds);
   const fixed = async (sql: string, ...binds: unknown[]) => {
     await expect(raw(sql, ...binds), sql).rejects.toThrow(
       /core_finance_(period_fixed|counted_twice|period_held)/,
@@ -123,9 +120,7 @@ describe("a closed version never changes", () => {
   });
 
   it("writes the version, its entries, lines, rows and counted sources in one batch", async () => {
-    const p = await env.DB.prepare("SELECT * FROM core_finance_period WHERE id = ?")
-      .bind(periodId)
-      .first();
+    const p = await rawSql.first("SELECT * FROM core_finance_period WHERE id = ?", periodId);
     expect(p).toMatchObject({
       state: "closed",
       version: 1,
@@ -134,12 +129,11 @@ describe("a closed version never changes", () => {
       row_count: 2,
       starts: range.starts,
     });
-    const lines = await env.DB.prepare(
+    const lines = await rawSql.all(
       "SELECT side, sum(amount) AS total FROM core_finance_entry_line WHERE period_id = ? GROUP BY side",
-    )
-      .bind(periodId)
-      .all();
-    expect(lines.results).toEqual([
+      periodId,
+    );
+    expect(lines).toEqual([
       { side: "credit", total: 22_000 },
       { side: "debit", total: 22_000 },
     ]);
@@ -207,11 +201,10 @@ describe("a closed version never changes", () => {
     await fixed(
       "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_y', '2024-06', '2024-06-01', '2024-06-30', 'UTC', 1, 2, 1, 'closed', 'x', 'x', 0, 0, 0)",
     );
-    const n = await env.DB.prepare(
+    const n = await rawSql.first(
       "SELECT (SELECT count(*) FROM core_finance_entry WHERE period_id = ?1) AS e, (SELECT count(*) FROM core_finance_entry_line WHERE period_id = ?1) AS l, (SELECT count(*) FROM core_finance_row WHERE period_id = ?1) AS r, (SELECT count(*) FROM core_finance_counted WHERE period_id = ?1) AS c",
-    )
-      .bind(periodId)
-      .first();
+      periodId,
+    );
     expect(n).toEqual({ e: 2, l: 6, r: 2, c: 2 });
   });
 
@@ -220,11 +213,10 @@ describe("a closed version never changes", () => {
       "UPDATE core_finance_row SET name = 'Erased person', email = NULL WHERE period_id = ? AND person_id = 'per_test'",
       periodId,
     );
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT name, email, data FROM core_finance_row WHERE period_id = ? AND report = 'refunds'",
-    )
-      .bind(periodId)
-      .first();
+      periodId,
+    );
     expect(row).toEqual({
       name: "Erased person",
       email: null,
@@ -234,9 +226,9 @@ describe("a closed version never changes", () => {
 
   it("counts a source once across months: another month's close counting it fails whole", async () => {
     await expect(close("2025-02", 1, book())).rejects.toThrow(/core_finance_counted_twice/);
-    const feb = await env.DB.prepare(
+    const feb = await rawSql.first(
       "SELECT count(*) AS n FROM core_finance_period WHERE month = '2025-02'",
-    ).first();
+    );
     expect(feb).toEqual({ n: 0 });
     expect(toOperationError(new Error("core_finance_counted_twice")).details).toMatchObject({
       rule: "finance_period_fixed",
@@ -260,13 +252,12 @@ describe("a closed version never changes", () => {
       { ...SALE[2], amount: 2_000 },
     ] as typeof SALE;
     const v2 = await close(MONTH, 2, book(changed));
-    const prints = await env.DB.prepare(
+    const prints = await rawSql.all<{ version: number; entry_key: string; fingerprint: string }>(
       "SELECT p.version, e.entry_key, e.fingerprint FROM core_finance_entry e JOIN core_finance_period p ON p.id = e.period_id WHERE p.month = ? ORDER BY e.entry_key, p.version",
-    )
-      .bind(MONTH)
-      .all<{ version: number; entry_key: string; fingerprint: string }>();
-    const [d3v1, d3v2, d4v1, d4v2] = prints.results;
-    expect(prints.results.map((r) => [r.entry_key, r.version])).toEqual([
+      MONTH,
+    );
+    const [d3v1, d3v2, d4v1, d4v2] = prints;
+    expect(prints.map((r) => [r.entry_key, r.version])).toEqual([
       ["day:2025-01-03", 1],
       ["day:2025-01-03", 2],
       ["day:2025-01-04", 1],
@@ -275,11 +266,10 @@ describe("a closed version never changes", () => {
     expect(d3v1?.fingerprint).not.toBe(d3v2?.fingerprint);
     expect(d4v1?.fingerprint).toBe(d4v2?.fingerprint);
     // Version 1 is as it was.
-    const v1 = await env.DB.prepare(
+    const v1 = await rawSql.first(
       "SELECT sum(amount) AS total FROM core_finance_entry_line WHERE period_id = ?",
-    )
-      .bind(periodId)
-      .first();
+      periodId,
+    );
     expect(v1).toEqual({ total: 44_000 });
     expect(v2).not.toBe(periodId);
   });
@@ -314,9 +304,7 @@ describe("a closed version never changes", () => {
     expect(String(error)).toMatch(/core_finance_changed/);
     expect(toOperationError(error).details).toMatchObject({ rule: "finance_changed" });
     expect(
-      await env.DB.prepare(
-        "SELECT count(*) AS n FROM core_finance_period WHERE month = '2025-02'",
-      ).first(),
+      await rawSql.first("SELECT count(*) AS n FROM core_finance_period WHERE month = '2025-02'"),
     ).toEqual({ n: 0 });
     // Read again, it closes.
     const again = await closePlan(
@@ -360,10 +348,10 @@ describe("a closed version never changes", () => {
   });
 
   it("keeps the figures out of every rec_* view", async () => {
-    const views = await env.DB.prepare(
+    const views = await rawSql.all<{ sql: string }>(
       "SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name LIKE 'rec_%'",
-    ).all<{ sql: string }>();
-    for (const v of views.results) expect(v.sql).not.toMatch(/core_finance_/);
+    );
+    for (const v of views) expect(v.sql).not.toMatch(/core_finance_/);
   });
 });
 

@@ -3,7 +3,6 @@
 // each once), the order per paid period with the provider's tax, a period's refund credited on
 // its invoice, and the payer's own cancel, resume and portal. The gatekeeper's half (the fake
 // provider's subscriptions and Stripe's requests) is packages/gatekeeper-payments.
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -13,6 +12,7 @@ import {
   type ProviderInvoice,
   type ProviderSubscription,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import {
@@ -128,24 +128,20 @@ function deliver(
 
 const row = (id: string) => loadSubscriptionRow(db.query, id).catch(() => null);
 async function subscriptionRow(id: string) {
-  return env.DB.prepare("SELECT * FROM core_subscription WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>("SELECT * FROM core_subscription WHERE id = ?", id);
 }
 async function periodOrders(id: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM core_order WHERE subscription_id = ? ORDER BY period_start",
-  )
-    .bind(id)
-    .all<Record<string, unknown>>();
+    id,
+  );
   return results;
 }
 async function notices(title: RegExp) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string; body: string }>(
     "SELECT title, body FROM core_notifications WHERE user_id = ? ORDER BY created_at",
-  )
-    .bind(admin.id)
-    .all<{ title: string; body: string }>();
+    admin.id,
+  );
   return results.filter((r) => title.test(r.title));
 }
 
@@ -236,9 +232,10 @@ describe("starting a subscription", () => {
     // Tax is off: nothing about tax is sent.
     expect(sent).not.toHaveProperty("tax");
     expect(await subscriptionRow(started.subscriptionId)).toBeNull();
-    const checkout = await env.DB.prepare("SELECT * FROM core_subscription_checkout WHERE id = ?")
-      .bind(started.subscriptionId)
-      .first<Record<string, unknown>>();
+    const checkout = await rawSql.first<Record<string, unknown>>(
+      "SELECT * FROM core_subscription_checkout WHERE id = ?",
+      started.subscriptionId,
+    );
     expect(checkout).toMatchObject({
       payer_person_id: buyer.principal.personId,
       holder_person_id: buyer.principal.personId,
@@ -425,9 +422,10 @@ describe("an order per paid period", () => {
     expect(order.lines).toEqual([
       expect.objectContaining({ object: PLAN, recordId: plan, title: "Every course", total: 2900 }),
     ]);
-    const payment = await env.DB.prepare("SELECT * FROM core_order_payment WHERE order_id = ?")
-      .bind(orders[0]?.id)
-      .first<Record<string, unknown>>();
+    const payment = await rawSql.first<Record<string, unknown>>(
+      "SELECT * FROM core_order_payment WHERE order_id = ?",
+      orders[0]?.id,
+    );
     expect(payment).toMatchObject({
       outcome: "applied",
       payment_ref: first.paymentRef,
@@ -470,11 +468,10 @@ describe("an order per paid period", () => {
     await deliver("invoice_paid", read(id, { status: "active" }), taxed);
     const [order] = await periodOrders(id);
     expect(order).toMatchObject({ tax_amount: 264, tax_country: "AU", total: 2900 });
-    const line = await env.DB.prepare(
+    const line = await rawSql.first(
       "SELECT tax_amount, tax_code FROM core_order_line WHERE order_id = ?",
-    )
-      .bind(order?.id)
-      .first();
+      order?.id,
+    );
     expect(line).toEqual({ tax_amount: 264, tax_code: COURSE_CODE });
 
     // Untaxed: a figure the provider sends anyway is not kept.
@@ -563,11 +560,10 @@ describe("an order per paid period", () => {
     const paid = await deliver("invoice_paid", odd, invoice({ amountPaid: 1500, amountDue: 1500 }));
     expect(paid.result.outcome).toBe("period_flagged");
     expect(await subscriptionRow(id)).toBeNull();
-    const order = await env.DB.prepare(
+    const order = await rawSql.first(
       "SELECT total, period_flag, subscription_id, person_id FROM core_order WHERE id = ?",
-    )
-      .bind(paid.result.orderId)
-      .first();
+      paid.result.orderId,
+    );
     expect(order).toEqual({
       total: 1500,
       period_flag: "not_as_agreed",
@@ -623,11 +619,10 @@ describe("an order per paid period", () => {
       occurredAt: new Date().toISOString(),
     });
     expect(confirmed.result.outcome).toBe("refunded");
-    const after = await env.DB.prepare(
+    const after = await rawSql.first(
       "SELECT refunded, tax_refunded, state FROM core_order WHERE id = ?",
-    )
-      .bind(order?.id)
-      .first();
+      order?.id,
+    );
     expect(after).toEqual({ refunded: 1450, tax_refunded: 132, state: "paid" });
     expect((await subscriptionRow(id))?.state).toBe("active");
   });
@@ -662,11 +657,10 @@ describe("an order per paid period", () => {
       creditNote: true,
     });
     expect(note.result.outcome).toBe("credit_note_tax");
-    const after = await env.DB.prepare(
+    const after = await rawSql.first(
       "SELECT refunded, tax_refunded, state FROM core_order WHERE id = ?",
-    )
-      .bind(order?.id)
-      .first();
+      order?.id,
+    );
     expect(after).toEqual({ refunded: 2900, tax_refunded: 264, state: "refunded" });
     // More tax than was paid is not taken.
     const again = await payments.deliver({

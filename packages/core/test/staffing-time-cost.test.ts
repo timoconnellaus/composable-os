@@ -8,6 +8,7 @@ import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, runStaffingDue } from "../src/index.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { extId } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -81,25 +82,35 @@ const tool = (user: ActingUser) =>
   });
 
 const entry = (id: string, account: string, starts: number, ends: number | null, date: string) =>
-  env.DB.prepare(
+  rawSql.statement(
     "INSERT INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, made_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'UTC', ?, 'clocked', ?, ?, ?, ?)",
-  ).bind(id, account, starts, ends, date, ends === null ? "open" : "approved", account, NOW, NOW);
+    id,
+    account,
+    starts,
+    ends,
+    date,
+    ends === null ? "open" : "approved",
+    account,
+    NOW,
+    NOW,
+  );
 
 beforeAll(async () => {
   const admin = await createUser("admin");
   extUser = await createUser("member");
   history = await createUser("member");
   fresh = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, NOW, NOW)
-    .run();
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    NOW,
+    NOW,
+  );
   const now = Date.parse(NOW) / 1000;
-  const list: D1PreparedStatement[] = [];
+  const list: RawStatement[] = [];
   for (let d = 1; d <= HISTORY_DAYS; d++) {
     const starts = now - d * 86_400;
     const date = new Date(starts * 1000).toISOString().slice(0, 10);
@@ -109,7 +120,7 @@ beforeAll(async () => {
     const who = await createUser("member");
     list.push(entry(`tme_left${i}`, who.id, now - 15 * 3600, null, "2026-06-19"));
   }
-  for (let i = 0; i < list.length; i += 200) await env.DB.batch(list.slice(i, i + 200));
+  for (let i = 0; i < list.length; i += 200) await rawSql.batch(list.slice(i, i + 200));
 }, 240_000);
 
 async function startCost(user: ActingUser) {
@@ -137,9 +148,9 @@ describe("recording time with years of entries", () => {
     expect(statements).toBeLessThan(1000);
     const second = await runStaffingDue(db, { clock: () => new Date(NOW) });
     expect(second.finishMissing).toBe(LEFT_OPEN - 50);
-    const open = await env.DB.prepare(
+    const open = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_time_entry WHERE id LIKE 'tme_left%' AND finish_missing = 1",
-    ).first<{ n: number }>();
+    );
     expect(open?.n).toBe(LEFT_OPEN);
   });
 });

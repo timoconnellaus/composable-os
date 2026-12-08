@@ -15,6 +15,7 @@ import {
   resolveParams,
   widgetParamNames,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { createUser } from "./helpers.ts";
 
 const PEOPLE = 3000;
@@ -104,9 +105,10 @@ async function plan(sql: string): Promise<string[]> {
     resolved.values,
     widgetParamNames(OVERVIEW_DASHBOARD.spec.filters),
   );
-  const { results } = await env.DB.prepare(`EXPLAIN QUERY PLAN ${bound.sql}`)
-    .bind(...bound.params)
-    .all<{ detail: string }>();
+  const results = await rawSql.all<{ detail: string }>(
+    `EXPLAIN QUERY PLAN ${bound.sql}`,
+    ...bound.params,
+  );
   return results.map((r) => r.detail);
 }
 

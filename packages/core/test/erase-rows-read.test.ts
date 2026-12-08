@@ -10,6 +10,7 @@ import { seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, erasedAddresses, invokeByName, newId } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { createUser, unique } from "./helpers.ts";
 
 let rowsRead = 0;
@@ -49,28 +50,35 @@ beforeAll(async () => {
   admin = await createUser("admin");
   await seedDatabase(env.DB, { people: 3000, organisations: 600, activities: 600, tasks: 400 });
   const now = new Date().toISOString();
-  const statements: D1PreparedStatement[] = [];
+  const statements: RawStatement[] = [];
   for (let i = 0; i < NOTIFICATIONS; i++) {
     statements.push(
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_notifications (id, user_id, type, title, body, link, source, created_at) VALUES (?, ?, 'info', ?, 'Body', '/', '{}', ?)",
-      ).bind(newId("record"), admin.id, `Notice ${i}`, now),
+        newId("record"),
+        admin.id,
+        `Notice ${i}`,
+        now,
+      ),
     );
   }
   for (let i = 0; i < RUNS; i++) {
     statements.push(
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, status, steps, started_at, updated_at) VALUES (?, 'aut_x', 'x', '{\"type\":\"schedule\"}', 'completed', '[]', ?, ?)",
-      ).bind(newId("record"), now, now),
+        newId("record"),
+        now,
+        now,
+      ),
     );
   }
-  for (let i = 0; i < statements.length; i += 200) await env.DB.batch(statements.slice(i, i + 200));
+  for (let i = 0; i < statements.length; i += 200) await rawSql.batch(statements.slice(i, i + 200));
 }, 120_000);
 
 async function tableRows(tables: string[]): Promise<number> {
   let n = 0;
   for (const t of tables) {
-    n += (await env.DB.prepare(`SELECT count(*) AS n FROM ${t}`).first<{ n: number }>())?.n ?? 0;
+    n += (await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM ${t}`))?.n ?? 0;
   }
   return n;
 }
@@ -122,16 +130,18 @@ describe("erase rows read", () => {
 describe("sync rows read", () => {
   it("the erased-address check is a primary-key lookup per batch", async () => {
     // A long erased-address list, then one batch's worth of addresses, two of them erased.
-    const statements: D1PreparedStatement[] = [];
+    const statements: RawStatement[] = [];
     for (let i = 0; i < 2000; i++) {
       statements.push(
-        env.DB.prepare(
+        rawSql.statement(
           "INSERT INTO core_erased_address (hash, object_type, erased_at) VALUES (?, 'person', ?)",
-        ).bind(await erasedAddressHash(`gone${i}@list.example`), new Date().toISOString()),
+          await erasedAddressHash(`gone${i}@list.example`),
+          new Date().toISOString(),
+        ),
       );
     }
     for (let i = 0; i < statements.length; i += 200)
-      await env.DB.batch(statements.slice(i, i + 200));
+      await rawSql.batch(statements.slice(i, i + 200));
     const addresses = [
       ...Array.from({ length: 40 }, (_, i) => `a${i}@${unique("ext")}.example`),
       "gone7@list.example",

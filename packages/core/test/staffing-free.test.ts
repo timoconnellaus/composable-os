@@ -25,6 +25,7 @@ import {
 } from "../src/index.ts";
 import { assertCreateRules } from "../src/records/states.ts";
 import { call, declareCustomers, fixtureRegistry, outside } from "./customer-fixtures.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -287,11 +288,14 @@ async function service(values: Record<string, unknown> = {}): Promise<string> {
 }
 
 async function qualify(account: string, serviceId: string) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_staff_qualification (account_id, kind_object, kind_record, set_by, set_at) VALUES (?, ?, ?, ?, ?)",
-  )
-    .bind(account, SERVICE, serviceId, admin.id, NOW)
-    .run();
+    account,
+    SERVICE,
+    serviceId,
+    admin.id,
+    NOW,
+  );
 }
 
 async function hours(user: ActingUser, input: Record<string, unknown>) {
@@ -300,11 +304,15 @@ async function hours(user: ActingUser, input: Record<string, unknown>) {
 
 async function away(account: string, starts: string, ends: string) {
   const id = `away_${unique("a")}`;
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_staff_away (id, account_id, kind, starts_at, ends_at, zone, set_by, set_at) VALUES (?, ?, 'other', ?, ?, 'Australia/Sydney', ?, ?)",
-  )
-    .bind(id, account, starts, ends, admin.id, NOW)
-    .run();
+    id,
+    account,
+    starts,
+    ends,
+    admin.id,
+    NOW,
+  );
   return id;
 }
 
@@ -337,14 +345,11 @@ beforeAll(async () => {
   expect(validateManifest(fixture).issues).toEqual([]);
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify("Australia/Sydney"))
-    .run();
+    JSON.stringify("Australia/Sydney"),
+  );
   await reconcile(fixture, NOW);
   // Installed as a shipped pack with a tool open to customers and the public.
   const installed = {
@@ -352,11 +357,14 @@ beforeAll(async () => {
     permissions: { operations: ["staffing.free"], objects: {} },
     tools: { freeTimes: { audiences: ["customer", "public"], risk: "read" } },
   };
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, NOW, NOW)
-    .run();
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    NOW,
+    NOW,
+  );
   await declareCustomers({
     [APPT]: {
       field: "person",
@@ -432,7 +440,7 @@ describe("free times, worked out by hand", () => {
       { startsAt: T["09:00"], endsAt: T["10:00"], providers: [a.id], room: null },
       { startsAt: T["11:00"], endsAt: T["12:00"], providers: [a.id], room: null },
     ]);
-    await env.DB.prepare("DELETE FROM core_staff_away WHERE id = ?").bind(off).run();
+    await rawSql.run("DELETE FROM core_staff_away WHERE id = ?", off);
     expect(starts(await free({ kind: s }))).toEqual([T["09:00"], T["11:00"], T["14:00"]]);
   });
 
@@ -935,7 +943,7 @@ describe("what a call costs", () => {
     const col = (f: string) => klass?.fields.find((x) => x.name === f)?.column as string;
     const table = objectTableOf(KLASS) as string;
     const coaches: { id: string; user: ActingUser }[] = [];
-    const statements: D1PreparedStatement[] = [];
+    const statements: RawStatement[] = [];
     for (let i = 0; i < 20; i += 1) {
       const c = await coach(`Busy${i}`);
       coaches.push(c);
@@ -951,17 +959,18 @@ describe("what a call costs", () => {
         const date = `2031-06-${String(10 + d).padStart(2, "0")}`;
         await hours(c.user, { kind: "extra", startsAt: `${date}T22:00`, endsAt: `${date}T23:00` });
       }
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_staff_away (id, account_id, kind, weekdays, start_time, end_time, from_date, zone, set_by, set_at) VALUES (?, ?, 'regular', 'wed', '13:00', '14:00', '2031-01-01', 'Australia/Sydney', ?, ?)",
-      )
-        .bind(`away_${unique("r")}`, c.user.id, admin.id, NOW)
-        .run();
+        `away_${unique("r")}`,
+        c.user.id,
+        admin.id,
+        NOW,
+      );
       for (let d = 0; d < 31; d += 1) {
         const at = Date.parse(MON) + d * 86_400_000 + (8 + (i % 8)) * 3_600_000;
         statements.push(
-          env.DB.prepare(
+          rawSql.statement(
             `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("startsAt")}, ${col("endsAt")}, ${col("coach")}, ${col("state")}) VALUES (?, ?, ?, 'Busy', ?, ?, ?, 'scheduled')`,
-          ).bind(
             `busy${i}_${d}_${unique("k")}`,
             NOW,
             NOW,
@@ -976,9 +985,8 @@ describe("what a call costs", () => {
       for (let d = 0; d < 31; d += 1) {
         const at = Date.parse(MON) + d * 86_400_000 + (9 + r) * 3_600_000;
         statements.push(
-          env.DB.prepare(
+          rawSql.statement(
             `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("startsAt")}, ${col("endsAt")}, ${col("room")}, ${col("state")}) VALUES (?, ?, ?, 'In a room', ?, ?, ?, 'scheduled')`,
-          ).bind(
             `room${r}_${d}_${unique("k")}`,
             NOW,
             NOW,
@@ -990,7 +998,7 @@ describe("what a call costs", () => {
       }
     }
     for (let i = 0; i < statements.length; i += 100)
-      await env.DB.batch(statements.slice(i, i + 100));
+      await rawSql.batch(statements.slice(i, i + 100));
     const month = { kind: s, from: MON, to: "2031-07-02T14:00:00.000Z" };
     queries = 0;
     const busy = await free(month, { ...tool(admin), db: meteredDb });

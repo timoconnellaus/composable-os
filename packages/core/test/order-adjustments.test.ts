@@ -17,6 +17,7 @@ import {
   PendingApprovalError,
   percentOff,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -226,11 +227,10 @@ describe("a staff discount within the limit (criterion 8)", () => {
       }),
     ]);
     // The views report it.
-    const view = (await env.DB.prepare(
+    const view = (await rawSql.first(
       "SELECT o.discount, sum(l.line_net) AS net FROM rec_order o JOIN rec_order_line l ON l.order_id = o.id WHERE o.id = ?",
-    )
-      .bind(order.id)
-      .first()) as { discount: number; net: number };
+      order.id,
+    )) as { discount: number; net: number };
     expect(view).toEqual({ discount: 2_855, net: 25_695 });
   });
 
@@ -302,9 +302,10 @@ describe("a staff discount within the limit (criterion 8)", () => {
     expect(back.lines.map((l) => l.discount)).toEqual([0, 300]);
     expect((await get(order.id)).adjustments?.map((a) => a.reason)).toEqual(["Two"]);
     // The row is kept, marked removed.
-    const kept = await env.DB.prepare("SELECT removed_by FROM core_order_adjustment WHERE id = ?")
-      .bind(one?.id)
-      .first<{ removed_by: string }>();
+    const kept = await rawSql.first<{ removed_by: string }>(
+      "SELECT removed_by FROM core_order_adjustment WHERE id = ?",
+      one?.id,
+    );
     expect(kept?.removed_by).toBe(desk.id);
   });
 });
@@ -436,11 +437,10 @@ describe("erase", () => {
     await adjust({ id: order.id, amount: 550, reason: "Said they were short this week" });
     const row = await loadOrderRow(db.query, order.id);
     await run("person.erase", { id: row.person_id }, context(admin));
-    const kept = await env.DB.prepare(
+    const kept = await rawSql.first(
       "SELECT amount, reason, kind FROM core_order_adjustment WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .first();
+      order.id,
+    );
     expect(kept).toEqual({ amount: 550, reason: null, kind: "staff" });
   });
 });
@@ -451,18 +451,18 @@ describe("the database keeps adjustments as they were given", () => {
     const adjusted = await adjust({ id: order.id, amount: 100, reason: "Kept" });
     const id = adjusted.lines.length ? (await get(order.id)).adjustments?.[0]?.id : undefined;
     await expect(
-      env.DB.prepare("UPDATE core_order_adjustment SET amount = 1 WHERE id = ?").bind(id).run(),
+      rawSql.run("UPDATE core_order_adjustment SET amount = 1 WHERE id = ?", id),
     ).rejects.toThrow(/core_order_adjustment_fixed/);
-    await expect(
-      env.DB.prepare("DELETE FROM core_order_adjustment WHERE id = ?").bind(id).run(),
-    ).rejects.toThrow(/core_order_adjustment_kept/);
+    await expect(rawSql.run("DELETE FROM core_order_adjustment WHERE id = ?", id)).rejects.toThrow(
+      /core_order_adjustment_kept/,
+    );
     await run("order.cancel", { id: order.id }, staff());
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_order_adjustment (id, order_id, kind, given_by, amount, created_at) VALUES ('oad_x', ?, 'staff', ?, 1, '2026-01-01')",
-      )
-        .bind(order.id, admin.id)
-        .run(),
+        order.id,
+        admin.id,
+      ),
     ).rejects.toThrow(/core_order_adjustment_pending/);
   });
 });
@@ -550,11 +550,10 @@ describe("the review of PR #380", () => {
     const order = await buy([{ id: yoga }]);
     await checkout(order);
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_order SET total = 100, discount = 11900, version = version + 1 WHERE id = ?",
-      )
-        .bind(order.id)
-        .run(),
+        order.id,
+      ),
     ).rejects.toThrow(/core_order_checkout_open/);
   });
 
@@ -651,19 +650,17 @@ describe("the review of PR #380", () => {
     const id = (await get(order.id)).adjustments?.[0]?.id;
     await run("order.unadjust", { id: order.id, adjustmentId: id }, staff(desk));
     const row = await loadOrderRow(db.query, order.id);
-    const audits = await env.DB.prepare(
+    const audits = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_audit WHERE operation IN ('order.adjust', 'order.unadjust') AND json_extract(input, '$.id') = ?",
-    )
-      .bind(order.id)
-      .all<{ id: string }>();
-    expect(audits.results).toHaveLength(2);
+      order.id,
+    );
+    expect(audits).toHaveLength(2);
     await run("person.erase", { id: row.person_id }, context(admin));
-    for (const { id: auditId } of audits.results) {
-      const after = await env.DB.prepare(
+    for (const { id: auditId } of audits) {
+      const after = await rawSql.first<{ input: string; redacted: number }>(
         "SELECT a.input, (SELECT count(*) FROM core_audit_redactions r WHERE r.audit_id = a.id) AS redacted FROM core_audit a WHERE a.id = ?",
-      )
-        .bind(auditId)
-        .first<{ input: string; redacted: number }>();
+        auditId,
+      );
       expect(after?.redacted).toBe(1);
       expect(after?.input).not.toContain("money is short");
     }
@@ -692,11 +689,10 @@ describe("the review of PR #380", () => {
     // Over the limit: an admin approves it.
     const queued = await pending(adjust({ id: order.id, percent: 99, reason: "Nearly free" }));
     await run("approval.approve", { actionIds: [queued.actionId] }, staff());
-    const lines = await env.DB.prepare(
+    const lines = await rawSql.all<{ line_discount: number }>(
       "SELECT line_discount FROM core_order_line WHERE order_id = ? ORDER BY position",
-    )
-      .bind(order.id)
-      .all<{ line_discount: number }>();
-    expect(lines.results.map((l) => l.line_discount)).toEqual([0, 2]);
+      order.id,
+    );
+    expect(lines.map((l) => l.line_discount)).toEqual([0, 2]);
   });
 });

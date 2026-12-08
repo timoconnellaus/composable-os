@@ -13,6 +13,7 @@ import {
   signPreviewTicket,
   verifyPreviewTicket,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 
 describe("preview tickets", () => {
   it("are good for their client, under their key, until they lapse", async () => {
@@ -49,15 +50,15 @@ describe("the copy's sample viewers", () => {
     const viewers = await makePreviewViewers(env.DB);
     expect(await makePreviewViewers(env.DB)).toEqual(viewers);
     expect(await previewViewersOf(env.DB)).toEqual(viewers);
-    const staff = await env.DB.prepare("SELECT name, email, role FROM core_user WHERE id = ?")
-      .bind(viewers.staff)
-      .first();
+    const staff = await rawSql.first(
+      "SELECT name, email, role FROM core_user WHERE id = ?",
+      viewers.staff,
+    );
     expect(staff).toEqual({ name: SAMPLE_STAFF.name, email: SAMPLE_STAFF.email, role: "member" });
-    const customer = await env.DB.prepare(
+    const customer = await rawSql.first(
       "SELECT c.email, p.display_name FROM core_customer c JOIN core_person p ON p.id = c.person_id WHERE c.id = ?",
-    )
-      .bind(viewers.customer.customerId)
-      .first();
+      viewers.customer.customerId,
+    );
     expect(customer).toEqual({ email: SAMPLE_CUSTOMER.email, display_name: "Sample Customer" });
   });
 });

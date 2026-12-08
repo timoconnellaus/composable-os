@@ -6,6 +6,7 @@ import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { newId, resolveActingUser } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { meterRowsRead } from "./rows-read-meter.ts";
 
 const meter = meterRowsRead(env.DB);
@@ -15,9 +16,11 @@ const target = { id: newId("user"), email: "cost-target@example.com" };
 describe("resolveActingUser's cost", () => {
   beforeAll(async () => {
     const now = new Date().toISOString();
-    const insert = env.DB.prepare(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Staff', ?, 1, ?, ?, 'member')",
-    );
+    const insert = (...params: unknown[]) =>
+      rawSql.statement(
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Staff', ?, 1, ?, ?, 'member')",
+        ...params,
+      );
     const rows = [
       target,
       ...Array.from({ length: 300 }, (_, i) => ({
@@ -25,7 +28,7 @@ describe("resolveActingUser's cost", () => {
         email: `cost-staff-${i}@example.com`,
       })),
     ];
-    await env.DB.batch(rows.map((u) => insert.bind(u.id, u.email, now, now)));
+    await rawSql.batch(rows.map((u) => insert(u.id, u.email, now, now)));
   });
 
   it("reads one row for a user found by id", async () => {

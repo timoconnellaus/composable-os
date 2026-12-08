@@ -4,7 +4,6 @@
 // the write (an AI's write records `ai`, a person's approval of it `person`), whether it was a bulk
 // write, and never from an approval queue's dry run. One statement a batch however many records it
 // writes; erase deletes a Person's rows and merge keeps the later of each.
-import { env } from "cloudflare:workers";
 import type { CrmDb } from "@composable-os/db";
 import { type JourneySignalSpec, journeySignalFires, validateManifest } from "@composable-os/sdk";
 import type { Compilable, CompiledQuery } from "kysely";
@@ -18,6 +17,7 @@ import {
   planDropHidden,
   refreshSchemaRegistry,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
@@ -114,11 +114,10 @@ interface SignalRow {
 }
 
 async function signals(personId: string): Promise<Record<string, SignalRow>> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<SignalRow>(
     "SELECT signal, last_at, object_type, record_id, standing, bulk FROM core_person_signal WHERE person_id = ? ORDER BY signal",
-  )
-    .bind(personId)
-    .all<SignalRow>();
+    personId,
+  );
   return Object.fromEntries(results.map((r) => [r.signal.slice(ext.length + 1), r]));
 }
 
@@ -266,11 +265,10 @@ describe("recording", () => {
     const again = await signals(p);
     expect(Object.keys(again)).toEqual(["converted", "joined"]);
     expect((again.converted?.last_at ?? "") >= (moved.converted?.last_at ?? "")).toBe(true);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person_signal WHERE person_id = ?",
-    )
-      .bind(p)
-      .all<{ n: number }>();
+      p,
+    );
     expect(results[0]?.n).toBe(2);
 
     await update(id, { state: "ended" });
@@ -278,17 +276,15 @@ describe("recording", () => {
   });
 
   it("a record with no Person is nobody's signal", async () => {
-    const before = await env.DB.prepare(
+    const before = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person_signal WHERE signal LIKE ?",
-    )
-      .bind(`${ext}.%`)
-      .first<{ n: number }>();
+      `${ext}.%`,
+    );
     await create({});
-    const after = await env.DB.prepare(
+    const after = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person_signal WHERE signal LIKE ?",
-    )
-      .bind(`${ext}.%`)
-      .first<{ n: number }>();
+      `${ext}.%`,
+    );
     expect(after?.n).toBe(before?.n);
   });
 
@@ -397,11 +393,10 @@ describe("a signal that is no longer declared, and a dropped object", () => {
     );
     await make("visit", { title: "V", person: p });
     const mine = async () => {
-      const { results } = await env.DB.prepare(
+      const results = await rawSql.all<{ signal: string }>(
         "SELECT signal FROM core_person_signal WHERE person_id = ? ORDER BY signal",
-      )
-        .bind(p)
-        .all<{ signal: string }>();
+        p,
+      );
       return results.map((r) => r.signal.slice(id.length + 1));
     };
     expect(await mine()).toEqual(["ended", "joined", "visited"]);

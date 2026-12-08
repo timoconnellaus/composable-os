@@ -14,6 +14,7 @@ import {
   storeSummaryStatement,
 } from "../src/ai/summaries.ts";
 import { type ActingUser, type Actor, invoke } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditRows, context, createUser, db, refusal, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -59,13 +60,12 @@ async function log(
 
 /** Every audit row and change that holds `text`, anywhere. */
 async function auditHolding(text: string): Promise<number> {
-  const rows = await env.DB.prepare(
+  const rows = await rawSql.first<{ n: number }>(
     `SELECT (SELECT COUNT(*) FROM core_audit WHERE instr(coalesce(input, ''), ?1) > 0
         OR instr(coalesce(result, ''), ?1) > 0 OR instr(coalesce(error, ''), ?1) > 0)
       + (SELECT COUNT(*) FROM core_audit_changes WHERE instr(diff, ?1) > 0) AS n`,
-  )
-    .bind(text)
-    .first<{ n: number }>();
+    text,
+  );
   return Number(rows?.n ?? 0);
 }
 
@@ -152,11 +152,10 @@ describe("a note kept to a client's coaches", () => {
       const csv = await invoke("export.csv", { object: "activity", maxRows: 1000 }, as(reader));
       expect(csv.csv).not.toContain(word);
     }
-    const docs = await env.DB.prepare(
+    const docs = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_search_docs WHERE object_type = 'activity' AND record_id = ?",
-    )
-      .bind(note)
-      .first<{ n: number }>();
+      note,
+    );
     expect(docs?.n).toBe(0);
   });
 
@@ -202,9 +201,11 @@ describe("a note kept to a client's coaches", () => {
     const leaver = await createUser("member");
     const theirs = (await log(leaver, "coaches", "Before leaving")).id;
     expect((await timelineIds(leaver)).map((a) => a.id)).toContain(theirs);
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), leaver.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      leaver.id,
+    );
     expect((await timelineIds(leaver)).map((a) => a.id)).not.toContain(theirs);
   });
 });
@@ -251,9 +252,9 @@ describe("a sensitive note", () => {
       expect((await refusal(invoke("note.open", { id: note }, as(reader)))).code).toBe("not_found");
     }
     const counted = await invoke("record.count", { object: "activity" }, as(admin));
-    const staff = await env.DB.prepare(
+    const staff = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_activity WHERE deleted_at IS NULL AND private_to IS NULL AND level = 'staff'",
-    ).first<{ n: number }>();
+    );
     expect(counted.count).toBe(staff?.n);
   });
 
@@ -580,17 +581,16 @@ describe("copies of a kept note's text", () => {
     const note = (await log(author, "staff", "Embedded once")).id;
     const queued = async () =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT COUNT(*) AS n FROM core_embedding_queue WHERE object_type = 'activity' AND record_id = ?",
+          note,
         )
-          .bind(note)
-          .first<{ n: number }>()
       )?.n;
-    await env.DB.prepare("DELETE FROM core_embedding_queue WHERE record_id = ?").bind(note).run();
+    await rawSql.run("DELETE FROM core_embedding_queue WHERE record_id = ?", note);
     await invoke("activity.update", { id: note, level: "coaches" }, as(author));
     expect(await queued()).toBe(1);
     expect((await embeddingTexts(db.query, "activity", [note])).size).toBe(0);
-    await env.DB.prepare("DELETE FROM core_embedding_queue WHERE record_id = ?").bind(note).run();
+    await rawSql.run("DELETE FROM core_embedding_queue WHERE record_id = ?", note);
     await invoke("activity.update", { id: note, level: "staff" }, as(admin));
     expect(await queued()).toBe(1);
     expect((await embeddingTexts(db.query, "activity", [note])).size).toBe(1);
@@ -603,13 +603,12 @@ describe("copies of a kept note's text", () => {
     expect(await auditHolding(word)).toBeGreaterThan(0);
     await invoke("activity.update", { id: note, level: "coaches" }, as(author));
     expect(await auditHolding(word)).toBe(0);
-    const marks = await env.DB.prepare(
+    const marks = await rawSql.all<{ operation: string }>(
       "SELECT operation FROM core_audit_redactions WHERE record_id = ?",
-    )
-      .bind(note)
-      .all<{ operation: string }>();
-    expect(marks.results.length).toBeGreaterThan(0);
-    expect(new Set(marks.results.map((m) => m.operation))).toEqual(new Set(["activity.update"]));
+      note,
+    );
+    expect(marks.length).toBeGreaterThan(0);
+    expect(new Set(marks.map((m) => m.operation))).toEqual(new Set(["activity.update"]));
   });
 });
 
@@ -668,9 +667,10 @@ describe("a note's level changed meanwhile", () => {
       ),
     );
     expect(stale.details?.rule).toBe("note_changed");
-    const row = await env.DB.prepare("SELECT level, body FROM core_activity WHERE id = ?")
-      .bind(note)
-      .first<{ level: string; body: string }>();
+    const row = await rawSql.first<{ level: string; body: string }>(
+      "SELECT level, body FROM core_activity WHERE id = ?",
+      note,
+    );
     expect(row).toEqual({ level: "sensitive", body: "Racing" });
   });
 });

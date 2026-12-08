@@ -2,7 +2,6 @@
 // an admin sees one Coach, a holder gets both packs' parts added up whichever pack's spelling it
 // holds, and each part's limits hold on that pack's tools alone. Each pack alone still gives only
 // its own part. And the release never presents one label for two different roles (UI rule U13).
-import { env } from "cloudflare:workers";
 import { toManifest } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -22,6 +21,7 @@ import {
   samePackRole,
 } from "../src/index.ts";
 import { mustReadIncludes } from "../src/records/acknowledge.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions, releasePackTools } from "./release-packs.ts";
 
@@ -46,7 +46,7 @@ const core = (name: string): AnyOperation => {
 let owner: ActingUser;
 
 async function install(id: string, status = "active") {
-  await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(id).run();
+  await rawSql.run("DELETE FROM core_extensions WHERE id = ?", id);
   await db.query
     .insertInto("core_extensions")
     .values({
@@ -65,9 +65,7 @@ async function install(id: string, status = "active") {
 
 async function holding(packRole: string): Promise<ActingUser> {
   const user = await createUser("viewer");
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-    .bind(packRole, user.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", packRole, user.id);
   return user;
 }
 
@@ -153,9 +151,10 @@ describe("one role per key", () => {
       context(owner),
     );
     expect(out.packRole).toBe("bookings.staffmember");
-    const row = await env.DB.prepare("SELECT pack_role FROM core_user WHERE id = ?")
-      .bind(user.id)
-      .first<{ pack_role: string }>();
+    const row = await rawSql.first<{ pack_role: string }>(
+      "SELECT pack_role FROM core_user WHERE id = ?",
+      user.id,
+    );
     expect(row?.pack_role).toBe("bookings.staffmember");
     // A pack that does not declare the key is no spelling of it.
     await expect(

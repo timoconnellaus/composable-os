@@ -10,7 +10,6 @@
 //   the assistant, MCP, an automation, an extension or a device session (the import door).
 // - The empty scope: with no care link (step 4) and no practitioner scope (step 5), a
 //   practitioner reads no record of any object through the seam, not even what the public may.
-import { env } from "cloudflare:workers";
 import { TOOL_AUDIENCES } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -46,6 +45,7 @@ import {
   POST,
   SHOW,
 } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { releasePackTools } from "./release-packs.ts";
 
@@ -83,11 +83,12 @@ async function activePractitioner(label: string): Promise<PractitionerPrincipal>
   );
   // The first sign-in (packages/auth) makes it active; here, the statement it runs.
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "UPDATE core_practitioner SET status = 'active', activated_at = ?, last_sign_in_at = ? WHERE id = ?",
-  )
-    .bind(now, now, made.id)
-    .run();
+    now,
+    now,
+    made.id,
+  );
   const principal = await practitionerPrincipalFor(db.query, made.id);
   if (!principal) throw new Error("not active");
   return principal;
@@ -203,12 +204,12 @@ describe("the practitioner audience (criterion 1)", () => {
     });
     const fixtures = createInvoker(createRegistry([...coreRegistry.list(), write]));
     const pending = async () =>
-      (await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{ n: number }>())
-        ?.n;
+      (await rawSql.first<{ n: number }>("SELECT count(*) AS n FROM core_pending_action"))?.n;
     const before = await pending();
-    await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-      .bind(JSON.stringify({ preset: "cautious" }))
-      .run();
+    await rawSql.run(
+      "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+      JSON.stringify({ preset: "cautious" }),
+    );
     try {
       expect(
         await fixtures.invokeByName(
@@ -226,15 +227,16 @@ describe("the practitioner audience (criterion 1)", () => {
       );
       expect(denied.code).toBe("denied");
     } finally {
-      await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-        .bind(JSON.stringify({ preset: "balanced" }))
-        .run();
+      await rawSql.run(
+        "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+        JSON.stringify({ preset: "balanced" }),
+      );
     }
     expect(await pending()).toBe(before);
     // Audited as the practitioner's.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first(
       "SELECT actor, user_id FROM core_audit WHERE operation = 'fixture.practitionerNote' AND outcome = 'ok'",
-    ).first();
+    );
     expect(audit).toEqual({ actor: "practitioner", user_id: practitioner.practitionerId });
   });
 });
@@ -345,11 +347,10 @@ describe("practitioner accounts (criterion 2)", () => {
         .code,
     ).toBe("conflict");
     // Audited, as the account's own object.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_audit_changes WHERE object_type = 'practitioner' AND record_id = ?",
-    )
-      .bind(made.id)
-      .first<{ n: number }>();
+      made.id,
+    );
     expect(audit?.n).toBe(3);
   });
 
@@ -408,9 +409,11 @@ describe("practitioner accounts (criterion 2)", () => {
       "forbidden",
     );
     const granted = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-      .bind(JSON.stringify(["practitioners:manage"]), granted.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+      JSON.stringify(["practitioners:manage"]),
+      granted.id,
+    );
     expect((await invoke("practitioner.invite", input, context(granted))).status).toBe("invited");
   });
 
@@ -435,9 +438,10 @@ describe("practitioner accounts (criterion 2)", () => {
     );
     expect(device).toMatchObject({ code: "forbidden", details: { reason: "web_admin_only" } });
     // Nothing was made for any of them.
-    const made = await env.DB.prepare("SELECT count(*) AS n FROM core_practitioner WHERE email = ?")
-      .bind(input.email)
-      .first<{ n: number }>();
+    const made = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_practitioner WHERE email = ?",
+      input.email,
+    );
     expect(made?.n).toBe(0);
   });
 
@@ -487,17 +491,18 @@ describe("practitioner accounts (criterion 2)", () => {
     expect(refused).toMatchObject({ code: "conflict", details: { rule: "practitioner_accounts" } });
 
     // Ended, c's account no longer stands in the way: the merge deletes it and keeps a's.
-    const cAccount = await env.DB.prepare("SELECT id FROM core_practitioner WHERE person_id = ?")
-      .bind(c.id)
-      .first<{ id: string }>();
+    const cAccount = await rawSql.first<{ id: string }>(
+      "SELECT id FROM core_practitioner WHERE person_id = ?",
+      c.id,
+    );
     await invoke("practitioner.end", { id: cAccount?.id ?? "", reason: "left" }, context(admin));
     await invoke("person.merge", { survivorId: a.id, mergedId: c.id }, context(admin));
-    const left = await env.DB.prepare(
+    const left = await rawSql.all<{ id: string; person_id: string }>(
       "SELECT id, person_id FROM core_practitioner WHERE person_id IN (?, ?)",
-    )
-      .bind(a.id, c.id)
-      .all<{ id: string; person_id: string }>();
-    expect(left.results).toEqual([{ id: account.id, person_id: a.id }]);
+      a.id,
+      c.id,
+    );
+    expect(left).toEqual([{ id: account.id, person_id: a.id }]);
   });
 
   it("erasing the Person removes the account, its sessions and the codes sent to its address", async () => {
@@ -510,17 +515,16 @@ describe("practitioner accounts (criterion 2)", () => {
     );
     const now = new Date().toISOString();
     // A code as Better Auth's email plugin stores it, and a stored reply of the account.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_practitioner_verification (id, identifier, value, expires_at, created_at, updated_at) VALUES (?, ?, 'hash', ?, ?, ?)",
-    )
-      .bind(unique("ver"), `sign-in-otp-${email}`, now, now, now)
-      .run();
+      unique("ver"),
+      `sign-in-otp-${email}`,
+      now,
+      now,
+      now,
+    );
     const count = async (sqlText: string, ...binds: string[]) =>
-      (
-        await env.DB.prepare(sqlText)
-          .bind(...binds)
-          .first<{ n: number }>()
-      )?.n;
+      (await rawSql.first<{ n: number }>(sqlText, ...binds))?.n;
     await invoke("person.erase", { id: account.personId }, context(admin));
     expect(
       await count("SELECT count(*) AS n FROM core_practitioner WHERE id = ?", account.id),

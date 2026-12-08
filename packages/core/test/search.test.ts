@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { SEED_FIXTURES, seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, ftsQuery, highlight, invoke, searchTerms } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { insertOrganisation } from "./fixtures.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -13,9 +14,9 @@ beforeAll(async () => {
   user = await createUser("viewer");
   const started = Date.now();
   const counts = await seedDatabase(env.DB);
-  const docs = await env.DB.prepare("SELECT COUNT(*) AS n FROM core_search_docs").first<{
+  const docs = await rawSql.first<{
     n: number;
-  }>();
+  }>("SELECT COUNT(*) AS n FROM core_search_docs");
   console.log(
     `seeded ${JSON.stringify(counts)} (${docs?.n} search docs) in ${Date.now() - started} ms`,
   );
@@ -28,9 +29,9 @@ const search = (
 
 describe("search.global", () => {
   it("indexes the whole 10k seed", async () => {
-    const docs = await env.DB.prepare("SELECT COUNT(*) AS n FROM core_search_docs").first<{
+    const docs = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT COUNT(*) AS n FROM core_search_docs");
     expect(docs?.n).toBeGreaterThanOrEqual(10_000);
   });
 
@@ -78,9 +79,11 @@ describe("search.global", () => {
 
     const org = await insertOrganisation("Zyxwv Quokka Industries", ["zyxwv-quokka.example"]);
     expect((await search("zyxwv")).hits.map((h) => h.id)).toEqual([org.id]);
-    await env.DB.prepare("UPDATE core_organisation SET deleted_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), org.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_organisation SET deleted_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      org.id,
+    );
     expect((await search("zyxwv")).hits).toEqual([]);
   });
 

@@ -5,8 +5,6 @@
 // comparison; its rows are given only over objects the role reads. Checked against the real
 // packs' manifests, so it checks each item the moment a pack declares one (step 4), and against
 // items made here over each role's own objects and the base ones, so the check is live today.
-
-import { env } from "cloudflare:workers";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { viewOf } from "../src/extensions/naming.ts";
@@ -16,6 +14,7 @@ import { readLimited } from "../src/pack-role-today.ts";
 import { loadStaffRights, type StaffRights } from "../src/pack-roles.ts";
 import { type Viewer, windowsOf } from "../src/today/items.ts";
 import { type PackItem, visiblePackItem } from "../src/today/pack.ts";
+import { rawSql } from "./database.ts";
 import { createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
 
@@ -41,20 +40,24 @@ beforeAll(async () => {
       const v = view(`${m.id}.${object}`);
       if (v) names.add(v);
     }
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(m.id).run();
-    await env.DB.prepare(
+    await rawSql.run("DELETE FROM core_extensions WHERE id = ?", m.id);
+    await rawSql.run(
       `INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at)
        VALUES (?, 'shipped', 'active', ?, 'test', ?, ?, ?, ?)`,
-    )
-      .bind(m.id, m.version, JSON.stringify(m), owner.id, NOW, NOW)
-      .run();
+      m.id,
+      m.version,
+      JSON.stringify(m),
+      owner.id,
+      NOW,
+      NOW,
+    );
   }
 });
 
 /** A viewer holding the pack role `name`, as `today.get` builds one. */
 async function viewerOf(name: string): Promise<{ viewer: Viewer; rights: StaffRights }> {
   const user = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?").bind(name, user.id).run();
+  await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", name, user.id);
   const rights = await loadStaffRights(db.query, user.id);
   if (!rights.packRole) throw new Error(`no role ${name}`);
   const viewer: Viewer = {

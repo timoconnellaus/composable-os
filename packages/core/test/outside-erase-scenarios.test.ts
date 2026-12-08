@@ -1,7 +1,6 @@
 // Stage 65 step 10 (ADR 0926): the third review's scenarios (S1 to S18), each a real test of
 // what an erase does to the booking system's copy, then at the next loads, and on consent.
 // Against real D1.
-import { env } from "cloudflare:workers";
 import {
   directSession,
   FakeBookingSystem,
@@ -17,6 +16,7 @@ import {
   readTimetable,
 } from "../src/outside/ingest.ts";
 import { outsideAddressHash, outsideRefHash } from "../src/outside/match.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 const NOW = "2026-11-24T09:00:00.000Z";
@@ -118,17 +118,14 @@ async function loadTimetable(fake: ReturnType<typeof freshFake>, by: string) {
 }
 
 async function outsidePerson(ref: string) {
-  return env.DB.prepare("SELECT * FROM core_outside_person WHERE ref = ?")
-    .bind(ref)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_outside_person WHERE ref = ?",
+    ref,
+  );
 }
 
 async function count(sqlText: string, ...params: unknown[]) {
-  return (
-    (await env.DB.prepare(sqlText)
-      .bind(...params)
-      .first<{ n: number }>()) ?? { n: 0 }
-  ).n;
+  return ((await rawSql.first<{ n: number }>(sqlText, ...params)) ?? { n: 0 }).n;
 }
 
 async function createPerson(admin: ActingUser, emails: string[], name = unique("Member")) {
@@ -153,14 +150,12 @@ type Fake = ReturnType<typeof freshFake>;
 
 /** Every core_outside_* table (suppressions hold hashes only), any column, any case. */
 async function scanOutside(needles: readonly string[]) {
-  const { results: tables } = await env.DB.prepare(
+  const tables = await rawSql.all<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'core_outside_%'",
-  ).all<{ name: string }>();
+  );
   const hits: string[] = [];
   for (const { name } of tables) {
-    const { results } = await env.DB.prepare(`SELECT * FROM "${name}"`).all<
-      Record<string, unknown>
-    >();
+    const results = await rawSql.all<Record<string, unknown>>(`SELECT * FROM "${name}"`);
     for (const row of results) {
       const text = JSON.stringify(row).toLowerCase();
       for (const n of needles) if (text.includes(n.toLowerCase())) hits.push(`${name}:${n}`);
@@ -184,9 +179,10 @@ const row = async (ref: string) => {
   return r ? { person_id: r.person_id, link_how: r.link_how, address: r.address } : null;
 };
 const staffRow = (ref: string) =>
-  env.DB.prepare("SELECT ref, user_id, display_name, address FROM core_outside_staff WHERE ref = ?")
-    .bind(ref)
-    .first<Record<string, unknown>>();
+  rawSql.first<Record<string, unknown>>(
+    "SELECT ref, user_id, display_name, address FROM core_outside_staff WHERE ref = ?",
+    ref,
+  );
 const who = (f: Fake, n: number) => {
   const p = f.person(n);
   return [f.ref(n), p.givenName as string, ...(p.email ? [p.email] : [])];
@@ -199,11 +195,7 @@ const allow = (email: string) =>
   call<Record<string, unknown>>("erasure.allowAddress", { email }, admin);
 
 const taskTitle = async (id: string) =>
-  (
-    await env.DB.prepare("SELECT title FROM core_task WHERE id = ?")
-      .bind(id)
-      .first<{ title: string }>()
-  )?.title;
+  (await rawSql.first<{ title: string }>("SELECT title FROM core_task WHERE id = ?", id))?.title;
 
 async function familyMailbox(opts: {
   parentLinked: boolean;
@@ -419,9 +411,7 @@ describe("the third review's scenarios (r508c)", () => {
     const sref = `${f.tag}-fake-staff-1`;
     f.fake.change("staff", sref, { email: coachAddr });
     const staff = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET email = ? WHERE id = ?")
-      .bind(coachAddr, staff.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET email = ? WHERE id = ?", coachAddr, staff.id);
     const member = await createPerson(admin, [coachAddr]);
     await loadTimetable(f, admin.id);
     const classesWithCoach = () =>
@@ -592,10 +582,11 @@ describe("the third review's scenarios (r508c)", () => {
     const titlesOf = async (tag: string) =>
       new Set(
         (
-          await env.DB.prepare("SELECT DISTINCT title FROM core_outside_class WHERE ref LIKE ?")
-            .bind(`${tag}-%`)
-            .all<{ title: string }>()
-        ).results.map((r) => r.title),
+          await rawSql.all<{ title: string }>(
+            "SELECT DISTINCT title FROM core_outside_class WHERE ref LIKE ?",
+            `${tag}-%`,
+          )
+        ).map((r) => r.title),
       );
     expect(await titlesOf(f.tag)).toEqual(
       new Set([

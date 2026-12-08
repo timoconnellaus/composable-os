@@ -14,6 +14,7 @@ import {
   memoryVectorStore,
 } from "../src/index.ts";
 import { testRunner } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 import { createUser } from "./helpers.ts";
 import { meterRowsRead } from "./rows-read-meter.ts";
 
@@ -43,21 +44,21 @@ async function measure(name: string, input: unknown): Promise<number> {
 beforeAll(async () => {
   member = await createUser("member");
   await seedDatabase(env.DB, { people: PEOPLE, organisations: 600, activities: 600, tasks: 400 });
-  const person = await env.DB.prepare(
+  const person = await rawSql.first<{ id: string }>(
     "SELECT id FROM core_person WHERE deleted_at IS NULL LIMIT 1",
-  ).first<{ id: string }>();
-  const org = await env.DB.prepare(
+  );
+  const org = await rawSql.first<{ id: string }>(
     "SELECT id FROM core_organisation WHERE deleted_at IS NULL LIMIT 1",
-  ).first<{ id: string }>();
+  );
   personId = person?.id as string;
   orgId = org?.id as string;
-  activityIds = (
-    await env.DB.prepare("SELECT id FROM core_activity LIMIT 20").all<{ id: string }>()
-  ).results.map((r) => r.id);
+  activityIds = (await rawSql.all<{ id: string }>("SELECT id FROM core_activity LIMIT 20")).map(
+    (r) => r.id,
+  );
   // Embed the organisations so similar-records has vectors (seeded rows bypass the pipeline).
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_embedding_queue (object_type, record_id, queued_at) SELECT 'organisation', id, '2030-01-01' FROM core_organisation",
-  ).run();
+  );
   await drainAllEmbeddings({ db: createCrmDb(env.DB), models, vectors }, 10);
 }, 180_000);
 

@@ -32,6 +32,7 @@ import {
   runCoolOffSweep,
   runRefundsDue,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, refusal, run } from "./order-fixtures.ts";
@@ -343,9 +344,7 @@ function deliver(
 async function confirm(id: string, overrides: Partial<ProviderSubscription> = {}, paid = 3000) {
   await deliver("checkout_completed", read(id, overrides));
   if (paid > 0) await deliver("invoice_paid", read(id, overrides), invoice({ amountPaid: paid }));
-  await env.DB.prepare("UPDATE core_subscription SET created_at = ? WHERE id = ?")
-    .bind(START, id)
-    .run();
+  await rawSql.run("UPDATE core_subscription SET created_at = ? WHERE id = ?", START, id);
 }
 
 /** A new member subscribed to `plan` and confirmed by the provider, the first period paid. */
@@ -400,11 +399,10 @@ const cancels = (id: string) =>
  * (the provider ends it at once when asked), else now.
  */
 async function ended(id: string, overrides: Partial<ProviderSubscription> = {}) {
-  const asked = await env.DB.prepare(
+  const asked = await rawSql.first<{ last_asked_at: string }>(
     "SELECT last_asked_at FROM core_subscription_cool_off WHERE subscription_id = ?",
-  )
-    .bind(id)
-    .first<{ last_asked_at: string }>();
+    id,
+  );
   const when =
     overrides.endedAt ??
     (asked
@@ -434,29 +432,29 @@ const renew = (id: string, n: number, amount = 3000) =>
   );
 
 async function coolOffRow(id: string) {
-  return env.DB.prepare("SELECT * FROM core_subscription_cool_off WHERE subscription_id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_subscription_cool_off WHERE subscription_id = ?",
+    id,
+  );
 }
 
 /** Every cancel of a cooling off that waited at the gatekeeper, oldest first, and its status. */
 async function actionsOf(id: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ action_id: string; ask: number; status: string | null }>(
     "SELECT a.action_id, a.ask, p.status FROM core_subscription_cool_off_action a LEFT JOIN core_pending_action p ON p.id = a.action_id WHERE a.subscription_id = ? ORDER BY a.ask, a.created_at",
-  )
-    .bind(id)
-    .all<{ action_id: string; ask: number; status: string | null }>();
+    id,
+  );
   return results;
 }
 
 async function noticeCount(prefix: string) {
   return (
     (
-      await env.DB.prepare(
+      await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, ?) = ?",
+        prefix.length,
+        prefix,
       )
-        .bind(prefix.length, prefix)
-        .first<{ n: number }>()
     )?.n ?? 0
   );
 }
@@ -475,28 +473,24 @@ const sweep = (clock: () => Date) =>
   );
 
 async function owed(id: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT d.state, d.entered, d.object_type, d.record_id, d.payment_ref, d.amount AS due_amount, o.id AS order_id, o.paid, o.refunded FROM core_sellable_refund_due d JOIN core_order o ON o.id = d.order_id WHERE o.subscription_id = ? ORDER BY o.paid DESC",
-  )
-    .bind(id)
-    .all<Record<string, unknown>>();
+    id,
+  );
   return results;
 }
 
 async function subscriptionState(id: string) {
   return (
-    await env.DB.prepare("SELECT state FROM core_subscription WHERE id = ?")
-      .bind(id)
-      .first<{ state: string }>()
+    await rawSql.first<{ state: string }>("SELECT state FROM core_subscription WHERE id = ?", id)
   )?.state;
 }
 
 async function membershipOf(id: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ record_id: string }>(
     "SELECT record_id FROM core_subscription_grant WHERE subscription_id = ?",
-  )
-    .bind(id)
-    .first<{ record_id: string }>();
+    id,
+  );
   if (!row) return null;
   return (
     await run<{ values: Record<string, unknown> }>(
@@ -514,21 +508,23 @@ beforeAll(async () => {
   await reconcile(m);
   // Installed, as the host keeps it: its manifest holds the setting (default 0, off).
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'runtime', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(GYM, JSON.stringify(m), admin.id, now, now)
-    .run();
+    GYM,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
   await run(
     "order.settings.update",
     { currency: CURRENCY, returnOrigins: ["https://gym.example.com"] },
     context(admin),
   );
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(ZONE))
-    .run();
+    JSON.stringify(ZONE),
+  );
   const sale = { status: "on_sale" };
   thirty = await create(PLAN, { ...sale, title: "Three a week", price: 30, pauseMin: 7 });
   sixty = await create(PLAN, { ...sale, title: "Unlimited", price: 60 });
@@ -633,20 +629,16 @@ describe("cooling off on day 13 (criterion 12)", () => {
     const appliedBefore = gw.applied.length;
     expect((await runRefundsDue(db, { integrations: runtime })).asked).toBe(2);
     expect(gw.applied.length).toBe(appliedBefore);
-    const { results: waiting } = await env.DB.prepare(
+    const byInput = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_pending_action WHERE action_kind = 'payments.refund' AND status = 'pending' AND input LIKE ?",
-    )
-      .bind(`%${id.slice(-6)}%`)
-      .all<{ id: string }>()
-      .then(async (r) =>
-        r.results.length
-          ? r
-          : env.DB.prepare(
-              "SELECT p.id FROM core_pending_action p WHERE p.action_kind = 'payments.refund' AND p.status = 'pending' AND EXISTS (SELECT 1 FROM core_order_refund r JOIN core_order o ON o.id = r.order_id WHERE r.pending_action_id = p.id AND o.subscription_id = ?)",
-            )
-              .bind(id)
-              .all<{ id: string }>(),
-      );
+      `%${id.slice(-6)}%`,
+    );
+    const waiting = byInput.length
+      ? byInput
+      : await rawSql.all<{ id: string }>(
+          "SELECT p.id FROM core_pending_action p WHERE p.action_kind = 'payments.refund' AND p.status = 'pending' AND EXISTS (SELECT 1 FROM core_order_refund r JOIN core_order o ON o.id = r.order_id WHERE r.pending_action_id = p.id AND o.subscription_id = ?)",
+          id,
+        );
     expect(waiting).toHaveLength(2);
     // A person without orders:refund cannot approve; the assistant cannot either.
     const member2 = await createUser("member");
@@ -762,11 +754,10 @@ describe("who it covers", () => {
         offered: true,
         days: 30,
       });
-      const row = await env.DB.prepare(
+      const row = await rawSql.first<{ d: number }>(
         "SELECT cooling_off_days AS d FROM core_subscription_checkout WHERE id = ?",
-      )
-        .bind(late.id)
-        .first<{ d: number }>();
+        late.id,
+      );
       expect(row?.d).toBe(0);
     } finally {
       await setDays(14);
@@ -837,17 +828,21 @@ describe("who it covers", () => {
     expect(refused.message).not.toContain(first.buyer.email);
     // The database holds it too: a second row moved into `ended` for the same holder.
     const holder = first.buyer.principal.personId;
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_subscription_cool_off (subscription_id, holder_person_id, asked_by, days, window_ends_at, state, asked_at, deadline_at, last_asked_at, updated_at) VALUES (?, ?, 'payer', 14, ?, 'asked', ?, ?, ?, ?)",
-    )
-      .bind(again.subscriptionId, holder, ENDS_14, START, START, START, START)
-      .run();
+      again.subscriptionId,
+      holder,
+      ENDS_14,
+      START,
+      START,
+      START,
+      START,
+    );
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_subscription_cool_off SET state = 'ended' WHERE subscription_id = ?",
-      )
-        .bind(again.subscriptionId)
-        .run(),
+        again.subscriptionId,
+      ),
     ).rejects.toThrow(/core_cool_off_used/);
   });
 });
@@ -880,9 +875,9 @@ describe("who may", () => {
       run("subscription.coolOff", { id }, staff({ actor: "assistant", clock: day(1) })),
     );
     expect(viaAi.code).toBe("forbidden");
-    const pending = await env.DB.prepare(
+    const pending = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'subscription.coolOff'",
-    ).first<{ n: number }>();
+    );
     expect(pending?.n ?? 0).toBe(0);
     // A person on the staff without subscriptions:manage: refused.
     const plain = await createUser("member");
@@ -920,11 +915,10 @@ describe("who may", () => {
       staff({ clock: day(6) }),
     );
     expect(out).toMatchObject({ state: "asked", asked: "sent" });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<Record<string, unknown>>(
       "SELECT asked_by, asked_by_user FROM core_subscription_cool_off WHERE subscription_id = ?",
-    )
-      .bind(id)
-      .first<Record<string, unknown>>();
+      id,
+    );
     expect(row).toEqual({ asked_by: "staff", asked_by_user: admin.id });
   });
 
@@ -984,9 +978,9 @@ const tick = (clock: () => Date) => runCoolOffSweep(db, { integrations: runtime,
 /** Ticks until no release step is left (one runs a tick, the longest waiting first). */
 async function drain(clock: () => Date) {
   for (let n = 0; n < 50; n += 1) {
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_subscription_cool_off WHERE release_left = 1",
-    ).first<{ n: number }>();
+    );
     if (!left?.n) return;
     await tick(clock);
   }
@@ -1111,11 +1105,10 @@ describe("rule C: what is owed, one formula, and the figure shown is the same", 
   it("a payment inside the window for a later period, an order staff partly refunded: exact amounts", async () => {
     const { buyer, id } = await member("c-figure");
     await paidAt(id, day(5), 1000);
-    const order = await env.DB.prepare(
+    const order = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_order WHERE subscription_id = ? AND paid = 3000",
-    )
-      .bind(id)
-      .first<{ id: string }>();
+      id,
+    );
     const asked = await run<{ refunds: { pendingActionId: string | null }[] }>(
       "order.refund",
       { id: order?.id, amount: 1000, reason: "A class we cancelled" },
@@ -1264,9 +1257,9 @@ describe("rule F: once per member, and nothing here fails an end", () => {
     expect(await coolOffRow(a.id)).toMatchObject({ state: "lapsed", lapsed_because: "used" });
     expect(await owed(a.id)).toEqual([]);
     expect(await noticeCount(`subscription.cool_off:used:${a.id}`)).toBeGreaterThan(0);
-    const unapplied = await env.DB.prepare(
+    const unapplied = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_payment_event WHERE applied_at IS NULL",
-    ).first<{ n: number }>();
+    );
     expect(unapplied?.n ?? 0).toBe(0);
     // Finishing the lapsed A is refused: B counted.
     expect(
@@ -1400,19 +1393,16 @@ describe("the provider and the sweep", () => {
   it("a crash between the commit and the call: the sweep reads the provider and asks again, once, with the same ask's key", async () => {
     const { buyer, id } = await member("crash");
     const asked = day(3)().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_subscription_cool_off (subscription_id, holder_person_id, asked_by, days, window_ends_at, state, asked_at, deadline_at, last_asked_at, updated_at) VALUES (?, ?, 'payer', 14, ?, 'asked', ?, ?, ?, ?)",
-    )
-      .bind(
-        id,
-        buyer.principal.personId,
-        ENDS_14,
-        asked,
-        at(asked, DEADLINE_MS)().toISOString(),
-        asked,
-        asked,
-      )
-      .run();
+      id,
+      buyer.principal.personId,
+      ENDS_14,
+      asked,
+      at(asked, DEADLINE_MS)().toISOString(),
+      asked,
+      asked,
+    );
     expect((await statusOf(buyer, id, day(3))).coolOff).toMatchObject({
       asked: null,
       staffTold: false,
@@ -1444,24 +1434,25 @@ describe("the provider and the sweep", () => {
     await coolOff(buyer, id, day(2));
     await ended(id);
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT OR REPLACE INTO core_subscription_cool_off (subscription_id, holder_person_id, asked_by, days, window_ends_at, state, asked_at, deadline_at, last_asked_at, updated_at) VALUES (?, ?, 'payer', 14, ?, 'asked', 'x', 'x', 'x', 'x')",
-      )
-        .bind(id, buyer.principal.personId, ENDS_14)
-        .run(),
+        id,
+        buyer.principal.personId,
+        ENDS_14,
+      ),
     ).rejects.toThrow(/core_cool_off_exists/);
     const count = async () =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_audit WHERE operation IN ('subscription.coolOffSweep', 'subscription.coolOffRelease')",
-        ).first<{ n: number }>()
+        )
       )?.n ?? 0;
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription_cool_off SET mail_state = NULL, release_left = 0, finish_state = CASE WHEN finish_state IS NULL THEN NULL ELSE 'stuck' END",
-    ).run();
-    await env.DB.prepare(
+    );
+    await rawSql.run(
       "UPDATE core_subscription_cool_off SET state = 'lapsed', lapsed_because = 'deadline' WHERE state = 'asked'",
-    ).run();
+    );
     const before = await count();
     expect(await tick(at(START, 400 * DAY))).toMatchObject({ releases: 0 });
     expect(await count()).toBe(before);
@@ -1472,26 +1463,23 @@ describe("bookings ahead and the summary email", () => {
   const mailChannel = async () => {
     const connection = newId("connection");
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
-    )
-      .bind(
-        connection,
-        admin.id,
-        JSON.stringify([
-          {
-            key: "k1",
-            url: "email-send://sender/crm%40example.com",
-            pattern: "email-send://sender/:address",
-            title: "Mail",
-            tsType: "X",
-            bindingName: "X",
-          },
-        ]),
-        now,
-        now,
-      )
-      .run();
+      connection,
+      admin.id,
+      JSON.stringify([
+        {
+          key: "k1",
+          url: "email-send://sender/crm%40example.com",
+          pattern: "email-send://sender/:address",
+          title: "Mail",
+          tsType: "X",
+          bindingName: "X",
+        },
+      ]),
+      now,
+      now,
+    );
     await run("notification.updateDeliverySettings", { email: connection }, staff());
   };
   const summaries = (email: string) =>
@@ -1509,16 +1497,14 @@ describe("bookings ahead and the summary email", () => {
         as(buyer),
       );
       await confirm(second.subscriptionId, { amount: 6000 }, 6000);
-      const otherGrant = await env.DB.prepare(
+      const otherGrant = await rawSql.first<{ record_id: string }>(
         "SELECT record_id FROM core_subscription_grant WHERE subscription_id = ?",
-      )
-        .bind(second.subscriptionId)
-        .first<{ record_id: string }>();
-      const cooledGrant = await env.DB.prepare(
+        second.subscriptionId,
+      );
+      const cooledGrant = await rawSql.first<{ record_id: string }>(
         "SELECT record_id FROM core_subscription_grant WHERE subscription_id = ?",
-      )
-        .bind(id)
-        .first<{ record_id: string }>();
+        id,
+      );
       const ids: string[] = [];
       for (let i = 0; i < 61; i += 1) {
         const k = await create(KLASS(), { name: `K${i}`, startsAt: hoursAhead(48 + i), places: 5 });
@@ -1589,11 +1575,11 @@ describe("bookings ahead and the summary email", () => {
       await coolOff(buyer, id, day(2));
       await ended(id);
       // A crash after the claim: left `sending`.
-      await env.DB.prepare(
+      await rawSql.run(
         "UPDATE core_subscription_cool_off SET mail_state = 'sending', mail_claimed_at = ?, mail_tries = 1 WHERE subscription_id = ?",
-      )
-        .bind(day(2.01)().toISOString(), id)
-        .run();
+        day(2.01)().toISOString(),
+        id,
+      );
       await tick(day(2.01)); // the release step: nothing ahead
       await tick(day(2.012)); // too soon
       expect(summaries(buyer.email)).toHaveLength(0);
@@ -1601,11 +1587,11 @@ describe("bookings ahead and the summary email", () => {
       expect(summaries(buyer.email)).toHaveLength(1);
       expect(await coolOffRow(id)).toMatchObject({ mail_state: "sent", mail_tries: 2 });
       // Stuck again after its second try: failed, and admins told.
-      await env.DB.prepare(
+      await rawSql.run(
         "UPDATE core_subscription_cool_off SET mail_state = 'sending', mail_claimed_at = ? WHERE subscription_id = ?",
-      )
-        .bind(day(2.1)().toISOString(), id)
-        .run();
+        day(2.1)().toISOString(),
+        id,
+      );
       await tick(at(day(2.1)().toISOString(), 11 * 60_000));
       expect(await coolOffRow(id)).toMatchObject({ mail_state: "failed" });
       expect(await noticeCount(`subscription.cool_off:mail:${id}`)).toBeGreaterThan(0);
@@ -1644,9 +1630,9 @@ describe("bookings ahead and the summary email", () => {
   it("a batch that fails is applied again: the end and the refunds owed are recorded; payment events failing tell admins once and keep being tried", async () => {
     const { buyer, id } = await member("failing");
     await coolOff(buyer, id, day(2));
-    await env.DB.prepare(
+    await rawSql.run(
       "CREATE TRIGGER zz_fail_end BEFORE UPDATE OF state ON core_subscription WHEN NEW.state = 'ended' BEGIN SELECT RAISE(ABORT, 'zz_fail_end'); END",
-    ).run();
+    );
     await ended(id).catch(() => undefined);
     expect(await subscriptionState(id)).not.toBe("ended");
     for (let i = 0; i < 6; i += 1) {
@@ -1657,12 +1643,12 @@ describe("bookings ahead and the summary email", () => {
       });
     }
     expect(await noticeCount("payment-event.failing:")).toBeGreaterThan(0);
-    const stuck = await env.DB.prepare(
+    const stuck = await rawSql.first<{ attempts: number }>(
       "SELECT attempts FROM core_payment_event WHERE applied_at IS NULL ORDER BY attempts DESC LIMIT 1",
-    ).first<{ attempts: number }>();
+    );
     // Five tries in a row, then it backs off (an hour from its arrival).
     expect(stuck?.attempts).toBe(5);
-    await env.DB.prepare("DROP TRIGGER zz_fail_end").run();
+    await rawSql.run("DROP TRIGGER zz_fail_end");
     await applyPendingPaymentEvents({ crm: db, integrations: runtime, clock: day(30) });
     expect(await subscriptionState(id)).toBe("ended");
     expect((await coolOffRow(id))?.state).toBe("ended");
@@ -1676,11 +1662,10 @@ describe("erase and merge", () => {
     await coolOff(buyer, id, day(2));
     await ended(id);
     await run("person.erase", { id: buyer.principal.personId }, staff());
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ holder_person_id: string | null }>(
       "SELECT holder_person_id FROM core_subscription_cool_off WHERE subscription_id = ?",
-    )
-      .bind(id)
-      .first<{ holder_person_id: string | null }>();
+      id,
+    );
     expect(row?.holder_person_id).toBeNull();
     expect((await owed(id)).map((r) => [r.paid, r.state])).toEqual([[3000, "due"]]);
 
@@ -1695,11 +1680,11 @@ describe("erase and merge", () => {
       { survivorId: a.buyer.principal.personId, mergedId: b.buyer.principal.personId },
       staff(),
     );
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ h: string }>(
       "SELECT holder_person_id AS h FROM core_subscription_cool_off WHERE subscription_id IN (?, ?)",
-    )
-      .bind(a.id, b.id)
-      .all<{ h: string }>();
+      a.id,
+      b.id,
+    );
     expect(results.map((r) => r.h)).toEqual([
       a.buyer.principal.personId,
       a.buyer.principal.personId,
@@ -1924,9 +1909,10 @@ function meteredDb() {
 const actionStatus = async (actionId: string | undefined) =>
   actionId
     ? (
-        await env.DB.prepare("SELECT status FROM core_pending_action WHERE id = ?")
-          .bind(actionId)
-          .first<{ status: string }>()
+        await rawSql.first<{ status: string }>(
+          "SELECT status FROM core_pending_action WHERE id = ?",
+          actionId,
+        )
       )?.status
     : undefined;
 
@@ -2197,11 +2183,10 @@ describe("the fourth review: paid is when the provider took the money (rule C)",
       },
       day(16),
     );
-    const order = await env.DB.prepare(
+    const order = await rawSql.first<{ paid_at: string; provider_paid_at: string }>(
       "SELECT paid_at, provider_paid_at FROM core_order WHERE subscription_id = ? AND paid = 800",
-    )
-      .bind(id)
-      .first<{ paid_at: string; provider_paid_at: string }>();
+      id,
+    );
     // The host's time is kept where it was; the provider's beside it.
     expect(order).toEqual({
       paid_at: day(16)().toISOString(),
@@ -2395,11 +2380,10 @@ describe("the fourth review: what held (rules B, C, E, F)", () => {
     });
     await coolOff(buyer, id, day(2));
     await ended(id);
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription_cool_off SET release_failures = 2 WHERE subscription_id = ?",
-    )
-      .bind(id)
-      .run();
+      id,
+    );
     await drain(day(2.1));
     expect(await coolOffRow(id)).toMatchObject({ release_left: 0, release_failures: 0 });
   });
@@ -2409,12 +2393,12 @@ describe("the fourth review: the whole minute tick under D1's 1,000 statements",
   it("A8: five members cooling off at once, each with 31 bookings ahead: every tick until all is done", async () => {
     const { meter, crm } = meteredDb();
     // Nothing else left over from the tests before.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_subscription_cool_off SET release_left = 0, mail_state = NULL, finish_state = CASE WHEN finish_state IS NULL THEN NULL ELSE 'stuck' END",
-    ).run();
-    await env.DB.prepare(
+    );
+    await rawSql.run(
       "UPDATE core_subscription_cool_off SET state = 'lapsed', lapsed_because = 'deadline' WHERE state = 'asked'",
-    ).run();
+    );
     let endAt = "";
     const ids: string[] = [];
     for (let m = 0; m < 5; m += 1) {
@@ -2446,16 +2430,15 @@ describe("the fourth review: the whole minute tick under D1's 1,000 statements",
       });
       ticks.push(meter.queries);
       expect(out.releases).toBeLessThanOrEqual(1);
-      const left = await env.DB.prepare(
+      const left = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_subscription_cool_off WHERE release_left = 1 OR mail_state IN ('due', 'sending')",
-      ).first<{ n: number }>();
+      );
       if (!left?.n) break;
     }
-    const counts = await env.DB.prepare(
+    const counts = await rawSql.first<{ n: number }>(
       `SELECT count(*) AS n FROM core_subscription_cool_off WHERE released_count = 31 AND subscription_id IN (${ids.map(() => "?").join(", ")})`,
-    )
-      .bind(...ids)
-      .first<{ n: number }>();
+      ...ids,
+    );
     expect(counts?.n).toBe(5);
     // Reported in the PR: the statements of each tick.
     console.log("cooling off: statements a minute tick", { ticks, max: Math.max(...ticks) });

@@ -16,6 +16,7 @@ import {
   invokeByName,
   objectTableOf,
 } from "../src/index.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
@@ -216,9 +217,10 @@ const ctx = (): InvocationContext => ({
 });
 const held = async () =>
   (
-    await env.DB.prepare("SELECT count(*) AS n FROM core_thing_time WHERE thing_record = ?")
-      .bind(room)
-      .first<{ n: number }>()
+    await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_thing_time WHERE thing_record = ?",
+      room,
+    )
   )?.n;
 
 beforeAll(async () => {
@@ -234,29 +236,37 @@ beforeAll(async () => {
   const object = getObject(KLASS);
   const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
   const table = objectTableOf(KLASS) as string;
-  const statements: D1PreparedStatement[] = [];
+  const statements: RawStatement[] = [];
   for (let i = HISTORY; i >= 1; i -= 1) {
     const day = new Date(HISTORY_ENDS - i * 86_400_000);
     const starts = new Date(day.getTime() + 6 * 3_600_000).toISOString();
     const ends = new Date(day.getTime() + 7 * 3_600_000).toISOString();
     statements.push(
-      env.DB.prepare(
+      rawSql.statement(
         `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("startsAt")}, ${col("endsAt")}, ${col("room")}, ${col("state")}) VALUES (?, ?, ?, 'Past', ?, ?, ?, 'done')`,
-      ).bind(`past${i}`, NOW, NOW, starts, ends, room),
+        `past${i}`,
+        NOW,
+        NOW,
+        starts,
+        ends,
+        room,
+      ),
     );
   }
-  for (let i = 0; i < statements.length; i += 200) await env.DB.batch(statements.slice(i, i + 200));
+  for (let i = 0; i < statements.length; i += 200) await rawSql.batch(statements.slice(i, i + 200));
   expect(await held()).toBe(HISTORY);
 }, 180_000);
 
 describe("the claim on a room's cost with a long history", () => {
   it("a new class in a room with 2,000 past claims reads a handful of claims", async () => {
-    const explained = await env.DB.prepare(
+    const explained = await rawSql.all<{ detail: string }>(
       "EXPLAIN QUERY PLAN SELECT 1 FROM core_thing_time c WHERE c.thing_object = ? AND c.thing_record = ? AND c.ends > ? AND c.starts < ?",
-    )
-      .bind(ROOM, room, 1, 2)
-      .all<{ detail: string }>();
-    expect(explained.results.map((r) => r.detail).join(" ")).toContain("core_thing_time_thing");
+      ROOM,
+      room,
+      1,
+      2,
+    );
+    expect(explained.map((r) => r.detail).join(" ")).toContain("core_thing_time_thing");
     rowsRead = 0;
     queries = 0;
     await invokeByName(
@@ -339,13 +349,12 @@ describe("the claim on a room's cost with a long history", () => {
     const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
     const table = objectTableOf(KLASS) as string;
     const ahead = Date.parse("2033-01-01T00:00:00.000Z");
-    const statements: D1PreparedStatement[] = [];
+    const statements: RawStatement[] = [];
     for (let i = 0; i < HISTORY; i += 1) {
       const day = ahead + i * 86_400_000;
       statements.push(
-        env.DB.prepare(
+        rawSql.statement(
           `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("startsAt")}, ${col("endsAt")}, ${col("room")}, ${col("state")}) VALUES (?, ?, ?, 'Ahead', ?, ?, ?, 'scheduled')`,
-        ).bind(
           `ahead${i}`,
           NOW,
           NOW,
@@ -356,7 +365,7 @@ describe("the claim on a room's cost with a long history", () => {
       );
     }
     for (let i = 0; i < statements.length; i += 200) {
-      await env.DB.batch(statements.slice(i, i + 200));
+      await rawSql.batch(statements.slice(i, i + 200));
     }
     rowsRead = 0;
     await invokeByName(
@@ -401,14 +410,13 @@ describe("the claim on a room's cost with a long history", () => {
     const object = getObject(`${ext}.session`);
     const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
     const table = objectTableOf(`${ext}.session`) as string;
-    const statements: D1PreparedStatement[] = [];
+    const statements: RawStatement[] = [];
     // 2,000 of another service's sessions, and 2,000 of this one's in the Trash.
     for (let i = 0; i < 2 * HISTORY; i += 1) {
       const day = Date.parse("2034-01-01T00:00:00.000Z") + i * 86_400_000;
       statements.push(
-        env.DB.prepare(
+        rawSql.statement(
           `INSERT INTO ${table} (id, created_at, updated_at, deleted_at, ${col("service")}, ${col("startsAt")}, ${col("endsAt")}, ${col("state")}) VALUES (?, ?, ?, ?, ?, ?, ?, 'booked')`,
-        ).bind(
           `sess${i}`,
           NOW,
           NOW,
@@ -420,7 +428,7 @@ describe("the claim on a room's cost with a long history", () => {
       );
     }
     for (let i = 0; i < statements.length; i += 200) {
-      await env.DB.batch(statements.slice(i, i + 200));
+      await rawSql.batch(statements.slice(i, i + 200));
     }
     await make(`${ext}.session`, {
       name: "Live",
@@ -437,11 +445,11 @@ describe("the claim on a room's cost with a long history", () => {
     );
     // A scan of the table would read its 4,000 rows.
     expect(rowsRead).toBeLessThan(400);
-    const claim = await env.DB.prepare(
+    const claim = await rawSql.first<{ ends: number }>(
       "SELECT ends FROM core_thing_time WHERE object_type = ? AND thing_record = ?",
-    )
-      .bind(`${ext}.session`, room)
-      .first<{ ends: number }>();
+      `${ext}.session`,
+      room,
+    );
     expect(claim?.ends).toBe(Date.parse("2031-07-01T07:20:00.000Z") / 1000);
   });
 

@@ -1,7 +1,6 @@
 // Stage 41: permissions granted one by one (ADR 0449). A human admin grants a staff account a
 // named permission on top of its role; it is read from the account on every call, additive to
 // the role, replaced by a pack role, and never lets an AI actor do what only a person may.
-import { env } from "cloudflare:workers";
 import { defineExtension, defineTool, toManifest, validateManifest, z } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { toolOperation } from "../src/extensions/tools.ts";
@@ -21,6 +20,7 @@ import {
   staffMayCall,
   staffRightsReach,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { auditChanges, context, createUser, refusal, unique } from "./helpers.ts";
 
@@ -126,9 +126,10 @@ describe("granting records:publish to a member", () => {
   });
 
   it("counts for nothing while a pack role is held", async () => {
-    const row = await env.DB.prepare("SELECT granted_permissions FROM core_user WHERE id = ?")
-      .bind(coach.id)
-      .first<{ granted_permissions: string | null }>();
+    const row = await rawSql.first<{ granted_permissions: string | null }>(
+      "SELECT granted_permissions FROM core_user WHERE id = ?",
+      coach.id,
+    );
     expect(row?.granted_permissions).toBeNull();
     const rights: StaffRights = {
       packRole: { name: "x.door", extension: "x", label: "Door", permissions: [], read: [] },

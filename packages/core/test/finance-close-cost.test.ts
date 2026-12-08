@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CLOSE_CHUNK, closePlan, MAX_CLOSE_LINES, type PeriodBook } from "../src/finance/close.ts";
 import { monthRange } from "../src/finance/day.ts";
 import { type ActingUser, invokeByName, newId } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { createUser } from "./helpers.ts";
 
 let queries = 0;
@@ -120,11 +121,10 @@ describe("the cost of a close", () => {
     expect(queries).toBe(writes);
     expect(queries).toBeLessThan(700);
     expect(maxParams).toBeLessThanOrEqual(100);
-    const stored = await env.DB.prepare(
+    const stored = await rawSql.first(
       "SELECT state, entry_count, line_count, row_count FROM core_finance_period WHERE id = ?",
-    )
-      .bind(id)
-      .first();
+      id,
+    );
     expect(stored).toEqual({
       state: "closed",
       entry_count: 1000,
@@ -136,11 +136,10 @@ describe("the cost of a close", () => {
   }, 180_000);
 
   it("lists the months in a few statements, however many are closed", async () => {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES ('finance_installed_at', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(JSON.stringify("2023-01-01T00:00:00.000Z"))
-      .run();
+      JSON.stringify("2023-01-01T00:00:00.000Z"),
+    );
     queries = 0;
     await invokeByName(
       "finance.periods",

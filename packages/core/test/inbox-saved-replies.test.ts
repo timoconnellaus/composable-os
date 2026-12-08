@@ -7,6 +7,7 @@ import { PendingApprovalError, toOperationError } from "../src/errors.ts";
 import { checkManifest } from "../src/extensions/install.ts";
 import { messageStatements, newConversationStatement } from "../src/inbox/index.ts";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest } from "./extension-helpers.ts";
 import { createPerson } from "./fixtures.ts";
 import { context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
@@ -307,12 +308,11 @@ describe("saved replies: people only", () => {
 
   it("audits a saved reply's title and channels, never its words", async () => {
     const reply = await create(member, { body: "The secret password is swordfish" });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ input: string; diff: string }>(
       `SELECT a.input, c.diff FROM core_audit a JOIN core_audit_changes c ON c.audit_id = a.id
        WHERE c.record_id = ?`,
-    )
-      .bind(reply.id)
-      .all<{ input: string; diff: string }>();
+      reply.id,
+    );
     expect(results.length).toBeGreaterThan(0);
     expect(JSON.stringify(results)).not.toContain("swordfish");
   });
@@ -437,14 +437,17 @@ describe("the saved replies' cost", () => {
     const many = await createUser("member");
     const seed = async (owner: string, count: number) => {
       const now = new Date().toISOString();
-      await env.DB.prepare(
+      await rawSql.run(
         `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
          INSERT INTO core_saved_reply (id, title, body, channels, owner_id, created_at, updated_at)
          SELECT 'svr_' || ? || '_' || i, 'Reply ' || printf('%04d', i), 'Hello', '["email","chat"]',
            ?, ?, ? FROM n`,
-      )
-        .bind(count, owner, owner, now, now)
-        .run();
+        count,
+        owner,
+        owner,
+        now,
+        now,
+      );
     };
     await seed(few.id, 3);
     await seed(many.id, 150);
@@ -535,11 +538,10 @@ describe("making a Person from an unknown sender is one write (review of PR #494
       ),
     );
     expect(again.code).toBe("conflict");
-    const named = await env.DB.prepare(
+    const named = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_person_emails WHERE email = ?",
-    )
-      .bind(sender.toLowerCase())
-      .first<{ n: number }>();
+      sender.toLowerCase(),
+    );
     expect(named?.n).toBe(1);
   });
 
@@ -560,11 +562,10 @@ describe("making a Person from an unknown sender is one write (review of PR #494
         )
       ).code,
     ).toBe("conflict");
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_person_emails WHERE email = ?",
-    )
-      .bind(sender.toLowerCase())
-      .first<{ n: number }>();
+      sender.toLowerCase(),
+    );
     expect(left?.n).toBe(0);
   });
 

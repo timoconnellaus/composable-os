@@ -6,14 +6,15 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { closePlan, periodBook } from "../src/finance/close.ts";
 import { rangeOf } from "../src/finance/periods.ts";
 import { type ActingUser, invokeByName, newId } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 describe("the first month's change and the first close, racing", () => {
@@ -78,9 +79,9 @@ describe("the first month's change and the first close, racing", () => {
     }
     expect(fired).toBe(true);
     expect((error as { details?: { rule?: string } }).details?.rule).toBe("finance_started");
-    const stored = await env.DB.prepare(
+    const stored = await rawSql.first<{ value: string }>(
       "SELECT value FROM core_settings WHERE key = 'finance_settings'",
-    ).first<{ value: string }>();
+    );
     expect(stored?.value ?? "{}").not.toContain("2030-01");
     const out = (await invokeByName(
       "finance.periods",

@@ -10,6 +10,7 @@ import { createCrmDb } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -238,22 +239,22 @@ const crewPlace = (who: ActingUser, visitId: string, startsAt: string, endsAt: s
 const ref = (object: string, id: string) => ({ object, id });
 
 async function rows(account: string) {
-  return (
-    await env.DB.prepare("SELECT * FROM core_time_entry WHERE account_id = ? ORDER BY starts")
-      .bind(account)
-      .all<Record<string, unknown>>()
-  ).results;
+  return await rawSql.all<Record<string, unknown>>(
+    "SELECT * FROM core_time_entry WHERE account_id = ? ORDER BY starts",
+    account,
+  );
 }
 async function row(id: string) {
-  return env.DB.prepare("SELECT * FROM core_time_entry WHERE id = ?")
-    .bind(id)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>("SELECT * FROM core_time_entry WHERE id = ?", id);
 }
 const named = async (role: "admin" | "member", name: string, grants: string[] = []) => {
   const user = await createUser(role);
-  await env.DB.prepare("UPDATE core_user SET name = ?, granted_permissions = ? WHERE id = ?")
-    .bind(name, grants.length ? JSON.stringify(grants) : null, user.id)
-    .run();
+  await rawSql.run(
+    "UPDATE core_user SET name = ?, granted_permissions = ? WHERE id = ?",
+    name,
+    grants.length ? JSON.stringify(grants) : null,
+    user.id,
+  );
   return user;
 };
 
@@ -300,16 +301,14 @@ beforeAll(async () => {
     admin = await named("admin", "Admin Ada");
     for (const pack of [A, B, OTHER]) {
       const account = await createUser("member");
-      await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-        .bind(account.id)
-        .run();
+      await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", account.id);
       extAccount[pack] = account;
     }
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(JSON.stringify("UTC"), BEFORE)
-      .run();
+      JSON.stringify("UTC"),
+      BEFORE,
+    );
     const other = {
       id: OTHER,
       version: "1.0.0",
@@ -344,11 +343,14 @@ beforeAll(async () => {
       await reconcile(m, BEFORE);
       // No pack here declares the roster's rules (`staffing`): Rostering is not installed.
       const installed = { ...m, grantable: [`${id}:manage`, `${id}:work`] };
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-      )
-        .bind(id, JSON.stringify(installed), admin.id, BEFORE, BEFORE)
-        .run();
+        id,
+        JSON.stringify(installed),
+        admin.id,
+        BEFORE,
+        BEFORE,
+      );
     }
     for (const [map, pack] of [
       [steps, A],
@@ -945,16 +947,15 @@ describe("forRecord's cost", () => {
     const who = await named("member", `Cost ${places}`);
     const j = await job(`Cost job ${places}`);
     const v = await visit(j);
-    const list: D1PreparedStatement[] = [];
+    const list: RawStatement[] = [];
     for (let i = 0; i < places; i++) {
       const day = new Date(Date.parse("2026-03-01T00:00:00Z") + i * 86_400_000);
       const starts = day.toISOString().replace("T00:00:00.000Z", "T08:00:00.000Z");
       const ends = day.toISOString().replace("T00:00:00.000Z", "T09:00:00.000Z");
       const place = await crewPlace(who, v, starts, ends);
       list.push(
-        env.DB.prepare(
+        rawSql.statement(
           "INSERT INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, against_object, against_record, made_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'UTC', ?, 'entered', 'approved', ?, ?, ?, ?, ?)",
-        ).bind(
           `tme_cost${places}_${i}`,
           who.id,
           Date.parse(starts) / 1000,
@@ -968,7 +969,7 @@ describe("forRecord's cost", () => {
         ),
       );
     }
-    await env.DB.batch(list);
+    await rawSql.batch(list);
     return j;
   }
 

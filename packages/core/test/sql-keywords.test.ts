@@ -3,10 +3,10 @@
 // not take bare gets the column `<word>_` (naming.ts, RESERVED_COLUMN_WORDS). This file probes
 // every SQLite keyword against D1, so the list cannot drift from what D1 refuses, and runs the
 // record operations on fields with such names.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, columnName, invoke, RESERVED_COLUMN_WORDS } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -30,11 +30,11 @@ async function takesBare(column: string, n: number): Promise<boolean> {
     `CREATE INDEX ${t}_i ON ${t} (${column})`,
   ];
   try {
-    for (const step of steps) await env.DB.prepare(step).run();
-    const read = await env.DB.prepare(
+    for (const step of steps) await rawSql.run(step);
+    const read = await rawSql.all(
       `SELECT ${column} FROM ${t}_v WHERE ${column} = 'z' ORDER BY ${column}`,
-    ).all();
-    return JSON.stringify(read.results) === JSON.stringify([{ [column]: "z" }]);
+    );
+    return JSON.stringify(read) === JSON.stringify([{ [column]: "z" }]);
   } catch {
     return false;
   }

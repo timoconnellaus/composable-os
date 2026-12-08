@@ -4,7 +4,6 @@
 // integration host's flag gives that default, only for the sign-in kind the gatekeeper gave, and
 // the approval policy and the floor still decide. The runner's side is
 // apps/runner/test-two-clients/host-mail.test.ts.
-import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -23,6 +22,7 @@ import {
   signInMailState,
   submitOutbound,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset } from "./helpers.ts";
 
 const ready: HostMailSender = {
@@ -71,9 +71,9 @@ function signIn(overrides: Partial<OutboundSubmission> = {}, tag = "email.signin
 
 // Storage is the file's: each test starts with the kind as migration 0491 leaves it.
 beforeEach(async () => {
-  await env.DB.prepare(
+  await rawSql.run(
     "UPDATE core_outbound_kind SET auto_approve = 0, updated_by = NULL WHERE tag = 'email.signin'",
-  ).run();
+  );
 });
 
 async function setKind(admin: ActingUser, enabled: boolean) {
@@ -208,18 +208,15 @@ describe("where the host's mail goes from", () => {
     } as unknown as IntegrationRuntime;
     expect(await hostMailSenderInUse(db.query, counting)).toEqual(ready);
     expect(asked).toBe(1);
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES ('customer_email_connection', '\"con_chosen\"', ?)",
-    )
-      .bind(new Date().toISOString())
-      .run();
+      new Date().toISOString(),
+    );
     try {
       expect(await hostMailSenderInUse(db.query, counting)).toBeNull();
       expect(asked).toBe(1);
     } finally {
-      await env.DB.prepare(
-        "DELETE FROM core_settings WHERE key = 'customer_email_connection'",
-      ).run();
+      await rawSql.run("DELETE FROM core_settings WHERE key = 'customer_email_connection'");
     }
   });
 });
@@ -270,9 +267,10 @@ describe("the settings say so", () => {
     ).rejects.toThrow(/cannot send customer mail/);
     await invokeByName("customer.settings.update", { emailConnectionId: null }, context(admin));
     expect(
-      await env.DB.prepare("SELECT COUNT(*) AS n FROM core_integration_connection WHERE id = ?")
-        .bind(HOST_MAIL_CONNECTION_ID)
-        .first<{ n: number }>(),
+      await rawSql.first<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM core_integration_connection WHERE id = ?",
+        HOST_MAIL_CONNECTION_ID,
+      ),
     ).toEqual({ n: 0 });
   });
 });

@@ -64,9 +64,26 @@ const postgresHelpers: Plugin = {
   },
 };
 
+/**
+ * `./database.ts` (the test run's database and `rawSql`, stage 67 step 4), imported from anywhere in
+ * test/, is test/postgres/database.ts: the same exports over the file's schema.
+ */
+const postgresDatabase: Plugin = {
+  name: "cos-postgres-database",
+  enforce: "pre",
+  resolveId(source, importer) {
+    if (source !== "./database.ts" || !importer) return null;
+    const file = importer.split("?")[0] ?? "";
+    return file.startsWith(here("./test/")) && !file.startsWith(here("./test/postgres/"))
+      ? here("./test/postgres/database.ts")
+      : null;
+  },
+};
+
 export default defineConfig({
   plugins: [
     postgresHelpers,
+    postgresDatabase,
     knownFailures,
     cloudflareTest({
       miniflare: {

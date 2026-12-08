@@ -3,10 +3,10 @@
 // share, so tax collected on invoice payments is the document's (never zero), a refund's tax is
 // its own (an 11.00 refund of a 110.00 invoice gives back 1.00, not the invoice's 10.00), and
 // `rec_order.net` is nothing for an invoice nothing was paid on, unpaid or voided.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { localMonthAt } from "../src/finance/day.ts";
 import { type ActingUser, memoryEventSink } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import { CURRENCY, run } from "./order-fixtures.ts";
 import { paymentsDouble } from "./payments-double.ts";
@@ -24,7 +24,7 @@ const staff = () => context(admin, { integrations: runtime, events });
 
 async function versionOf(table: "core_invoice" | "core_credit_note", id: string) {
   return (
-    (await env.DB.prepare(`SELECT version FROM ${table} WHERE id = ?`).bind(id).first()) as {
+    (await rawSql.first(`SELECT version FROM ${table} WHERE id = ?`, id)) as {
       version: number;
     }
   ).version;
@@ -64,11 +64,10 @@ async function record(invoiceId: string, amount: number) {
 
 beforeAll(async () => {
   admin = await createUser("admin");
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify(ZONE))
-    .run();
+    JSON.stringify(ZONE),
+  );
   await run(
     "order.settings.update",
     { currency: CURRENCY, returnOrigins: ["https://shop.example.com"] },
@@ -95,11 +94,10 @@ beforeAll(async () => {
 }, 60_000);
 
 async function orderRow(id: string) {
-  return (await env.DB.prepare(
+  return (await rawSql.first(
     "SELECT o.tax_amount, o.tax_refunded, v.net FROM core_order o JOIN rec_order v ON v.id = o.id WHERE o.id = ?",
-  )
-    .bind(id)
-    .first()) as { tax_amount: number; tax_refunded: number; net: number };
+    id,
+  )) as { tax_amount: number; tax_refunded: number; net: number };
 }
 
 describe("invoice payments and refunds in the book (review item 7)", () => {
@@ -109,11 +107,10 @@ describe("invoice payments and refunds in the book (review item 7)", () => {
     expect(await orderRow(inv.orderId)).toEqual({ tax_amount: 0, tax_refunded: 0, net: 0 });
     await record(inv.id, 3_333);
     await record(inv.id, 7_667);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ amount: number; tax_amount: number }>(
       "SELECT amount, tax_amount FROM core_order_payment WHERE order_id = ? ORDER BY received_at, amount",
-    )
-      .bind(inv.orderId)
-      .all<{ amount: number; tax_amount: number }>();
+      inv.orderId,
+    );
     // 10.00 of tax: 3.03 on the first payment (half up), and what is left on the last.
     expect(results.map((r) => r.tax_amount).sort((a, b) => a - b)).toEqual([303, 697]);
     expect(await orderRow(inv.orderId)).toEqual({
@@ -151,11 +148,10 @@ describe("invoice payments and refunds in the book (review item 7)", () => {
       { id: inv.orderId, paymentId: paid.paymentId, kind: "transfer", reason: "Cancelled" },
       staff(),
     );
-    const refund = await env.DB.prepare(
+    const refund = await rawSql.first(
       "SELECT amount, tax_amount FROM core_order_refund WHERE order_id = ?",
-    )
-      .bind(inv.orderId)
-      .first();
+      inv.orderId,
+    );
     expect(refund).toEqual({ amount: 1_100, tax_amount: 100 });
     expect(await orderRow(inv.orderId)).toEqual({ tax_amount: 100, tax_refunded: 100, net: 0 });
     const month = localMonthAt(Math.floor(Date.now() / 1000), ZONE);
@@ -221,11 +217,10 @@ async function creditIssued(input: Record<string, unknown>) {
 }
 
 async function carried(orderId: string) {
-  const row = (await env.DB.prepare(
+  const row = (await rawSql.first(
     "SELECT tax_amount - tax_refunded AS net FROM core_order WHERE id = ?",
-  )
-    .bind(orderId)
-    .first()) as { net: number };
+    orderId,
+  )) as { net: number };
   return row.net;
 }
 
@@ -241,11 +236,10 @@ describe("mixed rates and credit notes (second review, item 1)", () => {
       { id: inv.orderId, paymentId: paid.paymentId, kind: "transfer", reason: "Room" },
       staff(),
     );
-    const refund = await env.DB.prepare(
+    const refund = await rawSql.first(
       "SELECT amount, tax_amount FROM core_order_refund WHERE order_id = ?",
-    )
-      .bind(inv.orderId)
-      .first();
+      inv.orderId,
+    );
     expect(refund).toEqual({ amount: 5_000, tax_amount: null });
     expect(await carried(inv.orderId)).toBe(909);
   });
@@ -254,9 +248,10 @@ describe("mixed rates and credit notes (second review, item 1)", () => {
     const inv = await mixedInvoice();
     await creditIssued({ invoiceId: inv.id, lines: [{ lineId: inv.taxed.id }], settle: "reduce" });
     await record(inv.id, 5_000);
-    const pay = await env.DB.prepare("SELECT tax_amount FROM core_order_payment WHERE order_id = ?")
-      .bind(inv.orderId)
-      .first();
+    const pay = await rawSql.first(
+      "SELECT tax_amount FROM core_order_payment WHERE order_id = ?",
+      inv.orderId,
+    );
     expect(pay).toEqual({ tax_amount: null });
     expect(await carried(inv.orderId)).toBe(0);
   });
@@ -265,11 +260,10 @@ describe("mixed rates and credit notes (second review, item 1)", () => {
     const inv = await mixedInvoice();
     await record(inv.id, 14_999);
     await record(inv.id, 1);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ amount: number; tax: number }>(
       "SELECT amount, coalesce(tax_amount, 0) AS tax FROM core_order_payment WHERE order_id = ?",
-    )
-      .bind(inv.orderId)
-      .all<{ amount: number; tax: number }>();
+      inv.orderId,
+    );
     for (const r of results) expect(r.tax).toBeLessThanOrEqual(r.amount);
     expect(await carried(inv.orderId)).toBe(909);
   });
@@ -289,17 +283,16 @@ describe("mixed rates and credit notes (second review, item 1)", () => {
       const recorded: string[] = [];
       let settled = false;
       for (let step = 0; step < 8 && !settled; step += 1) {
-        const order = await env.DB.prepare(
+        const order = await rawSql.first<{
+          state: string;
+          total: number;
+          paid: number;
+          credited: number;
+          refunded: number;
+        }>(
           "SELECT state, total, paid, credited, refunded FROM core_order WHERE id = ?",
-        )
-          .bind(inv.orderId)
-          .first<{
-            state: string;
-            total: number;
-            paid: number;
-            credited: number;
-            refunded: number;
-          }>();
+          inv.orderId,
+        );
         if (!order || order.state === "cancelled" || order.state === "refunded") break;
         const owed = order.total - order.paid - order.credited;
         const choice = random(5);
@@ -326,11 +319,10 @@ describe("mixed rates and credit notes (second review, item 1)", () => {
             });
           } else {
             // Pay back what a credit note owes by hand, if any.
-            const owedBack = await env.DB.prepare(
+            const owedBack = await rawSql.first<{ payment_ref: string }>(
               "SELECT payment_ref FROM core_credit_note_refund WHERE order_id = ? AND method = 'recorded' AND paid_back_at IS NULL LIMIT 1",
-            )
-              .bind(inv.orderId)
-              .first<{ payment_ref: string }>();
+              inv.orderId,
+            );
             if (owedBack) {
               await run(
                 "order.recordRefund",
@@ -346,16 +338,14 @@ describe("mixed rates and credit notes (second review, item 1)", () => {
         }
         runs += 1;
         // What is still asked: the invoice less its credit notes, and the tax in it.
-        const docs = (await env.DB.prepare(
+        const docs = (await rawSql.first(
           "SELECT i.total - coalesce((SELECT sum(total) FROM core_credit_note WHERE invoice_id = i.id AND state = 'issued'), 0) AS asked, i.tax_total - coalesce((SELECT sum(tax_total) FROM core_credit_note WHERE invoice_id = i.id AND state = 'issued'), 0) AS tax FROM core_invoice i WHERE i.id = ?",
-        )
-          .bind(inv.id)
-          .first()) as { asked: number; tax: number };
-        const now = await env.DB.prepare(
+          inv.id,
+        )) as { asked: number; tax: number };
+        const now = await rawSql.first<{ paid: number; refunded: number; kept: number }>(
           "SELECT paid, refunded, tax_amount - tax_refunded AS kept FROM core_order WHERE id = ?",
-        )
-          .bind(inv.orderId)
-          .first<{ paid: number; refunded: number; kept: number }>();
+          inv.orderId,
+        );
         if (!now) break;
         expect(now.kept).toBeGreaterThanOrEqual(0);
         if (moneyAct) {
@@ -375,11 +365,10 @@ describe("mixed rates and credit notes (second review, item 1)", () => {
       // Then settle it with money: pay back what is owed back by hand, and pay what is owed.
       if (!settled) {
         for (;;) {
-          const owedBack = await env.DB.prepare(
+          const owedBack = await rawSql.first<{ payment_ref: string }>(
             "SELECT payment_ref FROM core_credit_note_refund WHERE order_id = ? AND method = 'recorded' AND paid_back_at IS NULL LIMIT 1",
-          )
-            .bind(inv.orderId)
-            .first<{ payment_ref: string }>();
+            inv.orderId,
+          );
           if (!owedBack) break;
           await run(
             "order.recordRefund",
@@ -387,24 +376,23 @@ describe("mixed rates and credit notes (second review, item 1)", () => {
             staff(),
           );
         }
-        const order = await env.DB.prepare(
-          "SELECT state, total, paid, credited FROM core_order WHERE id = ?",
-        )
-          .bind(inv.orderId)
-          .first<{ state: string; total: number; paid: number; credited: number }>();
+        const order = await rawSql.first<{
+          state: string;
+          total: number;
+          paid: number;
+          credited: number;
+        }>("SELECT state, total, paid, credited FROM core_order WHERE id = ?", inv.orderId);
         const owed = order ? order.total - order.paid - order.credited : 0;
         if (order && owed > 0 && (order.state === "pending" || order.state === "part_paid")) {
           const last = await record(inv.id, owed);
-          const docs = (await env.DB.prepare(
+          const docs = (await rawSql.first(
             "SELECT i.tax_total - coalesce((SELECT sum(tax_total) FROM core_credit_note WHERE invoice_id = i.id AND state = 'issued'), 0) AS tax FROM core_invoice i WHERE i.id = ?",
-          )
-            .bind(inv.id)
-            .first()) as { tax: number };
-          const lastTax = (await env.DB.prepare(
+            inv.id,
+          )) as { tax: number };
+          const lastTax = (await rawSql.first(
             "SELECT coalesce(tax_amount, 0) AS tax FROM core_order_payment WHERE event_id = ?",
-          )
-            .bind(last.paymentId)
-            .first()) as { tax: number };
+            last.paymentId,
+          )) as { tax: number };
           const kept = await carried(inv.orderId);
           expect(kept).toBeLessThanOrEqual(Math.max(0, docs.tax));
           // Exact, unless the settling payment could not carry all it should (never more than its

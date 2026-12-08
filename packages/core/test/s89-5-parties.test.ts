@@ -3,11 +3,11 @@
 // object that declares `parties: { roles }` with that object's own permissions, every record a
 // person or organisation is on across objects, the Trash, merge and erase carrying parties, and
 // Deals' participants carried onto parties when the pack upgrades (dry run counted first).
-import { env } from "cloudflare:workers";
 import deals from "@composable-os/pack-deals";
 import { type ExtensionManifest, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import dealsBefore from "./fixtures/s89-5-deals-before.json";
 import { context, createUser, refusal, unique } from "./helpers.ts";
@@ -117,17 +117,15 @@ const on = async (object: string, id: string) =>
   (await list(object, id)).items.map((p) => `${p.who.object}:${p.who.id}:${p.role}`).sort();
 /** core_party's rows that name `value` in any column (whatever the columns are called). */
 const partyRows = async (value: string) =>
-  (await env.DB.prepare("SELECT * FROM core_party").all<Record<string, unknown>>()).results.filter(
-    (row) => Object.values(row).includes(value),
+  (await rawSql.all<Record<string, unknown>>("SELECT * FROM core_party")).filter((row) =>
+    Object.values(row).includes(value),
   );
 
 describe("core_party (migration 1830)", () => {
   it("given the migrations, then core_party holds the record, a person or an organisation, a role, a note and who added it", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name FROM pragma_table_info('core_party')",
-    ).all<{
+    const results = await rawSql.all<{
       name: string;
-    }>();
+    }>("SELECT name FROM pragma_table_info('core_party')");
     const cols = results.map((r) => r.name);
     expect(cols.length).toBeGreaterThan(0);
     for (const part of [/record/, /person/, /organisation/, /role/, /note/, /added|by/]) {
@@ -319,16 +317,18 @@ describe("Deals' participants are carried onto parties", () => {
     // Deals as installed today (the participant object, no parties), as a host has it.
     await reconcile(before);
     const stamp = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:deals', 'Deals', 'deals@extensions.crm.invalid', 0, ?, ?, 'member', 'extension')",
-    )
-      .bind(stamp, stamp)
-      .run();
-    await env.DB.prepare(
+      stamp,
+      stamp,
+    );
+    await rawSql.run(
       "INSERT OR REPLACE INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('deals', 'shipped', 'active', ?, 'test', ?, 'extension:deals', ?, ?)",
-    )
-      .bind(before.version, JSON.stringify(before), stamp, stamp)
-      .run();
+      before.version,
+      JSON.stringify(before),
+      stamp,
+      stamp,
+    );
 
     const made: { deal: string; person: string; role: string; note: string | null }[] = [];
     for (const [role, note] of [

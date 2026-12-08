@@ -1,7 +1,6 @@
 // Stage 23, acceptance criterion 4 (ADR 0419): sessions for native apps. A reused refresh token
 // ends the session; a session unused past the setting is ended; tokens are one audience's; a
 // person lists and ends their own sessions by device name.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   ACCESS_TOKEN_TTL_MS,
@@ -15,6 +14,7 @@ import {
   refreshDeviceSession,
   resolveAccessToken,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -33,11 +33,14 @@ beforeAll(async () => {
   personId = person.id;
   customerId = `cus_${unique("tok")}`;
   const at = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_customer (id, person_id, email, email_verified, status, link_state, created_at, updated_at) VALUES (?, ?, ?, 1, 'active', 'linked', ?, ?)",
-  )
-    .bind(customerId, personId, `${unique("tok")}@example.com`, at, at)
-    .run();
+    customerId,
+    personId,
+    `${unique("tok")}@example.com`,
+    at,
+    at,
+  );
 });
 
 const reason = (promise: Promise<unknown>) =>
@@ -73,9 +76,10 @@ describe("tokens", () => {
     const later = new Date(now.getTime() + ACCESS_TOKEN_TTL_MS + 1);
     expect(await reason(resolveAccessToken(db, t.accessToken, later))).toBe("token_expired");
     // Only hashes are stored.
-    const row = await env.DB.prepare("SELECT * FROM core_device_session WHERE id = ?")
-      .bind(t.sessionId)
-      .first<Record<string, string>>();
+    const row = await rawSql.first<Record<string, string>>(
+      "SELECT * FROM core_device_session WHERE id = ?",
+      t.sessionId,
+    );
     expect(JSON.stringify(row)).not.toContain(t.accessToken);
     expect(JSON.stringify(row)).not.toContain(t.refreshToken);
   });

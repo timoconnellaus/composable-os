@@ -17,6 +17,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ActingUser } from "../src/index.ts";
 import { planMembers, planTimetable, readMembers, readTimetable } from "../src/outside/ingest.ts";
+import { rawSql } from "./database.ts";
 import { createUser } from "./helpers.ts";
 
 let queries = 0;
@@ -157,15 +158,23 @@ describe("the cost of a load", () => {
     const persons = [];
     for (let i = 0; i < 300; i++) {
       persons.push(
-        env.DB.prepare(
+        rawSql.statement(
           "INSERT INTO core_person (id, display_name, created_at, updated_at) VALUES (?, ?, ?, ?)",
-        ).bind(`per_cost${i}`, `Cost ${i}`, NOW, NOW),
-        env.DB.prepare(
+          `per_cost${i}`,
+          `Cost ${i}`,
+          NOW,
+          NOW,
+        ),
+        rawSql.statement(
           "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, 1, 0, ?)",
-        ).bind(`eml_cost${i}`, `per_cost${i}`, `cost${i}@cost.example.com`, NOW),
+          `eml_cost${i}`,
+          `per_cost${i}`,
+          `cost${i}@cost.example.com`,
+          NOW,
+        ),
       );
     }
-    await env.DB.batch(persons);
+    await rawSql.batch(persons);
   });
 
   it("loads a members list of 3,000 rows with 800 members within 250 statements", async () => {
@@ -185,9 +194,9 @@ describe("the cost of a load", () => {
     expect(queries).toBeLessThanOrEqual(250);
     expect(queries).toBeLessThan(60);
     expect(maxParams).toBeLessThanOrEqual(100);
-    const rows = await env.DB.prepare("SELECT count(*) AS n FROM core_outside_person").first<{
+    const rows = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_outside_person");
     expect(rows?.n).toBe(800);
 
     // Loading it again (every link held now) costs the same, not a statement per row.
