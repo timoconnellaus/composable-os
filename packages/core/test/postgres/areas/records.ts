@@ -40,6 +40,7 @@ export const area: PostgresArea = {
     "test/place-fields.test.ts",
     "test/record-files.test.ts",
     "test/record-tabs.test.ts",
+    "test/record-views.test.ts",
     "test/record.test.ts",
     "test/relative-week.test.ts",
     "test/restricted-fields.test.ts",

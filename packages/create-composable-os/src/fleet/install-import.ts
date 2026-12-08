@@ -9,6 +9,7 @@
 // embeddings tick.
 
 import { rebuildRecordViews } from "@composable-os/core/record-views";
+import { createCrmDb } from "@composable-os/db";
 import {
   type ExportSource,
   importDatabase,
@@ -88,7 +89,7 @@ export async function importIntoD1(input: {
       }
     },
   });
-  const made = await rebuildRecordViews(db, coreViews);
+  const made = await rebuildRecordViews(createCrmDb(db), coreViews);
   input.log(`  views: ${made.views} made from this release's definitions`);
   // The new index is empty: every record the export had embedded is queued again.
   const now = new Date().toISOString();
