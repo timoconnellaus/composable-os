@@ -17,6 +17,15 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architec
 Status: **spec proposed (2026-11-26)**. Not built until its interview settles the questions at its
 end.
 
+> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): Postgres is the only
+> database, so the thread's tables are in the one migration set and use Postgres's own types
+> (`timestamptz`, `jsonb`; ADR 1101's decision 8), not ISO text and JSON as text. On Cloudflare the
+> assistant's Durable Objects (`AssistantAgent`, `AgentJob`) keep their own storage and alarms
+> "until stages 72 and 73 say otherwise": whether Cloudflare's thread moves to these tables too is
+> this stage's interview to ask. Stage 68's jobs and schedules run on both targets, so the agent
+> jobs' 10-minute cron is one of its schedules on Cloudflare as well. The spec still needs its
+> interview.
+
 ## Goal
 
 On the AWS target a member of staff has the same assistant as on Cloudflare: one thread, turns
