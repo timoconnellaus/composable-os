@@ -20,11 +20,11 @@ import {
   refreshSchemaRegistry,
   runChecklistDue,
 } from "@composable-os/core";
-import { catalogue, jsonColumn } from "@composable-os/db";
+import { catalogue, flag, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
-import { rawSql } from "./database.ts";
+import { dialect, rawSql } from "./database.ts";
 import { createAdmin, db, host, queriesOf, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -399,8 +399,8 @@ describe("who ticks", () => {
     await tick(person, s, 0, { note: "Two floats short" });
     // The note is the person's and the rosterers': never in the audit log, a tool run or a notice.
     for (const query of [
-      "SELECT input || coalesce(result, '') || coalesce(error, '') AS t FROM core_audit",
-      "SELECT coalesce(error, '') || logs || operations AS t FROM core_extension_runs",
+      "SELECT CAST(input AS text) || coalesce(CAST(result AS text), '') || coalesce(CAST(error AS text), '') AS t FROM core_audit",
+      "SELECT coalesce(CAST(error AS text), '') || CAST(logs AS text) || CAST(operations AS text) AS t FROM core_extension_runs",
       "SELECT title || coalesce(body, '') AS t FROM core_notifications",
     ]) {
       const results = await rawSql.all<{ t: string }>(query);
@@ -451,15 +451,15 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
       ],
       ["DELETE FROM core_checklist_tick WHERE run_id = ?", [id]],
       [
-        "INSERT OR REPLACE INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', 'x', 'x', 0, ?)",
+        "INSERT OR REPLACE INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', 'x', 'x', FALSE, ?)",
         [tickId, id, now],
       ],
       [
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', 'x', 'x', 0, ?) ON CONFLICT (id) DO UPDATE SET note = 'x'",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', 'x', 'x', FALSE, ?) ON CONFLICT (id) DO UPDATE SET note = 'x'",
         [tickId, id, now],
       ],
       [
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES ('ckt_new', ?, 0, 'cleared', 'x', 'x', 0, ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES ('ckt_new', ?, 0, 'cleared', 'x', 'x', FALSE, ?)",
         [id, now],
       ],
       ["UPDATE core_checklist_run SET state = 'open', closed_at = NULL WHERE id = ?", [id]],
@@ -483,6 +483,8 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
         [SHIFT, s, now],
       ],
     ] as const) {
+      // SQLite's OR REPLACE shapes: Postgres has no such statement to refuse.
+      if (dialect !== "d1" && statement[0].includes(" OR REPLACE ")) continue;
       const error = await rawSql.run(statement[0], ...statement[1]).then(
         () => null,
         (e: Error) => e.message,
@@ -513,6 +515,8 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
       ["UPDATE core_checklist_note SET text = 'x' WHERE id = ?", [noteId]],
       ["DELETE FROM core_checklist_note WHERE id = ?", [noteId]],
     ] as const) {
+      // SQLite's OR REPLACE shapes: Postgres has no such statement to refuse.
+      if (dialect !== "d1" && statement[0].includes(" OR REPLACE ")) continue;
       const error = await rawSql.run(statement[0], ...statement[1]).then(
         () => null,
         (e: Error) => e.message,
@@ -548,7 +552,7 @@ describe("a run not done by its close and grace is missed", () => {
     expect(jsonColumn(r?.missed_steps ?? "[]")).toEqual([1]);
     const v = await view(person, s);
     expect(v.run?.steps.map((x) => x.missed)).toEqual([false, true]);
-    const told = await rawSql.all<{ user_id: string; body: string; human_only: number }>(
+    const told = await rawSql.all<{ user_id: string; body: string; human_only: unknown }>(
       "SELECT user_id, title, body, human_only FROM core_notifications WHERE title LIKE ?",
       `%${name}%`,
     );
@@ -556,7 +560,7 @@ describe("a run not done by its close and grace is missed", () => {
     expect(told.every((n) => n.body.includes("Heating on") && !n.body.includes("Unlock"))).toBe(
       true,
     );
-    expect(told.every((n) => n.human_only === 1)).toBe(true);
+    expect(told.every((n) => flag(n.human_only))).toBe(true);
     // Missed is closed too.
     expect(await rule(tick(person, s, 1))).toMatch(/checklist_(closed|window)/);
   });
@@ -914,14 +918,16 @@ describe("reassigned mid-run, and every tick kept (items 3 and 4)", () => {
       ["UPDATE OR REPLACE core_checklist_tick SET position = 0 WHERE id = ?", [t?.id]],
       ["DELETE FROM core_checklist_tick WHERE id = ?", [t?.id]],
       [
-        "INSERT OR REPLACE INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'cleared', 'x', 'x', 0, ?)",
+        "INSERT OR REPLACE INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'cleared', 'x', 'x', FALSE, ?)",
         [t?.id, t?.run_id, now],
       ],
       [
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'cleared', 'x', 'x', 0, ?) ON CONFLICT (id) DO UPDATE SET state = 'cleared'",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'cleared', 'x', 'x', FALSE, ?) ON CONFLICT (id) DO UPDATE SET state = 'cleared'",
         [t?.id, t?.run_id, now],
       ],
     ] as const) {
+      // SQLite's OR REPLACE shapes: Postgres has no such statement to refuse.
+      if (dialect !== "d1" && statement[0].includes(" OR REPLACE ")) continue;
       const error = await rawSql.run(statement[0], ...statement[1]).then(
         () => null,
         (e: Error) => e.message,
@@ -1020,11 +1026,17 @@ describe("the largest checklist (item 8) and required steps only (item 9)", () =
     }
     const at = new Date(Date.now() + 50 * DAY - HOUR);
     await runChecklistDue(db, { clock: () => at });
-    const made = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_checklist_run WHERE record_id IN (SELECT value FROM json_each(?))",
-      JSON.stringify(ids),
-    );
-    expect(made?.n).toBe(200);
+    // In parts of 100: D1 binds at most 100 values a statement.
+    let made = 0;
+    for (let i = 0; i < ids.length; i += 100) {
+      const part = ids.slice(i, i + 100);
+      const row = await rawSql.first<{ n: number }>(
+        `SELECT count(*) AS n FROM core_checklist_run WHERE record_id IN (${part.map(() => "?").join(", ")})`,
+        ...part,
+      );
+      made += Number(row?.n ?? 0);
+    }
+    expect(made).toBe(200);
     // Missed: only the required steps nobody ticked.
     const late = new Date(Date.now() + 50 * DAY + 8 * HOUR + 3 * HOUR);
     await runChecklistDue(db, { clock: () => late });
@@ -1189,7 +1201,7 @@ describe("a step's ticks are capped (second review, item 6)", () => {
     const runId = (await runRow(s))?.id;
     const error = await rawSql
       .run(
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES ('ckt_over', ?, 0, 'done', ?, ?, 0, ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES ('ckt_over', ?, 0, 'done', ?, ?, FALSE, ?)",
         runId,
         person.id,
         person.id,
