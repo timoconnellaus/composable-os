@@ -8,6 +8,7 @@
 //   host's orders or sign-in mail) is refused, and nothing is queued;
 // - an acceptance's copy, from the acceptance's own row, reaches the address it holds.
 // All text here is fixture text.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -17,6 +18,7 @@ import {
   SYSTEM_USER,
   sendAgreementCopies,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
@@ -119,11 +121,11 @@ describe("the host's agreements mail", () => {
       origin: string;
       input: string;
     }>(
-      "SELECT actor, user_id, origin, input FROM core_audit WHERE operation = 'integration.outbound' AND input LIKE ? ORDER BY at DESC",
+      "SELECT actor, user_id, origin, input FROM core_audit WHERE operation = 'integration.outbound' AND CAST(input AS text) LIKE ? ORDER BY at DESC",
       "%fake.agreement%",
     );
     expect(audit).toMatchObject({ actor: "automation", user_id: SYSTEM_USER.id });
-    expect(JSON.parse(audit?.origin ?? "{}")).toEqual({
+    expect(jsonColumn(audit?.origin ?? "{}")).toEqual({
       surface: "system",
       automationId: "system.agreements",
     });

@@ -154,7 +154,7 @@ describe("the switch per kind", { timeout: 60_000 }, () => {
       expect(row).toMatchObject({ status: "off", routine: 0, pending_action_id: null });
       expect(await mailTo(who.email)).toEqual([]);
       const pending = await rawSql.first<{ n: number }>(
-        "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'integration.outbound' AND status = 'pending' AND input LIKE ?",
+        "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'integration.outbound' AND status = 'pending' AND CAST(input AS text) LIKE ?",
         `%${who.email}%`,
       );
       expect(pending?.n).toBe(0);

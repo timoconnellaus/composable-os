@@ -4,6 +4,7 @@
 // (exactly once after a failed queue send) and private synced content kept out of triggers.
 // Real D1, the integration host with the fake provider, the real webhook gatekeeper, Workflows
 // (introspected) and Worker Loader.
+
 import { introspectWorkflow } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import {
@@ -15,6 +16,7 @@ import {
   recordIntegrationEvents,
   retryOutbox,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
@@ -249,7 +251,7 @@ describe("AC4: run-as bindings", () => {
       actor: "automation",
       user_id: owner.owner_user_id,
     });
-    expect(JSON.parse(pending[0]?.origin as string)).toMatchObject({
+    expect(jsonColumn(pending[0]?.origin as string)).toMatchObject({
       automationId: WELCOME,
       runId,
     });
@@ -416,7 +418,7 @@ describe("AC5: webhook and sync-event triggers", () => {
     for (const instance of await introspector.get()) await instance.waitForStatus("complete");
     const run = await runRow(polled.runIds[0] as string);
     expect(run.status).toBe("completed");
-    expect(JSON.parse(run.trigger)).toMatchObject({
+    expect(jsonColumn(run.trigger)).toMatchObject({
       type: "webhook",
       integration: { source: "webhook", type: "invoice.paid" },
     });
@@ -512,7 +514,7 @@ describe("the automation events outbox (ADR 0171)", () => {
     );
     const rows = await db.query.selectFrom("core_automation_outbox").selectAll().execute();
     expect(rows).toHaveLength(1);
-    const messages = JSON.parse(rows[0]?.messages as string) as AutomationQueueMessage[];
+    const messages = jsonColumn(rows[0]?.messages as string) as AutomationQueueMessage[];
     expect(JSON.stringify(messages)).toContain(task.id);
 
     // Within the grace period the cron leaves it alone (the post-commit send may be in flight).
@@ -585,7 +587,7 @@ describe("the automation events outbox (ADR 0171)", () => {
       );
       const rows = await db.query.selectFrom("core_automation_outbox").selectAll().execute();
       expect(rows).toHaveLength(1);
-      expect(JSON.parse(rows[0]?.messages as string)[0]).toMatchObject({
+      expect(jsonColumn(rows[0]?.messages as string)[0]).toMatchObject({
         kind: "approval",
         decision: "rejected",
       });

@@ -5,6 +5,7 @@
 // tool once. A tool declared `risk: "read"` cannot write, in a dry run or out of one. Test mode
 // reports a write tool as not run, with a placeholder for the step (the report itself:
 // courses.test.ts, where one shipped extension may call another's tool).
+
 import {
   type Actor,
   createTestSimulation,
@@ -12,8 +13,9 @@ import {
   invokeByName,
   parseFloor,
 } from "@composable-os/core";
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { call, context, createAdmin, install, source, unique } from "./helpers.ts";
 
 let admin: Awaited<ReturnType<typeof createAdmin>>;
@@ -130,7 +132,7 @@ async function ran(itemId: string): Promise<unknown> {
     id,
     `ran:${itemId}`,
   );
-  return row ? JSON.parse(row.value) : null;
+  return row ? jsonColumnOf(db, row.value) : null;
 }
 
 /** Writes the tool's extension made: zero until a person approves. */
@@ -198,7 +200,7 @@ describe("a queued extension tool", () => {
           actionId,
         );
         expect(pending).toMatchObject({ operation: `x.${id}.${name}`, status: "pending" });
-        expect(JSON.parse(pending?.input ?? "{}")).toEqual({ id: itemId, name: "After" });
+        expect(jsonColumn(pending?.input ?? "{}")).toEqual({ id: itemId, name: "After" });
 
         // The caller is told the tool has not run.
         expect((queued as { message: string }).message).toContain("The tool has not run");

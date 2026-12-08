@@ -4,6 +4,7 @@
 // later run does only what is due (Part C). The packs, the install, the operations and the ledger
 // are the real ones; the products are the fixture (products/fixture) and small variants of
 // it, each under its own id so the ledger keeps them apart in this file's one database.
+
 import {
   type ActingUser,
   beginProductSetup,
@@ -16,6 +17,7 @@ import {
   SETUP_START_KEY,
   seedRecordId,
 } from "@composable-os/core";
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import type { Product, SetupEntry } from "@composable-os/products";
 import { productById } from "@composable-os/products/built";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -70,7 +72,7 @@ async function ledger(product: string) {
 }
 
 const madeId = (row: { made: string | null } | undefined) =>
-  (JSON.parse(row?.made ?? "null") as { id?: string } | null)?.id ?? null;
+  (jsonColumn(row?.made ?? "null") as { id?: string } | null)?.id ?? null;
 
 const getRecord = (object: string, id: string) =>
   call<{ values: Record<string, unknown> }>(admin, "record.get", { object, id });
@@ -147,20 +149,20 @@ describe("a product's setup on a new business", () => {
     const named = await rawSql.first<{ value: string }>(
       "SELECT value FROM core_settings WHERE key = 'assistant_name'",
     );
-    expect(JSON.parse(named?.value ?? "null")).toBe("Assistant");
+    expect(jsonColumnOf(db, named?.value ?? "null")).toBe("Assistant");
 
     // Every call is audited as the system user, origin product-setup, with the entry's key.
     const audit = await rawSql.all<{ operation: string; user_id: string; origin: string }>(
       "SELECT operation, user_id, origin FROM core_audit WHERE json_extract(origin, '$.automationId') = 'product-setup' AND operation != 'record.get' AND operation NOT LIKE '%.list' AND operation != 'settings.get'",
     );
     const byKey = new Map(
-      audit.map((a) => [(JSON.parse(a.origin) as { setupKey: string }).setupKey, a]),
+      audit.map((a) => [(jsonColumn(a.origin) as { setupKey: string }).setupKey, a]),
     );
     for (const entry of fixtureProduct.setup ?? []) {
       const row = byKey.get(entry.key);
       expect(row, entry.key).toBeDefined();
       expect(row?.user_id).toBe("system");
-      expect(JSON.parse(row?.origin ?? "{}")).toMatchObject({ surface: "system" });
+      expect(jsonColumn(row?.origin ?? "{}")).toMatchObject({ surface: "system" });
     }
     expect(byKey.get("leads:source:site-board")?.operation).toBe("fieldOptions.add");
 

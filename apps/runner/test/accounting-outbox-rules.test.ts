@@ -7,7 +7,7 @@
 // pass builds each settled day once, from 02:00 in the organisation's zone.
 import { env } from "cloudflare:workers";
 import { DAYS_PER_RUN, type DayBuilder, runAccountingDue } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { minuteTick } from "../src/index.ts";
 import {
@@ -105,8 +105,8 @@ describe("dependencies", () => {
     const result = await runAt(NOW);
     expect(result.sent).toBe(3);
     const [c, i, p] = await Promise.all([post(contact.id), post(invoice.id), post(payment.id)]);
-    expect(JSON.parse(i.request ?? "{}").contact).toBe(c.books_ref);
-    expect(JSON.parse(p.request ?? "{}")).toMatchObject({
+    expect(jsonColumn(i.request ?? "{}").contact).toBe(c.books_ref);
+    expect(jsonColumn(p.request ?? "{}")).toMatchObject({
       document: i.books_ref,
       account: "acc-clearing",
     });
@@ -230,7 +230,7 @@ describe("the lock date (decision 7)", () => {
     await books.setLockDate(b.name, "2026-12-10");
     const { invoice } = await invoiceChain("2026-11-20");
     await runAt(NOW);
-    const sent = JSON.parse((await post(invoice.id)).request ?? "{}");
+    const sent = jsonColumn((await post(invoice.id)).request ?? "{}");
     expect(sent).toMatchObject({ issueDate: "2026-12-11", dueDate: "2026-12-11" });
     expect(sent.lines[0].text).toContain("dated 20 November 2026");
   });
@@ -292,7 +292,7 @@ describe("the mapping", () => {
     expect((await post(q.id)).state).toBe("queued");
     await runAt(minutes(NOW, 1));
     expect(await post(q.id)).toMatchObject({ state: "sent" });
-    expect(JSON.parse((await post(q.id)).request ?? "{}").lines[1].account).toBe("acc-passes");
+    expect(jsonColumn((await post(q.id)).request ?? "{}").lines[1].account).toBe("acc-passes");
   });
 
   it("a change applies to entries not yet sent, never to one sent", async () => {
@@ -306,7 +306,7 @@ describe("the mapping", () => {
     );
     await runAt(minutes(NOW, 1));
     const lineAccount = async (id: string) =>
-      JSON.parse((await post(id)).request ?? "{}").lines[1].account;
+      jsonColumn((await post(id)).request ?? "{}").lines[1].account;
     expect(await lineAccount(sent.id)).toBe("acc-memberships");
     expect(await lineAccount(waiting.id)).toBe("acc-sales");
     await op(
@@ -373,12 +373,12 @@ describe("blocked", () => {
 
   it("turned off, the runner sends nothing; the entries wait", async () => {
     const q = await queue(summaryEntry(b, "2026-11-20"));
-    await rawSql.run("UPDATE core_accounting_settings SET enabled = 0");
+    await rawSql.run("UPDATE core_accounting_settings SET enabled = false");
     try {
       expect(await runAt(NOW)).toMatchObject({ state: "off" });
       expect(await post(q.id)).toMatchObject({ state: "queued" });
     } finally {
-      await rawSql.run("UPDATE core_accounting_settings SET enabled = 1");
+      await rawSql.run("UPDATE core_accounting_settings SET enabled = true");
     }
   });
 });

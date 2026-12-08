@@ -209,7 +209,7 @@ describe("recording time through Rostering's tools (stage 58 step 5)", () => {
     expect(told.length).toBeGreaterThanOrEqual(1);
     // The note and the reason never reach the audit log.
     const audit = await rawSql.all<{ operation: string }>(
-      "SELECT operation FROM core_audit WHERE input LIKE '%Private words%' OR result LIKE '%Private words%' OR input LIKE '%Wrong afternoon%' OR result LIKE '%Wrong afternoon%'",
+      "SELECT operation FROM core_audit WHERE CAST(input AS text) LIKE '%Private words%' OR CAST(result AS text) LIKE '%Private words%' OR CAST(input AS text) LIKE '%Wrong afternoon%' OR CAST(result AS text) LIKE '%Wrong afternoon%'",
     );
     expect(audit).toEqual([]);
   });
@@ -288,7 +288,7 @@ describe("leave through Rostering's tools (stage 58 step 5)", () => {
     expect(balances.items.find((b) => b.type.id === type)?.balance).toBe(900);
     // The amount and the note never reach the audit log.
     const audit = await rawSql.all<{ operation: string }>(
-      "SELECT operation FROM core_audit WHERE input LIKE '%Opening balance%' OR result LIKE '%Opening balance%'",
+      "SELECT operation FROM core_audit WHERE CAST(input AS text) LIKE '%Opening balance%' OR CAST(result AS text) LIKE '%Opening balance%'",
     );
     expect(audit).toEqual([]);
   });

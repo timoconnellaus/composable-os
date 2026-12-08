@@ -11,6 +11,7 @@
 //
 // Clocks: a tool's own calls read the real clock, so the day that is ticked is today in the
 // business's zone; the minute cron is run with an explicit clock.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -21,6 +22,7 @@ import {
   runChecklistDue,
   toOperationError,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -631,7 +633,7 @@ describe("those who manage checklists", () => {
     await cron(new Date((Number(open?.closes) + 1) * 1000));
     const missed = await runRow(id);
     expect(missed?.state).toBe("missed");
-    expect(JSON.parse(missed?.missed_steps ?? "[]")).toEqual([1]);
+    expect(jsonColumn(missed?.missed_steps ?? "[]")).toEqual([1]);
     expect(
       await dbError("UPDATE core_checklist_run SET state = 'done' WHERE id = ?", missed?.id),
     ).toMatch(/core_checklist_closed/);

@@ -13,65 +13,27 @@ import {
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { FIXTURE_FILES, FIXTURE_ID, ITEM } from "./automation-fixture.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { dialect, type RawStatement, rawSql } from "./database.ts";
 import { call, context, createAdmin, install } from "./helpers.ts";
+import { meterStatements } from "./statement-meter.ts";
 
-let rowsRead = 0;
-let recorded: { sql: string; params: unknown[] }[] = [];
-
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  recorded.push({ sql: query, params });
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  if (p === "first") {
-                    const row = result.results[0] as Record<string, unknown> | undefined;
-                    const col = args[0] as string | undefined;
-                    return col ? (row?.[col] ?? null) : (row ?? null);
-                  }
-                  if (p === "raw") return result.results.map((r) => Object.values(r as object));
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query), []);
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        const results = await target.batch(statements);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+// On Postgres (stage 67) the meter counts statements but no rows and reads no query plans: the
+// budgets below hold on the D1 run, and the reads' results on both.
+const meter = meterStatements(env.DB);
+const metered = meter.db;
 const meteredDb = createCrmDb(metered);
 
-async function measure<T>(fn: () => Promise<T>): Promise<{ result: T; rows: number }> {
-  rowsRead = 0;
-  recorded = [];
+async function measure<T>(fn: () => Promise<T>): Promise<{ result: T; rows: number | null }> {
+  meter.reset();
   const result = await fn();
-  return { result, rows: rowsRead };
+  return { result, rows: meter.rowsRead };
 }
 
 /** Full scans of `tables` in the recorded statements' plans (searches through an index are fine). */
 async function scans(tables: readonly string[]): Promise<string[]> {
   const found: string[] = [];
-  for (const { sql, params } of recorded) {
+  if (dialect === "postgres") return found;
+  for (const { sql, params } of meter.statements) {
     if (!/^\s*(SELECT|DELETE|UPDATE|WITH)/i.test(sql)) continue;
     const plan = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params);
     for (const { detail } of plan) {
@@ -137,7 +99,7 @@ describe("rows read and query plans", () => {
       `${FIXTURE_ID}.onCreate`,
       `${FIXTURE_ID}.onLevel`,
     ]);
-    expect(rows).toBeLessThanOrEqual(20);
+    if (rows !== null) expect(rows).toBeLessThanOrEqual(20);
     expect(await scans(["core_automations"])).toEqual([]);
   });
 
@@ -153,7 +115,7 @@ describe("rows read and query plans", () => {
       ),
     );
     expect((result as { items: unknown[] }).items).toHaveLength(20);
-    expect(rows).toBeLessThanOrEqual(120);
+    if (rows !== null) expect(rows).toBeLessThanOrEqual(120);
     expect(await scans(["core_automation_runs"])).toEqual([]);
   });
 
@@ -166,7 +128,7 @@ describe("rows read and query plans", () => {
       ),
     );
     expect((result as { items: unknown[] }).items).toHaveLength(12);
-    expect(rows).toBeLessThanOrEqual(150);
+    if (rows !== null) expect(rows).toBeLessThanOrEqual(150);
     expect(await scans(["core_automation_runs", "core_automation_run_records"])).toEqual([]);
   });
 
@@ -184,7 +146,7 @@ describe("rows read and query plans", () => {
         .where("root_event_id", "=", "aud_3")
         .executeTakeFirst();
     });
-    expect(rows).toBeLessThanOrEqual(70);
+    if (rows !== null) expect(rows).toBeLessThanOrEqual(70);
     expect(await scans(["core_automation_counters", "core_automation_runs"])).toEqual([]);
   });
 
@@ -193,7 +155,7 @@ describe("rows read and query plans", () => {
       recordsOnDate(meteredDb.query, ITEM, "due", "2027-01-10", 500),
     );
     expect(result.length).toBeGreaterThan(0);
-    expect(rows).toBeLessThanOrEqual(result.length * 2 + 10);
+    if (rows !== null) expect(rows).toBeLessThanOrEqual(result.length * 2 + 10);
     expect(await scans(["x_autot_item"])).toEqual([]);
   });
 
@@ -203,7 +165,7 @@ describe("rows read and query plans", () => {
       purgeAutomationRuns(meteredDb.query, future, { chunk: 100, maxChunks: 2 }),
     );
     expect(result.deleted).toBeGreaterThan(0);
-    expect(rows).toBeLessThanOrEqual(2_500);
+    if (rows !== null) expect(rows).toBeLessThanOrEqual(2_500);
     expect(await scans(["core_automation_runs", "core_automation_run_records"])).toEqual([]);
   });
 });

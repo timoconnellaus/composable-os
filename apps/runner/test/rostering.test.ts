@@ -559,7 +559,7 @@ describe("the team role (criterion 7)", () => {
     );
     // The note never reaches the audit log.
     const audit = await rawSql.all<{ operation: string }>(
-      "SELECT operation FROM core_audit WHERE input LIKE '%A private reason%' OR result LIKE '%A private reason%' OR error LIKE '%A private reason%'",
+      "SELECT operation FROM core_audit WHERE CAST(input AS text) LIKE '%A private reason%' OR CAST(result AS text) LIKE '%A private reason%' OR CAST(error AS text) LIKE '%A private reason%'",
     );
     expect(audit).toEqual([]);
     const called = await rawSql.first<{ n: number }>(

@@ -342,8 +342,8 @@ describe("feedback after a class (criteria 13 and 14)", { timeout: 90_000 }, () 
 
     // No token in the audit log, nor in a run's record, nor in the sent email's row.
     const audit = await rawSql.first<{ n: number }>(
-      `SELECT (SELECT count(*) FROM core_audit WHERE input LIKE ?1 OR result LIKE ?1 OR error LIKE ?1)
-         + (SELECT count(*) FROM core_automation_runs WHERE steps LIKE ?1 OR error LIKE ?1)
+      `SELECT (SELECT count(*) FROM core_audit WHERE CAST(input AS text) LIKE ?1 OR CAST(result AS text) LIKE ?1 OR CAST(error AS text) LIKE ?1)
+         + (SELECT count(*) FROM core_automation_runs WHERE CAST(steps AS text) LIKE ?1 OR error LIKE ?1)
          + (SELECT count(*) FROM core_routine_mail WHERE body LIKE ?1) AS n`,
       `%${token}%`,
     );

@@ -3,12 +3,14 @@
 // own operation calls run as the extension, as a staff caller's do, never as the device: what it
 // writes is the extension's, and no account is "me" in it. Real D1, the real workspace and the
 // real sandbox; the device enrolled and claimed through the host's own operations.
+
 import {
   type ActingUser,
   type DeskHost,
   type DeviceInvocationContext,
   invokeByName,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { context, createAdmin, db, host, install, source, unique } from "./helpers.ts";
@@ -53,7 +55,7 @@ async function ship(): Promise<void> {
     "SELECT manifest FROM core_extensions WHERE id = ?",
     id,
   );
-  const manifest = JSON.parse(row?.manifest ?? "{}");
+  const manifest = jsonColumn(row?.manifest ?? "{}");
   for (const name of ["who", "log"]) {
     manifest.tools[name].audiences = ["device"];
     manifest.tools[name].permission = `${id}:checkin`;
@@ -143,7 +145,7 @@ describe("a pack's tool called by an enrolled device (ADR 0781)", () => {
     // The tool's call is the device's; the record.create inside it is the extension's.
     const audits = await rawSql.all<{ operation: string; actor: string }>(
       `SELECT operation, actor FROM core_audit WHERE operation IN (?, 'record.create')
-       AND at >= datetime('now', '-5 minutes') AND (user_id = ? OR origin LIKE ?) ORDER BY at`,
+       AND at >= datetime('now', '-5 minutes') AND (user_id = ? OR CAST(origin AS text) LIKE ?) ORDER BY at`,
       `x.${id}.log`,
       deviceId,
       `%${id}%`,

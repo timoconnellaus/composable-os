@@ -14,6 +14,7 @@
 // emails the copy, the Signed off stage then taking the job (9); no desk hostname, no hand-over
 // (10); approving needs the customer, confirmed (11). Who may start one: the crew on the job or
 // the office, never an AI. All text here is fixture text.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -25,6 +26,7 @@ import {
   resolveChannelTarget,
   sendAgreementCopies,
 } from "@composable-os/core";
+import { jsonColumn, tableColumns } from "@composable-os/db";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import jobsPack from "../../../packs/jobs/index.ts";
@@ -599,7 +601,7 @@ describe("the page on the business's phone (AC 3, 4, 5, 6)", () => {
       started_by: crew.id,
       email: customerEmail,
     });
-    expect(JSON.parse(String(row?.snapshot))).toMatchObject({ record: variationId });
+    expect(jsonColumn(row?.snapshot)).toMatchObject({ record: variationId });
     expect(row?.version_id).toBeTruthy();
     // The page ends with it.
     expect(await refusal(p.call("handover.show"))).toMatchObject({ rule: "handover_ended" });
@@ -741,12 +743,7 @@ describe("the page on the business's phone (AC 3, 4, 5, 6)", () => {
     }
     // Nothing is added to what was approved: a line naming the variation, by a raw insert (a
     // copy of the approved line under a new id) and by the host.
-    const columns = (
-      await rawSql.all<{
-        name: string;
-      }>("SELECT name FROM pragma_table_info('x_jobs_line')")
-    )
-      .map((c) => c.name)
+    const columns = (await tableColumns(db, "x_jobs_line"))
       // A new id and no request key, so nothing but the hold could refuse it.
       .filter((c) => c !== "id" && c !== "request_key");
     await expect(

@@ -11,6 +11,7 @@
 // session that is not theirs), 7's data half (one row per logged set in the rec_* view).
 // Criterion 6 is the stage 22 isolation suite (packages/core/test/isolation-suite.ts) and the
 // isolation case below.
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -20,6 +21,7 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Layout } from "../../../packs/programs/layout.ts";
 import { listedPacks } from "../src/extensions/shipped-list.ts";
@@ -1036,7 +1038,7 @@ describe("erasing a person (ADR 0320, ADR 0448)", () => {
     expect(everything).not.toContain(e.personId);
     expect(everything).toContain("about the knee");
     // The plan still reads as its schema.
-    const plan = JSON.parse(String(kept[0]?.plan));
+    const plan = jsonColumn(kept[0]?.plan);
     expect(plan.notes).toEqual([{ text: "Ask [erased] about the knee" }]);
   });
 });

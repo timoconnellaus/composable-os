@@ -5,7 +5,9 @@
 // marked once per field (C1); an AI's given name never reaches an email (D1); approving one held
 // email clears only what that email showed and its own address, and a rejection marks nothing
 // (E1). Also: an erased person's orders keep no mark.
+
 import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { describe, expect, it, vi } from "vitest";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
 import { rawSql } from "./database.ts";
@@ -86,11 +88,6 @@ describe("an address is its own (the third review, A1 and A2)", { timeout: 90_00
 
   it("A2: an address an AI put on a Person stays held after an order of the Person is paid from it", async () => {
     const { personId, attacker } = await swapped("a2");
-    const cols = await rawSql.all<{
-      name: string;
-      notnull: number;
-      dflt_value: string | null;
-    }>("PRAGMA table_info(core_order)");
     const vals: Record<string, unknown> = {
       id: `ord_${unique("a2")}`,
       person_id: personId,
@@ -104,9 +101,6 @@ describe("an address is its own (the third review, A1 and A2)", { timeout: 90_00
       updated_at: new Date().toISOString(),
       version: 1,
     };
-    for (const c of cols) {
-      if (c.notnull && c.dflt_value === null && !(c.name in vals)) vals[c.name] = 0;
-    }
     const names = Object.keys(vals);
     await rawSql.run(
       `INSERT INTO core_order (${names.join(",")}) VALUES (${names.map(() => "?").join(",")})`,
@@ -279,7 +273,7 @@ describe("an approval clears only its own email (the third review, E1)", {
     // The child's email does not rest on the guardian's address.
     expect(kidRow?.held_reason).not.toContain(attacker);
     expect(parRow?.held_reason).toContain(`${attacker} (ai)`);
-    const kidSources = JSON.parse(
+    const kidSources = jsonColumn(
       (
         await rawSql.first<{ sources: string }>(
           "SELECT sources FROM core_routine_mail WHERE id = ?",
@@ -344,11 +338,6 @@ describe("erasure takes the marks of the person's orders (the third review, 6b)"
   it("an erased person's order keeps no mark", async () => {
     const who = await member("erase6b");
     const orderId = `ord_${unique("e6b")}`;
-    const cols = await rawSql.all<{
-      name: string;
-      notnull: number;
-      dflt_value: string | null;
-    }>("PRAGMA table_info(core_order)");
     const vals: Record<string, unknown> = {
       id: orderId,
       person_id: who.personId,
@@ -362,9 +351,6 @@ describe("erasure takes the marks of the person's orders (the third review, 6b)"
       updated_at: new Date().toISOString(),
       version: 1,
     };
-    for (const c of cols) {
-      if (c.notnull && c.dflt_value === null && !(c.name in vals)) vals[c.name] = 0;
-    }
     const names = Object.keys(vals);
     await rawSql.run(
       `INSERT INTO core_order (${names.join(",")}) VALUES (${names.map(() => "?").join(",")})`,

@@ -7,8 +7,9 @@
 // and extension.enable.
 import type { ActingUser, ExtensionHost } from "@composable-os/core";
 import { invokeByName } from "@composable-os/core";
+import { jsonColumn, tableColumns } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { call, context, createAdmin, extensionRow, host, install, refusal } from "./helpers.ts";
 
 /** The pack the part needs (as Programs is for Courses' session lessons). */
@@ -89,13 +90,13 @@ beforeAll(async () => {
 
 async function live(id: string) {
   const row = await extensionRow(id);
-  const manifest = JSON.parse(row.manifest) as {
+  const manifest = jsonColumn(row.manifest) as {
     tools: Record<string, unknown>;
     views: Record<string, unknown>;
     objects: Record<string, { fields: Record<string, unknown> }>;
     permissions: { read: string[] };
   };
-  return { row, manifest, partsOn: JSON.parse(row.parts_on) as string[] };
+  return { row, manifest, partsOn: jsonColumn(row.parts_on) as string[] };
 }
 
 async function noteValues(object: string, id: string): Promise<Record<string, unknown>> {
@@ -104,11 +105,11 @@ async function noteValues(object: string, id: string): Promise<Record<string, un
 }
 
 async function column(table: string, id: string, name: string): Promise<unknown> {
-  const columns = await rawSql.all<{ name: string }>(`PRAGMA table_info(${table})`);
-  const found = columns.find((c) => c.name === name || c.name.endsWith(name));
+  const columns = await tableColumns(db, table);
+  const found = columns.find((c) => c === name || c.endsWith(name));
   if (!found) return undefined;
   const row = await rawSql.first<{ v: unknown }>(
-    `SELECT "${found.name}" AS v FROM ${table} WHERE id = ?`,
+    `SELECT "${found}" AS v FROM ${table} WHERE id = ?`,
     id,
   );
   return row?.v;
@@ -123,7 +124,7 @@ describe("a part that needs another pack (stage 78 step 5)", () => {
     await install(admin, USER, userFiles(USER, BASE));
     const { row, manifest, partsOn } = await live(USER);
     expect(partsOn).toEqual([]);
-    expect(JSON.parse(row.declared ?? "{}").parts.visits.needs).toEqual([BASE]);
+    expect(jsonColumn(row.declared ?? "{}").parts.visits.needs).toEqual([BASE]);
     expect(manifest.tools).toEqual({});
     expect(manifest.views).toEqual({});
     expect(manifest.permissions.read).toEqual([]);
@@ -312,7 +313,7 @@ describe("a switchable part (stage 78 step 5)", () => {
     await installAs(["waitlist"]);
     const on = await live(SWITCHED);
     expect(on.partsOn).toEqual(["waitlist"]);
-    expect(JSON.parse(on.row.features)).toEqual(["waitlist"]);
+    expect(jsonColumn(on.row.features)).toEqual(["waitlist"]);
     expect(await call(admin, `x.${SWITCHED}.joinWaitlist`, {})).toEqual({ ok: true });
     const item = await call<{ id: string }>(admin, "record.create", {
       object: `${SWITCHED}.item`,

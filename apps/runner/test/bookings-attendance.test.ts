@@ -22,6 +22,7 @@
 // Clocks: a tool's own calls read the real clock, so classes are placed from now; the timed-move
 // sweep is run with a clock past the classes' ends. A coach's calls on a class minutes away run at
 // its start, so its day is the coach's today even when the run crosses local midnight (#290).
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -35,6 +36,7 @@ import {
   runTimedMovesDue,
   runWaitlistDue,
 } from "@composable-os/core";
+import { catalogue, tableColumns } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -1227,13 +1229,9 @@ describe("cancelling a class (criterion 6)", () => {
   it("a class with no end time is not cancelled: whether it ended cannot be told", async () => {
     const k = await klass(type, 2 * DAY);
     // An old class from before the end time was required: its end emptied in the table itself.
-    const table = await rawSql.first<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'x%bookings%class' LIMIT 1",
-    );
-    const columns = await rawSql.all<{
-      name: string;
-    }>(`PRAGMA table_info("${table?.name}")`);
-    const endsColumn = columns.find((c) => /ends/i.test(c.name))?.name;
+    const table = (await catalogue(db, ["table"])).find((t) => /^x.*bookings.*class$/.test(t.name));
+    const columns = await tableColumns(db, table?.name ?? "");
+    const endsColumn = columns.find((name) => /ends/i.test(name));
     expect(endsColumn).toBeTruthy();
     await rawSql.run(`UPDATE "${table?.name}" SET "${endsColumn}" = NULL WHERE id = ?`, k);
     expect((await get(CLASS, k)).endsAt ?? null).toBeNull();

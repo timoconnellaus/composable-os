@@ -13,6 +13,7 @@ import {
   notifyStatements,
   seedRecordId,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
@@ -111,7 +112,7 @@ describe("email through the email-send gatekeeper", () => {
       "SELECT change_set_id, action_kind, actor, origin FROM core_pending_action WHERE action_kind = 'email.internal'",
     );
     expect(pending).toMatchObject({ action_kind: "email.internal", actor: "automation" });
-    expect(JSON.parse(pending?.origin ?? "{}")).toMatchObject(NOTIFICATION_ORIGIN);
+    expect(jsonColumn(pending?.origin ?? "{}")).toMatchObject(NOTIFICATION_ORIGIN);
     // No "Approvals waiting" notice for it: notification sends never notify (no loops).
     const notices = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key = ?",
@@ -234,7 +235,7 @@ describe("Slack through the fake provider's workspace", () => {
     const pending = await rawSql.first<{ change_set_id: string; input: string }>(
       "SELECT change_set_id, input FROM core_pending_action WHERE action_kind = 'fake.slack.post' AND status = 'pending'",
     );
-    expect(JSON.parse(pending?.input ?? "{}").title).toBe("Post to Slack: #sales");
+    expect(jsonColumn(pending?.input ?? "{}").title).toBe("Post to Slack: #sales");
     await op(admin, "approval.approve", { changeSetId: pending?.change_set_id });
     const posts = (await fakeProviderStub(env, slackAddress).sent()).filter(
       (s) => s.subject === "slack.post",

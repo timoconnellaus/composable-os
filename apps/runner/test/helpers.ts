@@ -12,7 +12,7 @@ import {
 import { createCrmDb } from "@composable-os/db";
 import { automationHost } from "../src/automations/host.ts";
 import { extensionHost } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { rawSql, statementsDuring } from "./database.ts";
 
 export const db = createCrmDb(env.DB);
 export const host = extensionHost(env);
@@ -158,26 +158,18 @@ export default defineExtension({
   };
 }
 
-/** How many statements `call` prepares against D1 (each is one query), and "ok" or its refusal. */
+/** How many statements `call` runs (each is one query, on either run), and "ok" or its refusal. */
 export async function queriesOf(
   call: () => Promise<unknown>,
 ): Promise<{ queries: number; outcome: string }> {
-  const d1 = env.DB as unknown as { prepare: (...a: unknown[]) => unknown };
-  const prepare = d1.prepare.bind(d1);
-  let queries = 0;
-  d1.prepare = (...a: unknown[]) => {
-    queries++;
-    return prepare(...a);
-  };
-  try {
-    const outcome = await call().then(
+  let outcome = "";
+  const statements = await statementsDuring(async () => {
+    outcome = await call().then(
       () => "ok",
       (e: { code?: string }) => String(e.code),
     );
-    return { queries, outcome };
-  } finally {
-    d1.prepare = prepare;
-  }
+  });
+  return { queries: statements.length, outcome };
 }
 
 /** Calls an operation in `ctx`, staff or outside, and returns its output as `T`. */

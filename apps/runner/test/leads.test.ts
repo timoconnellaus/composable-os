@@ -2,12 +2,14 @@
 // extension.install, reconciled, and their tools run in the sandbox. Leads is refused without
 // Deals; `leads.convert` links without copying, finishes after a failure between its calls and
 // refuses a converted lead; lifecycle is opt-in; the views, tabs, panel and navigation are there.
+
 import {
   type ActingUser,
   extensionDashboardId,
   installShippedExtensions,
   seedRecordId,
 } from "@composable-os/core";
+import { catalogue, tableColumns } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { call, createAdmin, db, extensionRow, host, unique } from "./helpers.ts";
@@ -82,12 +84,12 @@ beforeAll(async () => {
 describe("install", () => {
   it("adds its table, view, indexes, the deal field and shipped automations turned off", async () => {
     expect(await extensionRow("leads")).toMatchObject({ source: "shipped", status: "active" });
-    const results = await rawSql.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE name IN ('x_leads_lead', 'rec_x_leads_lead') ORDER BY name",
+    const results = (await catalogue(db)).filter((entry) =>
+      ["x_leads_lead", "rec_x_leads_lead"].includes(entry.name),
     );
     expect(results.map((r) => r.name)).toEqual(["rec_x_leads_lead", "x_leads_lead"]);
-    const indexes = await rawSql.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'x_leads_lead' AND sql IS NOT NULL",
+    const indexes = (await catalogue(db, ["index"])).filter(
+      (entry) => entry.table === "x_leads_lead" && entry.sql !== null,
     );
     expect(indexes.map((r) => r.name)).toEqual(
       expect.arrayContaining([
@@ -282,14 +284,15 @@ describe("leads.convert", () => {
       values: { name: "Partial", organisation: links.organisation },
     });
     // The `lead` field is another extension's, so it lives in a side table keyed by the deal.
-    const side = await rawSql.first<{ tbl: string; col: string }>(
-      "SELECT m.name AS tbl, p.name AS col FROM sqlite_master m, pragma_table_info(m.name) p WHERE m.type = 'table' AND m.name LIKE 'x\\_%' ESCAPE '\\' AND m.name LIKE '%deal%' AND p.name LIKE '%lead%'",
-    );
-    const keys = await rawSql.all<{
-      name: string;
-    }>(`SELECT name FROM pragma_table_info('${side?.tbl}')`);
+    let side: { tbl: string; col: string; key: string } | undefined;
+    for (const { name } of await catalogue(db, ["table"])) {
+      if (!name.startsWith("x_") || !name.includes("deal")) continue;
+      const columns = await tableColumns(db, name);
+      const col = columns.find((c) => c.includes("lead"));
+      if (col) side = { tbl: name, col, key: columns[0] as string };
+    }
     await rawSql.run(
-      `INSERT INTO ${side?.tbl} (${keys[0]?.name}, ${side?.col}) VALUES (?, ?)`,
+      `INSERT INTO ${side?.tbl} (${side?.key}, ${side?.col}) VALUES (?, ?)`,
       dealId,
       lead.id,
     );

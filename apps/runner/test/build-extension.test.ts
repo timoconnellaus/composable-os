@@ -20,7 +20,7 @@ import {
   previewTicketKey,
   signPreviewTicket,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { catalogue, createCrmDb, tableColumns } from "@composable-os/db";
 import { previewCopyOf } from "@composable-os/db/client-draft";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { extensionHost } from "../src/index.ts";
@@ -185,15 +185,9 @@ describe("projects", () => {
   };
 }
 
-const tableOn = async (d1: D1Database, table: string) =>
-  (await d1
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
-    .bind(table)
-    .first()) !== null;
-const columnsOf = async (d1: D1Database, table: string) =>
-  (
-    await d1.prepare(`SELECT name FROM pragma_table_info('${table}')`).all<{ name: string }>()
-  ).results.map((r) => r.name);
+const tableOn = async (table: string) =>
+  (await catalogue(db, ["table"])).some((entry) => entry.name === table);
+const columnsOf = (table: string) => tableColumns(db, table);
 const draft = () =>
   asPerson<{
     changes: { id: string; seq: number; kind: string; state: string; words: string }[];
@@ -283,7 +277,7 @@ describe("an extension in the draft (criteria 1, 4)", () => {
     expect(built.change.live).toContain("Project: a new kind of record, empty");
     // On the copy, not on live.
     expect(await tableOn(copyDb, `x_${id}_project`)).toBe(true);
-    expect(await tableOn(env.DB, `x_${id}_project`)).toBe(false);
+    expect(await tableOn(`x_${id}_project`)).toBe(false);
     const seen = await draft();
     expect(seen.changes.map((c) => [c.kind, c.state])).toEqual([["extension", "draft"]]);
     expect(seen.canPublish).toBe(true);
@@ -302,7 +296,7 @@ describe("an extension in the draft (criteria 1, 4)", () => {
 
     const published = await publish();
     expect(published).toMatchObject({ failed: null, published: 2 });
-    expect(await tableOn(env.DB, `x_${id}_project`)).toBe(true);
+    expect(await tableOn(`x_${id}_project`)).toBe(true);
     const row = await db.query
       .selectFrom("core_extensions")
       .select(["commit_oid", "status", "source"])
@@ -311,7 +305,7 @@ describe("an extension in the draft (criteria 1, 4)", () => {
     expect(row).toEqual({ commit_oid: built.commit, status: "active", source: "runtime" });
     // Applied by the person publishing, on the builder's surface: never queued.
     const audit = await rawSql.first(
-      "SELECT actor, outcome, pending_action_id FROM core_audit WHERE operation = 'extension.apply' AND user_id = ? AND input LIKE ? ORDER BY at DESC LIMIT 1",
+      "SELECT actor, outcome, pending_action_id FROM core_audit WHERE operation = 'extension.apply' AND user_id = ? AND CAST(input AS text) LIKE ? ORDER BY at DESC LIMIT 1",
       owner.id,
       `%${built.commit}%`,
     );
@@ -407,7 +401,7 @@ describe("removing a field and going back (criterion 5)", () => {
     const removed = await publish();
     expect(removed.failed).toBeNull();
     // Hidden, never dropped: the column and its value are still there.
-    expect(await columnsOf(env.DB, `x_${id}_project`)).toContain("budget");
+    expect(await columnsOf(`x_${id}_project`)).toContain("budget");
     const kept = await rawSql.first<{ budget: number }>(
       `SELECT budget FROM x_${id}_project WHERE id = ?`,
       made.id,
@@ -452,6 +446,6 @@ describe("removing a field and going back (criterion 5)", () => {
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
     expect(row.status).toBe("disabled");
-    expect(await tableOn(env.DB, `x_${id}_thing`)).toBe(true);
+    expect(await tableOn(`x_${id}_thing`)).toBe(true);
   });
 });

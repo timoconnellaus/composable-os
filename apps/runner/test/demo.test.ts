@@ -4,6 +4,7 @@
 // its paid parts through the pretend provider, one charge failing; a second load changes nothing;
 // Clear removes exactly what it made, never what setup made; a client on another product and a
 // live client refuse it.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -17,6 +18,7 @@ import {
   setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { type ClientDb, type ClientDbSnapshot, clientDatabase } from "@composable-os/db/client-db";
 import {
   copyObjectName,
@@ -114,7 +116,7 @@ async function setUpId(key: string): Promise<string> {
     "SELECT made FROM core_product_setup WHERE product = 'fixture' AND key = ?",
     key,
   );
-  return (JSON.parse(row?.made ?? "{}") as { id: string }).id;
+  return (jsonColumn(row?.made ?? "{}") as { id: string }).id;
 }
 
 afterAll(() => {

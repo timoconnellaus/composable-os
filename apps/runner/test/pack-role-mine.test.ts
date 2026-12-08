@@ -4,6 +4,7 @@
 // allows) reaches through the tool only the jobs the account has a place on, finds no other,
 // changes no field deciding the reach and runs no operation the limit cannot check.
 import { type ActingUser, invokeByName, type MineLimit } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { call, context, createAdmin, install, source, unique } from "./helpers.ts";
@@ -102,7 +103,7 @@ beforeAll(async () => {
       "SELECT manifest FROM core_extensions WHERE id = ?",
       ext,
     );
-    const stored = JSON.parse(row?.manifest ?? "{}");
+    const stored = jsonColumn(row?.manifest ?? "{}");
     change(stored);
     await rawSql.run(
       "UPDATE core_extensions SET source = 'shipped', manifest = ? WHERE id = ?",

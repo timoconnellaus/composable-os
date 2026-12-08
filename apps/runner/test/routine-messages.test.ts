@@ -30,12 +30,13 @@ import {
   releaseWaitingRoutineMessages,
   sendHostRoutineMessage,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
+import { meterStatements } from "./statement-meter.ts";
 
 const packFiles = (glob: Record<string, string>) =>
   Object.fromEntries(
@@ -696,54 +697,8 @@ describe("a host kind's email, from host code (ADR 0670)", { timeout: 60_000 }, 
 describe("the cost of one message on every channel", { timeout: 60_000 }, () => {
   /** A database handle that counts every statement it runs, batches included. */
   function counting() {
-    let n = 0;
-    const d1 = new Proxy(env.DB, {
-      get(target, prop, receiver) {
-        if (prop === "prepare") {
-          return (sql: string) => {
-            const statement = target.prepare(sql);
-            return new Proxy(statement, {
-              get(s, p) {
-                if (p === "bind") {
-                  return (...args: unknown[]) => {
-                    const bound = s.bind(...args);
-                    return new Proxy(bound, {
-                      get(b, q) {
-                        const value = Reflect.get(b, q, b);
-                        if (q === "all" || q === "run" || q === "first" || q === "raw") {
-                          return (...a: unknown[]) => {
-                            n += 1;
-                            return (value as (...x: unknown[]) => unknown).apply(b, a);
-                          };
-                        }
-                        return typeof value === "function" ? value.bind(b) : value;
-                      },
-                    });
-                  };
-                }
-                const value = Reflect.get(s, p, s);
-                if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                  return (...a: unknown[]) => {
-                    n += 1;
-                    return (value as (...x: unknown[]) => unknown).apply(s, a);
-                  };
-                }
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          };
-        }
-        if (prop === "batch") {
-          return (statements: unknown[]) => {
-            n += statements.length;
-            return target.batch(statements as never);
-          };
-        }
-        const value = Reflect.get(target, prop, receiver);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    return { db: createCrmDb(d1 as D1Database).query, count: () => n };
+    const meter = meterStatements(env.DB);
+    return { db: createCrmDb(meter.db).query, count: () => meter.statements.length };
   }
 
   it("preparing a confirmation for one recipient on email, push and text reads a bounded number of statements", async () => {
@@ -803,7 +758,7 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
       "SELECT resources FROM core_integration_connection WHERE id = ?",
       mailConnection,
     );
-    return (JSON.parse(row?.resources ?? "[]") as { key: string }[])[0]?.key as string;
+    return (jsonColumn(row?.resources ?? "[]") as { key: string }[])[0]?.key as string;
   };
   const reminder = async (b: { bookingId: string; who: { personId: string } }) => {
     const runId = await runOf("classReminder", b.bookingId, "dateRelative");

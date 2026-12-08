@@ -3,6 +3,7 @@
 // the executor. Its stage behaviour holds for every actor (UI, MCP, Code Mode, extensions), stage
 // history records entered and left times, and time-in-stage and velocity are correct on a seeded
 // dataset.
+
 import {
   type ActingUser,
   type Actor,
@@ -11,6 +12,7 @@ import {
   PERMISSIONS,
   seedRecordId,
 } from "@composable-os/core";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import {
@@ -142,8 +144,8 @@ describe("the shipped Deals extension", () => {
   });
 
   it("creates the declared indexes on live rows", async () => {
-    const results = await rawSql.all<{ name: string; sql: string }>(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'x_deals_deal' AND sql IS NOT NULL ORDER BY name",
+    const results = (await catalogue(db, ["index"])).filter(
+      (entry) => entry.table === "x_deals_deal" && entry.sql !== null,
     );
     expect(results.map((r) => r.name)).toEqual([
       "x_deals_deal__organisation",
@@ -154,7 +156,8 @@ describe("the shipped Deals extension", () => {
       "x_deals_deal__status__expected_close",
       "x_deals_deal__status__updated_at",
     ]);
-    expect(results.every((r) => r.sql.includes("WHERE deleted_at IS NULL"))).toBe(true);
+    // Postgres writes the predicate back in brackets.
+    expect(results.every((r) => /WHERE \(?deleted_at IS NULL\)?/.test(r.sql ?? ""))).toBe(true);
   });
 
   it("starts a deal in its pipeline's first stage, with the stage's probability", async () => {
@@ -266,7 +269,7 @@ describe("the shipped Deals extension", () => {
         "Moved to Lost",
         "Moved to Negotiation",
       ]);
-      const change = JSON.parse(results[1]?.payload ?? "{}").changes[0];
+      const change = jsonColumn(results[1]?.payload ?? "{}").changes[0];
       expect(change).toMatchObject({
         field: "stage",
         beforeLabel: "Qualified",
@@ -374,7 +377,7 @@ export default async function () {
     );
     const refused = await auditFor("record.update", `extension:${id}`);
     expect(refused.at(-1)).toMatchObject({ actor: "extension", outcome: "error" });
-    expect(JSON.parse(refused.at(-1)?.error ?? "{}")).toMatchObject({
+    expect(jsonColumn(refused.at(-1)?.error ?? "{}")).toMatchObject({
       details: { field: "lostReason" },
     });
     await expect(

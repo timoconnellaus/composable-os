@@ -9,6 +9,7 @@
 // pool), 5 (abandoned), 6 (refund), 6a (deposit), 6b (the door role over the whole registry), 7
 // (check-in) and 8 (isolation). Criterion 9 (public reads) needs a host rule that does not exist
 // yet: see the stage's build notes.
+
 import { introspectWorkflow } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import {
@@ -28,6 +29,7 @@ import {
   recordsOnLocalDate,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { catalogue, jsonColumn, tableColumns } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eventTimeText, ticketingAutomations } from "../../../packs/ticketing/automations.ts";
 import {
@@ -652,7 +654,7 @@ describe("the staff side (step 4)", () => {
     const row = await rawSql.first<{ manifest: string }>(
       "SELECT manifest FROM core_extensions WHERE id = 'ticketing'",
     );
-    const manifest = JSON.parse(row?.manifest ?? "{}");
+    const manifest = jsonColumn(row?.manifest ?? "{}");
     expect(Object.values(manifest.views).map((v) => (v as { label: string }).label)).toEqual([
       "On sale",
       "This week's events",
@@ -1561,7 +1563,7 @@ describe("the door role (criterion 6b, ADR 0436)", () => {
       "SELECT a.outcome, c.diff FROM core_audit a JOIN core_audit_changes c ON c.audit_id = a.id WHERE a.operation = 'user.setPackRole' AND c.record_id = ? ORDER BY a.at, a.id",
       coach.id,
     );
-    expect(audit.map((r) => [r.outcome, JSON.parse(r.diff).packRole])).toEqual([
+    expect(audit.map((r) => [r.outcome, jsonColumn(r.diff).packRole])).toEqual([
       ["ok", { before: null, after: "ticketing.door" }],
       ["ok", { before: "ticketing.door", after: null }],
     ]);
@@ -1686,7 +1688,7 @@ describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () =
       order.id,
     );
     const place = { country: "NZ", region: "OTA", postcode: "9300" };
-    expect(JSON.parse(sent?.tax_lines ?? "null")).toEqual([
+    expect(jsonColumn(sent?.tax_lines ?? "null")).toEqual([
       expect.objectContaining({ amount: 9000, taxCode: ADMISSION, place }),
       expect.objectContaining({ amount: 12000, taxCode: ADMISSION, place }),
     ]);
@@ -1967,16 +1969,14 @@ describe("a ticket re-pointed at another buyer's order (the fourth review, R4-T)
     ).rejects.toThrow(/order is set automatically/);
     // Were it re-pointed anyway (a write outside the field's rule, an AI's), the buyer's email
     // that lists the order's tickets holds: which tickets are the lines is shown too.
-    const table = (
-      await rawSql.all<{ name: string }>(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'x_ticketing_ticket%'",
-      )
-    ).map((r) => r.name);
+    const table = (await catalogue(db, ["table"]))
+      .map((r) => r.name)
+      .filter((name) => name.startsWith("x_ticketing_ticket"));
     let moved = false;
     for (const name of table) {
-      const cols = await rawSql.all<{ name: string }>(`PRAGMA table_info("${name}")`);
+      const cols = await tableColumns(db, name);
       // A reserved word's column is `<word>_` (naming.ts).
-      const col = cols.find((c) => c.name === "order_")?.name;
+      const col = cols.find((c) => c === "order_");
       if (!col) continue;
       await rawSql.run(
         `UPDATE "${name}" SET "${col}" = ? WHERE id = ?`,

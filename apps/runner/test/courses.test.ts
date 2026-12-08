@@ -11,6 +11,7 @@
 // that keeps the lesson's key; refused without access), 9 (session lessons assigned on the first
 // open; logged with Programs' own tools; none for someone without access) and 14 (a draft over
 // MCP; its publish request is queued for a person, ADR 0480).
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -24,6 +25,7 @@ import {
   refreshSchemaRegistry,
   setVideoHost,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   COURSES_HOOKS_CALL,
@@ -751,7 +753,7 @@ describe("progress and session lessons (criteria 8 and 9)", () => {
           `SELECT actor, user_id, origin FROM core_audit WHERE operation = ?${user ? " AND user_id = ?" : ""} ORDER BY at DESC LIMIT 5`,
           ...(user ? [operation, user] : [operation]),
         )
-      ).map((r) => ({ ...r, origin: JSON.parse(r.origin) as Record<string, unknown> }));
+      ).map((r) => ({ ...r, origin: jsonColumn(r.origin) as Record<string, unknown> }));
     const users = await rawSql.all<{ id: string; user_id: string }>(
       "SELECT id, user_id FROM core_extensions WHERE id IN ('courses', 'programs')",
     );
