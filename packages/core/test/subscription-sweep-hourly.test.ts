@@ -2,14 +2,11 @@
 // holds that read. Run hourly, it pages through its whole one-day window, so a burst of periods
 // ending together (imported subscriptions sharing a billing date, a webhook outage across a
 // renewal run) still tells staff about every one, not just the first page's 50.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { MISSING_EVENTS_AFTER_DAYS, newId, sweepSubscriptions } from "../src/index.ts";
 import { rawSql } from "./database.ts";
-import { createUser } from "./helpers.ts";
+import { createUser, db } from "./helpers.ts";
 
-const db = createCrmDb(env.DB);
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** The hour the periods end in: 100 of them, 36 seconds apart. */

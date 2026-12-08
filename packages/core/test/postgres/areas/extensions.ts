@@ -14,6 +14,7 @@ export const area: PostgresArea = {
     "test/extension-ui.test.ts",
     "test/extension-unnamed.test.ts",
     "test/http-tokens.test.ts",
+    "test/leads-install.test.ts",
     "test/measures.test.ts",
     "test/pack-role-mine.test.ts",
     "test/pack-roles-by-key.test.ts",

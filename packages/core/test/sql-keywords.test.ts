@@ -1,14 +1,23 @@
 // Fields named with an SQL keyword (stage 27): `order`, `group` and `select` used to break the
-// reconciler's DDL, and `cos ext check` passed them. A field whose column would be a word D1 will
-// not take bare gets the column `<word>_` (naming.ts, RESERVED_COLUMN_WORDS). This file probes
-// every SQLite keyword against D1, so the list cannot drift from what D1 refuses, and runs the
-// record operations on fields with such names.
+// reconciler's DDL, and `cos ext check` passed them. A field whose column would be a word D1 or
+// Postgres will not take bare gets the column `<word>_` (naming.ts, RESERVED_COLUMN_WORDS). This
+// file probes every keyword of the database it runs on (SQLite's on D1, `pg_get_keywords()` on
+// Postgres), so each database's list cannot drift from what it refuses, and runs the record
+// operations on fields with such names.
+import { onPostgres } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
-import { type ActingUser, columnName, invoke, RESERVED_COLUMN_WORDS } from "../src/index.ts";
+import {
+  type ActingUser,
+  columnName,
+  invoke,
+  POSTGRES_RESERVED_COLUMN_WORDS,
+  RESERVED_COLUMN_WORDS,
+  SQLITE_RESERVED_COLUMN_WORDS,
+} from "../src/index.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
-import { context, createUser } from "./helpers.ts";
+import { context, createUser, db } from "./helpers.ts";
 
 /** Every SQLite keyword (sqlite.org/lang_keywords.html), lowercase, and the literals it reads. */
 const SQLITE_KEYWORDS =
@@ -30,6 +39,15 @@ async function takesBare(column: string, n: number): Promise<boolean> {
     `CREATE INDEX ${t}_i ON ${t} (${column})`,
   ];
   try {
+    // Postgres: every step in one unit (about 490 keywords), rolled back whole when one fails.
+    if (onPostgres(db)) {
+      await rawSql.batch(
+        [...steps, `SELECT ${column} FROM ${t}_v WHERE ${column} = 'z' ORDER BY ${column}`].map(
+          (step) => rawSql.statement(step),
+        ),
+      );
+      return true;
+    }
     for (const step of steps) await rawSql.run(step);
     const read = await rawSql.all(
       `SELECT ${column} FROM ${t}_v WHERE ${column} = 'z' ORDER BY ${column}`,
@@ -41,18 +59,25 @@ async function takesBare(column: string, n: number): Promise<boolean> {
 }
 
 describe("SQL keywords as field names", () => {
-  it("the reserved list is exactly the keywords D1 will not take bare, and their columns work", async () => {
+  it("the reserved list is exactly the keywords the database will not take bare, and their columns work", async () => {
+    const postgres = onPostgres(db);
+    const keywords = postgres
+      ? (
+          await rawSql.all<{ word: string }>("SELECT word FROM pg_get_keywords() ORDER BY word")
+        ).map((row) => row.word)
+      : SQLITE_KEYWORDS;
     const refused: string[] = [];
-    for (const [n, word] of SQLITE_KEYWORDS.entries()) {
+    for (const [n, word] of keywords.entries()) {
       if (!(await takesBare(word, n))) refused.push(word);
     }
-    expect(refused.sort()).toEqual([...RESERVED_COLUMN_WORDS].sort());
+    const own = postgres ? POSTGRES_RESERVED_COLUMN_WORDS : SQLITE_RESERVED_COLUMN_WORDS;
+    expect(refused.sort()).toEqual([...own].sort());
     for (const [n, word] of [...RESERVED_COLUMN_WORDS].entries()) {
       const field = word.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
       expect(columnName(field)).toBe(`${word}_`);
       expect(await takesBare(columnName(field), 1000 + n)).toBe(true);
     }
-  });
+  }, 120_000);
 
   describe("record operations on fields named order, group, select and currentDate", () => {
     const ext = extId("kw");
