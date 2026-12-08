@@ -3,9 +3,19 @@
 // request, and refused when it says Postgres and cannot be, or has a D1 `DB` bound too.
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { clientForRequest, environmentFor, singleClientEnv } from "../src/client-environment.ts";
+import {
+  clientForRequest,
+  environmentFor,
+  type HostBindings,
+  singleClientEnv,
+} from "../src/client-environment.ts";
 
-const host = { HYPERDRIVE: env.HYPERDRIVE, COS_DATABASE: "postgres", COS_SCHEMA: "host" };
+// A host's env, of which only these three are read here (HostBindings names the D1 ones too).
+const host = {
+  HYPERDRIVE: env.HYPERDRIVE,
+  COS_DATABASE: "postgres",
+  COS_SCHEMA: "host",
+} as unknown as HostBindings;
 
 describe("a single client on Postgres", () => {
   it("gets DB as its schema's handle, one object per env", async () => {

@@ -279,6 +279,10 @@ export const MODULE_STATE = {
     "client",
     "the directory per host env; it keys every client's environment by client",
   ],
+  "packages/db/src/client-environment.ts#singleOnPostgres": [
+    "client",
+    "a single-client deployment's env with DB its one schema's handle, keyed by that env (one client)",
+  ],
   "packages/db/src/handle.ts#databases": ["client", "the database each handle reaches, by handle"],
   "packages/db/src/postgres.ts#statementOf": [
     "client",
