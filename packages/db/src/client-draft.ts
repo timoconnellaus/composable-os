@@ -27,10 +27,14 @@
 // sent: …" where it happened.
 //
 // Exported as `@composable-os/db/client-draft`.
+import { sql } from "kysely";
 import { keepVectorsApart, RUNNER_METHODS } from "./client-bindings.ts";
 import type { ClientDbSnapshot } from "./client-db.ts";
 import type { ClientDbTarget } from "./client-db-service.ts";
 import { ENV_NAME_PATTERNS, ENV_NAMES } from "./client-env-names.ts";
+import { type CrmDb, createCrmDb } from "./handle.ts";
+import { createPostgresCrmDb, type PostgresConnection, postgresPlaceOf } from "./postgres.ts";
+import { copySchema, dropSchemaCopy, singleClientDraftSchema } from "./postgres-draft.ts";
 import { type ClientId, validateClientId } from "./registry.ts";
 import {
   type ExportHold,
@@ -67,9 +71,10 @@ export interface CopyFilled {
   /**
    * How live was read: `snapshot`, in one pass inside its object while its other calls wait
    * (`ClientDb.snapshot`); `export`, ADR 0614's export under its hold (a database too large for a
-   * snapshot); `unheld`, a single-client deployment's D1.
+   * snapshot); `unheld`, a single-client deployment's D1; `schema`, on Postgres, a copy of the
+   * client's schema made inside the database under the client's lock (`copySchema`, stage 67).
    */
-  method: "snapshot" | "export" | "unheld";
+  method: "snapshot" | "export" | "unheld" | "schema";
   /** The copy's bookmark once filled (Undo restores it), or null where there is none. */
   bookmark: string | null;
 }
@@ -245,15 +250,16 @@ export function liveEnvironmentOf(env: object): object | null {
 /** What a client's environment holds its preview copy under, on a host of many clients. */
 export const PREVIEW_COPY_NAME = "COS_PREVIEW_COPY";
 
-/** The single-client deployment's copy: a second D1 database. */
+/** The single-client deployment's copy on D1: a second D1 database. */
 export const DRAFT_DB_NAME = "DRAFT_DB";
 
 const singleClientCopies = new WeakMap<object, PreviewCopy>();
 
 /**
  * The preview copy of `env`'s client: the one its environment holds on a host of many clients,
- * the `DRAFT_DB` of a single-client deployment, or null (no copy can be made here, or `env` is
- * itself a draft scope: a draft never fills or throws away its own copy).
+ * a single-client deployment's (the `DRAFT_DB` on D1; on Postgres a schema beside its own,
+ * `singleClientDraftSchema`), or null (no copy can be made here, or `env` is itself a draft
+ * scope: a draft never fills or throws away its own copy).
  */
 export function previewCopyOf(env: object): PreviewCopy | null {
   if (isDraftScope(env)) return null;
@@ -261,14 +267,69 @@ export function previewCopyOf(env: object): PreviewCopy | null {
   if (own && typeof own === "object") return own as PreviewCopy;
   // A client's environment on a host of many clients holds its copy, or has none.
   if ((env as { COS_CLIENT_ID?: unknown }).COS_CLIENT_ID !== undefined) return null;
-  const bindings = env as { DB?: D1Database; DRAFT_DB?: D1Database };
-  if (!bindings.DB || !bindings.DRAFT_DB) return null;
+  const bindings = env as { DB?: D1Database | CrmDb; DRAFT_DB?: D1Database };
+  if (!bindings.DB) return null;
+  const place = postgresPlaceOf(bindings.DB);
+  if (!place && !bindings.DRAFT_DB) return null;
   let copy = singleClientCopies.get(env);
   if (!copy) {
-    copy = singleClientCopy(env, bindings.DB, bindings.DRAFT_DB);
+    copy = place
+      ? previewCopyOverSchema(
+          {
+            connection: place.connection,
+            source: place.schema,
+            draft: singleClientDraftSchema(place.schema),
+          },
+          (database) => buildDraftEnvironment(env, { database, client: null }),
+        )
+      : singleClientCopy(env, bindings.DB as D1Database, bindings.DRAFT_DB as D1Database);
     singleClientCopies.set(env, copy);
   }
   return copy;
+}
+
+/** A preview copy on Postgres: the schema it is made in, beside the schema it copies. */
+export interface SchemaCopyPart {
+  connection: PostgresConnection;
+  /** The client's own schema (a single-client deployment's, or `c_<client id>` on a fleet). */
+  source: string;
+  /** The copy's schema (`d_<client id>`, `draftSchemaName`; `singleClientDraftSchema`). */
+  draft: string;
+}
+
+/**
+ * A client's preview copy on Postgres (stage 67 step 11's `copySchema`): filled by copying the
+ * client's schema inside the database in one unit holding the client's lock (an old copy is
+ * replaced in the same unit), thrown away by dropping it, never restored to a bookmark (there is
+ * none per schema: the caller fills a new copy). `scope` makes the draft scope over the copy's
+ * handle, the first time it is asked for.
+ */
+export function previewCopyOverSchema(
+  part: SchemaCopyPart,
+  scope: (database: CrmDb) => object,
+): PreviewCopy {
+  const { connection, source, draft } = part;
+  let made: object | null = null;
+  return Object.freeze({
+    async fill(): Promise<CopyFilled> {
+      const copied = await copySchema(connection, source, draft);
+      return {
+        filledAt: copied.filledAt,
+        heldMs: copied.heldMs,
+        tookMs: copied.tookMs,
+        parts: 1,
+        attempts: copied.attempts,
+        method: "schema",
+        bookmark: null,
+      };
+    },
+    discard: () => dropSchemaCopy(connection, draft),
+    restore: async () => false,
+    environment<E extends object>(): E {
+      made ??= scope(createPostgresCrmDb({ connection, schema: draft }));
+      return made as E;
+    },
+  });
 }
 
 /** A single-client deployment's copy: `DRAFT_DB`, filled unheld, with no bookmarks. */
@@ -325,21 +386,18 @@ export function wouldHaveSentWords(method: string, args: readonly unknown[]): st
     .slice(0, 500);
 }
 
-/** Records a refused call in the copy; a failure to record never hides the refusal. */
-export async function recordWouldHaveSent(db: D1Database, refused: WouldHaveSent): Promise<void> {
+/**
+ * Records a refused call in the copy (a D1 binding, or the copy's handle on Postgres); a failure to
+ * record never hides the refusal.
+ */
+export async function recordWouldHaveSent(
+  db: D1Database | CrmDb,
+  refused: WouldHaveSent,
+): Promise<void> {
   try {
-    await db
-      .prepare(
-        "INSERT INTO core_build_would_send (id, at, target, method, words) VALUES (?, ?, ?, ?, ?)",
-      )
-      .bind(
-        crypto.randomUUID(),
-        new Date().toISOString(),
-        refused.target,
-        refused.method,
-        refused.words,
-      )
-      .run();
+    await sql`INSERT INTO core_build_would_send (id, at, target, method, words)
+      VALUES (${crypto.randomUUID()}, ${new Date().toISOString()}, ${refused.target},
+        ${refused.method}, ${refused.words})`.execute(createCrmDb(db).query);
   } catch (error) {
     console.warn("cos.draft.would_send_unrecorded", String(error).slice(0, 200));
   }
@@ -347,16 +405,15 @@ export async function recordWouldHaveSent(db: D1Database, refused: WouldHaveSent
 
 /** The calls a draft scope made that it was refused, newest first (the preview shows them). */
 export async function wouldHaveSent(
-  db: D1Database,
+  db: D1Database | CrmDb,
   limit = 50,
 ): Promise<(WouldHaveSent & { id: string; at: string })[]> {
-  const { results } = await db
-    .prepare(
-      "SELECT id, at, target, method, words FROM core_build_would_send ORDER BY at DESC LIMIT ?",
-    )
-    .bind(Math.max(1, Math.min(500, Math.floor(limit))))
-    .all<WouldHaveSent & { id: string; at: string }>();
-  return results;
+  const { rows } = await sql<WouldHaveSent & { id: string; at: string }>`
+    SELECT id, at, target, method, words FROM core_build_would_send
+    ORDER BY at DESC, id LIMIT ${Math.max(1, Math.min(500, Math.floor(limit)))}`.execute(
+    createCrmDb(db).query,
+  );
+  return [...rows];
 }
 
 type Recorder = (refused: WouldHaveSent) => Promise<void>;
@@ -813,8 +870,8 @@ function draftRunner(raw: DraftRunnerEntry, client: ClientId | null): unknown {
 
 /** What a draft scope is built from beside the client's live environment. */
 export interface DraftParts {
-  /** The copy. */
-  database: D1Database;
+  /** The copy: a D1 database (or cos-client-db's), or the copy's schema's handle on Postgres. */
+  database: D1Database | CrmDb;
   /** The client, on a host of many clients; null on a single-client deployment. */
   client: ClientId | null;
   /** The raw search index (the draft's own namespace is made over it); live's when absent. */

@@ -23,7 +23,9 @@ import {
   type DraftRunnerEntry,
   liveEnvironmentOf,
   PREVIEW_COPY_NAME,
+  previewCopyOverSchema,
   previewCopyOverService,
+  type SchemaCopyPart,
 } from "./client-draft.ts";
 import { hostPropsKey, PROOF, PROPS_KEY, propsProof } from "./client-proofs.ts";
 import type { CrmDb } from "./handle.ts";
@@ -299,6 +301,11 @@ export interface ClientPart {
    * (postgres-fleet.ts). Absent on D1, where it is opened here through cos-client-db.
    */
   database?: CrmDb;
+  /**
+   * Its preview copy's schema on a fleet on Postgres (`d_<client id>`, beside its own), named by
+   * the directory with `database`. Absent on D1, where the copy is cos-client-db's.
+   */
+  copy?: SchemaCopyPart;
 }
 
 /** The value of an address name for a client, or undefined when it has no such address. */
@@ -367,6 +374,24 @@ function openPreviewCopy(env: HostBindings, client: ClientRecord, live: object) 
   return previewCopyOverService(service, { client: client.id, copy: true, proof, ...hint }, () =>
     buildDraftEnvironment(live, {
       database: frozen(clientDatabaseService(service, client.id, { ...hint, proof, copy: true })),
+      client: client.id,
+      ...(raw.VECTORIZE ? { vectors: raw.VECTORIZE } : {}),
+      ...(raw.RUNNER ? { runner: raw.RUNNER } : {}),
+    }),
+  );
+}
+
+/** The client's preview copy on a fleet on Postgres: its schema's copy, the draft scope over it. */
+function schemaPreviewCopy(
+  env: HostBindings,
+  client: ClientRecord,
+  live: object,
+  part: SchemaCopyPart,
+) {
+  const raw = env as unknown as { VECTORIZE?: VectorizeIndex; RUNNER?: DraftRunnerEntry };
+  return previewCopyOverSchema(part, (database) =>
+    buildDraftEnvironment(live, {
+      database: frozen(database),
       client: client.id,
       ...(raw.VECTORIZE ? { vectors: raw.VECTORIZE } : {}),
       ...(raw.RUNNER ? { runner: raw.RUNNER } : {}),
@@ -525,8 +550,13 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
   out.DB = frozen(part.database ?? openClientDatabase(env, client));
   // The client's preview copy (stage 87 step 2, ADR 1091): filled, thrown away and restored by
   // cos-client-db with the host's proof of the copy, and the draft scope made over it. On
-  // Postgres it is a schema per draft, stage 67 step 11's: until then a client there has none.
-  const copy = part.database ? null : openPreviewCopy(env, client, out);
+  // Postgres it is a schema beside the client's (stage 67 step 11's copySchema), made and dropped
+  // through the fleet's connection, which only the directory names.
+  const copy = part.database
+    ? part.copy
+      ? schemaPreviewCopy(env, client, out, part.copy)
+      : null
+    : openPreviewCopy(env, client, out);
   if (copy) out[PREVIEW_COPY_NAME] = copy;
   Object.freeze(out);
   clientOfEnvironment.set(out, client.id);

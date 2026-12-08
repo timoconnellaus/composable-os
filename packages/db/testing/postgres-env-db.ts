@@ -7,8 +7,9 @@
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll } from "vitest";
 import { POSTGRES_SCHEMA_VERSION } from "../src/index.ts";
+import { dropSchemaCopy, singleClientDraftSchema } from "../src/postgres-draft.ts";
 import { buildSchema, dropBuiltSchema } from "./postgres-baseline.ts";
-import { connectionString, db, schema } from "./postgres-schema.ts";
+import { connection, connectionString, db, schema } from "./postgres-schema.ts";
 
 const bindings = env as unknown as { DB: unknown };
 bindings.DB = db;
@@ -21,5 +22,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // The builder's preview copy, if a test filled one (previewCopyOf: a schema beside the file's).
+  await dropSchemaCopy(connection, singleClientDraftSchema(schema));
   await dropBuiltSchema(connectionString, schema);
 });

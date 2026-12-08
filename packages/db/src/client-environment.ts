@@ -30,11 +30,14 @@ import {
   keepRateLimitApart,
   withOAuthHelpers,
 } from "./client-environment-build.ts";
+import type { SchemaCopyPart } from "./client-draft.ts";
 import type { CrmDb } from "./handle.ts";
 import { expectedSchemaVersion } from "./migrate.ts";
 import { createPostgresCrmDb } from "./postgres.ts";
+import { draftSchemaName } from "./postgres-draft.ts";
 import {
   clientDatabase,
+  clientSchemaName,
   hyperdriveConnection,
   REGISTRY_SCHEMA,
   readPostgresRegistry,
@@ -187,6 +190,8 @@ interface RegistryReader {
   secretRows(client: ClientId): Promise<readonly SecretRow[]>;
   /** The client's database, on Postgres (its schema's handle); null on D1 (cos-client-db). */
   database(client: ClientId): CrmDb | null;
+  /** Its preview copy's schema beside its own, on Postgres; null on D1 (cos-client-db's). */
+  copy(client: ClientId): SchemaCopyPart | null;
 }
 
 function d1Registry(registry: D1Database): RegistryReader {
@@ -196,6 +201,7 @@ function d1Registry(registry: D1Database): RegistryReader {
     secretRows: async (client) =>
       (await registry.prepare(SECRET_ROWS_SQL).bind(client).all<SecretRow>()).results,
     database: () => null,
+    copy: () => null,
   };
 }
 
@@ -208,6 +214,11 @@ function postgresRegistry(env: HostBindings, options: ClientDirectoryOptions): R
     snapshot: () => readPostgresRegistry(registry),
     secretRows: (client) => readPostgresSecretRows(registry, client),
     database: (client) => clientDatabase(connection, client, prefix),
+    copy: (client) => ({
+      connection,
+      source: clientSchemaName(client, options.schemaPrefix),
+      draft: draftSchemaName(client),
+    }),
   };
 }
 
@@ -356,6 +367,7 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
     const cached = this.#environments.get(record.id);
     if (cached) return { served: true, client: record, env: cached };
     const database = this.#registry.database(record.id);
+    const copy = this.#registry.copy(record.id);
     const built = buildClientEnvironment(this.#env, {
       client: record,
       settings: snapshot.settings.get(record.id) ?? {},
@@ -365,6 +377,7 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
         : {}),
       senderDomains: snapshot.senderDomains.get(record.id) ?? [],
       ...(database ? { database } : {}),
+      ...(copy ? { copy } : {}),
     }) as E;
     // Two requests may build at once: the first one kept is every later request's. One built
     // from a registry read since replaced serves its own request and is not kept.

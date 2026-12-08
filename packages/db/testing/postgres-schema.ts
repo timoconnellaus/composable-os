@@ -19,7 +19,7 @@ export const connectionString = hyperdrive.connectionString;
  * (hyperdriveConnection), not a pool: a socket is bound to the I/O context that opened it, and the
  * Durable Objects under test (an outbox, a gatekeeper) reach the same `env.DB` from their own.
  */
-const connection = hyperdriveConnection(hyperdrive);
+export const connection = hyperdriveConnection(hyperdrive);
 
 export const schema = `t_${crypto.getRandomValues(new Uint32Array(2)).join("")}`;
 

@@ -291,6 +291,8 @@ describe("the monthly limit (step 7, criterion 2)", () => {
     expect(replyOf(second.events)).not.toContain("most of this month's allowance");
   });
 
+  // A minute: on Postgres the preview's copy is the whole schema copied inside the database
+  // (copySchema), which takes longer than the suite's 20 s for a case on a loaded machine.
   it("takes no turn at the limit, and Undo, the preview, Publish and History still work", async () => {
     const owner = await person("admin");
     const kept = `Kept ${Date.now()}`;
@@ -344,5 +346,5 @@ describe("the monthly limit (step 7, criterion 2)", () => {
     expect(live).toHaveLength(1);
     const history = await invoke("build.history", {}, human(owner.user));
     expect(history.versions[0]?.number).toBe(published.version);
-  });
+  }, 60_000);
 });
