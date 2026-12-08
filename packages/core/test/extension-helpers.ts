@@ -8,7 +8,7 @@ import {
   type ReconcilePlan,
   refreshSchemaRegistry,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { catalogue, tableColumns } from "@composable-os/db";
 import { db } from "./helpers.ts";
 
 let counter = 0;
@@ -46,14 +46,10 @@ export async function check(m: ExtensionManifest) {
 }
 
 export async function columns(table: string): Promise<string[]> {
-  const results = await rawSql.all<{ name: string }>(
-    `SELECT name FROM pragma_table_info(?)`,
-    table,
-  );
-  return results.map((r) => r.name);
+  return tableColumns(db.query, table);
 }
 
+/** Whether a table, view or index of that name is in the schema. */
 export async function exists(name: string): Promise<boolean> {
-  const row = await rawSql.first("SELECT 1 AS x FROM sqlite_master WHERE name = ?", name);
-  return row !== null;
+  return (await catalogue(db.query)).some((entry) => entry.name === name);
 }
