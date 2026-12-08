@@ -1,6 +1,6 @@
 // Extension schema state (core_extension_objects / core_extension_fields), the field registry
 // built from it, and the rec_* view SQL generated from it (ADR 0023, ADR 0024).
-import { type CoreDatabase, catalogue, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, catalogue, type Dialect, jsonColumn } from "@composable-os/db";
 import {
   type AcknowledgeNotices,
   type AgreeManifest,
@@ -374,6 +374,8 @@ export function formulaEnvironment(
 // rec_* views
 
 export interface ViewBuild {
+  /** The database the views are written for (stage 67 step 7). */
+  dialect: Dialect;
   /** `DROP VIEW IF EXISTS` for every view the reconciler owns (current and stale). */
   drops: string[];
   creates: string[];
@@ -393,6 +395,7 @@ function compileIn(
       field.definition.expression ?? "",
       formulaEnvironment(state, field.object, field.extensionId),
       field.localName,
+      { dialect: build.dialect },
     );
     build.formulaTypes.set(`${field.object}|${field.name}`, compiled.type);
     return compiled;
@@ -431,7 +434,7 @@ function foreignColumns(
         columns.push(`${compiled ? compiled.sql : "NULL"} AS ${as}`);
       } else if (field.columnName && table) {
         columns.push(`${alias}.${ident(field.columnName)} AS ${as}`);
-        columns.push(...documentPathColumns(field, alias, object));
+        columns.push(...documentPathColumns(field, alias, object, build.dialect));
       }
     }
   }
@@ -440,10 +443,17 @@ function foreignColumns(
 
 /**
  * The rec_* views for the given state: the four core objects (base view + side tables) and every
- * active extension object. Formulas compile here; one that fails yields NULL and an error.
+ * active extension object, for the database `dialect` names (SQLite until the switch). Formulas
+ * compile here; one that fails yields NULL and an error.
  */
-export function buildViews(state: SchemaState): ViewBuild {
-  const build: ViewBuild = { drops: [], creates: [], errors: [], formulaTypes: new Map() };
+export function buildViews(state: SchemaState, dialect: Dialect = "sqlite"): ViewBuild {
+  const build: ViewBuild = {
+    dialect,
+    drops: [],
+    creates: [],
+    errors: [],
+    formulaTypes: new Map(),
+  };
   for (const [object, target] of Object.entries(CORE_TARGETS)) {
     const { joins, columns } = foreignColumns(state, object, null, "b.id", build);
     build.drops.push(`DROP VIEW IF EXISTS ${target.view}`);
@@ -467,24 +477,24 @@ export function buildViews(state: SchemaState): ViewBuild {
         columns.push(`${compiled ? compiled.sql : "NULL"} AS ${as}`);
       } else if (field.columnName) {
         columns.push(`t.${ident(field.columnName)} AS ${as}`);
-        columns.push(...documentPathColumns(field, "t", object.name));
+        columns.push(...documentPathColumns(field, "t", object.name, dialect));
       }
     }
     const foreign = foreignColumns(state, object.name, object.extensionId, "t.id", build);
     columns.push(...foreign.columns);
     const joins = [...foreign.joins];
     if (object.definition.capacity) {
-      const capacity = capacityView(object.name);
+      const capacity = capacityView(object.name, dialect);
       columns.push(...capacity.columns);
       joins.push(...capacity.joins);
     }
     if (object.definition.stock) {
-      const stock = stockView(object.name);
+      const stock = stockView(object.name, dialect);
       columns.push(...stock.columns);
       joins.push(...stock.joins);
     }
     if (object.definition.publishable) {
-      const published = publishedView(object.name);
+      const published = publishedView(object.name, dialect);
       columns.push(...published.columns);
       joins.push(...published.joins);
     }
@@ -498,7 +508,7 @@ export function buildViews(state: SchemaState): ViewBuild {
       `CREATE VIEW ${view} AS SELECT ${columns.join(", ")} FROM ${ident(object.tableName)} t${joins.length ? ` ${joins.join(" ")}` : ""} WHERE t.deleted_at IS NULL`,
     );
     if (object.definition.publishable) {
-      build.creates.push(liveViewSql(object, own));
+      build.creates.push(liveViewSql(object, own, dialect));
     }
   }
   // The live views of objects that are no longer publishable (or gone) go with the rest.
@@ -518,7 +528,7 @@ export function buildViews(state: SchemaState): ViewBuild {
  * version was published. Not a rec_* view: `query.sql` does not read it, and nothing but the
  * visibility seam's public source does (visibility/public.ts).
  */
-function liveViewSql(object: ObjectState, own: FieldState[]): string {
+function liveViewSql(object: ObjectState, own: FieldState[], dialect: Dialect): string {
   const publishable = object.definition.publishable as NonNullable<
     ObjectDefinitionJson["publishable"]
   >;
@@ -534,30 +544,35 @@ function liveViewSql(object: ObjectState, own: FieldState[]): string {
     }
     if (!content.has(field.localName)) {
       columns.push(`t.${ident(field.columnName)} AS ${as}`);
-      columns.push(...documentPathColumns(field, "t", object.name));
+      columns.push(...documentPathColumns(field, "t", object.name, dialect));
       continue;
     }
-    columns.push(`json_extract(pub.content, '${documentJsonPath(field.localName)}') AS ${as}`);
+    // The content field's value, as its column holds it: a document's JSON, a scalar's own type.
+    columns.push(
+      `${jsonRead(dialect, "pub.content", field.localName, contentType(field))} AS ${as}`,
+    );
     if (field.type === "document") {
       for (const [name, spec] of Object.entries(field.definition.paths ?? {})) {
-        const json = `'${documentJsonPath(`${field.localName}.${spec.path}`)}'`;
-        const read = spec.count
-          ? `json_array_length(pub.content, ${json})`
-          : `json_extract(pub.content, ${json})`;
+        const read = jsonRead(
+          dialect,
+          "pub.content",
+          `${field.localName}.${spec.path}`,
+          spec.count ? "count" : documentPathType(field, spec),
+        );
         columns.push(`${read} AS ${viewColumnName(field.extensionId, object.name, name)}`);
       }
     }
   }
   const joins = [
-    `JOIN core_publish_version pub ON pub.object_type = ${sqlString(object.name)} AND pub.record_id = t.id AND pub.current = 1`,
+    `JOIN core_publish_version pub ON pub.object_type = ${sqlString(object.name)} AND pub.record_id = t.id AND ${currentVersion(dialect)}`,
   ];
   if (object.definition.capacity) {
-    const view = capacityView(object.name);
+    const view = capacityView(object.name, dialect);
     columns.push(...view.columns);
     joins.push(...view.joins);
   }
   if (object.definition.stock) {
-    const view = stockView(object.name);
+    const view = stockView(object.name, dialect);
     columns.push(...view.columns);
     joins.push(...view.joins);
   }
@@ -580,13 +595,76 @@ export function liveViewOf(objectName: string): string {
 const sqlString = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 /**
+ * The current version's row (ADR 0446): `current` is a flag, `boolean` on Postgres. SQLite keeps
+ * `= 1`, which its one-current-row partial index is written with.
+ */
+const currentVersion = (dialect: Dialect) =>
+  dialect === "postgres" ? "pub.current" : "pub.current = 1";
+
+/** What a JSON path of a view column reads as: a scalar's type, a count, or JSON itself. */
+type JsonReadType = "text" | "number" | "boolean" | "json" | "count";
+
+/**
+ * A key path (`a.b`, checked camelCase keys) read from a JSON column, as the view's column. SQLite's
+ * `json_extract` gives a scalar in its own type and an object or array as JSON text, and
+ * `json_array_length` a count (0 for what is not an array, null for nothing there). Postgres's
+ * `#>>` gives text, cast to the scalar's type; `#>` gives `jsonb`.
+ */
+function jsonRead(dialect: Dialect, column: string, path: string, type: JsonReadType): string {
+  const json = `'${documentJsonPath(path)}'`;
+  if (dialect !== "postgres") {
+    return type === "count"
+      ? `json_array_length(${column}, ${json})`
+      : `json_extract(${column}, ${json})`;
+  }
+  const keys = `'{${path.split(".").join(",")}}'`;
+  switch (type) {
+    case "count": {
+      const at = `${column} #> ${keys}`;
+      return `(CASE WHEN ${at} IS NULL THEN NULL WHEN jsonb_typeof(${at}) = 'array' THEN jsonb_array_length(${at}) ELSE 0 END)`;
+    }
+    case "number":
+      return `CAST(${column} #>> ${keys} AS double precision)`;
+    case "boolean":
+      return `CAST(${column} #>> ${keys} AS boolean)`;
+    case "json":
+      return `(${column} #> ${keys})`;
+    default:
+      return `(${column} #>> ${keys})`;
+  }
+}
+
+/** How a content field's value is read from a version's JSON: as its column holds it. */
+function contentType(field: FieldState): JsonReadType {
+  const type = field.type as FieldTypeName;
+  if (isDocumentType(type) || type === "multiSelect" || field.definition.many) return "json";
+  if (type === "boolean") return "boolean";
+  const storage = FIELD_TYPE_REGISTRY[type]?.storage;
+  return storage === "REAL" || storage === "INTEGER" ? "number" : "text";
+}
+
+/** The type a document field's declared path reaches (text when the schema cannot say). */
+function documentPathType(
+  field: FieldState,
+  spec: { path: string; count?: boolean | undefined },
+): JsonReadType {
+  const schema = field.definition.schema as unknown as DocumentSchema | undefined;
+  if (!schema) return "text";
+  const reached = documentPathNode(schema, spec);
+  if (typeof reached === "string") return "text";
+  return reached.type === "number" ? "number" : reached.type === "boolean" ? "boolean" : "text";
+}
+
+/**
  * The capacity values of an object's view (stage 26, ADR 0431): its counter and its pool's
  * counter, joined by primary key. `available` is the fewer of the record's and the pool's places
  * left, null when both are unlimited.
  */
-function capacityView(object: string): { joins: string[]; columns: string[] } {
+function capacityView(object: string, dialect: Dialect): { joins: string[]; columns: string[] } {
   const name = `'${object.replaceAll("'", "''")}'`;
-  const left = (alias: string) => `max(${alias}.places - ${alias}.held - ${alias}.taken, 0)`;
+  // SQLite's scalar max and min are Postgres's greatest and least (no argument here is null).
+  const [max, min] = dialect === "postgres" ? ["greatest", "least"] : ["max", "min"];
+  const left = (alias: string) => `${max}(${alias}.places - ${alias}.held - ${alias}.taken, 0)`;
   return {
     joins: [
       `LEFT JOIN core_capacity cap ON cap.object_type = ${name} AND cap.record_id = t.id`,
@@ -595,7 +673,7 @@ function capacityView(object: string): { joins: string[]; columns: string[] } {
     columns: [
       `coalesce(cap.held, 0) AS ${CAPACITY_COLUMNS.held}`,
       `coalesce(cap.taken, 0) AS ${CAPACITY_COLUMNS.taken}`,
-      `CASE WHEN cap.places IS NULL AND capp.places IS NULL THEN NULL WHEN capp.places IS NULL THEN ${left("cap")} WHEN cap.places IS NULL THEN ${left("capp")} ELSE min(${left("cap")}, ${left("capp")}) END AS ${CAPACITY_COLUMNS.available}`,
+      `CASE WHEN cap.places IS NULL AND capp.places IS NULL THEN NULL WHEN capp.places IS NULL THEN ${left("cap")} WHEN cap.places IS NULL THEN ${left("capp")} ELSE ${min}(${left("cap")}, ${left("capp")}) END AS ${CAPACITY_COLUMNS.available}`,
     ],
   };
 }
@@ -604,14 +682,15 @@ function capacityView(object: string): { joins: string[]; columns: string[] } {
  * The stock values of an object's view (stage 37, ADR 0680): from its counter on core_capacity,
  * on hand is places - taken (what came in less what was sold) and available is on hand - held.
  */
-function stockView(object: string): { joins: string[]; columns: string[] } {
+function stockView(object: string, dialect: Dialect): { joins: string[]; columns: string[] } {
   const name = `'${object.replaceAll("'", "''")}'`;
+  const max = dialect === "postgres" ? "greatest" : "max";
   return {
     joins: [`LEFT JOIN core_capacity stk ON stk.object_type = ${name} AND stk.record_id = t.id`],
     columns: [
       `coalesce(stk.places, 0) - coalesce(stk.taken, 0) AS ${STOCK_COLUMNS.onHand}`,
       `coalesce(stk.held, 0) AS ${STOCK_COLUMNS.held}`,
-      `max(coalesce(stk.places, 0) - coalesce(stk.taken, 0) - coalesce(stk.held, 0), 0) AS ${STOCK_COLUMNS.available}`,
+      `${max}(coalesce(stk.places, 0) - coalesce(stk.taken, 0) - coalesce(stk.held, 0), 0) AS ${STOCK_COLUMNS.available}`,
     ],
   };
 }
@@ -634,18 +713,25 @@ function allowanceView(object: string): { joins: string[]; columns: string[] } {
 }
 
 /**
- * The declared paths of a document field (ADR 0445) as view columns: `json_extract` of the path,
- * or `json_array_length` for a count. Paths are checked keys (`documentJsonPath`), quoted as a
- * SQL string; their column names are made like a field's.
+ * The declared paths of a document field (ADR 0445) as view columns: the path's value (`jsonRead`),
+ * or the length of the array there for a count. Paths are checked keys (`documentJsonPath`);
+ * their column names are made like a field's.
  */
-function documentPathColumns(field: FieldState, alias: string, object: string): string[] {
+function documentPathColumns(
+  field: FieldState,
+  alias: string,
+  object: string,
+  dialect: Dialect,
+): string[] {
   if (field.type !== "document" || !field.columnName) return [];
   const column = `${alias}.${ident(field.columnName)}`;
   return Object.entries(field.definition.paths ?? {}).map(([name, spec]) => {
-    const json = `'${documentJsonPath(spec.path)}'`;
-    const read = spec.count
-      ? `json_array_length(${column}, ${json})`
-      : `json_extract(${column}, ${json})`;
+    const read = jsonRead(
+      dialect,
+      column,
+      spec.path,
+      spec.count ? "count" : documentPathType(field, spec),
+    );
     return `${read} AS ${viewColumnName(field.extensionId, object, name)}`;
   });
 }
@@ -682,11 +768,11 @@ function documentPathFields(field: FieldState, object: string): FieldDefinition[
  * The published version of a publishable object's records (ADR 0446): the current row of
  * `core_publish_version`, joined by its primary key's prefix and the one-current-row index.
  */
-function publishedView(object: string): { joins: string[]; columns: string[] } {
+function publishedView(object: string, dialect: Dialect): { joins: string[]; columns: string[] } {
   const name = sqlString(object);
   return {
     joins: [
-      `LEFT JOIN core_publish_version pub ON pub.object_type = ${name} AND pub.record_id = t.id AND pub.current = 1`,
+      `LEFT JOIN core_publish_version pub ON pub.object_type = ${name} AND pub.record_id = t.id AND ${currentVersion(dialect)}`,
       `LEFT JOIN core_publish_schedule sch ON sch.object_type = ${name} AND sch.record_id = t.id`,
     ],
     columns: [
