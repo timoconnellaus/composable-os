@@ -31,3 +31,7 @@ AI creates new objects and fields at runtime. Options were a DO per workspace, D
 > Note, 2026-11-26 ([ADR 1100](1100-two-targets-cloudflare-and-aws.md)): Postgres is a second
 > database, for the AWS target, behind the same handle and with its own set of migrations. Real
 > tables and columns, `core_*` by migration and `x_*` by the reconciler, hold on both. Not built.
+
+> Note, 2026-12-08 ([ADR 1101](1101-postgres-the-only-database.md)): Postgres replaces D1 on every target; the note of 2026-11-26 above is
+> superseded. Real tables and columns, `core_*` by migration and `x_*` by the reconciler, hold on
+> Postgres. Not built (stage 67).

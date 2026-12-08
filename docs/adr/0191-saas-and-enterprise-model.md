@@ -29,3 +29,6 @@ record is left as decided; ADR 0465 does not decide whether the hosted SaaS is s
 our account by default, in three tiers. "Dedicated" above is its bespoke tier and "managed in
 their own account" its own-account tier. Client products do not use the control plane's sign-up,
 plans or billing. Whether the hosted CRM is sold by sign-up is still not decided.
+
+## Amended 2026-12-08: the control plane is parked
+[ADR 1101](1101-postgres-the-only-database.md): Workers for Platforms is not used, and the stage 10 control plane is parked. Whether the hosted product is sold by sign-up is still not decided.

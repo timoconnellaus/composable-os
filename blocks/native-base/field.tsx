@@ -35,5 +35,9 @@ const styles = StyleSheet.create({
     fontFamily: theme.font.family,
   },
   invalid: { borderColor: theme.color.danger },
-  error: { fontSize: theme.font.small, color: theme.color.danger, fontFamily: theme.font.family },
+  error: {
+    fontSize: theme.font.small,
+    color: theme.color.dangerText,
+    fontFamily: theme.font.family,
+  },
 });

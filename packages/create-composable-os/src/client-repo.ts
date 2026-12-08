@@ -31,9 +31,9 @@ import {
 } from "@composable-os/product";
 import {
   checkBespokeProduct,
+  type KitProduct,
   type Menu,
   type PackFacts,
-  PRODUCTS,
   type ProductIssue,
   packFacts,
 } from "@composable-os/products";
@@ -1716,19 +1716,40 @@ export function isClientRepo(dir: string): boolean {
  */
 export async function productCopy(positional: string[], flags: Flags, deps: Deps): Promise<number> {
   const { io } = deps;
-  const known = Object.keys(PRODUCTS).sort().join(", ");
   const id = positional[0];
   if (!id) {
-    io.err(`Name the product to copy: cos product copy <product> (${known}).`);
+    io.err("Name the product to copy: cos product copy <product>.");
     return 2;
-  }
-  const source = Object.hasOwn(PRODUCTS, id) ? PRODUCTS[id] : undefined;
-  if (!source) {
-    io.err(`The platform ships no product "${id}" (it ships ${known}). Nothing was changed.`);
-    return 1;
   }
   const root = resolve(str(flags, "dir") ?? process.cwd());
   const product = await loadClientProduct(root);
+  // The products of the release this repo is on (its client kit's products.json, stage 92 Part
+  // B): what the platform ships at that version, never a catalogue compiled into cos.
+  const { kit, version } = await fetchKit(
+    flags,
+    deps,
+    product.platform.release,
+    product.platform.repository,
+    product.platform.version,
+  );
+  const products = kitProductsOf(kit);
+  const known = Object.keys(products ?? {})
+    .sort()
+    .join(", ");
+  const source = products && Object.hasOwn(products, id) ? products[id] : undefined;
+  if (!source) {
+    io.err(
+      `The platform ships no product "${id}" at ${version} (it ships ${known || "none"}). Nothing was changed.`,
+    );
+    return 1;
+  }
+  if (!source.menu) {
+    io.err(
+      `The release ${version} is too old to copy a product from: its client kit carries no product's menu (stage 92). Move this repo to a newer platform version first. Nothing was changed.`,
+    );
+    return 1;
+  }
+  const menu = source.menu;
   if (product.menu) {
     io.err(
       "product.ts has a menu already: it is this product's own, so change it there. Nothing was changed.",
@@ -1738,7 +1759,7 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
   const file = join(root, "product.ts");
   const before = readFileSync(file, "utf8");
   const packs = [...source.packs, ...product.packs.filter((p) => !source.packs.includes(p))];
-  const after = withMenu(before, source.menu, packs);
+  const after = withMenu(before, menu, packs);
   if (!after) {
     io.err(
       "Could not find defineClientProduct({ … }) and its packs in product.ts to add the menu. Nothing was changed.",
@@ -1758,13 +1779,19 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
   }
   const added = packs.filter((p) => !product.packs.includes(p));
   io.out(
-    `Copied the ${source.label} product's menu into product.ts (${source.menu.places.length} places: ${source.menu.places.map((p) => p.label).join(", ")}).`,
+    `Copied the ${source.label ?? id} product's menu into product.ts (${menu.places.length} places: ${menu.places.map((p) => p.label).join(", ")}).`,
   );
   if (added.length) io.out(`Its packs are listed too: ${added.join(", ")}.`);
   io.out(
     "The menu is this product's own now: change it freely in product.ts. cos deploy checks it against the release's packs and your own extensions, then pins it for the host.",
   );
   return 0;
+}
+
+/** A client kit's `products.json`, by product id, or null when it has none. */
+function kitProductsOf(kit: ReadonlyMap<string, Uint8Array>): Record<string, KitProduct> | null {
+  const bytes = kit.get("products.json");
+  return bytes ? (JSON.parse(new TextDecoder().decode(bytes)) as Record<string, KitProduct>) : null;
 }
 
 /** product.ts with `menu` added to its client product and `packs` set, or null when not found. */

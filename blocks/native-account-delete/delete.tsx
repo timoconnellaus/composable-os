@@ -220,5 +220,9 @@ const styles = StyleSheet.create({
     fontFamily: theme.font.family,
   },
   body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
-  problem: { fontSize: theme.font.body, color: theme.color.danger, fontFamily: theme.font.family },
+  problem: {
+    fontSize: theme.font.body,
+    color: theme.color.dangerText,
+    fontFamily: theme.font.family,
+  },
 });

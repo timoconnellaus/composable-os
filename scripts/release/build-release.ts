@@ -20,6 +20,11 @@
 // the fleet's registry, so the manifest names them; without it, it names none and a fleet runs
 // without the sandbox (ADR 1092).
 //
+// --commit and --platform-version (stage 92 Part C, what `cos release build` gives in a product
+// repository): the commit the manifest names (the product repository's) and the platform version
+// its host is built from. The manifest's `platform` names that version and this checkout's commit;
+// without them, the release names itself (its version and commit, GITHUB_SHA else git's HEAD).
+//
 // --host is a product id (hosts/<id>/host.ts) or the path of a product.ts; the default is
 // the repository's default product. The Workers, their resources, the release files and the
 // strings the UI shows are named from it, and nothing else about the build changes.
@@ -42,9 +47,19 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
-import { chosenHost, HOST_ENV, hostFile, loadHost } from "@composable-os/product/node";
+import { BUILD_HOST, hosts } from "@composable-os/hosts";
+import {
+  chosenCatalogueFile,
+  chosenHost,
+  defaultProductProblem,
+  HOST_ENV,
+  hostFile,
+  loadCatalogue,
+  loadHost,
+  PRODUCTS_ENV,
+} from "@composable-os/product/node";
 import { repositoryPackIds } from "@composable-os/product/packs";
+import { type KitCatalog, kitProducts, type Product } from "@composable-os/products";
 import {
   assertUnresolved,
   assetHash,
@@ -139,6 +154,19 @@ function run(cwd: string, command: string, args: string[], env: Record<string, s
   });
 }
 
+/** The commit checked out at `dir`, or null when it is not a git checkout. */
+function gitHead(dir: string): string | null {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"], {
+      cwd: dir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
 /** Flags renamed by stage 81 step 1 (ADR 1002), still read for one release, with a warning. */
 const RENAMED_FLAGS: Readonly<Record<string, string>> = { product: "host", products: "hosts" };
 
@@ -179,7 +207,7 @@ export function productsToBuild(value: string): (string | undefined)[] {
       throw new Error(`--hosts: no product ${id} (${Object.keys(hosts).join(", ")})`);
     }
   }
-  return ids.map((id) => (id === DEFAULT_HOST ? undefined : id));
+  return ids.map((id) => (id === BUILD_HOST ? undefined : id));
 }
 
 /** The hosts a `--hosts` build makes (`productsToBuild`), after refusing what cannot go with it. */
@@ -212,7 +240,7 @@ async function main() {
     try {
       const parts = [];
       for (const id of ids) {
-        const product = await loadHost(id ?? DEFAULT_HOST);
+        const product = await loadHost(id ?? BUILD_HOST);
         const dir = join(partsDir, product.id);
         await buildOne(args, version, dir, id);
         parts.push({ product: product.id, dir });
@@ -230,6 +258,28 @@ async function main() {
   await buildOne(args, version, out, chosen || undefined);
 }
 
+/**
+ * The kit's catalog.json (stage 92 Part B): every carried pack's facts and core's, read where the
+ * product check reads them (products/test/kit-catalog.test.ts, under vitest, since the packs and
+ * core's registry are TypeScript a plain Node import does not load whole), written to a file.
+ */
+function kitCatalogOf(): KitCatalog {
+  const dir = mkdtempSync(join(tmpdir(), "cos-catalog-"));
+  try {
+    const file = join(dir, "catalog.json");
+    // Read with the platform's own host and catalogue, whatever the build is for: what a product
+    // may name is every carried pack and core, and the test checks the platform's fixture with it.
+    run(join(ROOT, "products"), "pnpm", ["exec", "vitest", "run", "test/kit-catalog.test.ts"], {
+      [HOST_ENV]: "",
+      [PRODUCTS_ENV]: "",
+      COS_CATALOG_JSON: file,
+    });
+    return JSON.parse(readFileSync(file, "utf8")) as KitCatalog;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** Builds one product's release into `out`: `chosen` as --host takes it, else the default. */
 async function buildOne(
   args: Record<string, string | boolean>,
@@ -237,15 +287,32 @@ async function buildOne(
   out: string,
   chosen: string | undefined,
 ) {
-  const product = await loadHost(chosen || DEFAULT_HOST);
-  // Every build step below bundles the chosen product's definition (packages/product/src/node.ts).
-  const productEnv: Record<string, string> = chosen ? { [HOST_ENV]: hostFile(chosen) } : {};
+  const product = await loadHost(chosen || BUILD_HOST);
+  // The catalogue the host is built with (stage 92 Part A): COS_PRODUCTS, else the platform's own.
+  // A host whose default product is not in it is refused before anything is built.
+  const catalogue = await loadCatalogue();
+  const refused = defaultProductProblem(product, catalogue);
+  if (refused) throw new Error(refused);
+  const products = chosenCatalogueFile();
+  // Every build step below bundles the chosen host's definition and the chosen catalogue
+  // (packages/product/src/node.ts), each given as an absolute file.
+  const productEnv: Record<string, string> = {
+    ...(chosen ? { [HOST_ENV]: hostFile(chosen) } : {}),
+    ...(products ? { [PRODUCTS_ENV]: products } : {}),
+  };
   const repository = String(
     args.repository ?? process.env.GITHUB_REPOSITORY ?? product.updateRepository,
   );
-  const commit =
+  // This checkout's commit: the platform's. A product repository's build names its own commit as
+  // the release's (--commit); the platform's release is its own commit.
+  const platformCommit =
+    gitHead(ROOT) ??
     process.env.GITHUB_SHA ??
-    execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim();
+    (() => {
+      throw new Error("the platform's commit is unknown: build from a git checkout");
+    })();
+  const commit =
+    typeof args.commit === "string" ? args.commit : (process.env.GITHUB_SHA ?? platformCommit);
   const wranglerVersion = JSON.parse(
     readFileSync(join(ROOT, "apps/app/node_modules/wrangler/package.json"), "utf8"),
   ).version as string;
@@ -314,8 +381,22 @@ async function buildOne(
   assertUnresolved(manifest);
   // The client kit (stage 24): template, skills, blocks and the API contract. Its packs.json is
   // every pack the release carries, as the runner's bundle does (ADR 0420 as amended).
-  const kit = collectClientKit(ROOT, repositoryPackIds(ROOT));
+  // Its products.json is the catalogue's products, whole, and its catalog.json what a product may
+  // name (stage 92 Part B), so the CLI and a product repository read products from the release.
+  const kit = collectClientKit(ROOT, repositoryPackIds(ROOT), {
+    // The catalogue is loaded by plain import: its `products` are the build's `Product`s.
+    products: kitProducts(catalogue.products as Readonly<Record<string, Product>>),
+    catalog: kitCatalogOf(),
+  });
   manifest.client = await clientKitEntry(kit);
+  // The platform the host is built from (stage 92 Part C): this checkout's commit, at the version
+  // a product repository pins, else the release's own.
+  manifest.platform = {
+    version: typeof args["platform-version"] === "string" ? args["platform-version"] : version,
+    commit: platformCommit,
+  };
+  // The host it is built for, as data (stage 92 Part B): a CLI that does not carry it reads it here.
+  manifest.host = JSON.parse(JSON.stringify(product)) as Record<string, unknown>;
 
   const manifestText = `${stableStringify(manifest)}\n`;
   const enc = new TextEncoder();

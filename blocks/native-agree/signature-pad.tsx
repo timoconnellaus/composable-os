@@ -271,5 +271,9 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.text,
   },
   row: { flexDirection: "row", alignItems: "center", gap: theme.space.sm, flexWrap: "wrap" },
-  error: { fontSize: theme.font.small, color: theme.color.danger, fontFamily: theme.font.family },
+  error: {
+    fontSize: theme.font.small,
+    color: theme.color.dangerText,
+    fontFamily: theme.font.family,
+  },
 });

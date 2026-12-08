@@ -159,6 +159,11 @@ const UNFONTED =
 const LITERAL_COLOUR =
   "names a colour of its own: take it from native-base/theme.ts (theme.color.*), so the company's theme reaches it";
 const COLOUR_LITERAL = /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\(.*\)|white|black)$/i;
+// Words in the danger colour fall short of 4.5:1 on a surface (WCAG 2.2 AA, U23): the theme's
+// `danger` is for borders, icons and fills, and words that say what went wrong use `dangerText`.
+const DANGER_TEXT =
+  "writes words in theme.color.danger, which is for borders, icons and fills and is not readable (4.5:1) on every surface: use theme.color.dangerText";
+const DANGER_COLOUR = /\btheme\.color\.danger\b(?!Text|Surface)/;
 
 /** True when `node` is, or reads from, the theme (`theme.color.text`, `cond ? theme.a : theme.b`). */
 function fromTheme(node) {
@@ -317,6 +322,12 @@ export function lintNativeColour(source, fileName = "block.tsx") {
           `has a ${node.name.getText(file)} that ${THEMED.replace("; give it a style with color: theme.color.*", "")}: use theme.color.*`,
         );
     }
+    if (
+      ts.isPropertyAssignment(node) &&
+      node.name.getText(file) === "color" &&
+      DANGER_COLOUR.test(node.initializer.getText(file))
+    )
+      at(node, "native-danger-text", DANGER_TEXT);
     if (
       (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) &&
       COLOUR_LITERAL.test(node.text)

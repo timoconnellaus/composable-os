@@ -61,7 +61,7 @@ Web. Procedures for staff (stage 38 step 6, ADR 0708): every published procedure
 
 Web. Read status (stage 38 step 6, ADR 0708): for those who manage procedures, every published procedure staff must read with how many have confirmed its current version of how many must, and for one, everyone who must read it: who confirmed and when, who has not and since when; with an export as CSV. [The block](/reference/blocks/knowledge-read-status/).
 
-<img class="cos-screen" src="/screens/knowledge-read-status.png" alt="knowledge-read-status, drawn with dummy data" width="760" height="517" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/knowledge-read-status.png" alt="knowledge-read-status, drawn with dummy data" width="760" height="160" loading="lazy" decoding="async" />
 
 ### knowledge-to-read
 

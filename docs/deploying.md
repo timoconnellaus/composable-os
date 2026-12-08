@@ -575,10 +575,12 @@ The design is ADR 0429; the platform's own test-mode run is
 ### Publishing to npm
 
 The packages a client repo installs (`@composable-os/client`, `sdk`, `product`, `cli`, each
-`pack-<id>`, and `create-composable-os`) are built from the release commit by
-`scripts/release/npm-packages.ts`; `scripts/release/check-npm-packages.ts` installs them in a fresh
-folder, runs `cos create` against the release built in the same run, and type-checks and builds
-the result. The release workflow does both and runs `npm publish --dry-run` on every tarball on
+`pack-<id>`, and `create-composable-os`), and the two a product repository writes its products in
+(`@composable-os/products` and `@composable-os/demo-data`, stage 92), are built from the release
+commit by `scripts/release/npm-packages.ts`; `scripts/release/check-npm-packages.ts` installs them
+in a fresh folder, runs `cos create` against the release built in the same run, and type-checks and
+builds the result, then makes a fresh product repository and runs `cos product check` and
+`cos product test` in it. The release workflow does both and runs `npm publish --dry-run` on every tarball on
 each release. It publishes nothing until a person turns it on:
 
 1. Claim the `@composable-os` organisation on npmjs.com, and the unscoped `create-composable-os`
@@ -603,7 +605,9 @@ each release. It publishes nothing until a person turns it on:
 This was done for this repository on 2026-11-22; `v0.1.0-beta.8` was the first release the
 workflow published. A package added later (a new pack) needs steps 2 and 3 once, before the
 release that first carries it. The release workflow checks this in its `build` job, before the
-release goes public, and stops naming each package that is not on npm yet.
+release goes public, and stops naming each package that is not on npm yet. `@composable-os/products`
+and `@composable-os/demo-data` (stage 92 step 3) are such packages: steps 2 and 3 for each, before
+the first release that carries them is published with `NPM_PUBLISH` on.
 `scripts/release/test/release-completeness.test.ts` fails when a folder under `packs/` is not
 built as an npm package and carried by the bundle, or a folder under `blocks/` or
 `packs/*/blocks/` is not a block in the client kit, unless its allow-list there says why.

@@ -56,19 +56,9 @@ export interface DeploymentState {
   version: string;
   accountId: string;
   hostname: string;
-  /**
-   * How the app is reached: its workers.dev URL, a custom domain on a zone, or (hosted SaaS,
-   * ADR 0210) through the platform's dispatch Worker, which owns routing and Cron Triggers.
-   */
-  hostnameMode: "workers.dev" | "custom" | "dispatch";
+  /** How the app is reached: its workers.dev URL, or a custom domain on a zone. */
+  hostnameMode: "workers.dev" | "custom";
   zoneId?: string;
-  /**
-   * Workers for Platforms (ADR 0210): the dispatch namespace this deployment's Workers are user
-   * Workers in. Absent: ordinary Workers in the account (self-hosted, enterprise dedicated).
-   */
-  dispatchNamespace?: string;
-  /** Script tags set on every Worker of a namespaced deployment (e.g. `tenant-t3kx9`). */
-  tags?: string[];
   identityProvider: "better-auth" | "cloudflare-access";
   channel: Channel;
   /** Optional Workers (gatekeepers) installed, by manifest name. */
@@ -96,7 +86,7 @@ export interface DeploymentState {
   workerNames: Record<string, string>;
   /**
    * Deployed resource names (D1, R2, KV, queues, Vectorize, Workflows) when they differ from the
-   * manifest's: a hosted tenant's carry its id (ADR 0210).
+   * manifest's.
    */
   resourceNames?: Record<string, string>;
   /** Plain var overrides per Worker (e.g. IDENTITY_PROVIDER, APPROVAL_FLOOR). */
@@ -477,7 +467,7 @@ export function placeholderValues(
 
 /**
  * The desk origin's hostname (stage 44 step 6, ADR 0649): `desk.` before the deployment's own
- * name, on a custom domain only. A workers.dev or dispatch deployment has none (it cannot add the
+ * name, on a custom domain only. A workers.dev deployment has none (it cannot add the
  * hostname), so it has no desk signing and no enrolled devices: nothing falls back to the staff
  * origin.
  */
@@ -560,7 +550,7 @@ async function uploadAssets(
 ): Promise<string | undefined> {
   if (!worker.assets) return undefined;
   const { bundle, state } = input;
-  const api = scriptsApi(input.api, state);
+  const { api } = input;
   const files = worker.assets.files;
   const session = await api.assetsUploadSession(state.accountId, deployedName, files);
   const byHash = new Map(Object.entries(files).map(([path, f]) => [f.hash, path]));
@@ -685,16 +675,6 @@ export function bindingOrder<T extends { deployedName: string; deps: string[] }>
   return out;
 }
 
-/** The client for this deployment's scripts: its dispatch namespace, if it has one (ADR 0210). */
-export function scriptsApi(
-  api: CloudflareClient,
-  state: Pick<DeploymentState, "dispatchNamespace">,
-): CloudflareClient {
-  return state.dispatchNamespace && api.namespace !== state.dispatchNamespace
-    ? api.forNamespace(state.dispatchNamespace)
-    : api;
-}
-
 /**
  * Stages every Worker of the bundle, then switches them all back to back (dependencies first),
  * then sets triggers and routes. Resources must already be provisioned into `state.resources`.
@@ -703,11 +683,7 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
   const { api, bundle, state } = input;
   const log = input.log ?? (() => {});
   const manifest = bundle.manifest;
-  // User Workers in a dispatch namespace (ADR 0210) have no versions API: each is uploaded
-  // whole, still back to back after everything is staged and checked.
-  const scriptApi = scriptsApi(api, state);
-  const namespaced = Boolean(state.dispatchNamespace);
-  const scripts = new Map((await scriptApi.listScripts(state.accountId)).map((s) => [s.id, s]));
+  const scripts = new Map((await api.listScripts(state.accountId)).map((s) => [s.id, s]));
   const workers = selectedWorkers(manifest, state);
   const secrets: Record<string, Record<string, string>> = { ...input.secrets };
   if (state.fleet) {
@@ -767,9 +743,6 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
     );
     let containers = Boolean(worker.containers?.length);
     if (containers) {
-      if (namespaced) {
-        throw new Error(`${deployedName}: a namespaced deployment cannot run containers`);
-      }
       const missing = await containersUnavailable(api, state, worker, deployedName);
       if (missing) {
         log(missing);
@@ -801,7 +774,6 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         "workers/message": `${manifest.productLabel} ${manifest.version}`,
         "workers/tag": manifest.version,
       },
-      ...(namespaced && state.tags?.length ? { tags: state.tags } : {}),
       // The Durable Object classes that run a container (cos-checks): the container application
       // made while staging (ensureContainers) runs them.
       ...(containers && worker.containers
@@ -818,7 +790,7 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
       // container application made (it needs the Durable Object namespace the upload makes),
       // before any Worker that binds it is staged: a refusal then leaves them unbound.
       if (migration) metadata.migrations = migration;
-      await scriptApi.putScript(state.accountId, deployedName, metadata, modules);
+      await api.putScript(state.accountId, deployedName, metadata, modules);
       putEarly.add(deployedName);
       log(`  staged ${deployedName} (uploaded now: its container application needs it)`);
       staged.push({ worker, deployedName, metadata, modules });
@@ -829,7 +801,7 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         log(containersRefused(deployedName, error));
         withoutContainers.add(deployedName);
       }
-    } else if (existing && !migration && !namespaced) {
+    } else if (existing && !migration) {
       const { annotations: _a, observability: _o, ...versionMetadata } = metadata;
       const versionId = await api.uploadVersion(
         state.accountId,
@@ -842,7 +814,7 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
     } else {
       if (migration) metadata.migrations = migration;
       if (!existing && neededEarly.has(deployedName)) {
-        await scriptApi.putScript(state.accountId, deployedName, metadata, modules);
+        await api.putScript(state.accountId, deployedName, metadata, modules);
         putEarly.add(deployedName);
         log(`  staged ${deployedName} (new Worker, uploaded now: an existing Worker binds it)`);
       } else {
@@ -859,7 +831,7 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
       result.push({ name: item.worker.name, deployedAs: item.deployedName, via: "upload" });
       log(`  switched ${item.deployedName} (uploaded while staging)`);
     } else if (item.versionId) {
-      await scriptApi.deployVersion(
+      await api.deployVersion(
         state.accountId,
         item.deployedName,
         item.versionId,
@@ -867,7 +839,7 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
       );
       result.push({ name: item.worker.name, deployedAs: item.deployedName, via: "version" });
     } else {
-      await scriptApi.putScript(state.accountId, item.deployedName, item.metadata, item.modules);
+      await api.putScript(state.accountId, item.deployedName, item.metadata, item.modules);
       result.push({ name: item.worker.name, deployedAs: item.deployedName, via: "upload" });
     }
     log(`  switched ${item.deployedName}`);
@@ -880,17 +852,14 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
       ? await api.listQueues(state.accountId)
       : [];
   for (const { worker, deployedName, metadata } of staged) {
-    // A namespaced deployment's crons are run by the platform's dispatch Worker (ADR 0210).
-    if (!namespaced) await api.putSchedules(state.accountId, deployedName, worker.crons);
+    await api.putSchedules(state.accountId, deployedName, worker.crons);
     // Each Workflow whose class this Worker exports: uploading the Worker does not create it
     // (the Workflows API reference; wrangler's deploy makes this call too, `triggersDeploy`).
-    if (!namespaced) {
-      for (const flow of ownWorkflows(metadata.bindings as ManifestBinding[], deployedName)) {
-        await api.putWorkflow(state.accountId, flow.name, {
-          class_name: flow.className,
-          script_name: deployedName,
-        });
-      }
+    for (const flow of ownWorkflows(metadata.bindings as ManifestBinding[], deployedName)) {
+      await api.putWorkflow(state.accountId, flow.name, {
+        class_name: flow.className,
+        script_name: deployedName,
+      });
     }
     // A fleet's own queues and every dead-letter queue (ADR 0615), named as deployed.
     const fleetQueues = fleetConsumers(worker, manifest, state).map((c) => ({
@@ -918,7 +887,6 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
           : undefined,
       );
     }
-    if (namespaced) continue;
     const onWorkersDev = worker.public && state.hostnameMode === "workers.dev";
     await api.setWorkersDev(state.accountId, deployedName, onWorkersDev);
     if (worker.public && state.hostnameMode === "custom" && state.zoneId) {

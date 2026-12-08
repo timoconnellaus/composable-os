@@ -63,7 +63,14 @@ export async function startWorld(): Promise<World> {
     } else {
       const authorization = req.headers.authorization ?? null;
       world.githubCalls.push({ path: req.url ?? "", authorization });
-      response = world.githubHook?.(req.url ?? "") ?? (await github.fetch(url));
+      response =
+        world.githubHook?.(req.url ?? "") ??
+        (await github.fetch(url, {
+          headers: {
+            ...(authorization ? { authorization } : {}),
+            ...(req.headers.accept ? { accept: req.headers.accept } : {}),
+          },
+        }));
     }
     res.writeHead(response.status, Object.fromEntries(response.headers));
     res.end(Buffer.from(await response.arrayBuffer()));

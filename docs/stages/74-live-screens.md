@@ -16,6 +16,13 @@ and blocks; "What is not decided", which lists realtime), [`CONTEXT.md`](../../C
 Status: **spec proposed (2026-11-26)**. Not built until its interview settles the questions at its
 end.
 
+> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): Postgres is the only
+> database, on Cloudflare too. The Cloudflare transport stays a Durable Object per client:
+> Cloudflare reaches Postgres through Hyperdrive, which pools connections by transaction and so
+> cannot hold a `LISTEN`. A commit's live topics from the runner reach the app's room as stage 68's
+> jobs and a wake-up of the app, no longer on `cos-routine-delivery`. The AWS transport is
+> unchanged. The spec still needs its interview.
+
 ## Goal
 
 A screen that several people watch at once shows a change within a couple of seconds of someone

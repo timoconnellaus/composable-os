@@ -66,7 +66,7 @@ const judgeView = z.object({
   /** Whether Settings → AI can store the key here, and if not, what is missing. */
   keyStore: z.object({
     available: z.boolean(),
-    via: z.enum(["cloudflare", "control-plane"]).nullable(),
+    via: z.enum(["cloudflare"]).nullable(),
     missing: z.array(z.string()),
   }),
   model: z.string(),
@@ -106,7 +106,7 @@ async function view(ctx: HandlerContext, settings: JudgeSettings) {
     problem: key.problem,
     keyStore: {
       available: canStore,
-      via: canStore ? (hosted ? ("control-plane" as const) : ("cloudflare" as const)) : null,
+      via: canStore ? ("cloudflare" as const) : null,
       missing: canStore ? [] : (status?.missing ?? ["Settings → AI cannot reach Cloudflare"]),
     },
     model: JEV_MODEL,
@@ -265,8 +265,7 @@ export const judgeSetKey = defineOperation({
   name: "judge.setKey",
   description:
     "Store or remove the judge's TypeSafe API key (admins): the Worker secret TYPESAFE_API_KEY on " +
-    "cos-app and cos-runner through the Cloudflare API, or, on a hosted workspace, a workspace " +
-    "secret set through the control plane. It takes effect within seconds. The key is never " +
+    "cos-app and cos-runner through the Cloudflare API. It takes effect within seconds. The key is never " +
     "written to the database, the audit log or any response. Removing it turns the judge off, " +
     "and the policy adjudicator falls back to the LLM reviewer unless it is set to Jev.",
   input: z.object({
@@ -290,9 +289,7 @@ export const judgeSetKey = defineOperation({
     const admin = ctx.aiAdmin;
     if (!admin?.setJudgeKey || !admin.status().api) {
       throw new ConfigError(
-        admin?.status().hosted
-          ? `The control plane is not configured: ${admin.status().missing.join(", ")}`
-          : "Storing the key needs CLOUDFLARE_ACCOUNT_ID and the CLOUDFLARE_API_TOKEN secret (docs/deploying.md), or set the TYPESAFE_API_KEY secret with wrangler",
+        "Storing the key needs CLOUDFLARE_ACCOUNT_ID and the CLOUDFLARE_API_TOKEN secret (docs/deploying.md), or set the TYPESAFE_API_KEY secret with wrangler",
       );
     }
     let targets: string[];

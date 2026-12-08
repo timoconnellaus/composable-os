@@ -42,7 +42,7 @@ jobs:
   #   the e2e shards, typecheck and the unit shards marked `critical` in scripts/ci-unit-shards.mjs.
   #   The profile runs at most eight runners at once across every run, so only those go there.
   # - `standard`, GitHub's runners, for every job that finishes well before the e2e shards do
-  #   (lint, the npm packages, the landing page, the control plane, the other unit shards).
+  #   (lint, the npm packages, the landing page, the other unit shards).
   # This job, the documents check and the two that gather results run on GitHub's runners too:
   # they take seconds, and GitHub starts them in one or two.
   changes:
@@ -306,8 +306,8 @@ jobs:
 
   # The app's Playwright suite, split across four runners (`--shard`). Each shard starts its own
   # dev server and local D1, so specs never share a database across shards. The job named
-  # "E2E smoke (Playwright)" (`e2e`, below) gathers the shards and the control plane's suite, so
-  # the required check keeps its name.
+  # "E2E smoke (Playwright)" (`e2e`, below) gathers the shards, so the required check keeps its
+  # name.
   #
   # The shards start once Lint has passed. Lint runs on GitHub's runners, starts at once and takes
   # about a minute; the shards take four of the fast lane's eight runners for about ten minutes,
@@ -344,40 +344,19 @@ jobs:
             apps/app/test-results
           retention-days: 7
 
-  # The SaaS control plane in fake mode (Stage 10): sign-up → trial → provisioned workspace.
-  e2e-control:
-    name: E2E control plane
-    needs: changes
-    if: needs.changes.outputs.full == 'true'
-    runs-on: ${{ needs.changes.outputs.standard }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup
-        with:
-          playwright: "@composable-os/control"
-      - run: pnpm --filter @composable-os/control test:e2e
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report-control
-          path: |
-            hosts/crm/apps/control/playwright-report
-            hosts/crm/apps/control/test-results
-          retention-days: 7
-
-  # Passes only if every shard and the control plane passed (a failed, cancelled or skipped one
+  # Passes only if every shard passed (a failed, cancelled or skipped one
   # fails it). Full suite only, as the shards are.
   e2e:
     name: E2E smoke (Playwright)
-    needs: [changes, e2e-shard, e2e-control]
+    needs: [changes, e2e-shard]
     if: always() && needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Every shard passed
         env:
-          RESULTS: ${{ needs.e2e-shard.result }} ${{ needs.e2e-control.result }}
+          RESULTS: ${{ needs.e2e-shard.result }}
         run: |
-          echo "shards, control plane: $RESULTS"
+          echo "shards: $RESULTS"
           for result in $RESULTS; do
             [ "$result" = success ] || exit 1
           done

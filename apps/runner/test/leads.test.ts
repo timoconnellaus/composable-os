@@ -67,10 +67,15 @@ async function participants(dealId: string) {
 beforeAll(async () => {
   admin = await createAdmin();
   const results = await installShippedExtensions({ db, host });
+  // The host's packs: the fixture host's (stage 92 Part D). Those a pack marks optional are an
+  // admin's choice in the host's own catalogue (ADR 0246), Lifecycle among them.
   expect(results).toEqual([
+    { id: "bookings", outcome: "available" },
     { id: "deals", outcome: "installed" },
+    { id: "jobs", outcome: "available" },
     { id: "leads", outcome: "installed" },
     { id: "lifecycle", outcome: "available" },
+    { id: "memberships", outcome: "available" },
   ]);
 });
 
@@ -342,9 +347,10 @@ describe("lifecycle", () => {
       "extension.list",
       {},
     );
-    expect(before.available).toEqual([
+    // Among the host's other optional packs (the fixture host's Bookings, Jobs and Memberships).
+    expect(before.available).toContainEqual(
       expect.objectContaining({ id: "lifecycle", label: "Lifecycle stage" }),
-    ]);
+    );
     const schema = await call<{ objects: { name: string; fields: { name: string }[] }[] }>(
       admin,
       "schema.objects",
@@ -397,7 +403,7 @@ describe("lifecycle", () => {
   it("stays installed through boot, and is no longer available", async () => {
     const results = await installShippedExtensions({ db, host });
     expect(results).toContainEqual({ id: "lifecycle", outcome: "unchanged" });
-    const after = await call<{ available: unknown[] }>(admin, "extension.list", {});
-    expect(after.available).toEqual([]);
+    const after = await call<{ available: { id: string }[] }>(admin, "extension.list", {});
+    expect(after.available.map((p) => p.id)).not.toContain("lifecycle");
   });
 });

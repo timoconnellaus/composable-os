@@ -450,7 +450,7 @@ export type KeySource = "secret" | "byok" | "binding" | "platform";
 /**
  * Is a call with this key paid for by the platform, and so subject to the plan's AI allowance
  * (ADR 0211)? Platform AI is. On a hosted deployment a Workers secret is the customer's own key
- * (set from Settings → AI through the control plane), so it is not. Self-hosted, the binding and
+ * (a secret on the deployment's Workers), so it is not. Self-hosted, the binding and
  * Workers secrets count as before (there is no entitlement row, so no limit anyway).
  */
 export function platformPaid(env: AiEnv, keySource: KeySource | undefined): boolean {

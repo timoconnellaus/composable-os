@@ -5,6 +5,9 @@
 //                                        .d.ts; the SDK keeps src/ too, which `cos ext check`
 //                                        type-checks extensions against)
 //   @composable-os/pack-<id>             each pack: its extension and client/ hooks, compiled
+//   @composable-os/products,             the product framework and the demo data's (stage 92 Part
+//   @composable-os/demo-data             C, ADR 1180), compiled: what a product repository writes
+//                                        its products and demos in and checks them with
 //   @composable-os/cli                   the `cos` command, bundled (packages/create-composable-os)
 //   create-composable-os                 `npm create composable-os`: a bin that runs `cos create`
 //
@@ -30,6 +33,8 @@ interface Compiled {
   source: "src" | ".";
   /** Keep the TypeScript sources in the package as well (the SDK). */
   keepSource?: boolean;
+  /** Exports of the workspace package the published one leaves out. */
+  leaveOut?: string[];
 }
 interface Bundled {
   kind: "bundled";
@@ -54,6 +59,16 @@ export const PACKAGES: Record<string, Spec> = {
       { kind: "compiled", dir: `packs/${id}`, source: "." } satisfies Compiled,
     ]),
   ),
+  "@composable-os/demo-data": { kind: "compiled", dir: "packages/demo-data", source: "src" },
+  // The framework only: the platform's catalogue (`./catalogue`) and the build's reading of it
+  // (`./built`) are a host build's, made from the platform's source (`cos product test` and
+  // `cos release build` alias them to the repository's catalogue there), never a package's.
+  "@composable-os/products": {
+    kind: "compiled",
+    dir: "products",
+    source: "src",
+    leaveOut: ["./built", "./catalogue"],
+  },
   "@composable-os/cli": { kind: "bundled", dir: "packages/create-composable-os" },
   "create-composable-os": { kind: "create" },
 };
@@ -182,6 +197,7 @@ function packageJson(name: string, spec: Spec, version: string): Record<string, 
   }
   const exports: Record<string, { types: string; default: string }> = {};
   for (const [key, path] of Object.entries(source.exports as Record<string, string>)) {
+    if (spec.leaveOut?.includes(key)) continue;
     const { js, dts } = distPath(path, spec.source);
     exports[key] = { types: dts, default: js };
   }

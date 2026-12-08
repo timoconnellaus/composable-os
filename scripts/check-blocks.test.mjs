@@ -177,6 +177,19 @@ test("a native block's text, spinner and colours come from the theme (readable o
     ),
     ["native-text-colour", "native-literal-colour"],
   );
+  // Words in the danger colour are refused; dangerText, and danger on a border, pass.
+  assert.deepEqual(
+    rules(
+      'import { Text, StyleSheet } from "react-native";\nconst a = <Text style={s.e}>No</Text>;\nconst s = StyleSheet.create({ e: { color: theme.color.danger }, b: { borderColor: theme.color.danger } });',
+    ),
+    ["native-danger-text"],
+  );
+  assert.deepEqual(
+    rules(
+      'import { Text, StyleSheet } from "react-native";\nconst a = <Text style={s.e}>No</Text>;\nconst s = StyleSheet.create({ e: { color: theme.color.dangerText } });',
+    ),
+    [],
+  );
   // Both branches of a conditional style must give a colour.
   assert.deepEqual(
     rules(

@@ -147,7 +147,7 @@ function checkDemo(product: Product, catalog: Catalog): ProductIssue[] {
       : [
           {
             path: "demo",
-            message: `product ${product.id} has no demo: add its dataset in packages/demo-data/src/${product.id}/, keyed by the product's id`,
+            message: `product ${product.id} has no demo: add its dataset in products/${product.id}/demo/ and list it in the catalogue's demos, keyed by the product's id`,
           },
         ];
   }

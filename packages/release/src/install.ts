@@ -1,6 +1,5 @@
 // A non-interactive install of a release bundle from a complete deployment state: the same steps
-// `create-composable-os` runs (ADR 0165), for callers that have already made every choice. The
-// hosted control plane provisions each customer this way (ADR 0210).
+// `create-composable-os` runs (ADR 0165), for callers that have already made every choice.
 //
 //   provision resources → AI Gateway → core migrations → record the state → deploy every Worker
 //

@@ -123,3 +123,6 @@ database, which is the code stage 67 changes.
   connections move, which is the hardest part and is stage 73's first question.
 - **Video is undecided.** It is on Cloudflare Stream. Whether Stream can keep video at rest in a
   chosen country has not been checked. Stage 71 lays out the options.
+
+## Amended 2026-12-08: one database, not two
+[ADR 1101](1101-postgres-the-only-database.md): Postgres is the only database, on Cloudflare too. The refusal of "Postgres everywhere" in the Context above is reversed by the owner, with AWS now certain and no client live. "Two databases, one query layer", the twin migration sets, the two error mappers, the portable SQL subset and the consequences "Every later stage is written and tested for two databases" and "Cloudflare installs are not changed by this" no longer hold. Two targets stand, and so does everything here about Node, the Lambda sandbox, OpenTofu and the order of stages 68 to 74. Queues, schedules and workflows stored in Postgres are used on Cloudflare as well. "The build starts after stage 66 lands" is replaced: stage 67 starts now.

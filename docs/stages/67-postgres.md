@@ -1,32 +1,41 @@
-# Stage 67: Postgres as a second database
+# Stage 67: Postgres, the only database
 
 Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architecture.md),
-[`CONTEXT.md`](../../CONTEXT.md), ADRs [0002](../adr/0002-d1-real-tables.md),
+[`CONTEXT.md`](../../CONTEXT.md), ADRs [1101](../adr/1101-postgres-the-only-database.md),
+[1100](../adr/1100-two-targets-cloudflare-and-aws.md), [0002](../adr/0002-d1-real-tables.md),
 [0014](../adr/0014-kysely-for-core-schema.md),
 [0020](../adr/0020-query-sql-validator-and-csv-import.md),
 [0550](../adr/0550-timed-moves-and-a-cancel-that-races-a-booking.md),
 [0611](../adr/0611-one-host-a-database-per-client.md),
-[0623](../adr/0623-offers-and-takes-the-race-and-the-cut-off.md) and
-[1100](../adr/1100-two-targets-cloudflare-and-aws.md); stage
-[66](66-one-host-many-clients.md); `packages/db/src/handle.ts`, `dialect.ts` and `migrate.ts`,
-`packages/db/migrations/0006_search.sql` and `0560_recurring.sql`, `packages/core/src/errors.ts`,
-`operation.ts`, `operations/query.ts` and `operations/search.ts`, `extensions/reconciler.ts` and
-`extensions/schema.ts`, `recurring/bookkeeping.ts`, `dashboards/params.ts`,
-`packages/sdk/src/formula/compile.ts`, `packages/core/test/helpers.ts` and
-`packages/core/vitest.config.ts`.
+[0613](../adr/0613-the-registry-and-the-clients-environment.md),
+[0615](../adr/0615-every-entry-decides-the-client.md) and
+[0623](../adr/0623-offers-and-takes-the-race-and-the-cut-off.md); stage
+[66](66-one-host-many-clients.md); `packages/db/src/handle.ts`, `dialect.ts`, `migrate.ts`,
+`client-environment` and `registry`, `packages/db/migrations/0006_search.sql` and
+`0560_recurring.sql`, `packages/core/src/errors.ts`, `operation.ts`, `operations/query.ts` and
+`operations/search.ts`, `extensions/reconciler.ts` and `extensions/schema.ts`,
+`recurring/bookkeeping.ts`, `dashboards/params.ts`, `packages/sdk/src/formula/compile.ts`,
+`packages/core/test/helpers.ts`, `packages/release/src/deploy.ts`, `fleet.ts` and `operator.ts`,
+`packages/auth/src/better-auth.ts`.
 
-Status: **spec proposed (2026-11-26)**. Not built until its interview settles the questions at its end.
+Status: **spec agreed (owner, 2026-12-08)**. It replaces the proposal of 2026-11-26 ("Postgres as
+a second database"), which was never agreed.
 
-This is the first of eight stages (67 to 74) that give the host a second target, AWS. It changes
-no Worker and deploys nothing. It makes `packages/db`, `packages/core`, the formula compiler and
-the packs' dashboards work on Postgres as they do on SQLite, and proves it in CI.
+[ADR 1101](../adr/1101-postgres-the-only-database.md) decided that Postgres is the only database,
+on Cloudflare and on AWS. This stage makes that true: the host's records, rules and queries move
+from SQLite to Postgres, the Cloudflare host reaches it through Hyperdrive, a client of the fleet
+becomes a schema, and D1, the SQLite migrations and `ClientDb` are deleted. It is the first of the
+stages (67 to 74) that put the host on AWS, and the only one that changes what runs on Cloudflare
+today.
 
 ## Goal
 
-The host's records, rules and queries run on Postgres with the same behaviour as on D1. One
-`CrmDb` interface has two implementations. Core's suite passes against both. A pack author and
-the assistant write one kind of dashboard SQL that runs on both. Cloudflare deployments are
-unchanged.
+Everything that reads or writes records does so on Postgres, with the behaviour it has on SQLite
+today: `packages/db`, `packages/core`, the formula compiler, the packs' dashboards, sign-in, the
+app, the runner, the registry, the operator's commands and the deploy engine. Core's, the app's
+and the runner's suites and the end-to-end suite pass on Postgres. No SQLite is left in the
+host's own data path. Queues, schedules and workflows are not moved in this stage (stage 68
+builds them in Postgres; ADR 1101's decision 4).
 
 ## What exists today (from the code)
 
@@ -89,106 +98,129 @@ unchanged.
   with raw D1 statements (about 2,060 `.prepare(` calls).
 - **Already on Node.** `packages/extension-check/src/node/local-db.ts` puts Node's SQLite behind
   the same Kysely dialect so `cos ext check` can run the reconciler outside workerd.
-- **Not anywhere:** a Postgres driver, a second migration set, a database error that is not a
-  SQLite message, a schema chosen per connection.
+- **The apps** (counted 2026-12-08, outside tests). `createCrmDb(…)` is called in 64 places in
+  `apps/app` and 77 in `apps/runner`; raw `.prepare(` statements: 5 and 9, 17 in
+  `packages/core`, 5 in `packages/auth`, 73 in the parked control plane. `packages/auth` hands
+  better-auth the D1 binding. `packages/release` names D1 in 13 files (create, migrate, bookmark
+  and restore over D1's REST API; the fakes). The site and `SITE.md` say "Workers, D1 and R2".
+- **Stage 66, built.** The client's environment hands every entry a `DB` behind the D1
+  interface (`clientDatabaseService(CLIENT_DB_QUERIES, client)`), the registry is a D1 database
+  of its own (`REGISTRY`), and the operator's Worker runs `cos client add`, `cos fleet upgrade`
+  (pause, bookmark, migrate), export, import and remove against each client's Durable Object.
+  The builder's preview is a second `ClientDb` per draft (ADR 1091).
+- **Not anywhere:** a Postgres driver, a Hyperdrive binding, a database error that is not a SQLite
+  message, a schema chosen per unit of work.
 
-## Decided by the owner (2026-11-26)
+The migration count above was taken on 2026-11-26; there are 182 files on 2026-12-08, and more
+land every day until the switch.
 
-| # | Decision |
-| --- | --- |
-| 1 | **Two targets.** Cloudflare as it is, and AWS with RDS Postgres. The reason is a health product that must keep its data in Australia |
-| 2 | **Two databases, one query layer.** Kysely with a Postgres dialect beside the D1 one. A Postgres migration set beside the SQLite set, starting from one squashed baseline |
-| 3 | **Rules in triggers are ported** to Postgres triggers that raise the same rule codes. One error mapper per database |
-| 4 | **Write ordering.** On Postgres a unit of work is one transaction holding one lock for its client, so a client's writes run one at a time, as D1's do |
-| 5 | **Dashboard SQL is one portable subset** for pack authors and the assistant, with date helpers supplied by the host. The validator enforces it |
-| 6 | **Search is Postgres full-text search** behind the same search operation |
-| 7 | **A schema per client in one Postgres database.** No table gains a client column (ADR 0611's rule, kept) |
-| 14 | **Core's suite runs against both databases in CI** |
-| 15 | **The build starts after stage 66 lands** |
+## Decided by the owner
+
+| # | Decision | When |
+| --- | --- | --- |
+| 1 | **Postgres is the only database,** on Cloudflare and AWS. No spike and no timing step come first | 2026-12-08, ADR 1101 |
+| 2 | **A schema per client in one Postgres database.** No table gains a client column | 2026-11-26, kept 2026-12-08 |
+| 3 | **Every install needs a Postgres;** D1 is kept for none | 2026-12-08 |
+| 4 | **Rules in triggers are ported** to Postgres triggers that raise the same rule codes | 2026-11-26 |
+| 5 | **A client's writes run one at a time:** a unit of work is one transaction holding one lock for its client | 2026-11-26 |
+| 6 | **Search by words is Postgres full-text search** behind the same search operations | 2026-11-26 |
+| 7 | **One fleet for every product** | 2026-12-08 |
+| 8 | **The Cloudflare fleet's Postgres is Neon** | 2026-12-08, this spec's interview |
+| 9 | **Postgres's own types:** "properly move to postgres types". Booleans, dates, times and JSON stop being SQLite's integers and text. Keeping the SQLite shapes for the move was recommended and not chosen | 2026-12-08, this spec's interview |
+| 10 | **The switch is one merge after a short freeze** of migrations and core SQL, the move built on one branch until then | 2026-12-08, this spec's interview |
+| 11 | **No deployed host's data is carried over.** Staging and demo hosts are installed again on Postgres. The first gym's host is set up in its own Cloudflare account on D1; it is moved onto the fleet once this is built, as a fresh install | 2026-12-08, this spec's interview |
+
+Withdrawn with ADR 1101: two databases behind one query layer, a twin migration set, a portable
+SQL subset for dashboards, core's suite on both databases, and "the build starts after stage 66
+lands".
 
 ## The design in one page
 
 ```
- operations, pipeline, reconciler, dashboards        packages/core, one body of code
-        │  ctx.db (Kysely)   ctx.write() ─► batch          │ SQL that both databases accept,
-        ▼                                                  │ or a helper from the dialect module
-   CrmDb: query · batch · readOnly · size · dialect
-        │                                   │
-   SQLite handle (as today)            Postgres handle
-   D1, or stage 66's ClientDb          a pool, one schema per client
-   batch = D1 batch                    batch = BEGIN · client lock · statements · COMMIT
-        │                                   │
-   migrations/*.sql                    migrations-pg/: one baseline, then a twin per later file
-        └────────── CI: same schema, same rule codes, core's suite on both ──────────┘
+ operations, pipeline, reconciler, dashboards        packages/core: Postgres SQL, written once
+        │  ctx.db (Kysely)   ctx.write() ─► batch
+        ▼
+   CrmDb: query · batch · readOnly · size            one implementation
+        │
+   the Postgres handle: one schema per client
+   batch = BEGIN · the client's lock · search_path · statements · COMMIT
+        │
+   Cloudflare: Hyperdrive ─► Postgres          AWS (stage 70): a pool ─► RDS
+        │
+   packages/db/migrations/: one baseline, then one file per change
 ```
 
-- **One interface.** Everything above `CrmDb` is the same code on both databases.
-- **The same logical types.** A date is ISO text and a boolean is 0 or 1 on Postgres too, so the
-  application code, the `rec_*` views and dashboard SQL do not fork.
-- **Three tiers of SQL.** SQL both databases accept is written once. Where they differ, core calls
-  one small dialect module. Only migrations are written twice.
-- **A client is a schema.** The handle is made for one schema and sets `search_path` to it. No
-  query names a schema.
+- **One interface, one implementation.** `CrmDb` stays as the handle everything above it uses.
+  The D1 dialect, `ClientDb` and the D1 interface in front of it go.
+- **Read, plan, one batch.** The shape core is written in does not change, and interactive
+  transactions stay refused.
+- **A client is a schema.** The handle is made for one schema. No query names a schema.
+- **Postgres's own types** (decision 9): `boolean`, `timestamptz`, `date`, `time` and `jsonb`.
+  Every query, TypeScript type, `rec_*` view, formula and dashboard that treats a boolean as 0 or
+  1, a date as text or JSON as a string changes with it. This is the largest part of the stage.
 
 ## The model
 
 ### The Postgres handle
 
-`createPostgresCrmDb({ pool, schema })` in `packages/db` returns a `CrmDb`. It uses Kysely's own
-`PostgresDialect` over `pg` (node-postgres), the driver that dialect is written for.
+`createCrmDb({ connection, schema })` in `packages/db` returns a `CrmDb` over Kysely's own
+`PostgresDialect` and `pg` (node-postgres).
 
-- **`query`** runs a read on a pooled connection with the client's `search_path` (below).
 - **`batch(statements)`** is one transaction at `READ COMMITTED`: `BEGIN`, take the client's lock,
-  run the statements in order, `COMMIT`. Any error rolls all of it back, as a D1 batch does.
-  Statements see the effects of earlier ones.
-- **A single write through `query`** (the three `numAffectedRows` sites, and any insert, update or
-  delete executed directly) runs as a batch of one, so it holds the lock too. No write on
-  Postgres runs outside the lock.
-- **`readOnly()`** runs each statement in a `READ ONLY` transaction, so Postgres refuses a write.
-  The error (SQLSTATE 25006) becomes `ReadOnlyDatabaseError`. `isReadOnlySql` stays for SQLite.
+  set the schema path, run the statements in order, `COMMIT`. Any error rolls all of it back.
+- **A single write through `query`** runs as a batch of one, so it holds the lock too. No write
+  runs outside the lock.
+- **`query`** (a read) runs with the client's schema path set in the same unit as the statement.
+- **`readOnly()`** runs each statement in a `READ ONLY` transaction; the refusal (SQLSTATE 25006)
+  becomes `ReadOnlyDatabaseError`. The textual check `isReadOnlySql` goes.
 - **`size()`** is the sum of `pg_total_relation_size` over the schema's tables.
-- **`dialect`**, new on `CrmDb` and on `HandlerContext`: `"sqlite"` or `"postgres"`, with the
-  helper module for it.
-- **Interactive transactions stay refused** on both handles. Core is written for read, plan, then
-  one batch, and keeping that shape is what keeps the two databases alike.
 
 What replaces the D1 result fields:
 
 | D1 | Postgres |
 | --- | --- |
 | `meta.changes` | The command's row count, as `numAffectedRows` |
-| `meta.last_row_id` | Nothing. Core does not read it. A statement that needs a made id uses `RETURNING` |
-| `meta.size_after` | `size()` above |
-| `rows_read` | Nothing. The 24 cost tests run on SQLite only (see Tests) |
-| SQLite's `changes()` inside a batch | A data-modifying `WITH … RETURNING` whose count the guard insert reads, built by a dialect helper |
+| `meta.last_row_id` | Nothing. Core does not read it; a statement that needs a made id uses `RETURNING` |
+| `meta.size_after` | `size()` |
+| `rows_read` | Nothing. The 24 tests that hold a query to a cost are rewritten to hold it to a number of statements, or dropped with the reason |
+| SQLite's `changes()` inside a batch | A data-modifying `WITH … RETURNING` whose count the guard insert reads |
 
-Three conversions happen in the handle, each with tests:
+What the handle gives the code, each with tests:
 
-- **Placeholders.** `CompiledQuery.raw` strings are written with `?`. The Postgres handle renumbers
-  them to `$1…` with a small tokenizer that skips strings, quoted names and comments. Core does
-  not use Postgres's `?` JSON operators.
-- **Values in.** A JavaScript boolean is sent as 0 or 1, as D1 does today.
-- **Values out.** `bigint` and `numeric` come back as JavaScript numbers, as SQLite's integers do,
-  and a value past 2^53 throws instead of losing digits.
+- **Booleans** are `true` and `false`, in and out.
+- **Times and dates come back as strings, never JavaScript `Date`s:** a `timestamptz` as the
+  ISO-8601 UTC string the code holds today (`2026-12-08T00:00:00.000Z`), a `date` as
+  `YYYY-MM-DD`, a `time` as `HH:MM`. A `Date` would shift a calendar date by the machine's time
+  zone, and the strings are what the HTTP contract (ADR 0417), the SDK and the screens already
+  carry, so nothing above the database changes shape for dates.
+- **`jsonb` comes back parsed** and is sent as a value; the `JSON.parse` and `JSON.stringify`
+  around columns go.
+- **`bigint` and `numeric` come back as JavaScript numbers,** and a value past 2^53 throws
+  instead of losing digits.
+
+Raw statements are rewritten to `$1…` placeholders where they are touched; the handle does not
+translate `?`.
 
 ### A schema per client
 
-- One Postgres database holds every client of a deployment. Each client has a schema
-  (`c_<client id>`). A single-client deployment has one schema and is otherwise the same.
-- **`search_path` is set per unit of work.** In a batch it is `SET LOCAL` after `BEGIN`. For a
-  read, the handle sets it on the connection it was given, and remembers on the connection which
-  schema it last set, so a run of reads for one client costs one extra round trip, not one each.
+- One Postgres database holds every client of a deployment, each in a schema (`c_<client id>`).
+  A single-client deployment has one schema and is otherwise the same. The registry is a schema
+  of its own (`registry`) in the same database, reached only by the code that reads it today.
+- **The path is set with the work, never left on a connection.** Hyperdrive and every production
+  pooler hand a connection to another caller between transactions, so a path set for a session
+  would leak one client's schema to the next. In a batch it is `SET LOCAL` after `BEGIN`. A read
+  carries its path in the same round trip. How a read does that at least cost (a pipelined
+  `BEGIN; SET LOCAL; SELECT; COMMIT`, or another way the driver and Hyperdrive both allow) is
+  step 1's to settle by building it; it is not yet known.
 - **Fail closed.** The path is the client's schema and one shared schema for Postgres extensions,
-  never `public`. The role's default path names a schema with no tables, so a connection that
+  never `public`. The role's default path names a schema with no tables, so a statement that
   missed the step finds nothing.
 - **The lock is per schema:** `pg_advisory_xact_lock` on a 64-bit hash of the schema name. A hash
   collision makes two clients wait for each other and is never wrong.
-- **How this meets stage 66.** Stage 66 gives every entry "the client's environment", whose `DB`
-  is that client's database behind the D1 interface. On AWS the same seam hands out a `CrmDb` for
-  the client's schema. So the unit both targets share is `CrmDb`, not `D1Database`: code that
-  takes a `D1Database` today (`applyMigrations`, `getMigrationLevel`) takes a `CrmDb` after this
-  stage. The call sites in the apps (`createCrmDb(env.DB)`) and the registry on AWS are stages
-  [68](68-host-on-node.md) and [70](70-deploy-to-aws.md).
+- **How this meets stage 66.** The client's environment (`@composable-os/db/client-environment`)
+  hands each entry a `DB` that is a `CrmDb` for the client's schema. The 141 `createCrmDb(env.DB)`
+  call sites take that `DB` as they do now. Code that takes a `D1Database` (`applyMigrations`,
+  `getMigrationLevel`, better-auth's adapter) takes a `CrmDb` or the connection.
 
 ### Writes, guards and the lock
 
@@ -214,77 +246,46 @@ One lock per client per unit of work restores the D1 property exactly:
 `core_write_guard` and `core_staff_guard` are ported as tables with a `BEFORE INSERT` trigger that
 raises the same codes and returns `NULL` where SQLite says `RAISE(IGNORE)`, so nothing is stored.
 
-### The Postgres migration set
+### The migrations
 
-- **Where.** `packages/db/migrations-pg/`. The baseline is one file equal to the SQLite set at one
-  moment, with a manifest naming every SQLite migration it stands for. Because migrations land out
-  of numeric order, "later" means "not in the manifest", not "a higher number".
-- **How the baseline is made.** A script reads a migrated SQLite database and writes the tables,
-  columns, defaults, primary keys and indexes. Triggers, views, checks and search are ported by
-  hand and reviewed once. The script is kept, so the baseline can be cut again while the stage is
-  being built.
-- **After the baseline,** each SQLite migration has a Postgres file of the same name beside it,
-  or a file that says in one comment why Postgres needs nothing.
-- **One runner.** `applyMigrations(db: CrmDb, migrations)` applies either set, one batch per file,
-  with the same `core_migrations` table. The expected schema version is the highest number in
-  the set being applied (the same for both until a Postgres-only migration exists, below).
-- **Type mapping.** The logical types stay the same:
+- **One baseline.** `packages/db/migrations/` is replaced by one Postgres file equal to the
+  SQLite set at the moment of the switch, then one file per change as today. `core_migrations`
+  and the number blocks of `docs/parallel-work.md` are kept; the baseline takes the number of
+  the schema version it equals.
+- **How it is made.** A script reads a migrated SQLite database and writes the tables, columns,
+  defaults, primary keys and indexes. Triggers, views, checks and search are ported by hand and
+  reviewed once. The script is kept and run again until the switch, because other stages keep
+  adding SQLite migrations until then (see The switch).
+- **One runner.** `applyMigrations(db: CrmDb, migrations)`, one batch per file. Postgres runs DDL
+  inside the transaction, so a failed migration leaves the schema as it was.
+- **Type mapping** (decision 9):
 
-  | SQLite | Postgres | Why kept |
+  | SQLite | Postgres | Note |
   | --- | --- | --- |
-  | `TEXT` | `text`, compared by bytes (`COLLATE "C"`) | Ids, cursors and ISO dates sort as they do on SQLite |
-  | `INTEGER` (numbers, money) | `bigint` | SQLite's integers are 64-bit |
-  | `INTEGER` 0 or 1 (booleans) | `smallint` with the same check | `WHERE flag = 1` is the same SQL |
-  | `TEXT` dates and times | `text` | Comparisons, `substr` and the formula types are unchanged |
-  | `TEXT` JSON | `text`, `CHECK (x IS JSON)` for `json_valid` | The value read back is the string written |
+  | `TEXT` (ids, names, codes) | `text`, compared by bytes (`COLLATE "C"`) | Ids and cursors sort as they do today. Ids stay text: they are not UUIDs |
+  | `INTEGER` (numbers) | `bigint` | SQLite's integers are 64-bit |
+  | `INTEGER` money in minor units | `bigint` | Whole minor units are already the right form for money; `numeric` and `money` add nothing |
+  | `INTEGER` 0 or 1 | `boolean` | |
+  | `TEXT` instant (ISO-8601 with a time) | `timestamptz` | |
+  | `TEXT` calendar date | `date` | A date with no zone stays one |
+  | `TEXT` time of day | `time` | |
+  | `TEXT` JSON | `jsonb` | `json_valid` checks go; key order and spacing of a stored value are not kept |
   | `REAL` | `double precision` | |
   | `INTEGER PRIMARY KEY AUTOINCREMENT` | `bigint` identity | |
   | `WITHOUT ROWID` | A plain table | |
   | Partial and expression indexes | The same | |
   | `GLOB` checks | A regular expression check | |
 
-  **What keeping them costs:** no native date arithmetic or JSON indexes on Postgres, text dates
-  that take more room than `timestamptz`, and an outside reporting tool sees text. Postgres also
-  holds a column to its type, where SQLite stores whatever it is given, so the port will find
-  places that wrote text into a number column. Those are fixed in core, for both databases.
-- **Postgres 16 or later** (`IS JSON`). The exact version is a setting of stage 70.
-
-**How CI proves the two sets are one schema:**
-
-1. **Structure.** Both sets are applied, each database is read into one neutral description
-   (tables, columns with logical type, nullability and default, primary keys, unique and partial
-   indexes with their predicates, views with their column names), and the two are compared. Any
-   difference fails.
-2. **Pairs.** Every SQLite migration outside the manifest has its Postgres twin.
-3. **Rule codes.** Every code raised in the SQLite set is raised in the Postgres set and is known
-   to the error mapper.
-4. **Behaviour.** Trigger bodies and checks cannot be compared as text. Core's suite running on
-   both is the proof that they act alike.
-
-**Tables only one database has.** The two sets are not required to hold exactly the same tables.
-On Cloudflare some state lives in a Durable Object's own SQLite (an assistant thread and its jobs,
-a connection's state); on AWS it lives in tables in the client's schema, which stages
-[72](72-assistant-on-aws.md) and [73](73-connections-on-aws.md) add to the Postgres set only.
-
-- One checked-in list, `packages/db/migrations-pg/postgres-only.json`, names each such table, the
-  stage that added it and what holds that state on Cloudflare. Its views, indexes and triggers
-  go with the table.
-- The structure check leaves the listed tables out and compares everything else. A table found
-  in one database and not the other, and not on the list, fails. So does a listed table that the
-  SQLite set also has, and a listed name that no Postgres migration makes.
-- A migration that makes only a listed table has no SQLite twin, and says so in its first line.
-  The pair check reads the list for that.
-- A shared table must still match in full. It may not gain a column, index or trigger on Postgres
-  alone, and no trigger on a shared table may read or write a listed one, so a shared rule never
-  depends on state only one target has.
-- A Postgres-only migration takes a number from its block like any other, and SQLite has no file
-  of that number. So the expected schema version is worked out per database, as the highest
-  number in that database's own set (`scripts/schema-version.mjs` reads one directory today and
-  writes one constant; it writes one for each). Otherwise a D1 database could never be "up to
-  date" once a Postgres-only migration had the highest number.
-- The list starts empty in this stage. Adding to it is a reviewed change in the stage that needs
-  it. There is no SQLite-only list: the FTS5 tables are handled by the search port, not by
-  exemption.
+- **Which column is which is not in the SQLite schema.** SQLite says `INTEGER` for a count and a
+  flag alike, and `TEXT` for a name, an instant, a date and JSON. The generator works a type out
+  for each of the roughly 280 tables' columns from its checks (`IN (0, 1)`, `json_valid`), its
+  defaults, the Kysely table types and its name, writes the result to one checked-in map, and a
+  person reviews the map once. A column the generator cannot place fails the run.
+- **A column that holds two kinds of value** (a date or an instant; text or JSON) is found by the
+  map's review and by the suite, and is split or settled in core.
+- Postgres holds a column to its type, where SQLite stores whatever it is given, so the port will
+  find places that wrote text into a number column. Those are fixed in core.
+- **Postgres 16 or later.**
 
 ### Triggers and rule codes
 
@@ -300,86 +301,69 @@ code as the message of `RAISE EXCEPTION`. Four differences are handled by rule, 
   and in core, since Postgres has no replace and SQLite's deletes rows without firing triggers.
 - **`RAISE(IGNORE)`** is `RETURN NULL` from a `BEFORE` row trigger.
 
-### The error mapper
+`core_write_guard` and `core_staff_guard` are ported as tables with a `BEFORE INSERT` trigger that
+raises the same codes and returns `NULL` where SQLite says `RAISE(IGNORE)`.
 
-A failed statement is first decoded into one normal form, by a decoder per database:
+### Errors
 
-- `{ kind: "rule", code }`: SQLite's `RAISE(ABORT)` text, or Postgres's raised exception.
-- `{ kind: "unique", table, columns }`: SQLite's `UNIQUE constraint failed: t.a, t.b`, or
-  Postgres's SQLSTATE 23505 with the error's table and the columns of its constraint (looked up
-  once from the catalogue and cached).
-- `{ kind: "check" | "not_null" | "foreign_key", table, … }` and `{ kind: "unknown" }`.
+A failed statement is decoded once into a normal form: `{ kind: "rule", code }` from a raised
+exception; `{ kind: "unique", table, columns }` from SQLSTATE 23505 and the constraint's columns
+(looked up once from the catalogue and cached); `check`, `not_null`, `foreign_key`, `unknown`.
+`toOperationError`'s 117 tests on SQLite's message text become a table from rule code or unique
+key to the operation error. The messages people see do not change.
 
-`toOperationError` then matches on the normal form. Its 117 text tests become a table from rule
-code or unique key to the operation error, which is also what CI's rule-code check reads. The
-messages people see do not change.
+### Core's SQL
 
-### The dialect module
+Core's SQL is written as Postgres SQL. There is no dialect module and no second form.
 
-The rule for core's SQL, in order: write SQL both databases accept; if there is none, call the
-dialect module; never write one database's function in core. The common forms cover much of
-today's use (`ON CONFLICT … DO UPDATE`, `ON CONFLICT DO NOTHING` for `INSERT OR IGNORE`,
-`coalesce`, `CASE`, `substr`, `||`, `lower()` for `COLLATE NOCASE`).
-
-The module is `packages/db/src/sql/`, one interface with a SQLite and a Postgres implementation,
-reached as `ctx.dialect` or from the handle. It is small on purpose:
-
-| Helper | For |
+| Today | Becomes |
 | --- | --- |
-| JSON: text or number at a path, each element of an array, build an array or object | `json_extract`, `json_each`, `json_group_array`, `json_object` |
-| Dates: now, add days or months, days between, the date of a time, start of week or month, weekday, hour | `strftime`, `julianday`, `date()`, `datetime()` |
-| Text: join a group, pattern match without case | `group_concat`, `GLOB`, SQLite's case-blind `LIKE` |
-| `least`, `greatest` | SQLite's scalar `min(a, b)`, `max(a, b)` |
-| Rows changed by the statement before | `changes()` in `core_staff_guard` |
-| Schema: tables, views and indexes of this database | `sqlite_master` |
-| A typed parameter | Postgres cannot always infer a bare parameter's type |
+| `json_extract`, `json_each`, `json_group_array`, `json_object` | `jsonb`'s operators and functions (`->>`, `jsonb_array_elements`, `jsonb_agg`, `jsonb_build_object`) |
+| `strftime`, `julianday`, `date()`, `datetime()` | Postgres's own date arithmetic: intervals, `date_trunc`, `extract`, `at time zone` |
+| `flag = 1`, `flag = 0`, `sum(flag)` | `flag`, `NOT flag`, `count(*) FILTER (WHERE flag)` |
+| A date compared or cut as text (`substr(at, 1, 10)`, `at >= '2026-…'`) | A typed comparison, a cast to `date` in the business's time zone |
+| `INSERT OR IGNORE`, `INSERT OR REPLACE` | `ON CONFLICT DO NOTHING`, an upsert on a named conflict target |
+| `COLLATE NOCASE`, `GLOB`, case-blind `LIKE` | `lower()`, a regular expression, `ILIKE` |
+| Scalar `min(a, b)`, `max(a, b)` | `least`, `greatest` |
+| `sqlite_master` | The catalogue, limited to the client's schema, behind one helper |
+| A bare parameter Postgres cannot type | A cast at the parameter |
 
-A lint check (beside `scripts/check-stray-names.mjs`, run by `pnpm lint`) fails on a SQLite-only
-or Postgres-only function in `packages/core/src` outside this module.
+`pnpm lint` refuses a SQLite-only function in `packages/core/src`, the apps and the packs once
+the switch is made.
 
 ### The reconciler, the `rec_*` views and formulas
 
-- **Types.** The reconciler's three column types map as in the table above.
-- **Reading the schema** goes through the dialect module's schema helper, limited to the client's
-  schema.
-- **Views are bound early on Postgres.** A view holds its columns from the moment it is made:
-  a column under a view cannot be dropped, and `SELECT b.*` does not grow when the table does. So
-  on both databases the reconciler drops the generated views it will touch first, changes tables,
-  then makes the views again in dependency order, all in one batch. Whether any generated view has
-  two columns of one name, which SQLite allows and Postgres refuses, is checked in step 9.
-- **The view generator** asks the dialect module for JSON paths and `least`.
-- **The formula compiler** takes a target. Its output for dates (`julianday` differences,
-  `strftime`, `date(x, modifier)`, `printf`) is the part that differs; arithmetic, `CASE` and
-  `CAST` are common. Text dates keep the formula types as they are. A formula's result is the
-  same value on both databases, held to by running the SDK's formula tests against both.
+- The reconciler's column types map as in the table above: an extension's boolean, date,
+  date-and-time and document fields become `boolean`, `date`, `timestamptz` and `jsonb` columns.
+  It reads the schema through the catalogue helper.
+- **Views are bound early on Postgres.** A column under a view cannot be dropped, and `SELECT b.*`
+  does not grow when the table does. So the reconciler drops the generated views it will touch,
+  changes tables, then makes the views again in dependency order, all in one batch. Whether any
+  generated view has two columns of one name, which SQLite allows and Postgres refuses, is checked
+  in step 7.
+- The formula compiler emits Postgres's date arithmetic in place of `julianday`, `strftime`,
+  `date(x, modifier)` and `printf`, and typed booleans. Each formula in the SDK's tests keeps its
+  value.
+- `cos ext check` and `cos ext test` run an extension against Postgres. In a client's repository
+  they use an in-process Postgres (PGlite) so that a pack author needs no database server; if
+  PGlite cannot carry the reconciler and the triggers, they need a local server and say so.
 
-### Dashboard and assistant SQL: one portable subset
+### Dashboard and assistant SQL
 
-- **The subset** is what both databases lex and run alike: one `SELECT` or `WITH`, `rec_*` views
-  and the query's own CTEs, joins, `GROUP BY`, `ORDER BY`, `LIMIT`, `CASE`, `coalesce`, `nullif`,
-  `substr`, `||`, `lower`, `upper`, `trim`, `length`, `round(x)`, `abs`, and the aggregates
-  `count`, `sum`, `min`, `max`, `avg`. Functions are an allow-list, where today they are a
-  deny-list.
-- **Refused as not portable:** SQLite's `strftime`, `date(x, modifier)`, `julianday`, `printf`,
-  backtick and bracket names, `json_each` as a table; Postgres's `::` casts, `E'…'` and dollar
-  strings, nested comments; a comparison used as a number (`sum(a = b)`).
-- **Date helpers are supplied by the host** and written as plain function calls:
-  `add_days(x, n)`, `add_months(x, n)`, `days_between(a, b)`, `day_of(x)`, `week_start(x)`,
-  `month_start(x)`, `weekday(x)`, `hour_of(x)`, `pad2(n)`. D1 has no user functions, so the
-  validator expands each call into the database's own SQL after checking it. The named parameters
-  (`:today`, `:now`, the date windows, `:me`) stay as they are.
-- **The tokenizer** keeps ADR 0020's rule, lexing exactly as the engine does, by accepting only
-  text that both engines lex the same way and refusing the rest.
-- **On Postgres the database also enforces it.** The checked SQL runs in a read-only transaction
-  with a statement timeout, which cancels the query (D1 can only stop waiting), as a role that
-  may read only that client's `rec_*` views. On D1 the validator remains the only boundary.
-- **Existing SQL on Cloudflare keeps running.** A dashboard a person or the assistant saved on a
-  D1 deployment may hold SQLite functions. On SQLite the validator still accepts what it accepts
-  today and marks such a query "not portable". On Postgres only the subset is accepted.
-- **Packs are held to the subset.** The 71 strings in `packs/*/dashboards.ts` and core's overview
-  are rewritten with the helpers, and `cos ext check` refuses a pack dashboard that is not
-  portable. The operation's description and the skill
-  (`skills/add-automations-tools-dashboards`) teach the subset.
+- The validator (`operations/query.ts`, ADR 0020) is rewritten to lex as Postgres does: one
+  `SELECT` or `WITH` over the client's `rec_*` views and its own CTEs. Functions are an
+  allow-list, where today they are a deny-list, and it includes Postgres's date functions
+  (`date_trunc`, `extract`, `age`, interval arithmetic, `to_char`).
+  `::` casts, dollar strings and `E'…'` strings are refused.
+- **The database enforces it too.** The checked SQL runs in a read-only transaction with a
+  statement timeout, which cancels the query (D1 could only stop waiting), as a role that may
+  read only that client's `rec_*` views.
+- The 71 `sql:` strings in `packs/*/dashboards.ts` and core's overview are rewritten, and
+  `cos ext check` refuses a dashboard the validator refuses. The operation's description and the
+  skill (`skills/add-automations-tools-dashboards`) teach the new functions.
+- **Saved SQL.** A dashboard a person or the assistant saved with SQLite functions fails
+  validation after the switch and says which function to change. No host holds saved SQL that
+  must be kept (decision 11).
 
 ### Search
 
@@ -387,194 +371,227 @@ Behind the same operations (`search`, published content search, hybrid search, t
 memory lookup):
 
 - `core_search_docs` and `core_published_text` gain a generated `tsvector` column (title weighted
-  above body) with a GIN index. The three sync triggers each FTS5 table needs go away, and so do
-  the joins on `rowid`. The triggers that rebuild a record's row are ported.
-- **Tokens.** `unicode61` splits `ada@example.com` into `ada`, `example`, `com`. Postgres's parser
-  keeps an email or host whole. So the indexed text and the query are first reduced to letters,
+  above body) with a GIN index. The sync triggers each FTS5 table needs go, and so do the joins
+  on `rowid`. The triggers that rebuild a record's row are ported.
+- **Tokens.** FTS5's `unicode61` splits `ada@example.com` into `ada`, `example`, `com`; Postgres's
+  parser keeps an email whole. So the indexed text and the query are first reduced to letters,
   digits and spaces, with accents removed (`unaccent`), under the `simple` configuration, which
   does no stemming, as FTS5 does none.
 - **Queries** are every word as a prefix term, all required, as `ftsQuery` builds today.
-- **Ranking differs.** `bm25` weighs a word by how rare it is; `ts_rank_cd` does not. The same
-  records match on both databases. Their order can differ.
-- **Snippets differ.** `ts_headline` picks its own fragment and is run only on the page of rows
-  returned. The marks around a hit are the same.
-- Tests that assert an exact order or snippet are rewritten to assert what both promise: which
-  records match, title hits before body hits, and that the snippet holds the word.
+- **Ranking and snippets change.** `ts_rank_cd` does not weigh a word by how rare it is, as
+  `bm25` does, and `ts_headline` picks its own fragment. The same records match; their order can
+  differ from today's. Tests assert which records match, title hits before body hits, and that
+  the snippet holds the word.
 
-### Tests
+### The Cloudflare host
 
-- **Portable fixtures.** The 219 files that call `env.DB.prepare(…)` move to one test helper with
-  `run`, `first` and `all`, taking the same SQL strings and running them through whichever handle
-  the run has. This is a mechanical change (a codemod), after which only the strings that are not
-  common SQL need a person. New fixtures are written with Kysely. `helpers.ts` stops importing the
-  database from `cloudflare:workers` directly.
-- **Two runs of one suite,** chosen by an environment variable: SQLite on D1 in workerd, as today,
-  and Postgres.
-- **A database per test file** on Postgres: a fresh schema made from the baseline, dropped after.
-- **SQLite-only tests** are marked as such: the 24 `rows_read` cost tests and the tests of the
-  SQLite migrations' history (`packages/db/test`). Postgres-only tests cover the lock, the schema
-  path and the handle's conversions.
-- **Not settled from the code: where the Postgres run executes.** Three candidates, in order of
-  preference: (a) the tests stay in workerd and reach a Postgres container over TCP; (b) PGlite,
-  an in-process Postgres, if it loads in workerd or in a Node project; (c) a Node vitest project
-  for the Postgres run, with a container in CI. Core imports nothing from `cloudflare:workers`,
-  and `local-db.ts` shows the Kysely path already runs on Node, so (c) is known to be possible.
-  Step 1 measures and chooses. PGlite is single-connection, so the lock's tests need a real
-  server whatever is chosen.
+- **Hyperdrive.** The app, the runner and the operator's Worker get a `HYPERDRIVE` binding and
+  open `pg` connections through it. The deploy engine creates the Hyperdrive configuration from a
+  connection string the installer is given, and stores the string as a secret. `DB` (D1),
+  `CLIENT_DB`, `CLIENT_DB_QUERIES`, `REGISTRY` (D1) and `DRAFT_DB` go.
+- **The client's environment** builds `DB` as the `CrmDb` for the client's schema. Entries,
+  wrappers, the two-client suites and the lint check that refuses module-level `env` are
+  unchanged (stage 66 steps 3 to 8).
+- **Sign-in.** better-auth is given the Postgres connection and the client's schema in place of
+  the D1 binding.
+- **The operator's commands.** `cos client add` makes the schema and migrates it. `cos fleet
+  upgrade` pauses and migrates each client in a transaction; a failed client is left as it was
+  and reported, and the others go on. Export and import (`@composable-os/db/sql-export`) read and
+  write a schema. Remove drops it after the export. Bookmark and restore per client go: before an
+  upgrade the operator takes the provider's backup of the database (a snapshot or a branch), and
+  the command refuses to start without being told one was taken.
+- **The builder's preview copy** (ADR 1091) is a second schema per draft (`d_<draft id>`), filled
+  by copying the client's schema inside Postgres.
+- **The deploy engine** stops creating, migrating, bookmarking and restoring D1 databases over
+  the REST API; it runs the migrations through the operator's Worker for a fleet and through the
+  app for a single client, as it does for a fleet today.
+- **Local development and tests.** `pnpm dev` and the suites need a Postgres on the machine: one
+  container (`postgres:17`) started by a script, and a service container in CI. A test file gets
+  a fresh schema made from the baseline and dropped after. Whether the suites stay in workerd and
+  reach it through Hyperdrive's local connection string, or core's suite moves to a Node project,
+  is settled in step 1 by doing it; core imports nothing from `cloudflare:workers`, so the second
+  is known to be possible.
+- **Durable Objects keep their own storage** (an assistant thread, a connection's state, the
+  extension workspace). They are not the host's records and are not moved here.
+
+### The switch
+
+Other stages add SQLite migrations and SQLite SQL to `main` every day. The move cannot land in
+pieces that leave `main` half on each database, and it cannot keep both working without building
+the two-database layer ADR 1101 removed.
+
+- Steps 1 to 13 are built on one long-lived branch, `postgres`, which merges `main` in daily.
+- What can be scripted is scripted and re-run on each merge: the baseline generator, the test
+  fixtures' codemod, and a report of SQLite-only SQL new on `main`.
+- **The switch is one merge of `postgres` into `main`** (step 14), after a freeze of `main` for
+  migrations and core SQL that lasts as long as the last re-run and the suites take. Branches in
+  flight then merge `main` and port their own migrations and SQL; the lint check tells them what
+  is left.
+- Work that needs no database change (screens, packs' declarations, docs) is not held up at any
+  point.
 
 ## Out of scope
 
-- The app and the runner on Node, their `createCrmDb(env.DB)` call sites and raw statements, the
-  outbox, queues, schedules and workflows in Postgres, better-auth's database adapter, files:
-  stage [68](68-host-on-node.md).
-- The Lambda sandbox: stage [69](69-lambda-sandbox.md).
-- RDS itself, connection pooling in production (a pooler that pins a session on `SET` matters
-  here), backups, restore before an update, creating a client's schema and role, the registry on
-  AWS, `cos deploy`: stage [70](70-deploy-to-aws.md).
-- Vectors (pgvector) and the embedding half of hybrid search, models and mail: stage
-  [71](71-models-vectors-mail-on-aws.md).
-- The assistant, connections and live screens: stages [72](72-assistant-on-aws.md),
-  [73](73-connections-on-aws.md) and [74](74-live-screens.md).
-- The control plane (`products/crm/apps/control`, 73 raw statements), which stays on Cloudflare.
-- Moving a client's data from SQLite to Postgres or back.
-- Changing any column to a native Postgres type.
+- Queues, schedules and workflows in Postgres, on either target: stage [68](68-host-on-node.md),
+  which Cloudflare then adopts (ADR 1101, decision 4). Until then they stay Cloudflare Queues,
+  cron triggers and Workflows.
+- The host on Node, the Lambda sandbox, RDS and the AWS deploy: stages 68 to 70.
+- Vectors (pgvector): stage [71](71-models-vectors-mail-on-aws.md). Vectorize stays until then.
+- Moving the state of Durable Objects into Postgres: stages 72 and 73.
+- Native types beyond decision 9's: ids as `uuid`, enumerated text as `enum` types, arrays,
+  ranges. Each can come later, table by table.
+- Carrying data from a SQLite database to Postgres (decision 11).
+- The parked control plane (`hosts/crm/apps/control`); removing it and the namespace placement
+  is [stage 92](92-products-in-their-own-repositories.md) step 8, which supersedes COS-69.
+- Timing pages against today's numbers, as a gate or a step (the owner, 2026-12-08).
 
 ## Acceptance criteria
 
-1. `packages/core`'s suite passes on Postgres and on D1 in CI, from one set of test files. Every
-   test skipped on one database is marked with the reason, and the count of each is printed.
-2. The suite on D1 passes with no change in behaviour, and no SQLite migration is edited.
-3. CI fails when the two migration sets differ in structure, when a SQLite migration outside the
-   baseline has no Postgres twin, or when a rule code is missing from the Postgres set or the
-   error mapper. A table on the Postgres-only list is left out of the comparison; a table missing
-   from one database and not on the list fails, and so does a shared table that differs.
-4. Twenty concurrent takes of one offer on Postgres: one succeeds and nineteen get `offer_taken`.
-   A booking and a class cancel committed together: one fails with the error it gives on D1.
-5. With the lock removed in a test build, criterion 4's test fails. (The lock is what is tested.)
+1. `packages/core`'s, `packages/db`'s, `packages/auth`'s, the app's and the runner's suites and
+   the end-to-end suite pass on Postgres in CI. Every test dropped in the move is listed with its
+   reason in the pull request.
+2. No file outside `docs/` and the historical records names D1, `sqlite_master` or a SQLite-only
+   function; `pnpm lint` fails on one. `packages/db/migrations` holds the Postgres baseline and
+   nothing from before it. `ClientDb`, `apps/client-db` and `apps/client-db-proof` are deleted.
+3. Every rule code raised by a SQLite trigger at the switch is raised by a Postgres trigger and is
+   in the error table; a check in CI holds the two lists equal from then on.
+4. Twenty concurrent takes of one offer: one succeeds and nineteen get `offer_taken`. A booking
+   and a class cancel committed together: one fails with the error it gives today.
+5. With the lock removed in a test build, criterion 4's test fails.
 6. Two schemas in one database: a handle for one cannot read or write the other's rows through
-   any `CrmDb` method, and a connection with no path set finds no table.
-7. Every operation error raised from a database failure has the same code and message on both
-   databases for the same input.
-8. An extension reconciled on Postgres (add a field, rename one, remove one, add an index) leaves
-   tables and `rec_*` views that a second reconcile reports as unchanged. `cos ext check` and
-   `cos ext test` pass for every shipped pack on both databases.
-9. Each formula in the SDK's tests gives the same value on both databases.
-10. Every dashboard in `packs/*/dashboards.ts` and core's overview validates as portable and
-    returns the same rows on both databases over the same fixture. `pnpm lint` fails on a
-    SQLite-only function in core outside the dialect module.
-11. On Postgres, query SQL that names a `core_*` table, another schema or a function off the list
-    is refused by the validator, and, with the validator bypassed in a test, by the database.
-12. Search returns the same set of records on both databases for the search tests' queries,
-    including a part of an email address and a word with an accent.
-13. `docs/architecture.md`, `CONTEXT.md`, ADRs 0002, 0014 and 0020 (dated notes), CONTRIBUTING.md
-    (how to write a migration twice) and the dashboards skill say what is now true.
+   any `CrmDb` method, and a statement with no path set finds no table. The two-client suites of
+   stage 66 pass.
+7. Every operation error raised from a database failure has the code and message it has today for
+   the same input (the error tests pass unchanged except for their fixtures). The HTTP contract's
+   and the MCP surface's tests pass with no change to what goes over the wire: an instant is the
+   same ISO string, a date the same `YYYY-MM-DD`, and a boolean what it is today.
+8. An extension reconciled twice (add a field, rename one, remove one, add an index) is reported
+   unchanged the second time. `cos ext check` and `cos ext test` pass for every shipped pack.
+9. Each formula in the SDK's tests gives the value it gives today.
+10. Every dashboard in `packs/*/dashboards.ts` and core's overview validates and returns the rows
+    it returns today over the same fixture. Query SQL that names a `core_*` table, another schema
+    or a function off the list is refused by the validator and, with the validator bypassed in a
+    test, by the database.
+11. Search returns the same set of records as today for the search tests' queries, including a
+    part of an email address and a word with an accent.
+12. On a fleet installed on Cloudflare with a Neon database: `cos client add`,
+    a sign-in, a record written by one client that fires only that client's automations,
+    `cos fleet upgrade` across two clients with one migration made to fail for one of them (it is
+    left as it was; the other is upgraded), export, import and remove.
+13. A single-client install on Cloudflare (`cos install` with a connection string) and
+    `cos uninstall` work.
+14. `docs/architecture.md`, `CONTEXT.md`, `docs/deploying.md`, CONTRIBUTING.md (how to write a
+    migration, how to run Postgres locally), the dashboards skill, the docs site, the site and
+    `SITE.md` (which say "Workers, D1 and R2") say what is now true, and ADRs 0002, 0014, 0020,
+    0612, 0614 and 1091 carry dated notes.
 
 ## Dependencies
 
-Stage 66, for the seam that hands each entry its client's database. Nothing else. No AWS account
-is needed: every step runs locally and in CI.
+- A Neon database that the fleet's Cloudflare account can reach (decision 8),
+  for criteria 12 and 13. Everything before them runs locally and in CI.
+- Stage 66's steps 3 to 8, which are built.
 
 ## Migrations and numbers
 
-Block CR in [`docs/parallel-work.md`](../parallel-work.md) is claimed for stages 67 to 74. Each
-build step takes its ADR and migration numbers from that block when it starts and records them
-there. This stage should need no new SQLite migration. The Postgres baseline takes the number of
-the schema version it equals.
+Block CS in [`docs/parallel-work.md`](../parallel-work.md) (migrations 1750–1769, ADRs 1100–1109).
+ADR 1101 is written. The baseline takes the number of the schema version it equals.
 
 ## Suggested build order
 
-1. **Spike, then stop and report.** Where the Postgres test run executes (in workerd over TCP,
-   PGlite, or a Node project). The time a 30-statement batch and a schema set per read take
-   against a local server. The time to make a schema from a baseline per test file. Three hard
-   ports done by hand to prove the trigger rules: `core_write_guard`, the staffed time claim and
-   search.
-2. **The handle.** `dialect` on `CrmDb` and `HandlerContext`; the Postgres handle (batch with the
-   lock, single writes, `readOnly`, `size`, placeholders, value conversions, the schema path);
-   `applyMigrations` and `getMigrationLevel` over `CrmDb`.
-3. **The error normal form,** a decoder per database, and `errors.ts` moved onto a table. D1
-   behaviour unchanged.
-4. **The dialect module, JSON and schema helpers,** and core's JSON and `sqlite_master` uses moved
-   onto it or onto common SQL.
-5. **The dialect module, dates and the rest** (upserts, `NOCASE`, `GLOB`, `changes()`), and the
-   lint check.
-6. **Portable fixtures:** the test helper and the codemod over `packages/core/test`, still
-   running on D1 only.
-7. **The baseline:** the generator, the hand-ported triggers and views, and the structure, pair
-   and rule-code checks in CI.
-8. **Search on Postgres.**
-9. **The reconciler, the view generator and the formula compiler** on Postgres.
-10. **The portable subset:** the validator, the date helpers, the reader role, and the packs'
-    and core's dashboard SQL rewritten.
-11. **Both runs green in CI,** the twin-migration rule switched on, and the skipped tests marked.
-12. **Docs, the skill and the ADR notes.**
+On the `postgres` branch:
 
-Steps 3 and 6 need only the spike and can run beside step 2. Steps 8, 9 and 10 can run side by
-side once 5 and 7 are in.
+1. **The handle, a local server and the test run.** The Postgres handle (batch with the lock,
+   single writes, `readOnly`, `size`, value conversions, the path set with the work); the
+   container script and CI's service; one of core's test files running on it, in workerd or in a
+   Node project, whichever works; the read path's mechanism through Hyperdrive.
+2. **Errors:** the normal form, the decoder, and `errors.ts` on a table.
+3. **The baseline:** the generator and its type map (reviewed), the Kysely table types
+   regenerated from it, the hand-ported triggers, views, checks and guards, and the rule-code
+   check.
+4. **Fixtures:** one test helper (`run`, `first`, `all`) and the codemod over the 219 files that
+   call `env.DB.prepare(…)`.
+5. **Core's SQL and types** moved to Postgres: booleans, dates and JSON as their own types
+   through every query and every type that names them; upserts, the catalogue helper, raw
+   statements' placeholders; the lint check, reporting only. The largest step: split by area of
+   `packages/core/src` and worked side by side.
+6. **Search.**
+7. **The reconciler, the `rec_*` views and the formula compiler;** `cos ext check` and
+   `cos ext test`.
+8. **Query SQL:** the validator, the reader role and timeout, the packs' and core's dashboards.
+9. **Core's suite green.**
+10. **The Cloudflare host:** Hyperdrive, the client's environment, the registry as a schema,
+    sign-in, the app's and runner's raw statements; their suites green.
+11. **The operator's commands and the builder's preview copy.**
+12. **The deploy engine and `cos install`,** local development, the end-to-end suite.
+13. **On Cloudflare:** criteria 12 and 13 on a real fleet and a real single install.
+14. **The switch:** the freeze, the last re-run, the merge, the deletions, the lint check failing.
+15. **Docs, skills, the docs site, the site and the ADR notes.**
+
+Steps 2, 3 and 4 need only step 1 and can run side by side. Steps 6, 7 and 8 can run side by side
+once 3 and 5 are in. Steps 10 to 12 can start once the handle and the baseline exist.
 
 ## Decided by this spec, open to override
 
-- **The shared unit is `CrmDb`,** not `D1Database`. No D1 interface is put in front of Postgres.
-- **`pg` and Kysely's own Postgres dialect.**
-- **No interactive transactions on either database.**
-- **Every write on Postgres holds the client's lock,** batched or single, at `READ COMMITTED`.
-- **An advisory lock keyed on the schema's name.**
-- **`search_path` per unit of work, remembered per connection,** and never `public`.
-- **A baseline with a manifest,** and a twin by file name after it.
-- **Common SQL first, the dialect module second.** No emulation of SQLite's functions inside
-  Postgres.
-- **Raw statements keep `?` placeholders;** the Postgres handle renumbers them.
-- **Text compared by bytes on Postgres,** as on SQLite.
-- **The portable subset's functions are an allow-list,** and the date helpers are expanded by the
-  validator.
-- **On Postgres, query SQL also runs read-only, with a timeout, as a role limited to the client's
-  views.**
-- **SQL already saved on a Cloudflare deployment keeps running** and is marked not portable.
-- **Search matches the same records on both databases; order and snippets may differ.**
-- **The `rows_read` cost tests stay SQLite-only.** Query cost on Postgres is not held to a number
-  in this stage.
-- **`json_each` leaves the portable subset.** No pack dashboard uses it.
+- **`pg` and Kysely's own Postgres dialect,** through Hyperdrive on Cloudflare.
+- **No interactive transactions.**
+- **Every write holds the client's lock,** batched or single, at `READ COMMITTED`; an advisory
+  lock keyed on the schema's name.
+- **The schema path is set with each unit of work,** never left on a connection, and never
+  `public`.
+- **The registry is a schema in the same database.**
+- **One baseline, cut by a script that is re-run until the switch.**
+- **Money stays whole minor units in `bigint`,** and ids stay text.
+- **The driver returns instants and dates as strings, never `Date`,** in the forms the code and
+  the wire carry today.
+- **One reviewed map says each column's type;** the baseline is generated from it.
+- **Text compared by bytes,** as on SQLite.
+- **Query SQL is also enforced by the database:** read-only, a timeout, a role limited to the
+  client's views.
+- **Search matches the same records as today; order and snippets may differ.**
+- **The cost tests on `rows_read` are rewritten or dropped.**
+- **A local Postgres in a container for development and CI;** PGlite for `cos ext check` and
+  `cos ext test` in a client's repository.
+- **A backup before `cos fleet upgrade` is the provider's,** and the command asks for
+  confirmation that one was taken.
+- **The move is built on one branch and switched in one merge.**
 
 ## Questions for the owner
 
-1. **Do dates, money, booleans and JSON keep their SQLite shapes on Postgres for good?**
-   Recommended: yes. It is what lets one body of code, one set of views and one dashboard SQL
-   serve both databases. The cost is in "The Postgres migration set" above, and it is hard to
-   undo once a health product's data is stored that way: a later change to native types is a
-   migration of every table and a fork of the query code.
-2. **From when must every pull request with a migration carry its Postgres twin?** Recommended:
-   from step 11, enforced by CI, and not before. Until then the baseline is cut again from
-   `main`. After it, every stage's author writes each migration and trigger twice, which slows
-   all later work a little whether or not it is for AWS.
-3. **Does the Postgres run of core's suite gate every pull request?** Recommended: every pull
-   request that touches `packages/core`, `packages/db`, `packages/sdk` or `packs`, and always on
-   `main`. It roughly doubles the longest job in CI; running it only nightly would let a
-   Postgres-only break sit on `main` for a day.
+None open. The four asked on 2026-12-08 are decisions 8 to 11. Until the first gym's host is moved
+onto the fleet, it stays on the last release made before the switch: a release after the switch
+cannot upgrade a D1 host.
 
 ## Status
 
-Spec proposed (2026-11-26). No build step is built yet. Each build step changes its own bullet
+Spec agreed (owner, 2026-12-08). No build step is built yet. Each build step changes its own bullet
 here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: stage 66 — Spike: where the Postgres test run executes, batch and schema-path timings, three hard trigger ports
+- **Step 1** — not built — The handle, a local server and the test run
 
-- **Step 2** — not built — needs: step 1 — The handle: `dialect` on `CrmDb`, the Postgres handle with the client's lock and schema path, the migration runner over `CrmDb`
+- **Step 2** — not built — needs: step 1 — Errors: the normal form, the decoder, `errors.ts` on a table
 
-- **Step 3** — not built — needs: step 1 — The error normal form, a decoder per database, `errors.ts` on a table
+- **Step 3** — not built — needs: step 1 — The baseline: generator, ported triggers, views, checks, guards, date functions, the rule-code check
 
-- **Step 4** — not built — needs: step 2 — The dialect module: JSON and schema helpers, core moved onto them
+- **Step 4** — not built — needs: step 1 — Fixtures: the test helper and the codemod
 
-- **Step 5** — not built — needs: step 4 — The dialect module: dates, upserts, `NOCASE`, `GLOB`, `changes()`, and the lint check
+- **Step 5** — not built — needs: step 3 — Core's SQL moved to Postgres, the lint check reporting
 
-- **Step 6** — not built — needs: step 1 — Portable fixtures: the test helper and the codemod over core's tests
+- **Step 6** — not built — needs: step 3, step 5 — Search
 
-- **Step 7** — not built — needs: step 2 — The Postgres baseline, ported triggers and views, and the structure, pair and rule-code checks
+- **Step 7** — not built — needs: step 3, step 5 — The reconciler, the `rec_*` views, the formula compiler, `cos ext check` and `cos ext test`
 
-- **Step 8** — not built — needs: step 5, step 7 — Search on Postgres
+- **Step 8** — not built — needs: step 3, step 5 — Query SQL: validator, reader role, timeout, dashboards rewritten
 
-- **Step 9** — not built — needs: step 5, step 7 — The reconciler, the `rec_*` view generator and the formula compiler on Postgres
+- **Step 9** — not built — needs: step 2, step 4, step 6, step 7, step 8 — Core's suite green
 
-- **Step 10** — not built — needs: step 5, step 7 — The portable SQL subset: validator, date helpers, reader role, dashboard SQL rewritten
+- **Step 10** — not built — needs: step 3 — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
 
-- **Step 11** — not built — needs: step 3, step 6, step 8, step 9, step 10 — Both runs green in CI, the twin-migration rule on
+- **Step 11** — not built — needs: step 10 — The operator's commands and the builder's preview copy
 
-- **Step 12** — not built — needs: step 11 — Docs, the dashboards skill and the ADR notes
+- **Step 12** — not built — needs: step 10 — The deploy engine, `cos install`, local development, the end-to-end suite
+
+- **Step 13** — not built — needs: step 9, step 11, step 12, a Neon database — On Cloudflare: a real fleet and a real single install
+
+- **Step 14** — not built — needs: step 13 — The switch
+
+- **Step 15** — not built — needs: step 14 — Docs, skills, the docs site, the site and the ADR notes

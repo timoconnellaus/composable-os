@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { hostAlias } from "@composable-os/product/node";
+import { hostAlias, productsAlias } from "@composable-os/product/node";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
@@ -50,7 +50,7 @@ function devOrgExtensions(): string {
   }
 }
 
-/** The packs a client-shaped local runner installs (COS_DEV_PACKS), or "" for the CRM's "*". */
+/** The packs the local runner installs (scripts/dev-setup.mjs: COS_DEV_PACKS, else the fixture's), or "" for "*". */
 function devPacks(): string {
   try {
     return readFileSync(new URL("./.wrangler/cos-packs", import.meta.url), "utf8").trim();
@@ -61,9 +61,14 @@ function devPacks(): string {
 
 export default defineConfig(({ command }) => ({
   // `#/…` is src/ (tsconfig paths), as in `import { callOp } from "#/lib/operations"`.
-  // COS_HOST builds for another product: the active product module becomes its definition.
+  // COS_HOST builds for another host: the active host module becomes its definition. COS_PRODUCTS
+  // builds with another catalogue (stage 92 Part A): the catalogue module becomes it.
   resolve: {
-    alias: { "#": fileURLToPath(new URL("./src", import.meta.url)), ...hostAlias() },
+    alias: {
+      "#": fileURLToPath(new URL("./src", import.meta.url)),
+      ...hostAlias(),
+      ...productsAlias(),
+    },
   },
   server: { port: PORT, strictPort: true },
   define: {

@@ -41,8 +41,9 @@ installing a product with no repository.
                                          --accept: record them as merged by hand)
                                          (cos add with no block lists them, with their skins)
   cos product copy <product>             in a client repo: a bespoke product started from one the
-                                         platform ships (gym, crm): its menu written into
-                                         product.ts, to change freely, and its packs listed;
+                                         repo's release ships (its client kit's products.json):
+                                         its menu written into product.ts, to change freely,
+                                         and its packs listed;
                                          cos deploy checks the menu and pins it by hash
   cos client generate                    in a client repo: each app's typed client, again (and
                                          the mobile app's brand.ts from product.ts)
@@ -111,6 +112,27 @@ installing a product with no repository.
                                          the checks the host runs, and run its tests
   cos client generate --out <dir>        in a checkout: write a product's typed client (customer.ts
                                          and staff.ts) from its registry; see cos client --help
+```
+
+## A product repository (stage 92; a group of products deployed together, built like a client repo)
+
+```text
+  cos product check [--bundle-dir <dir> [--unverified]]
+                                         each product in products/catalogue.ts against the
+                                         catalog.json of the platform version platform.json pins
+                                         (what a product may name), products/released.json, its
+                                         demo's setup keys and its scenarios; no build
+  cos product test [--platform-source <dir>] [--host <id>]
+                                         the platform's source at the commit that version's
+                                         manifest names (checked against SHA256SUMS and its
+                                         attestation, cached by commit), and every product's
+                                         product test and scenarios run on its runner, in workerd
+  cos release build --version <x.y.z> [--out release-out] [--platform-source <dir>]
+                    [--repository <owner/repo>] [--commit <sha>]
+                                         the repository's host, with its products, built from that
+                                         source twice and the hashes compared; the manifest names
+                                         the platform version and commit (--platform-source: an
+                                         unreleased platform's checkout, as the platform's CI runs)
 ```
 
 ## A host of many clients (stage 66; docs/deploying.md "A host of many clients")
@@ -221,12 +243,15 @@ installing a product with no repository.
   --secret NAME=VALUE    a secret to set (repeatable); WORKER:NAME=VALUE for a gatekeeper's
   --update-token <t>     store a scoped token so Settings → Updates can update in place
   --store-update-token   store --token itself for one-click updates
-  --host <id>         the product to install (default crm; one of crm, composable)
+  --host <id>         the product to install (default crm; one of crm, composable, fixture)
   --host-file <f>     instead, the staging check's throwaway product, defined in a JSON file
                          (id cosstg-…, every name starting with it), for a release built for it
   --repo <owner/repo>    where releases come from (default: the product's own repository)
   --no-gh                skip `gh attestation verify` even if gh is installed
   --require-gh           fail unless `gh attestation verify` passes (full Sigstore check)
+  --checksums-only       a release of a private repository (a fleet's, stage 92): every file checked
+                         against SHA256SUMS, no build attestation; only inside that repository's
+                         own GitHub Actions run (GITHUB_REPOSITORY), with its token in GITHUB_TOKEN
   --wait                 after install, wait until /api/health answers
   --import <dir>         a client's export (cos client export --out) installed as this new
                          deployment: its database, files and secrets; staff and customers stay

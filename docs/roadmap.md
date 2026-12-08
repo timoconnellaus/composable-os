@@ -236,7 +236,7 @@ built only after its own interview. The build starts after stage 66 lands.
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 67 | Postgres as a second database | A Postgres dialect beside D1 behind the same handle; a second set of migrations; the trigger rules ported with their codes; one SQL subset for dashboards; search; a schema per client; core's tests on both databases ([spec](stages/67-postgres.md)) | spec proposed (2026-11-26) |
-| 68 | The host on Node | The app and the runner as a Node server; queues, schedules and workflows stored in Postgres; files in S3; rate limits; what the small Durable Objects hold ([spec](stages/68-host-on-node.md)) | spec proposed (2026-11-26) |
+| 68 | The host on Node | The app and the runner as a Node server; queues, schedules and workflows of the platform's own in Postgres, on both targets (ADR 1101); files in S3; rate limits; what the small Durable Objects hold ([spec](stages/68-host-on-node.md)) | spec proposed (revised 2026-12-08) |
 | 69 | The Lambda sandbox | Pack and extension code in a Lambda function with no network, one call per run, reaching the host only through host modules; a spike on its latency first ([spec](stages/69-lambda-sandbox.md)) | spec proposed (2026-11-26) |
 | 70 | Deploying to AWS | The release as a container image; an OpenTofu module anyone can use; `cos deploy` to AWS; the registry of clients on Postgres ([spec](stages/70-deploy-to-aws.md)) | spec proposed (2026-11-26) |
 | 71 | Models, search by meaning and mail on AWS | Bedrock behind the model roles; pgvector; SES; the options for video ([spec](stages/71-models-vectors-mail-on-aws.md)) | spec proposed (2026-11-26) |
@@ -360,3 +360,13 @@ together ([ADR 1160](adr/1160-a-product-holds-its-whole-composition.md)).
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 91 | The product as a whole composition | `setup` on a product (record, settings and call entries run once per business by the host after its packs install, a per-client ledger, untouched copies following the product as stage 82's starters do, upgrade entries for running businesses); pack seeds only neutral, Jobs' Trades and Projects pipelines moved to the trades product; `features` (a pack's switchable parts, an addition may switch one on); `bindings` (stage 86's overrides, order only); a demo and scenarios per product; `released.json` with setup and parts; the compose-product skill ([ADR 1160](adr/1160-a-product-holds-its-whole-composition.md); [spec](stages/91-product-composition.md)) | spec agreed (owner, 2026-12-03) |
+
+## Stage 92: products in repositories of their own
+
+The platform names no product but a fixture. The CRM is built in its own public repository and
+the gym, trades and the fleet in a private one, each like a client repository on a released
+platform ([ADR 1180](adr/1180-products-in-repositories-of-their-own.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 92 | Products in repositories of their own | The product catalogue given to the host at build (`COS_PRODUCTS`, as `COS_HOST`); the CLI and the client kit reading products from the release (`products.json` whole, `catalog.json`); a fixture product and host for the platform's tests; `cos product check`, `cos product test` and `cos release build` for a product repository; the CRM, the gym, the domain briefs and the fleet moved out; a lint refusing any product but the fixture; nightly runs of the CRM's and the private repository's scenarios against `main`; the stage 10 control plane and the deploy engine's namespace path deleted ([ADR 1180](adr/1180-products-in-repositories-of-their-own.md); [spec](stages/92-products-in-their-own-repositories.md)) | spec agreed (owner, 2026-12-08) |
