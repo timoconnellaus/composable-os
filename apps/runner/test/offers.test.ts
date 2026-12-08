@@ -757,7 +757,7 @@ describe("approving two requests together (second review, S2)", () => {
       const activateId = String(activate.details?.actionId);
       // Its words say another request names the same discount.
       const row = await rawSql.first<{ simulated: string }>(
-        "SELECT simulated FROM core_pending_action WHERE id = ?",
+        "SELECT CAST(simulated AS text) AS simulated FROM core_pending_action WHERE id = ?",
         activateId,
       );
       expect(row?.simulated).toContain(updateId);

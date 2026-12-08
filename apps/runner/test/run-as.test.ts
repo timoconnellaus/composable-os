@@ -16,7 +16,7 @@ import {
   recordIntegrationEvents,
   retryOutbox,
 } from "@composable-os/core";
-import { jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { dispatchAutomationMessages } from "../src/automations/dispatch.ts";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
@@ -167,10 +167,9 @@ beforeEach(() => {
 
 describe("AC4: run-as bindings", () => {
   it("an automation that declares connections installs waiting for them, and will not run", async () => {
-    expect(await automationRow(WELCOME)).toMatchObject({
-      paused_reason: "Waiting for connections",
-      enabled: 1,
-    });
+    const row = await automationRow(WELCOME);
+    expect(row).toMatchObject({ paused_reason: "Waiting for connections" });
+    expect(flag(row?.enabled)).toBe(true);
     const detail = await op<{ connections: { slot: string; binding: unknown }[]; status: string }>(
       admin,
       "automation.get",
@@ -235,7 +234,9 @@ describe("AC4: run-as bindings", () => {
       .select(["owner_user_id", "resources"])
       .where("id", "=", binding.connection_id)
       .executeTakeFirstOrThrow();
-    const ownerAddress = /fake:\/\/outbox\/([^"]+)"/.exec(owner.resources)?.[1] as string;
+    const ownerAddress = /fake:\/\/outbox\/([^"]+)"/.exec(
+      JSON.stringify(jsonColumn(owner.resources)),
+    )?.[1] as string;
     const { runId } = await runWelcome(admin, "Ada");
     expect(runId).toBeDefined();
     await waitFor(runId as string, "review");

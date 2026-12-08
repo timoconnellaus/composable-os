@@ -156,11 +156,14 @@ interface Row {
   until_at: string | null;
   error: string | null;
 }
+// `routine` as 0 or 1: SQLite's integer, Postgres's boolean.
 const rowsOf = async (recordId: string, runId?: string): Promise<Row[]> =>
-  await rawSql.all<Row>(
-    `SELECT * FROM core_routine_mail WHERE record_id = ?${runId ? " AND run_id = ?" : ""} ORDER BY channel, created_at`,
-    ...(runId ? [recordId, runId] : [recordId]),
-  );
+  (
+    await rawSql.all<Row>(
+      `SELECT * FROM core_routine_mail WHERE record_id = ?${runId ? " AND run_id = ?" : ""} ORDER BY channel, created_at`,
+      ...(runId ? [recordId, runId] : [recordId]),
+    )
+  ).map((r) => ({ ...r, routine: flag(r.routine) ? 1 : 0 }));
 
 async function member(label: string): Promise<CustomerPrincipal & { email: string }> {
   const tag = unique(label).toLowerCase();
@@ -949,6 +952,17 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
       { choices: [{ scope: "bookings.reminder", channel: "email", value: "off" }] },
       as(b.who),
     );
+    // An earlier case's booking may still have its own email waiting for a person on this sender
+    // (its automation's run, held when it read an AI's title; how soon it ran depends on the
+    // database): the gatekeeper applies in order, so it is decided first.
+    const earlier = await rawSql.all<{ id: string }>(
+      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' AND id <> ?",
+      mailConnection,
+      queued?.pendingActionId,
+    );
+    if (earlier.length) {
+      await run("approval.reject", { actionIds: earlier.map((e) => e.id) }, staff());
+    }
     const decided = await run<{ results: { status: string; statusReason: string | null }[] }>(
       "approval.approve",
       { actionIds: [queued?.pendingActionId] },

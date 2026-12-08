@@ -11,6 +11,7 @@ import {
   queueEventSink,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { afterAll, beforeAll, expect, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -81,12 +82,20 @@ export interface Row {
   run_id: string;
   trigger_type: string;
 }
+/** Routine mail rows, `routine` as 0 or 1 (SQLite's integer, Postgres's boolean). */
+export async function routineRows(query: string, ...params: unknown[]): Promise<Row[]> {
+  return (await rawSql.all<Row>(query, ...params)).map((r) => ({
+    ...r,
+    routine: flag(r.routine) ? 1 : 0,
+  }));
+}
+
 /** The routine mail rows about a record, once there are `count` decided ones. */
 export async function rowsFor(recordId: string, count = 1): Promise<Row[]> {
   let rows: Row[] = [];
   await vi.waitFor(
     async () => {
-      rows = await rawSql.all<Row>(
+      rows = await routineRows(
         "SELECT * FROM core_routine_mail WHERE record_id = ? ORDER BY created_at, id",
         recordId,
       );

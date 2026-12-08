@@ -28,6 +28,7 @@ import {
   moveClass,
   type Out,
   type Row,
+  routineRows,
   rowsFor,
   staff,
   useRoutineMail,
@@ -164,7 +165,7 @@ describe("every relation on the way is shown (the third review, B1)", { timeout:
     let reminder: Row | undefined;
     await vi.waitFor(
       async () => {
-        const rows = await rawSql.all<Row>(
+        const rows = await routineRows(
           "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.reminder'",
           bookingId,
         );
@@ -315,7 +316,7 @@ describe("an approval clears only its own email (the third review, E1)", {
     let all: Row[] = [];
     await vi.waitFor(
       async () => {
-        all = await rawSql.all<Row>(
+        all = await routineRows(
           "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.change'",
           out.bookingId,
         );

@@ -459,14 +459,14 @@ describe("versions and assign (criteria 3 and 4)", () => {
       { object: PROGRAM, id, version: 1 },
       staff(coach),
     );
-    expect(JSON.stringify(v1.values.layout)).toBe(JSON.stringify(layout(5)));
+    expect(v1.values.layout).toEqual(layout(5));
     await run("record.restoreVersion", { object: PROGRAM, id, version: 1 }, staff(coach));
     const working = await run<{ values: { layout: Layout } }>(
       "record.get",
       { object: PROGRAM, id },
       staff(coach),
     );
-    expect(JSON.stringify(working.values.layout)).toBe(JSON.stringify(layout(5)));
+    expect(working.values.layout).toEqual(layout(5));
     expect(first.assignmentId).toBeTruthy();
   });
 
