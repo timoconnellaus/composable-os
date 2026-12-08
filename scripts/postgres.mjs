@@ -6,15 +6,43 @@
 //   node scripts/postgres.mjs          start it (or keep it) and wait until it takes connections
 //   node scripts/postgres.mjs --url    print the connection string and nothing else
 //   node scripts/postgres.mjs --stop   stop it (the data is kept)
+//   node scripts/postgres.mjs --throwaway
+//                                      start it for one test run and nothing after (CI's unit
+//                                      shards): THROWAWAY's settings, no data kept safe
 //
 // The tests read COS_POSTGRES_URL, and use the same default as here when it is unset. CI starts
-// the same image as a service container instead (.github/workflows/ci.yml, the unit job).
+// the same image with `--throwaway` (.github/workflows/ci.yml, the unit job).
 import { spawnSync } from "node:child_process";
 
 export const CONTAINER = "cos-postgres";
 export const IMAGE = "postgres:17";
 export const PORT = 54329;
 export const URL = `postgres://postgres:postgres@127.0.0.1:${PORT}/cos`;
+
+/**
+ * A throwaway server's settings, for a test run that builds a schema of about 13,000 objects per
+ * test file, several files at once (core's Postgres suite, stage 67). Docker gives a container 64
+ * MB of /dev/shm, which Postgres's parallel queries outgrow under that load ("could not resize
+ * shared memory segment ... No space left on device"): the backend dies, the server restarts in
+ * recovery mode and every file then running fails (CI run 48075291265). Durability is turned off:
+ * nothing is flushed or written twice, as nothing outlives the run. More connections for the
+ * suites' pools; no JIT, which only costs on catalogue-heavy statements.
+ */
+export const THROWAWAY = {
+  docker: ["--shm-size=1g"],
+  settings: {
+    shared_buffers: "1GB",
+    fsync: "off",
+    synchronous_commit: "off",
+    full_page_writes: "off",
+    wal_level: "minimal",
+    max_wal_senders: "0",
+    max_wal_size: "8GB",
+    checkpoint_timeout: "30min",
+    max_connections: "300",
+    jit: "off",
+  },
+};
 
 function docker(args, { quiet = false } = {}) {
   const result = spawnSync("docker", args, { encoding: "utf8" });
@@ -35,8 +63,13 @@ function state() {
   return inspect.stdout.trim() === "true" ? "running" : "stopped";
 }
 
-function start() {
+function start({ throwaway = false } = {}) {
   const now = state();
+  if (throwaway && now !== "absent") {
+    throw new Error(
+      `${CONTAINER} already exists: --throwaway starts a new one (--stop, docker rm)`,
+    );
+  }
   if (now === "absent") {
     docker([
       "run",
@@ -49,7 +82,11 @@ function start() {
       "POSTGRES_PASSWORD=postgres",
       "--env",
       "POSTGRES_DB=cos",
+      ...(throwaway ? THROWAWAY.docker : []),
       IMAGE,
+      ...(throwaway
+        ? Object.entries(THROWAWAY.settings).flatMap(([name, value]) => ["-c", `${name}=${value}`])
+        : []),
     ]);
   } else if (now === "stopped") {
     docker(["start", CONTAINER]);
@@ -88,5 +125,5 @@ if (args.includes("--url")) {
   if (state() === "running") docker(["stop", CONTAINER]);
   console.log(`${CONTAINER} is stopped`);
 } else {
-  start();
+  start({ throwaway: args.includes("--throwaway") });
 }

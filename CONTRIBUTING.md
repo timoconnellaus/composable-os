@@ -110,9 +110,10 @@ Namespace, see below); the e2e shards wait for Lint, so a change that fails it d
 fast-lane runners:
 
 - **Lint** and **Typecheck** (the typecheck job also builds the landing page).
-- **Unit tests**, in twelve shards: core in three on D1 (vitest `--shard`) and, until stage 67's
-  switch, its Postgres run in two of its own (`core postgres i/n`, the files step 5's areas list;
-  one more as they fill: `CORE_POSTGRES_SHARDS`), the runner in three
+- **Unit tests**, in fourteen shards: core in three on D1 (vitest `--shard`) and, until stage 67's
+  switch, its Postgres run in four of its own (`core postgres i/n`, the files step 5's areas list,
+  three at once against a throwaway Postgres, `node scripts/postgres.mjs --throwaway`; one more
+  when a shard passes about 15 minutes: `CORE_POSTGRES_SHARDS`), the runner in three
   (`apps/runner/scripts/test.mjs`: its main suite split, then the products and two-client suites),
   the app in two, the gatekeepers, and every other package together. Each runs only the test
   tasks (`turbo run test --only`): no package's typecheck, which the Typecheck job does once, so a

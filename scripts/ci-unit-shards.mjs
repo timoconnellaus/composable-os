@@ -56,8 +56,13 @@ import { fileURLToPath } from "node:url";
 // Postgres files, each building its own schema (a few seconds a file), never lengthen the D1 thirds
 // and grow by adding a shard. A package split into two runs names each run's `suite` (`--db=…`,
 // which core's test script reads); `--check` accepts a package in two groups only so.
-/** Core's Postgres shards: one more as the areas' lists fill (all 331 files: about 25 minutes). */
-export const CORE_POSTGRES_SHARDS = 2;
+/**
+ * Core's Postgres shards, on the standard lane (GitHub's 4 vCPU, 16 GB), each running 3 files at
+ * once (COS_POSTGRES_WORKERS in .github/workflows/ci.yml) against its own throwaway Postgres
+ * (`node scripts/postgres.mjs --throwaway`). Keep each under about 15 minutes; add one when a
+ * shard passes that.
+ */
+export const CORE_POSTGRES_SHARDS = 4;
 const NAMED = [
   ...[1, 2, 3].map((i) => ({
     name: `core ${i}/3`,

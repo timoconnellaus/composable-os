@@ -238,33 +238,29 @@ jobs:
       # Let every shard finish, so one failure shows all the others too.
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.unit_matrix) }}
-    # The local Postgres the Postgres suites reach (stage 67, ADR 1101): the same image and host
-    # port as `node scripts/postgres.mjs`, for the shards that run them: core's Postgres shards
-    # (`core postgres i/n`, each its share of the files the areas list, packages/core/scripts/test.mjs),
-    # the app's and the runner's (each runs its share of its listed files, apps/*/scripts/test.mjs)
-    # and the rest (@composable-os/db, @composable-os/auth). Core's D1 thirds run no Postgres.
-    # Another shard's image is empty, which starts no service.
-    services:
-      postgres:
-        image: ${{ (startsWith(matrix.shard, 'core postgres ') || startsWith(matrix.shard, 'app ') || startsWith(matrix.shard, 'runner ') || matrix.shard == 'the rest') && 'postgres:17' || '' }}
-        env:
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: cos
-        ports:
-          - 54329:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d cos"
-          --health-interval 2s
-          --health-timeout 5s
-          --health-retries 30
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
+      # The local Postgres the Postgres suites reach (stage 67, ADR 1101), for the shards that run
+      # them: core's Postgres shards (`core postgres i/n`, each its share of the files the areas
+      # list, packages/core/scripts/test.mjs), the app's and the runner's (each runs its share of its
+      # listed files, apps/*/scripts/test.mjs) and the rest (@composable-os/db, @composable-os/auth).
+      # Core's D1 thirds run no Postgres. Started by `node scripts/postgres.mjs --throwaway`, not as
+      # a service container: the same image and port, with the shared memory and the settings a
+      # throwaway test database wants (THROWAWAY there), which a service container cannot be given.
+      # With a service container's defaults (64 MB of /dev/shm) core's Postgres shards crashed the
+      # server mid-run (run 48075291265).
+      - if: startsWith(matrix.shard, 'core postgres ') || startsWith(matrix.shard, 'app ') || startsWith(matrix.shard, 'runner ') || matrix.shard == 'the rest'
+        run: node scripts/postgres.mjs --throwaway
       - run: node scripts/ci-unit-shards.mjs --run "$SHARD" --only "$ONLY"
         env:
           SHARD: ${{ matrix.shard }}
           # Empty in the full suite: the whole shard.
           ONLY: ${{ matrix.only }}
+          # Core's Postgres files at once (packages/core/vitest.postgres.config.ts): each builds a
+          # schema of about 13,000 objects in the one Postgres beside the workers on the runner's
+          # 4 vCPU (the standard lane), so fewer than the 4 a 10-core machine runs.
+          COS_POSTGRES_WORKERS: "3"
 
   # The npm packages a client repo installs (ADR 0423), as the release's build job makes them:
   # the release bundle, every package's tarball from this commit (`npm-packages.ts`: a pack's
@@ -412,6 +408,7 @@ jobs:
           --health-interval 2s
           --health-timeout 5s
           --health-retries 30
+          --shm-size 1g
     env:
       COS_DEV_DATABASE: postgres
       # The service container: set, so no local container is started (scripts/dev-postgres.mjs).
