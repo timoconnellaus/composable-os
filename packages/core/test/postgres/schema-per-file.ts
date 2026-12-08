@@ -4,8 +4,8 @@
 // graph, so it shares test/postgres/schema.ts (the schema's name and the handle) with the helpers
 // the test imports.
 //
-// In CI (COS_POSTGRES_KEEP_SCHEMAS, vitest.postgres.config.ts) nothing is dropped: the service
-// container goes with the job, and a drop is about a second and a half of every file's time.
+// With COS_POSTGRES_KEEP_SCHEMAS=1 (vitest.postgres.config.ts) nothing is dropped, which saves about
+// a second and a half a file but grows the catalogue every later file reads: never in CI.
 import { env } from "cloudflare:workers";
 import { CORE_SCHEMA_VERSION } from "@composable-os/db";
 import { buildSchema, dropBuiltSchema } from "@composable-os/db/testing/postgres-baseline";
