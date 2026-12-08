@@ -106,12 +106,22 @@ connection; the fail-closed path can be set on Neon; a per-request connection wo
 open; one round trip per unit holds on the Worker's side; and one Sync per unit makes a unit cost one
 bare query end to end.
 
-**Not proven:** the one-Sync form as the handle (the proof's `src/one-sync.ts` returns raw text
-and has no type readers); many Workers writing to one client at once (the lock was not loaded);
+**Built since, not yet measured on Hyperdrive:** the one-Sync form as the handle (2026-12-08, PR
+#822). `packages/db/src/postgres.ts` now sends every unit as one message group with one Sync, reads
+each statement's rows with pg's own `Result` and the handle's type readers, and is held by
+`packages/db/test-postgres/one-sync.test.ts` against a local Postgres; `apps/pg-proof` measures the
+handle itself (its `src/one-sync.ts` copy is gone). Its numbers through the real Hyperdrive need one
+more run of the proof: `/timing` (a read, batches of 1 to 50) and `/one-sync` (a failure at each
+place, a refused write, one transaction per batch).
+
+**Not proven:** many Workers writing to one client at once (the lock was not loaded);
 Neon's pooled endpoint; Neon waking from suspend; Hyperdrive's query cache (off, and units are
 transactions anyway); a pool shared across requests; throughput and connection limits.
 
 ## What the handle should change
+
+Items 1 and 2 are built (PR #822); the numbers in section 2 were the proof's copy of the form, not
+the handle, until the proof is run again.
 
 1. **Send a unit as one Sync.** Parse, Bind, Describe and Execute for each statement, then one
    Sync, with no `BEGIN` or `COMMIT`: Postgres runs the group as one implicit transaction. A read
