@@ -1,5 +1,7 @@
 // Helpers for reconciler and record tests: build manifests and apply their reconcile plans
 // directly (the runtime path, extension.install, is covered in apps/runner).
+
+import { catalogue, tableColumns } from "@composable-os/db";
 import { type ExtensionManifest, manifestSchema } from "@composable-os/sdk";
 import {
   applyPlan,
@@ -8,7 +10,6 @@ import {
   type ReconcilePlan,
   refreshSchemaRegistry,
 } from "../src/index.ts";
-import { catalogue, tableColumns } from "@composable-os/db";
 import { db } from "./helpers.ts";
 
 let counter = 0;
