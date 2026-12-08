@@ -76,7 +76,6 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
   check-in. In "Move someone to another class" the class is drawn in a text field; it should be a
   picker (U27).
 - The website: signing in, cancelling in time, leaving a waitlist, and the questions at phone width.
-  The member's own classes do not stand out in the website's list yet, as they do in the app.
 - The tab bar of the member app has no picture of its own. Its 320 wide frame is in `member/_shell`.
 
 ## The themes
