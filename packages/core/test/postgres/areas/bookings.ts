@@ -67,18 +67,6 @@ export const area: PostgresArea = {
         until: "the foundation's statement meter",
       },
     ],
-    "test/agreement-due-bound.test.ts": [
-      // Meters D1's own binding (a Proxy of env.DB).
-      {
-        name: "lists more People than one statement may bind one by one, in a fixed number of statements",
-        until: "the foundation's statement meter",
-      },
-      // The same.
-      {
-        name: "answer for more People than one statement may bind one by one, in a fixed number of statements",
-        until: "the foundation's statement meter",
-      },
-    ],
     "test/agreements.test.ts": [
       // operations/approval.ts parse() JSON.parses the queued action's jsonb input and gets {}: the approved draft save fails.
       {
