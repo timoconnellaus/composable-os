@@ -3,7 +3,7 @@
 // extension.rollback and (stage 3b) extension.approve. Both run inside an operation handler: the
 // install's DDL, state rows and audit commit in the operation's single D1 batch.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import {
   type ExtensionManifest,
   type ManifestIssue,
@@ -324,7 +324,7 @@ async function tieredPacks(
   const packs = new Map<string, TieredPack>();
   for (const row of rows) {
     try {
-      const parsed = JSON.parse(row.manifest) as { objects?: Record<string, unknown> };
+      const parsed = jsonColumn(row.manifest) as { objects?: Record<string, unknown> };
       packs.set(row.id, {
         id: row.id,
         tier: tierOf(parsed),
@@ -353,7 +353,7 @@ async function roleIssues(
     .execute();
   const installed = rows.flatMap((row): RolePack[] => {
     try {
-      const parsed = JSON.parse(row.manifest) as RolePack;
+      const parsed = jsonColumn(row.manifest) as RolePack;
       return parsed.roles ? [{ ...parsed, id: row.id }] : [];
     } catch {
       return [];
@@ -856,7 +856,7 @@ async function roleJoinsOf(
   let before: Record<string, unknown> = {};
   try {
     if (previous?.status === "active") {
-      before = (JSON.parse(previous.manifest) as { roles?: Record<string, unknown> }).roles ?? {};
+      before = (jsonColumn(previous.manifest) as { roles?: Record<string, unknown> }).roles ?? {};
     }
   } catch {
     before = {};
@@ -1145,7 +1145,7 @@ export async function reconcileWaiting(
   for (const row of rows) {
     let declared: ExtensionManifest;
     try {
-      declared = JSON.parse(row.declared as string) as ExtensionManifest;
+      declared = jsonColumn(row.declared as string) as ExtensionManifest;
     } catch {
       continue;
     }

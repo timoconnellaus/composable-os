@@ -8,7 +8,7 @@
 // request (a button, or a batch for the visible part of a timeline), never per keystroke.
 // Private activities are never summarised or used as input; synced email bodies are read from R2
 // only when their mailbox shares full content.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -407,7 +407,7 @@ export async function changeSetSummaryInput(
       diff?: Record<string, { before?: unknown; after?: unknown }>;
     }[] = [];
     try {
-      preview = JSON.parse(a.preview ?? "[]");
+      preview = jsonColumn(a.preview ?? "[]");
     } catch {
       preview = [];
     }

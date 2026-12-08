@@ -7,6 +7,8 @@
 //   (b) a wrong token, another quote's, and a quote that can no longer be decided write nothing;
 //   (c) the acceptance is the customer's own by the link, with the quote as its context;
 //   (d) staff, an AI, an MCP client and an extension cannot accept or decline.
+
+import { jsonColumn } from "@composable-os/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "../src/digest.ts";
 import {
@@ -269,7 +271,7 @@ describe("with the quote terms published at the quote point", () => {
         typed_name: "Pat Customer",
         document_id: terms.id,
       });
-      const context = JSON.parse(row.context as string) as {
+      const context = jsonColumn(row.context as string) as {
         quote: { number: string; total: number; lines: unknown[] };
       };
       expect(context.quote).toMatchObject({ number: quote.number, total: quote.total });
@@ -430,7 +432,7 @@ describe("with the quote terms published at the quote point", () => {
           "SELECT strokes FROM core_agreement_signature WHERE acceptance_id = ?",
           done.acceptanceId,
         )) as { strokes: string } | null;
-        expect(JSON.parse(signed?.strokes ?? "null")).toMatchObject({
+        expect(jsonColumn(signed?.strokes ?? "null")).toMatchObject({
           strokes: SIGNATURE.strokes,
         });
       });

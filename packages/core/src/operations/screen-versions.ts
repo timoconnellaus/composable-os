@@ -21,6 +21,8 @@
 // repository and its CI, sent by `cos` with a person's staff device token (step 7), so an AI
 // caller has no file to send and nothing needs it to. Publishing is step 4's `screens.publish`,
 // with its own permission. Staff only: no customer or public caller is told these exist.
+
+import { jsonColumn } from "@composable-os/db";
 import {
   canonicalScreenVersionManifest,
   SCREEN_VERSION_KINDS,
@@ -638,7 +640,7 @@ export const screenVersionGet = defineOperation({
         : [];
     return {
       ...summary(row),
-      manifest: full?.manifest ? (JSON.parse(full.manifest) as unknown) : null,
+      manifest: full?.manifest ? (jsonColumn(full.manifest) as unknown) : null,
       files: files.map((f) => ({
         path: f.path,
         sha256: f.sha256,

@@ -5,7 +5,7 @@
 // Linking reads people only through the existing same-email rule (`checkPerson`, ADR 0247), and
 // creates a Person only through `person.create`, so uniqueness, search, assignment and audit hold
 // as for any Person.
-import type { CoreDatabase, CrmDb, CustomerLinkState } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, type CustomerLinkState, flag } from "@composable-os/db";
 import { type Compilable, type Kysely, type RawBuilder, sql } from "kysely";
 import { z } from "zod";
 import { checkPerson } from "../duplicates/check.ts";
@@ -125,7 +125,7 @@ export async function loadCustomerSignIn(
     .where("person_id", "=", personId)
     .where("status", "=", "active")
     .executeTakeFirst();
-  return row ? { email: row.email, verified: row.email_verified === 1 } : null;
+  return row ? { email: row.email, verified: flag(row.email_verified) } : null;
 }
 
 export async function loadCustomerByEmail(

@@ -6,7 +6,7 @@
 // templates from its sign-in queue (the email gatekeeper's own rule, imported), and the host's
 // own provider calls.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { isSignInCodeMessage } from "../../gatekeeper-email-send/src/sign-in.ts";
 import {
@@ -377,7 +377,7 @@ describe("changing the sign-in address (criterion 6)", () => {
        WHERE l.object_type = 'person' AND l.record_id = ? AND a.subject = 'Sign-in address changed'`,
       m.principal.personId,
     );
-    expect(JSON.parse(activity?.payload ?? "{}")).toEqual({
+    expect(jsonColumn(activity?.payload ?? "{}")).toEqual({
       kind: "sign_in_address",
       action: "changed",
       startedBy: "customer",

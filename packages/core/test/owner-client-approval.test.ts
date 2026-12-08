@@ -4,6 +4,8 @@
 // request), and a setup action is refused under it, for an admin too: approved (approval.approve)
 // or called directly (the pipeline). Any other action approves from the phone as before, and the
 // same setup action applies from a browser.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -119,7 +121,7 @@ describe("approving from the company's app (ADR 0872)", () => {
       admin.id,
     );
     expect(audit?.outcome).toBe("forbidden");
-    expect(JSON.parse(audit?.origin ?? "{}")).toMatchObject({ staffDevice: true });
+    expect(jsonColumn(audit?.origin ?? "{}")).toMatchObject({ staffDevice: true });
     // From a browser the same call is the admin's to make, at once.
     await invokeByName("ownerTest.setUp", { key }, fromBrowser());
     expect(await wasSetUp(key)).toBe(true);

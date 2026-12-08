@@ -6,6 +6,8 @@
 // pack permissions, checked on the day. Who manages (admins, and a grant of the object's restricted
 // permission) reads who has confirmed; no AI actor does, and none confirms, lists or changes who
 // must read. An AI's publish request carries a suggestion and the approver chooses.
+
+import { jsonColumn } from "@composable-os/db";
 import {
   defineExtension,
   defineTool,
@@ -492,7 +494,7 @@ describe("an AI's publish request (criterion 5, ADR 0480)", () => {
       "SELECT preview FROM core_pending_action WHERE id = ?",
       pending.actionId,
     );
-    const diff = (JSON.parse(row?.preview ?? "[]") as { diff: Record<string, unknown> }[])[0]?.diff;
+    const diff = (jsonColumn(row?.preview ?? "[]") as { diff: Record<string, unknown> }[])[0]?.diff;
     expect(diff?.readAgain).toEqual({ before: null, after: false });
     await invoke(
       "approval.approve",

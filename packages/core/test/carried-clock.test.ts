@@ -2,6 +2,8 @@
 // live, only in the past, only when the demo job set it (and every call under it keeps it), and
 // every audit row written under it keeps the real time beside it. A request cannot smuggle a
 // carried mark in.
+
+import { jsonColumn } from "@composable-os/db";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -120,7 +122,7 @@ describe("a carried clock (ADR 1060)", () => {
       admin.id,
     );
     expect(row?.at).toBe(PAST);
-    const origin = JSON.parse(row?.origin ?? "{}") as { carried?: { at: string; realAt: string } };
+    const origin = jsonColumn(row?.origin ?? "{}") as { carried?: { at: string; realAt: string } };
     expect(origin.carried?.at).toBe(PAST);
     expect(Date.now() - Date.parse(origin.carried?.realAt ?? "")).toBeLessThan(60_000);
   });

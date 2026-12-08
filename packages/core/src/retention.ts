@@ -12,7 +12,7 @@
 //
 // Every delete and update here works in index-ordered chunks (EXPLAIN QUERY PLAN and rows-read
 // budgets in test/retention.test.ts), so no step scans a whole table or nears D1's limits.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { GateFloor } from "./gate.ts";
@@ -436,7 +436,7 @@ export async function loadStorageStats(db: Kysely<CoreDatabase>): Promise<Storag
   if (!row) return null;
   let tables: Record<string, number> = {};
   try {
-    tables = JSON.parse(row.tables) as Record<string, number>;
+    tables = jsonColumn(row.tables) as Record<string, number>;
   } catch {}
   return { sizeBytes: row.size_bytes, tables, measuredAt: row.measured_at };
 }

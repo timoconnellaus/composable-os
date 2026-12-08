@@ -34,7 +34,12 @@
 //      end is checked for it before anything is written, so nothing here ever fails the recording
 //      of a subscription's end; the bookings are released by a step of their own after it.
 //   G. Every state has an exit for the member (ADR 0647 lists them).
-import type { CoreDatabase, CoreSubscriptionCoolOffTable, CrmDb } from "@composable-os/db";
+import {
+  type CoreDatabase,
+  type CoreSubscriptionCoolOffTable,
+  type CrmDb,
+  flag,
+} from "@composable-os/db";
 import { type Kysely, type RawBuilder, type Selectable, sql } from "kysely";
 import { DEFAULT_APPROVAL_EXPIRY_DAYS } from "../approvals/queue.ts";
 import type { EventSink } from "../automations/types.ts";
@@ -430,7 +435,7 @@ export async function coolingOffStatuses(
             askedAt: own.asked_at,
             deadline: own.deadline_at,
             endedAt: own.ended_at,
-            finished: own.finished === 1,
+            finished: flag(own.finished),
             finishing: own.state === "lapsed" ? own.finish_state : null,
             waiting,
             lapsedBecause: own.lapsed_because,
@@ -1398,7 +1403,7 @@ export async function releaseFollowUp(
     .select(["state", "release_left", "released_count"])
     .where("subscription_id", "=", id)
     .executeTakeFirst();
-  if (own?.state !== "ended" || own.release_left !== 1) return { released: 0, left: false };
+  if (own?.state !== "ended" || !flag(own.release_left)) return { released: 0, left: false };
   const row = await loadSubscriptionRow(ctx.db, id);
   const out = await releaseBookingsAhead(ctx, row, COOL_OFF_RELEASE_STEP);
   ctx.write(

@@ -27,6 +27,8 @@
 // person who approves must hold it too, and be a person (operations/approval.ts). The request
 // shows what would go live against what is live, and applies only while the working copy is
 // exactly what was asked for.
+
+import { jsonColumn } from "@composable-os/db";
 import { type CompiledQuery, sql } from "kysely";
 import { z } from "zod";
 import { NotFoundError, ValidationError } from "../errors.ts";
@@ -479,7 +481,7 @@ export const recordPublishDue = defineOperation({
           object,
           due.record_id,
           version,
-          { ...record.values, ...(JSON.parse(due.content) as Record<string, unknown>) },
+          { ...record.values, ...(jsonColumn(due.content) as Record<string, unknown>) },
           readAgain,
         )),
       );
@@ -550,7 +552,7 @@ export const recordVersion = defineOperation({
     const row = await readVersion(ctx, object.name, input.id, input.version);
     return {
       ...summaryOf(row),
-      values: JSON.parse(row.content ?? "{}") as Record<string, unknown>,
+      values: jsonColumn(row.content ?? "{}") as Record<string, unknown>,
     };
   },
 });
@@ -632,7 +634,7 @@ export const recordRestoreVersion = defineOperation({
     const object = requirePublishable(input.object);
     await requireRecord(ctx, object, input.id);
     const row = await readVersion(ctx, object.name, input.id, input.version);
-    const stored = JSON.parse(row.content ?? "{}") as Record<string, unknown>;
+    const stored = jsonColumn(row.content ?? "{}") as Record<string, unknown>;
     const content = new Set(object.publishable.content);
     const values = Object.fromEntries(Object.entries(stored).filter(([f]) => content.has(f)));
     const skipped = Object.keys(stored).filter((f) => !content.has(f));

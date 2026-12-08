@@ -3,6 +3,7 @@ import { D1Dialect } from "./dialect.ts";
 import { reaches } from "./handle.ts";
 import type { CoreDatabase } from "./schema.ts";
 
+export { type CatalogueEntry, type CatalogueKind, catalogue, tableColumns } from "./catalogue.ts";
 export { D1Dialect } from "./dialect.ts";
 export {
   type CrmDb,
@@ -21,6 +22,22 @@ export {
   type MigrationLevel,
   migrationNumber,
 } from "./migrate.ts";
+export {
+  type CastType,
+  type Dialect,
+  dialectOf,
+  dialectSql,
+  dialectValue,
+  flag,
+  jsonColumn,
+  jsonColumnOf,
+  jsonList,
+  jsonRows,
+  numberPlaceholders,
+  onPostgres,
+  rawQuery,
+  typed,
+} from "./overlap.ts";
 export type * from "./schema.ts";
 
 /** Prefix every core table name carries. Extension tables use `x_<extension>_` instead. */

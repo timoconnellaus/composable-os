@@ -5,7 +5,7 @@
 
 import { a2uiPartSchema, prepareCard } from "@composable-os/agent-a2ui";
 import { type JobBudget, ordinal } from "@composable-os/agent-core";
-import type { AgentJobState, CoreDatabase } from "@composable-os/db";
+import { type AgentJobState, type CoreDatabase, flag } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { isModelRole, MODEL_ROLES, type ModelRole } from "../ai/roles.ts";
@@ -153,7 +153,7 @@ async function jobViews(ctx: HandlerContext, rows: readonly JobRow[]): Promise<A
       state: row.state,
       grant: json<Grant>(row.access, {} as Grant),
       budget: json<JobBudget>(row.budget, { steps: 0, minutes: 0, spendUsd: 0 }),
-      reviewEverything: row.review_everything === 1,
+      reviewEverything: flag(row.review_everything),
       progress: json(row.progress, null),
       steps: row.steps,
       spentUsd: row.spent_microusd / 1_000_000,

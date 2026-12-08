@@ -29,6 +29,8 @@
 // listed, every holder object in the same statement. No statement binds a list of the family or
 // of the documents; the orders and passes read at most 50 ids each. Personal links: one statement
 // for the family's live links (soonest to expire, at most ten), then their forms together.
+
+import { flag } from "@composable-os/db";
 import { sql } from "kysely";
 import { versionIntact } from "../agreements/documents.ts";
 import {
@@ -258,7 +260,7 @@ export async function attentionOf(
       });
     }
     // A trial they chose to cancel ends as they asked: not listed (decision 2).
-    const cancelled = row.cancel_at_period_end === 1 || row.cancel_at !== null;
+    const cancelled = flag(row.cancel_at_period_end) || row.cancel_at !== null;
     if (
       row.state === "trialing" &&
       !cancelled &&

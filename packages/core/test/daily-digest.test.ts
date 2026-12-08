@@ -4,7 +4,7 @@
 // email delivery, the in-app preference, exactly once per person per day across repeated ticks
 // and a lost cron state, the labelled AI overview and its fallback, and the reads it costs.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -359,7 +359,7 @@ describe("the AI overview", () => {
     expect(notice?.body.startsWith("_AI-generated overview:_ Two of your records changed")).toBe(
       true,
     );
-    expect(JSON.parse(notice?.source ?? "{}")).toMatchObject({ aiGenerated: true });
+    expect(jsonColumn(notice?.source ?? "{}")).toMatchObject({ aiGenerated: true });
     // One call per digest sent: the second tick asked nothing.
     const sent = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notification_delivery WHERE key LIKE ?",
@@ -390,7 +390,7 @@ describe("the AI overview", () => {
     const notice = await digestNotice(owner.id);
     expect(notice?.body).not.toContain("AI-generated");
     expect(notice?.body).toContain("### Changes on your records");
-    expect(JSON.parse(notice?.source ?? "{}")).not.toHaveProperty("aiGenerated");
+    expect(jsonColumn(notice?.source ?? "{}")).not.toHaveProperty("aiGenerated");
   });
 });
 

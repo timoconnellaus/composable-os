@@ -19,7 +19,7 @@ import {
   prepareFleetDatabase,
   registryDb,
 } from "../src/postgres-fleet.ts";
-import { baseline, read } from "./baseline-files.ts";
+import { baseline, read } from "../testing/postgres-baseline.ts";
 
 /** The one connection source over the test Worker's Hyperdrive binding: the directory's too. */
 const connection = hyperdriveConnection(env.HYPERDRIVE);

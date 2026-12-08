@@ -38,7 +38,7 @@
 // tool, else the pack role. The role's limits (today's records only, ADR 0553; the People its
 // holder looks after, ADR 0889; the records that name its holder, ADR 0755) bind what the role
 // gives and nothing else, and the pipeline carries them only on a call the role allowed.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, dialectSql, jsonColumn } from "@composable-os/db";
 import type { DeviceRoleManifest, ExtensionManifest, RoleManifest } from "@composable-os/sdk";
 import { type Kysely, type RawBuilder, sql } from "kysely";
 import { allowsAudience, audiencesOf } from "./audiences.ts";
@@ -180,7 +180,7 @@ type ManifestRow = { manifest: string | null; status: string | null; source: str
 /** The installed manifest, if its extension may declare roles (active and shipped). */
 function manifestOf(row: ManifestRow | undefined): Partial<ExtensionManifest> | null {
   if (!row?.manifest || row.status !== "active" || row.source !== "shipped") return null;
-  return JSON.parse(row.manifest) as Partial<ExtensionManifest>;
+  return jsonColumn(row.manifest) as Partial<ExtensionManifest>;
 }
 
 /** The objects of the manifest that say who looks after whom (`team`, ADR 0831). */
@@ -385,22 +385,29 @@ export async function loadStaffRights(
   db: Kysely<CoreDatabase>,
   userId: string,
 ): Promise<StaffRights> {
+  const key = dialectSql(db, {
+    postgres: () => sql`substr(u.pack_role, strpos(u.pack_role, '.') + 1)`,
+    sqlite: () => sql`substr(u.pack_role, instr(u.pack_role, '.') + 1)`,
+  });
   const result = await sql<{
     pack_role: string | null;
-    granted_permissions: string | null;
-    declared: string | null;
+    granted_permissions: unknown;
+    declared: unknown;
   }>`
     SELECT u.pack_role, u.granted_permissions,
-      CASE WHEN u.pack_role IS NULL THEN NULL ELSE (${declaringParts(sql`substr(u.pack_role, instr(u.pack_role, '.') + 1)`)}) END AS declared
+      CASE WHEN u.pack_role IS NULL THEN NULL ELSE (${declaringParts(db, key)}) END AS declared
     FROM core_user u
     WHERE u.id = ${userId}
   `.execute(db);
   const row = result.rows[0];
   const grants = parseGrants(row?.granted_permissions ?? null);
   if (!row?.pack_role) return { packRole: null, grants };
-  const key = packRoleKey(row.pack_role);
-  if (key === null) return { packRole: held(row.pack_role, []), grants };
-  return { packRole: held(row.pack_role, declaredOf(partsFrom(row.declared, key), key)), grants };
+  const roleKey = packRoleKey(row.pack_role);
+  if (roleKey === null) return { packRole: held(row.pack_role, []), grants };
+  return {
+    packRole: held(row.pack_role, declaredOf(partsFrom(row.declared, roleKey), roleKey)),
+    grants,
+  };
 }
 
 /**
@@ -411,10 +418,37 @@ export async function loadStaffRights(
  * (`team`) or having states (their states field), which its limits read (review of #571: not
  * the whole manifest, a hundred kilobytes and more each). A manifest that does not name the key
  * is passed over by a plain substring test before any JSON is read. The key is letters and
- * digits (PACK_ROLE_NAME_RE), so it is a plain step of the JSON path.
+ * digits (PACK_ROLE_NAME_RE), so it is a plain step of the JSON path. On Postgres the answer is
+ * `jsonb` (read it with `jsonColumn`), on D1 its text.
  */
-export function declaringParts(key: RawBuilder<unknown>): RawBuilder<string | null> {
-  return sql<string | null>`
+export function declaringParts(
+  db: Kysely<CoreDatabase>,
+  key: RawBuilder<unknown>,
+): RawBuilder<unknown> {
+  // A bound key has no type of its own on Postgres, where `jsonb -> unknown` is ambiguous.
+  const name = sql`CAST((${key}) AS text)`;
+  return dialectSql<unknown>(db, {
+    postgres: () => sql`
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', e.id,
+      'role', e.manifest -> 'roles' -> ${name},
+      'objects', coalesce((
+        SELECT jsonb_object_agg(o.key, jsonb_build_object(
+          'team', o.value -> 'team',
+          'states', CASE WHEN jsonb_typeof(o.value -> 'states') = 'object'
+            THEN jsonb_build_object('field', o.value -> 'states' -> 'field') END
+        ))
+        FROM jsonb_each(CASE WHEN jsonb_typeof(e.manifest -> 'objects') = 'object'
+          THEN e.manifest -> 'objects' ELSE '{}'::jsonb END) o
+        WHERE jsonb_typeof(o.value -> 'team') = 'object' OR jsonb_typeof(o.value -> 'states') = 'object'
+      ), '{}'::jsonb)
+    ) ORDER BY e.id)
+    FROM core_extensions e
+    WHERE e.status = 'active' AND e.source = 'shipped'
+      AND strpos(e.manifest::text, '"' || ${name} || '"') > 0
+      AND jsonb_typeof(e.manifest -> 'roles' -> ${name}) = 'object'
+  `,
+    sqlite: () => sql`
     SELECT json_group_array(json_object(
       'id', e.id,
       'role', json(json_extract(e.manifest, '$.roles.' || ${key})),
@@ -433,15 +467,16 @@ export function declaringParts(key: RawBuilder<unknown>): RawBuilder<string | nu
       AND instr(e.manifest, '"' || ${key} || '"') > 0
       AND json_valid(e.manifest)
       AND json_type(e.manifest, '$.roles.' || ${key}) = 'object'
-  `;
+  `,
+  });
 }
 
 /** `declaringParts`' answer as the rows `declaredOf` reads. */
 function partsFrom(
-  declared: string | null,
+  declared: unknown,
   key: string,
 ): { id: string; manifest: Partial<ExtensionManifest> }[] {
-  const rows = JSON.parse(declared ?? "[]") as {
+  const rows = (jsonColumn(declared) ?? []) as {
     id: string;
     role: RoleManifest | null;
     objects: Record<string, unknown> | null;
@@ -461,11 +496,14 @@ function partsFrom(
   );
 }
 
-/** The stored grants: a JSON list of permission names; anything else is none (fail closed). */
-export function parseGrants(stored: string | null): string[] {
-  if (!stored) return [];
+/**
+ * The stored grants: a JSON list of permission names (D1's text or Postgres's `jsonb`); anything
+ * else is none (fail closed).
+ */
+export function parseGrants(stored: unknown): string[] {
+  if (stored === null || stored === undefined || stored === "") return [];
   try {
-    const value = JSON.parse(stored) as unknown;
+    const value = jsonColumn(stored);
     return Array.isArray(value) ? value.filter((p): p is string => typeof p === "string") : [];
   } catch {
     return [];

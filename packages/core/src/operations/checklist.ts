@@ -20,7 +20,7 @@
 // someone never reaches the audit log, a notice, an error or a stored reply: the inputs are
 // redacted and the writes answer without them.
 
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, flag, jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { DAY_OBJECT, scheduleOf } from "../checklists/days.ts";
@@ -203,7 +203,7 @@ export const checklistList = defineOperation({
         id: r.id,
         name: r.name,
         purpose: r.purpose,
-        active: r.active === 1,
+        active: flag(r.active),
         version: r.version,
         steps: Number(r.steps),
         schedule: scheduleView(r),
@@ -234,7 +234,7 @@ export const checklistGet = defineOperation({
       id: row.id,
       name: row.name,
       purpose: row.purpose,
-      active: row.active === 1,
+      active: flag(row.active),
       version: row.version,
       steps: copy?.steps ?? [],
       schedule: scheduleView(row),
@@ -359,7 +359,7 @@ export const checklistSave = defineOperation({
       scheduleChanged ||
       before.name !== input.name ||
       before.purpose !== purpose ||
-      (before.active === 1) !== input.active;
+      flag(before.active) !== input.active;
     if (!changed) return { id: before.id, version: before.version, changed: false };
     // The version follows what a run copies: its name and steps.
     const version =
@@ -395,7 +395,7 @@ export const checklistSave = defineOperation({
       before: {
         name: before.name,
         purpose: before.purpose,
-        active: before.active === 1,
+        active: flag(before.active),
         steps: old.length,
         ...(scheduleChanged ? { schedule: before.days ? beforeSchedule : null } : {}),
       },
@@ -1171,7 +1171,7 @@ export const checklistRuns = defineOperation({
         const steps = stepsOf(r.steps);
         let missed: number[] = [];
         try {
-          missed = r.missed_steps ? (JSON.parse(r.missed_steps) as number[]) : [];
+          missed = r.missed_steps ? (jsonColumn(r.missed_steps) as number[]) : [];
         } catch {
           missed = [];
         }

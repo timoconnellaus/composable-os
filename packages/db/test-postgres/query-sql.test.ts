@@ -32,7 +32,7 @@ import {
   runAsQueryReader,
   runQuerySql,
 } from "../src/query-sql.ts";
-import { baseline, read } from "./baseline-files.ts";
+import { baseline, read } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);
 const suffix = crypto.getRandomValues(new Uint32Array(1))[0] as number;

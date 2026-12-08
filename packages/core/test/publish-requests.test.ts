@@ -2,6 +2,8 @@
 // for a person and can never be set to go through on its own. The four publish operations, every
 // AI actor, every preset, the floor, the adjudicator; what the approver sees; the stale request;
 // who may approve; and what the version history keeps.
+
+import { flag } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -155,7 +157,7 @@ describe("an AI actor's publish request always waits for a person", () => {
         for (const p of [cancel, down]) {
           expect((await pendingRow(p.actionId))?.review_source).toBe("always");
         }
-        expect((await versions(doc.id)).filter((v) => v.current === 1)).toHaveLength(1);
+        expect((await versions(doc.id)).filter((v) => flag(v.current))).toHaveLength(1);
       }
     });
   }

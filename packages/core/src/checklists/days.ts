@@ -15,7 +15,7 @@
 // - **Who manages checklists** (an admin, or an account granted checklists:write, never a pack
 //   role) reads how every day went and may tick or finish one for someone who may do it, with why.
 // - A finished or missed run never changes (migration 0815's triggers hold for these as for any).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { packRoleKey, samePackRole } from "../pack-roles.ts";
 import { jsonList } from "../records/common.ts";
@@ -75,7 +75,7 @@ export function scheduleOf(row: {
   if (!row.days) return null;
   let days: number[] = [];
   try {
-    const parsed = JSON.parse(row.days) as unknown;
+    const parsed = jsonColumn(row.days) as unknown;
     if (Array.isArray(parsed)) {
       days = [
         ...new Set(parsed.filter((d): d is number => Number.isInteger(d) && d >= 1 && d <= 7)),

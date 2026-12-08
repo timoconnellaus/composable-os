@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
-import { baselineStatements } from "./baseline-files.ts";
+import { baselineStatements } from "../testing/postgres-baseline.ts";
 
 /** The schema version the port is of: later migrations are ported with them (README.md). */
 const VERSION = 1870;

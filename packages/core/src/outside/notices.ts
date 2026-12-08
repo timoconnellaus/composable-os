@@ -7,7 +7,7 @@
 // a log row is due) and no write. A notice is one batch: the notifications (one a holder, at most
 // 500 holders) and the list's `told_*_at`, guarded by `IS NULL` and by a dedupe key per list, so
 // a list is told each thing once whatever the ticks do. The notices name no person.
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, flag } from "@composable-os/db";
 import { sql } from "kysely";
 import { notifyStatements } from "../notifications/send.ts";
 import {
@@ -93,7 +93,7 @@ export async function runOutsideListsDue(db: CrmDb, at: Date): Promise<ListNotic
     out.logRows = Number(deleted.numDeletedRows ?? 0);
   }
   // Nothing to tell, or the copy is off (nothing reads it, so nothing stops counting).
-  if (!list || list.enabled === 0) return out;
+  if (!list || !flag(list.enabled)) return out;
   const largest = list.largest_age_days ?? DEFAULT_LARGEST_AGE_DAYS;
   const today = await businessToday(db.query, now);
   const age = listAge(list.exported_on, today, largest);

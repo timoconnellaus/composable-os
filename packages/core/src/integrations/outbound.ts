@@ -4,7 +4,7 @@
 // `outbound` pending action in the caller's change set; approval later calls the facet's
 // `applyAction(n)` (approval.ts), in action order per facet. The gatekeeper journals and replays
 // the action itself, so nothing is re-run through the pipeline.
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, flag, jsonColumn } from "@composable-os/db";
 import type { Compilable } from "kysely";
 import { OUTBOUND_OPERATION } from "../approvals/describe.ts";
 import { addDays, DEFAULT_APPROVAL_EXPIRY_DAYS, targetChangeSet } from "../approvals/queue.ts";
@@ -318,7 +318,8 @@ export async function submitOutbound(db: CrmDb, s: OutboundSubmission): Promise<
       risk: "outbound",
       outbound: {
         autoApprovable: input.autoApprovable,
-        enabled: (kind?.auto_approve === 1 && kind.auto_approvable === 1) || byHost,
+        enabled:
+          (kind !== undefined && flag(kind.auto_approve) && flag(kind.auto_approvable)) || byHost,
         routine,
       },
     },
@@ -507,7 +508,7 @@ export function outboundAppliedAudit(
 ): Compilable {
   let parsed: Partial<OutboundInput> = {};
   try {
-    parsed = JSON.parse(row.input) as Partial<OutboundInput>;
+    parsed = jsonColumn(row.input) as Partial<OutboundInput>;
   } catch {
     parsed = {};
   }

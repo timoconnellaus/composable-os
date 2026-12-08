@@ -22,7 +22,7 @@ import {
   hyperdriveConnection,
 } from "../src/postgres-fleet.ts";
 import { runQuerySql, validateQuerySql } from "../src/query-sql.ts";
-import { baseline } from "./baseline-files.ts";
+import { baseline } from "../testing/postgres-baseline.ts";
 
 const connection = hyperdriveConnection(env.HYPERDRIVE);
 const prefix = `d${crypto.getRandomValues(new Uint32Array(1))[0]}`;

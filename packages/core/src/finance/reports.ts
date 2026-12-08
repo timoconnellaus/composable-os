@@ -3,6 +3,8 @@
 // of days') is a preview worked out now by the same code the close runs (`moneyBook`), so a
 // preview and the version a close then writes agree. The book entries are read only from closed
 // versions: a preview's are never offered (Accounting sync's read, stage 61).
+
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -185,7 +187,7 @@ async function storedRows(ctx: HandlerContext, version: PeriodRow, report: Built
     .orderBy("n")
     .execute();
   return rows.map((r) => {
-    const data = JSON.parse(r.data) as Record<string, unknown>;
+    const data = jsonColumn(r.data) as Record<string, unknown>;
     return report === "refunds" ? { ...data, name: r.name, email: r.email } : data;
   });
 }

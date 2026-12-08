@@ -14,7 +14,7 @@
 // nothing of them is ever queued (decision 12: an AI drafts, never publishes). Every one of them,
 // and every version the cron makes current, bumps core_agreement_rev in its own batch. Staff
 // audience only: nothing here is open to customers or the public.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { AGREEMENT_PDF_MAX_PAGES, fitsSignedPdf } from "../agreements/copy.ts";
@@ -273,7 +273,7 @@ function toVersion(v: VersionRow, isIntact: boolean): z.infer<typeof versionSche
     documentId: v.document_id,
     number: v.number,
     title: v.title,
-    body: JSON.parse(v.body),
+    body: jsonColumn(v.body),
     tickLabel: v.tick_label,
     questions: parse<Question[]>(v.questions),
     how: v.how,

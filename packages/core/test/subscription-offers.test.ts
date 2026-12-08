@@ -5,6 +5,8 @@
 // trial used; it is taken once, under two takes at once too; it expires on its date (under 48
 // hours: charged at once); staff withdraw it; the report says who took theirs and when they are
 // charged from.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -751,7 +753,7 @@ describe("review of step 4", () => {
       "SELECT c.diff FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? AND a.operation = 'subscription.offer.import'",
       fresh,
     );
-    expect(changes.map((c) => JSON.parse(c.diff).reissuedFrom?.after)).toEqual([offerId]);
+    expect(changes.map((c) => jsonColumn(c.diff).reissuedFrom?.after)).toEqual([offerId]);
     // The fresh one is takeable; the withdrawn one is not.
     expect((await refusal(take(buyer, offerId))).details).toMatchObject({
       rule: "offer_withdrawn",

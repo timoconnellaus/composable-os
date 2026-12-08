@@ -233,7 +233,7 @@ export interface CoreActivityTable {
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   deleted_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   deleted_by: ColumnType<string | null, string | null | undefined, string | null>;
-  external_key: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  external_key: ColumnType<string | null, string | null | undefined, string | null>;
   thread_key: ColumnType<string | null, string | null | undefined, string | null>;
   private_to: ColumnType<string | null, string | null | undefined, string | null>;
   body_ref: ColumnType<string | null, string | null | undefined, string | null>;
@@ -1079,7 +1079,7 @@ export interface CoreChecklistRunTable {
   record_id: string;
   checklist_id: string;
   version: number;
-  name: ColumnType<JsonValue, JsonInput, JsonInput>;
+  name: string;
   steps: ColumnType<JsonValue, JsonInput, JsonInput>;
   account_id: ColumnType<string | null, string | null | undefined, string | null>;
   opens: number;
@@ -2346,7 +2346,7 @@ export interface CoreNotificationsTable {
   type: string;
   title: string;
   body: ColumnType<string | null, string | null | undefined, string | null>;
-  link: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  link: ColumnType<string | null, string | null | undefined, string | null>;
   source: ColumnType<JsonValue, JsonInput | undefined, JsonInput>;
   dedupe_key: ColumnType<string | null, string | null | undefined, string | null>;
   read_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
@@ -3593,7 +3593,7 @@ export interface CoreRoutineMailTable {
   until_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
   created_at: ColumnType<Instant, Instant | Date, Instant | Date>;
   updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
-  form_link: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  form_link: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export interface CoreSampleRecordsTable {

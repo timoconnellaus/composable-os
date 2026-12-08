@@ -9,8 +9,8 @@
 // a merged person's addresses), the fields it came from, and the copy's mark is the weakest of
 // theirs. A field the host filled with no source named is the host's (not routine), except a
 // declared default (`default`).
-import type { CoreDatabase } from "@composable-os/db";
-import { type Compilable, CompiledQuery, type Kysely } from "kysely";
+import { type CoreDatabase, onPostgres, rawQuery } from "@composable-os/db";
+import type { Compilable, Kysely } from "kysely";
 import { sha256Hex } from "../digest.ts";
 
 export type Standing = "person" | "customer" | "public" | "default" | "host" | "ai";
@@ -377,12 +377,16 @@ export async function markStatements(
   }
   if (chunk.length) chunks.push(JSON.stringify(chunk));
   for (const json of chunks) {
+    // The JSON's keys in SQL both databases run (`->>`); the rows from it each its own way.
+    const [rows, at] = onPostgres(db)
+      ? ["jsonb_array_elements(CAST(? AS jsonb)) AS j(value)", "CAST(? AS timestamptz)"]
+      : ["json_each(?) j", "?"];
     out.push(
-      CompiledQuery.raw(
+      rawQuery(
+        db,
         `INSERT INTO core_value_mark (object_type, record_id, field, value_hash, standing, by_id, at)
-         SELECT json_extract(j.value, '$.o'), json_extract(j.value, '$.r'),
-           json_extract(j.value, '$.f'), json_extract(j.value, '$.h'),
-           json_extract(j.value, '$.s'), ?, ? FROM json_each(?) j WHERE true
+         SELECT j.value ->> 'o', j.value ->> 'r', j.value ->> 'f', j.value ->> 'h', j.value ->> 's',
+           CAST(? AS text), ${at} FROM ${rows} WHERE true
          ON CONFLICT (object_type, record_id, field) DO UPDATE SET value_hash = excluded.value_hash,
            standing = excluded.standing, by_id = excluded.by_id, at = excluded.at`,
         [byId, now, json],

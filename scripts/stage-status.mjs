@@ -197,11 +197,17 @@ export function summarise(specs) {
   return { stages, problems };
 }
 
+/**
+ * Whether a file under docs/stages is a stage's spec: `NN-name.md`, but not a step's companion
+ * (`NN-step-M-name.md`, such as stage 67 step 5's work list), which has no Status of its own.
+ */
+export const isSpecFile = (name) => /^\d+-.+\.md$/.test(name) && !/^\d+-step-\d+-/.test(name);
+
 /** Reads every spec under docs/stages. */
 export function readSpecs(root) {
   const dir = join(root, "docs", "stages");
   return readdirSync(dir)
-    .filter((f) => /^\d+-.+\.md$/.test(f))
+    .filter(isSpecFile)
     .map((f) => parseSpec(`docs/stages/${f}`, readFileSync(join(dir, f), "utf8")))
     .sort((a, b) => a.stage - b.stage);
 }

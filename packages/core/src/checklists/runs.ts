@@ -17,7 +17,7 @@
 // Nothing here can fail for ever: every statement is guarded by what it reads (an insert only where
 // no run is, a removal only of an untouched open run, a close only of an open one), so the triggers
 // that keep a closed run unchanged are never what refuses it.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
@@ -209,9 +209,9 @@ export async function runViews(
       byName,
       for: t.ticked_for,
       forName,
-      onBehalf: t.on_behalf === 1,
+      onBehalf: flag(t.on_behalf),
       at: t.ticked_at,
-      label: t.on_behalf === 1 ? `${verb} by ${byName} for ${forName}` : `${verb} by ${byName}`,
+      label: flag(t.on_behalf) ? `${verb} by ${byName} for ${forName}` : `${verb} by ${byName}`,
     };
   };
   return runs.map((r) => {

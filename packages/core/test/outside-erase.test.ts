@@ -5,6 +5,8 @@
 // or blob storage, while a bystander's copy is untouched; no later load, link by address or link by
 // hand brings them back, by ref or by address. Merge moves links without losing, doubling or
 // misattaching one; removal is a person's with bookingSystem:manage, never an AI's. Against real D1.
+
+import { jsonColumn } from "@composable-os/db";
 import {
   directSession,
   FakeBookingSystem,
@@ -289,7 +291,7 @@ describe("erase reaches the booking system's copy", () => {
       "SELECT candidates FROM core_outside_match WHERE kind = 'person' AND ref = ?",
       f.ref(4),
     );
-    expect(JSON.parse(devon?.candidates ?? "[]").sort()).toEqual([erased, other].sort());
+    expect(jsonColumn(devon?.candidates ?? "[]").sort()).toEqual([erased, other].sort());
     const bookingsOf = (ref: string) =>
       count("SELECT count(*) AS n FROM core_outside_booking WHERE person_ref = ?", ref);
     expect(await bookingsOf(f.ref(1))).toBeGreaterThan(0);
@@ -361,7 +363,7 @@ describe("erase reaches the booking system's copy", () => {
       "SELECT candidates FROM core_outside_match WHERE kind = 'person' AND ref = ?",
       f.ref(4),
     );
-    expect(JSON.parse(devonAfter?.candidates ?? "[]")).toEqual([other]);
+    expect(jsonColumn(devonAfter?.candidates ?? "[]")).toEqual([other]);
     // Lane may be the other Person's: kept, waiting, with their address and name as listed.
     expect(await outsidePerson(f.ref(11))).toMatchObject({
       person_id: null,
@@ -1325,7 +1327,7 @@ describe("the rule: which outside rows are the erased Person's", () => {
       "SELECT candidates FROM core_outside_match WHERE kind = 'person' AND ref = ?",
       f.ref(1),
     );
-    expect(JSON.parse(after?.candidates ?? "[]")).toEqual([q]);
+    expect(jsonColumn(after?.candidates ?? "[]")).toEqual([q]);
     expect(await scanCopy([p])).toEqual([]);
     expect(await suppressed("address", x)).toBe(0);
     expect(await personExists(q)).toBe(true);

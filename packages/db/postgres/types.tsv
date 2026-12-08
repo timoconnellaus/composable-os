@@ -106,7 +106,7 @@ core_activity	created_at	TEXT	timestamptz	kysely-instant
 core_activity	updated_at	TEXT	timestamptz	kysely-instant	
 core_activity	deleted_at	TEXT	timestamptz	kysely-instant	
 core_activity	deleted_by	TEXT	text	kysely-text	
-core_activity	external_key	TEXT	jsonb	comment-json	
+core_activity	external_key	TEXT	text	judgment	a dedupe key ('email:<Message-ID>', 'cal:…'; 0111), never JSON; the comment-json rule read 0111's comment wrongly. Step 5's run: inbox and sync inserts failed 'invalid input syntax for type json' (stage 67 step 5)
 core_activity	thread_key	TEXT	text	kysely-text	
 core_activity	private_to	TEXT	text	kysely-text	
 core_activity	body_ref	TEXT	text	kysely-text	
@@ -663,7 +663,7 @@ core_checklist_run	object_type	TEXT	text	kysely-text
 core_checklist_run	record_id	TEXT	text	kysely-text	
 core_checklist_run	checklist_id	TEXT	text	kysely-text	
 core_checklist_run	version	INTEGER	bigint	kysely-number	
-core_checklist_run	name	TEXT	jsonb	comment-json	
+core_checklist_run	name	TEXT	text	judgment	the template's name as it was when the run was made (0815); the JSON array the comment names is the steps column. The comment-json rule read the next column's comment (stage 67 step 5)
 core_checklist_run	steps	TEXT	jsonb	check-json	
 core_checklist_run	account_id	TEXT	text	kysely-text	
 core_checklist_run	opens	INTEGER	bigint	kysely-number	
@@ -1485,7 +1485,7 @@ core_notifications	user_id	TEXT	text	kysely-text
 core_notifications	type	TEXT	text	kysely-text	
 core_notifications	title	TEXT	text	kysely-text	
 core_notifications	body	TEXT	text	kysely-text	
-core_notifications	link	TEXT	jsonb	comment-json	
+core_notifications	link	TEXT	text	judgment	an in-app path or URL (0131), never JSON. Step 5's run: every notification insert failed 'invalid input syntax for type json' (stage 67 step 5)
 core_notifications	source	TEXT	jsonb	comment-json	
 core_notifications	dedupe_key	TEXT	text	kysely-text	
 core_notifications	read_at	TEXT	timestamptz	name-instant	
@@ -2343,7 +2343,7 @@ core_routine_mail	wait_until	TEXT	timestamptz	judgment	compared with now, an ins
 core_routine_mail	until_at	TEXT	timestamptz	name-instant	
 core_routine_mail	created_at	TEXT	timestamptz	name-instant	
 core_routine_mail	updated_at	TEXT	timestamptz	name-instant	
-core_routine_mail	form_link	TEXT	jsonb	comment-json	
+core_routine_mail	form_link	TEXT	text	judgment	the intake form link a routine mail carries (1010), a URL, never JSON (stage 67 step 5)
 core_sample_records	object_type	TEXT	text	kysely-text	
 core_sample_records	record_id	TEXT	text	kysely-text	
 core_sample_records	created_at	TEXT	timestamptz	kysely-instant	

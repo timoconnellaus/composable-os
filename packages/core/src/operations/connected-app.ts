@@ -2,7 +2,7 @@
 // OAuth. A row is created at the consent step and is the authority on whether the connection
 // may still be used: revoking it stops its access and refresh tokens on their next use (the app
 // also deletes them from the OAuth provider's store).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -60,7 +60,7 @@ type AppRow = Awaited<ReturnType<ReturnType<typeof appQuery>["execute"]>>[number
 function toApp(row: AppRow): ConnectedApp {
   let scopes: string[] = [];
   try {
-    scopes = JSON.parse(row.scopes) as string[];
+    scopes = jsonColumn(row.scopes) as string[];
   } catch {}
   return {
     id: row.id,
@@ -264,7 +264,7 @@ export async function loadConnection(
   if (!row) return null;
   let scopes: string[] = [];
   try {
-    scopes = JSON.parse(row.scopes) as string[];
+    scopes = jsonColumn(row.scopes) as string[];
   } catch {}
   return {
     id: row.id,
