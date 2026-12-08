@@ -830,7 +830,7 @@ describe("takings (criterion 3)", () => {
     expect(rows.items.map((r) => r.label)).toEqual(["Ten-class pass"]);
     // Who looked at the money's rows is audited, naming the item and never a figure.
     const audit = await rawSql.first<{ result: string }>(
-      "SELECT result FROM core_audit WHERE operation = 'today.rows' AND user_id = ? ORDER BY at DESC LIMIT 1",
+      "SELECT CAST(result AS text) AS result FROM core_audit WHERE operation = 'today.rows' AND user_id = ? ORDER BY at DESC LIMIT 1",
       admin.id,
     );
     expect(audit?.result).toContain("host.takings");
@@ -866,6 +866,12 @@ function metered() {
   return meterDatabase();
 }
 
+/**
+ * The query reader's own statements around each query on Postgres (packages/db/src/query-sql.ts:
+ * its settings and `RESET ALL`), not counted: a query is one statement on both databases.
+ */
+const QUERY_READER = /^(SELECT pg_catalog\.set_config\(|RESET ALL$)/;
+
 async function statementsOf(user: ActingUser, widgetCache: WidgetCache = memoryWidgetCache()) {
   const m = metered();
   forgetSchemaNames();
@@ -874,7 +880,7 @@ async function statementsOf(user: ActingUser, widgetCache: WidgetCache = memoryW
     {},
     ctxOf(user, MORNING, { db: m.db, widgetCache }),
   )) as Answer;
-  return { statements: m.statements, answer };
+  return { statements: m.log.filter((s) => !QUERY_READER.test(s.sql)).length, answer };
 }
 
 describe("cost (criterion 13, proof d)", () => {
