@@ -6,7 +6,7 @@
 // series' generation leaves a clashing date uncovered and a series change that would double-book
 // is refused whole, naming the dates. Writes answer their warnings, which the audit row records,
 // and staffing.check gives the same answer first. Every clock is injected.
-import { onPostgres } from "@composable-os/db";
+import { jsonColumn, onPostgres } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -885,7 +885,7 @@ describe("warnings", () => {
     });
     expect(later.warnings).toBeUndefined();
     const rows = await auditRows("record.update", admin.id);
-    const summary = JSON.parse(String(rows.at(-1)?.result)) as {
+    const summary = jsonColumn(rows.at(-1)?.result) as {
       records: { id: string; warnings?: { code: string }[] }[];
     };
     expect(summary.records[0]).toMatchObject({ id: made.id, warnings: [{ code: "uncovered" }] });

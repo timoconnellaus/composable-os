@@ -505,7 +505,7 @@ describe("approving, rejecting, reopening", () => {
     expect(notice).toBeTruthy();
     expect(JSON.stringify(notice)).not.toContain("nine");
     const audit = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_audit WHERE operation = 'staffing.time.reject' AND (input LIKE '%nine%' OR result LIKE '%nine%')",
+      "SELECT count(*) AS n FROM core_audit WHERE operation = 'staffing.time.reject' AND (CAST(input AS TEXT) LIKE '%nine%' OR CAST(result AS TEXT) LIKE '%nine%')",
     );
     expect(audit?.n).toBe(0);
     // Rejected once more after a correction that still differs; then corrected to match: an
