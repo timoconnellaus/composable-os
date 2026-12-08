@@ -25,7 +25,15 @@ const fields: FormulaEnvironment = {
 };
 
 /** The rows, as each database stores them (SQLite: booleans 0/1, times ISO-8601 text). */
-const ROWS: [number, string | null, number | null, number | null, boolean | null, string | null, string | null][] = [
+const ROWS: [
+  number,
+  string | null,
+  number | null,
+  number | null,
+  boolean | null,
+  string | null,
+  string | null,
+][] = [
   [1, "Alpha", 10, 3, true, "2026-01-31", "2026-01-31T10:30:00.000Z"],
   [2, " beta ", 7.5, -2, false, "2024-02-29", "2024-02-29T23:59:59.000Z"],
   [3, null, null, 4, null, null, null],

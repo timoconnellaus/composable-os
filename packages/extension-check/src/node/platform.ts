@@ -25,7 +25,12 @@ export function findPlatform(from: string): Platform | null {
     const sdkSrc = join(dir, "packages", "sdk", "src");
     const migrations = join(dir, "packages", "db", "migrations");
     if (existsSync(join(sdkSrc, "index.ts")) && existsSync(migrations)) {
-      return { root: dir, sdkSrc, migrations, ...postgresOf(join(dir, "packages", "db", "postgres")) };
+      return {
+        root: dir,
+        sdkSrc,
+        migrations,
+        ...postgresOf(join(dir, "packages", "db", "postgres")),
+      };
     }
     const up = dirname(dir);
     if (up === dir) return bundledPlatform();

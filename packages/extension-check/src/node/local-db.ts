@@ -7,8 +7,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative, sep } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { DatabaseSync, SQLInputValue } from "node:sqlite";
+import { pathToFileURL } from "node:url";
 import { type CoreDatabase, createDb } from "@composable-os/db";
 import type { CompiledQuery, Kysely } from "kysely";
 

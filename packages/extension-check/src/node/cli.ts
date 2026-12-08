@@ -47,12 +47,7 @@ export function formatIssue(dir: string, issue: LocatedIssue): string {
   return lines.join("\n");
 }
 
-async function check(
-  dir: string,
-  json: boolean,
-  io: ExtIo,
-  postgres = false,
-): Promise<number> {
+async function check(dir: string, json: boolean, io: ExtIo, postgres = false): Promise<number> {
   const result = await checkExtensionDir(dir, { postgres });
   if (json) {
     io.out(

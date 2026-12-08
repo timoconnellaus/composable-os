@@ -297,7 +297,9 @@ export async function checkExtensionDir(
   const files = readExtensionFiles(root);
   const evaluated = await evaluateFiles(platform, files);
   if (options.postgres && !platform.postgres) {
-    throw new ExtCheckError("This cos carries no Postgres baseline: update it to check on Postgres");
+    throw new ExtCheckError(
+      "This cos carries no Postgres baseline: update it to check on Postgres",
+    );
   }
   const local =
     options.postgres && platform.postgres
