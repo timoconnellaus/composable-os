@@ -13,8 +13,6 @@
 // member; who may (the payer, a guardian paying, staff with subscriptions:manage; never an AI);
 // a provider that fails or refuses leaves a state staff see and finish; retries do nothing twice;
 // erase and merge; and the reads are a fixed number of statements.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -32,7 +30,7 @@ import {
   runCoolOffSweep,
   runRefundsDue,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, refusal, run } from "./order-fixtures.ts";
@@ -1694,36 +1692,8 @@ describe("erase and merge", () => {
 
 describe("cost (D1's 1,000 statements per invocation)", () => {
   it("asking and cooling off are a fixed handful of statements, whatever has been paid", async () => {
-    let queries = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                    queries += 1;
-                  }
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        if (prop === "batch") {
-          return (statements: D1PreparedStatement[]) => {
-            queries += statements.length;
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const counted = createCrmDb(metered);
+    const meter = meterDatabase();
+    const counted = meter.db;
     const subs: { buyer: Buyer; id: string }[] = [];
     for (let i = 0; i < 3; i += 1) subs.push(await member(`cost-${i}`));
     // One with many paid periods (renewals the provider reported).
@@ -1732,22 +1702,22 @@ describe("cost (D1's 1,000 statements per invocation)", () => {
       await deliver("invoice_paid", read(many.id), invoice({ amountPaid: 100 + i }));
     }
     const ask = async (s: { buyer: Buyer; id: string }) => {
-      queries = 0;
+      meter.reset();
       await run(
         "subscription.coolingOff",
         { ids: [s.id] },
         { ...as(s.buyer, day(3)), db: counted },
       );
-      return queries;
+      return meter.statements;
     };
     const one = await ask(subs[1] as { buyer: Buyer; id: string });
     expect(await ask(many)).toBe(one);
     expect(one).toBeLessThan(30);
-    queries = 0;
+    meter.reset();
     await run("subscription.coolOff", { id: many.id }, { ...as(many.buyer, day(3)), db: counted });
-    expect(queries).toBeLessThan(40);
+    expect(meter.statements).toBeLessThan(40);
     // The event that ends it owes every paid period in one statement.
-    const coolOffQueries = queries;
+    const coolOffQueries = meter.statements;
     // The event that ends it: every paid period owed in one statement, whatever their number.
     const endAt = new Date(Date.parse(day(3)().toISOString()) + 60_000).toISOString();
     const key = await recordPaymentEvent(
@@ -1763,7 +1733,7 @@ describe("cost (D1's 1,000 statements per invocation)", () => {
       payments.connectionId(),
       new Date().toISOString(),
     );
-    queries = 0;
+    meter.reset();
     await applyStoredPaymentEvent(
       {
         crm: counted,
@@ -1774,7 +1744,7 @@ describe("cost (D1's 1,000 statements per invocation)", () => {
       },
       key as NonNullable<typeof key>,
     );
-    const endQueries = queries;
+    const endQueries = meter.statements;
     expect((await owed(many.id)).length).toBe(13);
     expect(endQueries).toBeLessThan(80);
     // Reported in the PR: the statements each costs.
@@ -1786,34 +1756,8 @@ describe("cost (D1's 1,000 statements per invocation)", () => {
   });
 
   it("releasing bookings ahead stays under the limit at the most it releases in one batch", async () => {
-    let queries = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") queries += 1;
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        if (prop === "batch") {
-          return (statements: D1PreparedStatement[]) => {
-            queries += statements.length;
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const counted = createCrmDb(metered);
+    const meter = meterDatabase();
+    const counted = meter.db;
     /** The statements the provider's end costs for a cooled-off member with `n` bookings ahead. */
     const endWith = async (n: number) => {
       const { buyer, id } = await member(`release-${n}`);
@@ -1845,7 +1789,7 @@ describe("cost (D1's 1,000 statements per invocation)", () => {
         payments.connectionId(),
         new Date().toISOString(),
       );
-      queries = 0;
+      meter.reset();
       await applyStoredPaymentEvent(
         {
           crm: counted,
@@ -1856,11 +1800,11 @@ describe("cost (D1's 1,000 statements per invocation)", () => {
         },
         key as NonNullable<typeof key>,
       );
-      const end = queries;
+      const end = meter.statements;
       // The release step the minute cron runs next (its own batch), and the sweep after it.
-      queries = 0;
+      meter.reset();
       await runCoolOffSweep(counted, { integrations: runtime, clock: at(endAt, 60_000) });
-      return { end, step: queries };
+      return { end, step: meter.statements };
     };
     const none = await endWith(0);
     const three = await endWith(3);
@@ -1876,34 +1820,8 @@ describe("cost (D1's 1,000 statements per invocation)", () => {
 
 /** A database that counts the statements it runs, batch statements included. */
 function meteredDb() {
-  const meter = { queries: 0 };
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                if (p === "all" || p === "run" || p === "first" || p === "raw") meter.queries += 1;
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      if (prop === "batch") {
-        return (statements: D1PreparedStatement[]) => {
-          meter.queries += statements.length;
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  return { meter, crm: createCrmDb(metered) };
+  const meter = meterDatabase();
+  return { meter, crm: meter.db };
 }
 
 const actionStatus = async (actionId: string | undefined) =>
@@ -2423,12 +2341,12 @@ describe("the fourth review: the whole minute tick under D1's 1,000 statements",
     }
     const ticks: number[] = [];
     for (let n = 0; n < 30; n += 1) {
-      meter.queries = 0;
+      meter.reset();
       const out = await runCoolOffSweep(crm, {
         integrations: runtime,
         clock: at(endAt, (n + 1) * 60_000),
       });
-      ticks.push(meter.queries);
+      ticks.push(meter.statements);
       expect(out.releases).toBeLessThanOrEqual(1);
       const left = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_subscription_cool_off WHERE release_left = 1 OR mail_state IN ('due', 'sending')",

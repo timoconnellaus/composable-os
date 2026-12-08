@@ -444,6 +444,13 @@ await other.rawSql.run("UPDATE core_user SET role = 'admin' WHERE id = ?", id); 
 await invoke("person.create", input, context(admin, { db: other.db }));
 ```
 
+**A race landed where it would land** (`racingDatabase(db, race)`, `test/racing-database.ts`):
+the test file's handle with a write of the test's run once just before the call's first batch
+(`beforeBatch`), or just after the first read whose SQL matches (`afterRead: { matches, run }`),
+on either run; `fired` says it ran. A guard's test proves with it that a batch planned from a
+stale read is refused. It wraps the handle, not D1's binding: a `new Proxy(env.DB, …)` that
+runs a write in `batch` or after a `prepare` becomes it.
+
 Filling the builder's copy from the live database (`fillCopy`, `emptyDatabase`) works on D1
 bindings and is step 11's.
 

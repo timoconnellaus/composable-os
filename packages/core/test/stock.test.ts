@@ -5,8 +5,7 @@
 // changing nothing in stock, a ledger nobody changes, an AI's change waiting for a person, and
 // the statements a paid order's confirm costs. Acceptance criteria 1, 3, 4 (as far as orders go),
 // 10 (order.start refuses), 16, 17 (stock.adjust), 19 (the runtime refusal) and 20 (the confirm).
-import { env } from "cloudflare:workers";
-import { createCrmDb, onPostgres } from "@composable-os/db";
+import { onPostgres } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -17,7 +16,7 @@ import {
   movementStatements,
   PendingApprovalError,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import {
@@ -718,56 +717,21 @@ describe("the ledger", () => {
 // --- Cost -------------------------------------------------------------------------------------------
 
 describe("what a paid order's confirm costs", () => {
-  let queries = 0;
-  // Built on first use: the Postgres run has no D1 binding to meter (the foundation's statement
-  // meter replaces it, stage 67 step 5).
-  const metered = () =>
-    new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                    return async (...args: unknown[]) => {
-                      queries += 1;
-                      return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                    };
-                  }
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        if (prop === "batch") {
-          return async (statements: D1PreparedStatement[]) => {
-            queries += statements.length;
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-  const meteredDb = () => createCrmDb(metered());
+  const meter = meterDatabase();
   const { invokeByName } = createInvoker(orderRegistry);
 
   async function paidCost(lines: number): Promise<number> {
     const ids: string[] = [];
     for (let i = 0; i < lines; i++) ids.push(await variantWith(3));
     const order = await startAsGuest(ids.map((id) => ({ object: VARIANT, id })));
-    queries = 0;
+    meter.reset();
     await invokeByName(
       "fixture.verifiedPayment",
       { orderId: order.id, amount: order.total, eventId: unique("evt") },
-      context(admin, { actor: "automation", db: meteredDb() }),
+      context(admin, { actor: "automation", db: meter.db }),
     );
     for (const id of ids) expect((await stockOf(VARIANT, id)).onHand).toBe(2);
-    return queries;
+    return meter.statements;
   }
 
   it("is the same number of statements for 2 lines as for 50, well under D1's limit", async () => {

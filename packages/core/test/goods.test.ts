@@ -9,12 +9,11 @@
 // where the goods go for tax, and blanked by the buyer's erase. Acceptance criteria 2, 5, 6 (the
 // host's part), 7 (as far as orders go), 8 (the grant), 9, 10 (order.quote), 18 (addresses), 19
 // (the runtime refusal) and 20 (the quote's statements).
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, checkManifest, createInvoker, memoryEventSink } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { auditRows, context, createUser, db, unique } from "./helpers.ts";
 import {
@@ -490,7 +489,7 @@ describe("a goods order's delivery", () => {
       erased: false,
     });
     const audited = (await auditRows("order.delivery.get", member.id)).at(-1);
-    expect(JSON.parse(String(audited?.result ?? "{}"))).not.toHaveProperty("address.line1");
+    expect(jsonColumn(audited?.result ?? "{}")).not.toHaveProperty("address.line1");
     expect(
       await run("order.delivery.get", { id: order.id }, outside(alice.principal)),
     ).toMatchObject({ address: { line1: "1 Shop Street" } });
@@ -707,36 +706,23 @@ describe("order.quote", () => {
   });
 
   it("runs a bounded number of statements and writes none, whatever the number of lines", async () => {
-    let queries = 0;
-    let writes = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            // Every statement, a batch's included, is prepared here first. The pipeline's own
-            // count of staff and outside reads (core_audit_read_counts) is not the quote's.
-            const write = !/^\s*(select|with)\b/i.test(query);
-            if (write && !query.includes("core_audit_read_counts")) writes += 1;
-            queries += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    const meter = meterDatabase();
     const { invokeByName } = createInvoker(orderRegistry);
     const cost = async (n: number) => {
       const ids: string[] = [];
       for (let i = 0; i < n; i++) ids.push(await variant("both", 2, 5));
-      queries = 0;
-      writes = 0;
+      meter.reset();
       await invokeByName(
         "order.quote",
         { lines: ids.map((id) => ({ object: VARIANT, id })), delivery: post() },
-        outside(PUBLIC, { db: createCrmDb(metered) }),
+        outside(PUBLIC, { db: meter.db }),
       );
-      return { queries, writes };
+      // The pipeline's own count of staff and outside reads (core_audit_read_counts) is not the
+      // quote's.
+      const writes = meter.log.filter(
+        ({ sql }) => !/^\s*(select|with)\b/i.test(sql) && !sql.includes("core_audit_read_counts"),
+      ).length;
+      return { queries: meter.statements, writes };
     };
     const two = await cost(2);
     const fifty = await cost(50);

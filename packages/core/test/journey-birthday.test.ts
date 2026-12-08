@@ -3,8 +3,7 @@
 // person's, the member's); an AI may not change a birthday the member gave. A merge keeps the
 // survivor's unless it has none; erase removes it. The birthday entry rule finds the People whose
 // birthday it is in the business's zone through one indexed statement a page.
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn, tableColumns } from "@composable-os/db";
+import { jsonColumn, tableColumns } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -17,8 +16,9 @@ import {
   invoke,
   type OutsideInvocationContext,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 let admin: ActingUser;
 
@@ -347,33 +347,18 @@ describe("a birthday set meanwhile", () => {
     const id = await person();
     // The member sets theirs between the AI's read and its commit: simulated by a write the
     // batch does not know of, made before it runs.
-    let raced = false;
-    const racing = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "batch") {
-          return async (statements: D1PreparedStatement[]) => {
-            if (!raced) {
-              raced = true;
-              await target
-                .prepare("UPDATE core_person SET birth_day = 1, birth_month = 2 WHERE id = ?")
-                .bind(id)
-                .run();
-            }
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
+    const racing = racingDatabase(db, {
+      beforeBatch: () =>
+        rawSql.run("UPDATE core_person SET birth_day = 1, birth_month = 2 WHERE id = ?", id),
     });
     const outcome = await refused(
       invoke(
         "person.setBirthday",
         { id, birthday: { day: 9, month: 9 } },
-        context(admin, { db: createCrmDb(racing) }),
+        context(admin, { db: racing.db }),
       ),
     );
-    expect(raced).toBe(true);
+    expect(racing.fired).toBe(true);
     expect(outcome).toBe("conflict");
     expect(await columns(id)).toEqual({ birth_day: 1, birth_month: 2 });
   });
@@ -443,26 +428,14 @@ describe("the birthday entry rule", () => {
       await setBirthday(id, { day: 17, month: 7 });
       ids.push(id);
     }
-    let statements = 0;
-    const counted = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            statements++;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const countedDb = createCrmDb(counted);
+    const meter = meterDatabase();
     const now = "2026-07-17T08:00:00Z";
     const seen: string[] = [];
     let after: string | null = null;
     let pages = 0;
+    meter.reset();
     do {
-      const page: { ids: string[]; next: string | null } = await birthdayPeople(countedDb.query, {
+      const page: { ids: string[]; next: string | null } = await birthdayPeople(meter.db.query, {
         now,
         zone: "UTC",
         after,
@@ -473,9 +446,11 @@ describe("the birthday entry rule", () => {
       pages++;
     } while (after);
     expect(seen.sort()).toEqual([...ids].sort());
-    expect(statements).toBe(pages);
+    expect(meter.statements).toBe(pages);
     expect(BIRTHDAY_PAGE).toBeLessThanOrEqual(500);
 
+    // SQLite's plan; Postgres plans a table this small by scanning it.
+    if (meter.dialect !== "d1") return;
     const plan = await rawSql.all<{ detail: string }>(
       `EXPLAIN QUERY PLAN SELECT id FROM core_person
         WHERE birth_month = ? AND birth_day IN (?) AND deleted_at IS NULL

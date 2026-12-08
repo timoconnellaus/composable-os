@@ -5,9 +5,12 @@ import type { PostgresArea } from "./area.ts";
 
 export const area: PostgresArea = {
   files: [
+    "test/account-orders.test.ts",
     "test/entitlements.test.ts",
     "test/sellable-finance.test.ts",
     "test/shipped.test.ts",
+    "test/stock-moves.test.ts",
+    "test/stock.test.ts",
     "test/subscription-sweep-hourly.test.ts",
   ],
   knownFailures: {
