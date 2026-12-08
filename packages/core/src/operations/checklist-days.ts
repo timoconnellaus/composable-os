@@ -14,6 +14,8 @@
 // - `checklist.days`: how each day went, for those who manage checklists.
 // Who may do it, who manages checklists, and that a finished or missed run never changes are held
 // by the database too (migrations 0815 and 0816). An AI never ticks or reads how a day went.
+
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import {
@@ -794,7 +796,7 @@ export const checklistDays = defineOperation({
         const steps = stepsOf(r.steps);
         let missed: number[] = [];
         try {
-          missed = r.missed_steps ? (JSON.parse(r.missed_steps) as number[]) : [];
+          missed = r.missed_steps ? (jsonColumn(r.missed_steps) as number[]) : [];
         } catch {
           missed = [];
         }

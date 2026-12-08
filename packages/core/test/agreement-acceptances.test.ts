@@ -5,6 +5,8 @@
 // paper and mark a minor, a person only; health answers are read only by a person holding
 // agreements:health, every read audited, and reach no bulk path, AI or log. All text here is
 // fixture text, not wording anyone should use.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { planAcceptance } from "../src/agreements/accept.ts";
 import { agreementsDue, requireNothingDue } from "../src/agreements/due.ts";
@@ -818,7 +820,7 @@ describe("health answers are isolated", () => {
       admin.id,
     );
     expect(audit.length).toBeGreaterThanOrEqual(2);
-    expect(JSON.parse(audit[0]?.result ?? "{}")).toEqual({
+    expect(jsonColumn(audit[0]?.result ?? "{}")).toEqual({
       acceptanceId,
       personId: subject,
     });

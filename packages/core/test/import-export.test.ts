@@ -1,5 +1,7 @@
 // import.csv.* and export.csv on real D1: parsing, mapping, dedupe, a 5k-row import with an
 // organisation column, the bulk-write gate, audit, and the export round trip (criterion 10).
+
+import { jsonColumn } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import {
   ForbiddenError,
@@ -239,8 +241,8 @@ describe("import.csv: people", () => {
     // One audit row with counts (CSV redacted), and a diff per record touched.
     const audit = (await auditRows("import.csv.commit", user.id)).at(-1);
     expect(audit?.risk).toBe("bulk-write");
-    expect(JSON.parse(audit?.input as string).csv).toBe("[redacted]");
-    expect(JSON.parse(audit?.result as string)).toEqual({ counts: result.counts });
+    expect(jsonColumn(audit?.input as string).csv).toBe("[redacted]");
+    expect(jsonColumn(audit?.result as string)).toEqual({ counts: result.counts });
     expect(
       await count("SELECT COUNT(*) AS n FROM core_audit_changes WHERE audit_id = ?", audit?.id),
     ).toBe(4900 + 100 + 40 + 5000);

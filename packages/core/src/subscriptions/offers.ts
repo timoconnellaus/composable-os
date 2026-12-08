@@ -28,7 +28,7 @@
 // - **The offer follows its plan.** If its plan record is no longer live, and the plan object has
 //   exactly one live record, the offer is shown and taken on that one; otherwise the member is
 //   told to ask the company and staff are told (the minute cron, `sweepOffers`).
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, flag } from "@composable-os/db";
 import { sql } from "kysely";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -932,7 +932,7 @@ export async function listOffers(
         );
   const items: OfferReportItem[] = page.map((r) => {
     const status = offerStatus(r, ctx.now);
-    const chargedFromStart = r.charged_from_start === 1;
+    const chargedFromStart = flag(r.charged_from_start);
     const said = r.checkout_id && status === "open" ? asked.get(r.id) : undefined;
     return {
       id: r.id,

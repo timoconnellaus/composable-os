@@ -9,7 +9,7 @@
 //
 // Delivery is at least once (a send that succeeded but whose delete was lost is sent again);
 // runs are exactly once per event id (ADR 0130: the Workflow id is derived from it).
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, jsonColumn } from "@composable-os/db";
 import type { Compilable } from "kysely";
 import { newId } from "../ids.ts";
 import { maskForLog } from "../log.ts";
@@ -174,7 +174,7 @@ export async function retryOutbox(
     if (row.next_at > iso) continue;
     let messages: AutomationQueueMessage[];
     try {
-      messages = JSON.parse(row.messages) as AutomationQueueMessage[];
+      messages = jsonColumn(row.messages) as AutomationQueueMessage[];
     } catch {
       messages = [];
     }

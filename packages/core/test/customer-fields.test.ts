@@ -1,6 +1,8 @@
 // Stage 22, acceptance criterion 5: fields. A field an object does not list as readable never
 // appears in a customer's response, including in filters, sorts, errors and field diffs, and
 // filtering or sorting on one is refused, exactly as for a field that does not exist.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getObject } from "../src/fields/index.ts";
 import {
@@ -218,7 +220,7 @@ describe("writes and field diffs", () => {
     );
     return results.map((row) => ({
       ...row,
-      diff: JSON.parse(row.diff) as Record<string, unknown>,
+      diff: jsonColumn(row.diff) as Record<string, unknown>,
     }));
   }
 

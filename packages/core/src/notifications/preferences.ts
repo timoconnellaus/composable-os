@@ -3,7 +3,7 @@
 // connections email and Slack go out through, escalation of unread approvals, the digest hour) and
 // the admin channel routes (deal won → #sales). Every reader tolerates a missing or broken value:
 // it falls back to "deliver nothing externally", never to something louder.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { jsonList } from "../records/common.ts";
@@ -92,8 +92,8 @@ export async function loadPreferences(
     for (const row of rows) {
       out.set(row.user_id, {
         channels: parsePreferenceChannels(row.channels),
-        digest: row.digest === 1,
-        digestInApp: row.digest_in_app !== 0,
+        digest: flag(row.digest),
+        digestInApp: flag(row.digest_in_app),
       });
     }
   }

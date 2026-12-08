@@ -1,6 +1,8 @@
 // The policy adjudicator (ADR 0031, ADR 0204): judging, prompt safety, JSON-mode validation and
 // repair, modes off / shadow / active, the floor and alwaysReview, deny semantics, hiding verdicts
 // from the actor, auditing, the sweep, the settings operations and the agreement rate.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -329,7 +331,7 @@ describe("modes", () => {
       pending_action_id: p.actionId,
       outcome: "ok",
     });
-    expect(JSON.parse(audit?.result ?? "{}")).toMatchObject({
+    expect(jsonColumn(audit?.result ?? "{}")).toMatchObject({
       verdict: "approve",
       acted: false,
       outcome: "recorded",

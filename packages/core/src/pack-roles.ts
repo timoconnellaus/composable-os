@@ -180,7 +180,7 @@ type ManifestRow = { manifest: string | null; status: string | null; source: str
 /** The installed manifest, if its extension may declare roles (active and shipped). */
 function manifestOf(row: ManifestRow | undefined): Partial<ExtensionManifest> | null {
   if (!row?.manifest || row.status !== "active" || row.source !== "shipped") return null;
-  return JSON.parse(row.manifest) as Partial<ExtensionManifest>;
+  return jsonColumn(row.manifest) as Partial<ExtensionManifest>;
 }
 
 /** The objects of the manifest that say who looks after whom (`team`, ADR 0831). */

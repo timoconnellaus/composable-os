@@ -9,6 +9,8 @@
 // Every operation is called as a shipped pack's tool run calls it: the extension's account as
 // `ctx.user`, the person as the verified caller. Every clock is injected. All names are fixture
 // names.
+
+import { jsonColumn } from "@composable-os/db";
 import type { ToolManifest } from "@composable-os/sdk";
 import type { CompiledQuery } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -350,7 +352,7 @@ describe("the feed's address (a person's own, shown once, kept as a hash)", () =
     const audit = await rawSql.first<{ result: string }>(
       "SELECT result FROM core_audit WHERE operation = 'staffing.feed.rotate' ORDER BY at DESC LIMIT 1",
     );
-    expect(JSON.parse(audit?.result ?? "null")).toEqual({ feed: "rotated" });
+    expect(jsonColumn(audit?.result ?? "null")).toEqual({ feed: "rotated" });
   });
 
   it("is never made, changed or revoked by an assistant, an MCP client or an automation", async () => {

@@ -2,7 +2,7 @@
 // the append-only triggers, run history purge, pending action compaction and caps, the storage
 // gauge, and that the retention queries keep to their indexes (EXPLAIN QUERY PLAN, rows read).
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   capFileDiffs,
@@ -204,7 +204,7 @@ describe("audit retention setting", () => {
       "SELECT diff FROM core_audit_changes WHERE audit_id = ?",
       row?.id,
     );
-    expect(JSON.parse(change?.diff ?? "{}")).toEqual({ years: { before: null, after: 7 } });
+    expect(jsonColumn(change?.diff ?? "{}")).toEqual({ years: { before: null, after: 7 } });
     await setRetention(null);
   });
 });
@@ -309,7 +309,7 @@ describe("audit purge", () => {
     );
     expect(summary).toHaveLength(1);
     expect(summary[0]?.actor).toBe("automation");
-    expect(JSON.parse(summary[0]?.result ?? "{}")).toMatchObject({
+    expect(jsonColumn(summary[0]?.result ?? "{}")).toMatchObject({
       years: 2,
       auditRows: oldTotal,
       redactions: 1,
@@ -604,7 +604,7 @@ describe("pending action compaction", () => {
       "SELECT diff, check_result FROM core_extension_proposals WHERE action_id = ?",
       old.actionId,
     );
-    expect(JSON.parse(proposal?.diff ?? "[]")).toEqual([
+    expect(jsonColumn(proposal?.diff ?? "[]")).toEqual([
       {
         path: "src/index.ts",
         status: "modified",
@@ -614,7 +614,7 @@ describe("pending action compaction", () => {
         truncated: true,
       },
     ]);
-    expect(JSON.parse(proposal?.check_result ?? "{}")).toEqual({ ok: true, compacted: true });
+    expect(jsonColumn(proposal?.check_result ?? "{}")).toEqual({ ok: true, compacted: true });
     // Idempotent: compacted rows are not touched again.
     expect(await compactPendingActions(db.query, new Date().toISOString())).toEqual({
       compacted: 0,

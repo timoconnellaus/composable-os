@@ -11,6 +11,8 @@
 // tool `humanOnly` and the verified caller a person, never an assistant or MCP, whatever is
 // granted. No note, reason or time reaches the audit log (redacted; summaries name the entries);
 // the person is told when their time is rejected or approved changed, never why in the notice.
+
+import { flag } from "@composable-os/db";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -219,7 +221,7 @@ async function entriesOf(ctx: HandlerContext, ids: readonly string[]): Promise<S
 /** Refuses deciding an entry that is not waiting, saying what it is. */
 function assertWaiting(entry: StoredEntry): void {
   if (entry.state === "waiting") return;
-  const finishMissing = entry.state === "open" && entry.finish_missing === 1;
+  const finishMissing = entry.state === "open" && flag(entry.finish_missing);
   throw new ConflictError(
     finishMissing
       ? "This entry's finish is missing: the person enters it before it can be approved."

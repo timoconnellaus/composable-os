@@ -2,7 +2,7 @@
 // record they touch would look once applied (`simulated.records`). Reads by that session (`get`,
 // `list`, `search.global`, `activity.listForRecord`) see those records as if applied; everyone
 // else reads real data. Creates appear under provisional ids (`per_pending_…`).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { NotFoundError } from "../errors.ts";
 import { isProvisionalId } from "../ids.ts";
@@ -184,7 +184,7 @@ export async function loadSessionOverlay(
     .execute();
   const overlay = new Overlay(rows.map((r) => r.id));
   for (const row of rows) {
-    const simulated = JSON.parse(row.simulated) as { records?: StoredRecord[] };
+    const simulated = jsonColumn(row.simulated) as { records?: StoredRecord[] };
     overlay.add(row.id, row.change_set_id, simulated.records ?? []);
   }
   return overlay;

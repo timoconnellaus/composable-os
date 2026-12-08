@@ -3,6 +3,8 @@
 // storing and the summary is flagged; a cached summary is never checked again; reading one asks
 // nothing; record summaries fail open with a "Not checked" mark and change-set summaries are
 // withheld; off changes nothing; private activities and the agent's reasons never reach `state`.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -110,7 +112,7 @@ describe("summary.statements in summary.generate", () => {
     expect(Object.keys(judge.calls[0]?.questions ?? {})).toEqual(["s1", "s2", "s3"]);
     const row = await storedChecks(subject.id);
     expect(row?.text).toBe(out.text);
-    const checks = JSON.parse(row?.checks ?? "null");
+    const checks = jsonColumn(row?.checks ?? "null");
     expect(checks).toMatchObject({
       status: "checked",
       statements: 3,

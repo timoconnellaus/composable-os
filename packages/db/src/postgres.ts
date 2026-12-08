@@ -41,6 +41,7 @@ import {
   isPostgresError,
 } from "./database-error.ts";
 import { type CrmDb, ReadOnlyDatabaseError, reaches } from "./handle.ts";
+import { overlapPlugin } from "./overlap.ts";
 import type { CoreDatabase } from "./schema.ts";
 
 /** The schema every Postgres extension is installed in, on every unit's path after the client's. */
@@ -593,7 +594,11 @@ export function createPostgresCrmDb(options: PostgresCrmDbOptions): CrmDb {
   const identity = identityOf(options.connection, options.schema);
   const make = (readOnly: boolean): CrmDb => {
     const query = reaches(
-      new Kysely<CoreDatabase>({ dialect: new PostgresUnitDialect(units, readOnly) }),
+      new Kysely<CoreDatabase>({
+        dialect: new PostgresUnitDialect(units, readOnly),
+        // Until the switch: core's lists in SQLite's form, written as Postgres's (overlap.ts).
+        plugins: [overlapPlugin],
+      }),
       identity,
     );
     const handle: CrmDb = {

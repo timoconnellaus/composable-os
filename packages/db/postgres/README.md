@@ -218,6 +218,58 @@ How it differs from SQLite's FTS5:
 - **A one- or two-letter prefix** scans more of the GIN index than FTS5's prefix indexes
   (`prefix = '2 3'`) did; `content.search` already ignores one-letter words.
 
+## Core during the overlap (stage 67 step 5, until the switch)
+
+**A decision for the coordinator to confirm.** The spec says core's SQL is written once, as
+Postgres SQL, with no dialect module and no second form, and that the switch is one merge
+(decisions 9 and 10). It does not say how core keeps passing on D1 while step 5's areas move it
+piece by piece on the `postgres` branch, where both runs are in CI until the switch. Step 5's
+foundation settles it so:
+
+**One code path, run by both databases; the Postgres form wherever the two differ; the SQLite form
+kept beside it only where no form runs on both, behind a marker the switch deletes.** Kysely's
+table types stay SQLite's (`schema.ts`, `CoreDatabase`) until every area is moved; then one
+change makes `CoreDatabase` the Postgres types (`schema-postgres.ts`) and fixes what the compiler
+finds. Not chosen: swapping the types now (core's typecheck fails everywhere at once, for days),
+and making the D1 handle return Postgres's shapes (every place that reads a flag or JSON today
+changes behaviour at once, on D1 too).
+
+The helpers, all in `@composable-os/db` (`src/overlap.ts`, `src/catalogue.ts`), and the rules:
+
+| Where | Write | Not |
+| --- | --- | --- |
+| A flag in SQL | `WHERE live`, `NOT live`, `live = true`, `count(*) FILTER (WHERE live)` (SQLite takes all four) | `live = 1`, `sum(live)` |
+| A flag read in code | `flag(row.live)` | `row.live === 1`, `=== true` |
+| A flag written | a JavaScript boolean, or `true`/`false` in the SQL | `1`/`0` written in the SQL text (a bound `1` happens to work) |
+| A JSON column read | `jsonColumn(row.x)`; `jsonColumnOf(db, row.value)` where the column can hold a bare string (`core_settings.value`) | `JSON.parse(row.x)` |
+| A JSON column written | `JSON.stringify(value)` (Postgres reads the text into `jsonb`; D1 takes no object) | an object |
+| A key of JSON in SQL | `x ->> 'key'`, `x -> 'a' ->> 'b'` (both; on Postgres the column must be `jsonb`, and `->>` gives text: `CAST(x ->> 'n' AS bigint)`) | `json_extract(x, '$.key')` |
+| A list as one parameter | `IN ${jsonList(ids)}`, as core writes it already (SQLite's form; the Postgres handle's one overlap plugin rewrites exactly it, to the array's elements as `text`, or `bigint` for numbers) | `IN (SELECT value FROM json_each(?))` written out |
+| A raw statement | Kysely's `sql` tag, or `rawQuery(db, text, params)` with `?` | `CompiledQuery.raw` with `?` (Postgres needs `$N`) |
+| A type Postgres cannot infer | `CAST(? AS text)`, `CAST(? AS bigint)` (both). A cast to `timestamptz`, `date`, `jsonb` or `boolean` is Postgres's alone: SQLite gives such a name NUMERIC affinity and turns `'2026-12-08T…'` into `2026`, so it goes in a `dialectSql` or `dialectValue` | `?::text` (SQLite has no `::`) |
+| Upserts | `ON CONFLICT (cols) DO UPDATE SET … = excluded.…`, `ON CONFLICT DO NOTHING` (both; SQLite needs `WHERE true` after an `INSERT … SELECT`) | `INSERT OR REPLACE`, `INSERT OR IGNORE` |
+| Null and text | `coalesce`, `lower(x) LIKE lower(?)`, `IS NOT DISTINCT FROM` (both) | `ifnull`, case-blind `LIKE`, `COLLATE NOCASE`, `a IS b` on Postgres |
+| Times and dates | compare a typed column with an ISO string parameter (both); work dates out in TypeScript and bind them | `substr(at, 1, 10)`, `at >= date('now')` |
+| What the schema holds | `catalogue(db, kinds)`, `tableColumns(db, table)` | `sqlite_master`, `PRAGMA`, `pragma_table_info` |
+| No form runs on both | `dialectSql(db, { postgres, sqlite })`, each arm a function returning Kysely's `sql`; `dialectValue`; `onPostgres(db)` | two code paths without the marker |
+
+What has no common form and is forked with `dialectSql`: `json_each`/`json_group_array`/
+`json_object` (Postgres's `jsonb_array_elements`, `jsonb_agg`, `jsonb_build_object`), `strftime`,
+`julianday`, `date()`/`datetime()` arithmetic that cannot move into TypeScript, `instr`/`strpos`,
+scalar `min`/`max` and `least`/`greatest`, `printf`/`format`, `GLOB`, `rowid`, `changes()`
+(Postgres: a data-modifying `WITH … RETURNING`, README above). Keep each fork as small as the
+difference: a fragment, not the whole statement, where that reads clearly.
+
+**At the switch** (step 14), mechanically: every `dialectSql`/`dialectValue` keeps its
+`postgres` arm; `onPostgres(db)` is `true`; `flag(x)` and `jsonColumn(x)` become `x`;
+`rawQuery` becomes `CompiledQuery.raw` with `numberPlaceholders` applied to the text once; the
+catalogue helper loses its SQLite half; `JSON.stringify` before a `jsonb` write may go. `pnpm lint`
+then refuses the helpers.
+
+**Tests** follow the same rules: `rawSql` (`test/database.ts`) runs the same SQL on both, so a
+fixture writes `true` for a flag and `JSON.stringify` for JSON, and a check reads with `flag` and
+`jsonColumn`. One `test/helpers.ts` serves both runs.
+
 ## Ported, and left (schema version 1870)
 
 | Part | At the SQLite schema | Ported | Left |

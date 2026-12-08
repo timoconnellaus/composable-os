@@ -2,6 +2,8 @@
 // edit, published versions, the publish move, reading and restoring an old version. Publishing
 // needs `records:publish` (admins by default) and a person: an AI actor only asks, and a person
 // approves (ADR 0480, tested in publish-requests.test.ts).
+
+import { flag } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, getObject, invoke } from "../src/index.ts";
@@ -185,7 +187,7 @@ describe("versions", () => {
       "SELECT version, current FROM core_publish_version WHERE record_id = ? ORDER BY version",
       doc.id,
     );
-    expect(rows.filter((r) => r.current === 1)).toHaveLength(1);
+    expect(rows.filter((r) => flag(r.current))).toHaveLength(1);
     expect(rows.map((r) => r.version)).toEqual(rows.map((_, i) => i + 1));
   });
 });

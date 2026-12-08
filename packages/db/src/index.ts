@@ -31,9 +31,12 @@ export {
   jsonColumn,
   jsonColumnOf,
   jsonList,
+  jsonRows,
   numberPlaceholders,
   onPostgres,
   rawQuery,
+  typed,
+  type CastType,
 } from "./overlap.ts";
 export type * from "./schema.ts";
 

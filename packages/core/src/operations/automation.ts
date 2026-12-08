@@ -7,7 +7,7 @@
 // replaying and cancelling runs is `records:write`; the kill switch is human admins only and
 // never reachable over MCP. Runs execute in cos-runner, reached through `ctx.automationHost`.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import type { AutomationManifest, ExtensionManifest } from "@composable-os/sdk";
@@ -614,7 +614,7 @@ async function toRunItems(db: Kysely<CoreDatabase>, rows: RunRow[]): Promise<Run
             title: titles.get(`${r.record_object}:${r.record_id}`) ?? null,
           }
         : null,
-    test: r.test === 1,
+    test: flag(r.test),
     depth: r.depth,
     steps: parse<unknown[]>(r.steps, []),
     writes: r.writes,

@@ -7,7 +7,7 @@
 // The host keeps every limit from the rows: codes, lock-outs, rotation and its grace, clones,
 // lapsing, the idle and total limits, and the heartbeat's bound. All text here is fixture text.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { deskMarks } from "../src/agreements/desk-marks.ts";
 import {
@@ -715,7 +715,7 @@ describe("rotation, lapsing and erase", () => {
     await db.batch(day.statements);
     const row = await deviceRow(day.device.id);
     // A different browser and network at the rotation are flagged on the devices list.
-    expect(JSON.parse(row?.flags as string).map((f: { kind: string }) => f.kind)).toEqual([
+    expect(jsonColumn(row?.flags as string).map((f: { kind: string }) => f.kind)).toEqual([
       "browser",
       "network",
     ]);

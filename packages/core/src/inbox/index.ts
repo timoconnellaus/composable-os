@@ -13,7 +13,7 @@
 // timelines and activity reads (operations/activity.ts), summaries and embeddings (which read as
 // nobody and so leave a private conversation out), and the rec_* views and search, which leave
 // private conversations' messages out for everyone (migration 1430), as for a private activity.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { type Compilable, type Kysely, type RawBuilder, type Selectable, sql } from "kysely";
 import { z } from "zod";
 import { newId } from "../ids.ts";
@@ -368,7 +368,7 @@ export function toConversation(row: ConversationListRow, aboutTitle?: string | n
     status: row.status,
     person: row.person_id ? { id: row.person_id, name: row.person_name } : null,
     unknownSender: row.person_id ? null : row.sender_address,
-    senderUnverified: row.sender_unverified === 1,
+    senderUnverified: flag(row.sender_unverified),
     assignee: row.assignee_id ? { id: row.assignee_id, name: row.assignee_name } : null,
     category: row.category,
     about:

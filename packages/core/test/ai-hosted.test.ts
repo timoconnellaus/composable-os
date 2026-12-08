@@ -2,6 +2,8 @@
 // Platform AI, called through the one shared platform gateway with a tenant tag that only host
 // code sets; the customer's own keys are workspace secrets set through the control plane, called
 // directly (or through their own gateway), never billed, and never written to D1.
+
+import { jsonColumn } from "@composable-os/db";
 import {
   AI_SECRET_PATH,
   deploymentChannelKey,
@@ -257,7 +259,7 @@ describe("the customer's own keys on a hosted deployment", () => {
       );
       if (!verified.ok)
         return Response.json({ ok: false, error: verified.reason }, { status: 401 });
-      received.push(JSON.parse(verified.body));
+      received.push(jsonColumn(verified.body));
       return Response.json({ ok: true, targets: [`${TENANT}-cos-app`, `${TENANT}-cos-runner`] });
     }) as typeof fetch;
     return { channelKey, received, fetch: fetchFn };

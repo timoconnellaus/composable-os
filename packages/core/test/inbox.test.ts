@@ -1,5 +1,7 @@
 // Stage 36 step 1 (ADR 0740): conversations and their messages, notes, private conversations,
 // the inbox's notices and erase, against real D1.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { checkManifest } from "../src/extensions/install.ts";
 import {
@@ -349,7 +351,7 @@ describe("notes", () => {
       note.id,
     );
     expect(row).toMatchObject({ type: "note", external_key: null });
-    expect(JSON.parse(row?.payload ?? "{}").direction).toBeUndefined();
+    expect(jsonColumn(row?.payload ?? "{}").direction).toBeUndefined();
 
     const mention = (await notices(other.id, "inbox.mention")).filter((n) => n.link.includes(c.id));
     expect(mention).toHaveLength(1);
@@ -476,7 +478,7 @@ describe("private conversations", () => {
       "SELECT c.diff, a.user_id FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? AND a.operation = 'conversation.setPrivate' ORDER BY c.id",
       c.id,
     );
-    expect(changes.map((r) => [r.user_id, JSON.parse(r.diff).private])).toEqual([
+    expect(changes.map((r) => [r.user_id, jsonColumn(r.diff).private])).toEqual([
       [member.id, { before: false, after: true }],
       [admin.id, { before: true, after: false }],
     ]);

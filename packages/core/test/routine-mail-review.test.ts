@@ -2,6 +2,8 @@
 // adjudicator's, F1), who an order's email may go to (D2), the daily caps counted where a row is
 // claimed so concurrent runs cannot race past them, per mailbox with plus-tags folded and for the
 // organisation (D4), the log's retention and a Person's erase (D5).
+
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -105,8 +107,8 @@ describe("the daily caps, counted when a row is claimed (D4)", () => {
     const racing = [await ready(key, key), await ready(key, key), await ready(key, key)];
     await Promise.all(racing.map((id) => claimRoutineMail(db.query, id, CONNECTION)));
     const after = await Promise.all(racing.map(routineOf));
-    expect(after.filter((r) => r.routine === 1)).toHaveLength(1);
-    expect(after.filter((r) => r.routine === 0).map((r) => r.held_reason)).toEqual([
+    expect(after.filter((r) => flag(r.routine))).toHaveLength(1);
+    expect(after.filter((r) => !flag(r.routine)).map((r) => r.held_reason)).toEqual([
       expect.stringMatching(/has had 20 routine emails today/),
       expect.stringMatching(/has had 20 routine emails today/),
     ]);

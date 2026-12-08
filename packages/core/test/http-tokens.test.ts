@@ -1,6 +1,8 @@
 // Stage 23, acceptance criterion 4 (ADR 0419): sessions for native apps. A reused refresh token
 // ends the session; a session unused past the setting is ended; tokens are one audience's; a
 // person lists and ends their own sessions by device name.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   ACCESS_TOKEN_TTL_MS,
@@ -151,7 +153,7 @@ describe("tokens", () => {
           .where("operation", "=", DEVICE_REFRESH_REPLAYED_AUDIT)
           .where("input", "like", `%${sessionId}%`)
           .execute()
-      ).map((row) => ({ ...row, origin: JSON.parse(row.origin ?? "{}") }));
+      ).map((row) => ({ ...row, origin: jsonColumn(row.origin ?? "{}") }));
     const seconds = (at: Date, n: number) => new Date(at.getTime() + n * 1000);
 
     it("the token just rotated past, sent again before its answer is used, gets the same tokens once, audited", async () => {

@@ -10,6 +10,8 @@
 // bounds, and the membership is paused (nothing spent) from the provider's read, resumed with it,
 // the first period after it not flagged; a scheduled pause is withdrawn; nothing is asked of the
 // provider for a refused call, an AI, or a dry run.
+
+import { jsonColumn } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -984,7 +986,7 @@ describe("the second review of 32b", () => {
       "SELECT result FROM core_audit WHERE operation = 'subscription.change.outcome' AND input LIKE ?",
       `%${changeId}%`,
     );
-    expect(JSON.parse(audit?.result ?? "{}")).toMatchObject({ written: false });
+    expect(jsonColumn(audit?.result ?? "{}")).toMatchObject({ written: false });
   });
 
   it("a late upgrade event, paid before its life ran out, is followed as the upgrade", async () => {

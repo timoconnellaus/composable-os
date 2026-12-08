@@ -18,6 +18,8 @@
 // at the screen (`actors: ["human"]`, never MCP, Code Mode, an extension or an automation): who is
 // a member decides prices and what a customer may open. An AI may read the lists' state and To
 // match for an account that holds bookingSystem:manage, to explain them.
+
+import { flag, jsonColumn } from "@composable-os/db";
 import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, ruleRaised, ValidationError } from "../errors.ts";
@@ -140,7 +142,7 @@ export const outsideSettingsGet = defineOperation({
         ref: t.ref,
         name: t.name,
         kind: t.kind,
-        active: t.active === 1,
+        active: flag(t.active),
         counts:
           settings.memberTypes === null
             ? t.kind === "membership"
@@ -420,7 +422,7 @@ export const outsideMatches = defineOperation({
     const parsed = page.map((r) => {
       let ids: string[] = [];
       try {
-        const value = JSON.parse(r.candidates) as unknown;
+        const value = jsonColumn(r.candidates) as unknown;
         if (Array.isArray(value)) ids = value.filter((v): v is string => typeof v === "string");
       } catch {
         ids = [];

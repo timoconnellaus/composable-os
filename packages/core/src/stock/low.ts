@@ -18,7 +18,7 @@
 //      long it stays low.
 //
 // The cost is the same for one record as for a count of hundreds. Who is told is `stockKeepers`.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -168,7 +168,7 @@ export async function stockKeepers(
     >;
   } = {};
   try {
-    manifest = row?.manifest ? JSON.parse(row.manifest) : {};
+    manifest = row?.manifest ? jsonColumn(row.manifest) : {};
   } catch {
     // A manifest that does not parse declares nothing: admins only (fail closed).
   }

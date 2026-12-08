@@ -4,7 +4,7 @@
 // survivor's unless it has none; erase removes it. The birthday entry rule finds the People whose
 // birthday it is in the business's zone through one indexed statement a page.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -126,7 +126,7 @@ describe("person.setBirthday", () => {
         WHERE a.operation = 'person.setBirthday' AND c.record_id = ?`,
       id,
     );
-    expect(JSON.parse(audit?.diff ?? "{}")).toEqual({
+    expect(jsonColumn(audit?.diff ?? "{}")).toEqual({
       birthday: { before: null, after: { day: 14, month: 3 } },
     });
     await setBirthday(id, null);

@@ -2,7 +2,7 @@
 // queue writes with ctx.write, record before/after snapshots with ctx.recordChange, and return
 // the record (reading it after commit where that is simpler). See ../../README.md.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
 import {
@@ -250,11 +250,11 @@ export async function loadPerson(
     displayName: row.display_name,
     givenName: row.given_name,
     familyName: row.family_name,
-    emails: emails.map((e) => ({ email: e.email, label: e.label, primary: e.is_primary === 1 })),
-    phones: phones.map((p) => ({ number: p.number, label: p.label, primary: p.is_primary === 1 })),
+    emails: emails.map((e) => ({ email: e.email, label: e.label, primary: flag(e.is_primary) })),
+    phones: phones.map((p) => ({ number: p.number, label: p.label, primary: flag(p.is_primary) })),
     location: row.location,
     timezone: row.timezone,
-    socialProfiles: JSON.parse(row.social_profiles) as Person["socialProfiles"],
+    socialProfiles: jsonColumn(row.social_profiles) as Person["socialProfiles"],
     avatarKey: row.avatar_key,
     ownerId: row.owner_id,
     description: row.description,

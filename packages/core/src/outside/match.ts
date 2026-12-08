@@ -6,7 +6,7 @@
 // suppressed refs and addresses of erased Persons, and the links already held. Nothing here
 // writes a Person: a link by address changes no name, address or phone, touches no customer
 // account and sends nothing.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import {
   type HeldLink,
   type MatchOutcome,
@@ -488,7 +488,7 @@ export async function matchPersonAddresses(
     .select("enabled")
     .where("id", "=", 1)
     .executeTakeFirst();
-  if (settings?.enabled === 0) return;
+  if (!flag(settings?.enabled)) return;
   const sharing = new Map<string, number>();
   for (const r of rows) {
     if (r.address_folded) sharing.set(r.address_folded, (sharing.get(r.address_folded) ?? 0) + 1);

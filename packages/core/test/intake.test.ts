@@ -3,7 +3,7 @@
 // the caps and the answers, and keeps one submission with the submitter's Person, as its own
 // change, in one batch. Real D1, real bindings; Cloudflare's Turnstile is a stand-in fetch.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import {
   ANSWERS_SCHEMA,
   QUESTIONS_MAX_BYTES,
@@ -545,7 +545,7 @@ describe("a visitor's enquiry (criterion 2)", () => {
       created_by: "public",
     });
     // The marketing tick is kept with the answers of the version answered (criterion 16).
-    expect(JSON.parse(rows[0]?.answers as string).answers).toContainEqual({
+    expect(jsonColumn(rows[0]?.answers as string).answers).toContainEqual({
       kind: "consent",
       key: "news",
       value: true,
@@ -570,7 +570,7 @@ describe("a visitor's enquiry (criterion 2)", () => {
     );
     expect(JSON.stringify(results)).not.toContain(secret);
     expect(JSON.stringify(results)).not.toContain("good");
-    expect(JSON.parse(results[0]?.result as string)).toMatchObject({
+    expect(jsonColumn(results[0]?.result as string)).toMatchObject({
       keys: ["email", "message"],
     });
   });

@@ -1,4 +1,6 @@
 // trash.list and the scheduled purge (trash.purge via runTrashPurge).
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -152,7 +154,7 @@ describe("scheduled purge", () => {
       gate_decision: "auto",
       outcome: "ok",
     });
-    expect(JSON.parse(audit?.origin ?? "{}")).toEqual({
+    expect(jsonColumn(audit?.origin ?? "{}")).toEqual({
       surface: "system",
       automationId: "trash.purge",
     });

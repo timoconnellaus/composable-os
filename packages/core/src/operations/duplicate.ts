@@ -1,7 +1,7 @@
 // duplicate.* operations (stage 16, ADR 0247): the creation check, the scan's suggestions, review
 // (list, dismiss) and bulk merge. Duplicates are found by plain rules with a stated reason, never
 // by a score; merging always goes through person.merge / organisation.merge.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import {
@@ -123,8 +123,8 @@ async function loadOpenPairs(
   return rows.map((r) => ({
     a_id: r.a_id,
     b_id: r.b_id,
-    rules: sortRules(JSON.parse(r.rules) as DuplicateRule[]),
-    details: JSON.parse(r.details) as PairDetails,
+    rules: sortRules(jsonColumn(r.rules) as DuplicateRule[]),
+    details: jsonColumn(r.details) as PairDetails,
   }));
 }
 

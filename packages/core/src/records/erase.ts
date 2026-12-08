@@ -1,6 +1,6 @@
 // GDPR erase (ADR 0019): hard-delete records now and redact the personal data the audit log holds
 // about them through the sanctioned path (markers in core_audit_redactions; migration 0008).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { scrubErasedCopies } from "../agreements/copy.ts";
@@ -632,14 +632,14 @@ async function queueScrubShared(
   for (const a of activities) {
     const subject = m.text(a.subject);
     const body = m.text(a.body);
-    const payload = JSON.stringify(scrubJson(JSON.parse(a.payload), m).value);
+    const payload = JSON.stringify(scrubJson(jsonColumn(a.payload), m).value);
     // A note from a template keeps its text twice: the body made from it, and its sections
     // (stage 56, ADR 0833). Both are scrubbed.
     const sections =
       a.sections === null
         ? null
         : JSON.stringify(
-            (JSON.parse(a.sections) as { key: string; label: string; text: string }[]).map(
+            (jsonColumn(a.sections) as { key: string; label: string; text: string }[]).map(
               (section) => ({ ...section, text: m.text(section.text) ?? "" }),
             ),
           );
@@ -771,7 +771,7 @@ async function queueRedactPending(
     if (row.error !== null) {
       const code = (() => {
         try {
-          return (JSON.parse(row.error) as { code?: unknown }).code ?? "internal";
+          return (jsonColumn(row.error) as { code?: unknown }).code ?? "internal";
         } catch {
           return "internal";
         }
@@ -829,7 +829,7 @@ async function queueRedactPending(
         if (roots.has(row.id) || matchedIds.has(row.id)) continue;
         let deps: string[] = [];
         try {
-          deps = JSON.parse(row.depends_on) as string[];
+          deps = jsonColumn(row.depends_on) as string[];
         } catch {}
         if (deps.some((d) => roots.has(d))) {
           roots.add(row.id);

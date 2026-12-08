@@ -1,5 +1,7 @@
 // Stage 22 step 5 (ADR 0402): the staff operations on customer accounts. Admins only (users:manage)
 // and humans only; disabling ends every session in the same batch as the status change.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, loadCustomer, newId } from "../src/index.ts";
 import { call } from "./customer-fixtures.ts";
@@ -150,7 +152,7 @@ describe("customer.disable, enable and revokeSessions", () => {
        WHERE a.operation = 'customer.disable' AND c.record_id = ?`,
       id,
     );
-    expect(results.map((r) => JSON.parse(r.diff))).toEqual([
+    expect(results.map((r) => jsonColumn(r.diff))).toEqual([
       { status: { before: "active", after: "disabled" } },
     ]);
 

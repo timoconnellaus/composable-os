@@ -2,6 +2,8 @@
 // A call from outside the org is refused by every operation that does not list its audience,
 // is never queued for review, is audited as actor `customer` or `public`, and gets none of what
 // a staff call carries.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -407,7 +409,7 @@ describe("audit", () => {
       object_type: ORDER,
       action: "update",
     });
-    expect(JSON.parse(row?.diff ?? "{}")).toEqual({
+    expect(jsonColumn(row?.diff ?? "{}")).toEqual({
       // The second order's note: the fixture numbers them 1 and 2.
       note: { before: String(a.values[ORDER]?.note).replace(/1$/, "2"), after: "audited" },
     });
@@ -450,7 +452,7 @@ describe("audit", () => {
       "SELECT actor, outcome, error FROM core_audit WHERE operation = 'fixture.myUpdate' AND outcome = 'error' ORDER BY at DESC LIMIT 1",
     );
     expect(row).toMatchObject({ actor: "customer", outcome: "error" });
-    expect(JSON.parse(row?.error ?? "{}")).toMatchObject({ code: "not_found" });
+    expect(jsonColumn(row?.error ?? "{}")).toMatchObject({ code: "not_found" });
     expect(
       await count("SELECT count(*) AS n FROM core_audit_changes WHERE record_id = ?", id),
     ).toBe(0);

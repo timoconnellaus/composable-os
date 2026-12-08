@@ -3,6 +3,8 @@
 // a single relation moves from the duplicate to the survivor, and a many-relation has the
 // duplicate's id replaced by the survivor's (once). Found from the schema's own metadata, so it
 // covers Deals, Leads and any AI-written extension alike.
+
+import { jsonColumn } from "@composable-os/db";
 import { CompiledQuery, type SqlBool, sql } from "kysely";
 import type { HandlerContext } from "../operation.ts";
 
@@ -36,7 +38,7 @@ export async function relationColumnsTo(
     if (!live.has(field.table_name) || !field.column_name) continue;
     let def: { to?: string; many?: boolean };
     try {
-      def = JSON.parse(field.definition) as { to?: string; many?: boolean };
+      def = jsonColumn(field.definition) as { to?: string; many?: boolean };
     } catch {
       continue;
     }

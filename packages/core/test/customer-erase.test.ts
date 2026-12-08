@@ -6,6 +6,8 @@
 // 13: erase leaves no customer row, session, code, invite or request; merge moves the account,
 //     is refused while both people have an active one, and resolves `needs_merge`.
 // 14: limits per account, per operation and per code address (memoryRateLimit).
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -184,7 +186,7 @@ describe("me.deleteAccount (criterion 12)", () => {
     // Admins are told, with a link to the Person.
     const [notice] = await adminNotices(`erase_request:${request?.id}`);
     expect(notice?.title).toBe("A customer asked to be erased");
-    expect(JSON.parse(notice?.link ?? "{}")).toEqual({
+    expect(jsonColumn(notice?.link ?? "{}")).toEqual({
       kind: "record",
       object: "person",
       id: acc.principal.personId,

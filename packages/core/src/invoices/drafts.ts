@@ -5,11 +5,12 @@
 // added (the same read an order's line has, `priceLines`), or is typed by staff. Every write of a
 // draft moves its `version` by one from the one read (compare-and-set: core_document_stale), and
 // recomputes the totals from the lines, so a document's figures are always its lines' sum.
-import type {
-  CoreDatabase,
-  CoreInvoiceLineTable,
-  CoreInvoiceTable,
-  CoreQuoteTable,
+import {
+  type CoreDatabase,
+  type CoreInvoiceLineTable,
+  type CoreInvoiceTable,
+  type CoreQuoteTable,
+  flag,
 } from "@composable-os/db";
 import type { Compilable, Kysely, Selectable } from "kysely";
 import { z } from "zod";
@@ -432,8 +433,8 @@ export function presentInvoice(
     paymentTermsDays: doc.payment_terms_days,
     issuedOn: doc.issued_on,
     dueOn: doc.due_on,
-    allowPartPayments: doc.allow_part_payments === 1,
-    remindersPaused: doc.reminders_paused === 1,
+    allowPartPayments: flag(doc.allow_part_payments),
+    remindersPaused: flag(doc.reminders_paused),
   };
 }
 

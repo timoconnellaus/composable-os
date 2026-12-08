@@ -4,6 +4,8 @@
 // escalates with the rule named; every unavailable reason escalates (judge_unavailable); the
 // eligibility limits of ADR 0204 unchanged; shadow mode records Jev verdicts; spend counted in the
 // verdict's batch; judge.test and judge.setKey for human admins only, the key never stored.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -515,9 +517,9 @@ describe("judge.test and judge.setKey", () => {
     );
     expect(await admin2.setJudgeKey?.(KEY)).toEqual({ targets: ["tenant-app"] });
     expect(sent[0]?.url).toBe("https://control.example/api/deployment/ai-secret");
-    expect(JSON.parse(sent[0]?.body ?? "{}")).toEqual({ name: "TYPESAFE_API_KEY", value: KEY });
+    expect(jsonColumn(sent[0]?.body ?? "{}")).toEqual({ name: "TYPESAFE_API_KEY", value: KEY });
     await admin2.setJudgeKey?.(null);
-    expect(JSON.parse(sent[1]?.body ?? "{}")).toEqual({ name: "TYPESAFE_API_KEY" });
+    expect(jsonColumn(sent[1]?.body ?? "{}")).toEqual({ name: "TYPESAFE_API_KEY" });
     const view = await invoke(
       "judge.get",
       {},

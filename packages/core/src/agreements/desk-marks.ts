@@ -16,7 +16,7 @@
 //
 // Three bounded reads for a page of up to 200 acceptances, whatever is on it, each with a handful
 // of bound values (the people go as one JSON list).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { mailboxKey } from "../customers/limits.ts";
 import { jsonList } from "../records/common.ts";
@@ -102,7 +102,7 @@ export async function deskMarks(
   const staffBoxes = new Set(staff.map((u) => mailboxKey(u.email.trim().toLowerCase())));
   const primaryChanges = changes.flatMap((c) => {
     try {
-      const diff = JSON.parse(c.diff) as { emails?: { before?: unknown; after?: unknown } };
+      const diff = jsonColumn(c.diff) as { emails?: { before?: unknown; after?: unknown } };
       if (!diff.emails || primaryOf(diff.emails.before) === primaryOf(diff.emails.after)) return [];
       return [
         {

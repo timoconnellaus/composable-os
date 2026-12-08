@@ -3,6 +3,8 @@
 // pending action for its approver; a judge that cannot answer does the same (fails closed); off
 // changes nothing. A person's own message and notification delivery are never checked. The
 // recipients are checked only against a person's own words, passed by code.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -91,7 +93,7 @@ async function check(actionId: string) {
     "SELECT outbound_check FROM core_pending_action WHERE id = ?",
     actionId,
   );
-  return JSON.parse(row?.outbound_check ?? "null");
+  return jsonColumn(row?.outbound_check ?? "null");
 }
 
 beforeEach(async () => {

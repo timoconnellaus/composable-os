@@ -8,7 +8,7 @@
 //
 // Nothing here puts a typed name, a signature or an answer in an error, a log or the audit: the
 // operations redact them (`redact`), and every message names the rule only.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
 import { sha256Hex } from "../digest.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -241,7 +241,7 @@ export async function planAcceptance(
   // A health form's answers, checked against its questions; every other kind takes none.
   let answers: { answers: Answer[]; anyYes: boolean } | null = null;
   if (version.kind === "health") {
-    const questions = (version.questions ? JSON.parse(version.questions) : []) as Question[];
+    const questions = (version.questions ? jsonColumn(version.questions) : []) as Question[];
     if (!request.answers) {
       if (request.by !== "paper") {
         throw new ValidationError("Answer every question.", {

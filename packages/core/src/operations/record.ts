@@ -6,6 +6,7 @@
 // Core objects keep their own operations (person.update, …); `record.update` on a core object
 // writes only extension fields (into side tables), and `record.get` returns them.
 
+import { jsonColumn } from "@composable-os/db";
 import {
   type DocumentSchema,
   documentRefs,
@@ -1058,7 +1059,7 @@ async function settingDefaults(
     .executeTakeFirst();
   let settings: Record<string, { personApproves?: boolean }> = {};
   try {
-    settings = (JSON.parse(row?.manifest ?? "{}") as { settings?: typeof settings }).settings ?? {};
+    settings = (jsonColumn(row?.manifest ?? "{}") as { settings?: typeof settings }).settings ?? {};
   } catch {}
   return fields
     .filter((f) => settings[f.options?.defaultSetting ?? ""]?.personApproves !== true)

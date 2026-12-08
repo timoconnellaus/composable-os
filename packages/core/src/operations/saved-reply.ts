@@ -13,6 +13,8 @@
 // included. Writing one is a person's (`actors: ["human"]`, off MCP): a saved reply is words the
 // business sends in its name, and an AI caller reads inbound messages, which are attacker text.
 // An AI caller may list them and fill one (read-only; the drafts of step 6 use them as examples).
+
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -98,10 +100,10 @@ function toSavedReply(ctx: HandlerContext, row: Row): SavedReply {
     id: row.id,
     title: row.title,
     body: row.body,
-    channels: JSON.parse(row.channels) as SavedReply["channels"],
+    channels: jsonColumn(row.channels) as SavedReply["channels"],
     shared: row.owner_id === null,
     owner: row.owner_id ? { id: row.owner_id, name: row.owner_name } : null,
-    slots: JSON.parse(row.slots) as SavedReplySlot[],
+    slots: jsonColumn(row.slots) as SavedReplySlot[],
     archived: row.archived_at !== null,
     archivedAt: row.archived_at,
     canEdit: row.owner_id === null ? managesShared(ctx) : row.owner_id === ctx.user.id,
@@ -398,7 +400,7 @@ export const savedReplyFill = defineOperation({
       requireSavedReply(ctx, input.id),
       requireConversation(ctx, input.conversationId),
     ]);
-    const fits = JSON.parse(reply.channels) as string[];
+    const fits = jsonColumn(reply.channels) as string[];
     if (!fits.includes(conversation.channel)) {
       throw new ValidationError(`This saved reply does not fit ${conversation.channel}`, {
         field: "id",
@@ -408,7 +410,7 @@ export const savedReplyFill = defineOperation({
     if (reply.archived_at !== null) {
       throw new ValidationError("This saved reply is archived", { field: "id" });
     }
-    const slots = JSON.parse(reply.slots) as SavedReplySlot[];
+    const slots = jsonColumn(reply.slots) as SavedReplySlot[];
     const business = slots.includes("business.name")
       ? (await loadGeneralSettings(ctx.db)).orgName
       : null;

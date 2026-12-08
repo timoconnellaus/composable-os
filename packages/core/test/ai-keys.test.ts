@@ -1,6 +1,8 @@
 // Provider keys never touch D1 (stage 7 AC 2, ADR 0151): ai.setProviderKey sends the key to the
 // Cloudflare API (Workers secrets or AI Gateway BYOK) and nothing in the database, the audit log
 // or the response holds it afterwards. Usage per role comes from AI Gateway's logs.
+
+import { jsonColumn } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import {
   AI_SETTINGS,
@@ -127,7 +129,7 @@ describe("provider keys", () => {
       "SELECT input, result FROM core_audit WHERE operation = 'ai.setProviderKey' AND user_id = ?",
       admin.id,
     );
-    expect(JSON.parse(audit?.input ?? "{}")).toMatchObject({
+    expect(jsonColumn(audit?.input ?? "{}")).toMatchObject({
       provider: "openai",
       apiKey: "[redacted]",
     });

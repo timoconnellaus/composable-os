@@ -3,6 +3,8 @@
 // admin's to change. Asking writes nothing; the account and its Person come at sign-in, as for
 // the other modes. The trial rule is unchanged: one per Person per plan object (ADR 0489), so a
 // new address is a new Person and a new trial, and the same Person never gets a second.
+
+import { jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   findPlanOnSale,
@@ -420,7 +422,7 @@ describe("a plan going on sale while the switch is on", () => {
       "SELECT actor, result FROM core_audit WHERE operation = 'customer.signupOpened'",
     );
     expect(audit).toHaveLength(1);
-    expect(JSON.parse(audit[0]?.result ?? "{}")).toMatchObject({
+    expect(jsonColumn(audit[0]?.result ?? "{}")).toMatchObject({
       plan: { object: PLAN, id: plan },
       changedBy: { userId: admin.id, actor: "human" },
     });

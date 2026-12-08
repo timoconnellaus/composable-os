@@ -7,7 +7,14 @@
 // code: a model, an agent or another assistant can never supply them. High-risk items need the
 // second step here on the server too, whichever operation asks.
 
-import type { ApprovalVia, CoreDatabase, CrmDb, PendingActionStatus } from "@composable-os/db";
+import {
+  type ApprovalVia,
+  type CoreDatabase,
+  type CrmDb,
+  flag,
+  jsonColumn,
+  type PendingActionStatus,
+} from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
@@ -515,7 +522,7 @@ function summarise(
     userId: set.user_id,
     userName: set.user_name ?? null,
     actor: set.actor,
-    explicit: set.explicit === 1,
+    explicit: flag(set.explicit),
     state: set.state,
     status: counts.total === 0 ? "empty" : counts.pending ? "awaiting_review" : "done",
     counts,
@@ -1283,7 +1290,7 @@ async function approveActions(
           : undefined;
         let shown: { o: string; r: string; f: string; h: string }[] = [];
         try {
-          shown = routine?.sources ? JSON.parse(routine.sources) : [];
+          shown = routine?.sources ? jsonColumn(routine.sources) : [];
         } catch {}
         const marks = shown.length
           ? await approvalMarkStatements(ctx.db, shown, approver, ctx.now)

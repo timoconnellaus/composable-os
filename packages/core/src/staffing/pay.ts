@@ -21,6 +21,8 @@
 //   summed, hours to two decimals: the owner's decision of 2026-11-24).
 // - **A person's own totals** (`only`, the owner's decision of 2026-11-24) are these same lines
 //   read for one account.
+
+import { flag } from "@composable-os/db";
 import { CompiledQuery, type Selectable, sql } from "kysely";
 import { csvText } from "../csv.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
@@ -954,18 +956,18 @@ export function lineFromRow(
     beforeMinutes: r.before_minutes,
     afterMinutes: r.after_minutes,
     countedMinutes: r.counted_minutes,
-    counted: r.counted === 1,
+    counted: flag(r.counted),
     notWorkedReason: r.not_worked_reason,
-    listTaken: r.list_taken === null ? null : r.list_taken === 1,
+    listTaken: r.list_taken === null ? null : flag(r.list_taken),
     markedBy: r.marked_by,
-    flagged: r.flagged === 1,
+    flagged: flag(r.flagged),
     // A line locked before migration 1272 reads as a roster line, nothing recorded.
     source: r.source === "entry" ? "entry" : "roster",
     rosteredMinutes: r.rostered_minutes ?? r.shift_minutes + r.before_minutes + r.after_minutes,
     recordedMinutes: r.recorded_minutes ?? 0,
     breakMinutes: r.break_minutes ?? 0,
     entries: r.entries ?? 0,
-    notRecorded: r.not_recorded === 1,
+    notRecorded: flag(r.not_recorded),
     approvedBy: r.approved_by ?? null,
   };
 }

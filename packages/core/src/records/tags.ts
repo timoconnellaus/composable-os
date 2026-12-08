@@ -27,7 +27,9 @@ export async function loadTags(
     .select(["rt.record_id", "t.name"])
     .where("rt.object_type", "=", object)
     .where("rt.record_id", "in", jsonList(recordIds))
-    .orderBy(sql`t.name COLLATE NOCASE`)
+    // SQLite's NOCASE folded ASCII only, as lower() does there; on both, the name breaks a tie.
+    .orderBy(sql`lower(t.name)`)
+    .orderBy("t.name")
     .execute();
   for (const row of rows) result.get(row.record_id)?.push(row.name);
   return result;

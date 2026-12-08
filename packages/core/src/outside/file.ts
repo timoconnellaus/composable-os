@@ -24,7 +24,7 @@
 // Nor is the file kept by an approval: both operations are `neverQueued`, refused where a preset
 // or the deploy floor would make them wait (a pending action would keep the input whole). And an
 // erase landing between a load's plan and its write fails the write (`guardStatement`).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import {
   type BookingSystemBookingState,
   type BookingSystemMemberStatus,
@@ -630,7 +630,7 @@ export async function savedMappings(db: Db): Promise<Partial<Record<ListKind, Sa
     .where("id", "=", 1)
     .executeTakeFirst();
   try {
-    const parsed = JSON.parse(row?.mappings ?? "{}") as unknown;
+    const parsed = jsonColumn(row?.mappings ?? "{}") as unknown;
     return parsed && typeof parsed === "object"
       ? (parsed as Partial<Record<ListKind, SavedMapping>>)
       : {};

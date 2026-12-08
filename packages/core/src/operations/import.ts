@@ -8,7 +8,7 @@
 // to the core tables with the queued-write pattern, like person.ts, rather than through
 // organisation.* operations, but share organisation.ts's domain normalisation, domain-owner
 // lookup and audit snapshot shape, so imported records look the same in History.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { type Compilable, type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
@@ -765,12 +765,12 @@ async function planPeople(db: Kysely<CoreDatabase>, input: ImportInput): Promise
     const beforeEmails = (emailsBy.get(id) ?? []).map((e) => ({
       email: e.email,
       label: e.label,
-      primary: e.is_primary === 1,
+      primary: flag(e.is_primary),
     }));
     const beforePhones = (phonesBy.get(id) ?? []).map((p) => ({
       number: p.number,
       label: p.label,
-      primary: p.is_primary === 1,
+      primary: flag(p.is_primary),
     }));
     const beforeTags = tagMap.get(id) ?? [];
     const after = {
@@ -828,12 +828,12 @@ async function planPeople(db: Kysely<CoreDatabase>, input: ImportInput): Promise
     const current = affiliationsBy.get(id) ?? [];
     if (r.organisation) {
       const existing = current.find(
-        (a) => a.organisation_id === r.organisation?.id && a.is_current === 1,
+        (a) => a.organisation_id === r.organisation?.id && flag(a.is_current),
       );
       if (existing) {
         if (title && existing.title !== title) affiliationTitles.push({ id: existing.id, title });
       } else {
-        const primary = current.some((a) => a.is_primary === 1) ? 0 : 1;
+        const primary = current.some((a) => flag(a.is_primary)) ? 0 : 1;
         affiliationInserts.push({
           id: newId("affiliation"),
           person_id: id,
@@ -843,12 +843,12 @@ async function planPeople(db: Kysely<CoreDatabase>, input: ImportInput): Promise
         });
       }
     } else if (title) {
-      const primary = current.find((a) => a.is_primary === 1);
+      const primary = current.find((a) => flag(a.is_primary));
       if (primary && primary.title !== title) affiliationTitles.push({ id: primary.id, title });
     }
 
     const unchanged = {
-      socialProfiles: JSON.parse(before.social_profiles) as PersonSnapshotSource["socialProfiles"],
+      socialProfiles: jsonColumn(before.social_profiles) as PersonSnapshotSource["socialProfiles"],
       avatarKey: before.avatar_key,
       ownerId: before.owner_id,
     };
@@ -939,13 +939,13 @@ async function planPeople(db: Kysely<CoreDatabase>, input: ImportInput): Promise
     const emailsOf = new Map<string, { email: string; primary: boolean }[]>();
     for (const e of emailInserts) {
       const list = emailsOf.get(e.person_id as string) ?? [];
-      list.push({ email: e.email as string, primary: e.is_primary === 1 });
+      list.push({ email: e.email as string, primary: flag(e.is_primary) });
       emailsOf.set(e.person_id as string, list);
     }
     const phonesOf = new Map<string, { number: string; primary: boolean }[]>();
     for (const ph of phoneInserts) {
       const list = phonesOf.get(ph.person_id as string) ?? [];
-      list.push({ number: ph.number as string, primary: ph.is_primary === 1 });
+      list.push({ number: ph.number as string, primary: flag(ph.is_primary) });
       phonesOf.set(ph.person_id as string, list);
     }
     const personOwners = await assignImported(
@@ -1124,7 +1124,7 @@ async function planPeople(db: Kysely<CoreDatabase>, input: ImportInput): Promise
           personId: a.person_id,
           organisationId: a.organisation_id,
           title: a.title,
-          primary: a.is_primary === 1,
+          primary: flag(a.is_primary),
           current: true,
         },
       });
@@ -1341,7 +1341,7 @@ async function planOrganisations(reader: Reader, input: ImportInput): Promise<Pl
     const domainsOf = new Map<string, { domain: string; primary: boolean }[]>();
     for (const d of domainInserts) {
       const list = domainsOf.get(d.organisation_id as string) ?? [];
-      list.push({ domain: d.domain as string, primary: d.is_primary === 1 });
+      list.push({ domain: d.domain as string, primary: flag(d.is_primary) });
       domainsOf.set(d.organisation_id as string, list);
     }
     const owners = await assignImported(

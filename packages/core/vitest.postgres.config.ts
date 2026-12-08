@@ -67,23 +67,32 @@ const knownFailures: Plugin = {
 
 /**
  * COS_POSTGRES_REASONS=1: an internal error's message says the database's error, where the suite
- * would see only "Internal error" (src/errors.ts keeps it in the details). For finding why a file
+ * would see only "Internal error" (src/errors.ts keeps it in the details), and a database error's
+ * message says the statement that failed. For finding why a file
  * fails; it changes the message a test may compare, so it is never on in CI.
  */
 const internalReasons: Plugin = {
   name: "cos-postgres-internal-reasons",
   enforce: "pre",
   transform(code, id) {
-    if (process.env.COS_POSTGRES_REASONS !== "1" || !id.split("?")[0]?.endsWith("/src/errors.ts")) {
-      return null;
+    if (process.env.COS_POSTGRES_REASONS !== "1") return null;
+    const file = id.split("?")[0] ?? "";
+    if (file.endsWith("/packages/db/src/database-error.ts")) {
+      const constructor = "super(failure.message, options);";
+      if (!code.includes(constructor)) throw new Error("database-error.ts no longer says so");
+      return code.replace(
+        constructor,
+        'super(`${failure.message}${options?.statement ? ` IN ${options.statement.replace(/\\s+/g, " ").slice(0, 400)}` : ""}`, options);',
+      );
     }
+    if (file !== here("./src/errors.ts")) return null;
     const from = 'new OperationError("internal", "Internal error", { reason: messageOf(error) })';
     if (!code.includes(from))
       throw new Error("src/errors.ts no longer makes its internal error so");
     return code.replace(
       from,
       // biome-ignore lint/suspicious/noTemplateCurlyInString: the code put into errors.ts.
-      'new OperationError("internal", `Internal error: ${messageOf(error)} IN ${String((error as { statement?: string }).statement ?? "").replace(/\\s+/g, " ").slice(0, 400)}`, { reason: messageOf(error) })',
+      'new OperationError("internal", `Internal error: ${messageOf(error)} IN ${String((error as { statement?: string }).statement ?? "").replace(/\\s+/g, " ").slice(0, 400)} AT ${String((error as Error).stack ?? "").split("\\n").slice(1, 4).join(" <")}`, { reason: messageOf(error) })',
     );
   },
 };

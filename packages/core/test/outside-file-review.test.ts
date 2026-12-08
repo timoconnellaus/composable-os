@@ -5,7 +5,7 @@
 // a mapping that copies a person's data into the copy's own text, is refused (M3, M4). Against
 // real D1. Every person here is invented.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
 import { planMembers } from "../src/outside/ingest.ts";
@@ -416,7 +416,7 @@ describe("M3: a file whose first row is data", () => {
       mappings: string;
     }>("SELECT mappings FROM core_outside_settings");
     expect(stored?.mappings).not.toContain(`Secret column ${tag}`);
-    expect(JSON.parse(stored?.mappings ?? "{}").members.shape).toMatch(/^[0-9a-f]{64}$/);
+    expect(jsonColumn(stored?.mappings ?? "{}").members.shape).toMatch(/^[0-9a-f]{64}$/);
     expect(
       (
         await call<{ mappingFrom: string }>(

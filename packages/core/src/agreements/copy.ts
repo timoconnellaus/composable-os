@@ -18,7 +18,7 @@
 // Nothing here puts a name typed, a signature or an answer in a log, an error or the approval
 // card; the error column holds a category, never the gatekeeper's or the provider's words.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import type { AgreementPdf } from "@composable-os/pdf";
 // The PDF's page estimate only (a few hundred bytes); the writer is the gatekeeper's and the
@@ -99,13 +99,13 @@ export async function versionDocument(db: Db, versionId: string): Promise<Agreem
     });
   }
   const { name } = await businessName(db);
-  const questions = v.questions ? (JSON.parse(v.questions) as Question[]) : null;
+  const questions = v.questions ? (jsonColumn(v.questions) as Question[]) : null;
   return {
     business: name,
     title: v.title,
     versionNumber: v.number,
     versionHash: v.hash,
-    body: JSON.parse(v.body) as { blocks: unknown[] },
+    body: jsonColumn(v.body) as { blocks: unknown[] },
     tickLabel: v.tick_label,
     ...(questions?.length
       ? { questions: questions.map((q) => ({ key: q.key, text: q.text })) }
@@ -335,7 +335,7 @@ export async function acceptanceDocument(
       .select("strokes")
       .where("acceptance_id", "=", a.id)
       .executeTakeFirst();
-    if (row) signature = JSON.parse(row.strokes) as Signature;
+    if (row) signature = jsonColumn(row.strokes) as Signature;
   }
 
   let answers: AgreementDocument["answers"];
@@ -355,7 +355,7 @@ export async function acceptanceDocument(
         .select("answers")
         .where("acceptance_id", "=", a.id)
         .executeTakeFirst();
-      if (row) answers = JSON.parse(row.answers) as DocumentAnswer[];
+      if (row) answers = jsonColumn(row.answers) as DocumentAnswer[];
     }
   }
   return {
@@ -1359,13 +1359,13 @@ export async function recordCopyMessage(
     .where("id", "=", acceptanceId)
     .executeTakeFirst();
   if (!a) throw new NotFoundError("acceptance", acceptanceId);
-  const snapshot = JSON.parse(a.snapshot) as import("./record.ts").Snapshot;
+  const snapshot = jsonColumn(a.snapshot) as import("./record.ts").Snapshot;
   const settings = await loadGeneralSettings(db);
   const { name: business, timezone } = await businessName(db);
   const wording = a.version_id ? await versionDocument(db, a.version_id) : null;
   const how = await recordAcceptanceWords(db, a);
   const title = oneLine(`${snapshot.label}: ${snapshot.title ?? ""}`, 200);
-  const signature = a.signature ? (JSON.parse(a.signature) as Signature) : undefined;
+  const signature = a.signature ? (jsonColumn(a.signature) as Signature) : undefined;
   const body = [
     ...snapshotBlocks(snapshot, settings.baseCurrency, timezone),
     ...(wording ? [{ type: "divider" }, ...wording.body.blocks] : []),

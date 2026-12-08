@@ -7,12 +7,13 @@
 // Cost (cost audit): nothing here runs on the actor's path. With the mode off a run is one
 // primary-key settings read and no writes. The sweep's query walks core_pending_action's
 // (status, expires_at) index and core_adjudication's unique action index, bounded by `limit`.
-import type {
-  AdjudicationMode,
-  AdjudicationOutcome,
-  CoreDatabase,
-  CrmDb,
-  ReviewSource,
+import {
+  type AdjudicationMode,
+  type AdjudicationOutcome,
+  type CoreDatabase,
+  type CrmDb,
+  flag,
+  type ReviewSource,
 } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
@@ -181,7 +182,7 @@ export async function loadVerdicts(
         confidence: r.confidence,
         reason: r.reason,
         outcome: r.outcome,
-        acted: r.acted === 1,
+        acted: flag(r.acted),
         note: r.note,
         model: r.model,
         policyVersion: r.policy_version,
@@ -718,7 +719,7 @@ export async function loadAgreementRows(
   return rows.map((r) => ({
     judgedAt: r.judged_at,
     verdict: r.verdict,
-    acted: r.acted === 1,
+    acted: flag(r.acted),
     human: humanDecision(r.status, r.decided_by),
   }));
 }
