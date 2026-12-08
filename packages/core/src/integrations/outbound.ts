@@ -5,7 +5,7 @@
 // `applyAction(n)` (approval.ts), in action order per facet. The gatekeeper journals and replays
 // the action itself, so nothing is re-run through the pipeline.
 import { type CrmDb, flag, jsonColumn } from "@composable-os/db";
-import type { Compilable } from "kysely";
+import { type Compilable, sql } from "kysely";
 import { OUTBOUND_OPERATION } from "../approvals/describe.ts";
 import { addDays, DEFAULT_APPROVAL_EXPIRY_DAYS, targetChangeSet } from "../approvals/queue.ts";
 import { SIGN_IN_MAIL_TAGS, signInKindApplies } from "../customers/sign-in-mail.ts";
@@ -225,11 +225,9 @@ function upsertKind(db: CrmDb, input: OutboundInput, now: string): Compilable | 
       updated_at: now,
     })
     .onConflict((oc) =>
-      oc.column("tag").doUpdateSet((eb) => ({
-        auto_approvable: eb.fn("max", [
-          eb.ref("core_outbound_kind.auto_approvable"),
-          eb.ref("excluded.auto_approvable"),
-        ]),
+      oc.column("tag").doUpdateSet(() => ({
+        // A flag widened: `OR` runs on both (SQLite gives 0/1, Postgres a boolean); not max().
+        auto_approvable: sql<number>`(core_outbound_kind.auto_approvable OR excluded.auto_approvable)`,
       })),
     );
 }
@@ -278,7 +276,13 @@ async function creatorsOf(db: CrmDb, provisional: readonly string[], now: string
     .where("status", "=", "pending")
     .where("expires_at", ">", now)
     .execute();
-  return rows.filter((r) => provisional.some((id) => r.provisional.includes(id))).map((r) => r.id);
+  // `provisional` is a JSON list of { object, id } (jsonb on Postgres, text on D1).
+  return rows
+    .filter((r) => {
+      const created = jsonColumn<{ id?: unknown }[] | null>(r.provisional) ?? [];
+      return provisional.some((id) => created.some((p) => p?.id === id));
+    })
+    .map((r) => r.id);
 }
 
 /**
