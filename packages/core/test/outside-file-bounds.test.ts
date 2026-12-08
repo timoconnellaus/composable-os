@@ -12,78 +12,78 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
 import { MAX_PLAN_STATEMENTS } from "../src/outside/ingest.ts";
 import { runOutsideListsDue } from "../src/outside/notices.ts";
-import { rawSql } from "./database.ts";
+import { dialect, meterDatabase, rawSql } from "./database.ts";
+import { meterD1 } from "./database-meter.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
-let queries = 0;
-let maxParams = 0;
-let compound = 0;
 let maxColumns = 0;
 let maxParamBytes = 0;
-let maxSql = 0;
 const encoder = new TextEncoder();
 
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        maxSql = Math.max(maxSql, encoder.encode(query).length);
-        compound = Math.max(
-          compound,
-          (query.match(/\b(UNION|INTERSECT|EXCEPT)\b/gi) ?? []).length + 1,
-        );
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") {
-                return (...args: unknown[]) => {
-                  maxParams = Math.max(maxParams, args.length);
-                  for (const a of args) {
-                    if (typeof a === "string") {
-                      maxParamBytes = Math.max(maxParamBytes, encoder.encode(a).length);
+/**
+ * D1's own limits on a result's columns and a bound value's size, counted on the D1 run only (a
+ * Postgres result and value have no such limit): env.DB with the columns of each result's first
+ * row and the bytes of each bound string.
+ */
+function d1Limits(binding: D1Database): D1Database {
+  return new Proxy(binding, {
+    get(target, prop) {
+      if (prop === "prepare") {
+        return (query: string) => {
+          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
+            new Proxy(stmt, {
+              get(s, p) {
+                if (p === "bind") {
+                  return (...args: unknown[]) => {
+                    for (const a of args) {
+                      if (typeof a === "string") {
+                        maxParamBytes = Math.max(maxParamBytes, encoder.encode(a).length);
+                      }
                     }
-                  }
-                  return wrap(s.bind(...args));
-                };
-              }
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  const out = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const first = (out as { results?: unknown[] })?.results?.[0];
-                  if (first && typeof first === "object" && !Array.isArray(first)) {
-                    maxColumns = Math.max(maxColumns, Object.keys(first).length);
-                  }
-                  return out;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        return target.batch(statements);
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+                    return wrap(s.bind(...args));
+                  };
+                }
+                if (p === "all" || p === "run" || p === "first" || p === "raw") {
+                  return async (...args: unknown[]) => {
+                    const out = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
+                    const first = (out as { results?: unknown[] })?.results?.[0];
+                    if (first && typeof first === "object" && !Array.isArray(first)) {
+                      maxColumns = Math.max(maxColumns, Object.keys(first).length);
+                    }
+                    return out;
+                  };
+                }
+                const value = Reflect.get(s, p);
+                return typeof value === "function" ? value.bind(s) : value;
+              },
+            });
+          return wrap(target.prepare(query));
+        };
+      }
+      const value = Reflect.get(target, prop);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+/** The meter (test/database.ts): statements and the values each binds, the same on both runs. */
+const meter = dialect === "d1" ? meterD1(d1Limits(env.DB), createCrmDb) : meterDatabase();
+const db = meter.db;
+const maxParams = () => Math.max(0, ...meter.bound);
+/** The most UNION / INTERSECT / EXCEPT terms in one statement (a recursive CTE's own is one). */
+const compound = () =>
+  Math.max(
+    0,
+    ...meter.log.map((s) => (s.sql.match(/\b(UNION|INTERSECT|EXCEPT)\b/gi) ?? []).length + 1),
+  );
+/** The longest statement's text, in bytes. */
+const maxSql = () => Math.max(0, ...meter.log.map((s) => encoder.encode(s.sql).length));
 const NOW = "2026-11-24T09:00:00.000Z";
 
 function reset() {
-  queries = 0;
-  maxParams = 0;
-  compound = 0;
+  meter.reset();
   maxColumns = 0;
   maxParamBytes = 0;
-  maxSql = 0;
 }
 
 function b64(text: string): string {
@@ -144,13 +144,13 @@ describe("the file source's bounds", () => {
         { kind: "members", file: data },
         ctx(),
       )) as { fingerprint: string; statements: number; outcome: { kept: number; linked: number } };
-      const preview = queries;
+      const preview = meter.statements;
       expect(dry.outcome).toMatchObject({ kept: members, linked });
-      expect(maxParams).toBeLessThanOrEqual(100);
-      expect(compound).toBeLessThanOrEqual(5);
+      expect(maxParams()).toBeLessThanOrEqual(100);
+      expect(compound()).toBeLessThanOrEqual(5);
       expect(maxColumns).toBeLessThanOrEqual(100);
       // D1: a statement at most 100 KB, a string at most 2 MB (the review, M2).
-      expect(maxSql).toBeLessThanOrEqual(100_000);
+      expect(maxSql()).toBeLessThanOrEqual(100_000);
       expect(maxParamBytes).toBeLessThanOrEqual(100_000);
       reset();
       await invokeByName(
@@ -158,12 +158,12 @@ describe("the file source's bounds", () => {
         { kind: "members", file: data, fingerprint: dry.fingerprint },
         ctx(),
       );
-      const load = queries;
-      expect(maxParams).toBeLessThanOrEqual(100);
-      expect(compound).toBeLessThanOrEqual(5);
+      const load = meter.statements;
+      expect(maxParams()).toBeLessThanOrEqual(100);
+      expect(compound()).toBeLessThanOrEqual(5);
       expect(maxColumns).toBeLessThanOrEqual(100);
       // D1: a statement at most 100 KB, a string at most 2 MB (the review, M2).
-      expect(maxSql).toBeLessThanOrEqual(100_000);
+      expect(maxSql()).toBeLessThanOrEqual(100_000);
       expect(maxParamBytes).toBeLessThanOrEqual(100_000);
       cost.push({ rows, preview, load, plan: dry.statements });
       expect(
@@ -210,7 +210,7 @@ describe("the file source's bounds", () => {
       old: false,
       logRows: 0,
     });
-    expect(queries).toBe(2);
+    expect(meter.statements).toBe(2);
   });
 
   it("refuses a file naming more than the source takes before anything is planned", async () => {
@@ -227,6 +227,6 @@ describe("the file source's bounds", () => {
       code: "invalid_input",
       message: expect.stringMatching(/more than 500 membership types/),
     });
-    expect(queries).toBeLessThan(15);
+    expect(meter.statements).toBeLessThan(15);
   });
 });

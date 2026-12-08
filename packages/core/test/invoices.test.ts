@@ -8,8 +8,7 @@
 // batch takes none. Once issued, the database refuses any change to what a document says, raw SQL
 // included. The event log only grows. Only a person who is an admin changes the settings, and a
 // change of bank details is told to every admin.
-import { env } from "cloudflare:workers";
-import { createCrmDb, onPostgres } from "@composable-os/db";
+import { onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -32,6 +31,7 @@ import {
   run,
   TICKET_TYPE,
 } from "./order-fixtures.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 let admin: ActingUser;
 let otherAdmin: ActingUser;
@@ -922,30 +922,14 @@ describe("the database's rules hold for any writer", () => {
   });
 
   /** A handle whose next batch runs just after another write to `id` commits (a race lost). */
-  const raced = (id: string) => {
-    let done = false;
-    const DB = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "batch") {
-          return async (statements: D1PreparedStatement[]) => {
-            if (!done) {
-              done = true;
-              await target
-                .prepare(
-                  "UPDATE core_invoice SET title = 'Changed meanwhile', version = version + 1 WHERE id = ?",
-                )
-                .bind(id)
-                .run();
-            }
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    return createCrmDb(DB);
-  };
+  const raced = (id: string) =>
+    racingDatabase(db, {
+      beforeBatch: () =>
+        rawSql.run(
+          "UPDATE core_invoice SET title = 'Changed meanwhile', version = version + 1 WHERE id = ?",
+          id,
+        ),
+    }).db;
 
   it("an operation whose read went stale meanwhile changes nothing, bill-to and delete included", async () => {
     const other = (

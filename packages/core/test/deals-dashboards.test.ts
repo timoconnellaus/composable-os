@@ -157,7 +157,7 @@ describe("the Deals dashboards", () => {
     // Weighted forecast: value × probability.
     const forecast = await run("weighted-forecast");
     const weighted = await rawSql.first<{ w: number }>(
-      "SELECT round(sum(coalesce(value, 0) * coalesce(probability, 0) / 100.0), 2) AS w FROM rec_x_deals_deal WHERE status = 'open'",
+      "SELECT round(CAST(sum(coalesce(value, 0) * coalesce(probability, 0) / 100.0) AS numeric), 2) AS w FROM rec_x_deals_deal WHERE status = 'open'",
     );
     const sum = forecast.rows.reduce((t, r) => t + Number(r.weighted), 0);
     expect(sum).toBeCloseTo(Number(weighted?.w), 0);

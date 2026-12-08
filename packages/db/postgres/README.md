@@ -318,10 +318,10 @@ each needs (none named needs nothing but `$n`):
 - courses: `done-by-week` (`strftime`/`date(x, …)` → `date_trunc('week', x)`), `quiet`
   (`date(:today, '-14 days')` → `CAST(:today AS date) - 14`), `completed` (`= 1` if the column
   becomes `boolean`); 3 others as written.
-- deals: `stalled` (`strftime`), `weighted-forecast` and `won-by-month` (`date(x, …)`, `substr`,
-  `|| '-01'` → `date_trunc('month', x)`), `win-rate` (`sum` of a comparison →
-  `count(*) FILTER (WHERE …)`); `time-in-stage`, `average-deal` (`round`, as `full`); 6 others as
-  written.
+- deals: ported in step 9 (`DEALS_POSTGRES_SQL`, beside `PACK_POSTGRES_SQL`): `win-rate`
+  (`count(*) FILTER (WHERE …)`), `average-deal` (`round(CAST(… AS numeric), 2)`),
+  `weighted-forecast` and `won-by-month` (`date_trunc('month', x)`, `+ interval '1 month'`),
+  `stalled` (`CAST(:now AS timestamptz) - interval '14 days'`); 8 others as written.
 - leads: `converted-this-month` (`strftime`), `per-week` (`date(x, '-6 days', 'weekday 1')` →
   `date_trunc('week', x)`); 5 others as written.
 - memberships: `active`, `trialing`, `paused`, `failing`, `failing-members` as written (they read
@@ -406,6 +406,7 @@ path to a number of statements, or drops its rows case with the reason (the spec
 | `db` | the handle to give the code: `context(user, { db: meter.db })` |
 | `reset()` | zeroes the counts before the call measured |
 | `statements`, `roundTrips` | since the reset: what a test asserts, the same number on both runs |
+| `largestRoundTrip` | the most statements one round trip ran (the largest batch) |
 | `log`, `bound` | each statement's SQL and bound values (D1's 100 a statement) |
 | `schemaScans` | statements reading the catalogue (`sqlite_master`, `pg_catalog`); a cold call may read it once |
 | `rowsRead` | D1's `rows_read` without the catalogue's scans; `null` on Postgres; goes at the switch |
@@ -435,7 +436,7 @@ if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(500);
 
 A hand-written `new Proxy(env.DB, …)` counting statements or `rows_read` becomes the same.
 `meterStatements()` (`test/statement-meter.ts`) is now a view of the meter, so its four files need
-no change; `test/rows-read-meter.ts` stays for D1 until no test uses it.
+no change; `test/rows-read-meter.ts` went with its last user (`rows-read.test.ts`, step 9).
 
 **A second client's database** (`secondDatabase(name)`, `test/database.ts`;
 `test/second-database.ts`): `"other-client"` is `DB_OTHER_CLIENT` on D1 and a second schema beside

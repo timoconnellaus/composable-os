@@ -17,10 +17,13 @@
 import type { CrmDb } from "@composable-os/db";
 import type { PostgresConnection } from "@composable-os/db/postgres";
 
-/** One statement the code ran: its SQL as the handle sent it, and how many values were bound. */
+/** One statement the code ran: its SQL as the handle sent it, and the values bound to it. */
 export interface MeteredStatement {
   readonly sql: string;
+  /** How many values were bound (D1's 100 per statement). */
   readonly bound: number;
+  /** The values bound, in order (to explain the statement's plan again in a test). */
+  readonly params: readonly unknown[];
 }
 
 export interface DatabaseMeter {
@@ -32,6 +35,8 @@ export interface DatabaseMeter {
   readonly statements: number;
   /** Round trips to the database since the last reset (a batch is one; so is a read). */
   readonly roundTrips: number;
+  /** The most statements one round trip ran since the last reset (the largest batch). */
+  readonly largestRoundTrip: number;
   /** Every statement since the last reset, in order (for a message, or a test of its shape). */
   readonly log: readonly MeteredStatement[];
   /** Bound values of each statement since the last reset, in order (D1's 100 per statement). */
@@ -58,18 +63,30 @@ const CATALOGUE = /\bsqlite_(master|schema)\b|\bpg_catalog\.|\binformation_schem
 class Tally {
   log: MeteredStatement[] = [];
   roundTrips = 0;
+  largestRoundTrip = 0;
+  #inRoundTrip = 0;
   schemaScans = 0;
   rowsRead = 0;
 
   reset(): void {
     this.log = [];
     this.roundTrips = 0;
+    this.largestRoundTrip = 0;
+    this.#inRoundTrip = 0;
     this.schemaScans = 0;
     this.rowsRead = 0;
   }
 
-  statement(sql: string, bound: number): boolean {
-    this.log.push({ sql, bound });
+  /** A round trip starts: the statements after this, until the next, are its. */
+  roundTrip(): void {
+    this.roundTrips += 1;
+    this.#inRoundTrip = 0;
+  }
+
+  statement(sql: string, params: readonly unknown[]): boolean {
+    this.log.push({ sql, bound: params.length, params });
+    this.#inRoundTrip += 1;
+    this.largestRoundTrip = Math.max(this.largestRoundTrip, this.#inRoundTrip);
     const scan = CATALOGUE.test(sql);
     if (scan) this.schemaScans += 1;
     return scan;
@@ -86,6 +103,9 @@ class Tally {
       },
       get roundTrips() {
         return tally.roundTrips;
+      },
+      get largestRoundTrip() {
+        return tally.largestRoundTrip;
       },
       get log() {
         return tally.log;
@@ -104,7 +124,7 @@ class Tally {
 }
 
 // ---------------------------------------------------------------------------------------------
-// D1: the binding, wrapped (as rows-read-meter.ts did).
+// D1: the binding, wrapped.
 
 /**
  * A meter over a D1 binding; `make` turns the wrapped binding into the handle (`createCrmDb`).
@@ -113,7 +133,7 @@ class Tally {
  */
 export function meterD1(binding: D1Database, make: (d1: D1Database) => CrmDb): DatabaseMeter {
   const tally = new Tally();
-  const shapes = new WeakMap<object, { sql: string; bound: number }>();
+  const shapes = new WeakMap<object, { sql: string; params: readonly unknown[] }>();
 
   async function rows(scan: boolean, read: number | undefined): Promise<void> {
     if (read === undefined) return;
@@ -131,17 +151,17 @@ export function meterD1(binding: D1Database, make: (d1: D1Database) => CrmDb): D
   const wrap = (
     statement: D1PreparedStatement,
     sql: string,
-    bound: number,
+    params: readonly unknown[],
   ): D1PreparedStatement => {
     const proxy = new Proxy(statement, {
       get(target, key) {
         if (key === "bind") {
-          return (...values: unknown[]) => wrap(target.bind(...values), sql, values.length);
+          return (...values: unknown[]) => wrap(target.bind(...values), sql, values);
         }
         if (key === "all" || key === "run" || key === "first" || key === "raw") {
           return async (...args: unknown[]) => {
-            tally.roundTrips += 1;
-            const scan = tally.statement(sql, bound);
+            tally.roundTrip();
+            const scan = tally.statement(sql, params);
             const run = Reflect.get(target, key) as (...a: unknown[]) => Promise<unknown>;
             const result = await run.apply(target, args);
             const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
@@ -153,19 +173,19 @@ export function meterD1(binding: D1Database, make: (d1: D1Database) => CrmDb): D
         return typeof value === "function" ? value.bind(target) : value;
       },
     });
-    shapes.set(proxy, { sql, bound });
+    shapes.set(proxy, { sql, params });
     return proxy;
   };
 
   const metered = new Proxy(binding, {
     get(target, key) {
-      if (key === "prepare") return (sql: string) => wrap(target.prepare(sql), sql, 0);
+      if (key === "prepare") return (sql: string) => wrap(target.prepare(sql), sql, []);
       if (key === "batch") {
         return async (statements: D1PreparedStatement[]) => {
-          tally.roundTrips += 1;
+          tally.roundTrip();
           const scans = statements.map((s) => {
-            const shape = shapes.get(s) ?? { sql: "", bound: 0 };
-            return tally.statement(shape.sql, shape.bound);
+            const shape = shapes.get(s) ?? { sql: "", params: [] };
+            return tally.statement(shape.sql, shape.params);
           });
           const results = await target.batch(statements);
           for (const [i, result] of results.entries()) {
@@ -216,7 +236,7 @@ export function meterPostgres(
     const submit = unit.submit;
     // An own property on the unit, so pg's later calls of the unit's handlers keep their `this`.
     unit.submit = (wire: Wire) => {
-      tally.roundTrips += 1;
+      tally.roundTrip();
       let pending: string | null = null;
       const counted = new Proxy(wire, {
         get(target, key) {
@@ -228,7 +248,7 @@ export function meterPostgres(
           }
           if (key === "bind") {
             return (config: { values: unknown[] }) => {
-              if (pending !== null) tally.statement(pending, config.values.length);
+              if (pending !== null) tally.statement(pending, config.values);
               pending = null;
               return target.bind(config);
             };

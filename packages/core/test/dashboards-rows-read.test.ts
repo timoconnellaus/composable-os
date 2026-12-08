@@ -1,9 +1,7 @@
-// D1 cost of the Overview dashboard (ADR 0057, docs/research/cloudflare-cost-audit.md U4): every
-// widget query walks an index (EXPLAIN QUERY PLAN shows no full table scan), and rows read stay
-// within budgets on a seeded database, so the default Home never scans whole tables.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
-import { seedDatabase } from "@composable-os/db/seed";
+// Cost of the Overview dashboard (ADR 0057, docs/research/cloudflare-cost-audit.md U4): a widget
+// is one query, held to its statements on both databases (meterDatabase, ./database.ts); on D1, until
+// the switch, every widget query walks an index (EXPLAIN QUERY PLAN shows no full table scan) and
+// rows read stay within budgets on a seeded database, so the default Home never scans whole tables.
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -15,43 +13,28 @@ import {
   resolveParams,
   widgetParamNames,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
-import { createUser } from "./helpers.ts";
+import { meterDatabase, rawSql } from "./database.ts";
+import { createUser, seed } from "./helpers.ts";
 
 const PEOPLE = 3000;
 const ORGANISATIONS = 600;
 const ACTIVITIES = 600;
 const TASKS = 400;
-let rowsRead = 0;
-
-/** env.DB, counting meta.rows_read for every statement Kysely runs. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all") {
-                return async () => {
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+const meter = meterDatabase();
+const db = meter.db;
+/**
+ * What a widget's run may cost, the same on both databases: its query, run twice by a KPI that
+ * compares with the previous period, and the reads around it (the viewer, the settings, the
+ * shipped dashboards, the widget's own), less a cold read of the catalogue. On Postgres a query is run by the query reader
+ * (packages/db/src/query-sql.ts): its settings and `RESET ALL` around the query are not counted.
+ */
+const BUDGET = { queries: 2, others: 6 };
+/** A widget's query: D1's wrapper, Postgres's call of the reader's function. */
+const WIDGET_QUERY = /^SELECT \* FROM \(\n|\.cos_query\(/;
+/** A read of the catalogue (the meter's `schemaScans` counts the reader's settings too). */
+const CATALOGUE = /\bsqlite_(master|schema)\b|\bpg_catalog\.pg_\w+|\binformation_schema\./;
+/** The query reader's own statements on Postgres, around each query. */
+const QUERY_READER = /^(SELECT pg_catalog\.set_config\(|RESET ALL$)/;
 
 let member: ActingUser;
 
@@ -61,7 +44,7 @@ const widgets = OVERVIEW_DASHBOARD.spec.widgets.filter((w) => w.type !== "markdo
 
 beforeAll(async () => {
   member = await createUser("member");
-  await seedDatabase(env.DB, {
+  await seed({
     people: PEOPLE,
     organisations: ORGANISATIONS,
     activities: ACTIVITIES,
@@ -69,14 +52,18 @@ beforeAll(async () => {
   });
 }, 120_000);
 
-async function run(widgetId: string, filters: Record<string, unknown>): Promise<number> {
+/** What one widget's run cost: its queries, the other statements, and on D1 its rows read. */
+async function run(
+  widgetId: string,
+  filters: Record<string, unknown>,
+): Promise<{ queries: number; others: number; rows: number | null }> {
   // Warm the schema-name memo so only the widget's own query is counted.
   await invokeByName(
     "widget.run",
     { dashboardId: OVERVIEW_DASHBOARD_ID, widgetId: "tasks-overdue" },
     { actor: "human", user: member, origin: { surface: "ui" }, db, clock: () => NOW },
   );
-  rowsRead = 0;
+  meter.reset();
   await invokeByName(
     "widget.run",
     { dashboardId: OVERVIEW_DASHBOARD_ID, widgetId, filters, refresh: true },
@@ -89,7 +76,12 @@ async function run(widgetId: string, filters: Record<string, unknown>): Promise<
       widgetCache: memoryWidgetCache(),
     },
   );
-  return rowsRead;
+  const own = meter.log.map((s) => s.sql).filter((sql) => !QUERY_READER.test(sql));
+  const queries = own.filter((sql) => WIDGET_QUERY.test(sql)).length;
+  // A cold call may read the catalogue once (on Postgres, the names of a result's types).
+  const scans = own.filter((sql) => CATALOGUE.test(sql)).length;
+  expect(scans, widgetId).toBeLessThanOrEqual(1);
+  return { queries, others: own.length - queries - scans, rows: meter.rowsRead };
 }
 
 /** The SQLite plan of a widget's query, as text lines. */
@@ -116,6 +108,8 @@ describe("Overview dashboard cost", () => {
   it.each(widgets.map((w) => [w.id, w.sql as string]))(
     "%s walks an index, never a full scan of a core table",
     async (_id, sql) => {
+      // SQLite's plan, on D1 until the switch; Postgres plans tables this small by scanning them.
+      if (meter.dialect !== "d1") return;
       const lines = await plan(sql);
       const fullScans = lines.filter(
         (line) =>
@@ -142,8 +136,11 @@ describe("Overview dashboard cost", () => {
       "tasks-due-soon": 200,
     };
     for (const widget of widgets) {
-      const read = await run(widget.id, {});
-      expect(read, widget.id).toBeLessThan(budgets[widget.id] ?? 0);
+      const cost = await run(widget.id, {});
+      expect(cost.queries, widget.id).toBeGreaterThan(0);
+      expect(cost.queries, widget.id).toBeLessThanOrEqual(BUDGET.queries);
+      expect(cost.others, widget.id).toBeLessThanOrEqual(BUDGET.others);
+      if (cost.rows !== null) expect(cost.rows, widget.id).toBeLessThan(budgets[widget.id] ?? 0);
     }
   });
 
@@ -158,7 +155,10 @@ describe("Overview dashboard cost", () => {
       "activities-by-type",
       "top-owners",
     ]) {
-      expect(await run(id, filters), id).toBeLessThan(20);
+      const cost = await run(id, filters);
+      expect(cost.queries, id).toBeLessThanOrEqual(BUDGET.queries);
+      expect(cost.others, id).toBeLessThanOrEqual(BUDGET.others);
+      if (cost.rows !== null) expect(cost.rows, id).toBeLessThan(20);
     }
   });
 });

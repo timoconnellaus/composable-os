@@ -3,6 +3,7 @@
 // submission by the host, and only by it; the deployment's hourly cap is the pack's setting, a
 // person's to change; a submission is titled after its form. Cloudflare's Turnstile is a stand-in
 // fetch. apps/runner/test/forms.test.ts runs the pack's tools in the sandbox.
+import { flag } from "@composable-os/db";
 import { checkQuestions, type Questions, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import forms from "../../../packs/forms/index.ts";
@@ -228,10 +229,11 @@ describe("a submission to the Forms pack's form", () => {
       certainty: "address",
       via: "site",
       rating: 4,
-      marketing: 1,
       version: 1,
     });
-    expect(unticked).toMatchObject({ certainty: "account", marketing: 0 });
+    expect(flag(ticked?.marketing)).toBe(true);
+    expect(unticked).toMatchObject({ certainty: "account" });
+    expect(flag(unticked?.marketing)).toBe(false);
 
     // Nobody but the host marks it, staff included.
     const staffWrite = invoke(

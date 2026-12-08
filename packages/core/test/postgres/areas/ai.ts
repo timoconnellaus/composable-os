@@ -34,13 +34,5 @@ export const area: PostgresArea = {
     "test/judge.test.ts",
     "test/memory.test.ts",
   ],
-  knownFailures: {
-    // person.erase: records/erase-stores.ts folds emails with instr().
-    "test/ai-embeddings.test.ts": [
-      {
-        name: "removes the person's vectors, their activities' vectors and summaries about them",
-        until: "the records area (records/erase-stores.ts)",
-      },
-    ],
-  },
+  knownFailures: {},
 };

@@ -876,6 +876,24 @@ here (CONTRIBUTING.md, Working in parallel).
   plugin also matches `packs/deals/test/s89-5-parties.test.ts?raw`), and the six files that install
   a pack and the four on the statement meter.
 
+  **Records, second pass** (branch `postgres-2-records`, merged locally): 46 of the area's 48
+  files on Postgres (35 before), one case a known failure (folded-address's D1 query plan and
+  `rows_written`, which have no Postgres twin). Changed: an erase reads and searches an extension
+  table's text columns as text and compares its relations as text (rich text and many-relations
+  are `jsonb` since step 7); a merge writes a many-relation back as `jsonb`; who must read is
+  compared with `valuesEqual` (`jsonb` keeps its own key order); `record.list` gives
+  `mineWhere` the handle; a location's name sorts and compares by `lower(name)`; the current
+  published version is read by the bare flag. Tests in forms both run (`jsonColumn`/
+  `jsonColumnOf`, booleans, quoted aliases, `databaseFailure`); `note-levels` and
+  `person-codes` on `meterDatabase` and the race hook; `search`, `duplicates-rows-read` and
+  `erase-rows-read` seed through `rawSql` in the run's dialect, their statement counts on both
+  and D1's rows read on D1 only. No area's list waits on the records area: entries that pass are
+  off in every list (the ai, bookings, commerce, extensions, finance, messaging, outside and
+  platform lists), and the few still failing name what they stop on now (other areas' tests
+  reading a flag or `jsonb` as D1's text). Not listed: `record-views` (D1's own binding and
+  SQLite's migrations, the extensions area's `record-views.ts`) and `update`
+  (`core_migrations`, step 10).
+
   **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 33 of its 47 test files run on
   Postgres (4 before), 75 cases in them known failures (`areas/outside.ts`; nearly all the records
   area's: `list.ts` NOCASE, `records/transitions.ts`' `IS ?`, `records/erase.ts`, `records/publish.ts`,
@@ -970,7 +988,88 @@ here (CONTRIBUTING.md, Working in parallel).
   core's per-file test schemas have no reader. Residual: `pg_notify` (refused by the validator
   only) and the catalogue's names are visible to the reader.
 
-- **Step 9** — not built — needs: step 2, step 4, step 6, step 7, step 8 — Core's suite green
+- **Step 9** — in progress — branch `postgres-3-step9` — Core's suite green
+  **First part (the unlisted files and the slow test):** of the 52 core test files in no area's list,
+  45 are now listed (after `postgres`'s foundation 3, records and extensions merges): this part
+  lists 35 of them (15 passed already; 20 after their cost meters moved to `meterDatabase` and their
+  own SQLite forms to the common form or a fork on `dialect` in the test, D1 unchanged). The meter
+  gains `largestRoundTrip`; `invoices.test.ts`'s race uses the race hook; `quote.reviseAs` writes
+  `tax_by_rate` as JSON text on both. Known failures left: `update.test.ts` (6: `buildSchema`
+  makes no `core_migrations`, which `createClientSchema` records and `update.*` reads),
+  `today.test.ts` (2: Today's `host.takings` is left out on Postgres, cause not traced),
+  `publishable-author.test.ts` (1: `record.import`'s author-only check), all three fixed in the
+  second part. **The slow test**
+  (`http-isolation.test.ts`, "no response holds a value from B's rows"): about 33,000 HTTP calls,
+  155,000 units (4.7 a call: the schema stamp, the idempotency claim and its release, the audit),
+  connections reused throughout (1.6 s waiting for the pool in all); a unit about 1.2 ms on the local
+  Postgres in workerd against about 0.3 ms a statement on D1. The handle wrote every protocol message
+  of a unit as its own socket write (pg-cloudflare has no cork); it now writes the group as one
+  buffer: a read unit 0.75-0.93 ms to 0.42 ms, a write 0.86-1.1 ms to 0.37-0.44 ms, the case 184 s to
+  119 s at the same load (D1: 46 s). Under a load of 20 to 30 the invoke twin
+  (`audiences-isolation.test.ts`) and four 20-second cases still time out. **Left:** `query` and
+  `deals-dashboards` (`seedDatabase(env.DB)`), the rows-read files `dashboards-rows-read`,
+  `deals`, `rows-read` and `visibility-staff-unchanged` (D1 proxies and rows budgets to rewrite as
+  statement budgets, the last a D1 golden of rows read), and `record-views` (`rebuildRecordViews`
+  takes a D1 binding: a Postgres import carries no views, step 7).
+  **Second part (branch `postgres-4-files`):** those 7 files are listed and pass on both runs.
+  `query`: SQL in the common form or forked on `dialect` where the validators word a refusal
+  differently; a Postgres refusal naming an old view name says its new name, as on D1. The Deals
+  dashboards' SQLite forms are rewritten for Postgres (`DEALS_POSTGRES_SQL`, beside
+  `PACK_POSTGRES_SQL`). The rows-read files count statements on both (the query reader's own
+  `set_config`/`RESET ALL` and catalogue reads left out) and rows on D1 only;
+  `rows-read-meter.ts` is gone. `visibility-staff-unchanged` compares values whatever their key
+  order (a hash of sorted keys, recorded beside D1's exact rows) and statement counts; a boolean
+  exports as `1`/`0` on both; search snippets (`ts_headline`) are left out on Postgres.
+  `rebuildRecordViews` and `importedStateProblems` take the handle (views dropped with CASCADE,
+  the reader's grants re-run on Postgres). `buildSchema` records the baseline in
+  `core_migrations`, so `update.test.ts`'s 6 pass; `today.test.ts`'s 2 were the query reader's
+  statements in its count and a jsonb audit read in the test (Today was right); `restoreVersion`
+  builds values in the content's field order (jsonb had put `about` first), which fixes
+  `publishable-author`. `update.apply` takes `backupTaken` and `update.rollback`
+  `databaseRestored`, passed to the updater (its Postgres path, step 12, refuses without them);
+  `update.status` offers a rollback on Postgres, where a run keeps no bookmark. Known failure
+  left: `deals-dashboards` "lists them read-only…" (`core_extensions.manifest` is jsonb and
+  loses the order views are declared in; making it `json` is a type-map decision, and
+  `pack-roles.ts` reads it with jsonb functions).
+  **The full run's timeouts:** the full local run (`pnpm --filter @composable-os/core test:postgres`,
+  326 files) ran 9 files at once (vitest's default on 10 cores), each building a whole schema
+  (about 13,000 objects) on one container, which ran at nearly all its 10 cores; cases that take
+  0.3-2 s alone took 5-20 times as long (`subscription-sweep-hourly` 1.9 s alone, 20 s in the run;
+  `occupies-cost`'s reconcile 0.4 s, 12.8 s). Before: 1,672 s, 50 failed, every one a timeout or
+  a timed race (load 30, beside a second full core run). `vitest.postgres.config.ts` now runs 4
+  files at once (`COS_POSTGRES_WORKERS` changes it): 705 s, 7,629 passed, none failed (load 5-11).
+  `occupies-cost`'s reconcile case counts statements (two clash passes, six statements) in place of
+  a 1.5 s wall clock; `inbox.test.ts`'s stale known failure is gone. `http-isolation`'s slow case
+  still took 223 s in the run (72 s alone) against its 300 s limit. A schema copied from a template
+  was not built: Postgres has no schema copy (only `CREATE DATABASE … TEMPLATE`, a database a file),
+  and the build is a few seconds of a file's time, not what timed out.
+  **The known failures (branch `postgres-4-known`):** the area lists' known failures went from 59
+  to 8, every one of those the other step-9 session's (`update.test.ts` 6, `today.test.ts` 2);
+  bookings, ai, commerce, messaging, outside and staffing list none. **Source:**
+  `automations/moments.ts` binds its minutes as `CAST(? AS double precision)` (Postgres could
+  not type a bare `$4 IS NOT NULL`); `agreements/people.ts` quotes the `"paidUnsettled"` alias
+  (Postgres folds an unquoted one to lower case, so erase never marked a paid, unsettled
+  purchase's acceptance erased); `record.restoreVersion` copies a version's fields in the
+  object's order, not `jsonb`'s key order, so the first field refused names the refusal on both.
+  **Tests:** the cost tests still on D1's own meter (`daily-digest`, `inbox-cost`,
+  `inbox-saved-replies`, `journeys`, `notification-delivery`, `notifications`, `sync`,
+  `customer-email-change`) are on `meterDatabase()` and hold a number of statements on both runs
+  (measured equal on both), D1's rows_read and `EXPLAIN QUERY PLAN` kept on D1 only
+  (`notifications`' plans read on Postgres too, after `ANALYZE`); the meter keeps each
+  statement's bound values (`MeteredStatement.params`) so a D1 check can explain a read again.
+  The races over `env.DB` (`outside-file-review`, `order-adjustments`) use the race hook,
+  whose `afterRead.matches` now sees the bound values. Staffing's statement-shape cases run on
+  both through `test/replace-shapes.ts`: SQLite's `INSERT OR REPLACE`/`UPDATE OR REPLACE` on
+  D1, and on Postgres the upsert of every column on the key and a plain `UPDATE` (fillers
+  `'x'` in `timestamptz` columns became an ISO time; `core_staff_offer`'s REPLACE is refused as
+  `replaced` on D1, `closed` on Postgres). The tests' own `rowid` (agreement-erase: `ORDER BY
+  at DESC, id DESC`), `LIKE` on `jsonb` (`CAST(… AS text)`), `String()` of a `jsonb` input and
+  flags compared to `1` (`flag()`) moved to the common forms. **D1 only, with the reason in
+  the file** (`it.skipIf(dialect === "postgres")`): `locations`' three re-runs of migration 1390
+  (a Postgres schema starts from the baseline, with no migration to run again) and
+  `folded-address`'s query plan and rows_written. Every changed file passes alone on Postgres
+  and on D1; core's `tsc` passes. Not run: the full Postgres suite (it needs the machine to
+  itself).
 
 - **Step 10** — in progress — branch `postgres-step-10-host` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
   **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1

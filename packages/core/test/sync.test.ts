@@ -1,12 +1,11 @@
 // Email and calendar sync (stage 6 AC3, ADR 0052, ADR 0112): matching, dedupe across mailboxes,
 // threading, deletes, each sharing level, mark-private, suggestion thresholds, job-change
 // signals, sync events, and the rows-read budget of one batch.
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, newId, type SyncItem } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 type IngestOut = {
@@ -426,48 +425,32 @@ describe("job-change signals", () => {
 });
 
 describe("rows read", () => {
-  let rowsRead = 0;
-  // D1's own (rows_read, and the seed on env.DB): the Postgres run has no env.DB, so the meter is
-  // built in the case, which fails there until the foundation's statement meter.
-  const meteredD1 = () =>
-    new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                  if (p === "all") {
-                    return async () => {
-                      const result = await s.all();
-                      rowsRead += result.meta.rows_read;
-                      return result;
-                    };
-                  }
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+  const meter = meterDatabase();
+  /** seedDatabase's D1 surface over the run's database (D1 or the file's Postgres schema). */
+  const seedTarget = {
+    prepare: (sql: string) => rawSql.statement(sql),
+    batch: (statements: unknown[]) => rawSql.batch(statements as RawStatement[]),
+  };
 
   it("a 50-message batch stays on indexes, whatever the table sizes", async () => {
-    await seedDatabase(env.DB, { people: 2000, organisations: 400, activities: 400, tasks: 0 });
+    await seedDatabase(seedTarget, {
+      people: 2000,
+      organisations: 400,
+      activities: 400,
+      tasks: 0,
+      dialect: meter.dialect === "postgres" ? "postgres" : "sqlite",
+    });
     const conn = await connection(alice, "full");
     const warm = Array.from({ length: 50 }, () => mail());
     await ingest(alice, conn, warm);
-    rowsRead = 0;
+    meter.reset();
     const batch = Array.from({ length: 50 }, (_, i) =>
       i % 2 ? mail() : mail({ from: { email: `p${i}@${unique("d")}.org`, name: `P ${i}` } }),
     );
-    await ingest(alice, conn, batch, createCrmDb(meteredD1()));
+    await ingest(alice, conn, batch, meter.db);
     // Lookups by email, domain, external key and provider id, plus settings and the connection.
-    expect(rowsRead).toBeLessThan(1500);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(1500);
+    // A few statements a message, whatever the table sizes (the same on both runs).
+    expect(meter.statements).toBeLessThanOrEqual(165);
   }, 120_000);
 });

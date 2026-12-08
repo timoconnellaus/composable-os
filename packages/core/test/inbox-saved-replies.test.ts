@@ -1,13 +1,11 @@
 // Stage 36 step 3 (ADR 0749): saved replies, Settings → Inbox and a conversation's category,
 // against real D1.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PendingApprovalError, toOperationError } from "../src/errors.ts";
 import { checkManifest } from "../src/extensions/install.ts";
 import { messageStatements, newConversationStatement } from "../src/inbox/index.ts";
 import { type ActingUser, invoke } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest } from "./extension-helpers.ts";
 import { createPerson } from "./fixtures.ts";
 import { context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
@@ -417,27 +415,11 @@ describe("Settings → Inbox and categories", () => {
 });
 
 describe("the saved replies' cost", () => {
-  let statements = 0;
-  // D1's own: the Postgres run has no env.DB, so the meter is built in the case (which fails there
-  // until the foundation's statement meter).
-  const meteredD1 = () =>
-    new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            statements += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+  const meter = meterDatabase();
 
   it("lists a page in the same statements for 3 saved replies as for 150", async () => {
     const few = await createUser("member");
     const many = await createUser("member");
-    const meteredDb = createCrmDb(meteredD1());
     const seed = async (owner: string, count: number) => {
       const now = new Date().toISOString();
       const rows = Array.from({ length: count }, (_, n) => ({
@@ -458,13 +440,13 @@ describe("the saved replies' cost", () => {
     await seed(few.id, 3);
     await seed(many.id, 150);
     const page = async (user: ActingUser) => {
-      statements = 0;
+      meter.reset();
       const out = await invoke(
         "savedReply.list",
         { scope: "mine", limit: 100 },
-        { ...context(user), db: meteredDb },
+        { ...context(user), db: meter.db },
       );
-      return { statements, items: out.items.length, next: out.nextCursor };
+      return { statements: meter.statements, items: out.items.length, next: out.nextCursor };
     };
     const small = await page(few);
     const large = await page(many);

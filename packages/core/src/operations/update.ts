@@ -51,7 +51,11 @@ const runSchema = z.object({
   canRollBack: z.boolean(),
 });
 
-function runOut(row: RunRecord, latestFinished: string | null) {
+/**
+ * A run as update.status gives it. `onPostgres`: the deployment is on Postgres, where an update
+ * takes no bookmark (the provider's backup stands in for it), so a rollback needs none.
+ */
+function runOut(row: RunRecord, latestFinished: string | null, onPostgres = false) {
   return {
     id: row.id,
     kind: row.kind,
@@ -68,7 +72,7 @@ function runOut(row: RunRecord, latestFinished: string | null) {
       row.id === latestFinished &&
       row.kind === "update" &&
       row.status === "succeeded" &&
-      Boolean(row.bookmark && row.from_version),
+      Boolean((row.bookmark || onPostgres) && row.from_version),
   };
 }
 
@@ -146,6 +150,7 @@ export const updateStatus = defineOperation({
     const runs = await loadRuns(ctx);
     const latestFinished = runs.find((r) => r.status !== "running")?.id ?? null;
     const running = runs.find((r) => r.status === "running") ?? null;
+    const postgres = Boolean(state?.postgres);
     return {
       currentVersion: ctx.updater?.currentVersion ?? state?.version ?? null,
       channel: await loadChannel(ctx, state),
@@ -154,8 +159,8 @@ export const updateStatus = defineOperation({
       installedFromRelease: Boolean(state),
       hostname: state?.hostname ?? null,
       cliCommand: cliCommand(),
-      running: running ? runOut(running, latestFinished) : null,
-      runs: runs.map((r) => runOut(r, latestFinished)),
+      running: running ? runOut(running, latestFinished, postgres) : null,
+      runs: runs.map((r) => runOut(r, latestFinished, postgres)),
     };
   },
 });
@@ -397,9 +402,21 @@ export const updateApply = defineOperation({
   description:
     "Update this deployment to a release: pause automations, take a D1 Time Travel bookmark, run " +
     "core migrations, switch all Workers together, smoke-check, resume. A failure rolls back to " +
-    "the installed release and restores the bookmark. Refused when preflight finds a blocker. " +
-    "Human admins only, never from AI or MCP; audited.",
-  input: z.object({ version: versionSchema }),
+    "the installed release and restores the bookmark. On a deployment on Postgres no bookmark " +
+    "is taken: the admin confirms the database provider's backup was taken just before " +
+    "(backupTaken), and the update is refused without it; a failure there redeploys the " +
+    "installed release and keeps the update's migrations. Refused when preflight finds a " +
+    "blocker. Human admins only, never from AI or MCP; audited.",
+  input: z.object({
+    version: versionSchema,
+    backupTaken: z
+      .boolean()
+      .optional()
+      .describe(
+        "On a deployment on Postgres: the database provider's backup was taken just before this " +
+          "update. Required there; not read on D1",
+      ),
+  }),
   output: z.object({
     runId: z.string(),
     status: z.enum(["succeeded", "rolled_back", "failed"]),
@@ -456,6 +473,7 @@ export const updateApply = defineOperation({
       run,
       record,
       automations: automationControlFor(ctx.db),
+      backupTaken: input.backupTaken === true,
     });
     ctx.recordChange({
       object: "deployment",
@@ -485,8 +503,20 @@ export const updateRollback = defineOperation({
   name: "update.rollback",
   description:
     "Undo the last update: redeploy the release it replaced and restore the database to the " +
-    "bookmark taken before it (changes since then are lost). Human admins only; audited.",
-  input: z.object({ runId: z.string() }),
+    "bookmark taken before it (changes since then are lost). On a deployment on Postgres no " +
+    "data is restored: after an update that applied migrations the admin first restores the " +
+    "database from the backup taken before it and confirms so (databaseRestored), and the " +
+    "rollback is refused without it. Human admins only; audited.",
+  input: z.object({
+    runId: z.string(),
+    databaseRestored: z
+      .boolean()
+      .optional()
+      .describe(
+        "On a deployment on Postgres: the database was restored from the backup taken before " +
+          "the update. Required there after an update that applied migrations; not read on D1",
+      ),
+  }),
   output: z.object({ version: z.string() }),
   permission: "settings:manage",
   risk: "destructive",
@@ -510,7 +540,12 @@ export const updateRollback = defineOperation({
     ) {
       throw new ConflictError("Only the most recent successful update can be rolled back");
     }
-    await updater.rollback({ run, state, automations: automationControlFor(ctx.db) });
+    await updater.rollback({
+      run,
+      state,
+      automations: automationControlFor(ctx.db),
+      databaseRestored: input.databaseRestored === true,
+    });
     // The restore rewound core_update_runs: record the update as rolled back, and this rollback.
     const record = runRecorder(ctx);
     await record({ ...run, status: "rolled_back" });

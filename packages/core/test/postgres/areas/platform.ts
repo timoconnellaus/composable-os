@@ -28,25 +28,13 @@ export const area: PostgresArea = {
     "test/redact-env-names.test.ts",
     "test/redact.test.ts",
     "test/retention.test.ts",
+    "test/rows-read.test.ts",
+    "test/s35-6.test.ts",
     "test/setup.test.ts",
     "test/support.test.ts",
     "test/today-items.test.ts",
     "test/today-reach.test.ts",
+    "test/today.test.ts",
   ],
-  knownFailures: {
-    // search.global reads core_search with FTS5's MATCH (step 6's `searchDocs` is not yet its reader).
-    "test/retention.test.ts": [
-      {
-        name: "erases a person that MCP read and that a compacted pending action touched",
-        until: "the records area: search.global onto searchDocs",
-      },
-    ],
-    // user.list orders by `name COLLATE NOCASE` (src/list.ts).
-    "test/support.test.ts": [
-      {
-        name: "approve creates a separate support user until the grant expires; revoke ends it",
-        until: "the records area: COLLATE NOCASE in src/list.ts",
-      },
-    ],
-  },
+  knownFailures: {},
 };

@@ -5,8 +5,6 @@
 // finance:read, from Finance reports' Sales; changes waiting by the approver rules; the inbox);
 // an AI actor's items; a pack not installed or disabled contributing nothing; the 60-second cache
 // per viewer; and a statement count that grows with neither the records nor the declared items.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { defineExtension, defineTool, toManifest, z } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -33,7 +31,7 @@ import {
 import { APPROVALS_READ } from "../src/today/host.ts";
 import { windowsOf } from "../src/today/items.ts";
 import { chunksOf, forgetFailedItems, ITEM_COLUMNS } from "../src/today/pack.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -832,7 +830,7 @@ describe("takings (criterion 3)", () => {
     expect(rows.items.map((r) => r.label)).toEqual(["Ten-class pass"]);
     // Who looked at the money's rows is audited, naming the item and never a figure.
     const audit = await rawSql.first<{ result: string }>(
-      "SELECT result FROM core_audit WHERE operation = 'today.rows' AND user_id = ? ORDER BY at DESC LIMIT 1",
+      "SELECT CAST(result AS text) AS result FROM core_audit WHERE operation = 'today.rows' AND user_id = ? ORDER BY at DESC LIMIT 1",
       admin.id,
     );
     expect(audit?.result).toContain("host.takings");
@@ -863,33 +861,16 @@ describe("a pack not installed, disabled or not shipped (criterion 4)", () => {
 
 // --- (d) Cost, and the cache ------------------------------------------------------------------------
 
-/** A database whose every statement is counted. */
+/** A database whose every statement is counted (the meter, test/database.ts). */
 function metered() {
-  let statements = 0;
-  const binding = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          statements += 1;
-          return target.prepare(query);
-        };
-      }
-      if (prop === "batch") {
-        return (list: D1PreparedStatement[]) => {
-          return target.batch(list);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  return {
-    db: createCrmDb(binding),
-    get statements() {
-      return statements;
-    },
-  };
+  return meterDatabase();
 }
+
+/**
+ * The query reader's own statements around each query on Postgres (packages/db/src/query-sql.ts:
+ * its settings and `RESET ALL`), not counted: a query is one statement on both databases.
+ */
+const QUERY_READER = /^(SELECT pg_catalog\.set_config\(|RESET ALL$)/;
 
 async function statementsOf(user: ActingUser, widgetCache: WidgetCache = memoryWidgetCache()) {
   const m = metered();
@@ -899,7 +880,7 @@ async function statementsOf(user: ActingUser, widgetCache: WidgetCache = memoryW
     {},
     ctxOf(user, MORNING, { db: m.db, widgetCache }),
   )) as Answer;
-  return { statements: m.statements, answer };
+  return { statements: m.log.filter((s) => !QUERY_READER.test(s.sql)).length, answer };
 }
 
 describe("cost (criterion 13, proof d)", () => {

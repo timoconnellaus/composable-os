@@ -44,12 +44,26 @@ export interface UpdaterRuntime {
     run: RunRecord;
     record: (run: RunRecord) => Promise<void>;
     automations: AutomationControl;
+    /**
+     * On a deployment on Postgres (stage 67), which takes no bookmark: the admin's word that the
+     * database provider's backup was taken just before. Without it an update there is refused
+     * before anything changes, as `cos upgrade` refuses without `--backup-taken`. Unread on D1.
+     */
+    backupTaken?: boolean;
   }): Promise<UpdateOutcome>;
-  /** Redeploys `run.from_version` and restores `run.bookmark`. */
+  /**
+   * Redeploys `run.from_version` and restores `run.bookmark`. On Postgres no data is restored:
+   * after an update that applied migrations it is refused unless `databaseRestored`.
+   */
   rollback(input: {
     run: RunRecord;
     state: DeploymentState;
     automations: AutomationControl;
+    /**
+     * On a deployment on Postgres: the admin's word that the database was restored from the
+     * backup taken before the update. Unread on D1, where the bookmark is restored.
+     */
+    databaseRestored?: boolean;
   }): Promise<void>;
 }
 

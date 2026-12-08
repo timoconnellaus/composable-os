@@ -3,6 +3,8 @@
 // copy through the seam; the public reads only the published version, listed and never by an
 // address; the author's fields are refused to staff and every AI on every path; and a review is
 // published only in the states its object lists, and unpublished in the batch that moves it out.
+
+import { flag } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -281,7 +283,7 @@ describe("the author's fields are the author's alone", () => {
       ).toMatchObject({ code: "forbidden", details: { field: "words", reason: "author_only" } });
     }
     const results = await rawSql.all<{ n: number }>(
-      "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'record.update' AND input LIKE ?",
+      "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'record.update' AND CAST(input AS text) LIKE ?",
       `%${id}%`,
     );
     expect(results[0]?.n).toBe(0);
@@ -391,17 +393,19 @@ describe("published only in the listed states, listed only", () => {
     expect((await listed()).some((r) => r.id === id)).toBe(true);
 
     const versions = async () =>
-      rawSql.all<{ version: number; current: number }>(
-        "SELECT version, current FROM core_publish_version WHERE object_type = ? AND record_id = ? ORDER BY version",
-        REVIEW,
-        id,
-      );
+      (
+        await rawSql.all<{ version: number; current: unknown }>(
+          "SELECT version, current FROM core_publish_version WHERE object_type = ? AND record_id = ? ORDER BY version",
+          REVIEW,
+          id,
+        )
+      ).map((row) => ({ version: row.version, current: flag(row.current) }));
     await authorUpdate(id, { state: "withdrawn" });
     expect((await listed()).some((r) => r.id === id)).toBe(false);
     // The versions are kept, none current.
     expect(await versions()).toEqual([
-      { version: 1, current: 0 },
-      { version: 2, current: 0 },
+      { version: 1, current: false },
+      { version: 2, current: false },
     ]);
   });
 
@@ -438,7 +442,7 @@ describe("a publish racing a move out", () => {
   const current = async (object: string, id: string) =>
     (
       await rawSql.first<{ n: number }>(
-        "SELECT count(*) AS n FROM core_publish_version WHERE object_type = ? AND record_id = ? AND current = 1",
+        "SELECT count(*) AS n FROM core_publish_version WHERE object_type = ? AND record_id = ? AND current",
         object,
         id,
       )

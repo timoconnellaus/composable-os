@@ -177,5 +177,11 @@ export default defineConfig({
     setupFiles: ["./test/postgres/schema-per-file.ts"],
     testTimeout: 20_000,
     hookTimeout: 120_000,
+    // Files at once. Every file's statements go to one Postgres, and a file builds a whole schema
+    // first (about 13,000 objects): at vitest's default (one file a core less than the machine has,
+    // 9 here) the container ran at nearly all of its 10 cores, and cases that take 0.3 to 2 s alone
+    // took 5 to 20 times as long and hit their limits (stage 67 step 9's numbers). COS_POSTGRES_WORKERS
+    // changes it for one run.
+    maxWorkers: Number(process.env.COS_POSTGRES_WORKERS) || 4,
   },
 });

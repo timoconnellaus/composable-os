@@ -3,7 +3,7 @@
 // AI actor, every preset, the floor, the adjudicator; what the approver sees; the stale request;
 // who may approve; and what the version history keeps.
 
-import { flag } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -249,7 +249,7 @@ describe("approving a request", () => {
       ),
     );
     const row = await pendingRow(asked.actionId);
-    const preview = JSON.parse(String(row?.preview)) as {
+    const preview = jsonColumn(row?.preview) as {
       object: string;
       id: string;
       diff: Record<string, { before: unknown; after: unknown }>;
