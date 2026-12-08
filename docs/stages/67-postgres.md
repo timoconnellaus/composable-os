@@ -663,7 +663,7 @@ here (CONTRIBUTING.md, Working in parallel).
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
   **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 24 of its 47 test files run on
-  Postgres (4 before), 46 cases in them known failures (`areas/outside.ts`: the records area's
+  Postgres (4 before), 45 cases in them known failures (`areas/outside.ts`: the records area's
   `list.ts` NOCASE, `records/erase.ts` and the merge's `sqlite_master`; messaging's routine-mail
   setting; ai's `guesses.ts` upsert; bookings' locations; platform's approval; extensions'
   `query.sql`; the foundation's statement meter). Changed: `foldedSql` and `mailboxSql` take the
