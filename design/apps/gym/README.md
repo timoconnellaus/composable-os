@@ -68,6 +68,7 @@ Each file's pictures are in the folder beside it, one for each frame.
 | Cancel a booking, more than 4 hours before | [desktop](member/website/cancel-a-booking-in-time.png) |
 | Cancel a booking, late | [desktop](member/website/cancel-a-booking-late.png), [phone](member/website/cancel-a-booking-late-phone.png) |
 | On the waitlist, leave it | [desktop](member/website/on-the-waitlist-leave-it.png) |
+| A class cancelled by the gym | [desktop](member/website/a-class-cancelled-by-the-gym.png) |
 | A full class, join the waitlist | [desktop](member/website/a-full-class-join-the-waitlist.png) |
 
 The top of the website is the library's `SiteHeader`, in the client's brand.
@@ -76,7 +77,7 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 
 - Staff: giving a class back after a late cancel, and the toast after a
   check-in.
-- The website: signing in, a class cancelled by the gym, and the other questions at phone width. The
+- The website: signing in, and the other questions at phone width. The
   page behind a question is not dimmed.
 - The tab bar of the member app has no picture of its own. Its 320 wide frame is in `member/_shell`.
 
