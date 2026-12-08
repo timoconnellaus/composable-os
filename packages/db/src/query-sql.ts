@@ -1081,6 +1081,31 @@ $do$`;
 }
 
 /**
+ * `queryReaderGrants` for the schema a unit's path names (`current_schema()`), for a statement
+ * that does not know its schema's name: the reconciler's plan, which remakes the rec_* views and
+ * so loses their grants (stage 67 step 7). A schema with no reader (a test's, PGlite's in
+ * `cos ext check`) is left as it is.
+ */
+export function queryReaderGrantsHere(): string {
+  return `DO $do$
+DECLARE
+  reader text := ${readerOf("current_schema()")};
+  v text;
+BEGIN
+  IF reader = 'cos_q_none' THEN
+    RETURN;
+  END IF;
+  FOR v IN SELECT c.relname FROM pg_catalog.pg_class c
+    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = current_schema() AND c.relkind IN ('v', 'm') AND c.relname LIKE 'rec\\_%'
+  LOOP
+    EXECUTE format('GRANT SELECT ON %I.%I TO %I', current_schema(), v, reader);
+  END LOOP;
+END
+$do$`;
+}
+
+/**
  * A schema's reader is found while its function is there (`before`, ahead of the DROP SCHEMA) and
  * dropped once the schema is gone (`after`), in the batch that drops the schema.
  */

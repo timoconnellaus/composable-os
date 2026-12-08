@@ -12,6 +12,7 @@
 // - It never touches core_* tables' schema. (Renaming an object re-points the object type of
 //   its tags, links and search entries: data, not schema.)
 import { type CoreDatabase, onPostgres } from "@composable-os/db";
+import { queryReaderGrantsHere } from "@composable-os/db/query-sql";
 import {
   type ExtensionManifest,
   type FieldManifest,
@@ -1527,7 +1528,13 @@ function finishPlan(
   return {
     extension: ext,
     ddl,
-    statements: [...ddl.map(raw), ...dataStatements, ...stateWrites],
+    // A view made again loses its grants: the query reader's are given back (Postgres's alone).
+    statements: [
+      ...ddl.map(raw),
+      ...(onPostgres(db) ? [raw(queryReaderGrantsHere())] : []),
+      ...dataStatements,
+      ...stateWrites,
+    ],
     changes,
     issues,
     next,

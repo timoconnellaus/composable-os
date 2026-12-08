@@ -19,7 +19,8 @@ import {
 export type ParamValue = string | number | null;
 export type ParamValues = Record<string, ParamValue>;
 
-export const ALL_TIME = { from: "0000-01-01T00:00:00.000Z", to: "9999-12-31T23:59:59.999Z" };
+// From year 1: Postgres has no year 0 (an instant compared with '0000-…' is refused there).
+export const ALL_TIME = { from: "0001-01-01T00:00:00.000Z", to: "9999-12-31T23:59:59.999Z" };
 
 export interface DateWindow {
   from: string;

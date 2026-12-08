@@ -283,6 +283,15 @@ Query SQL (a dashboard widget's, a saved query's, the assistant's) runs on Postg
   validator refuses it), and the catalogue's names (schemas, which are client ids, tables,
   columns) are visible to the reader; their rows are not.
 
+**Core's callers** (stage 67 step 5): `query.sql`, a dashboard widget and a Today item go
+through `runReadOnlySql` (`packages/core/src/operations/query.ts`), which on Postgres runs
+`runQuerySql` with the `?`/`?NNN` parameters numbered `$N`, its refusals as query.sql's own and
+its timeout as `QueryTimeoutError`; a dashboard's save is checked by `checkQuerySql` (Postgres's
+validator there). `schemaObjectNames` reads the catalogue; the Overview is
+`OVERVIEW_DASHBOARD_ON_POSTGRES` there; `ALL_TIME` starts in year 1. The reconciler gives the
+reader its grants back after it remakes the views (`queryReaderGrantsHere`, a schema with no
+reader left alone), and a test file's schema (`buildSchema`) has a reader, dropped with it.
+
 `test-postgres/query-sql.test.ts` holds the boundary with the validator bypassed;
 `query-sql-validator.test.ts` the validator; `dashboards.test.ts` the dashboards below.
 

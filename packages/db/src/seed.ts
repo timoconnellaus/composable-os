@@ -7,7 +7,7 @@
 //     runs `wrangler d1 execute DB --local --file …`.
 //
 // The output is the same for the same options (seeded PRNG, fixed clock), ids are valid prefixed
-// ULIDs, and every insert is `INSERT OR IGNORE`, so seeding twice is harmless. Search triggers
+// ULIDs, and every insert is `ON CONFLICT DO NOTHING`, so seeding twice is harmless. Search triggers
 // (migration 0006) index everything as it is inserted.
 //
 // This file must stay runnable by Node's type stripping: no imports, enums or parameter properties.
@@ -17,6 +17,11 @@ export interface SeedOptions {
   organisations?: number;
   activities?: number;
   tasks?: number;
+  /**
+   * The database the statements are for (stage 67): `postgres` casts what Postgres cannot type
+   * from a literal. Default `sqlite` (D1, `wrangler d1 execute`).
+   */
+  dialect?: "sqlite" | "postgres";
   /** PRNG seed; different seeds give different (still deterministic) data. */
   seed?: number;
   /** Rows per multi-row INSERT. Keep statements under D1's 100 KB statement limit. */
@@ -200,8 +205,10 @@ function mulberry32(seed: number): () => number {
 }
 
 /** SQL string literal. Values come from this file's word lists, but quote properly anyway. */
-function q(value: string | number | null): string {
+function q(value: string | number | boolean | null): string {
   if (value === null) return "NULL";
+  // TRUE and FALSE: SQLite stores 1 and 0; Postgres's boolean columns take no number.
+  if (typeof value === "boolean") return value ? "TRUE" : "FALSE";
   if (typeof value === "number") return String(value);
   return `'${value.replace(/'/g, "''")}'`;
 }
@@ -232,7 +239,11 @@ export function generateSeed(options: SeedOptions = {}): SeedResult {
   const iso = () => new Date(clock).toISOString();
 
   const tables = new Map<string, { columns: string[]; rows: string[] }>();
-  const insert = (table: string, columns: string[], values: (string | number | null)[]) => {
+  const insert = (
+    table: string,
+    columns: string[],
+    values: (string | number | boolean | null)[],
+  ) => {
     let entry = tables.get(table);
     if (!entry) {
       entry = { columns, rows: [] };
@@ -258,7 +269,7 @@ export function generateSeed(options: SeedOptions = {}): SeedResult {
     insert(
       "core_organisation_domains",
       ["id", "organisation_id", "domain", "is_primary", "position", "created_at"],
-      [`dom_${ulid()}`, id, domain, 1, 0, now],
+      [`dom_${ulid()}`, id, domain, true, 0, now],
     );
     orgs.push({ id, name });
   }
@@ -282,7 +293,7 @@ export function generateSeed(options: SeedOptions = {}): SeedResult {
     insert(
       "core_person_emails",
       ["id", "person_id", "email", "label", "is_primary", "position", "created_at"],
-      [`eml_${ulid()}`, id, email, "work", 1, 0, now],
+      [`eml_${ulid()}`, id, email, "work", true, 0, now],
     );
     const digits = String(Math.floor(rand() * 1e8)).padStart(8, "0");
     insert(
@@ -297,7 +308,7 @@ export function generateSeed(options: SeedOptions = {}): SeedResult {
         "position",
         "created_at",
       ],
-      [`phn_${ulid()}`, id, `+61 2 ${digits}`, `+612${digits}`, "work", 1, 0, now],
+      [`phn_${ulid()}`, id, `+61 2 ${digits}`, `+612${digits}`, "work", true, 0, now],
     );
     const org = orgs.length ? (i === 0 ? orgs[0] : pick(orgs)) : undefined;
     if (org) {
@@ -313,7 +324,7 @@ export function generateSeed(options: SeedOptions = {}): SeedResult {
           "created_at",
           "updated_at",
         ],
-        [`aff_${ulid()}`, id, org.id, pick(TITLES), 1, 1, now, now],
+        [`aff_${ulid()}`, id, org.id, pick(TITLES), true, true, now, now],
       );
     }
     people.push({ id, name: display, orgId: org?.id ?? null });
@@ -398,17 +409,25 @@ export function generateSeed(options: SeedOptions = {}): SeedResult {
     }
   }
 
+  // Postgres names a VALUES list's columns in its alias and casts the instants; SQLite takes no
+  // alias list and calls them column1, column2 ….
+  const newPeople = (columns: string[], values: string) =>
+    options.dialect === "postgres"
+      ? `SELECT ${columns.map((c) => (c.endsWith("ed_at") ? `CAST(v.${c} AS timestamptz)` : `v.${c}`)).join(", ")} FROM (VALUES ${values}) AS v(${columns.join(", ")}) WHERE v.id NOT IN (SELECT id FROM core_person)`
+      : `SELECT * FROM (VALUES ${values}) WHERE column1 NOT IN (SELECT id FROM core_person)`;
   const toStatements = (from: Map<string, { columns: string[]; rows: string[] }>) => {
     const out: string[] = [];
     for (const [table, { columns, rows }] of from) {
       for (let i = 0; i < rows.length; i += chunk) {
         const values = rows.slice(i, i + chunk).join(", ");
-        // A Person is never inserted over one that exists: a trigger aborts it even under OR IGNORE
-        // (migration 0851), so a second seed skips the people already there.
+        // A Person is never inserted over one that exists: a trigger aborts it even under ON
+        // CONFLICT DO NOTHING (migration 0851), so a second seed skips the people already there.
+        // Postgres types a VALUES list in a FROM by its literals (text), so its instants are cast
+        // there; a plain VALUES takes each literal as its column's type on both.
         out.push(
           table === "core_person"
-            ? `INSERT OR IGNORE INTO ${table} (${columns.join(", ")}) SELECT * FROM (VALUES ${values}) WHERE column1 NOT IN (SELECT id FROM core_person)`
-            : `INSERT OR IGNORE INTO ${table} (${columns.join(", ")}) VALUES ${values}`,
+            ? `INSERT INTO ${table} (${columns.join(", ")}) ${newPeople(columns, values)} ON CONFLICT DO NOTHING`
+            : `INSERT INTO ${table} (${columns.join(", ")}) VALUES ${values} ON CONFLICT DO NOTHING`,
         );
       }
     }
@@ -495,7 +514,7 @@ export function generateSeed(options: SeedOptions = {}): SeedResult {
         final.type,
         expected,
         final.probability,
-        0,
+        false,
         owners.length ? (owners[i % owners.length] as string) : null,
         org.id,
         pick(DEAL_SOURCES),

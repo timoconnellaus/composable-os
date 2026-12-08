@@ -9,7 +9,7 @@ import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
 import type { HandlerContext } from "../operation.ts";
-import { runReadOnlySql, schemaObjectNames, validateReadOnlySql } from "../operations/query.ts";
+import { checkQuerySql, runReadOnlySql, schemaObjectNames } from "../operations/query.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { cacheApiWidgetCache, visibilityScope, type WidgetCache, widgetCacheKey } from "./cache.ts";
 import { bindNamedParams, type ParamValues, resolveParams } from "./params.ts";
@@ -226,7 +226,7 @@ export async function validateDashboardSpec(
     try {
       if (widget.sql && widget.type !== "markdown") {
         const bound = bindNamedParams(widget.sql, {}, allowed);
-        validateReadOnlySql(bound.sql, names);
+        await checkQuerySql(db, bound.sql, names);
       }
       if (widget.clickThrough) {
         const object = getObject(widget.clickThrough.object);

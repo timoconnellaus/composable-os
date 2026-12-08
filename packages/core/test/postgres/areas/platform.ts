@@ -27,6 +27,7 @@ export const area: PostgresArea = {
     "test/redact.test.ts",
     "test/retention.test.ts",
     "test/support.test.ts",
+    "test/today-items.test.ts",
   ],
   knownFailures: {
     "test/assignment.test.ts": [
@@ -82,13 +83,6 @@ export const area: PostgresArea = {
       {
         name: "sets owner, industry, parent and tags, posting timeline changes for owner and parent",
         until: "the records area: ON CONFLICT in src/records/tags.ts",
-      },
-    ],
-    "test/client-scope.test.ts": [
-      // schemaNames reads sqlite_master (dashboards/run.ts).
-      {
-        name: "keeps each client's schema names apart (dashboards' and Today's validator)",
-        until: "the extensions area: sqlite_master in dashboards/run.ts",
       },
     ],
     // Runs migration 0600, a data migration written in SQLite's SQL (json_set, json_extract) for

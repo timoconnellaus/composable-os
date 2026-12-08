@@ -5,7 +5,7 @@
 // until they choose another. Widgets run through the query.sql guards with bound named params,
 // row and time limits, and a 60 s Cache API result cache; nothing here writes on read.
 
-import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, onPostgres } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import type { Kysely } from "kysely";
@@ -13,6 +13,7 @@ import { z } from "zod";
 import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
 import { describePrompt, extractJson } from "../dashboards/describe.ts";
 import { OVERVIEW_DASHBOARD, OVERVIEW_DASHBOARD_ID } from "../dashboards/overview.ts";
+import { OVERVIEW_DASHBOARD_ON_POSTGRES } from "../dashboards/overview-postgres.ts";
 import { runWidget, validateDashboardSpec } from "../dashboards/run.ts";
 import {
   type DashboardSpec,
@@ -96,7 +97,11 @@ export async function shippedDashboards(db: Kysely<CoreDatabase>): Promise<Shipp
     .where("status", "=", "active")
     .orderBy("id")
     .execute();
-  const out: ShippedDashboard[] = [{ ...OVERVIEW_DASHBOARD, home: false }];
+  // On Postgres the Overview's widgets in Postgres's SQL (stage 67 step 8), until the switch.
+  const overview = onPostgres(db)
+    ? { ...OVERVIEW_DASHBOARD, spec: OVERVIEW_DASHBOARD_ON_POSTGRES }
+    : OVERVIEW_DASHBOARD;
+  const out: ShippedDashboard[] = [{ ...overview, home: false }];
   for (const row of rows) {
     const manifest = jsonColumn(row.manifest) as {
       dashboards?: Record<string, { title: string; description?: string; home?: boolean }>;

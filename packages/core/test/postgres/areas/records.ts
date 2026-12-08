@@ -30,6 +30,7 @@ export const area: PostgresArea = {
     "test/affiliation.test.ts",
     "test/count.test.ts",
     "test/create-many.test.ts",
+    "test/document-field.test.ts",
     "test/duplicates-normalise.test.ts",
     "test/duplicates.test.ts",
     "test/erase-assistant.test.ts",
