@@ -30,7 +30,7 @@ export interface PostgresList {
   knownFailures: Record<string, KnownFailure[]>;
 }
 
-const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+const here = (path: string) => fileURLToPath(new URL(path, import.meta.url).href);
 
 /**
  * The app's D1 config, loaded with `COS_TEST_DB=postgres` set first (so its `withClientDb` and

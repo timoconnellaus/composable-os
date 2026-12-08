@@ -55,17 +55,21 @@ export function usingPostgres(env: NodeJS.ProcessEnv = process.env): boolean {
 }
 
 /** The setup file that puts the file's schema where `env.DB` was, on Postgres. */
-export const POSTGRES_SETUP_FILE = fileURLToPath(new URL("./postgres-env-db.ts", import.meta.url));
+export const POSTGRES_SETUP_FILE = fileURLToPath(
+  new URL("./postgres-env-db.ts", import.meta.url).href,
+);
 
 /** The setup file that swaps `env.DB`; it runs before the suite's own setup files. */
-export const CLIENT_DB_SETUP_FILE = fileURLToPath(new URL("./use-client-db.ts", import.meta.url));
+export const CLIENT_DB_SETUP_FILE = fileURLToPath(
+  new URL("./use-client-db.ts", import.meta.url).href,
+);
 
 let bundled: Promise<string> | undefined;
 
 /** testing/client-db-worker.ts as one module, built once per run. */
 function clientDbWorkerScript(): Promise<string> {
   bundled ??= build({
-    entryPoints: [fileURLToPath(new URL("./client-db-worker.ts", import.meta.url))],
+    entryPoints: [fileURLToPath(new URL("./client-db-worker.ts", import.meta.url).href)],
     bundle: true,
     format: "esm",
     platform: "neutral",

@@ -649,12 +649,12 @@ describe("erase and merge (what a link table needs now)", { timeout: 90_000 }, (
 describe("a personal link never waits for a person (the review's M1)", { timeout: 90_000 }, () => {
   /** Whatever the host kept that could hold a link: pending actions, the log, the audit. */
   async function nothingKeptHoldsALink() {
-    const kept = await rawSql.batch([
-      rawSql.statement("SELECT * FROM core_pending_action"),
-      rawSql.statement("SELECT * FROM core_routine_mail"),
-      rawSql.statement("SELECT input, result, error FROM core_audit"),
+    const kept = await Promise.all([
+      rawSql.all("SELECT * FROM core_pending_action"),
+      rawSql.all("SELECT * FROM core_routine_mail"),
+      rawSql.all("SELECT input, result, error FROM core_audit"),
     ]);
-    const text = JSON.stringify(kept.map((r) => r.results));
+    const text = JSON.stringify(kept);
     expect(text).not.toContain("/form?t=");
   }
   const linksAbout = async (bookingId: string) =>
