@@ -39,7 +39,8 @@ export async function replaceItself(
   key: readonly string[],
   where: string,
 ): Promise<string> {
-  if (dialect === "d1") return `INSERT OR REPLACE INTO ${table} SELECT * FROM ${table} WHERE ${where}`;
+  if (dialect === "d1")
+    return `INSERT OR REPLACE INTO ${table} SELECT * FROM ${table} WHERE ${where}`;
   const columns = await tableColumns(db, table);
   const source = `SELECT ${columns.join(", ")} FROM ${table} WHERE ${where}`;
   return insertOrReplace(table, columns, key, source);

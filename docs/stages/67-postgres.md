@@ -1022,6 +1022,33 @@ here (CONTRIBUTING.md, Working in parallel).
   still took 223 s in the run (72 s alone) against its 300 s limit. A schema copied from a template
   was not built: Postgres has no schema copy (only `CREATE DATABASE … TEMPLATE`, a database a file),
   and the build is a few seconds of a file's time, not what timed out.
+  **The known failures (branch `postgres-4-known`):** the area lists' known failures went from 59
+  to 8, every one of those the other step-9 session's (`update.test.ts` 6, `today.test.ts` 2);
+  bookings, ai, commerce, messaging, outside and staffing list none. **Source:**
+  `automations/moments.ts` binds its minutes as `CAST(? AS double precision)` (Postgres could
+  not type a bare `$4 IS NOT NULL`); `agreements/people.ts` quotes the `"paidUnsettled"` alias
+  (Postgres folds an unquoted one to lower case, so erase never marked a paid, unsettled
+  purchase's acceptance erased); `record.restoreVersion` copies a version's fields in the
+  object's order, not `jsonb`'s key order, so the first field refused names the refusal on both.
+  **Tests:** the cost tests still on D1's own meter (`daily-digest`, `inbox-cost`,
+  `inbox-saved-replies`, `journeys`, `notification-delivery`, `notifications`, `sync`,
+  `customer-email-change`) are on `meterDatabase()` and hold a number of statements on both runs
+  (measured equal on both), D1's rows_read and `EXPLAIN QUERY PLAN` kept on D1 only
+  (`notifications`' plans read on Postgres too, after `ANALYZE`); the meter keeps each
+  statement's bound values (`MeteredStatement.params`) so a D1 check can explain a read again.
+  The races over `env.DB` (`outside-file-review`, `order-adjustments`) use the race hook,
+  whose `afterRead.matches` now sees the bound values. Staffing's statement-shape cases run on
+  both through `test/replace-shapes.ts`: SQLite's `INSERT OR REPLACE`/`UPDATE OR REPLACE` on
+  D1, and on Postgres the upsert of every column on the key and a plain `UPDATE` (fillers
+  `'x'` in `timestamptz` columns became an ISO time; `core_staff_offer`'s REPLACE is refused as
+  `replaced` on D1, `closed` on Postgres). The tests' own `rowid` (agreement-erase: `ORDER BY
+  at DESC, id DESC`), `LIKE` on `jsonb` (`CAST(… AS text)`), `String()` of a `jsonb` input and
+  flags compared to `1` (`flag()`) moved to the common forms. **D1 only, with the reason in
+  the file** (`it.skipIf(dialect === "postgres")`): `locations`' three re-runs of migration 1390
+  (a Postgres schema starts from the baseline, with no migration to run again) and
+  `folded-address`'s query plan and rows_written. Every changed file passes alone on Postgres
+  and on D1; core's `tsc` passes. Not run: the full Postgres suite (it needs the machine to
+  itself).
 
 - **Step 10** — in progress — branch `postgres-step-10-host` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
   **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1

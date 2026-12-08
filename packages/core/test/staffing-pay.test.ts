@@ -1273,10 +1273,7 @@ describe("the lock (criterion 10)", () => {
     ).rejects.toThrow(fixed);
     await expect(raw("DELETE FROM core_pay_period WHERE id = ?", periodId)).rejects.toThrow(fixed);
     await expect(
-      raw(
-        await replaceItself("core_pay_period", ["id"], "id = ?"),
-        periodId,
-      ),
+      raw(await replaceItself("core_pay_period", ["id"], "id = ?"), periodId),
     ).rejects.toThrow(fixed);
     const totals = await pay<Totals>("staffing.payPeriod.totals", { start: START });
     expect(totals.minutes).toBe(610);

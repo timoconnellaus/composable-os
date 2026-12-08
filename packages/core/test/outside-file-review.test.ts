@@ -9,8 +9,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
 import { planMembers } from "../src/outside/ingest.ts";
 import { rawSql } from "./database.ts";
-import { racingDatabase } from "./racing-database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 const NOW = "2026-11-24T09:00:00.000Z";
 const char = (code: number) => String.fromCharCode(code);

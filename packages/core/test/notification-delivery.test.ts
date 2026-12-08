@@ -829,13 +829,9 @@ describe("cost", () => {
       "SELECT count(*) AS n FROM core_notification_delivery WHERE created_at >= '2030-06-01'",
     );
     meter.reset();
-    const result = await purgeNotificationDeliveries(
-      meter.db.query,
-      "2030-06-01T00:00:00.000Z",
-      {
-        chunk: 1000,
-      },
-    );
+    const result = await purgeNotificationDeliveries(meter.db.query, "2030-06-01T00:00:00.000Z", {
+      chunk: 1000,
+    });
     expect(result).toEqual({ deleted: 3000, more: false });
     rowsReadBelow(3000 * 8);
     expect(meter.statements).toBeLessThanOrEqual(4);

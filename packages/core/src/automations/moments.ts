@@ -112,8 +112,7 @@ async function minutesPlan(
   const setting = settingValue === null ? null : clampMinutes(settingValue);
   const orSetting = (own: RawBuilder<unknown>) =>
     sql<number | null>`coalesce(${clamp(db, own)}, ${setting})`;
-  if (!minutes.field)
-    return { expr: boundMinutes(setting), join: null, max: setting ?? 0 };
+  if (!minutes.field) return { expr: boundMinutes(setting), join: null, max: setting ?? 0 };
   const parts = minutes.field.split(".");
   if (parts.length === 1) {
     const field = def.fields.find((f) => f.name === parts[0]);

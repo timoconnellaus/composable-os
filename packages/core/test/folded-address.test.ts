@@ -80,30 +80,30 @@ describe("the folded address", () => {
   it.skipIf(dialect === "postgres")(
     "is looked up through migration 0955's index, and writing an address costs no more for it",
     async () => {
-    const tag = unique("plan").toLowerCase();
-    const person = await addPerson([`${tag}+1@x.example`]);
-    const compiled = samePeople(db.query, person).compile();
-    const results = await rawSql.all<{ detail: string }>(
-      `EXPLAIN QUERY PLAN ${compiled.sql}`,
-      ...compiled.parameters,
-    );
-    expect(results.map((r) => r.detail).join("\n")).toMatch(/core_person_emails_folded_idx/);
-    // Nothing is written beside the address itself: no trigger on it (review of step 2: a
-    // trigger keeping a stored folded form doubled every address write through search's).
-    const triggers = await rawSql.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'core_person_emails' AND sql LIKE '%instr%'",
-    );
-    expect(triggers).toEqual([]);
-    // D1's rows_written: kept on env.DB until the cost tests are rewritten (stage 67, rows_read).
-    const d1: D1Database = env.DB;
-    const written = ({ sql, params }: RawStatement) =>
-      d1
-        .prepare(sql)
-        .bind(...params)
-        .run();
-    const tagged = await written(emailRow(person, `${tag}+2@x.example`, 1));
-    const plain = await written(emailRow(person, `${tag}.plain@x.example`, 2));
-    expect(tagged.meta.rows_written).toBe(plain.meta.rows_written);
+      const tag = unique("plan").toLowerCase();
+      const person = await addPerson([`${tag}+1@x.example`]);
+      const compiled = samePeople(db.query, person).compile();
+      const results = await rawSql.all<{ detail: string }>(
+        `EXPLAIN QUERY PLAN ${compiled.sql}`,
+        ...compiled.parameters,
+      );
+      expect(results.map((r) => r.detail).join("\n")).toMatch(/core_person_emails_folded_idx/);
+      // Nothing is written beside the address itself: no trigger on it (review of step 2: a
+      // trigger keeping a stored folded form doubled every address write through search's).
+      const triggers = await rawSql.all<{ name: string }>(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'core_person_emails' AND sql LIKE '%instr%'",
+      );
+      expect(triggers).toEqual([]);
+      // D1's rows_written: kept on env.DB until the cost tests are rewritten (stage 67, rows_read).
+      const d1: D1Database = env.DB;
+      const written = ({ sql, params }: RawStatement) =>
+        d1
+          .prepare(sql)
+          .bind(...params)
+          .run();
+      const tagged = await written(emailRow(person, `${tag}+2@x.example`, 1));
+      const plain = await written(emailRow(person, `${tag}.plain@x.example`, 2));
+      expect(tagged.meta.rows_written).toBe(plain.meta.rows_written);
     },
   );
 
