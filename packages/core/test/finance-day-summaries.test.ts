@@ -756,12 +756,13 @@ describe("who may", () => {
   });
 
   it("the audit log names the report and version, never a figure", async () => {
-    const results = await rawSql.all<{ operation: string; result: string | null }>(
+    // `result` is JSON: text on D1, parsed on Postgres.
+    const results = await rawSql.all<{ operation: string; result: unknown }>(
       "SELECT operation, result FROM core_audit WHERE operation IN ('finance.report', 'finance.export', 'finance.entries')",
     );
     expect(results.length).toBeGreaterThan(0);
     for (const r of results) {
-      expect(r.result ?? "").not.toMatch(/11000|5500|47000|HYPERLINK|Ada Buyer/);
+      expect(JSON.stringify(r.result ?? null)).not.toMatch(/11000|5500|47000|HYPERLINK|Ada Buyer/);
     }
   });
 });
