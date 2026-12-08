@@ -7,7 +7,7 @@ and amends ADRs [0002](0002-d1-real-tables.md), [0210](0210-hosted-deployments-o
 [0610](0610-three-homes-for-a-client-hosted-by-default.md),
 [0611](0611-one-host-a-database-per-client.md) and
 [0612](0612-clientdb-a-durable-object-behind-the-d1-interface.md). The database move is designed in
-[stage 67](../stages/67-postgres.md), which is a proposal until the owner agrees it.
+[stage 67](../stages/67-postgres.md), whose spec the owner agreed the same day.
 
 ## Context
 Three things stood on 2026-12-08.
@@ -94,4 +94,5 @@ to put at risk.
   namespace.
 - **The move is a port of the code as well as the data.** With Postgres's own types, every query
   and type that treats a boolean as 0 or 1, a date as text or JSON as a string changes.
-- **Not decided here:** how the switch is made. Stage 67 asks.
+- **The first gym's host,** set up on D1 in its own Cloudflare account, is not upgraded past the
+  switch; it is installed again on the fleet once the move is built. No data is carried.

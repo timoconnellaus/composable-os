@@ -18,9 +18,8 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architec
 `packages/core/test/helpers.ts`, `packages/release/src/deploy.ts`, `fleet.ts` and `operator.ts`,
 `packages/auth/src/better-auth.ts`.
 
-Status: **spec proposed (2026-12-08)**, replacing the proposal of 2026-11-26 ("Postgres as a
-second database"), which was never agreed. Not built until the owner agrees it and answers the
-questions at its end.
+Status: **spec agreed (owner, 2026-12-08)**. It replaces the proposal of 2026-11-26 ("Postgres as
+a second database"), which was never agreed.
 
 [ADR 1101](../adr/1101-postgres-the-only-database.md) decided that Postgres is the only database,
 on Cloudflare and on AWS. This stage makes that true: the host's records, rules and queries move
@@ -128,6 +127,8 @@ land every day until the switch.
 | 7 | **One fleet for every product** | 2026-12-08 |
 | 8 | **The Cloudflare fleet's Postgres is Neon** | 2026-12-08, this spec's interview |
 | 9 | **Postgres's own types:** "properly move to postgres types". Booleans, dates, times and JSON stop being SQLite's integers and text. Keeping the SQLite shapes for the move was recommended and not chosen | 2026-12-08, this spec's interview |
+| 10 | **The switch is one merge after a short freeze** of migrations and core SQL, the move built on one branch until then | 2026-12-08, this spec's interview |
+| 11 | **No deployed host's data is carried over.** Staging and demo hosts are installed again on Postgres. The first gym's host is set up in its own Cloudflare account on D1; it is moved onto the fleet once this is built, as a fresh install | 2026-12-08, this spec's interview |
 
 Withdrawn with ADR 1101: two databases behind one query layer, a twin migration set, a portable
 SQL subset for dashboards, core's suite on both databases, and "the build starts after stage 66
@@ -362,7 +363,7 @@ the switch is made.
   skill (`skills/add-automations-tools-dashboards`) teach the new functions.
 - **Saved SQL.** A dashboard a person or the assistant saved with SQLite functions fails
   validation after the switch and says which function to change. No host holds saved SQL that
-  must be kept (question 2).
+  must be kept (decision 11).
 
 ### Search
 
@@ -439,7 +440,7 @@ the two-database layer ADR 1101 removed.
 - Moving the state of Durable Objects into Postgres: stages 72 and 73.
 - Native types beyond decision 9's: ids as `uuid`, enumerated text as `enum` types, arrays,
   ranges. Each can come later, table by table.
-- Carrying data from a SQLite database to Postgres (question 2).
+- Carrying data from a SQLite database to Postgres (decision 11).
 - The parked control plane (`hosts/crm/apps/control`); removing it and the namespace placement
   is COS-69.
 - Timing pages against today's numbers, as a gate or a step (the owner, 2026-12-08).
@@ -556,19 +557,16 @@ once 3 and 5 are in. Steps 10 to 12 can start once the handle and the baseline e
 
 ## Questions for the owner
 
-1. **Is the switch one merge after a short freeze, as described in "The switch"?** Recommended:
-   yes. The other way is to stop every stage that touches the database now until the move is
-   done, which is simpler to run and stops most of the platform's work for its length.
-3. **Does any deployed host hold data or saved dashboards that must be carried over?**
-   Recommended answer if true: no; the staging and demo hosts are installed again on Postgres.
-   If one does, carrying it (an export from SQLite read into a schema) is added as a step.
+None open. The four asked on 2026-12-08 are decisions 8 to 11. Until the first gym's host is moved
+onto the fleet, it stays on the last release made before the switch: a release after the switch
+cannot upgrade a D1 host.
 
 ## Status
 
-Spec proposed (2026-12-08). No build step is built yet. Each build step changes its own bullet
+Spec agreed (owner, 2026-12-08). No build step is built yet. Each build step changes its own bullet
 here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: the owner's agreement on the spec — The handle, a local server and the test run
+- **Step 1** — not built — The handle, a local server and the test run
 
 - **Step 2** — not built — needs: step 1 — Errors: the normal form, the decoder, `errors.ts` on a table
 
