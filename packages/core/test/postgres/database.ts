@@ -6,6 +6,7 @@
 import { env } from "cloudflare:workers";
 import { CORE_SCHEMA_VERSION, type CrmDb, databaseOf, numberPlaceholders } from "@composable-os/db";
 import { createPostgresCrmDb } from "@composable-os/db/postgres";
+import { copySchema, dropSchemaCopy } from "@composable-os/db/postgres-draft";
 import { buildSchema, createEmptySchema } from "@composable-os/db/testing/postgres-baseline";
 import { CompiledQuery } from "kysely";
 import { type DatabaseMeter, meterPostgres } from "../database-meter.ts";
@@ -95,6 +96,12 @@ export function secondDatabase(
       })();
       return made;
     },
+    async copyOfRun() {
+      alsoDrop(second);
+      const copied = await copySchema(pool, schema, second);
+      return { filledAt: copied.filledAt, method: "copy" };
+    },
+    throwAway: () => dropSchemaCopy(pool, second),
   };
   seconds.set(name, value);
   return value;

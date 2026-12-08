@@ -1877,7 +1877,7 @@ function withEditedOptions(
       if (!edited || !field.definition.editableOptions) return field;
       const options = mergeOptions(
         (field.definition.options ?? []) as FieldOption[],
-        JSON.parse(edited) as FieldOption[],
+        jsonColumn<FieldOption[]>(edited),
       );
       return {
         ...field,

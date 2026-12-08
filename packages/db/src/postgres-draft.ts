@@ -87,12 +87,20 @@ export function draftDatabase(
 }
 
 /** Throws a client's preview copy away (holding the copy's lock); nothing when there is none. */
-export async function dropDraftSchema(
+export function dropDraftSchema(
   connection: PostgresConnection,
   client: ClientId | string,
   options: DraftSchemaOptions = {},
 ): Promise<void> {
-  const draft = schemasOf(client, options).draft;
+  return dropSchemaCopy(connection, schemasOf(client, options).draft);
+}
+
+/**
+ * Throws the copy in schema `draft` away, by its name (`dropDraftSchema` names a client's): core's
+ * tests, whose live schema is no client's, copy theirs to a schema beside it.
+ */
+export async function dropSchemaCopy(connection: PostgresConnection, draft: string): Promise<void> {
+  assertSchemaName(draft);
   const reader = dropQueryReaderStatements(draft);
   await createPostgresCrmDb({ connection, schema: draft }).batch([
     CompiledQuery.raw(reader.before),
@@ -574,13 +582,28 @@ export interface CopyClientSchemaOptions extends DraftSchemaOptions {
  * batch; a failure leaves what was there before (the old copy, or none). Throws, writing nothing,
  * when the client has no schema or its schema holds what the copy does not make.
  */
-export async function copyClientSchema(
+export function copyClientSchema(
   connection: PostgresConnection,
   client: ClientId | string,
   options: CopyClientSchemaOptions = {},
 ): Promise<DraftCopied> {
-  const now = options.now ?? Date.now;
   const { source, draft } = schemasOf(client, options);
+  return copySchema(connection, source, draft, options);
+}
+
+/**
+ * Copies schema `source` to `draft` as `copyClientSchema` does a client's, by the schemas' names:
+ * core's tests, whose live schema is no client's, copy theirs to a schema beside it.
+ */
+export async function copySchema(
+  connection: PostgresConnection,
+  source: string,
+  draft: string,
+  options: Pick<CopyClientSchemaOptions, "now" | "testing"> = {},
+): Promise<DraftCopied> {
+  if (source === draft) throw new RangeError("a copy's schema cannot be its source's");
+  assertSchemaName(source);
+  const now = options.now ?? Date.now;
   const db = createPostgresCrmDb({ connection, schema: assertSchemaName(draft) });
   const started = now();
   for (let attempt = 1; ; attempt += 1) {

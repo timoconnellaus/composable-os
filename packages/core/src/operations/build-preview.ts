@@ -195,11 +195,14 @@ export const buildWouldHaveSent = defineOperation({
     const draft = await loadDraft(ctx.db);
     if (!preview || draft?.copy_state !== "filled") return { items: [] };
     try {
-      const { results } = await preview
+      const items = await preview
         .database()
-        .prepare("SELECT at, words FROM core_build_would_send ORDER BY at DESC LIMIT 50")
-        .all<{ at: string; words: string }>();
-      return { items: results };
+        .query.selectFrom("core_build_would_send")
+        .select(["at", "words"])
+        .orderBy("at", "desc")
+        .limit(50)
+        .execute();
+      return { items };
     } catch {
       return { items: [] };
     }

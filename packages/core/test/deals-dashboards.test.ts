@@ -3,8 +3,6 @@
 // click-through lists exactly the deals it counted on seeded data (AC5); Sales overview is the
 // default Home; the shipped saved views resolve their relative values; the board groups deals by
 // stage (a relation); the default-pipeline setting places new deals.
-import { env } from "cloudflare:workers";
-import { seedDatabase } from "@composable-os/db/seed";
 import deals from "@composable-os/pack-deals";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -21,7 +19,7 @@ import {
 } from "../src/index.ts";
 import { rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
-import { context, createUser, unique } from "./helpers.ts";
+import { context, createUser, seed, unique } from "./helpers.ts";
 
 const NOW = new Date("2026-11-01T12:00:00.000Z");
 const clock = () => NOW;
@@ -55,7 +53,7 @@ beforeAll(async () => {
   owner = await createUser("member");
   other = await createUser("member");
   await installDeals();
-  await seedDatabase(env.DB, {
+  await seed({
     people: 200,
     organisations: 150,
     activities: 20,

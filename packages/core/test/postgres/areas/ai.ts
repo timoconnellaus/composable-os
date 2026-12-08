@@ -35,42 +35,10 @@ export const area: PostgresArea = {
     "test/memory.test.ts",
   ],
   knownFailures: {
-    // audit.list: operations/audit.ts reads core_extensions.manifest with json_each/json_extract.
-    "test/adjudicator.test.ts": [
-      {
-        name: "approval.status/get/list and audit.list never show verdicts to non-human actors",
-        until: "the records area (operations/audit.ts)",
-      },
-    ],
     // person.erase: records/erase-stores.ts folds emails with instr().
     "test/ai-embeddings.test.ts": [
       {
         name: "removes the person's vectors, their activities' vectors and summaries about them",
-        until: "the records area (records/erase-stores.ts)",
-      },
-    ],
-    // search.global: operations/search.ts still runs FTS5's MATCH (onto searchDocs, step 6).
-    "test/ai-relevance.test.ts": [
-      {
-        name: "does worse with full-text search alone (the semantic list earns its place)",
-        until: "the records area (operations/search.ts onto searchDocs)",
-      },
-    ],
-    // extensions/intent.ts parseIntentCheck JSON.parses core_extension_proposals.intent_check.
-    "test/judge-intent.test.ts": [
-      {
-        name: "propose stores the verdicts on the proposal row; reading the proposal asks nothing",
-        until: "the extensions area (extensions/intent.ts)",
-      },
-      {
-        name: "an unchecked proposal is stored and shown as not checked",
-        until: "the extensions area (extensions/intent.ts)",
-      },
-    ],
-    // person.erase: records/erase-stores.ts folds emails with instr().
-    "test/memory.test.ts": [
-      {
-        name: "deletes lines that name the erased person, by ref, by term and in a team line's history",
         until: "the records area (records/erase-stores.ts)",
       },
     ],
