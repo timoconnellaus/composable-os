@@ -2,6 +2,9 @@
    this file and adds an `@source` for its own files. */
 @import "tailwindcss";
 @import "tw-animate-css";
+/* Inter, bundled with the app (nothing is fetched from another origin): every screen is drawn in
+   the same font on every platform, as the designs are. */
+@import "@fontsource-variable/inter";
 
 @source "../components";
 
@@ -80,6 +83,9 @@
 }
 
 @theme inline {
+  --font-sans:
+    "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
