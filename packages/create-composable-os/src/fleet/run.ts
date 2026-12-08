@@ -681,7 +681,8 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
     const outcome = await fleetUpdate(ctx, {
       from: state.version,
       to,
-      migrations: bundleMigrations(target.bundle),
+      migrations: ctx.database === "postgres" ? ctx.migrations : bundleMigrations(target.bundle),
+      backupTaken: Boolean(flags["backup-taken"]),
       supportedContracts: target.bundle.manifest.extensionContract.supported,
       carries: releaseCarries(target.bundle.clientFiles),
       upload: async () => {
@@ -859,14 +860,22 @@ async function withContext(
   if (!fleet) throw new CliError("Not a host of many clients");
   const installed = await verified(s, state.version, deps);
   const manifest = installed.bundle.manifest;
+  // A fleet on Postgres (stage 67 step 11): the registry is the database's `registry` schema,
+  // reached from here with the fleet's connection string, as D1's is with the account's token.
+  const databaseUrl = deps.env.COS_FLEET_DATABASE_URL;
   const registryId = state.resources[`D1_ID(${fleetNames(manifest, state).registry})`];
-  if (!registryId) throw new CliError("The deployment's registry was not provisioned");
+  if (!databaseUrl && !registryId) {
+    throw new CliError("The deployment's registry was not provisioned");
+  }
   const operatorWorker = manifest.workers.find((w) => w.package === FLEET_PACKAGES.operator);
   if (!operatorWorker) throw new CliError("The release has no operator's Worker");
   const script = state.workerNames[operatorWorker.name] ?? operatorWorker.name;
   const subdomain = await s.api.workersSubdomain(s.accountId);
   const origin = deps.env.COS_OPERATOR_ORIGIN ?? `https://${script}.${subdomain}.workers.dev`;
-  const registry = d1OverRest(s.api, s.accountId, registryId);
+  const postgres = databaseUrl ? await postgresRegistry(databaseUrl) : null;
+  const registry = postgres
+    ? postgres.registry
+    : d1OverRest(s.api, s.accountId, registryId as string);
   // Opened (and the operator's session taken) only on the command's first call to it (S1).
   const operator = lazyOperator(
     registry,
@@ -909,7 +918,9 @@ async function withContext(
                 timeoutMs: REACHABLE_WAIT_MS,
               }),
           }),
-      migrations: bundleMigrations(installed.bundle),
+      // On Postgres the files after the baseline: none until a release carries them (step 12).
+      migrations: postgres ? [] : bundleMigrations(installed.bundle),
+      ...(postgres ? { database: "postgres" as const } : {}),
       packs: packCatalogue(installed.bundle.clientFiles),
       io: deps.io,
       yes: Boolean(flags.yes),
@@ -920,7 +931,25 @@ async function withContext(
     });
   } finally {
     await operator.close().catch(() => {});
+    await postgres?.end().catch(() => {});
   }
+}
+
+/**
+ * The registry's schema of a fleet on Postgres, from `cos`: a small pool over the fleet's connection
+ * string, behind the registry writers' D1 interface (`registryAsD1`). Loaded only when asked for,
+ * so a D1 fleet's commands never load pg.
+ */
+async function postgresRegistry(
+  url: string,
+): Promise<{ registry: D1Database; end(): Promise<void> }> {
+  const [{ createPostgresPool }, { registryDb }, { registryAsD1 }] = await Promise.all([
+    import("@composable-os/db/postgres"),
+    import("@composable-os/db/postgres-fleet"),
+    import("@composable-os/db/postgres-operator"),
+  ]);
+  const pool = createPostgresPool(url, { max: 2 });
+  return { registry: registryAsD1(registryDb(pool)), end: () => pool.end() };
 }
 
 function settingsOf(flags: Flags): Record<string, string> {

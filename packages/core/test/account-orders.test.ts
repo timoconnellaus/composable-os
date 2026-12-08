@@ -6,7 +6,7 @@
 // the customer's own orders: never another customer's, never a child's.
 import { env } from "cloudflare:workers";
 import { type AccountClient, loadOrders, ORDERS_PAGE } from "@composable-os/client";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
 import { context, createUser } from "./helpers.ts";
@@ -24,37 +24,44 @@ import {
 let ran: number[] = [];
 
 /** env.DB, noting each statement's bound variables. The statements it hands out are real. */
-const counted = new Proxy(env.DB, {
-  get(target, key) {
-    if (key === "prepare") {
-      return (query: string) => {
-        const statement = target.prepare(query);
-        return new Proxy(statement, {
-          get(inner, name) {
-            if (name === "bind") {
-              return (...values: unknown[]) => {
-                ran.push(values.length);
-                return inner.bind(...values);
-              };
-            }
-            const value = Reflect.get(inner, name);
-            if (typeof value === "function") {
-              // A statement run with nothing bound is a statement too.
-              if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                ran.push(0);
+// Built on first use: the Postgres run has no D1 binding to meter (the foundation's statement
+// meter replaces it, stage 67 step 5).
+const counted = () =>
+  new Proxy(env.DB, {
+    get(target, key) {
+      if (key === "prepare") {
+        return (query: string) => {
+          const statement = target.prepare(query);
+          return new Proxy(statement, {
+            get(inner, name) {
+              if (name === "bind") {
+                return (...values: unknown[]) => {
+                  ran.push(values.length);
+                  return inner.bind(...values);
+                };
               }
-              return value.bind(inner);
-            }
-            return value;
-          },
-        });
-      };
-    }
-    const value = Reflect.get(target, key);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const countedDb = createCrmDb(counted);
+              const value = Reflect.get(inner, name);
+              if (typeof value === "function") {
+                // A statement run with nothing bound is a statement too.
+                if (name === "all" || name === "first" || name === "run" || name === "raw") {
+                  ran.push(0);
+                }
+                return value.bind(inner);
+              }
+              return value;
+            },
+          });
+        };
+      }
+      const value = Reflect.get(target, key);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+let counting: CrmDb | undefined;
+const countedDb = () => {
+  counting ??= createCrmDb(counted());
+  return counting;
+};
 
 /** The client the account blocks are given, over the host's operations as `buyer` calls them. */
 function clientFor(buyer: Buyer, calls: number[][]): AccountClient {
@@ -65,7 +72,7 @@ function clientFor(buyer: Buyer, calls: number[][]): AccountClient {
         queryFn: async () => {
           ran = [];
           try {
-            return await run(name, input, outside(buyer.principal, { db: countedDb }));
+            return await run(name, input, outside(buyer.principal, { db: countedDb() }));
           } finally {
             calls.push(ran);
           }

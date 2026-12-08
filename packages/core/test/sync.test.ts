@@ -427,32 +427,35 @@ describe("job-change signals", () => {
 
 describe("rows read", () => {
   let rowsRead = 0;
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                if (p === "all") {
-                  return async () => {
-                    const result = await s.all();
-                    rowsRead += result.meta.rows_read;
-                    return result;
-                  };
-                }
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
+  // D1's own (rows_read, and the seed on env.DB): the Postgres run has no env.DB, so the meter is
+  // built in the case, which fails there until the foundation's statement meter.
+  const meteredD1 = () =>
+    new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === "prepare") {
+          return (query: string) => {
+            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
+              new Proxy(stmt, {
+                get(s, p) {
+                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
+                  if (p === "all") {
+                    return async () => {
+                      const result = await s.all();
+                      rowsRead += result.meta.rows_read;
+                      return result;
+                    };
+                  }
+                  const value = Reflect.get(s, p);
+                  return typeof value === "function" ? value.bind(s) : value;
+                },
+              });
+            return wrap(target.prepare(query));
+          };
+        }
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
 
   it("a 50-message batch stays on indexes, whatever the table sizes", async () => {
     await seedDatabase(env.DB, { people: 2000, organisations: 400, activities: 400, tasks: 0 });
@@ -463,7 +466,7 @@ describe("rows read", () => {
     const batch = Array.from({ length: 50 }, (_, i) =>
       i % 2 ? mail() : mail({ from: { email: `p${i}@${unique("d")}.org`, name: `P ${i}` } }),
     );
-    await ingest(alice, conn, batch, createCrmDb(metered));
+    await ingest(alice, conn, batch, createCrmDb(meteredD1()));
     // Lookups by email, domain, external key and provider id, plus settings and the connection.
     expect(rowsRead).toBeLessThan(1500);
   }, 120_000);

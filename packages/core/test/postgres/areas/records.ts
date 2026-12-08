@@ -10,6 +10,7 @@ export const area: PostgresArea = {
     "test/formatted-cells.test.ts",
     "test/number-bounds.test.ts",
     "test/place-fields.test.ts",
+    "test/record-tabs.test.ts",
     "test/relative-week.test.ts",
     "test/rich-text.test.ts",
     "test/sdk-core-fields.test.ts",

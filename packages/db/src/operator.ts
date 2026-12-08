@@ -23,6 +23,7 @@
 // and the key-value namespace, the client's namespace in the search index). Its answers carry
 // counts, names, hashes and SQL parts of an export; a client's secrets only from `secrets-export`,
 // for the leaving client's own install, never logged.
+import { CompiledQuery } from "kysely";
 import { clientKey, clientKeyPrefix } from "./client-bindings.ts";
 import {
   type ClientDb,
@@ -32,6 +33,29 @@ import {
   restoreClientDb,
 } from "./client-db.ts";
 import type { Migration, MigrationLevel } from "./migrate.ts";
+import type { PostgresBaseline } from "./postgres-files.ts";
+import {
+  createClientSchema,
+  type HyperdriveLike,
+  hyperdriveConnection,
+  clientDatabase as postgresClientDatabase,
+  prepareFleetDatabase,
+  registryDb,
+} from "./postgres-fleet.ts";
+import {
+  expectedVersion,
+  migrateClientSchema,
+  type PostgresMigration,
+  postgresLevel,
+  registryAsD1,
+  removePostgresClient,
+} from "./postgres-operator.ts";
+import {
+  exportSchemaPart,
+  importSchemaPart,
+  type SchemaExportCursor,
+  type SchemaExportPart,
+} from "./postgres-transfer.ts";
 import { type ClientId, clientIdProblem } from "./registry.ts";
 import { exportClientSecrets, type HostKeys } from "./registry-secrets.ts";
 import { readClient } from "./registry-writes.ts";
@@ -56,6 +80,13 @@ import {
 export interface OperatorEnv extends HostKeys {
   CLIENT_DB: DurableObjectNamespace<ClientDb>;
   REGISTRY: D1Database;
+  /**
+   * A fleet on Postgres (stage 67 step 11): `"postgres"` with a `HYPERDRIVE` binding, as the host's
+   * Workers are switched (client-environment.ts `hostMode`). The registry is then the database's
+   * `registry` schema and each client its own schema; `CLIENT_DB` and `REGISTRY` are not read.
+   */
+  COS_REGISTRY?: string;
+  HYPERDRIVE?: HyperdriveLike;
   BLOBS: R2Bucket;
   /** Where exports are kept (a removed client's for 90 days, by the bucket's lifecycle rule). */
   EXPORTS: R2Bucket;
@@ -118,7 +149,7 @@ const json = (value: unknown, status = 200) =>
 async function clientOf(env: OperatorEnv, id: unknown) {
   const problem = clientIdProblem(id);
   if (problem) throw new OperatorError(`not a client id: ${problem}`);
-  const record = await readClient(env.REGISTRY, id as ClientId);
+  const record = await readClient(registryOf(env), id as ClientId);
   if (!record || record.environment !== env.COS_HOST_ENVIRONMENT) {
     throw new OperatorError(`no client ${id} in this deployment's registry`, 404);
   }
@@ -176,6 +207,170 @@ async function importExpectation(env: OperatorEnv, migrations: Migration[]) {
 
 type Body = Record<string, unknown> & { action?: string; client?: string };
 
+/** Whether this operator's Worker serves a fleet on Postgres: the switch and its binding, both. */
+export function onPostgres(env: OperatorEnv): boolean {
+  if (env.COS_REGISTRY === undefined || env.COS_REGISTRY === "d1") return false;
+  if (env.COS_REGISTRY !== "postgres") {
+    throw new OperatorError(
+      `COS_REGISTRY is "postgres" or unset, not ${JSON.stringify(env.COS_REGISTRY)}`,
+      503,
+    );
+  }
+  if (!env.HYPERDRIVE)
+    throw new OperatorError('COS_REGISTRY is "postgres" with no HYPERDRIVE binding', 503);
+  return true;
+}
+
+/** The registry as the writers read it: D1's binding, or the registry's schema on Postgres. */
+function registryOf(env: OperatorEnv): D1Database {
+  if (!onPostgres(env)) return env.REGISTRY;
+  return registryAsD1(registryDb(postgresOf(env)));
+}
+
+function postgresOf(env: OperatorEnv) {
+  return hyperdriveConnection(env.HYPERDRIVE as HyperdriveLike);
+}
+
+function bundled(deps: OperatorDeps): NonNullable<OperatorDeps["postgres"]> {
+  if (!deps.postgres) {
+    throw new OperatorError("this operator's Worker does not carry the Postgres baseline", 501);
+  }
+  return deps.postgres;
+}
+
+/** Postgres migrations as `cos` sends them: `[{ name, queries }]`, each query one statement. */
+function postgresMigrationsOf(value: unknown): PostgresMigration[] {
+  if (value === undefined) return [];
+  return migrationsOf(value);
+}
+
+/**
+ * The actions of a fleet on Postgres (stage 67 step 11). The same names and answers as the D1
+ * path's where the command is the same, so `cos` runs one flow; what has no meaning on Postgres
+ * (a place, a bookmark, a restore) is refused with what to do instead. Returns undefined for an
+ * action that is the same on both (the shared stores, the workspace, the exports bucket).
+ */
+async function actOnPostgres(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<unknown> {
+  const connection = postgresOf(env);
+  switch (body.action) {
+    case "health":
+      return { ok: true, environment: env.COS_HOST_ENVIRONMENT ?? null, database: "postgres" };
+    case "prepare-database": {
+      // Once, before the fleet takes traffic (the deploy, step 12): the role's empty default path,
+      // the extensions schema and the registry's schema from the bundled registry.sql.
+      return prepareFleetDatabase(connection, bundled(deps).registrySql);
+    }
+    case "level": {
+      const client = await clientOf(env, body.client);
+      const { baseline } = bundled(deps);
+      const migrations = postgresMigrationsOf(body.migrations);
+      return postgresLevel(
+        postgresClientDatabase(connection, client.id),
+        expectedVersion(baseline.version, migrations),
+      );
+    }
+    case "place":
+      // A schema has no place: the database is where the fleet's Postgres is.
+      return { locationHint: null, at: 0, first: false, differs: false };
+    case "migrate": {
+      // `cos client add` and `cos fleet upgrade`: the schema made from the bundled baseline when it
+      // is not there (one transaction, its version the baseline's), then the files after the
+      // baseline it has not recorded, all in one transaction or none.
+      const client = await clientOf(env, body.client);
+      const { baseline } = bundled(deps);
+      const migrations = postgresMigrationsOf(body.migrations);
+      const db = postgresClientDatabase(connection, client.id);
+      const level = await postgresLevel(db, baseline.version);
+      const made: string[] = [];
+      if (level.schemaVersion === null) {
+        await createClientSchema(connection, client.id, baseline);
+        made.push(`baseline ${baseline.version}`);
+      }
+      const report = await migrateClientSchema(db, migrations, {
+        expected: expectedVersion(baseline.version, migrations),
+      });
+      return { ...report, applied: [...made, ...report.applied] };
+    }
+    case "bookmark":
+    case "restore":
+      throw new OperatorError(
+        "a fleet on Postgres has no bookmark per client: take the provider's backup of the database (a Neon branch or snapshot) before an update, and restore from it",
+      );
+    case "query": {
+      // Reads only, enforced by the database: a READ ONLY transaction refuses any write.
+      const client = await clientOf(env, body.client);
+      if (typeof body.sql !== "string") throw new OperatorError("a statement is needed");
+      const params = Array.isArray(body.params) ? body.params : [];
+      const reader = postgresClientDatabase(connection, client.id).readOnly?.();
+      if (!reader) throw new OperatorError("this handle has no read-only twin", 500);
+      const result = await reader.query.executeQuery(CompiledQuery.raw(body.sql, params));
+      return { results: result.rows };
+    }
+    case "export-db-part": {
+      const client = await clientOf(env, body.client);
+      const key = exportKeyOf(client, body.exportKey);
+      const { part, next } = await exportSchemaPart(
+        postgresClientDatabase(connection, client.id),
+        (body.cursor as SchemaExportCursor | null) ?? null,
+      );
+      const text = JSON.stringify(part);
+      const bytes = encoder.encode(text);
+      const path = `${key}/database/${String(part.index).padStart(6, "0")}.json`;
+      await env.EXPORTS.put(path, bytes);
+      return {
+        index: part.index,
+        last: part.last,
+        statements: part.tables.length,
+        sha256: await sha256Hex(bytes.buffer as ArrayBuffer),
+        path,
+        next,
+        ...(part.counts ? { counts: part.counts } : {}),
+        ...(part.source ? { source: part.source } : {}),
+      };
+    }
+    case "import-db-part": {
+      const client = await clientOf(env, body.client);
+      const { baseline } = bundled(deps);
+      return importSchemaPart(connection, client.id, body.part as SchemaExportPart, {
+        baseline,
+        migrations: postgresMigrationsOf(body.migrations),
+      });
+    }
+    case "rebuild-views":
+      throw new OperatorError(
+        "the record views of a client on Postgres are made by the reconciler (stage 67 step 7), not built yet",
+        501,
+      );
+    case "requeue-embeddings": {
+      const client = await clientOf(env, body.client);
+      const db = postgresClientDatabase(connection, client.id);
+      const counted = await db.query.executeQuery<{ n: number }>(
+        CompiledQuery.raw("SELECT count(*)::bigint AS n FROM core_embedding"),
+      );
+      await db.batch([
+        CompiledQuery.raw(
+          "INSERT INTO core_embedding_queue (object_type, record_id, queued_at) SELECT object_type, record_id, $1 FROM core_embedding ON CONFLICT DO NOTHING",
+          [new Date().toISOString()],
+        ),
+        CompiledQuery.raw("DELETE FROM core_embedding"),
+      ]);
+      return { queued: Number(counted.rows[0]?.n ?? 0) };
+    }
+    case "erase-db":
+      // The schema goes with the client's registry rows, in one transaction, at the removal's
+      // last step (`remove-client`): a crash never leaves rows naming no schema, or a schema no
+      // row names. The client is `moving` meanwhile, served nowhere.
+      await clientOf(env, body.client);
+      return { ok: true, deferred: "remove-client" };
+    case "remove-client": {
+      const client = await clientOf(env, body.client);
+      return { removed: await removePostgresClient(connection, client.id) };
+    }
+    default:
+      return undefined;
+  }
+}
+
 /** What the operator's Worker is given beside its env: what packages/db cannot import itself. */
 export interface OperatorDeps {
   /** packages/core `rebuildRecordViews`: a database's views from the host's own definitions. */
@@ -183,9 +378,24 @@ export interface OperatorDeps {
     db: D1Database,
     coreViews: { name: string; sql: string }[],
   ): Promise<{ views: number; formulaErrors: number }>;
+  /**
+   * A fleet on Postgres (stage 67 step 11): the baseline a client's schema is made from and the
+   * registry's `registry.sql`, bundled into the operator's Worker (apps/operator
+   * `postgres-files.ts`) because a Worker reads no file.
+   */
+  postgres?: { baseline: PostgresBaseline; registrySql: string };
 }
 
 async function act(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<unknown> {
+  if (onPostgres(env)) {
+    const answer = await actOnPostgres(env, body, deps);
+    if (answer !== undefined) return answer;
+    if (body.action === "remove-client" || body.action === "prepare-database") {
+      throw new OperatorError("no such action", 404);
+    }
+  } else if (body.action === "remove-client" || body.action === "prepare-database") {
+    throw new OperatorError(`${body.action} is for a fleet on Postgres`, 404);
+  }
   switch (body.action) {
     case "health":
       return { ok: true, environment: env.COS_HOST_ENVIRONMENT ?? null };
@@ -383,7 +593,7 @@ async function act(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<un
     }
     case "secrets-export": {
       const client = await clientOf(env, body.client);
-      return exportClientSecrets(env, client);
+      return exportClientSecrets({ ...env, REGISTRY: registryOf(env) }, client);
     }
     case "erase-db": {
       const client = await clientOf(env, body.client);

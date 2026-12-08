@@ -68,9 +68,17 @@ export function termsSyncStatements(
   target: { id: string } | "all",
   orgZone: string,
   now: string,
+  /**
+   * Whether the database is Postgres (stage 67 step 7), where the holder's columns are typed: a
+   * number is a number, a date a `date`, an instant a `timestamptz`, so nothing need be tested
+   * for its kind. Until the switch, SQLite by default.
+   */
+  pg = false,
 ): CompiledQuery[] {
   const t = (column: string) => `t.${column}`;
-  const uses = `CASE WHEN typeof(${t(storage.uses)}) IN ('integer', 'real') AND ${t(storage.uses)} >= 0 AND ${t(storage.uses)} = CAST(${t(storage.uses)} AS INTEGER) THEN CAST(${t(storage.uses)} AS INTEGER) WHEN ${t(storage.uses)} IS NULL OR ${t(storage.uses)} = '' THEN ${storage.emptyIsUnlimited ? "NULL" : "0"} ELSE 0 END`;
+  const uses = pg
+    ? `CASE WHEN ${t(storage.uses)} >= 0 AND ${t(storage.uses)} = trunc(${t(storage.uses)}) THEN CAST(${t(storage.uses)} AS bigint) WHEN ${t(storage.uses)} IS NULL THEN ${storage.emptyIsUnlimited ? "NULL" : "0"} ELSE 0 END`
+    : `CASE WHEN typeof(${t(storage.uses)}) IN ('integer', 'real') AND ${t(storage.uses)} >= 0 AND ${t(storage.uses)} = CAST(${t(storage.uses)} AS INTEGER) THEN CAST(${t(storage.uses)} AS INTEGER) WHEN ${t(storage.uses)} IS NULL OR ${t(storage.uses)} = '' THEN ${storage.emptyIsUnlimited ? "NULL" : "0"} ELSE 0 END`;
   const per =
     "fixed" in storage.per
       ? q(storage.per.fixed)
@@ -80,19 +88,23 @@ export function termsSyncStatements(
     ? `coalesce(nullif(${t(storage.zone)}, ''), ${stored}, ?)`
     : `coalesce(${stored}, ?)`;
   const instant = (bound: HolderStorage["from"]) =>
-    bound && !bound.date
-      ? `CASE WHEN ${t(bound.column)} IS NULL OR ${t(bound.column)} = '' THEN NULL ELSE strftime('%Y-%m-%dT%H:%M:%fZ', ${t(bound.column)}) END`
-      : "NULL";
+    bound && !bound.date && pg
+      ? t(bound.column)
+      : bound && !bound.date
+        ? `CASE WHEN ${t(bound.column)} IS NULL OR ${t(bound.column)} = '' THEN NULL ELSE strftime('%Y-%m-%dT%H:%M:%fZ', ${t(bound.column)}) END`
+        : "NULL";
   const day = (bound: HolderStorage["from"]) =>
-    bound?.date ? `nullif(substr(${t(bound.column)}, 1, 10), '')` : "NULL";
+    bound?.date ? (pg ? t(bound.column) : `nullif(substr(${t(bound.column)}, 1, 10), '')`) : "NULL";
   const live = storage.live
-    ? `CASE WHEN ${t(storage.live.column)} IN (${storage.live.states.map(q).join(", ") || "NULL"}) THEN 1 ELSE 0 END`
-    : "1";
-  const person = `CASE WHEN typeof(${t(storage.person)}) = 'text' AND ${t(storage.person)} <> '' THEN ${t(storage.person)} END`;
+    ? `CASE WHEN ${t(storage.live.column)} IN (${storage.live.states.map(q).join(", ") || "NULL"}) THEN true ELSE false END`
+    : "true";
+  const person = pg
+    ? `CASE WHEN ${t(storage.person)} <> '' THEN ${t(storage.person)} END`
+    : `CASE WHEN typeof(${t(storage.person)}) = 'text' AND ${t(storage.person)} <> '' THEN ${t(storage.person)} END`;
   const where = target === "all" ? "true" : "t.id = ?";
   return [
     CompiledQuery.raw(
-      `INSERT INTO core_allowance (object_type, record_id, person_id, uses, per, zone, valid_from, valid_until, from_date, until_date, live, trashed, updated_at) SELECT ${q(storage.object)}, t.id, ${person}, ${uses}, ${per}, ${zone}, ${instant(storage.from)}, ${instant(storage.until)}, ${day(storage.from)}, ${day(storage.until)}, ${live}, CASE WHEN t.deleted_at IS NULL THEN 0 ELSE 1 END, ? FROM ${storage.table} t WHERE ${where} ON CONFLICT (object_type, record_id) DO UPDATE SET person_id = excluded.person_id, uses = excluded.uses, per = excluded.per, zone = excluded.zone, valid_from = excluded.valid_from, valid_until = excluded.valid_until, from_date = excluded.from_date, until_date = excluded.until_date, live = excluded.live, trashed = excluded.trashed, updated_at = excluded.updated_at`,
+      `INSERT INTO core_allowance (object_type, record_id, person_id, uses, per, zone, valid_from, valid_until, from_date, until_date, live, trashed, updated_at) SELECT ${q(storage.object)}, t.id, ${person}, ${uses}, ${per}, ${zone}, ${instant(storage.from)}, ${instant(storage.until)}, ${day(storage.from)}, ${day(storage.until)}, ${live}, CASE WHEN t.deleted_at IS NULL THEN false ELSE true END, ? FROM ${storage.table} t WHERE ${where} ON CONFLICT (object_type, record_id) DO UPDATE SET person_id = excluded.person_id, uses = excluded.uses, per = excluded.per, zone = excluded.zone, valid_from = excluded.valid_from, valid_until = excluded.valid_until, from_date = excluded.from_date, until_date = excluded.until_date, live = excluded.live, trashed = excluded.trashed, updated_at = excluded.updated_at`,
       [orgZone, now, ...(target === "all" ? [] : [target.id])],
     ),
     CompiledQuery.raw(

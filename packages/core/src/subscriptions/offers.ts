@@ -816,14 +816,14 @@ async function offerCounts(
   let q = ctx.db
     .selectFrom("core_subscription_offer")
     .select([
-      sql<number>`coalesce(sum(subscription_id IS NOT NULL), 0)`.as("taken"),
-      sql<number>`coalesce(sum(subscription_id IS NULL AND withdrawn_at IS NOT NULL), 0)`.as(
+      sql<number>`count(*) FILTER (WHERE subscription_id IS NOT NULL)`.as("taken"),
+      sql<number>`count(*) FILTER (WHERE subscription_id IS NULL AND withdrawn_at IS NOT NULL)`.as(
         "withdrawn",
       ),
-      sql<number>`coalesce(sum(subscription_id IS NULL AND withdrawn_at IS NULL AND free_until <= ${ctx.now}), 0)`.as(
+      sql<number>`count(*) FILTER (WHERE subscription_id IS NULL AND withdrawn_at IS NULL AND free_until <= ${ctx.now})`.as(
         "expired",
       ),
-      sql<number>`coalesce(sum(subscription_id IS NULL AND withdrawn_at IS NULL AND free_until > ${ctx.now}), 0)`.as(
+      sql<number>`count(*) FILTER (WHERE subscription_id IS NULL AND withdrawn_at IS NULL AND free_until > ${ctx.now})`.as(
         "open",
       ),
     ]);

@@ -4,7 +4,8 @@
 // survivor's unless it has none; erase removes it. The birthday entry rule finds the People whose
 // birthday it is in the business's zone through one indexed statement a page.
 import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { createCrmDb, jsonColumn, tableColumns } from "@composable-os/db";
+import { databaseFailure } from "@composable-os/db/errors";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -39,7 +40,7 @@ async function customer(): Promise<CustomerPrincipal> {
   const now = new Date().toISOString();
   await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at)
-     VALUES (?, ?, ?, 1, ?, ?)`,
+     VALUES (?, ?, ?, true, ?, ?)`,
     id,
     personId,
     `${unique("m")}@customers.example`,
@@ -97,7 +98,11 @@ describe("the fields", () => {
       [12, null],
       [null, 5],
     ]) {
-      await expect(set(day, month), `${day}/${month}`).rejects.toThrow(/CHECK/);
+      const kind = await set(day, month).then(
+        () => "written",
+        (error: unknown) => databaseFailure(error).kind,
+      );
+      expect(kind, `${day}/${month}`).toBe("check");
     }
     await set(29, 2);
     await set(31, 12);
@@ -106,10 +111,9 @@ describe("the fields", () => {
   });
 
   it("are in no rec_* view, so in no export or dashboard", async () => {
-    const results = await rawSql.all(
-      "SELECT name FROM pragma_table_info('rec_person') WHERE name LIKE 'birth%'",
-    );
-    expect(results).toEqual([]);
+    const columns = await tableColumns(db, "rec_person");
+    expect(columns.length).toBeGreaterThan(0);
+    expect(columns.filter((name) => name.startsWith("birth"))).toEqual([]);
   });
 });
 

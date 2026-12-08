@@ -115,7 +115,7 @@ export async function createBuyer(
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
     customerId,
     person.id,
     email,
@@ -246,7 +246,7 @@ export async function orderRow(id: string) {
 
 export async function historyOf(id: string) {
   const results = await rawSql.all(
-    "SELECT position_id, entered_as, entered_by, left_at FROM core_transition_history WHERE object_type = 'order' AND record_id = ? ORDER BY entered_at, rowid",
+    "SELECT position_id, entered_as, entered_by, left_at FROM core_transition_history WHERE object_type = 'order' AND record_id = ? ORDER BY entered_at, id",
     id,
   );
   return results as { position_id: string; entered_as: string; entered_by: string | null }[];

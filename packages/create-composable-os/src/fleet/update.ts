@@ -53,6 +53,11 @@ export interface FleetUpdateInput {
    * product and additions must be in it.
    */
   carries?: ReleaseCarries | null;
+  /**
+   * A fleet on Postgres (stage 67 step 11): the operator says the provider's backup of the database
+   * was taken (a Neon branch or snapshot), since no bookmark is kept per client. Refused without.
+   */
+  backupTaken?: boolean;
   /** Uploads the new release's Workers (the deploy engine, with the fleet's keys). */
   upload(): Promise<void>;
   /** Uploads the installed release's Workers again. */
@@ -85,6 +90,13 @@ export type FleetUpdateOutcome = "succeeded" | "rolled-back" | "undone" | "block
  * not change to its bookmark changes nothing.
  */
 async function restoreMigrated(ctx: FleetContext, state: UpdateState): Promise<string[]> {
+  if (ctx.database === "postgres") {
+    // No bookmark per client on Postgres: the way back is the provider's backup taken before.
+    ctx.io.err(
+      "  the clients' schemas stay migrated: restore the database from the backup taken before this update if the old release cannot run on them",
+    );
+    return [];
+  }
   const restored: string[] = [];
   for (const [id, client] of Object.entries(state.clients)) {
     await ctx.operator.op("restore", { client: id, bookmark: client.bookmark });
@@ -194,7 +206,10 @@ export async function fleetUpdate(
       results: { id: string; source: string; status: string; contract: number | null }[];
     }>("query", {
       client: client.id,
-      sql: "SELECT id, source, status, json_extract(manifest, '$.contractVersion') AS contract FROM core_extensions",
+      sql:
+        ctx.database === "postgres"
+          ? "SELECT id, source, status, (manifest::jsonb ->> 'contractVersion')::bigint AS contract FROM core_extensions"
+          : "SELECT id, source, status, json_extract(manifest, '$.contractVersion') AS contract FROM core_extensions",
     });
     for (const ext of results) {
       if (ext.source !== "runtime" || ext.status !== "active") continue;
@@ -227,6 +242,11 @@ export async function fleetUpdate(
     );
     if (answer.toLowerCase() !== "yes") return "nothing";
   }
+  if (ctx.database === "postgres" && !input.backupTaken) {
+    throw new FleetError(
+      "A fleet on Postgres keeps no bookmark per client: take the provider's backup of the database (a Neon branch or snapshot) first, then run the update again with --backup-taken",
+    );
+  }
   const op = await beginOperation<UpdateState>(ctx.registry, "update", null, {
     from: input.from,
     to: input.to,
@@ -245,7 +265,32 @@ export async function fleetUpdate(
   ctx.io.out(`  paused ${state.paused.length} clients`);
   state.phase = "migrating";
   await saveOperation(ctx.registry, op.id, state);
+  const leftBehind: string[] = [];
   for (const client of clients) {
+    if (ctx.database === "postgres") {
+      // Each client in one transaction (stage 67 step 11): a failed client is left as it was,
+      // paused and reported, and the others go on.
+      const report = await ctx.operator.op<{
+        applied: string[];
+        failed: { name: string | null; error: string } | null;
+        level: MigrationLevel;
+      }>("migrate", { client: client.id, migrations: input.migrations });
+      if (report.failed) {
+        ctx.io.err(
+          `  ${client.id}: migration ${report.failed.name ?? "?"} failed (${report.failed.error}); its schema is as it was and it stays paused`,
+        );
+        leftBehind.push(client.id);
+        state.paused = state.paused.filter((id) => id !== client.id);
+        await saveOperation(ctx.registry, op.id, state);
+        continue;
+      }
+      const after = report.level.schemaVersion ?? target;
+      state.clients[client.id] = { bookmark: "", before: client.schemaVersion, after };
+      await recordSchemaVersion(ctx.registry, client.id, after);
+      await saveOperation(ctx.registry, op.id, state);
+      ctx.io.out(`  ${client.id}: ${report.applied.length} migrations, schema ${after}`);
+      continue;
+    }
     const { bookmark } = await ctx.operator.op<{ bookmark: string }>("bookmark", {
       client: client.id,
     });
@@ -273,6 +318,9 @@ export async function fleetUpdate(
     await recordSchemaVersion(ctx.registry, client.id, after);
     await saveOperation(ctx.registry, op.id, state);
     ctx.io.out(`  ${client.id}: ${report.applied.length} migrations, schema ${after}`);
+  }
+  if (leftBehind.length) {
+    ctx.io.err(`  left as they were, paused: ${leftBehind.join(", ")}`);
   }
   state.phase = "uploading";
   await saveOperation(ctx.registry, op.id, state);

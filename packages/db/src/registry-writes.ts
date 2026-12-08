@@ -296,7 +296,7 @@ export async function setClientStatus(
 /** A client's verified hostnames: what a setting may name as the client's own. */
 async function hostnamesOf(registry: D1Database, client: ClientId): Promise<string[]> {
   const { results } = await registry
-    .prepare("SELECT hostname FROM registry_hostnames WHERE client = ? AND verified = 1")
+    .prepare("SELECT hostname FROM registry_hostnames WHERE client = ? AND verified = TRUE")
     .bind(client)
     .all<{ hostname: string }>();
   return results.map((r) => r.hostname);
@@ -530,11 +530,11 @@ export async function verifyHostname(
   if (!row) throw new RangeError(`${hostname} is not ${client}'s`);
   await registry.batch([
     registry
-      .prepare("UPDATE registry_hostnames SET verified = 1 WHERE hostname = ? AND client = ?")
+      .prepare("UPDATE registry_hostnames SET verified = TRUE WHERE hostname = ? AND client = ?")
       .bind(hostname, client),
     registry
       .prepare(
-        "UPDATE registry_hostnames SET is_primary = 1 WHERE hostname = ? AND client = ? AND NOT EXISTS (SELECT 1 FROM registry_hostnames WHERE client = ? AND surface = ? AND is_primary = 1)",
+        "UPDATE registry_hostnames SET is_primary = TRUE WHERE hostname = ? AND client = ? AND NOT EXISTS (SELECT 1 FROM registry_hostnames WHERE client = ? AND surface = ? AND is_primary = TRUE)",
       )
       .bind(hostname, client, client, row.surface),
   ]);
@@ -604,7 +604,8 @@ export async function unfinishedOperation<S>(
     id: row.id,
     kind: row.kind,
     client: row.client,
-    state: JSON.parse(row.state) as S,
+    // Text on D1, parsed already on Postgres (`jsonb`).
+    state: (typeof row.state === "string" ? JSON.parse(row.state) : row.state) as S,
     startedAt: row.started_at,
   };
 }
@@ -691,9 +692,9 @@ export async function takeOperatorSession(
     .prepare(
       `INSERT INTO registry_operator_session (id, holder, command, until) VALUES ('operator', ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET holder = excluded.holder, command = excluded.command, until = excluded.until
-       WHERE registry_operator_session.holder = excluded.holder OR registry_operator_session.until < ? OR ? = 1`,
+       WHERE registry_operator_session.holder = excluded.holder OR registry_operator_session.until < ? OR ? = TRUE`,
     )
-    .bind(holder, command, now + ttlMs, now, options.takeOver ? 1 : 0)
+    .bind(holder, command, now + ttlMs, now, options.takeOver === true)
     .run();
   const row = await registry
     .prepare("SELECT holder, command, until FROM registry_operator_session WHERE id = 'operator'")
@@ -739,7 +740,7 @@ export async function readClientSettings(
 export async function staffHostnameOf(registry: D1Database, id: ClientId): Promise<string | null> {
   const row = await registry
     .prepare(
-      "SELECT hostname FROM registry_hostnames WHERE client = ? AND surface = 'staff' AND verified = 1 ORDER BY is_primary DESC, hostname LIMIT 1",
+      "SELECT hostname FROM registry_hostnames WHERE client = ? AND surface = 'staff' AND verified = TRUE ORDER BY is_primary DESC, hostname LIMIT 1",
     )
     .bind(validateClientId(id))
     .first<{ hostname: string }>();
