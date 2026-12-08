@@ -815,6 +815,18 @@ describe("progress and session lessons (criteria 8 and 9)", () => {
     expect(after.complete).toBe(false);
   });
 
+  it("staff's numbers name each course and count its lessons done", async () => {
+    // The query's camelCase columns are read back by name: quoted, as Postgres folds a bare name
+    // to lower case (stage 67), and the course filter bound as a parameter.
+    const stats = await run<{ courses: { courseId: string; lessonsDone: number }[] }>(
+      "x.courses.stats",
+      { courseId },
+      staff(admin),
+    );
+    expect(stats.courses.map((c) => c.courseId)).toEqual([courseId]);
+    expect(stats.courses[0]?.lessonsDone).toBeGreaterThanOrEqual(3);
+  });
+
   it("someone without access gets no assignment, no session, and cannot log or keep progress", async () => {
     const outsider = await createCustomer("outsider");
     const them = as(outsider.principal);

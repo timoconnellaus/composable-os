@@ -559,6 +559,7 @@ export const routineList = defineOperation({
     const rows = (await routinesQuery(ctx.db)
       .where("r.owner_user_id", "=", ctx.user.id)
       .orderBy("r.created_at")
+      .orderBy("r.id")
       .execute()) as RoutineRow[];
     const { timezone } = await loadAutomationSettings(ctx.db);
     const last = await lastRuns(

@@ -31,6 +31,7 @@
 import { flag, jsonColumn } from "@composable-os/db";
 import { type CompiledQuery, sql } from "kysely";
 import { z } from "zod";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -613,7 +614,7 @@ export const recordCompareVersions = defineOperation({
           );
     const fields = [...new Set([...object.publishable.content, ...Object.keys(from)])];
     const changes = fields
-      .filter((f) => JSON.stringify(from[f] ?? null) !== JSON.stringify(to[f] ?? null))
+      .filter((f) => sortedJson(from[f] ?? null) !== sortedJson(to[f] ?? null))
       .map((field) => ({ field, before: from[field] ?? null, after: to[field] ?? null }));
     return { from: input.from, to: input.to ?? null, changes };
   },

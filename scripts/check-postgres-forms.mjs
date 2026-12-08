@@ -18,6 +18,11 @@
 //   that has it: read it with `flag`.
 // and in SQL, `col = 0` or `col = 1` (`<>`, `!=`) on such a column.
 //
+// Apart from those, it reports the forms that run on both databases but answer differently, with
+// nothing thrown (the stage 67 sweep, docs/stages/67-postgres.md): `SILENT_FORMS`, read in packs/
+// too. Each is a place to look at, not always a fault, so they are listed and counted on their own
+// and never fail the run, `--fail` included.
+//
 // A form inside a fork is SQLite's half, kept until the switch deletes it, and is counted apart
 // ("kept in forks"), not as left: an arm of `dialectSql(…)` or `dialectValue(…)`, the other branch
 // of `if (onPostgres(db))` (its `else`, or the statements after it when its branch returns), and
@@ -53,6 +58,73 @@ export const FORMS = [
   "flag === 0/1 in code",
   "JSON.parse of a jsonb column",
 ];
+
+/**
+ * Forms that run on both databases and answer differently there, silently (the stage 67 sweep):
+ * - an unquoted camelCase alias (`AS fooBar`): Postgres folds it to `foobar`, so code reading
+ *   `row.fooBar` gets undefined (quote it: `AS "fooBar"`);
+ * - `LIKE` with no `lower(` in the same literal: SQLite's LIKE ignores ASCII case, Postgres's does
+ *   not (lower both sides, or say it is an exact match);
+ * - `JSON.stringify(a) === JSON.stringify(b)`: `jsonb` gives an object's keys back in its own
+ *   order, so a value read from Postgres compares unequal to the same value written (`sortedJson`,
+ *   packages/core/src/ai/sorted-json.ts, where a side can come from a `jsonb` column).
+ */
+export const SILENT_FORMS = [
+  "unquoted camelCase alias",
+  "LIKE without lower()",
+  "JSON.stringify equality",
+];
+
+const CAMEL_ALIAS = /\bAS\s+[a-z][a-z0-9_]*[A-Z][A-Za-z0-9_]*\b/g;
+
+/** The silent forms in one file's text: `{ form, line }` for each. */
+export function silentFormsIn(text, fileName = "file.ts") {
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+  const found = [];
+  const record = (form, at) =>
+    found.push({ form, line: source.getLineAndCharacterOfPosition(at).line + 1 });
+  const isStringify = (node) => {
+    let n = node;
+    while (ts.isParenthesizedExpression(n)) n = n.expression;
+    return (
+      ts.isCallExpression(n) &&
+      ts.isPropertyAccessExpression(n.expression) &&
+      ts.isIdentifier(n.expression.expression) &&
+      n.expression.expression.text === "JSON" &&
+      n.expression.name.text === "stringify"
+    );
+  };
+  const visit = (node) => {
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)
+    ) {
+      const raw = node.text;
+      const start = node.getStart(source) + 1;
+      if (/\b(SELECT|FROM)\b/i.test(raw) || /\bAS\s/.test(raw)) {
+        for (const match of raw.matchAll(CAMEL_ALIAS)) {
+          record("unquoted camelCase alias", start + match.index);
+        }
+      }
+      if (/\bLIKE\b/.test(raw) && !/\blower\(|\bILIKE\b/i.test(raw)) {
+        record("LIKE without lower()", start + raw.search(/\bLIKE\b/));
+      }
+    } else if (
+      ts.isBinaryExpression(node) &&
+      EQUALITY.has(node.operatorToken.kind) &&
+      isStringify(node.left) &&
+      isStringify(node.right)
+    ) {
+      record("JSON.stringify equality", node.getStart(source));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
 
 /** The columns types.tsv makes boolean in every table that has them, and those jsonb in any. */
 export function columnKinds(tsv) {
@@ -529,6 +601,24 @@ export function scannedFiles(root) {
   return ["packages/core/src", ...apps].flatMap((dir) => sourceFiles(root, dir));
 }
 
+/** The files the silent forms are looked for in: core's source, every app's and the packs'. */
+export function silentScannedFiles(root) {
+  return [...scannedFiles(root), ...sourceFiles(root, "packs")];
+}
+
+/** Every file's silent forms and their counts by form (reporting only, never `--fail`). */
+export function silentReport(root) {
+  const files = [];
+  const byForm = Object.fromEntries(SILENT_FORMS.map((form) => [form, 0]));
+  for (const file of silentScannedFiles(root)) {
+    const found = silentFormsIn(readFileSync(join(root, file), "utf8"), file);
+    if (!found.length) continue;
+    files.push({ file, found });
+    for (const f of found) byForm[f.form] += 1;
+  }
+  return { files, byForm, count: files.reduce((n, f) => n + f.found.length, 0) };
+}
+
 /** Every file's forms, the counts by form and by area, and the forks apart. */
 export function report(root) {
   const kinds = columnKinds(readFileSync(join(root, "packages/db/postgres/types.tsv"), "utf8"));
@@ -566,6 +656,7 @@ function print(result, { files: everyFile }) {
   console.log(
     `  by area: ${areas.map(([area, a]) => `${area} ${a.forms} in ${a.files} files`).join(", ")}`,
   );
+  if (result.silent) printSilent(result.silent, everyFile);
   if (!everyFile) return;
   const sorted = [...result.files].sort(
     (a, b) => a.area.localeCompare(b.area) || a.file.localeCompare(b.file),
@@ -583,10 +674,27 @@ function print(result, { files: everyFile }) {
   }
 }
 
+function printSilent(silent, everyFile) {
+  const forms = Object.entries(silent.byForm).filter(([, n]) => n > 0);
+  console.log(
+    `  silent differences to look at (reporting only, never --fail): ${silent.count} in ${silent.files.length} files: ${forms.map(([form, n]) => `${form} ${n}`).join(", ")}`,
+  );
+  if (!everyFile) return;
+  for (const { file, found } of silent.files) {
+    const counts = {};
+    for (const f of found) {
+      counts[f.form] ??= [];
+      counts[f.form].push(f.line);
+    }
+    const parts = Object.entries(counts).map(([form, lines]) => `${form} (${lines.join(", ")})`);
+    console.log(`  silent  ${file}: ${parts.join("; ")}`);
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const args = new Set(process.argv.slice(2));
   const root = fileURLToPath(new URL("..", import.meta.url));
-  const result = report(root);
+  const result = { ...report(root), silent: silentReport(root) };
   if (args.has("--json")) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   else print(result, { files: args.has("--files") });
   if (args.has("--fail") && result.left > 0) process.exit(1);

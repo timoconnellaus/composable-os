@@ -120,10 +120,15 @@ export const list: PostgresList = {
     "test/typecheck.test.ts",
   ],
   knownFailures: {
-    // A pack's tool SQL with no form both databases run (Courses' week of a lesson done, Deals'
-    // days from a deal's first stage to won): it waits on how a pack carries its Postgres form,
-    // which the packs' first session settles (stage 67 step 7).
+    // A pack's tool SQL with no form both databases run: Courses' stats groups by the week
+    // (packs/courses/dashboards.ts's WEEK, SQLite's date() and strftime); Deals' stageMetrics counts
+    // days from a deal's first stage to won (julianday). It waits on how a pack carries a Postgres
+    // form of its tool SQL (stage 67 step 7).
     "test/courses.test.ts": [
+      {
+        name: "staff's numbers name each course and count its lessons done",
+        until: "stage 67 step 7: a pack's Postgres form of its tool SQL",
+      },
       {
         name: "runs every widget over the rec_* views, and stats counts by course and week",
         until: "stage 67 step 7: a pack's Postgres form of its tool SQL",

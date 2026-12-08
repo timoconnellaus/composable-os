@@ -32,6 +32,7 @@ import {
   type RecurringUnit,
   WEEKDAYS,
 } from "@composable-os/sdk";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -594,7 +595,7 @@ function closuresOf(object: string): RecurringDefinition[] {
   );
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
 
 /** The fields of a generated record its series sets as one: its time, its end and its zone. */
 function timeFieldsOf(def: RecurringDefinition): string[] {
@@ -1000,9 +1001,7 @@ export async function seriesChanged(
     ...Object.values(def.copy),
     ...(def.ended ? [def.ended.field] : []),
   ].filter((f): f is string => typeof f === "string");
-  const changed =
-    options.trashed ||
-    watched.some((f) => JSON.stringify(before[f] ?? null) !== JSON.stringify(after[f] ?? null));
+  const changed = options.trashed || watched.some((f) => !same(before[f], after[f]));
   await guardSeries(ctx, object.name, id);
   ctx.write(armSeriesStatement(object.name, id, ctx.now, ctx.now));
   noteSeriesBump(ctx, object.name, id);
