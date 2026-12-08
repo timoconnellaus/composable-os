@@ -141,14 +141,19 @@ describe("datetime: both sets of wheels", () => {
   });
 });
 
-describe("the block ships the parts, with no native module (examples 6, 8)", () => {
-  it("lists the picker and the empty state, and only packages of plain JavaScript", async () => {
+describe("the block ships the parts, with no native module of their own (examples 6, 8)", () => {
+  it("lists the picker and the empty state, and no picker package", async () => {
     const { readFile } = await import("node:fs/promises");
     const spec = JSON.parse(
       await readFile(new URL("../native-base/block.json", import.meta.url), "utf8"),
     ) as { files: string[]; packages: Record<string, string> };
     expect(spec.files).toEqual(expect.arrayContaining(["date-picker.tsx", "empty-state.tsx"]));
-    // The typed client and display helpers are plain JavaScript; a picker module is not.
-    expect(Object.keys(spec.packages)).toEqual(["@composable-os/client"]);
+    // The typed client and display helpers are plain JavaScript; a picker module is not. The
+    // icons draw with react-native-svg, which every Expo app can install (`npx expo install`).
+    expect(Object.keys(spec.packages)).toEqual([
+      "@composable-os/client",
+      "lucide-react-native",
+      "react-native-svg",
+    ]);
   });
 });

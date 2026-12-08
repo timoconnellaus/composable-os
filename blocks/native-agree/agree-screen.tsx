@@ -333,5 +333,5 @@ const styles = StyleSheet.create({
   },
   boxTicked: { backgroundColor: theme.color.primary },
   tickLabel: { flex: 1 },
-  error: { fontSize: theme.font.small, color: theme.color.danger },
+  error: { fontSize: theme.font.small, color: theme.color.dangerText },
 });

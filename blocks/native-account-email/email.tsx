@@ -257,5 +257,5 @@ const styles = StyleSheet.create({
   part: { gap: theme.space.md },
   body: { fontSize: theme.font.body, color: theme.color.text },
   muted: { fontSize: theme.font.small, color: theme.color.muted },
-  problem: { fontSize: theme.font.body, color: theme.color.danger },
+  problem: { fontSize: theme.font.body, color: theme.color.dangerText },
 });

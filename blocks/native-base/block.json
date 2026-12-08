@@ -15,10 +15,16 @@
     "text.tsx",
     "date-picker.tsx",
     "empty-state.tsx",
+    "icon.tsx",
+    "back-header.tsx",
+    "search-field.tsx",
+    "stepper.tsx",
     "LICENSE"
   ],
   "dependsOn": [],
   "packages": {
-    "@composable-os/client": "*"
+    "@composable-os/client": "*",
+    "lucide-react-native": "1.67.0",
+    "react-native-svg": "15.16.0"
   }
 }

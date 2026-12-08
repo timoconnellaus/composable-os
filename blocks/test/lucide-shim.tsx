@@ -1,0 +1,12 @@
+// lucide's icons for a test (vitest.config.ts): each draws `<rn-icon data-icon="<name>">`, so a
+// test can see which icon a part drew. Only the icons the base layer's parts import are here.
+import { createElement } from "react";
+
+type IconProps = { size?: number; color?: string; strokeWidth?: number };
+
+export const ChevronLeft = (_: IconProps) =>
+  createElement("rn-icon", { "data-icon": "chevron-left" });
+export const Minus = (_: IconProps) => createElement("rn-icon", { "data-icon": "minus" });
+export const Plus = (_: IconProps) => createElement("rn-icon", { "data-icon": "plus" });
+export const Search = (_: IconProps) => createElement("rn-icon", { "data-icon": "search" });
+export const X = (_: IconProps) => createElement("rn-icon", { "data-icon": "x" });
