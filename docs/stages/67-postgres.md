@@ -701,20 +701,22 @@ here (CONTRIBUTING.md, Working in parallel).
   `(a OR b)`. A flag compared bare misses D1's partial indexes written `WHERE x = 1`: such reads
   keep a bound `1` or `= 1` on D1 (`dialectSql`).
 
-  **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 24 of its 47 test files run on
-  Postgres (4 before), 45 cases in them known failures (`areas/outside.ts`: the records area's
-  `list.ts` NOCASE, `records/erase.ts` and the merge's `sqlite_master`; messaging's routine-mail
-  setting; ai's `guesses.ts` upsert; bookings' locations; platform's approval; extensions'
-  `query.sql`; the foundation's statement meter). Changed: `foldedSql` and `mailboxSql` take the
-  handle (`strpos` on Postgres, as the baseline's indexes); the outside copy's JSON loads
+  **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 33 of its 47 test files run on
+  Postgres (4 before), 75 cases in them known failures (`areas/outside.ts`; nearly all the records
+  area's: `list.ts` NOCASE, `records/transitions.ts`' `IS ?`, `records/erase.ts`, `records/publish.ts`,
+  the merge's `sqlite_master`; the rest ai's `guesses.ts` upsert, bookings' locations, extensions'
+  `content/cache.ts` `randomblob` and `query.sql`, platform's approval, the pipeline's read counts,
+  three cases still on a D1 meter). Changed: `foldedSql` and `mailboxSql` take the handle
+  (`strpos` on Postgres, as the baseline's indexes); the outside copy's JSON loads
   (`jsonb_populate_recordset`), erase lists, mapping edits and notices' date arithmetic; the
   customers' `json_object`/`json_group_array`/`strftime` forks; flags and settings read and written
-  in both forms. Waiting whole: on step 7 (a pack's install) access, audiences-isolation, claimants,
-  customer-fields, customer-pipeline, intake, intake-forms-pack, me-attention, me-my, public-when-all,
-  publish-requests, publishable, publishable-author, published-text; on the statement meter
-  outside-bounds, outside-file-bounds, outside-ingest-cost, visibility-staff-unchanged; on commerce's
-  `order-fixtures.ts` flag account-delete, customer-calendar-feed, me-portal; on the records area's
-  `records/erase.ts` outside-erase and outside-erase-scenarios.
+  in both forms; `me-portal` and `account-delete`'s cost cases on `meterDatabase`. Not listed yet:
+  access, audiences-isolation, me-attention, customer-calendar-feed (a `beforeAll` stops on
+  `content/cache.ts` or `records/transitions.ts`); intake, publish-requests, publishable-author,
+  published-text (most cases on those, and publish-requests' cases are named by a template);
+  outside-erase and outside-erase-scenarios (`records/erase.ts`); outside-bounds,
+  outside-file-bounds, outside-ingest-cost, visibility-staff-unchanged (D1 meters over the whole
+  file, to move onto `meterDatabase`).
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`

@@ -10,8 +10,7 @@
 // It also counts what one call runs on D1 (the local runtime enforces neither 1,000 statements
 // per invocation nor 100 bound variables per statement): two statements of its own beside the
 // pipeline's, the same after three more packs with sections are installed.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -20,7 +19,7 @@ import {
   checkManifest,
   type PortalSection,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, run } from "./order-fixtures.ts";
@@ -121,7 +120,7 @@ const gym = gymPack(extId("prt"));
 const passes = passPack(extId("prp"));
 let admin: ActingUser;
 
-const portal = (buyer: Buyer, dbOverride?: ReturnType<typeof createCrmDb>) =>
+const portal = (buyer: Buyer, dbOverride?: CrmDb) =>
   run<{ sections: PortalSection[]; paysSubscription: boolean }>(
     "me.portal",
     {},
@@ -312,45 +311,12 @@ describe("me.portal (stage 48, ADR 0710)", () => {
 });
 
 describe("me.portal is bounded (stage 48 criterion 4)", () => {
-  /** What one call ran on D1: each statement's bound variables. */
-  let ran: number[] = [];
-  // Made in the case: the Postgres run has no env.DB.
-  const counted = () =>
-    new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            const statement = target.prepare(query);
-            return new Proxy(statement, {
-              get(inner, name) {
-                if (name === "bind") {
-                  return (...values: unknown[]) => {
-                    ran.push(values.length);
-                    return inner.bind(...values);
-                  };
-                }
-                const value = Reflect.get(inner, name);
-                if (typeof value === "function") {
-                  if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                    ran.push(0);
-                  }
-                  return value.bind(inner);
-                }
-                return value;
-              },
-            });
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-  const countedDb = () => createCrmDb(counted());
-
+  /** Each statement one call ran, by its bound values: the same count on both databases. */
   async function measure(buyer: Buyer): Promise<number[]> {
-    ran = [];
-    await portal(buyer, countedDb());
-    return ran;
+    const meter = meterDatabase();
+    meter.reset();
+    await portal(buyer, meter.db);
+    return [...meter.bound];
   }
 
   it("reads two statements, each well under 100 bound variables, whatever the packs", async () => {

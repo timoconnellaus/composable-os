@@ -398,11 +398,11 @@ describe("audit", () => {
        WHERE c.record_id = ? AND a.actor = 'customer'`,
       id,
     );
-    expect(row).toMatchObject({
+    expect({ ...row, origin: jsonColumn(row?.origin) }).toMatchObject({
       actor: "customer",
       user_id: a.principal.customerId,
       risk: "write",
-      origin: '{"surface":"client"}',
+      origin: { surface: "client" },
       gate_decision: "auto",
       outcome: "ok",
       at: "2026-11-20T10:00:00.000Z",
