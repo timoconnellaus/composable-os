@@ -28,7 +28,17 @@ import {
   keepRateLimitApart,
   withOAuthHelpers,
 } from "./client-environment-build.ts";
+import type { CrmDb } from "./handle.ts";
 import { CORE_SCHEMA_VERSION } from "./migrate.ts";
+import {
+  clientDatabase,
+  hyperdriveConnection,
+  REGISTRY_SCHEMA,
+  readPostgresRegistry,
+  readPostgresRegistryStamp,
+  readPostgresSecretRows,
+  registryDb,
+} from "./postgres-fleet.ts";
 import {
   CLIENT_ENVIRONMENTS,
   type ClientAddresses,
@@ -47,8 +57,10 @@ import { ROOT_KEY_VAR } from "./registry-sealing.ts";
 import {
   deriveClientSecrets,
   type OpeningKeyring,
+  openClientSecrets,
   openingKeyringOf,
-  readClientSecrets,
+  SECRET_ROWS_SQL,
+  type SecretRow,
 } from "./registry-secrets.ts";
 
 export type { BindingWrapper, HostBindings };
@@ -62,17 +74,46 @@ export {
   withOAuthHelpers,
 };
 
-type ManyClientBindings = HostBindings & {
-  REGISTRY: D1Database;
-  CLIENT_DB_QUERIES: NonNullable<HostBindings["CLIENT_DB_QUERIES"]>;
-};
-
-/** One client, or many: whether REGISTRY is bound. */
+/** One client, or many: whether REGISTRY is bound, or the registry is on Postgres. */
 export type HostMode = "single" | "many";
+
+/**
+ * Where a many-client host's registry and its clients' databases are: D1 (the REGISTRY binding and
+ * `cos-client-db`, stage 66) or one Postgres database through HYPERDRIVE (stage 67 step 10: the
+ * `registry` schema and a schema per client), chosen by `COS_REGISTRY = "postgres"` until the
+ * switch (step 14) leaves only the second.
+ */
+export type RegistryKind = "d1" | "postgres";
+
+/** The value of `COS_REGISTRY` that puts a many-client host on Postgres. */
+export const POSTGRES_REGISTRY = "postgres";
+
+/**
+ * Whether a host's registry is on Postgres. Fails closed on a deployment that says it is and
+ * cannot be (no HYPERDRIVE), or that has both registries bound: one source of clients, never two.
+ */
+export function registryKind(env: object): RegistryKind | null {
+  const bindings = env as Partial<HostBindings>;
+  if (bindings.COS_REGISTRY === undefined) return bindings.REGISTRY ? "d1" : null;
+  if (bindings.COS_REGISTRY !== POSTGRES_REGISTRY) {
+    throw new Error(
+      `COS_REGISTRY must be "${POSTGRES_REGISTRY}" when set (got ${JSON.stringify(bindings.COS_REGISTRY)})`,
+    );
+  }
+  if (bindings.REGISTRY) {
+    throw new Error("COS_REGISTRY is postgres and REGISTRY is bound: a host has one registry");
+  }
+  if (!bindings.HYPERDRIVE?.connectionString) {
+    throw new Error("COS_REGISTRY is postgres without a HYPERDRIVE binding: no registry to read");
+  }
+  return "postgres";
+}
 
 export function hostMode(env: object): HostMode {
   const bindings = env as Partial<HostBindings>;
-  if (!bindings.REGISTRY) return "single";
+  const kind = registryKind(env);
+  if (kind === null) return "single";
+  if (kind === "postgres") return "many";
   // Fail closed: a registry with nowhere to open clients' databases is a broken deployment,
   // never a reason to serve every client from the one D1 database.
   if (!bindings.CLIENT_DB_QUERIES) {
@@ -117,6 +158,40 @@ export type HostnameAdmission<E> =
 
 // --- The directory: the registry as a host reads it ----------------------------------------
 
+/** How a directory reads its registry, on D1 or on Postgres. */
+interface RegistryReader {
+  stamp(): Promise<string>;
+  snapshot(): Promise<RegistrySnapshot>;
+  secretRows(client: ClientId): Promise<readonly SecretRow[]>;
+  /** The client's database, on Postgres (its schema's handle); null on D1 (cos-client-db). */
+  database(client: ClientId): CrmDb | null;
+}
+
+function d1Registry(registry: D1Database): RegistryReader {
+  return {
+    stamp: () => readRegistryStamp(registry),
+    snapshot: () => readRegistry(registry),
+    secretRows: async (client) =>
+      (await registry.prepare(SECRET_ROWS_SQL).bind(client).all<SecretRow>()).results,
+    database: () => null,
+  };
+}
+
+function postgresRegistry(env: HostBindings, options: ClientDirectoryOptions): RegistryReader {
+  const binding = env.HYPERDRIVE as NonNullable<HostBindings["HYPERDRIVE"]>;
+  const connection = hyperdriveConnection(binding, {
+    onError: (error) => console.warn(`a Postgres connection ended: ${error.message}`),
+  });
+  const registry = registryDb(connection, options.registrySchema ?? REGISTRY_SCHEMA);
+  const prefix = options.schemaPrefix ? { prefix: options.schemaPrefix } : {};
+  return {
+    stamp: () => readPostgresRegistryStamp(registry),
+    snapshot: () => readPostgresRegistry(registry),
+    secretRows: (client) => readPostgresSecretRows(registry, client),
+    database: (client) => clientDatabase(connection, client, prefix),
+  };
+}
+
 /** How often, at most, a directory reads the registry's version stamp. */
 export const REGISTRY_REFRESH_MS = 10_000;
 
@@ -126,6 +201,10 @@ export interface ClientDirectoryOptions {
   now?: () => number;
   /** The schema version this code expects (tests). */
   codeSchemaVersion?: number;
+  /** On Postgres: the registry's schema (tests; a deployment's is `registry`). */
+  registrySchema?: string;
+  /** On Postgres: the first part of each client's schema name (tests; a deployment's is `c`). */
+  schemaPrefix?: string;
 }
 
 /**
@@ -143,7 +222,8 @@ export interface ClientDirectoryOptions {
  * registry outage stops every client of the deployment (ADR 0613, "Availability").
  */
 export class ClientDirectory<E extends HostBindings = HostBindings> {
-  readonly #env: E & ManyClientBindings;
+  readonly #env: E;
+  readonly #registry: RegistryReader;
   readonly #environment: ClientEnvironmentName;
   readonly #refreshMs: number;
   readonly #now: () => number;
@@ -160,7 +240,11 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
 
   constructor(env: E, options: ClientDirectoryOptions = {}) {
     if (hostMode(env) !== "many") throw new Error("No REGISTRY binding: one client, no directory");
-    this.#env = env as E & ManyClientBindings;
+    this.#env = env;
+    this.#registry =
+      registryKind(env) === "postgres"
+        ? postgresRegistry(env, options)
+        : d1Registry(env.REGISTRY as D1Database);
     this.#environment = hostEnvironment(env);
     // One clear failure where the directory is made, not one per request: a callback hostname
     // that is not canonical (upper case, a port) is a broken deployment (step 7 checks it first).
@@ -197,10 +281,10 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
     const ticket = ++this.#tickets;
     const current = this.#snapshot;
     let next: RegistrySnapshot;
-    if (current && (await readRegistryStamp(this.#env.REGISTRY)) === current.stamp) {
+    if (current && (await this.#registry.stamp()) === current.stamp) {
       next = current;
     } else {
-      next = await readRegistry(this.#env.REGISTRY);
+      next = await this.#registry.snapshot();
     }
     // A read that started before one already applied is older: it never replaces it (otherwise a
     // removed client could come back until the next check).
@@ -242,6 +326,7 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
     }
     const cached = this.#environments.get(record.id);
     if (cached) return { served: true, client: record, env: cached };
+    const database = this.#registry.database(record.id);
     const built = buildClientEnvironment(this.#env, {
       client: record,
       settings: snapshot.settings.get(record.id) ?? {},
@@ -250,6 +335,7 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
         ? { addresses: snapshot.addresses.get(record.id) as ClientAddresses }
         : {}),
       senderDomains: snapshot.senderDomains.get(record.id) ?? [],
+      ...(database ? { database } : {}),
     }) as E;
     // Two requests may build at once: the first one kept is every later request's. One built
     // from a registry read since replaced serves its own request and is not kept.
@@ -291,8 +377,8 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
         : undefined;
     // Kept as the keys, never as a promise: one request's promise is not another's to await.
     if (this.#keyring === undefined) this.#keyring = await openingKeyringOf(this.#env);
-    const opened = await readClientSecrets(
-      this.#env.REGISTRY,
+    const opened = await openClientSecrets(
+      await this.#registry.secretRows(record.id),
       this.#keyring,
       record.environment,
       record.id,

@@ -292,6 +292,10 @@ export const MODULE_STATE = {
     "client",
     "one identity object per Postgres connection and client schema, what databaseOf gives a handle",
   ],
+  "packages/db/src/postgres-fleet.ts#connections": [
+    "independent",
+    "one connection source per Hyperdrive binding (the host's), holding no socket, row or client",
+  ],
   "packages/db/src/registry-hpke.ts#SEALING_SUITE": [
     "independent",
     "the HPKE suite: algorithms, no key",

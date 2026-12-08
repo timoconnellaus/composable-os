@@ -1,11 +1,12 @@
 // The Postgres baseline's files (packages/db/postgres), read at build time, and the statements that
 // build a fresh schema from them in order: the generated tables, the generated seed rows, search,
-// the views, then each area's triggers (README.md beside them). Used by this package's Postgres
-// tests and, through `buildSchema`, by every suite that gives a test file a schema of its own
-// (core's Postgres run, stage 67 step 5).
+// the views, then each area's triggers (README.md beside them; `baselineFrom` in
+// src/postgres-files.ts holds the order). Used by this package's Postgres tests and, through
+// `buildSchema`, by every suite that gives a test file a schema of its own (core's Postgres run,
+// stage 67 step 5).
 import pg from "pg";
 import { assertSchemaName, EXTENSIONS_SCHEMA } from "../src/postgres.ts";
-import { splitPostgresStatements } from "./postgres.ts";
+import { baselineFrom, type PostgresBaseline } from "../src/postgres-files.ts";
 
 export const files = import.meta.glob<string>("../postgres/**/*.{sql,tsv}", {
   query: "?raw",
@@ -26,19 +27,23 @@ export const triggerFiles = Object.keys(files)
   .map((path) => path.slice("../postgres/".length))
   .sort();
 
-let statements: string[] | undefined;
+/** The client baseline's files by their name in packages/db/postgres (the registry's left out). */
+const byName = Object.fromEntries(
+  Object.entries(files)
+    .map(([path, text]) => [path.slice("../postgres/".length), text] as const)
+    .filter(([name]) => name !== "registry.sql"),
+);
+
+let built: PostgresBaseline | undefined;
+
+/** The baseline a client's schema is made from, and the schema version it equals (read once). */
+export const baseline = (): PostgresBaseline => {
+  built ??= baselineFrom(byName);
+  return built;
+};
 
 /** Every statement of the baseline, in the order it applies. */
-export const baselineStatements = (): string[] => {
-  statements ??= [
-    ...splitPostgresStatements(read("baseline.sql")),
-    ...splitPostgresStatements(read("seeds.sql")),
-    ...splitPostgresStatements(read("search.sql")),
-    ...splitPostgresStatements(read("views.sql")),
-    ...triggerFiles.flatMap((name) => splitPostgresStatements(read(name))),
-  ];
-  return [...statements];
-};
+export const baselineStatements = (): string[] => [...baseline().statements];
 
 /**
  * How many of the baseline's statements one transaction of `buildSchema` applies. A transaction

@@ -139,7 +139,26 @@ export function databaseOf(handle: object): object {
   return databases.get(handle) ?? handle;
 }
 
-export function createCrmDb(d1: D1Database): CrmDb {
+/**
+ * Whether `value` is a CrmDb already (a fleet on Postgres hands an entry its client's handle as
+ * `env.DB`, stage 67 step 10), not a D1 binding: a handle has `batch` and a Kysely `query`, and no
+ * `prepare`.
+ */
+function isCrmDb(value: D1Database | CrmDb): value is CrmDb {
+  return (
+    typeof (value as Partial<D1Database>).prepare !== "function" &&
+    typeof (value as Partial<CrmDb>).batch === "function" &&
+    typeof (value as Partial<CrmDb>).query === "object"
+  );
+}
+
+/**
+ * The CrmDb over a D1 binding. Given a CrmDb (a client's `DB` on a fleet on Postgres), that same
+ * handle: the entries' `createCrmDb(env.DB)` call sites stay as they are (stage 67, "How this
+ * meets stage 66").
+ */
+export function createCrmDb(d1: D1Database | CrmDb): CrmDb {
+  if (isCrmDb(d1)) return d1;
   let readOnly: CrmDb | undefined;
   const handle: CrmDb = {
     readOnly: () => {

@@ -26,6 +26,7 @@ import {
   previewCopyOverService,
 } from "./client-draft.ts";
 import { hostPropsKey, PROOF, PROPS_KEY, propsProof } from "./client-proofs.ts";
+import type { CrmDb } from "./handle.ts";
 
 /** The names a wrapper applies to. */
 const named =
@@ -66,6 +67,13 @@ export interface HostBindings {
    * bind on a many-client host; the raw namespace (`CLIENT_DB`) is the operator's (step 7).
    */
   CLIENT_DB_QUERIES?: ClientDbQueryService;
+  /**
+   * The fleet's one Postgres database (stage 67 step 10): the registry's schema and every client's,
+   * through Hyperdrive. Read only with `COS_REGISTRY = "postgres"`, by the directory alone.
+   */
+  HYPERDRIVE?: Hyperdrive;
+  /** `"postgres"`: the registry and the clients' databases are schemas through HYPERDRIVE. */
+  COS_REGISTRY?: string;
   /**
    * Which environment of its clients this deployment holds (`live` or `staging`). Required with
    * REGISTRY: the one source of the deployment's environment; a client of the other is unknown.
@@ -275,6 +283,11 @@ export interface ClientPart {
   addresses?: ClientAddresses;
   /** Its verified sender domains (`RegistrySnapshot.senderDomains`): `COS_SENDER_DOMAINS`. */
   senderDomains?: readonly string[];
+  /**
+   * Its database on a fleet on Postgres: the handle for its schema, opened by the directory
+   * (postgres-fleet.ts). Absent on D1, where it is opened here through cos-client-db.
+   */
+  database?: CrmDb;
 }
 
 /** The value of an address name for a client, or undefined when it has no such address. */
@@ -498,10 +511,11 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
     const domains = (part.senderDomains ?? []).filter((d) => typeof d === "string" && d);
     if (domains.length > 0) out[name] = domains.join(",");
   }
-  out.DB = frozen(openClientDatabase(env, client));
+  out.DB = frozen(part.database ?? openClientDatabase(env, client));
   // The client's preview copy (stage 87 step 2, ADR 1091): filled, thrown away and restored by
-  // cos-client-db with the host's proof of the copy, and the draft scope made over it.
-  const copy = openPreviewCopy(env, client, out);
+  // cos-client-db with the host's proof of the copy, and the draft scope made over it. On
+  // Postgres it is a schema per draft, stage 67 step 11's: until then a client there has none.
+  const copy = part.database ? null : openPreviewCopy(env, client, out);
   if (copy) out[PREVIEW_COPY_NAME] = copy;
   Object.freeze(out);
   clientOfEnvironment.set(out, client.id);

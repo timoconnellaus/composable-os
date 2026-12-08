@@ -12,6 +12,8 @@
 // adding it to its list.
 import { fileURLToPath } from "node:url";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { TEST_CATALOGUE } from "@composable-os/config/vitest";
+import { CATALOGUE_MODULE } from "@composable-os/product/node";
 import { defineConfig, type Plugin } from "vitest/config";
 import { postgresUrl } from "../db/testing/postgres-url.ts";
 import type { KnownFailure } from "./test/postgres/areas/area.ts";
@@ -84,6 +86,7 @@ const internalReasons: Plugin = {
       if (!code.includes(superCall)) throw new Error("database-error.ts no longer says so");
       return code.replace(
         superCall,
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: the code put into database-error.ts.
         'super(`${failure.message}${options?.statement ? ` IN ${options.statement.replace(/\\s+/g, " ").slice(0, 400)}` : ""}`, options);',
       );
     }
@@ -132,6 +135,8 @@ export default defineConfig({
       },
     }),
   ],
+  // As the D1 run (vitest.config.ts): the platform's catalogue and the fixture's variant fixture-b.
+  resolve: { alias: { [CATALOGUE_MODULE]: TEST_CATALOGUE } },
   test: {
     // Vitest keeps transformed modules between runs, keyed by the file, not by this config's
     // switches (COS_POSTGRES_REASONS): a run after a reasons run would see its messages.
