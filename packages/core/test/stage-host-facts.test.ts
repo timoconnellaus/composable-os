@@ -324,7 +324,7 @@ describe("entering a stage that needs a host fact", () => {
       ACCEPTED_REFUSAL(),
     );
     const pending = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_pending_action WHERE input LIKE ?",
+      "SELECT count(*) AS n FROM core_pending_action WHERE CAST(input AS text) LIKE ?",
       `%${job.id}%`,
     );
     expect(pending?.n).toBe(0);
@@ -338,7 +338,7 @@ describe("entering a stage that needs a host fact", () => {
     const principal = { ...member, id: `extension:${ext}` };
     const now = new Date().toISOString();
     await rawSql.run(
-      "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, kind, role) VALUES (?, ?, ?, 0, ?, ?, 'extension', 'member')",
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind, role) VALUES (?, ?, ?, false, ?, ?, 'extension', 'member') ON CONFLICT DO NOTHING",
       principal.id,
       ext,
       `${ext}@extensions.crm.invalid`,

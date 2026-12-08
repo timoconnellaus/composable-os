@@ -3,6 +3,7 @@
 // person lists and ends their own sessions by device name.
 
 import { jsonColumn } from "@composable-os/db";
+import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   ACCESS_TOKEN_TTL_MS,
@@ -36,7 +37,7 @@ beforeAll(async () => {
   customerId = `cus_${unique("tok")}`;
   const at = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, status, link_state, created_at, updated_at) VALUES (?, ?, ?, 1, 'active', 'linked', ?, ?)",
+    "INSERT INTO core_customer (id, person_id, email, email_verified, status, link_state, created_at, updated_at) VALUES (?, ?, ?, true, 'active', 'linked', ?, ?)",
     customerId,
     personId,
     `${unique("tok")}@example.com`,
@@ -151,7 +152,7 @@ describe("tokens", () => {
           .selectFrom("core_audit")
           .select(["operation", "actor", "user_id", "origin", "input", "result"])
           .where("operation", "=", DEVICE_REFRESH_REPLAYED_AUDIT)
-          .where("input", "like", `%${sessionId}%`)
+          .where(sql`CAST(input AS text)`, "like", `%${sessionId}%`)
           .execute()
       ).map((row) => ({ ...row, origin: jsonColumn(row.origin ?? "{}") }));
     const seconds = (at: Date, n: number) => new Date(at.getTime() + n * 1000);

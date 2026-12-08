@@ -136,7 +136,7 @@ function summary(row: ExtensionRow): ExtensionSummary {
 /** An installed extension's declared parts and which are on (stage 78 step 5). */
 function partsOf(row: ExtensionRow): ExtensionSummary["parts"] {
   try {
-    const declared = JSON.parse(row.declared ?? row.manifest) as ExtensionManifest;
+    const declared = jsonColumn(row.declared ?? row.manifest) as ExtensionManifest;
     const on = jsonColumn(row.parts_on ?? "[]") as string[];
     return Object.entries(declared.parts ?? {}).map(([name, part]) => ({
       name,
@@ -582,11 +582,11 @@ export const extensionDropHidden = defineOperation({
  * The fields a declared part adds (stage 78 step 5), as `<object>.<field>`: hidden while the part
  * is off and kept for when it is on again, so never dropped as a removed field's are.
  */
-function partFields(id: string, declared: string | null): Set<string> {
+function partFields(id: string, declared: unknown): Set<string> {
   const keep = new Set<string>();
   if (!declared) return keep;
   try {
-    const manifest = JSON.parse(declared) as ExtensionManifest;
+    const manifest = jsonColumn(declared) as ExtensionManifest;
     for (const part of Object.values(manifest.parts ?? {})) {
       for (const [target, fields] of Object.entries(part.fields ?? {})) {
         const own = !target.includes(".") && Object.hasOwn(manifest.objects ?? {}, target);

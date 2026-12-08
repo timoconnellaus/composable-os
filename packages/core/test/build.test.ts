@@ -221,7 +221,7 @@ describe("Publish and History (criteria 7, 8)", () => {
     expect(live[0]?.id).not.toMatch(/_pending_/);
     // Each change ran as the publisher, with the change and who asked in its audit origin.
     const audit = await rawSql.first<{ user_id: string; actor: string; origin: string }>(
-      "SELECT user_id, actor, origin FROM core_audit WHERE operation = 'dashboard.create' AND origin LIKE '%\"build\"%' AND input LIKE ? LIMIT 1",
+      "SELECT user_id, actor, origin FROM core_audit WHERE operation = 'dashboard.create' AND CAST(origin AS text) LIKE '%\"build\"%' AND CAST(input AS text) LIKE ? LIMIT 1",
       `%${asked}%`,
     );
     expect(audit?.user_id).toBe(owner.id);
