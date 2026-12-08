@@ -11,18 +11,26 @@
 //   - the operation is one the role reaches (`deviceRoleReaches`): its own heartbeat, or a tool
 //     of the role's pack, open to `device` only, whose permission the role lists.
 // Everything else is refused before the input is looked at.
+//
+// A screen (use `screen`, stage 83 step 4, ADR 0781 rule 4 as amended by ADRs 1030 and 1032) holds
+// no device role. It reaches `device.heartbeat`, `screen.current` and `screen.select`, and the
+// read tool of the view it shows (`core_device.showing_view`) only when called with exactly the
+// arguments it shows (`showing_args`): the one place the input is looked at, compared as canonical
+// JSON before it is parsed. Whether staff or the screen itself chose the view does not matter here.
 import type { Compilable } from "kysely";
 import { ForbiddenError } from "../errors.ts";
 import type { AnyOperation } from "../operation.ts";
 import { deviceRoleReaches, type HeldDeviceRole, loadDeviceRole } from "../pack-roles.ts";
 import type { DevicePrincipal } from "../principals.ts";
 import { type DeskHost, type DeskRequest, notEnrolled, resolveDevice } from "./devices.ts";
+import { canonicalJson, loadScreenView, SCREEN_CORE } from "./screens.ts";
 
 type Db = Parameters<typeof resolveDevice>[0];
 
 export interface DeviceCall {
   principal: DevicePrincipal;
-  role: HeldDeviceRole;
+  /** The device role it holds; none for a screen. */
+  role: HeldDeviceRole | null;
   /** What records this call on the device (last seen, a rotation), for the call's own batch. */
   statements: Compilable[];
 }
@@ -32,6 +40,14 @@ export function outsideRole(operation: string): ForbiddenError {
   return new ForbiddenError("This device's role does not include that.", {
     operation,
     rule: "device_role",
+  });
+}
+
+/** What a screen is told for anything but its own calls and the view it shows. */
+export function outsideShowing(operation: string): ForbiddenError {
+  return new ForbiddenError("This screen is not showing that.", {
+    operation,
+    rule: "screen_view",
   });
 }
 
@@ -53,10 +69,38 @@ export async function resolveDeviceCall(
   request: DeskRequest | undefined,
   op: AnyOperation,
   now: string,
+  /** The call's input as sent, for a screen's view read (compared, never parsed here). */
+  rawInput?: unknown,
 ): Promise<DeviceCall | DeviceRefusal> {
   if (!desk || !request) throw notEnrolled();
   const resolved = await resolveDevice(db, desk, request, now);
   const device = resolved.device;
+  if (device.use === "screen") {
+    const audiences = op.audiences ?? [];
+    const deviceOnly = audiences.length === 1 && audiences[0] === "device";
+    let reaches = false;
+    if (deviceOnly && op.packPermissions === undefined) {
+      reaches = SCREEN_CORE.includes(op.name);
+    } else if (deviceOnly && device.showing_view && device.showing_args !== null) {
+      const view = await loadScreenView(db, device.showing_view);
+      reaches =
+        view !== null &&
+        view.read === op.name &&
+        canonicalJson(rawInput ?? {}) === canonicalJson(JSON.parse(device.showing_args));
+    }
+    if (!reaches) return { refused: outsideShowing(op.name), deviceId: device.id };
+    return {
+      principal: Object.freeze({
+        kind: "device",
+        deviceId: device.id,
+        name: device.name,
+        use: "screen",
+        role: null,
+      }),
+      role: null,
+      statements: resolved.statements,
+    };
+  }
   // A signing tablet (stage 44) or a till holds no device role: it calls none of these.
   if (device.use !== "role" || !device.role) {
     return { refused: outsideRole(op.name), deviceId: device.id };
@@ -70,6 +114,7 @@ export async function resolveDeviceCall(
       kind: "device",
       deviceId: device.id,
       name: device.name,
+      use: "role",
       role: role.name,
     }),
     role,

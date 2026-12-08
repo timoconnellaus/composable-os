@@ -129,6 +129,8 @@ export const ID_PREFIXES = {
   recordHandover: "rho",
   /** A device a human admin enrolled as the business's own (stage 51, ADR 0780). */
   device: "dev",
+  /** A TV asking to be paired as a screen (stage 83 step 4, ADR 1032). */
+  screenPairing: "spr",
   /** A shift offered for someone else to take (stage 45, ADR 0623). */
   staffOffer: "sfo",
   /** A time a staff member said they cannot work (stage 45, ADR 0622). */

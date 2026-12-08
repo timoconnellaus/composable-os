@@ -1,0 +1,88 @@
+# ADR 1032: Screens as built: pairing, views and a screen's own choice
+
+Status: accepted, 2026-12-09 (stage 83 step 4). Builds ADR
+[1030](1030-live-updates-screens-and-the-live-session.md) decisions 7 and 8 and the owner's
+decision of 2026-12-09 (the stage 83 spec's decision 15: the TV keeps its remote), and records what
+building them decided that the spec left open. Amends ADR
+[0781](0781-a-device-as-a-caller-the-device-audience-and-device-roles.md) rule 4 (its note of this
+date) and uses ADR [0780](0780-the-enrolled-device.md)'s credential unchanged. The spec is
+[`docs/stages/83-live-session-tv-and-app.md`](../stages/83-live-session-tv-and-app.md).
+
+## Context
+
+ADR 1030 makes a TV an enrolled device of a new use, `screen`, paired by a code it shows, showing
+one view a pack declares, set by staff. On 2026-12-09 the owner added that the first gym's coaches
+keep running the TV from its remote: choosing the program, paging through it, running the timer.
+Left to the build: how a pairing becomes an ADR 0780 device without a second credential path, what
+a view's arguments are, how a screen's own choice is kept from reaching a person, and how the
+screen hears that what it shows changed.
+
+## Decision
+
+1. **Pairing makes an ordinary device row.** `screen.pairStart` (public, desk origin only) keeps
+   a pairing (`core_screen_pairing`, migration 1630): the HMACs of a 6-character code the TV shows
+   and of a 256-bit secret the TV keeps in an HttpOnly cookie (`__Host-cos-screen-pairing`), its
+   address, and 10 minutes. `screen.pair { code, name }` (`users:manage`, a person only) makes a
+   `core_device` row of use `screen` whose enrolment code hash is the pairing secret's own HMAC,
+   and marks the pairing. The TV's next `screen.pairPoll` claims that row exactly as `/enrol`'s
+   `device.claim` does (the same guard row), so rotation, clones, lapsing, revoking and the notices
+   are ADR 0780's, unchanged. Pairings per address are limited (10 in 10 minutes); five wrong codes
+   in 10 minutes lock the admin out for 10 minutes (`core_screen_pair_lock`). `device.enrol`
+   refuses the `screen` use, `device.claim` refuses a screen's row, and a screen stays a screen
+   (migration 1630's trigger: no change of use to or from it).
+2. **What a screen shows is on its device row:** `showing_view`, `showing_args` (JSON),
+   `showing_by` (a user's id, or the screen's own id when it chose) and `showing_at`.
+3. **A view's arguments are its read tool's input.** A pack declares `screenViews: { <name>: {
+   label, description?, block, read, selfSelect? } }`; the host parses the arguments with the read
+   tool's own input schema and keeps the parse, as canonical JSON. *Deviation from the spec*,
+   which listed `args` (zod) on the view: a second schema would have to agree with the tool's
+   input, and the tool's is the one the screen's call is checked against anyway.
+4. **The device check for a screen** (`devices/caller.ts`): a device of use `screen` reaches
+   `device.heartbeat`, `screen.current` and `screen.select`, and a pack tool open to `device`
+   only when it is the read of the view the screen shows and the call's input, as canonical JSON,
+   equals the arguments it shows. Everything else is `forbidden` (rule `screen_view`), audited as
+   the device's, its input not kept. A device holding a role reaches none of the screen calls, and
+   a screen none of a role's tools.
+5. **A screen's own choice: `selfSelect`, about no one person.** A view may declare
+   `selfSelect: true`; the screen may then put it on itself with `screen.select { view, args }`
+   (device, `hostInternal`), its arguments parsed and the change announced as `screen.show`'s.
+   The contract check (`screenViewIssues` in `@composable-os/sdk`) refuses `selfSelect` on a
+   view whose read tool's input or output names a person: a property, at any depth, whose name
+   matches `person|people|client|member|customer|contact|patient|user`. `screen.select` refuses
+   a view without it (`screen_self_select`) and any `deviceId` but the screen's own
+   (`screen_own`). Point 4 holds whichever way the view was chosen.
+6. **A view's read tool:** of the declaring pack, open to `device` only, risk `read`, naming a
+   permission of the pack that no staff role, grant or restriction holds; no `personApproves`,
+   `humanOnly`, record action, `anyStaff`, core permission or lifted limits. Its permission needs
+   no device role: the screens showing the view hold it. Only a shipped pack declares views
+   (`cos ext check` and install refuse a runtime one, `outside_audience`).
+7. **The screen's live topic** is `screen.device=<id>`, not a record's field: `screen.current`
+   (device, `live: true`) grants it with `ctx.live.watchScreen` (host code only), and
+   `screen.show` and `screen.select` announce it through `ctx.live.relay`.
+8. **Staff:** `screen.show { deviceId, view, args }` and `screen.list` need the new core
+   permission `screens:control` (admins; grantable). Both are on MCP and the HTTP contract.
+9. **The desk origin** serves `/screen` beside `/enrol`, the pairing calls, and a screen's
+   calls as a device (`screen.current`, `screen.select`, `x.<pack>.<tool>`).
+
+## Consequences
+
+- Migration 1630 rebuilds `core_device` (SQLite cannot widen a CHECK), as migration 1740 rebuilt
+  `core_agent_job`, and remakes its triggers and indexes as 1130 made them.
+- The `/screen` page of this step pairs and names what is shown. The views' blocks, the live
+  socket on the TV, the remote's keys and Settings → Screens (where an admin types the code; until
+  then `screen.pair` is an operation without a screen of its own) are step 5's.
+- The core permission namespace `screens` (`screens:upload`, ADR 0961, and now
+  `screens:control`) is reserved from pack ids, so step 5's general pack cannot take the id
+  `screens` as the spec names it: it needs another id, or a decision.
+- A view's arguments may name a person (a staff-chosen client view): erase must clear a screen
+  showing an erased person. No shipped view names one yet; step 15 (`programs.client`) brings it.
+
+## Considered
+
+- **A separate screen credential:** a second thing to rotate, revoke and audit. Refused for ADR
+  0780's.
+- **Pairing by an admin's code typed on the TV** (as `/enrol`): a remote typing 10 characters.
+  Refused, as the spec says.
+- **Judging "names a person" by a declared flag on the view:** a pack could leave it out. A check
+  of the read's own schemas holds whatever the pack says; a view it wrongly refuses drops
+  `selfSelect` and is put on the screen by staff.

@@ -1819,7 +1819,7 @@ export interface CoreAgreementDeskSessionTable {
 export interface CoreDeviceTable {
   id: string;
   name: string;
-  use: "signing" | "role" | "till";
+  use: "signing" | "role" | "till" | "screen";
   role: string | null;
   enrolled_by: string;
   enrolled_at: string;
@@ -1843,6 +1843,34 @@ export interface CoreDeviceTable {
   revoked_at: Defaulted<string | null>;
   revoked_by: Defaulted<string | null>;
   revoke_reason: Defaulted<"admin" | "clone" | "lapsed" | null>;
+  /** Migration 1630 (stage 83 step 4): a screen's view (`<pack>.<view>`), its arguments (JSON). */
+  showing_view: Defaulted<string | null>;
+  showing_args: Defaulted<string | null>;
+  /** Who set it: a staff user's id, or the screen's own device id (a view it chose itself). */
+  showing_by: Defaulted<string | null>;
+  showing_at: Defaulted<string | null>;
+}
+
+/** Migration 1630 (stage 83 step 4, ADR 1032): a TV asking to be paired as a screen. */
+export interface CoreScreenPairingTable {
+  id: string;
+  code_hash: string;
+  secret_hash: string;
+  address: string | null;
+  user_agent: string | null;
+  created_at: string;
+  expires_at: string;
+  device_id: Defaulted<string | null>;
+  paired_by: Defaulted<string | null>;
+  paired_at: Defaulted<string | null>;
+}
+
+/** Migration 1630: wrong pairing codes an admin typed, and their lock-out. */
+export interface CoreScreenPairLockTable {
+  user_id: string;
+  bad_codes: Defaulted<number>;
+  bad_codes_since: Defaulted<string | null>;
+  locked_until: Defaulted<string | null>;
 }
 
 /**
@@ -5118,6 +5146,8 @@ export interface CoreDatabase {
   core_record_accept_guard: { acceptance_id: string };
   core_device: CoreDeviceTable;
   core_device_guard: { device_id: string; credential_hash: string };
+  core_screen_pairing: CoreScreenPairingTable;
+  core_screen_pair_lock: CoreScreenPairLockTable;
   core_agreement_desk_guard: { session_id: string; device_id: string };
   core_agreement_copy: CoreAgreementCopyTable;
   core_agreement_hold: CoreAgreementHoldTable;
