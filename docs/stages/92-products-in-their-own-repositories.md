@@ -651,7 +651,17 @@ Working in parallel).
   step 3: the CLI's host list (Part B's third bullet), and the published CLI holds only the fixture
   once step 6 empties the catalogue.
 
-- **Step 2** — not built — needs: step 1 — The fixture product and the fixture host; tests moved to them
+- **Step 2** — built — PR #NNN — The fixture product and the fixture host; tests moved to them:
+  `products/fixture` (six packs, Offers retired, a menu with a coach's own, Settings by place,
+  record tabs, setup with every entry kind and an upgrade entry, a demo and a scenario) and
+  `hosts/fixture` (`fixture-*`, defaultProduct `fixture`); `hosts/active.ts` points at it and
+  `BUILD_HOST` (the build, `bundle.mjs`, `deploy.mjs`, which refuses it but on a dry run) is it.
+  `fixture-b` is in `products/test/catalogue.ts` (`TEST_CATALOGUE` in
+  `@composable-os/config/vitest`); the two-client presets are `fixture` and `fixture-b`. Group 4's
+  test files moved; the gym's and the CRM's own assertions stay in `products/test` until step 6.
+  Local dev's runner installs the fixture's Deals, Leads and Lifecycle at boot, the rest as org
+  extensions (`scripts/dev-setup.mjs`). Left for step 3: `DEFAULT_HOST` (the CLI's install
+  default) is still `crm`, and `cos install --host` lists the fixture. No migration or ADR.
 
 - **Step 3** — not built — needs: step 1, step 2 — Product repositories' commands and packages, and a beta released
 

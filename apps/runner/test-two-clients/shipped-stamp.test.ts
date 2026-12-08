@@ -12,7 +12,7 @@ import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
 import Runner from "../src/index.ts";
 
 const { a, b } = TWO_CLIENTS;
-const PACKS = ["jobs", "leads", "ticketing"];
+const PACKS = ["deals", "jobs", "leads"];
 const outcomes = (results: { id: string; outcome: string }[]) =>
   Object.fromEntries(results.map((r) => [r.id, r.outcome]));
 const every = (outcome: string) => Object.fromEntries(PACKS.map((id) => [id, outcome]));
@@ -39,8 +39,8 @@ async function record(client: string): Promise<{ list: string } | null> {
 beforeAll(async () => {
   await setUpTwoClients(env);
   // Both have the same packs (`cos client add … --setting COS_PACKS=…`): the same list, so only
-  // the client tells their records apart (review of #559, S2). Jobs and Leads are there for the
-  // fixture's setup (stage 91), which makes records of theirs.
+  // the client tells their records apart (review of #559, S2). Deals, Jobs and Leads are there for
+  // the fixture's setup (stage 91), which makes records of theirs (Leads needs Deals).
   for (const id of [a.id, b.id]) {
     await (env as unknown as { REGISTRY: D1Database }).REGISTRY.prepare(
       "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PACKS', ?)",

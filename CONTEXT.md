@@ -73,6 +73,14 @@ in prose; the platform's screens and mail name a product only through its label
 The operations API inside extension code is the platform's, not the CRM's: `codemode:ops`,
 `ctx.ops` and the `rec_*` views.
 
+**Fixture** (stage 92 Part D, ADR 1180)
+The product and host the platform keeps for itself and tests through: `products/fixture` (label
+"Fixture") and `hosts/fixture` (names `fixture-*`, default product `fixture`). `hosts/active.ts`
+points at it, so a build, local development and the e2e suite run it; it is not sold and never
+deployed. A test that needs a second product defines a variant with an id `fixture-<name>`
+(`fixture-b`, in `products/test/catalogue.ts`).
+_Avoid_: test product, demo product
+
 **Hosted product** (stage 66; the owner's decision of 2026-11-27)
 The neutral product a host of many clients is installed as, defined in
 `hosts/composable/host.ts`: id `composable`, label "Composable OS", so its deployment is

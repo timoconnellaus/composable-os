@@ -1452,15 +1452,22 @@ packages/
                        email, zoominfo, websearch) and ours (email-send, slack-post, webhook); bound to
                        cos-runner as GATEKEEPER_<NAME> per deployment (docs/integrations.md)
 hosts/                 what is deployed (stage 81, ADR 1002): @composable-os/hosts, active.ts (COS_HOST)
-  crm/                 the CRM's host: host.ts (its names, defaultProduct crm)
+  fixture/             the platform's own host (stage 92 Part D): active.ts's default, the build's
+                       (BUILD_HOST), local dev's and the e2e suite's; never deployed
+  crm/                 the CRM's host: host.ts (its names, defaultProduct crm); the CLI's install
+                       default (DEFAULT_HOST) until stage 92 step 3
   composable/          the host of many clients a fleet is installed as (host.ts)
 products/              what a kind of business runs (stage 81, ADR 1002): @composable-os/products
   catalogue.ts         the build's catalogue (stage 92): its products and demos; COS_PRODUCTS swaps it
+  fixture/             the fixture product the platform's tests run (stage 92 Part D): product.ts,
+                       setup.ts, demo/ and scenarios/; not sold, never deployed
   crm/                 the CRM product: product.ts (packs, menu, words) and scenarios/
   gym/                 the gym product: product.ts, setup.ts, demo/ (its dataset) and scenarios/
   src/                 Product, checkProduct, setup, kit.ts (products.json, catalog.json); built.ts the
                        catalogue as the host reads it; testing/ the scenario harness (stage 91 Part H)
   test/workerd/        each product's product test, run on cos-runner's test host
+  test/catalogue.ts    the platform's catalogue and fixture-b, the fixture's variant, for suites that
+                       need a second product (TEST_CATALOGUE in @composable-os/config/vitest)
   released.json        every pack, setup key and part each product has released (checkHistory)
 skills/                agent skills for building on the platform (stage 21, ADR 0405) and in client repos (stage 24)
 templates/client/      the client repo `cos create` writes (stage 24): apps/web, apps/mobile, product.ts
