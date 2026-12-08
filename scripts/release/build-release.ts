@@ -63,6 +63,7 @@ import {
   isVersion,
   type ManifestModule,
   normaliseGzipHeader,
+  postgresEntry,
   releaseAssetNames,
   sha256Hex,
   stableStringify,
@@ -73,6 +74,7 @@ import {
   generateManifest,
   readDeployablePackages,
   readMigrations,
+  readPostgresFiles,
   type WorkerBuild,
 } from "./manifest-lib.ts";
 import { mergeReleaseParts } from "./merge.ts";
@@ -361,6 +363,10 @@ async function buildOne(
     catalog: kitCatalogOf(productEnv),
   });
   manifest.client = await clientKitEntry(kit);
+  // The Postgres baseline, registry and migrations (stage 67 step 12): what `cos install` on
+  // Postgres makes a deployment's database from.
+  const postgres = readPostgresFiles(ROOT);
+  manifest.postgres = await postgresEntry(postgres);
 
   const manifestText = `${stableStringify(manifest)}\n`;
   const enc = new TextEncoder();
@@ -372,6 +378,9 @@ async function buildOne(
   for (const [name, sql] of migrations)
     entries.push({ path: `migrations/${name}`, bytes: enc.encode(sql) });
   for (const [path, bytes] of kit) entries.push({ path: `client/${path}`, bytes });
+  for (const [name, sql] of postgres) {
+    entries.push({ path: `postgres/${name}`, bytes: enc.encode(sql) });
+  }
   // node:zlib at a fixed level; the header's time and OS bytes are pinned.
   const bundle = normaliseGzipHeader(new Uint8Array(gzipSync(writeTar(entries), { level: 9 })));
 

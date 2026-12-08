@@ -735,6 +735,26 @@ export function readMigrations(root: string): [string, string][] {
 }
 
 /**
+ * The Postgres files a deployment on Postgres is made from (stage 67 step 12), by their path
+ * inside packages/db/postgres: the baseline and its seeds, search, views and triggers, the
+ * registry, and any migration after the baseline (`migrations/*.sql`). The README and the type
+ * map are the generator's, not a deployment's. Sorted by path.
+ */
+export function readPostgresFiles(root: string): Map<string, string> {
+  const dir = join(root, "packages/db/postgres");
+  const out = new Map<string, string>();
+  const walk = (sub: string) => {
+    for (const entry of readdirSync(join(dir, sub), { withFileTypes: true })) {
+      const path = sub ? `${sub}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith(".sql")) out.set(path, readFileSync(join(dir, path), "utf8"));
+    }
+  };
+  walk("");
+  return new Map([...out].sort(([a], [b]) => a.localeCompare(b)));
+}
+
+/**
  * CORE_SCHEMA_VERSION as the Workers were built with it: packages/db's generated module, which
  * packages/db/scripts/schema-version.mjs writes from the migration files (on install and in
  * `pnpm build`). generateManifest checks it against the migrations it ships.

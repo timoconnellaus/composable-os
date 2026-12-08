@@ -22,7 +22,14 @@ import type { ReleaseManifest, ResourceEntry } from "./manifest.ts";
 /** What of a deployment's state its resources are provisioned from. */
 export type ProvisionState = Pick<
   DeploymentState,
-  "accountId" | "gatekeepers" | "ai" | "fleet" | "resources" | "resourceNames" | "locationHint"
+  | "accountId"
+  | "gatekeepers"
+  | "ai"
+  | "fleet"
+  | "postgres"
+  | "resources"
+  | "resourceNames"
+  | "locationHint"
 >;
 
 export interface ProvisionedDeployment {

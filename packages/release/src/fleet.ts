@@ -233,7 +233,7 @@ const placeholderKey = (kind: string, name: string) => `${kind}(${name})`;
 /** The resources a fleet adds: the registry, the exports bucket, and its queues and their DLQs. */
 export function fleetResources(
   manifest: ReleaseManifest,
-  state: Pick<DeploymentState, "fleet">,
+  state: Pick<DeploymentState, "fleet" | "postgres">,
 ): ResourceEntry[] {
   const names = fleetNames(manifest, state);
   const app = roleWorker(manifest, "app").name;
@@ -246,15 +246,21 @@ export function fleetResources(
     usedBy: [by],
     optional: false,
   });
+  // On Postgres the registry is a schema in the fleet's database (stage 67 step 10): no D1.
+  const registry: ResourceEntry[] = state.postgres
+    ? []
+    : [
+        {
+          type: "d1",
+          name: names.registry,
+          placeholder: `$${placeholderKey("D1_ID", names.registry)}`,
+          implicit: false,
+          usedBy: [app, runner],
+          optional: false,
+        },
+      ];
   return [
-    {
-      type: "d1",
-      name: names.registry,
-      placeholder: `$${placeholderKey("D1_ID", names.registry)}`,
-      implicit: false,
-      usedBy: [app, runner],
-      optional: false,
-    },
+    ...registry,
     {
       type: "r2",
       name: names.exportsBucket,
@@ -346,11 +352,10 @@ export function fleetBindings(
   const clientDb = packageWorker(manifest, FLEET_PACKAGES.clientDb);
   const operator = packageWorker(manifest, FLEET_PACKAGES.operator);
   const env = (name: string, text: string): ManifestBinding => ({ type: "plain_text", name, text });
-  const registry: ManifestBinding = {
-    type: "d1",
-    name: "REGISTRY",
-    database_id: resourceOf(state, "D1_ID", names.registry),
-  };
+  // On Postgres the registry is a schema reached through HYPERDRIVE (postgresBindings): no D1.
+  const registry: ManifestBinding | null = state.postgres
+    ? null
+    : { type: "d1", name: "REGISTRY", database_id: resourceOf(state, "D1_ID", names.registry) };
   const add: ManifestBinding[] = [];
   let change = (b: ManifestBinding) => b;
   if (worker.name === app.name || worker.name === runner.name) {
@@ -359,7 +364,7 @@ export function fleetBindings(
       ? { fanout: names.queues.appFanout, parking: names.queues.appParking }
       : { fanout: names.queues.runnerFanout, parking: names.queues.runnerParking };
     add.push(
-      registry,
+      ...(registry ? [registry] : []),
       env("COS_HOST_ENVIRONMENT", f.environment),
       env("COS_CALLBACK_HOSTNAME", f.callbackHostname),
       {
@@ -395,7 +400,7 @@ export function fleetBindings(
     // fleet's domain, under whose registrable domain it serves nothing. No client's database, no
     // secret, no key.
     add.push(
-      registry,
+      ...(registry ? [registry] : []),
       env("COS_HOST_ENVIRONMENT", f.environment),
       env("COS_FLEET_DOMAIN", f.domain),
     );
@@ -404,7 +409,7 @@ export function fleetBindings(
     const kv = bindingOf(app, "OAUTH_KV");
     const index = bindingOf(app, "VECTORIZE");
     add.push(
-      registry,
+      ...(registry ? [registry] : []),
       env("COS_HOST_ENVIRONMENT", f.environment),
       {
         type: "r2_bucket",
@@ -557,7 +562,7 @@ export const EXPORTS_KEPT_DAYS = 90;
 export async function provisionFleet(
   api: CloudflareClient,
   manifest: ReleaseManifest,
-  state: Pick<DeploymentState, "accountId" | "fleet" | "locationHint" | "resources">,
+  state: Pick<DeploymentState, "accountId" | "fleet" | "locationHint" | "postgres" | "resources">,
   log: Log = () => {},
   options: { only?: "all" | "missing" } = {},
 ): Promise<Record<string, string>> {

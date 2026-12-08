@@ -90,6 +90,9 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
     "the fleet's database, every client's schema and the registry's: a client's is its DB alone",
   ),
   COS_REGISTRY: HOST("where the registry is (postgres): read by the directory"),
+  // Stage 67 step 12: a single-client deployment on Postgres, its one schema through Hyperdrive.
+  COS_DATABASE: HOST("where a single client's records are (postgres): read by its environment"),
+  COS_SCHEMA: HOST("a single client's schema on Postgres: read by its environment"),
   COS_HOST_ENVIRONMENT: HOST("which environment the deployment holds; read by the directory"),
   // Each Worker's own fan-out queue (stage 66 step 4): a cron's one message per client.
   CLIENT_FANOUT: HOST("the crons' fan-out: one message per client, sent by the host"),

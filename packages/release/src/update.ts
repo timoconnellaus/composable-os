@@ -15,8 +15,16 @@
 //
 // Restoring the bookmark rewinds the whole database, including any record of this update kept
 // there, so callers re-record the run in `onStep("restored")`.
+//
+// On Postgres (stage 67 step 12) there is no bookmark: before an upgrade the operator takes the
+// provider's backup (a Neon branch or snapshot), and the update refuses to start unless the caller
+// says one was taken (`backupTaken`). Every pending migration runs in one transaction, so a
+// failure in 3 leaves the schema as it was; a failure in 4 or 5 redeploys the previous release's
+// Workers and leaves the schema migrated (the new release's migrations stay: undoing them is a
+// restore of that backup, by the operator).
 import type { ReleaseBundle } from "./bundle.ts";
 import type { CloudflareClient } from "./cloudflare.ts";
+import type { DeploymentDatabase } from "./database.ts";
 import {
   applyBundleMigrations,
   assertSameProduct,
@@ -132,7 +140,16 @@ export interface UpdateOutcome {
   error?: string;
   /** Set when even the rollback failed: the deployment needs an operator. */
   rollbackError?: string;
+  /**
+   * On Postgres, after a rollback: what became of the database (its migrations rolled back with
+   * their transaction, or applied and kept until the operator restores the backup).
+   */
+  databaseNote?: string;
 }
+
+/** Refused before anything changes: an upgrade on Postgres needs the provider's backup first. */
+export const BACKUP_NEEDED =
+  "Take a backup of the database with its provider first (a Neon branch or snapshot, an RDS snapshot), then confirm it was taken: an upgrade on Postgres has no bookmark to restore.";
 
 export interface UpdateInput {
   api: CloudflareClient;
@@ -143,6 +160,13 @@ export interface UpdateInput {
   /** The installed release's bundle, for rolling back after a failed switch. */
   previous: () => Promise<ReleaseBundle | null>;
   migrations: MigrationRunner;
+  /**
+   * Where the deployment's records are, on Postgres (required there): its migrations and state.
+   * On D1 the bookmark, `migrations` and the REST API are used, as before.
+   */
+  database?: DeploymentDatabase;
+  /** On Postgres: the caller confirms the provider's backup was taken before this update. */
+  backupTaken?: boolean;
   automations?: AutomationControl;
   /** Throws when the new version is not healthy. */
   smoke: (hostname: string, version: string) => Promise<void>;
@@ -158,6 +182,13 @@ export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
   const { api, databaseId, target } = input;
   const state = input.state;
   assertSameProduct(state, target.manifest.product);
+  const postgres = Boolean(state.postgres);
+  if (postgres) {
+    if (input.database?.kind !== "postgres") {
+      throw new Error("this deployment is on Postgres: its connection string is needed");
+    }
+    if (input.backupTaken !== true) throw new Error(BACKUP_NEEDED);
+  }
   const outcome: UpdateOutcome = {
     status: "failed",
     from: state.version,
@@ -175,11 +206,18 @@ export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
     await step("pause");
     await automations.pause();
 
-    await step("bookmark");
-    outcome.bookmark = await api.d1Bookmark(state.accountId, databaseId);
+    if (input.database && postgres) {
+      // Ready (idempotent) and migrated in one transaction: nothing to bookmark.
+      await step("migrate");
+      await input.database.prepare(target, log);
+      outcome.migrations = await input.database.migrate(target, log);
+    } else {
+      await step("bookmark");
+      outcome.bookmark = await api.d1Bookmark(state.accountId, databaseId);
 
-    await step("migrate");
-    outcome.migrations = await applyBundleMigrations(target, input.migrations, log);
+      await step("migrate");
+      outcome.migrations = await applyBundleMigrations(target, input.migrations, log);
+    }
     phase = "migrated";
 
     await step("switch");
@@ -226,14 +264,38 @@ export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
       ...(input.targetDigest ? { bundleDigest: input.targetDigest } : {}),
       updatedAt: new Date().toISOString(),
     };
-    await writeDeploymentState(api, databaseId, next);
+    if (input.database && postgres) await input.database.writeState(next);
+    else await writeDeploymentState(api, databaseId, next);
     outcome.status = "succeeded";
     // A gateway token this update replaced (ADR 0330) is deleted only now that the new one is live.
     await retireGatewayToken(api, state.accountId, gateway.retiredTokenId, log);
   } catch (error) {
     outcome.error = (error as Error).message;
     log(`update failed: ${outcome.error}`);
-    if (outcome.bookmark) {
+    if (postgres) {
+      // No bookmark: the previous Workers again; the database as the failure left it.
+      await step("rollback");
+      try {
+        if (phase === "switched" || phase === "migrated") {
+          const previous = await input.previous();
+          if (previous) {
+            await deployWorkers({ api, bundle: previous, state, secrets: {}, log });
+          } else if (phase === "switched") {
+            throw new Error("the previous release's bundle is not available to redeploy");
+          }
+        }
+        outcome.status = "rolled_back";
+        outcome.databaseNote =
+          phase === "before"
+            ? "The database is as it was: the migrations rolled back with their transaction."
+            : outcome.migrations.length
+              ? `The database keeps this update's migrations (${outcome.migrations.join(", ")}); to undo them, restore the backup taken before the update.`
+              : "The database is as it was: the update applied no migration.";
+      } catch (rollbackError) {
+        outcome.rollbackError = (rollbackError as Error).message;
+        log(`rollback failed: ${outcome.rollbackError}`);
+      }
+    } else if (outcome.bookmark) {
       await step("rollback");
       try {
         if (phase === "switched" || phase === "migrated") {
@@ -272,10 +334,31 @@ export async function runRollback(input: {
   previous: ReleaseBundle;
   previousDigest?: string;
   bookmark: string | null;
+  /** On Postgres (required there): where the state is written. */
+  database?: DeploymentDatabase;
+  /**
+   * On Postgres, when the update being rolled back applied migrations: the operator confirms the
+   * database was restored from the backup taken before it (the previous release's Workers would
+   * otherwise run on a schema newer than theirs).
+   */
+  databaseRestored?: boolean;
+  /** The migrations the update being rolled back applied (its run's record), if known. */
+  updateMigrations?: string[];
   automations?: AutomationControl;
   log?: Log;
 }): Promise<{ version: string; restoredBookmark: string | null }> {
   assertSameProduct(input.state, input.previous.manifest.product);
+  const postgres = Boolean(input.state.postgres);
+  if (postgres) {
+    if (input.database?.kind !== "postgres") {
+      throw new Error("this deployment is on Postgres: its connection string is needed");
+    }
+    if (input.updateMigrations?.length && input.databaseRestored !== true) {
+      throw new Error(
+        `The update applied migrations (${input.updateMigrations.join(", ")}). Restore the database from the backup taken before it with its provider, then confirm it was restored: a rollback on Postgres redeploys the previous release and restores no data.`,
+      );
+    }
+  }
   const automations = input.automations ?? noAutomationControl;
   const log = input.log ?? (() => {});
   await automations.pause();
@@ -288,20 +371,28 @@ export async function runRollback(input: {
       secrets: {},
       log,
     });
-    if (input.bookmark) {
-      log("restoring the database bookmark…");
-      await input.api.d1Restore(input.state.accountId, input.databaseId, input.bookmark);
-    }
-    await writeDeploymentState(input.api, input.databaseId, {
+    const rolledBack: DeploymentState = {
       ...input.state,
       version: input.previous.manifest.version,
       ...(input.previousDigest ? { bundleDigest: input.previousDigest } : {}),
       updatedAt: new Date().toISOString(),
-    });
+    };
+    if (postgres && input.database) {
+      await input.database.writeState(rolledBack);
+    } else {
+      if (input.bookmark) {
+        log("restoring the database bookmark…");
+        await input.api.d1Restore(input.state.accountId, input.databaseId, input.bookmark);
+      }
+      await writeDeploymentState(input.api, input.databaseId, rolledBack);
+    }
   } finally {
     await automations.resume();
   }
-  return { version: input.previous.manifest.version, restoredBookmark: input.bookmark };
+  return {
+    version: input.previous.manifest.version,
+    restoredBookmark: postgres ? null : input.bookmark,
+  };
 }
 
 /**

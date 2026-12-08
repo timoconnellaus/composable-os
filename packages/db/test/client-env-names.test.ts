@@ -64,6 +64,9 @@ describe("the names of the host's environment", () => {
       // Stage 67 step 10: a fleet on Postgres, bound by the deploy engine from step 12.
       "HYPERDRIVE",
       "COS_REGISTRY",
+      // Stage 67 step 12: a single-client deployment on Postgres, set by the deploy engine.
+      "COS_DATABASE",
+      "COS_SCHEMA",
     ]);
     const stale = [...Object.keys(ENV_NAMES), ...Object.keys(CLIENT_SETTINGS)].filter(
       (name) => !declared.has(name) && !toCome.has(name),

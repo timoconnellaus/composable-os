@@ -102,12 +102,17 @@ installing a product with no repository.
 ## Installing a product with no client repo
 
 ```text
-  cos install [options]                  install, or repair an existing install (idempotent)
+  cos install [options]                  install, or repair an existing install (idempotent);
+                                         on Postgres with --postgres or COS_DATABASE_URL
   cos upgrade [--version X.Y.Z]          update to a newer release (preflight, bookmark, migrate,
-                                         switch all Workers, smoke check; rolls back on failure)
-  cos rollback                           redeploy the previous release and restore its bookmark
+                                         switch all Workers, smoke check; rolls back on failure);
+                                         on Postgres, after the provider's backup (--backup-taken)
+  cos rollback                           redeploy the previous release and restore its bookmark;
+                                         on Postgres the Workers only (--database-restored)
   cos status                             installed version, channel, URL and available releases
-  cos uninstall                          delete the Workers, database, bucket and namespace (asks)
+  cos uninstall                          delete the Workers, database, bucket and namespace (asks);
+                                         on Postgres the Hyperdrive configuration, never the
+                                         database itself
   cos ext check <dir> | test <dir> [--postgres]
                                          in a checkout of the repository: check an extension with
                                          the checks the host runs, and run its tests; --postgres
@@ -130,10 +135,17 @@ installing a product with no repository.
                                          the domain's zone and attaches the callback hostname
                                          and the CNAME target of clients' own domains
   cos fleet upgrade --env <e> --keys-file <f> [--version x.y.z] [--dry-run] [--yes]
+                    [--backup-taken]
                                          every client paused, bookmarked and migrated, the Workers
                                          uploaded once, smoke checked, resumed; a client whose
                                          migration fails is restored and nothing is uploaded; live
-                                         only after staging (--skip-staging, deliberately)
+                                         only after staging (--skip-staging, deliberately). On
+                                         Postgres: after the provider's backup (--backup-taken),
+                                         each client migrated in one transaction (a failed one
+                                         left as it was, paused); staging's state is read with
+                                         COS_FLEET_STAGING_DATABASE_URL
+  Both fleet commands and cos client go on Postgres with --postgres or COS_FLEET_DATABASE_URL
+  (the fleet's connection string; one client's is COS_DATABASE_URL).
   cos client add <id> --product <id> [--add <pack>]… [--name n] [--env e] [--tier t]
                     [--location oc] [--setting NAME=VALUE]… [--dry-run]
                                          a client running a product, with what it adds: its
@@ -231,6 +243,17 @@ installing a product with no repository.
   --no-gh                skip `gh attestation verify` even if gh is installed
   --require-gh           fail unless `gh attestation verify` passes (full Sigstore check)
   --wait                 after install, wait until /api/health answers
+  --postgres             a new install on Postgres (stage 67): a Hyperdrive configuration for it,
+                         no D1 database; also chosen when COS_DATABASE_URL is set. An install
+                         that exists stays on what it is on
+  COS_DATABASE_URL       the Postgres connection string (postgres://user:password@host/db),
+                         an environment variable or asked hidden, never a flag (a flag is kept in
+                         shell history and process lists; --database-url is refused). Hyperdrive
+                         keeps the password; cos never prints, logs or stores it
+  --backup-taken         cos upgrade on Postgres: you took a backup of the database with its
+                         provider (a Neon branch or snapshot) just before; refused without it
+  --database-restored    cos rollback on Postgres, when the update applied migrations: you
+                         restored the database from that backup first
   --import <dir>         a client's export (cos client export --out) installed as this new
                          deployment: its database, files and secrets; staff and customers stay
                          signed in, and its search index is rebuilt (stage 66)
