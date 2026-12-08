@@ -508,10 +508,8 @@ function postgresQueryText(source: string): string {
  * handle), which a D1 Worker and the docs' extraction of core's operations must not load.
  */
 type QuerySqlModule = typeof import("@composable-os/db/query-sql");
-let querySqlModule: Promise<QuerySqlModule> | undefined;
 function loadQuerySql(): Promise<QuerySqlModule> {
-  querySqlModule ??= import("@composable-os/db/query-sql");
-  return querySqlModule;
+  return import("@composable-os/db/query-sql");
 }
 
 /** The Postgres validator's refusal as query.sql's own (the same reason, a ValidationError). */
