@@ -14,9 +14,10 @@ import {
   type InvocationContext,
   invokeByName,
   objectTableOf,
+  planReconcile,
 } from "../src/index.ts";
 import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
-import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
+import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
 // Every statement the code runs, counted the same on both databases; rows read on D1 only
@@ -467,9 +468,15 @@ describe("the claim on a room's cost with a long history", () => {
   });
 
   it("the reconcile's clash check over the history is one pass", async () => {
-    const started = Date.now();
-    const planned = await plan(fixture, NOW);
+    // Counted, not timed: a wall clock measures the machine (a full Postgres run on a loaded one
+    // took 12.8 s for what takes 0.4 s alone).
+    meter.reset();
+    const planned = await planReconcile(db.query, fixture, { now: NOW });
     expect(planned.issues).toEqual([]);
-    expect(Date.now() - started).toBeLessThan(1_500);
+    // One pass for each of the fixture's two objects that occupy a room.
+    const passes = meter.log.filter((s) => s.sql.includes("PARTITION BY thing_record"));
+    expect(passes).toHaveLength(2);
+    // Nothing read once a record: six statements on both databases, whatever the history's size.
+    expect(meter.statements).toBeLessThan(10);
   });
 });
