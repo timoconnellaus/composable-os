@@ -1,6 +1,6 @@
 // Stage 81 step 6 (ADR 1002 decision 5): a bespoke product in its own account. A client
 // repository's product.ts may define its product's menu (`defineClientProduct({ …, menu })`),
-// started with `cos product copy gym`; `cos deploy` checks it against the release's packs and the
+// started with `cos product copy fixture`; `cos deploy` checks it against the release's packs and the
 // repository's own extensions, pins it by hash in R2 beside them and names it
 // (COS_PRODUCT_DEFINITION, as COS_ORG_EXTENSIONS). Without a menu, nothing is pinned, as today.
 //
@@ -13,7 +13,7 @@ import { repositoryPackIds } from "@composable-os/product/packs";
 import type { KitProduct, Product } from "@composable-os/products";
 import { PRODUCTS, releasedProducts } from "@composable-os/products/built";
 
-const gym = PRODUCTS.gym as Product;
+const fixture = PRODUCTS.fixture as Product;
 
 import { buildFixtureRelease } from "@composable-os/release/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -87,14 +87,14 @@ function setProduct(dir: string, packs: string[], menu?: unknown) {
   writeFileSync(join(dir, "product.ts"), text);
 }
 
-/** The gym's menu, made the studio's own: Members renamed Clients, Events before Classes. */
+/** The fixture's menu, made the studio's own: Members renamed Clients, Bookings before Jobs. */
 function studioMenu() {
-  const menu = structuredClone(gym.menu) as Product["menu"];
+  const menu = structuredClone(fixture.menu) as Product["menu"];
   for (const place of menu.places) if (place.key === "members") place.label = "Clients";
   const admin = menu.menus.admin ?? [];
-  const events = admin.indexOf("events");
-  admin.splice(events, 1);
-  admin.splice(admin.indexOf("classes"), 0, "events");
+  const bookings = admin.indexOf("bookings");
+  admin.splice(bookings, 1);
+  admin.splice(admin.indexOf("jobs"), 0, "bookings");
   return menu;
 }
 
@@ -137,20 +137,20 @@ const pinned = (hash: string) =>
   );
 
 describe("cos product copy", () => {
-  it("cos product copy gym writes the gym's menu into product.ts, which still loads", async () => {
+  it("cos product copy fixture writes the fixture's menu into product.ts, which still loads", async () => {
     await publish("1.0.0");
     const dir = await created();
-    const copied = await cos("product", "copy", "gym");
+    const copied = await cos("product", "copy", "fixture");
     expect(copied.code, copied.output).toBe(0);
     expect(read(dir, "product.ts")).toContain("menu");
     const product = (await loadClientProduct(dir)) as { menu?: unknown };
-    expect(product.menu).toEqual(JSON.parse(JSON.stringify(gym.menu)));
+    expect(product.menu).toEqual(JSON.parse(JSON.stringify(fixture.menu)));
   });
 
   it("cos product copy of a product the release does not have is refused, and product.ts is left", async () => {
     await publish("1.0.0");
     const dir = await created();
-    expect((await cos("product", "copy", "gym")).code).toBe(0);
+    expect((await cos("product", "copy", "fixture")).code).toBe(0);
     const before = read(dir, "product.ts");
     expect(before).toContain("menu");
     const copied = await cos("product", "copy", "salon");
@@ -160,30 +160,30 @@ describe("cos product copy", () => {
   });
 
   it("copies from the products of the release the repo is on, never from cos's own (stage 92 Part B)", async () => {
-    // A release that carries a product this cos was not built with, and not the gym.
-    const { gym: carried } = releasedProducts();
+    // A release that carries a product this cos was not built with, and not the fixture.
+    const { fixture: carried } = releasedProducts();
     await publish("1.0.0", { salon: { ...(carried as KitProduct), label: "Salon" } });
     const dir = await created();
-    const refused = await cos("product", "copy", "gym");
+    const refused = await cos("product", "copy", "fixture");
     expect(refused.code).not.toBe(0);
-    expect(refused.output).toContain('ships no product "gym" at 1.0.0 (it ships salon)');
+    expect(refused.output).toContain('ships no product "fixture" at 1.0.0 (it ships salon)');
     const copied = await cos("product", "copy", "salon");
     expect(copied.code, copied.output).toBe(0);
     expect(copied.output).toContain("Copied the Salon product's menu");
     const product = (await loadClientProduct(dir)) as { menu?: unknown };
-    expect(product.menu).toEqual(JSON.parse(JSON.stringify(gym.menu)));
+    expect(product.menu).toEqual(JSON.parse(JSON.stringify(fixture.menu)));
   });
 
   it("says a release whose kit carries no menus is too old to copy from, and changes nothing", async () => {
     // products.json as a kit from before stage 92 wrote it: packs, retired packs and parts only.
-    const { gym: carried } = releasedProducts();
+    const { fixture: carried } = releasedProducts();
     const { packs, retired, features } = carried as KitProduct;
     await publish("1.0.0", {
-      gym: { packs, ...(retired ? { retired } : {}), ...(features ? { features } : {}) },
+      fixture: { packs, ...(retired ? { retired } : {}), ...(features ? { features } : {}) },
     });
     const dir = await created();
     const before = read(dir, "product.ts");
-    const copied = await cos("product", "copy", "gym");
+    const copied = await cos("product", "copy", "fixture");
     expect(copied.code).not.toBe(0);
     expect(copied.output).toContain("too old to copy a product from");
     expect(read(dir, "product.ts")).toBe(before);
@@ -195,7 +195,7 @@ describe("cos deploy with a bespoke menu", () => {
     await publish("1.0.0");
     const dir = await created();
     const menu = studioMenu();
-    setProduct(dir, [...gym.packs], menu);
+    setProduct(dir, [...fixture.packs], menu);
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     const hash = appVar("COS_PRODUCT_DEFINITION");
@@ -207,13 +207,13 @@ describe("cos deploy with a bespoke menu", () => {
     expect(sha256(bytes)).toBe(hash);
     const stored = JSON.parse(decode(bytes)) as { menu: unknown; packs: string[] };
     expect(stored.menu).toEqual(JSON.parse(JSON.stringify(menu)));
-    expect(stored.packs).toEqual(expect.arrayContaining([...gym.packs]));
+    expect(stored.packs).toEqual(expect.arrayContaining([...fixture.packs]));
   });
 
   it("a second deploy of the same menu names the same hash and pins it once", async () => {
     await publish("1.0.0");
     const dir = await created();
-    setProduct(dir, [...gym.packs], studioMenu());
+    setProduct(dir, [...fixture.packs], studioMenu());
     expect((await cos("deploy", "--skip-build", "--no-typecheck")).code).toBe(0);
     const first = appVar("COS_PRODUCT_DEFINITION");
     expect(first).toMatch(/^[0-9a-f]{64}$/);
@@ -226,16 +226,16 @@ describe("cos deploy with a bespoke menu", () => {
   it("refuses a menu naming a pack product.ts does not list, before any call to Cloudflare", async () => {
     await publish("1.0.0");
     const dir = await created();
-    // The gym's menu holds Shop's screens and lists; this product does not list Shop.
+    // The fixture's menu holds Jobs' lists; this product does not list Jobs.
     setProduct(
       dir,
-      gym.packs.filter((p) => p !== "shop"),
-      gym.menu,
+      fixture.packs.filter((p) => p !== "jobs"),
+      fixture.menu,
     );
     world.cf.calls.length = 0;
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code).toBe(1);
-    expect(deployed.output).toContain("shop");
+    expect(deployed.output).toContain("jobs");
     expect(world.cf.calls.filter((c) => c.method !== "GET")).toEqual([]);
     expect(world.cf.scripts.has("studio-app")).toBe(false);
   });
@@ -252,7 +252,7 @@ describe("cos deploy with a bespoke menu", () => {
       holds: [{ list: "studio.lesson" }],
     });
     menu.menus.admin = [...(menu.menus.admin ?? []), "lessons"];
-    setProduct(dir, [...gym.packs], menu);
+    setProduct(dir, [...fixture.packs], menu);
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     const hash = appVar("COS_PRODUCT_DEFINITION");
@@ -269,11 +269,11 @@ describe("cos deploy with a bespoke menu", () => {
   it("without a menu nothing is pinned; taking the menu out clears what the host reads", async () => {
     await publish("1.0.0");
     const dir = await created();
-    setProduct(dir, [...gym.packs], studioMenu());
+    setProduct(dir, [...fixture.packs], studioMenu());
     expect((await cos("deploy", "--skip-build", "--no-typecheck")).code).toBe(0);
     expect(appVar("COS_PRODUCT_DEFINITION")).toMatch(/^[0-9a-f]{64}$/);
     // The menu taken out: the product is its packs, with a menu from their suggestions, as today.
-    setProduct(dir, [...gym.packs], null);
+    setProduct(dir, [...fixture.packs], null);
     const again = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(again.code, again.output).toBe(0);
     expect(appVar("COS_PRODUCT_DEFINITION")).toBe("");

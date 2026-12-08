@@ -38,7 +38,9 @@ export const setup = [
     key: "jobs:settings",
     settings: { pack: "jobs", values: { defaultPipeline: { $ref: "pipeline:small" } } },
   },
-  { key: "core:assistant", settings: { pack: "core", values: { assistantName: "Sam" } } },
+  // Core's: the assistant's name, as it is by default, so the dev server and the e2e suite, which
+  // run this setup, read the screens they always have.
+  { key: "core:assistant", settings: { pack: "core", values: { assistantName: "Assistant" } } },
   // A call for what has no record or setting shape: an option on an editable select.
   {
     key: "leads:source:site-board",

@@ -37,7 +37,7 @@
   },
   "inputs": [
     {
-      "description": "Public hostname: crm-app.<subdomain>.workers.dev or a hostname on your zone",
+      "description": "Public hostname: fixture-app.<subdomain>.workers.dev or a hostname on your zone",
       "kind": "placeholder",
       "name": "HOSTNAME"
     },
@@ -51,7 +51,7 @@
         "cloudflare-access"
       ],
       "workers": [
-        "crm-app"
+        "fixture-app"
       ]
     },
     {
@@ -64,7 +64,7 @@
         "true"
       ],
       "workers": [
-        "crm-app"
+        "fixture-app"
       ]
     },
     {
@@ -73,8 +73,8 @@
       "kind": "var",
       "name": "APPROVAL_FLOOR",
       "workers": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
@@ -83,7 +83,7 @@
       "kind": "var",
       "name": "COS_PACKS",
       "workers": [
-        "crm-runner"
+        "fixture-runner"
       ]
     },
     {
@@ -92,7 +92,7 @@
       "kind": "var",
       "name": "COS_ORG_EXTENSIONS",
       "workers": [
-        "crm-runner"
+        "fixture-runner"
       ]
     },
     {
@@ -101,8 +101,8 @@
       "kind": "var",
       "name": "AI_GATEWAY_ID",
       "workers": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
@@ -111,8 +111,8 @@
       "kind": "var",
       "name": "AI_MODEL_ROLES",
       "workers": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
@@ -121,8 +121,8 @@
       "kind": "var",
       "name": "AI_GATEWAY_REST",
       "workers": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
@@ -131,8 +131,8 @@
       "kind": "var",
       "name": "AI_GATEWAY_BYOK",
       "workers": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
@@ -141,8 +141,8 @@
       "kind": "var",
       "name": "JUDGE_BYOK",
       "workers": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
@@ -151,8 +151,8 @@
       "kind": "var",
       "name": "JUDGE_PLACEMENTS",
       "workers": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
@@ -161,243 +161,243 @@
       "kind": "var",
       "name": "COS_SUPPORT_PUBLIC_KEY",
       "workers": [
-        "crm-app"
+        "fixture-app"
       ]
     }
   ],
   "manifestVersion": 1,
   "migrations": "<from packages/db/migrations>",
-  "product": "crm",
-  "productLabel": "CRM",
+  "product": "fixture",
+  "productLabel": "Fixture",
   "repository": "timoconnellaus/composable-os",
   "resources": [
     {
       "implicit": false,
-      "name": "crm",
+      "name": "fixture",
       "optional": false,
-      "placeholder": "$D1_ID(crm)",
+      "placeholder": "$D1_ID(fixture)",
       "type": "d1",
       "usedBy": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
       "implicit": false,
-      "name": "crm-draft",
+      "name": "fixture-draft",
       "optional": false,
-      "placeholder": "$D1_ID(crm-draft)",
+      "placeholder": "$D1_ID(fixture-draft)",
       "type": "d1",
       "usedBy": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-app:AgentJob",
+      "name": "fixture-app:AgentJob",
       "optional": false,
       "type": "durable_object",
       "usedBy": [
-        "crm-app"
+        "fixture-app"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-app:AssistantAgent",
+      "name": "fixture-app:AssistantAgent",
       "optional": false,
       "type": "durable_object",
       "usedBy": [
-        "crm-app"
+        "fixture-app"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-app:BuilderAgent",
+      "name": "fixture-app:BuilderAgent",
       "optional": false,
       "type": "durable_object",
       "usedBy": [
-        "crm-app"
+        "fixture-app"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-app:LiveRoom",
+      "name": "fixture-app:LiveRoom",
       "optional": false,
       "type": "durable_object",
       "usedBy": [
-        "crm-app"
+        "fixture-app"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-checks:ChecksContainer",
+      "name": "fixture-checks:ChecksContainer",
       "optional": true,
       "type": "durable_object",
       "usedBy": [
-        "crm-checks"
+        "fixture-checks"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-client-db:ClientDb",
+      "name": "fixture-client-db:ClientDb",
       "optional": true,
       "type": "durable_object",
       "usedBy": [
-        "crm-client-db"
+        "fixture-client-db"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-gatekeeper-payments:FakePaymentsLedger",
+      "name": "fixture-gatekeeper-payments:FakePaymentsLedger",
       "optional": true,
       "type": "durable_object",
       "usedBy": [
-        "crm-gatekeeper-payments"
+        "fixture-gatekeeper-payments"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-gatekeeper-payments:PaymentsEvents",
+      "name": "fixture-gatekeeper-payments:PaymentsEvents",
       "optional": true,
       "type": "durable_object",
       "usedBy": [
-        "crm-gatekeeper-payments"
+        "fixture-gatekeeper-payments"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-gatekeeper-text:FakeTextLedger",
+      "name": "fixture-gatekeeper-text:FakeTextLedger",
       "optional": true,
       "type": "durable_object",
       "usedBy": [
-        "crm-gatekeeper-text"
+        "fixture-gatekeeper-text"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-gatekeeper-text:TextEvents",
+      "name": "fixture-gatekeeper-text:TextEvents",
       "optional": true,
       "type": "durable_object",
       "usedBy": [
-        "crm-gatekeeper-text"
+        "fixture-gatekeeper-text"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-gatekeeper-webhook:WebhookEndpoint",
+      "name": "fixture-gatekeeper-webhook:WebhookEndpoint",
       "optional": true,
       "type": "durable_object",
       "usedBy": [
-        "crm-gatekeeper-webhook"
+        "fixture-gatekeeper-webhook"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-runner:CodeModeGate",
+      "name": "fixture-runner:CodeModeGate",
       "optional": false,
       "type": "durable_object",
       "usedBy": [
-        "crm-runner"
+        "fixture-runner"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-runner:ExtensionWorkspace",
+      "name": "fixture-runner:ExtensionWorkspace",
       "optional": false,
       "type": "durable_object",
       "usedBy": [
-        "crm-runner"
+        "fixture-runner"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-runner:FakeAccount",
+      "name": "fixture-runner:FakeAccount",
       "optional": false,
       "type": "durable_object",
       "usedBy": [
-        "crm-runner"
+        "fixture-runner"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-runner:FakeProvider",
+      "name": "fixture-runner:FakeProvider",
       "optional": false,
       "type": "durable_object",
       "usedBy": [
-        "crm-runner"
+        "fixture-runner"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-runner:IntegrationHost",
+      "name": "fixture-runner:IntegrationHost",
       "optional": false,
       "type": "durable_object",
       "usedBy": [
-        "crm-runner"
+        "fixture-runner"
       ]
     },
     {
       "implicit": false,
-      "name": "crm-app-oauth-kv",
+      "name": "fixture-app-oauth-kv",
       "optional": false,
-      "placeholder": "$KV_ID(crm-app-oauth-kv)",
+      "placeholder": "$KV_ID(fixture-app-oauth-kv)",
       "type": "kv",
       "usedBy": [
-        "crm-app"
+        "fixture-app"
       ]
     },
     {
       "implicit": false,
-      "name": "crm-automation-events",
+      "name": "fixture-automation-events",
       "optional": false,
-      "placeholder": "$QUEUE_NAME(crm-automation-events)",
+      "placeholder": "$QUEUE_NAME(fixture-automation-events)",
       "type": "queue",
       "usedBy": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
       "implicit": false,
-      "name": "crm-automation-events-dlq",
+      "name": "fixture-automation-events-dlq",
       "optional": false,
-      "placeholder": "$QUEUE_NAME(crm-automation-events-dlq)",
+      "placeholder": "$QUEUE_NAME(fixture-automation-events-dlq)",
       "type": "queue",
       "usedBy": [
-        "crm-runner"
+        "fixture-runner"
       ]
     },
     {
       "implicit": false,
-      "name": "crm-routine-delivery",
+      "name": "fixture-routine-delivery",
       "optional": false,
-      "placeholder": "$QUEUE_NAME(crm-routine-delivery)",
+      "placeholder": "$QUEUE_NAME(fixture-routine-delivery)",
       "type": "queue",
       "usedBy": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
       "implicit": false,
-      "name": "crm-routine-delivery-dlq",
+      "name": "fixture-routine-delivery-dlq",
       "optional": false,
-      "placeholder": "$QUEUE_NAME(crm-routine-delivery-dlq)",
+      "placeholder": "$QUEUE_NAME(fixture-routine-delivery-dlq)",
       "type": "queue",
       "usedBy": [
-        "crm-app"
+        "fixture-app"
       ]
     },
     {
       "implicit": false,
-      "name": "crm-blobs",
+      "name": "fixture-blobs",
       "optional": false,
-      "placeholder": "$R2_NAME(crm-blobs)",
+      "placeholder": "$R2_NAME(fixture-blobs)",
       "type": "r2",
       "usedBy": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
@@ -413,31 +413,31 @@
       },
       "feature": "ai",
       "implicit": false,
-      "name": "crm-records",
+      "name": "fixture-records",
       "optional": false,
-      "placeholder": "$VECTORIZE_NAME(crm-records)",
+      "placeholder": "$VECTORIZE_NAME(fixture-records)",
       "type": "vectorize",
       "usedBy": [
-        "crm-app",
-        "crm-runner"
+        "fixture-app",
+        "fixture-runner"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-automation",
+      "name": "fixture-automation",
       "optional": false,
       "type": "workflow",
       "usedBy": [
-        "crm-runner"
+        "fixture-runner"
       ]
     },
     {
       "implicit": true,
-      "name": "crm-hello",
+      "name": "fixture-hello",
       "optional": false,
       "type": "workflow",
       "usedBy": [
-        "crm-runner"
+        "fixture-runner"
       ]
     }
   ],
@@ -459,28 +459,28 @@
       },
       "bindings": [
         {
-          "database_id": "$D1_ID(crm)",
+          "database_id": "$D1_ID(fixture)",
           "name": "DB",
           "type": "d1"
         },
         {
-          "database_id": "$D1_ID(crm-draft)",
+          "database_id": "$D1_ID(fixture-draft)",
           "name": "DRAFT_DB",
           "type": "d1"
         },
         {
-          "bucket_name": "$R2_NAME(crm-blobs)",
+          "bucket_name": "$R2_NAME(fixture-blobs)",
           "name": "BLOBS",
           "type": "r2_bucket"
         },
         {
           "name": "OAUTH_KV",
-          "namespace_id": "$KV_ID(crm-app-oauth-kv)",
+          "namespace_id": "$KV_ID(fixture-app-oauth-kv)",
           "type": "kv_namespace"
         },
         {
           "name": "RUNNER",
-          "service": "$WORKER_NAME(crm-runner)",
+          "service": "$WORKER_NAME(fixture-runner)",
           "type": "service"
         },
         {
@@ -505,12 +505,12 @@
         },
         {
           "name": "AUTOMATION_EVENTS",
-          "queue_name": "$QUEUE_NAME(crm-automation-events)",
+          "queue_name": "$QUEUE_NAME(fixture-automation-events)",
           "type": "queue"
         },
         {
           "feature": "ai",
-          "index_name": "$VECTORIZE_NAME(crm-records)",
+          "index_name": "$VECTORIZE_NAME(fixture-records)",
           "name": "VECTORIZE",
           "type": "vectorize"
         },
@@ -723,7 +723,7 @@
         },
         {
           "name": "AI_SECRET_SCRIPTS",
-          "text": "crm-app,crm-runner",
+          "text": "fixture-app,fixture-runner",
           "type": "plain_text"
         },
         {
@@ -911,7 +911,7 @@
         "*/10 * * * *"
       ],
       "dependsOn": [
-        "crm-runner"
+        "fixture-runner"
       ],
       "durableObjectMigrations": [
         {
@@ -948,7 +948,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-app",
+      "name": "fixture-app",
       "observability": {
         "enabled": true
       },
@@ -957,8 +957,8 @@
       "public": true,
       "queueConsumers": [
         {
-          "deadLetterQueue": "$QUEUE_NAME(crm-routine-delivery-dlq)",
-          "queue": "$QUEUE_NAME(crm-routine-delivery)",
+          "deadLetterQueue": "$QUEUE_NAME(fixture-routine-delivery-dlq)",
+          "queue": "$QUEUE_NAME(fixture-routine-delivery)",
           "settings": {
             "batch_size": 10,
             "max_retries": 3,
@@ -1047,7 +1047,7 @@
           "source": "user"
         }
       ],
-      "sha256": "742ede9fc20348e9495055d53fd7d67628d5cedca71f5727ec287ca0354053ae"
+      "sha256": "49b001e22370ed118d878464084bbb7a15dc8d8233b62e58e6ca084be6a03316"
     },
     {
       "bindings": [
@@ -1085,7 +1085,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-checks",
+      "name": "fixture-checks",
       "observability": {
         "enabled": true
       },
@@ -1095,7 +1095,7 @@
       "queueConsumers": [],
       "role": "fleet",
       "secrets": [],
-      "sha256": "5a5a9eaa5311460b209a7d2cc7f1769cf66dfbc6cab7ecd7b4f95114af91302b"
+      "sha256": "f86be260b11a4e55a01e6179dc4b147b48a8264d4a6d8e3449040df3e5de4c61"
     },
     {
       "bindings": [
@@ -1128,14 +1128,14 @@
           "type": "esm"
         }
       ],
-      "name": "crm-client-db",
+      "name": "fixture-client-db",
       "optional": true,
       "package": "apps/client-db",
       "public": false,
       "queueConsumers": [],
       "role": "fleet",
       "secrets": [],
-      "sha256": "d07728cd26ea4cfbb5d90fcfb48bd8dabca7eb3d4a2d93d366ddff880cc28cb8"
+      "sha256": "d59e5fa077d341b73bf5a8f0e12924a6bd3049e3f017d02be74bfae811f4e1be"
     },
     {
       "bindings": [],
@@ -1153,21 +1153,21 @@
           "type": "esm"
         }
       ],
-      "name": "crm-front",
+      "name": "fixture-front",
       "optional": true,
       "package": "apps/front",
       "public": false,
       "queueConsumers": [],
       "role": "fleet",
       "secrets": [],
-      "sha256": "a0a2af273e68eadb8db301828809eb2233be531f8b8a717268a3c896e106a66e"
+      "sha256": "97119d0837ee47ddde4bb81cefdc4024f257e532e1b681b9fe4dc5b6ae8d1562"
     },
     {
       "bindings": [
         {
           "class_name": "ClientDb",
           "name": "CLIENT_DB",
-          "script_name": "$WORKER_NAME(crm-client-db)",
+          "script_name": "$WORKER_NAME(fixture-client-db)",
           "type": "durable_object_namespace"
         }
       ],
@@ -1187,29 +1187,29 @@
           "type": "esm"
         }
       ],
-      "name": "crm-operator",
+      "name": "fixture-operator",
       "optional": true,
       "package": "apps/operator",
       "public": true,
       "queueConsumers": [],
       "role": "fleet",
       "secrets": [],
-      "sha256": "8c4182d52f88ca93a6a82d5443f4816730ef27107780861ea0bc32824ddc8e39"
+      "sha256": "6601c571ffba672137ef31442e5992b140e073360414d3a3a7d03e463644b59e"
     },
     {
       "bindings": [
         {
-          "database_id": "$D1_ID(crm)",
+          "database_id": "$D1_ID(fixture)",
           "name": "DB",
           "type": "d1"
         },
         {
-          "database_id": "$D1_ID(crm-draft)",
+          "database_id": "$D1_ID(fixture-draft)",
           "name": "DRAFT_DB",
           "type": "d1"
         },
         {
-          "bucket_name": "$R2_NAME(crm-blobs)",
+          "bucket_name": "$R2_NAME(fixture-blobs)",
           "name": "BLOBS",
           "type": "r2_bucket"
         },
@@ -1242,27 +1242,27 @@
           "class_name": "HelloWorkflow",
           "name": "HELLO_WORKFLOW",
           "type": "workflow",
-          "workflow_name": "crm-hello"
+          "workflow_name": "fixture-hello"
         },
         {
           "class_name": "AutomationWorkflow",
           "name": "AUTOMATION_WORKFLOW",
           "type": "workflow",
-          "workflow_name": "crm-automation"
+          "workflow_name": "fixture-automation"
         },
         {
           "name": "AUTOMATION_EVENTS",
-          "queue_name": "$QUEUE_NAME(crm-automation-events)",
+          "queue_name": "$QUEUE_NAME(fixture-automation-events)",
           "type": "queue"
         },
         {
           "name": "ROUTINE_DELIVERY",
-          "queue_name": "$QUEUE_NAME(crm-routine-delivery)",
+          "queue_name": "$QUEUE_NAME(fixture-routine-delivery)",
           "type": "queue"
         },
         {
           "feature": "ai",
-          "index_name": "$VECTORIZE_NAME(crm-records)",
+          "index_name": "$VECTORIZE_NAME(fixture-records)",
           "name": "VECTORIZE",
           "type": "vectorize"
         },
@@ -1433,7 +1433,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-runner",
+      "name": "fixture-runner",
       "observability": {
         "enabled": true
       },
@@ -1442,8 +1442,8 @@
       "public": false,
       "queueConsumers": [
         {
-          "deadLetterQueue": "$QUEUE_NAME(crm-automation-events-dlq)",
-          "queue": "$QUEUE_NAME(crm-automation-events)",
+          "deadLetterQueue": "$QUEUE_NAME(fixture-automation-events-dlq)",
+          "queue": "$QUEUE_NAME(fixture-automation-events)",
           "settings": {
             "batch_size": 100,
             "max_retries": 5,
@@ -1460,7 +1460,7 @@
           "source": "user"
         }
       ],
-      "sha256": "0a9545668d6f6a03e5fd1dbe1a330a57b252ce5d5017c1266f47d68c11408b7d"
+      "sha256": "ce400dc75df8de4ce3f8c58757ee7f990f655282926ed8288b9c0632cfb53b0a"
     },
     {
       "bindings": [],
@@ -1490,7 +1490,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-email",
+      "name": "fixture-gatekeeper-email",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -1504,7 +1504,7 @@
       "queueConsumers": [],
       "role": "gatekeeper",
       "secrets": [],
-      "sha256": "29512db789f660ffbd662454d43c04549294dd3cde54b2e44d4edb9f2bb515e3",
+      "sha256": "fa2a1e0177ec13375297d66c574195157fdcda029018883d80f40244b6eb30ea",
       "shortName": "email"
     },
     {
@@ -1552,7 +1552,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-email-send",
+      "name": "fixture-gatekeeper-email-send",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -1566,7 +1566,7 @@
       "queueConsumers": [],
       "role": "gatekeeper",
       "secrets": [],
-      "sha256": "eb4f0d68864b8b13d1d21cbbcf2eb6f98bc85ce96ed30648fef5e072e7894904",
+      "sha256": "276e7e8a4f1213d2a69c2f35929151be64821117dfc282f11467a14292319d62",
       "shortName": "email-send"
     },
     {
@@ -1675,7 +1675,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-google",
+      "name": "fixture-gatekeeper-google",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -1720,7 +1720,7 @@
           "source": "user"
         }
       ],
-      "sha256": "c6578457843fda496b57cccdbed3c72e001157edf3b01bffa738b620a4bf1a11",
+      "sha256": "e2df515a5278baad0995696d9b20e9e5a4abb98051633c6f096337c907477fa7",
       "shortName": "google"
     },
     {
@@ -1756,7 +1756,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-mcp",
+      "name": "fixture-gatekeeper-mcp",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -1770,7 +1770,7 @@
       "queueConsumers": [],
       "role": "gatekeeper",
       "secrets": [],
-      "sha256": "fcf6f683937e0fd24063289e45cf52ac4ab9c35c3285f0e301d81399c03d9417",
+      "sha256": "f23d311cf4e860da5f811b006ff50ef1e3a00f6b3e0a45e0e5067045c03aeeca",
       "shortName": "mcp"
     },
     {
@@ -1818,7 +1818,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-microsoft",
+      "name": "fixture-gatekeeper-microsoft",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -1845,7 +1845,7 @@
           "source": "user"
         }
       ],
-      "sha256": "5a3a8a1e0fd92715a9b5083b4698799fc9ec43fac402086c11d7fd20ec968c19",
+      "sha256": "a89bd7d3d8ca90e9bf8108da95025e524888622c7a10944a7e1adf49747ab0fe",
       "shortName": "microsoft"
     },
     {
@@ -1921,7 +1921,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-payments",
+      "name": "fixture-gatekeeper-payments",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -1954,7 +1954,7 @@
           "source": "user"
         }
       ],
-      "sha256": "4f3529d23f450b3a04b87040d083494ae248990203819574f42e663b8706a412",
+      "sha256": "69abd7c506afc0aa0c3f5a8fa70e12c0ba1e978c100d10d45fd86eafbf13821c",
       "shortName": "payments"
     },
     {
@@ -1996,7 +1996,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-slack",
+      "name": "fixture-gatekeeper-slack",
       "optional": true,
       "package": "packages/gatekeeper-slack",
       "public": false,
@@ -2016,7 +2016,7 @@
           "source": "user"
         }
       ],
-      "sha256": "b5dd7c6077f480d475c3b00ef9ac8ae177371de277d6c889bbbfa8d867a44e8e",
+      "sha256": "d2b115e8a7235bbeb142a31a022e45b2f5af082f64609053f5a38a3ab8d9a55a",
       "shortName": "slack"
     },
     {
@@ -2071,7 +2071,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-slack-post",
+      "name": "fixture-gatekeeper-slack-post",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -2098,7 +2098,7 @@
           "source": "user"
         }
       ],
-      "sha256": "1c6d3e1f449d039189ac5e7883d5deff4a1d7c8126290864aa9e8630c36e0c81",
+      "sha256": "8d1296fb74ac4ffdbac86c2804861c73648fbed01d6a7f1530362ace1c518fa5",
       "shortName": "slack-post"
     },
     {
@@ -2159,7 +2159,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-text",
+      "name": "fixture-gatekeeper-text",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -2180,7 +2180,7 @@
           "source": "generated"
         }
       ],
-      "sha256": "aa0afa852b2bfbe4c6bc879a56e27946545b3d656ae9823017d2d72b3e9060f8",
+      "sha256": "6f3a3679ba2334afdea71a9299785bdf3cab3be7b1000fcb0ab68247fe33a175",
       "shortName": "text"
     },
     {
@@ -2220,7 +2220,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-webhook",
+      "name": "fixture-gatekeeper-webhook",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -2234,7 +2234,7 @@
       "queueConsumers": [],
       "role": "gatekeeper",
       "secrets": [],
-      "sha256": "87fce2cde0107dda6fde5640c3901f12d283d8a52234ddb11eedb8314dd428e9",
+      "sha256": "203981f82485dbbcbae7db6704ecea2db83532c46e6f618e5e81c3c6f1753f67",
       "shortName": "webhook"
     },
     {
@@ -2267,7 +2267,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-websearch",
+      "name": "fixture-gatekeeper-websearch",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -2281,7 +2281,7 @@
       "queueConsumers": [],
       "role": "gatekeeper",
       "secrets": [],
-      "sha256": "0fb86454e09c2f2dd67c0752d9cee6e1033551ae2dd03af7905f8aed8b3529ae",
+      "sha256": "6b1022c893bf3dee67b1fc9aad14be46160bf10fe05d36f87a45e16cf4208ab3",
       "shortName": "websearch"
     },
     {
@@ -2321,7 +2321,7 @@
           "type": "esm"
         }
       ],
-      "name": "crm-gatekeeper-zoominfo",
+      "name": "fixture-gatekeeper-zoominfo",
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -2348,7 +2348,7 @@
           "source": "user"
         }
       ],
-      "sha256": "ab5c78bc385a19cb30129fd91207c88c83b468ec90ebc73d517213ab9f299a9f",
+      "sha256": "6f62f5e413eead0a3d9803005a59326d0c8ad7a86db76a1e822ed3c00acb46e7",
       "shortName": "zoominfo"
     }
   ],

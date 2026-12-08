@@ -64,7 +64,7 @@ const rules = {
 };
 /** A stand-in for the hosted product (PR #553's `composable`). */
 const HOSTED = {
-  ...products.crm,
+  ...products.fixture,
   id: "composable",
   names: {
     app: "composable-app",
@@ -207,7 +207,7 @@ test("every input is checked before anything runs; a refusal never reaches cos",
     // client-add's packs given, so each is refused for its own reason.
     const inputs =
       given.COMMAND === "client-add" && !given.SETTINGS
-        ? { ...given, SETTINGS: "COS_PRODUCT=gym" }
+        ? { ...given, SETTINGS: "COS_PRODUCT=fixture" }
         : given;
     const h = harness();
     const code = await h.run(inputs);
@@ -222,20 +222,20 @@ test("every input is checked before anything runs; a refusal never reaches cos",
         OP_ENV: "staging",
         OP_COMMAND: "client-add",
         OP_CLIENT: "ghetto",
-        OP_SETTINGS: "COS_PRODUCT=gym COS_ADDITIONS=offers",
+        OP_SETTINGS: "COS_PRODUCT=fixture COS_ADDITIONS=offers",
       },
       rules,
     ).settings[0],
-    "COS_PRODUCT=gym",
+    "COS_PRODUCT=fixture",
   );
 });
 
 test("a product of the staging check's throwaway kind is refused", async () => {
   const h = harness();
   const throwaway = {
-    ...products.crm,
+    ...products.fixture,
     id: "cosstg-1",
-    names: { ...products.crm.names, app: "cosstg-1-app" },
+    names: { ...products.fixture.names, app: "cosstg-1-app" },
   };
   const code = await operate(
     {
@@ -692,7 +692,7 @@ test("a live resume, and take_over on any command, need confirm too (S3)", async
       ENV: "staging",
       COMMAND: "client-add",
       CLIENT: "ghetto",
-      SETTINGS: "COS_PRODUCT=gym",
+      SETTINGS: "COS_PRODUCT=fixture",
       DRY_RUN: "false",
       TAKE_OVER: "true",
     }),
@@ -703,7 +703,7 @@ test("a live resume, and take_over on any command, need confirm too (S3)", async
       ENV: "staging",
       COMMAND: "client-add",
       CLIENT: "ghetto",
-      SETTINGS: "COS_PRODUCT=gym",
+      SETTINGS: "COS_PRODUCT=fixture",
       DRY_RUN: "false",
       TAKE_OVER: "true",
       CONFIRM: "ghetto",
@@ -751,7 +751,7 @@ test("identity and approval settings are never set at client-add (S4)", async ()
       ENV: "staging",
       COMMAND: "client-add",
       CLIENT: "ghetto",
-      SETTINGS: "COS_PRODUCT=gym",
+      SETTINGS: "COS_PRODUCT=fixture",
     }),
     0,
   );
@@ -802,7 +802,7 @@ test("the product is chosen in one place: the hosted one, passed as --host, neve
   assert.equal(source.match(/THE PRODUCT IS CHOSEN HERE/g)?.length, 1);
   const withHosted = {
     FLEET_HOST: "composable",
-    hosts: { composable: HOSTED, crm: products.crm },
+    hosts: { composable: HOSTED, fixture: products.fixture },
   };
   const ready = chooseProduct({
     productsModule: withHosted,
@@ -813,7 +813,7 @@ test("the product is chosen in one place: the hosted one, passed as --host, neve
   assert.deepEqual(ready.extraArgs, ["--host", "composable"]);
   // This checkout without it (PR #553 not merged): no product, never the CRM.
   const before = chooseProduct({
-    productsModule: { DEFAULT_HOST: "crm", hosts: products },
+    productsModule: { DEFAULT_HOST: "fixture", hosts: products },
     cosHelp: "--host <id>",
   });
   assert.equal(before.ready, false);
@@ -837,13 +837,16 @@ test("without the hosted product a dry run is planned only and a real run refuse
       "the hosted product (FLEET_HOST in hosts/index.ts, PR #553) is not in this checkout yet",
   });
   for (const [inputs, code] of [
-    [{ ENV: "staging", COMMAND: "client-add", CLIENT: "ghetto", SETTINGS: "COS_PRODUCT=gym" }, 0],
+    [
+      { ENV: "staging", COMMAND: "client-add", CLIENT: "ghetto", SETTINGS: "COS_PRODUCT=fixture" },
+      0,
+    ],
     [
       {
         ENV: "staging",
         COMMAND: "client-add",
         CLIENT: "ghetto",
-        SETTINGS: "COS_PRODUCT=gym",
+        SETTINGS: "COS_PRODUCT=fixture",
         DRY_RUN: "false",
       },
       2,
@@ -1004,7 +1007,7 @@ const firstAdd = {
   COMMAND: "client-add",
   CLIENT: "gyma",
   LOCATION: "oc",
-  SETTINGS: "COS_PRODUCT=gym COS_ADDITIONS=offers",
+  SETTINGS: "COS_PRODUCT=fixture COS_ADDITIONS=offers",
   LABEL: "Gym A",
   ADMIN_TOKEN_SHA256: HASH,
 };
@@ -1023,7 +1026,7 @@ test("client-add: its packs, its label and its first admin reach cos; the addres
     "--location",
     "oc",
     "--setting",
-    "COS_PRODUCT=gym",
+    "COS_PRODUCT=fixture",
     "--setting",
     "COS_ADDITIONS=offers",
     "--name",
@@ -1106,11 +1109,11 @@ test("client-add: refused before cos without its product, with packs by hand, or
     [{ LABEL: "<b>Gym</b>" }, /label .* is not valid/],
     [{ LABEL: "--take-over" }, /label .* is not valid/],
     [
-      { SETTINGS: "COS_PRODUCT=gym COS_CLIENT_NAME=GymA" },
+      { SETTINGS: "COS_PRODUCT=fixture COS_CLIENT_NAME=GymA" },
       /label and a COS_CLIENT_NAME setting are the same/,
     ],
     // The first admin goes through its own flags, never a setting.
-    [{ SETTINGS: "COS_PRODUCT=gym COS_FIRST_ADMIN=x" }, /setting COS_FIRST_ADMIN is not/],
+    [{ SETTINGS: "COS_PRODUCT=fixture COS_FIRST_ADMIN=x" }, /setting COS_FIRST_ADMIN is not/],
   ];
   for (const [change, why] of refusals) {
     const h = harness();

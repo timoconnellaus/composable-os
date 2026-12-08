@@ -144,8 +144,11 @@ describe("a product's setup on a new business", () => {
       { extension: "jobs" },
     );
     expect(jobs.items[0]?.values.defaultPipeline).toBe(pipeline);
-    const general = await call<{ assistantName: string }>(admin, "settings.get", {});
-    expect(general.assistantName).toBe("Sam");
+    // Core's setting is written as the entry says (the default's own words: the fixture's).
+    const named = await env.DB.prepare(
+      "SELECT value FROM core_settings WHERE key = 'assistant_name'",
+    ).first<{ value: string }>();
+    expect(JSON.parse(named?.value ?? "null")).toBe("Assistant");
 
     // Every call is audited as the system user, origin product-setup, with the entry's key.
     const { results: audit } = await env.DB.prepare(

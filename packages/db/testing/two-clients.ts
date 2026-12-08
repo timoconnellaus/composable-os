@@ -58,9 +58,10 @@ export const TWO_CLIENT_LABELS = { a: "Gym A Studio", b: "Gym B Club" } as const
 
 /**
  * Each served client's own preset (`COS_PRESET`, stage 79 step 4): two kinds of business, as two
- * clients not yet given a product (stage 81 step 5 moves them) read it.
+ * clients not yet given a product (stage 81 step 5 moves them) read it. The fixture and its variant
+ * fixture-b (stage 92 Part D), which the suites' catalogue holds (products/test/catalogue.ts).
  */
-export const TWO_CLIENT_PRESETS = { a: "gym", b: "crm" } as const;
+export const TWO_CLIENT_PRESETS = { a: "fixture", b: "fixture-b" } as const;
 
 /**
  * gym-a's named first admin and its setup link's token (`COS_FIRST_ADMIN`, stage 66 step 9), as

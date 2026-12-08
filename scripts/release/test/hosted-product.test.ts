@@ -72,7 +72,8 @@ describe("the hosted product's definition", () => {
     expect(HOSTED.label).toBe("Composable OS");
     expect(HOSTED.strings.name).toBe("Composable OS");
     expect(DEFAULT_HOST).toBe("crm");
-    expect(Object.keys(hosts).sort()).toEqual(["composable", "crm"]);
+    // And the fixture, the platform's own host that builds and tests run (stage 92 Part D).
+    expect(Object.keys(hosts).sort()).toEqual(["composable", "crm", "fixture"]);
   });
 
   it("names everything its own: its id or its id and a hyphen, never cos-, crm- or the throwaway prefix", () => {
@@ -220,12 +221,13 @@ describe("the hosted product's release manifest", () => {
 
 describe("a release of every product (build-release.ts --hosts all)", () => {
   it("builds every product, the default one as a build with no product named builds it", () => {
-    expect(productsToBuild("all")).toEqual([undefined, "composable"]);
+    // The build's host (the fixture, BUILD_HOST) as a build with no host named builds it.
+    expect(productsToBuild("all")).toEqual(["crm", "composable", undefined]);
     expect(productsToBuild("composable")).toEqual(["composable"]);
     expect(() => productsToBuild("crm,crm")).toThrow(/twice/);
     expect(() => productsToBuild("nope")).toThrow(/no product nope/);
     // Every product is built with its own COS_HOST, so never from what a build left (review of #553).
-    expect(productsOfArgs({ hosts: "all" }, {})).toEqual([undefined, "composable"]);
+    expect(productsOfArgs({ hosts: "all" }, {})).toEqual(["crm", "composable", undefined]);
     expect(() => productsOfArgs({ hosts: "all", "skip-build": true }, {})).toThrow(/--skip-build/);
     expect(() => productsOfArgs({ hosts: "all", host: "crm" }, {})).toThrow(/--host/);
     expect(() => productsOfArgs({ hosts: "all" }, { COS_HOST: "crm" })).toThrow(/COS_HOST/);
