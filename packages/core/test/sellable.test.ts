@@ -20,7 +20,7 @@ import {
   memoryEventSink,
   PendingApprovalError,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { dialect, rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, createBuyer, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -242,8 +242,10 @@ describe("buying two kinds (criterion 2)", () => {
     // granting outside the paid batch, the order would be paid with no tickets.
     const table = objectTableOf(TICKET) as string;
     const { id } = await ticketType({ name: "Refuse me" });
-    await rawSql.run(
-      `CREATE TRIGGER IF NOT EXISTS test_refuse_ticket BEFORE INSERT ON ${table} WHEN NEW.${fieldStorage(TICKET, "name")?.column} LIKE 'Refuse me%' BEGIN SELECT RAISE(ABORT, 'test refused'); END`,
+    const refuse = await refuseInserts(
+      "test_refuse_ticket",
+      table,
+      `NEW.${fieldStorage(TICKET, "name")?.column} LIKE 'Refuse me%'`,
     );
     try {
       const order = await start([{ id, quantity: 2 }]);
@@ -258,10 +260,35 @@ describe("buying two kinds (criterion 2)", () => {
       expect(applied?.n).toBe(0);
       expect(await counter(TICKET_TYPE, id)).toMatchObject({ held: 2, taken: 0 });
     } finally {
-      await rawSql.run("DROP TRIGGER IF EXISTS test_refuse_ticket");
+      await refuse.drop();
     }
   });
 });
+
+/**
+ * A trigger refusing every insert into `table` for which `when` holds, in the run's database's own
+ * form (SQLite's `RAISE(ABORT)`; a PL/pgSQL function on Postgres). `drop()` takes it off.
+ */
+async function refuseInserts(name: string, table: string, when: string) {
+  if (dialect === "postgres") {
+    await rawSql.run(
+      `CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test refused'; END $$`,
+    );
+    await rawSql.run(
+      `CREATE TRIGGER ${name} BEFORE INSERT ON ${table} FOR EACH ROW WHEN (${when}) EXECUTE FUNCTION ${name}()`,
+    );
+    return {
+      async drop() {
+        await rawSql.run(`DROP TRIGGER IF EXISTS ${name} ON ${table}`);
+        await rawSql.run(`DROP FUNCTION IF EXISTS ${name}()`);
+      },
+    };
+  }
+  await rawSql.run(
+    `CREATE TRIGGER IF NOT EXISTS ${name} BEFORE INSERT ON ${table} WHEN ${when} BEGIN SELECT RAISE(ABORT, 'test refused'); END`,
+  );
+  return { drop: () => rawSql.run(`DROP TRIGGER IF EXISTS ${name}`) };
+}
 
 describe("granted in the paid batch (criterion 2, both ways)", () => {
   it("a payment whose own row cannot be written grants nothing", async () => {
@@ -270,8 +297,10 @@ describe("granted in the paid batch (criterion 2, both ways)", () => {
     const { id } = await ticketType();
     const order = await start([{ id }]);
     await checkout(order);
-    await rawSql.run(
-      `CREATE TRIGGER IF NOT EXISTS test_refuse_payment BEFORE INSERT ON core_order_payment WHEN NEW.order_id = '${order.id}' BEGIN SELECT RAISE(ABORT, 'test refused'); END`,
+    const refuse = await refuseInserts(
+      "test_refuse_payment",
+      "core_order_payment",
+      `NEW.order_id = '${order.id}'`,
     );
     try {
       await expect(providerPays(order.id)).rejects.toThrow();
@@ -283,7 +312,7 @@ describe("granted in the paid batch (criterion 2, both ways)", () => {
       );
       expect(tickets?.n).toBe(0);
     } finally {
-      await rawSql.run("DROP TRIGGER IF EXISTS test_refuse_payment");
+      await refuse.drop();
     }
     // Once the payment can be written, it grants.
     await providerPays(order.id);

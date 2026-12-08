@@ -409,7 +409,7 @@ describe("one free trial per person per plan object", () => {
     const other = held.holder_person_id === one.principal.personId ? two : one;
     await expect(
       rawSql.run(
-        "INSERT INTO core_subscription_trial (checkout_id, holder_person_id, plan_object, plan_id, url, checkout_ref, opened_by, amount, trial_days, held_until, created_at) SELECT id, ?, plan_object, plan_id, 'u', 'r', 'o', 1, 7, 't', 't' FROM core_subscription_checkout WHERE id = ?",
+        "INSERT INTO core_subscription_trial (checkout_id, holder_person_id, plan_object, plan_id, url, checkout_ref, opened_by, amount, trial_days, held_until, created_at) SELECT id, ?, plan_object, plan_id, 'u', 'r', 'o', 1, 7, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z' FROM core_subscription_checkout WHERE id = ?",
         other.principal.personId,
         held.checkout_id,
       ),

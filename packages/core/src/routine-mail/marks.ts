@@ -360,12 +360,16 @@ export async function markStatements(
     row.s = weakest([...of, ...(standing === "ai" ? (["ai"] as const) : [])]);
     pending.set(keyOf(row.o, row.r, row.f), { h: row.h, s: row.s });
   }
+  // One mark per value: a value written twice in the batch keeps its last mark, as SQLite's upsert
+  // of both did (Postgres refuses an upsert that reaches one row twice).
+  const last = new Map<string, Row>();
+  for (const row of all) last.set(keyOf(row.o, row.r, row.f), row);
   // One statement for the batch's marks (chunked by bytes, as the audit's changes are written:
   // D1 caps one bound value at 2 MB), so a bulk write adds one statement, not one per record.
   const chunks: string[] = [];
   let chunk: typeof all = [];
   let bytes = 0;
-  for (const row of all) {
+  for (const row of last.values()) {
     const size = JSON.stringify(row).length + 1;
     if (chunk.length && bytes + size > MARKS_CHUNK_BYTES) {
       chunks.push(JSON.stringify(chunk));

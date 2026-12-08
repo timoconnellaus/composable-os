@@ -3,6 +3,7 @@
 // ends, nothing refunded, nothing more charged. Whoever started the erase, whichever of payer and
 // holder they are, and one resumed since. A checkout the provider confirms after the erase is
 // asked to end the same way. Against the payments gatekeeper's test double.
+import { flag } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -79,8 +80,13 @@ function deliver(
   });
 }
 
-async function subscriptionRow(id: string) {
-  return rawSql.first<Record<string, unknown>>("SELECT * FROM core_subscription WHERE id = ?", id);
+/** A subscription's row, its flag read as a boolean on either database. */
+async function subscriptionRow(id: string): Promise<Record<string, unknown> | null> {
+  const row = await rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_subscription WHERE id = ?",
+    id,
+  );
+  return row && { ...row, cancel_at_period_end: flag(row.cancel_at_period_end) };
 }
 
 async function notices(title: RegExp) {
@@ -170,11 +176,14 @@ describe("erase ends a running subscription at the end of the period paid for (#
     expect(await subscriptionRow(id)).toMatchObject({
       payer_person_id: null,
       holder_person_id: null,
-      cancel_at_period_end: 0,
+      cancel_at_period_end: false,
       state: "active",
     });
     await deliver("updated", read(id, { cancelAtPeriodEnd: true }));
-    expect(await subscriptionRow(id)).toMatchObject({ cancel_at_period_end: 1, state: "active" });
+    expect(await subscriptionRow(id)).toMatchObject({
+      cancel_at_period_end: true,
+      state: "active",
+    });
     await deliver("deleted", read(id, { status: "canceled", endReason: "cancellation_requested" }));
     expect((await subscriptionRow(id))?.state).toBe("ended");
   });
@@ -187,7 +196,7 @@ describe("erase ends a running subscription at the end of the period paid for (#
 
     const resumed = await member("resumed", { cancelAtPeriodEnd: true });
     await deliver("updated", read(resumed.id));
-    expect((await subscriptionRow(resumed.id))?.cancel_at_period_end).toBe(0);
+    expect((await subscriptionRow(resumed.id))?.cancel_at_period_end).toBe(false);
     out = await erase(resumed.buyer.principal.personId);
     expect(out.subscriptionsEnding.atPeriodEnd).toBe(1);
     expect(cancels(resumed.id)).toHaveLength(1);

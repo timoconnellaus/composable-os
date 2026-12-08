@@ -740,6 +740,19 @@ here (CONTRIBUTING.md, Working in parallel).
   fold and sign-up setting), platform (approvals), or step 7; the cost tests of `stock`,
   `stock-moves`, `goods`, `account-orders` and the cooling off still build their D1 meter (on
   first use now), to move onto `meterDatabase` with those files.
+  **Commerce, second pass** (branch `postgres-2-commerce`, merged locally): all 23 of the area's
+  files on Postgres, 4 cases known failures until the foundation's race hook (`order-adjustments`
+  and `stock-moves` land a write between a read and a batch through `env.DB`). Changed: an
+  automatic discount's dates compared as text where a typed `date` column meets `''`
+  (`discounts/deal.ts`); `guesses.ts`'s upserts name `core_wrong_guess`'s columns (ambiguous
+  beside `excluded` on Postgres); `routine-mail/marks.ts` writes one mark per value (a value marked
+  twice in a batch: Postgres refuses an upsert reaching a row twice; SQLite kept the last, as now).
+  The cost tests of `account-orders`, `order-adjustments`, `stock`, `stock-moves`, `goods` and
+  the cooling off on `meterDatabase` (a discount on 50 lines: 70 statements in 15 round trips on
+  both). Tests: flags and `jsonb` read with `flag`/`jsonColumn`, `LIKE` on `jsonb` cast to text,
+  the catalogue for `sqlite_master`, a test trigger in either form, ISO times for typed columns.
+  Other lists: `ai-hosted`'s, `finance-payouts`' and `finance-through-orders`' commerce entries
+  off; `finance-invoices` into finance's list.
 
   **Messaging** (PR #837): 21 of its 23 test files run on Postgres (5 before), 7 whole, 14 with known
   failures listed in `areas/messaging.ts` (the D1 meter cases until the foundation's statement
