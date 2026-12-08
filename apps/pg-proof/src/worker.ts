@@ -13,6 +13,7 @@
 //   GET  /pinned        4. a transaction-local setting read back later in the same batch
 //   GET  /connect?n=5   6. per-request connections opened and closed; a pool ended
 //   GET  /page?n=3      7. 30 reads awaited one after another, a fresh pool per page
+//   GET  /one-sync      the handle's units as one Sync: rollback at each place, a refused write
 //   POST /teardown      drops the proof_* schemas and resets the role's default path
 import {
   createPostgresCrmDb,
@@ -24,7 +25,6 @@ import {
 } from "@composable-os/db/postgres";
 import { type Kysely, sql } from "kysely";
 import pg from "pg";
-import { oneSync } from "./one-sync.ts";
 
 type ProofEnv = Env & { PROOF_KEY?: string };
 
@@ -52,24 +52,17 @@ addEventListener("unhandledrejection", (event) => {
   event.preventDefault();
 });
 
+/** The handle's pool: it listens for `error` on itself and every client (counted here). */
 function poolOf(env: ProofEnv, max: number): pg.Pool {
-  const pool = createPostgresPool(env.HYPERDRIVE.connectionString, { max });
-  pool.on("error", (error) => note("poolErrors", error));
-  return pool;
+  return createPostgresPool(env.HYPERDRIVE.connectionString, {
+    max,
+    onError: (error) => note("poolErrors", error),
+  });
 }
 
-/** A pool of plain (not pipelined) clients, for src/one-sync.ts. */
-function plainPoolOf(env: ProofEnv, max: number): pg.Pool {
-  const pool = new pg.Pool({ connectionString: env.HYPERDRIVE.connectionString, max });
-  pool.on("error", (error) => note("poolErrors", error));
-  return pool;
-}
-
-/** A pipelined client of its own, outside any pool. */
+/** A plain client of its own, outside any pool. */
 function clientOf(env: ProofEnv): pg.Client {
-  // `pipeline` is a Client option in pg 8.23 that @types/pg does not declare yet.
-  const config = { connectionString: env.HYPERDRIVE.connectionString, pipeline: true };
-  const client = new pg.Client(config as pg.ClientConfig);
+  const client = new pg.Client({ connectionString: env.HYPERDRIVE.connectionString });
   client.on("error", (error) => note("poolErrors", error));
   return client;
 }
@@ -262,20 +255,6 @@ async function timing(env: ProofEnv, n: number) {
     const { db, q } = handleOf(pool, "proof_t");
     // Warm: the connection is open before anything is timed.
     await q.selectFrom("item").selectAll().execute();
-    // A pool of plain clients (not pipelined) for the one-Sync units: pg refuses a submittable on a
-    // pipelined client.
-    const plain = plainPoolOf(env, 1);
-    const onPlain = async (work: (client: pg.PoolClient) => Promise<void>) => {
-      const client = await plain.connect();
-      try {
-        await work(client);
-      } finally {
-        client.release();
-      }
-    };
-    await onPlain(async (client) => {
-      await client.query("SELECT 1");
-    });
     const onClient = async (work: (client: pg.PoolClient) => Promise<void>) => {
       const client = await pool.connect();
       try {
@@ -308,59 +287,12 @@ async function timing(env: ProofEnv, n: number) {
             "BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY; SELECT set_config('search_path', '\"proof_t\", extensions', true); SELECT * FROM person WHERE id = 'p001'; COMMIT",
           );
         }),
-      // Five statements outside a transaction, sent together on the pipelined client.
-      fivePipelinedNoTransaction: () =>
-        onClient(async (client) => {
-          await Promise.all([0, 1, 2, 3, 4].map((i) => client.query("SELECT $1::int AS i", [i])));
-        }),
       ...Object.fromEntries(
-        [1, 2, 10, 20].map((size) => [
+        [1, 2, 10, 20, 50].map((size) => [
           `batchOf${size}Select1`,
           () => db.batch(Array.from({ length: size }, () => sql`SELECT 1`.compile(q))),
         ]),
       ),
-      oneSyncRead: () =>
-        onPlain(async (client) => {
-          await oneSync(client, [
-            { sql: "SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY", parameters: [] },
-            {
-              sql: "SELECT set_config('search_path', $1, true)",
-              parameters: ['"proof_t", extensions'],
-            },
-            { sql: "SELECT * FROM person WHERE id = $1", parameters: ["p001"] },
-          ]);
-        }),
-      oneSyncBatchOf5: () =>
-        onPlain(async (client) => {
-          await oneSync(client, [
-            {
-              sql: "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-              parameters: ["proof_t"],
-            },
-            {
-              sql: "SELECT set_config('search_path', $1, true)",
-              parameters: ['"proof_t", extensions'],
-            },
-            ...Array.from({ length: 5 }, () => ({
-              sql: "INSERT INTO hit DEFAULT VALUES",
-              parameters: [],
-            })),
-          ]);
-        }),
-      oneSyncBatchOf20Select1: () =>
-        onPlain(async (client) => {
-          await oneSync(client, [
-            {
-              sql: "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-              parameters: ["proof_t"],
-            },
-            {
-              sql: "SELECT set_config('search_path', $1, true)",
-              parameters: ['"proof_t", extensions'],
-            },
-            ...Array.from({ length: 20 }, () => ({ sql: "SELECT 1", parameters: [] })),
-          ]);
-        }),
       bareSelect1: () =>
         onClient(async (client) => {
           await client.query("SELECT 1");
@@ -375,7 +307,6 @@ async function timing(env: ProofEnv, n: number) {
       }
     }
     await db.batch([sql`DELETE FROM hit`.compile(q)]);
-    await endPool(plain);
     return Object.fromEntries(
       Object.entries(times).map(([k, v]) => [k, { ...stats(v), all: v.map(tenth) }]),
     );
@@ -589,89 +520,59 @@ async function page(env: ProofEnv, n: number) {
   };
 }
 
-/** Whether a one-Sync unit behaves as a transaction through Hyperdrive (src/one-sync.ts). */
+/**
+ * Whether the handle's units (one message group, one Sync each) behave as transactions through
+ * Hyperdrive: a failed statement at each place keeps nothing, a write in a read is refused, every
+ * statement of a batch is one transaction, and the connection is idle after each.
+ */
 async function oneSyncChecks(env: ProofEnv) {
   const pool = poolOf(env, 1);
-  const plain = plainPoolOf(env, 1);
   const out: Record<string, unknown> = {};
-  const path = {
-    sql: "SELECT set_config('search_path', $1, true)",
-    parameters: ['"proof_t", extensions'],
-  };
-  const run = async (name: string, statements: Parameters<typeof oneSync>[1]) => {
-    const client = await plain.connect();
-    try {
-      const { results, txStatus } = await oneSync(client, statements);
-      out[name] = {
-        ok: true,
-        txStatus,
-        results: results.map((r) => ({ command: r.command, rows: r.rows })),
-      };
-    } catch (error) {
-      out[name] = {
-        ok: false,
-        txStatus: (error as { txStatus?: string }).txStatus,
-        error: errorOf(error),
-      };
-    } finally {
-      client.release();
-    }
-  };
   try {
-    await run("one", [{ sql: "SELECT 1 AS one", parameters: [] }]);
-    await run("two", [
-      { sql: "SELECT 1 AS one", parameters: [] },
-      { sql: "SELECT $1::int AS two", parameters: [2] },
-    ]);
-    await run("read", [
-      { sql: "SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY", parameters: [] },
-      path,
-      {
-        sql: "SELECT id, who, current_setting('transaction_read_only') AS ro FROM item WHERE id = $1",
-        parameters: ["shared"],
-      },
-    ]);
-    await run("readOnlyRefusesAWrite", [
-      { sql: "SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY", parameters: [] },
-      path,
-      { sql: "INSERT INTO item (id, who) VALUES ($1, $2)", parameters: ["os0", "t"] },
-    ]);
-    await run("batch", [
-      { sql: "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", parameters: ["proof_t"] },
-      path,
-      { sql: "INSERT INTO item (id, who) VALUES ($1, $2)", parameters: ["os1", "t"] },
-      { sql: "SELECT set_config('proof.marker', 'one-sync', true)", parameters: [] },
-      {
-        sql: "SELECT pg_backend_pid() AS pid, current_setting('proof.marker', true) AS marker",
-        parameters: [],
-      },
-      {
-        sql: "SELECT pg_backend_pid() AS pid, now() = statement_timestamp() AS same_tx_clock",
-        parameters: [],
-      },
-    ]);
-    await run("failedBatch", [
-      { sql: "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", parameters: ["proof_t"] },
-      path,
-      { sql: "INSERT INTO item (id, who) VALUES ($1, $2)", parameters: ["os2", "t"] },
-      { sql: "INSERT INTO item (id, who) VALUES ($1, $2)", parameters: ["os1", "duplicate"] },
-      { sql: "INSERT INTO item (id, who) VALUES ($1, $2)", parameters: ["os3", "t"] },
-    ]);
-    // The plain connection after the failed units: idle, nothing left open.
-    const after = await plain.connect();
-    try {
-      out.plainConnectionAfterFailures = {
-        txStatus: (after as unknown as { _txStatus?: string })._txStatus ?? null,
-        inTransaction: (await after.query("SELECT now() = statement_timestamp() AS fresh")).rows[0],
-      };
-    } finally {
-      after.release();
+    const { db, q } = handleOf(pool, "proof_t");
+    const insert = (id: string) => q.insertInto("item").values({ id, who: "t" });
+    const idle = async () => {
+      const client = await pool.connect();
+      try {
+        return client.getTransactionStatus();
+      } finally {
+        client.release();
+      }
+    };
+    const failedAt: Record<string, unknown> = {};
+    for (const at of [0, 1, 2, 3]) {
+      const statements = [insert("os1"), insert("os2"), insert("os3")].map((s) => s.compile());
+      statements.splice(at, 0, insert("shared").compile());
+      const error = await db.batch(statements).then(
+        () => null,
+        (thrown: unknown) => errorOf(thrown),
+      );
+      const kept = await q.selectFrom("item").select("id").where("id", "like", "os%").execute();
+      failedAt[at] = { error, kept: kept.length, status: await idle() };
     }
-    const { q, db } = handleOf(pool, "proof_t");
-    out.kept = (
-      await q.selectFrom("item").select("id").where("id", "like", "os%").orderBy("id").execute()
-    ).map((r) => r.id);
-    await db.batch([q.deleteFrom("item").where("id", "like", "os%")]);
+    out.failedAt = failedAt;
+    try {
+      const readOnly = db.readOnly?.();
+      if (!readOnly) throw new Error("the handle has no read-only twin");
+      await (readOnly.query as unknown as Kysely<Tables>)
+        .insertInto("item")
+        .values({ id: "os0", who: "t" })
+        .execute();
+      out.readOnlyWrite = "was not refused";
+    } catch (error) {
+      out.readOnlyWrite = errorOf(error);
+    }
+    await db.batch([sql`DELETE FROM pin`.compile(q)]);
+    const step = (n: number) =>
+      sql`INSERT INTO pin (batch, step, pid, marker) VALUES (0, ${n}, pg_backend_pid(), txid_current()::text)`.compile(
+        q,
+      );
+    await db.batch([step(0), sql`SELECT pg_sleep(0.01)`.compile(q), step(1), step(2)]);
+    const steps = await q.selectFrom("pin").selectAll().execute();
+    out.batchIsOneTransaction = new Set(steps.map((s) => s.marker)).size === 1;
+    out.batchOnOneServerConnection = new Set(steps.map((s) => s.pid)).size === 1;
+    await db.batch([sql`DELETE FROM pin`.compile(q)]);
+    out.statusAfter = await idle();
     const client = await pool.connect();
     try {
       out.pathAfter = await rolePath(client);
@@ -681,7 +582,6 @@ async function oneSyncChecks(env: ProofEnv) {
     return out;
   } finally {
     await endPool(pool);
-    await endPool(plain);
   }
 }
 
