@@ -8,7 +8,10 @@ A frame the owner has agreed is the design its screen must match (U33 in
 | Here | What it holds |
 | --- | --- |
 | `library.figcraft` | The theme, every shared part of [`packages/ui`](../packages/ui/README.md) and the staff app's own frame and pattern parts as components, published as a FigCraft library. Pages: Foundations, Components, App shell, Patterns, Components · Dark |
-| `figcraft.connect.json` | Each component's link to its code (code connect), exported from the library |
+| `library-native.figcraft` | The phone apps' library ("Composable OS native library"): the theme, the native base parts (`packages/blocks/native-base`: Text, Button, Row, List, Field, DatePickerField, EmptyState, Tab, TabBar, Screen, Sheet) and, on Patterns, the Tradies phone app's designed-not-built parts. Pages: Foundations, Components, Patterns, Device, Dark |
+| `figcraft.connect.json`, `figcraft.native.connect.json` | Each component's link to its code (code connect), exported from `library.figcraft` and from `library-native.figcraft` |
+| `apps/<product>/<app>/_shell.figcraft` | A product's own frame, filled once and published as a library: `apps/trade/staff/_shell` ("Trade shell", the slices) and `apps/trade/mobile/_shell` ("Trade mobile shell", the phone app's tabs by role) |
+| `check.mjs` | Fails when two top-level layers on a page overlap |
 | `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/trade/mobile/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
 
 ## Rules
@@ -29,6 +32,9 @@ A frame the owner has agreed is the design its screen must match (U33 in
 - **One file per screen or flow,** named for it. A `.figcraft` file is a zip that git cannot merge, so two
   pieces of work never share a file. Its agreed frames are exported beside it as
   `<flow>/<frame>.png`.
+- **Words in a design follow the wording rules** (U38 to U41 in `docs/ui-rules.md`) and pass the
+  `avoid-ai-writing` skill before the design is shown: labels, headings, sample messages and the
+  words on a site's page alike.
 - **Nothing on a page overlaps.** A frame or a component set that gains variants grows, and can
   cover its neighbour (the Tradies shell's phone set sat over its desktop set, 2026-12-08). Run
   `node design/check.mjs` before committing a design: it fails on any two top-level layers that
@@ -37,7 +43,13 @@ A frame the owner has agreed is the design its screen must match (U33 in
   everything the button will do** ("Mark sent" on a packed order). Anything that says something to
   a person, or needs what happened earlier to judge, is done from the opened item: it shows what
   has been said and done, with the next step prepared (`MessageDraft`) and sent in one press (the
-  owner, 2026-12-08). `WorkRow` has no action unless `hasAction` is set.
+  owner, 2026-12-08). `WorkRow` has no action unless `hasAction` is set. On a desktop the opened
+  item sits beside its list (`ListAndItem`); on a phone it is its own page.
+- **A text layer that is a label is named by its message key** (`trade.<screen>.<what>`), so its
+  words are checked alone before the screen is built (U38).
+- **A product's designs share one cast and one model,** written in the product's README
+  ([`apps/trade/README.md`](apps/trade/README.md)): the same person, part, number, date and word
+  in every file, office and phone (U13).
 - **The owner agrees a frame before its screen is built.** One issue per screen or flow links the
   frame and its picture, and a screen's issue waits for that. He passes the built screen in a
   `kim review`, checked against the frame.
@@ -62,7 +74,12 @@ not at all; each step prints its result (a created layer's id) as a line of JSON
 - A new app file adds the library first: `library.add {path: "design/library.figcraft"}`, then
   `library.place` or `library.import` for each component, and `library.setVariableMode` for dark.
 - After a change to the library: `codeConnect.export {path: "design/figcraft.connect.json"}` and
-  `library.publish`. App files take the change with `library.acceptUpdates`.
+  `library.publish`. App files take the change with `library.acceptUpdates`. A product's shell
+  file takes it first and is published again, then every flow file. The native library exports
+  to `design/figcraft.native.connect.json`; other files use its component, property and slot
+  names, so those stay as they are.
+- A library is found by its path from the file that uses it: work on a design file where it is,
+  never on a copy in another folder.
 - A frame's picture: `file.export {ids, format: "png", scale: 2, path}`.
 
 A staff screen starts from the shell (page App shell), then fills its slots:
@@ -86,7 +103,15 @@ A staff screen starts from the shell (page App shell), then fills its slots:
 - The queue, board and record parts designed on 2026-12-08 and not built yet (`Queue`,
   `QueueGroup`, `WorkRow`, `RowAction`, `ItemSheet`, `PartyCard`, `StatusStep`,
   `TimelineEntry`, `SpendingLimit`, `BoardColumn`, `BoardCard`, `TextMessage`, `MessageDraft`,
-  `Photo`, `MoneyLine`, `Paper`, `PaperHead`, `PaperText`) are on Patterns too.
+  `Photo`, `MoneyLine`, `Paper`, `PaperHead`, `PaperText`) are on Patterns too, with the
+  schedule's parts (`VisitChip` for a week's cell, `VisitBlock`, `DriveSegment`, `DayNote`,
+  `HourRow` and `NowLine` for a day by the clock, `RunHead`, `PersonBand`, `DayHead`, `ToldCard`
+  for who a change tells and in what words, `OptionCard` for a choice with its reason),
+  `ListAndItem` (a list with one item open beside it: slots `list` and `item`), `PaneHeading`
+  and `DataTableNumberCell`.
+- **A phone app's screen** starts from its product's shell (`Trade app` of "Trade mobile shell",
+  with `role` and `tab`), and takes its parts from the native library. A phone frame is 390 wide,
+  exported at scale 2.
   `Sheet` and `Dialog` take their body in a `content` slot (`Dialog`: with `hasContent`).
 
 Things the CLI does that are easy to trip on:
