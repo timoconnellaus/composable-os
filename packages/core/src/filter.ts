@@ -208,7 +208,11 @@ function comparison(
       const escaped = escapeLike(text);
       const pattern =
         op === "starts_with" ? `${escaped}%` : op === "ends_with" ? `%${escaped}` : `%${escaped}%`;
-      const like = sql<SqlBool>`${col} LIKE ${pattern} ESCAPE '\\'`;
+      // SQLite's LIKE ignores ASCII case; off D1 both sides are lowered, as Postgres's LIKE does not.
+      const like =
+        dialect === "sqlite"
+          ? sql<SqlBool>`${col} LIKE ${pattern} ESCAPE '\\'`
+          : sql<SqlBool>`lower(${col}) LIKE lower(${pattern}) ESCAPE '\\'`;
       return op === "not_contains" ? sql<SqlBool>`(${col} IS NULL OR NOT (${like}))` : like;
     }
   }
