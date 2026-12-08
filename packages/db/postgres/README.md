@@ -296,6 +296,74 @@ then refuses the helpers.
 fixture writes `true` for a flag and `JSON.stringify` for JSON, and a check reads with `flag` and
 `jsonColumn`. One `test/helpers.ts` serves both runs.
 
+**What a call costs, on both runs** (`meterDatabase()`, `test/database.ts`; `test/database-meter.ts`).
+A test that reads `env.DB` does not load on Postgres, which has no binding: the cost tests' metered
+bindings (`meterRowsRead`, a `new Proxy(env.DB, …)`) are the most of the 56 such files. The meter
+counts what both handles count alike: **statements**, and **round trips** (a read is one statement
+in one; a `batch` of n is n in one, a D1 batch or one Postgres unit). Creating a person is 16
+statements in 9 round trips on both. D1's `rows_read` has no Postgres twin, so a cost test holds a
+path to a number of statements, or drops its rows case with the reason (the spec's decision).
+
+| `meterDatabase()` gives | |
+| --- | --- |
+| `db` | the handle to give the code: `context(user, { db: meter.db })` |
+| `reset()` | zeroes the counts before the call measured |
+| `statements`, `roundTrips` | since the reset: what a test asserts, the same number on both runs |
+| `log`, `bound` | each statement's SQL and bound values (D1's 100 a statement) |
+| `schemaScans` | statements reading the catalogue (`sqlite_master`, `pg_catalog`); a cold call may read it once |
+| `rowsRead` | D1's `rows_read` without the catalogue's scans; `null` on Postgres; goes at the switch |
+
+A test asserts `statements` (`toBe(n)` for a fixed path, `toBeLessThanOrEqual(n)` for a ceiling,
+or the same count at two sizes of input for a path that must not grow with it), `roundTrips` where
+it is about batching, and `schemaScans` as before. A file converts so:
+
+```ts
+// Before: D1 only.
+import { env } from "cloudflare:workers";
+import { meterRowsRead } from "./rows-read-meter.ts";
+const meter = meterRowsRead(env.DB);
+const db = createCrmDb(meter.db);
+//   …
+expect(meter.rows).toBeLessThan(500);
+
+// After: both runs.
+import { meterDatabase } from "./database.ts";
+const meter = meterDatabase();
+//   … meter.reset(); await invokeByName("person.list", { limit: 50 }, context(member, { db: meter.db }));
+expect(meter.statements).toBe(3); // what the path runs today, measured once on either run
+expect(meter.schemaScans).toBeLessThanOrEqual(1);
+// Kept for the overlap only where the rows budget is the point, and dropped at the switch:
+if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(500);
+```
+
+A hand-written `new Proxy(env.DB, …)` counting statements or `rows_read` becomes the same.
+`meterStatements()` (`test/statement-meter.ts`) is now a view of the meter, so its four files need
+no change; `test/rows-read-meter.ts` stays for D1 until no test uses it.
+
+**A second client's database** (`secondDatabase(name)`, `test/database.ts`;
+`test/second-database.ts`): `"other-client"` is `DB_OTHER_CLIENT` on D1 and a second schema beside
+the file's own on Postgres; `"draft-copy"` is `DRAFT_COPY` and a third. It gives `db`, `rawSql`,
+`database` (what a `ClientScope` names: `databaseOf(db)`) and `ready()`, which migrates the D1
+database or builds the baseline in the schema (a few seconds), once per file; the schema is dropped
+with the file's. `{ empty: true }` leaves it with no tables (a copy's target).
+
+```ts
+import { secondDatabase } from "./database.ts";
+const other = secondDatabase("other-client");
+export const OTHER_CLIENT: ClientScope = { database: other.database, client: "other-client" };
+beforeAll(() => other.ready());          // was applyMigrations(env.DB_OTHER_CLIENT, …)
+await other.rawSql.run("UPDATE core_user SET role = 'admin' WHERE id = ?", id); // was .prepare(…)
+await invoke("person.create", input, context(admin, { db: other.db }));
+```
+
+Filling the builder's copy from the live database (`fillCopy`, `emptyDatabase`) works on D1
+bindings and is step 11's.
+
+**What is left, by area** (`node scripts/check-postgres-forms.mjs`, in `pnpm lint`, reporting only):
+the SQLite-only forms in core's source and the apps, by form and area (`--files`: every file with
+its lines). A form in SQLite's half of a fork (`dialectSql`, `dialectValue`, the other branch of
+`if (onPostgres(db))`) is counted apart. Step 14 runs it with `--fail`.
+
 ## Ported, and left (schema version 1870)
 
 | Part | At the SQLite schema | Ported | Left |

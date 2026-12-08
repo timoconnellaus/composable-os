@@ -38,7 +38,12 @@ Both run in every core shard in CI; a file listed here must pass on both.
    ```
 
    A known failure runs as `it.fails`: it turns red the day it passes, and is then taken off.
-4. The work list is not edited for progress (every area would edit it): an area's list is its
+4. A file that does not load because it reads `env.DB` (a cost meter, a second client's D1) moves
+   to `meterDatabase()` and `secondDatabase(name)` from `./database.ts`
+   ([`packages/db/postgres/README.md`](../../../../db/postgres/README.md), "Core during the
+   overlap", shows the conversion). `node scripts/check-postgres-forms.mjs --files` lists the
+   SQLite-only forms left in your area's source.
+5. The work list is not edited for progress (every area would edit it): an area's list is its
    progress.
 
 The config refuses a file listed in two areas and a known failure whose name is not in its file.
