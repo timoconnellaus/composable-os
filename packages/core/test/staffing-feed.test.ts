@@ -249,11 +249,11 @@ async function newPerson(key: string, role: "member" | "viewer" = "member") {
 /** Every stored text a secret could end up in: the audit log, notices, approvals, runs. */
 async function storedText(): Promise<string> {
   const tables = [
-    "SELECT input || coalesce(result, '') || coalesce(error, '') AS t FROM core_audit",
-    "SELECT coalesce(diff, '') AS t FROM core_audit_changes",
+    "SELECT CAST(input AS TEXT) || coalesce(CAST(result AS TEXT), '') || coalesce(CAST(error AS TEXT), '') AS t FROM core_audit",
+    "SELECT coalesce(CAST(diff AS TEXT), '') AS t FROM core_audit_changes",
     "SELECT coalesce(title, '') || coalesce(body, '') AS t FROM core_notifications",
-    "SELECT coalesce(input, '') || coalesce(result, '') AS t FROM core_pending_action",
-    "SELECT coalesce(response, '') AS t FROM core_idempotency_key",
+    "SELECT coalesce(CAST(input AS TEXT), '') || coalesce(CAST(result AS TEXT), '') AS t FROM core_pending_action",
+    "SELECT coalesce(CAST(response AS TEXT), '') AS t FROM core_idempotency_key",
   ];
   const out: string[] = [];
   for (const q of tables) {

@@ -10,12 +10,12 @@
 // table is its own object's (or its side table) and its column a real column there, and every
 // relation names an object that passes too. Anything else refuses the import and empties the
 // database, so no view is ever made over a core table from imported rows.
-import { createDb, jsonColumn } from "@composable-os/db";
+import { catalogue, createDb, jsonColumn, tableColumns } from "@composable-os/db";
 import { emptyDatabase } from "@composable-os/db/sql-export";
 import { isCoreTarget, objectTable, sideTable, splitObjectName } from "./naming.ts";
 import { buildViews, loadSchemaState } from "./schema.ts";
 
-/** One view as `sqlite_master` holds it. */
+/** One view: its name and its `CREATE VIEW` text. */
 export interface ViewDefinition {
   name: string;
   sql: string;
@@ -41,13 +41,9 @@ function derived(fn: () => string): string | null {
  */
 export async function importedStateProblems(db: D1Database): Promise<string[]> {
   const tables = new Set(
-    (
-      await db
-        .prepare(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'x\\_%' ESCAPE '\\'",
-        )
-        .all<{ name: string }>()
-    ).results.map((r) => r.name),
+    (await catalogue(createDb(db), ["table"]))
+      .map((entry) => entry.name)
+      .filter((name) => name.startsWith("x_")),
   );
   const objects = (
     await db
@@ -89,11 +85,7 @@ export async function importedStateProblems(db: D1Database): Promise<string[]> {
   const columnsOf = async (table: string) => {
     let known = columns.get(table);
     if (!known) {
-      const { results } = await db
-        .prepare(`SELECT name FROM pragma_table_info(?)`)
-        .bind(table)
-        .all<{ name: string }>();
-      known = new Set(results.map((r) => r.name));
+      known = new Set(await tableColumns(createDb(db), table));
       columns.set(table, known);
     }
     return known;
@@ -144,11 +136,9 @@ export async function rebuildRecordViews(
   coreViews: readonly ViewDefinition[],
 ): Promise<{ views: number; formulaErrors: number }> {
   // A database older than the extensions' tables has no record views to make.
-  const extensible = await db
-    .prepare(
-      "SELECT 1 AS one FROM sqlite_master WHERE type = 'table' AND name = 'core_extension_objects'",
-    )
-    .first();
+  const extensible = (await catalogue(createDb(db), ["table"])).some(
+    (entry) => entry.name === "core_extension_objects",
+  );
   if (extensible) {
     const problems = await importedStateProblems(db);
     if (problems.length) {
@@ -158,11 +148,9 @@ export async function rebuildRecordViews(
       );
     }
   }
-  const existing = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'view'")
-    .all<{ name: string }>();
+  const existing = await catalogue(createDb(db), ["view"]);
   const statements = [
-    ...existing.results.map((row) => `DROP VIEW IF EXISTS "${row.name.replaceAll('"', '""')}"`),
+    ...existing.map((row) => `DROP VIEW IF EXISTS "${row.name.replaceAll('"', '""')}"`),
     ...coreViews.map((view) => view.sql),
   ];
   if (statements.length) await db.batch(statements.map((sql) => db.prepare(sql)));
@@ -170,8 +158,6 @@ export async function rebuildRecordViews(
   const build = buildViews(await loadSchemaState(createDb(db)));
   const rebuilt = [...build.drops, ...build.creates];
   if (rebuilt.length) await db.batch(rebuilt.map((sql) => db.prepare(sql)));
-  const { results } = await db
-    .prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'view'")
-    .all<{ n: number }>();
-  return { views: Number(results[0]?.n ?? 0), formulaErrors: build.errors.length };
+  const views = (await catalogue(createDb(db), ["view"])).length;
+  return { views, formulaErrors: build.errors.length };
 }

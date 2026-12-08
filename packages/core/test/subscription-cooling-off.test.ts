@@ -13,6 +13,9 @@
 // member; who may (the payer, a guardian paying, staff with subscriptions:manage; never an AI);
 // a provider that fails or refuses leaves a state staff see and finish; retries do nothing twice;
 // erase and merge; and the reads are a fixed number of statements.
+
+import { flag } from "@composable-os/db";
+
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -30,7 +33,9 @@ import {
   runCoolOffSweep,
   runRefundsDue,
 } from "../src/index.ts";
-import { meterDatabase, rawSql } from "./database.ts";
+
+import { dialect, meterDatabase, rawSql } from "./database.ts";
+
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, refusal, run } from "./order-fixtures.ts";
@@ -429,10 +434,18 @@ const renew = (id: string, n: number, amount = 3000) =>
     at(START, n * 30 * DAY),
   );
 
-async function coolOffRow(id: string) {
-  return rawSql.first<Record<string, unknown>>(
+/** A cooling off's row, its flags read as booleans on either database. */
+async function coolOffRow(id: string): Promise<Record<string, unknown> | null> {
+  const row = await rawSql.first<Record<string, unknown>>(
     "SELECT * FROM core_subscription_cool_off WHERE subscription_id = ?",
     id,
+  );
+  return (
+    row && {
+      ...row,
+      finished: flag(row.finished),
+      release_left: flag(row.release_left),
+    }
   );
 }
 
@@ -628,7 +641,7 @@ describe("cooling off on day 13 (criterion 12)", () => {
     expect((await runRefundsDue(db, { integrations: runtime })).asked).toBe(2);
     expect(gw.applied.length).toBe(appliedBefore);
     const byInput = await rawSql.all<{ id: string }>(
-      "SELECT id FROM core_pending_action WHERE action_kind = 'payments.refund' AND status = 'pending' AND input LIKE ?",
+      "SELECT id FROM core_pending_action WHERE action_kind = 'payments.refund' AND status = 'pending' AND CAST(input AS text) LIKE ?",
       `%${id.slice(-6)}%`,
     );
     const waiting = byInput.length
@@ -977,7 +990,7 @@ const tick = (clock: () => Date) => runCoolOffSweep(db, { integrations: runtime,
 async function drain(clock: () => Date) {
   for (let n = 0; n < 50; n += 1) {
     const left = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_subscription_cool_off WHERE release_left = 1",
+      "SELECT count(*) AS n FROM core_subscription_cool_off WHERE release_left",
     );
     if (!left?.n) return;
     await tick(clock);
@@ -1213,7 +1226,7 @@ describe("rule E: staff finish a lapsed one", () => {
     expect(await coolOffRow(id)).toMatchObject({
       state: "lapsed",
       finish_state: "sent",
-      release_left: 0,
+      release_left: false,
       mail_state: null,
     });
     expect(await owed(id)).toEqual([]);
@@ -1223,7 +1236,11 @@ describe("rule E: staff finish a lapsed one", () => {
     });
     // Its end arrives: finished, the window's payments owed, then the bookings released.
     await ended(id, { endedAt: day(21.02)().toISOString() });
-    expect(await coolOffRow(id)).toMatchObject({ state: "ended", finished: 1, release_left: 1 });
+    expect(await coolOffRow(id)).toMatchObject({
+      state: "ended",
+      finished: true,
+      release_left: true,
+    });
     expect(sumOf(await owed(id))).toBe(3000);
     expect(await noticeCount(`subscription.cool_off:finished:${id}`)).toBe(1);
     await drain(day(21.03));
@@ -1376,9 +1393,9 @@ describe("the third review's probes, as tests with exact amounts", () => {
     await ended(id, { endedAt: day(12.01)().toISOString() });
     expect(await coolOffRow(id)).toMatchObject({
       state: "ended",
-      finished: 1,
+      finished: true,
       mail_state: "due",
-      release_left: 1,
+      release_left: true,
       owed_from: null,
     });
     await paidAt(id, day(30), 3000);
@@ -1429,11 +1446,13 @@ describe("the provider and the sweep", () => {
 
   it("the ordinary cancel is refused while open; INSERT OR REPLACE is refused; an idle minute writes no audit row", async () => {
     const { buyer, id } = await member("misc");
+    const EPOCH = "2026-01-01T00:00:00.000Z";
     await coolOff(buyer, id, day(2));
     await ended(id);
     await expect(
       rawSql.run(
-        "INSERT OR REPLACE INTO core_subscription_cool_off (subscription_id, holder_person_id, asked_by, days, window_ends_at, state, asked_at, deadline_at, last_asked_at, updated_at) VALUES (?, ?, 'payer', 14, ?, 'asked', 'x', 'x', 'x', 'x')",
+        // A replace: SQLite's own shape, and Postgres's upsert.
+        `${dialect === "postgres" ? "INSERT" : "INSERT OR REPLACE"} INTO core_subscription_cool_off (subscription_id, holder_person_id, asked_by, days, window_ends_at, state, asked_at, deadline_at, last_asked_at, updated_at) VALUES (?, ?, 'payer', 14, ?, 'asked', '${EPOCH}', '${EPOCH}', '${EPOCH}', '${EPOCH}')${dialect === "postgres" ? " ON CONFLICT (subscription_id) DO UPDATE SET state = excluded.state" : ""}`,
         id,
         buyer.principal.personId,
         ENDS_14,
@@ -1446,7 +1465,7 @@ describe("the provider and the sweep", () => {
         )
       )?.n ?? 0;
     await rawSql.run(
-      "UPDATE core_subscription_cool_off SET mail_state = NULL, release_left = 0, finish_state = CASE WHEN finish_state IS NULL THEN NULL ELSE 'stuck' END",
+      "UPDATE core_subscription_cool_off SET mail_state = NULL, release_left = false, finish_state = CASE WHEN finish_state IS NULL THEN NULL ELSE 'stuck' END",
     );
     await rawSql.run(
       "UPDATE core_subscription_cool_off SET state = 'lapsed', lapsed_because = 'deadline' WHERE state = 'asked'",
@@ -1551,7 +1570,7 @@ describe("bookings ahead and the summary email", () => {
       await drain(day(2.03));
       expect(await released()).toBe(61);
       // A step that finds only what cannot be released ends (the ticked one keeps its use).
-      expect(await coolOffRow(id)).toMatchObject({ release_left: 0, released_count: 61 });
+      expect(await coolOffRow(id)).toMatchObject({ release_left: false, released_count: 61 });
       expect(await visitState(byOther)).toBe("booked");
       expect(await visitState(ticked)).toBe("attended");
       // Two minutes at once: the claim before the send lets one of them send it.
@@ -1628,9 +1647,18 @@ describe("bookings ahead and the summary email", () => {
   it("a batch that fails is applied again: the end and the refunds owed are recorded; payment events failing tell admins once and keep being tried", async () => {
     const { buyer, id } = await member("failing");
     await coolOff(buyer, id, day(2));
-    await rawSql.run(
-      "CREATE TRIGGER zz_fail_end BEFORE UPDATE OF state ON core_subscription WHEN NEW.state = 'ended' BEGIN SELECT RAISE(ABORT, 'zz_fail_end'); END",
-    );
+    if (dialect === "postgres") {
+      await rawSql.run(
+        "CREATE FUNCTION zz_fail_end() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'zz_fail_end'; END $$",
+      );
+      await rawSql.run(
+        "CREATE TRIGGER zz_fail_end BEFORE UPDATE OF state ON core_subscription FOR EACH ROW WHEN (NEW.state = 'ended') EXECUTE FUNCTION zz_fail_end()",
+      );
+    } else {
+      await rawSql.run(
+        "CREATE TRIGGER zz_fail_end BEFORE UPDATE OF state ON core_subscription WHEN NEW.state = 'ended' BEGIN SELECT RAISE(ABORT, 'zz_fail_end'); END",
+      );
+    }
     await ended(id).catch(() => undefined);
     expect(await subscriptionState(id)).not.toBe("ended");
     for (let i = 0; i < 6; i += 1) {
@@ -1646,7 +1674,12 @@ describe("bookings ahead and the summary email", () => {
     );
     // Five tries in a row, then it backs off (an hour from its arrival).
     expect(stuck?.attempts).toBe(5);
-    await rawSql.run("DROP TRIGGER zz_fail_end");
+    if (dialect === "postgres") {
+      await rawSql.run("DROP TRIGGER zz_fail_end ON core_subscription");
+      await rawSql.run("DROP FUNCTION zz_fail_end()");
+    } else {
+      await rawSql.run("DROP TRIGGER zz_fail_end");
+    }
     await applyPendingPaymentEvents({ crm: db, integrations: runtime, clock: day(30) });
     expect(await subscriptionState(id)).toBe("ended");
     expect((await coolOffRow(id))?.state).toBe("ended");
@@ -1692,6 +1725,7 @@ describe("erase and merge", () => {
 
 describe("cost (D1's 1,000 statements per invocation)", () => {
   it("asking and cooling off are a fixed handful of statements, whatever has been paid", async () => {
+    // What a call runs, counted the same on either database (./database-meter.ts).
     const meter = meterDatabase();
     const counted = meter.db;
     const subs: { buyer: Buyer; id: string }[] = [];
@@ -1756,6 +1790,7 @@ describe("cost (D1's 1,000 statements per invocation)", () => {
   });
 
   it("releasing bookings ahead stays under the limit at the most it releases in one batch", async () => {
+    // What a call runs, counted the same on either database (./database-meter.ts).
     const meter = meterDatabase();
     const counted = meter.db;
     /** The statements the provider's end costs for a cooled-off member with `n` bookings ahead. */
@@ -1818,7 +1853,7 @@ describe("cost (D1's 1,000 statements per invocation)", () => {
 
 // ---- The fourth review of PR #299: each of its attacks, as a test of what is built now ----------
 
-/** A database that counts the statements it runs, batch statements included. */
+/** A database that counts the statements it runs, batch statements included, on either run. */
 function meteredDb() {
   const meter = meterDatabase();
   return { meter, crm: meter.db };
@@ -1950,7 +1985,7 @@ describe("the fourth review: staff finishing a lapsed one (rule E)", () => {
     expect(await coolOffRow(id)).toMatchObject({
       state: "lapsed",
       finish_state: "unknown",
-      release_left: 0,
+      release_left: false,
       mail_state: null,
     });
     expect(await owed(id)).toEqual([]);
@@ -1989,9 +2024,9 @@ describe("the fourth review: staff finishing a lapsed one (rule E)", () => {
     });
     expect(await coolOffRow(id)).toMatchObject({
       state: "ended",
-      finished: 1,
+      finished: true,
       finish_state: null,
-      release_left: 1,
+      release_left: true,
     });
     expect(sumOf(await owed(id))).toBe(3000);
   });
@@ -2210,9 +2245,9 @@ describe("the fifth review", () => {
     expect(await subscriptionState(id)).toBe("ended");
     expect(await coolOffRow(id)).toMatchObject({
       state: "lapsed",
-      finished: 0,
+      finished: false,
       finish_state: "stuck",
-      release_left: 0,
+      release_left: false,
       mail_state: null,
     });
     expect(await owed(id)).toEqual([]);
@@ -2303,7 +2338,7 @@ describe("the fourth review: what held (rules B, C, E, F)", () => {
       id,
     );
     await drain(day(2.1));
-    expect(await coolOffRow(id)).toMatchObject({ release_left: 0, release_failures: 0 });
+    expect(await coolOffRow(id)).toMatchObject({ release_left: false, release_failures: 0 });
   });
 });
 
@@ -2312,7 +2347,7 @@ describe("the fourth review: the whole minute tick under D1's 1,000 statements",
     const { meter, crm } = meteredDb();
     // Nothing else left over from the tests before.
     await rawSql.run(
-      "UPDATE core_subscription_cool_off SET release_left = 0, mail_state = NULL, finish_state = CASE WHEN finish_state IS NULL THEN NULL ELSE 'stuck' END",
+      "UPDATE core_subscription_cool_off SET release_left = false, mail_state = NULL, finish_state = CASE WHEN finish_state IS NULL THEN NULL ELSE 'stuck' END",
     );
     await rawSql.run(
       "UPDATE core_subscription_cool_off SET state = 'lapsed', lapsed_because = 'deadline' WHERE state = 'asked'",
@@ -2349,7 +2384,7 @@ describe("the fourth review: the whole minute tick under D1's 1,000 statements",
       ticks.push(meter.statements);
       expect(out.releases).toBeLessThanOrEqual(1);
       const left = await rawSql.first<{ n: number }>(
-        "SELECT count(*) AS n FROM core_subscription_cool_off WHERE release_left = 1 OR mail_state IN ('due', 'sending')",
+        "SELECT count(*) AS n FROM core_subscription_cool_off WHERE release_left OR mail_state IN ('due', 'sending')",
       );
       if (!left?.n) break;
     }

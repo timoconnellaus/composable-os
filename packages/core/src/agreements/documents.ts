@@ -163,6 +163,16 @@ export function bodyHasText(value: unknown): boolean {
   return found;
 }
 
+/**
+ * A JSON column's value as the text a write binds: SQLite's stored text as it is, Postgres's parsed
+ * `jsonb` written out again (an array bound as itself would reach Postgres as an array literal).
+ * For a column holding an object or an array, never a bare string. Null stays null.
+ */
+export function jsonText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
 /** JSON with every object's keys sorted, so the same content always hashes the same. */
 export function canonicalJson(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);

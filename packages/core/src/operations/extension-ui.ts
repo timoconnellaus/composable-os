@@ -395,7 +395,7 @@ async function storedSettings(
   return new Map(
     rows.map((r) => [
       r.extension_id,
-      { value: JSON.parse(r.value) as Record<string, unknown>, updatedAt: r.updated_at },
+      { value: jsonColumn(r.value) as Record<string, unknown>, updatedAt: r.updated_at },
     ]),
   );
 }

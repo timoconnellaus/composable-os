@@ -10,7 +10,8 @@
 // counted how) reaches the audit log, a notice, a tool run's record or an error's text: the audit
 // rows say which period and who, never what it totals. Marking a shift not worked is a rosterer's
 // (a person applies an AI's request), as any roster correction.
-import type { CorePayPeriodTable } from "@composable-os/db";
+import { type CorePayPeriodTable, dialectOf } from "@composable-os/db";
+import { sql } from "kysely";
 import { z } from "zod";
 import { addDaysToDate } from "../automations/cron.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -147,14 +148,17 @@ const rangeOf = (
 
 async function versionsOf(ctx: HandlerContext, starts: readonly string[]): Promise<PeriodRow[]> {
   if (!starts.length) return [];
-  return ctx.db
-    .selectFrom("core_pay_period")
-    .selectAll()
-    .where("start_date", "in", jsonList([...starts]))
-    .where("state", "!=", "locking")
-    .orderBy("start_date")
-    .orderBy("version")
-    .execute();
+  return (
+    ctx.db
+      .selectFrom("core_pay_period")
+      .selectAll()
+      // A date column on Postgres: compared as its text, as the list holds.
+      .where(sql`CAST(start_date AS text)`, "in", jsonList([...starts]))
+      .where("state", "!=", "locking")
+      .orderBy("start_date")
+      .orderBy("version")
+      .execute()
+  );
 }
 
 /** `current` and up to `count` periods before it, newest first. */
@@ -741,7 +745,7 @@ export const staffingPayPeriodLock = defineOperation({
     // What the lines are read from, read first and guarded in the batch: a write in between
     // fails the lock whole (roster_changed), so the lines are exactly the roster it locks. Read
     // before what still waits, so an entry opened or leave requested after that read fails too.
-    const fingerprint = periodFingerprint(range);
+    const fingerprint = periodFingerprint(range, dialectOf(ctx.db));
     const values = await readFingerprint(ctx, fingerprint);
     // Nothing frozen by the lock is left undecided (ADR 0852): every time entry dated in it is
     // finished and decided, and every leave request with a date in it decided. Said to the pay
@@ -789,8 +793,8 @@ export const staffingPayPeriodLock = defineOperation({
         reopened_at: null,
         reopen_reason: null,
       }),
-      ...lineInserts(id, lines),
-      ...leaveLineInserts(id, leave),
+      ...lineInserts(ctx.db, id, lines),
+      ...leaveLineInserts(ctx.db, id, leave),
       ctx.db.updateTable("core_pay_period").set({ state: "locked" }).where("id", "=", id),
     );
     return { id, start: range.start, end: range.end, version };

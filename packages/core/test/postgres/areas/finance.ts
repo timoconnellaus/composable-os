@@ -11,6 +11,7 @@ export const area: PostgresArea = {
     "test/finance-close-batch.test.ts",
     "test/finance-day-summaries.test.ts",
     "test/finance-first-month.test.ts",
+    "test/finance-invoices.test.ts",
     "test/finance-order.test.ts",
     "test/finance-payouts-backlog.test.ts",
     "test/finance-payouts-failures.test.ts",

@@ -11,8 +11,8 @@
 // class whose list someone else took. Every operation is called as a shipped pack's tool run
 // would call it (the extension's account as `ctx.user`, the person as the verified caller).
 // Every clock is injected.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { dialectOf, onPostgres } from "@composable-os/db";
+import { type KyselyPlugin, sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { csvText } from "../src/csv.ts";
 import { type ActingUser, getObject, invokeByName, objectTableOf } from "../src/index.ts";
@@ -1103,7 +1103,9 @@ describe("a person's own totals, an open period (the owner's decision of 2026-11
       input: string | null;
       result: string | null;
       outcome: string;
-    }>("SELECT input, result, outcome FROM core_audit WHERE operation = 'staffing.myPay'");
+    }>(
+      "SELECT CAST(input AS TEXT) AS input, CAST(result AS TEXT) AS result, outcome FROM core_audit WHERE operation = 'staffing.myPay'",
+    );
     expect(results.filter((r) => r.outcome === "ok").length).toBeGreaterThan(0);
     for (const r of results) {
       const text = `${r.input ?? ""} ${r.result ?? ""}`;
@@ -1298,7 +1300,7 @@ describe("the lock (criterion 10)", () => {
       "2026-04-20",
     );
     if (!range) throw new Error("no period");
-    const queries = periodFingerprint(range);
+    const queries = periodFingerprint(range, dialectOf(db));
     const ctx = { db: db.query } as never;
     const values = await readFingerprint(ctx, queries);
     await update(KLASS, shifts.K8 as string, { notes: "moved" }, "2026-04-21T00:00:00.000Z");
@@ -1336,7 +1338,9 @@ describe("a person's own totals, a locked period (the owner's decision of 2026-1
 describe("nothing of pay reaches anyone else (criterion 10)", () => {
   it("is in no rec_* view and query.sql cannot read it; no rate or amount is held anywhere", async () => {
     const views = await rawSql.all<{ name: string; sql: string }>(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'view'",
+      onPostgres(db)
+        ? "SELECT viewname AS name, definition AS sql FROM pg_views WHERE schemaname = current_schema()"
+        : "SELECT name, sql FROM sqlite_master WHERE type = 'view'",
     );
     for (const v of views) {
       expect(v.sql, v.name).not.toMatch(/core_pay_|core_staff_pay_basis|core_staff_not_worked/);
@@ -1348,7 +1352,11 @@ describe("nothing of pay reaches anyone else (criterion 10)", () => {
       expect(e.code).not.toBe("ok");
       const cols = await rawSql.all<{
         name: string;
-      }>(`SELECT name FROM pragma_table_info('${table}')`);
+      }>(
+        onPostgres(db)
+          ? `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = '${table}'`
+          : `SELECT name FROM pragma_table_info('${table}')`,
+      );
       for (const c of cols) expect(c.name).not.toMatch(/rate|price|amount|cost|wage|pay_/);
     }
   });
@@ -1359,7 +1367,7 @@ describe("nothing of pay reaches anyone else (criterion 10)", () => {
       input: string | null;
       result: string | null;
     }>(
-      "SELECT operation, input, result FROM core_audit WHERE operation LIKE 'staffing.pay%' OR operation = 'staffing.markNotWorked'",
+      "SELECT operation, CAST(input AS TEXT) AS input, CAST(result AS TEXT) AS result FROM core_audit WHERE operation LIKE 'staffing.pay%' OR operation = 'staffing.markNotWorked'",
     );
     expect(results.some((r) => r.operation === "staffing.payPeriod.export")).toBe(true);
     expect(results.some((r) => r.operation === "staffing.payPeriod.totals")).toBe(true);
@@ -1470,36 +1478,32 @@ describe("the lock's guard, through the lock (the review of PR #287)", () => {
     let fired = false;
     // The lock reads its fingerprint, then the period's lines; while it reads the lines' marks,
     // another writer changes the shift (a commit between the read and the batch).
-    const racing = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            if (!fired && query.includes("core_staff_not_worked") && query.includes("record_id")) {
-              fired = true;
-              return {
-                bind: (...args: unknown[]) => ({
-                  all: async () => {
-                    await target
-                      .prepare(`UPDATE ${table} SET updated_at = ? WHERE id = ?`)
-                      .bind("2026-06-10T00:00:01.000Z", shifts.T1)
-                      .run();
-                    return target
-                      .prepare(query)
-                      .bind(...args)
-                      .all();
-                  },
-                }),
-              };
-            }
-            return target.prepare(query);
-          };
+    // On both databases: a plugin on the handle's Kysely runs the other writer once the marks' read
+    // has its rows, before the lock's batch.
+    const marks = new Set<unknown>();
+    const racing: KyselyPlugin = {
+      transformQuery(args) {
+        const shape = JSON.stringify(args.node);
+        if (!fired && shape.includes("core_staff_not_worked") && shape.includes("record_id")) {
+          fired = true;
+          marks.add(args.queryId);
         }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
+        return args.node;
       },
-    });
+      async transformResult(args) {
+        if (marks.delete(args.queryId)) {
+          await sql`UPDATE ${sql.table(table)} SET updated_at = ${"2026-06-10T00:00:01.000Z"} WHERE id = ${shifts.T1}`.execute(
+            db.query,
+          );
+        }
+        return args.result;
+      },
+    };
     const now = "2026-06-10T00:00:00.000Z";
-    const ctx = { ...tool(admin, { humanOnly: true }, now), db: createCrmDb(racing as D1Database) };
+    const ctx = {
+      ...tool(admin, { humanOnly: true }, now),
+      db: { ...db, query: db.query.withPlugin(racing) },
+    };
     const e = await refusal(invokeByName("staffing.payPeriod.lock", { start: "2026-05-25" }, ctx));
     expect(fired).toBe(true);
     expect(e.details?.rule).toBe("roster_changed");
@@ -1660,7 +1664,7 @@ describe("who is counted, read in full or said to be cut short (the review of PR
     for (let i = 0; i < 2001; i++) {
       statements.push(
         rawSql.statement(
-          "INSERT INTO core_staff_pay_basis (account_id, from_date, basis, set_by, set_at) VALUES (?, '2030-01-01', 'by_time', 'x', 'x')",
+          "INSERT INTO core_staff_pay_basis (account_id, from_date, basis, set_by, set_at) VALUES (?, '2030-01-01', 'by_time', 'x', '2030-01-01T00:00:00.000Z')",
           `usr_bulk${String(i).padStart(5, "0")}`,
         ),
       );

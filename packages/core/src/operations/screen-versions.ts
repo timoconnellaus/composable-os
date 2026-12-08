@@ -22,7 +22,7 @@
 // caller has no file to send and nothing needs it to. Publishing is step 4's `screens.publish`,
 // with its own permission. Staff only: no customer or public caller is told these exist.
 
-import { jsonColumn } from "@composable-os/db";
+import { jsonColumn, jsonList, jsonRows, typed } from "@composable-os/db";
 import {
   canonicalScreenVersionManifest,
   SCREEN_VERSION_KINDS,
@@ -264,9 +264,8 @@ export const screenVersionBegin = defineOperation({
     const id = newId("screenVersion");
     const expiresAt = new Date(Date.parse(ctx.now) + OPEN_VERSION_HOURS * 3_600_000).toISOString();
     const wanted = [...new Set(input.sha256)];
-    // The hashes as one parameter (json_each): a statement takes at most 100, a build 1000 files.
-    const listed = JSON.stringify(wanted);
-    const inListed = sql<boolean>`sha256 IN (SELECT value FROM json_each(${listed}))`;
+    // The hashes as one parameter (jsonList): a statement takes at most 100, a build 1000 files.
+    const inListed = sql<boolean>`sha256 IN ${jsonList(wanted)}`;
     const held = wanted.length
       ? await ctx.db
           .selectFrom("core_screen_blob")
@@ -288,8 +287,8 @@ export const screenVersionBegin = defineOperation({
     if (held.length) {
       ctx.write(
         sql`INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at)
-          SELECT ${id}, b.sha256, b.size, ${ctx.now} FROM core_screen_blob b
-          WHERE b.sha256 IN (SELECT value FROM json_each(${listed}))`.compile(ctx.db),
+          SELECT ${id}, b.sha256, b.size, ${typed(ctx.db, ctx.now, "timestamptz")} FROM core_screen_blob b
+          WHERE b.sha256 IN ${jsonList(wanted)}`.compile(ctx.db),
       );
     }
     return {
@@ -471,7 +470,7 @@ export const screenVersionSeal = defineOperation({
         await ctx.db
           .selectFrom("core_screen_blob")
           .select(["sha256", "size"])
-          .where(sql<boolean>`sha256 IN (SELECT value FROM json_each(${JSON.stringify(hashes)}))`)
+          .where(sql<boolean>`sha256 IN ${jsonList(hashes)}`)
           .execute()
       ).map((b) => [b.sha256, b.size]),
     );
@@ -516,13 +515,13 @@ export const screenVersionSeal = defineOperation({
       .map((s) => s.sha256)
       .filter((h) => !named.has(h))
       .sort();
-    // One statement for every file (json_each: the manifest is one parameter), then the seal,
+    // One statement for every file (jsonRows: the manifest is one parameter), then the seal,
     // which its trigger checks against those files; then what it was sent is no longer claimed.
     ctx.write(
       sql`INSERT INTO core_screen_version_file (version_id, path, sha256, size, content_type)
-        SELECT ${input.version}, json_extract(j.value, '$.path'), json_extract(j.value, '$.sha256'),
-          json_extract(j.value, '$.size'), json_extract(j.value, '$.type')
-        FROM json_each(${JSON.stringify(files)}) j`.compile(ctx.db),
+        SELECT ${input.version}, j.value ->> 'path', j.value ->> 'sha256',
+          CAST(j.value ->> 'size' AS bigint), j.value ->> 'type'
+        FROM ${jsonRows(ctx.db, files)}`.compile(ctx.db),
       ctx.db
         .updateTable("core_screen_version")
         .set({

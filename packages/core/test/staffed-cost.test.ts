@@ -2,7 +2,6 @@
 // classes. A new class reads a handful of rows (the claims index is by account and end, so past
 // shifts are never read); giving the profile another account is a few queries, not one per class
 // (D1 allows 1,000 per invocation); a reconcile's clash check is one pass per account.
-import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -12,50 +11,13 @@ import {
   invokeByName,
   objectTableOf,
 } from "../src/index.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-let rowsRead = 0;
-let queries = 0;
-
-/** env.DB, counting meta.rows_read and statements for everything Kysely runs. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-                  rowsRead += meta?.rows_read ?? 0;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        const results = await target.batch(statements);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+const meter = meterDatabase();
+const metered = meter.db;
 const db = createCrmDb(metered);
 
 const ext = extId("stfcost");
@@ -176,15 +138,18 @@ describe("the time claim's cost with a long history", () => {
       Date.parse(NOW) / 1000 + 7200,
     );
     expect(rows?.n).toBe(0);
-    // The overlap check alone, as the trigger and the read before the write run it.
-    const plan = await rawSql.all<{ detail: string }>(
-      "EXPLAIN QUERY PLAN SELECT 1 FROM core_staff_time c WHERE c.account_id = ? AND c.ends > ? AND c.starts < ?",
-      coachUser.id,
-      1,
-      2,
-    );
-    expect(plan.map((r) => r.detail).join(" ")).toContain("core_staff_time_account");
-    rowsRead = 0;
+    // The overlap check alone, as the trigger and the read before the write run it: SQLite's plan
+    // (D1 only; Postgres's planner picks by the table's size, and the index is in the baseline).
+    if (meter.dialect === "d1") {
+      const plan = await rawSql.all<{ detail: string }>(
+        "EXPLAIN QUERY PLAN SELECT 1 FROM core_staff_time c WHERE c.account_id = ? AND c.ends > ? AND c.starts < ?",
+        coachUser.id,
+        1,
+        2,
+      );
+      expect(plan.map((r) => r.detail).join(" ")).toContain("core_staff_time_account");
+    }
+    meter.reset();
     await invokeByName(
       "record.create",
       {
@@ -199,21 +164,20 @@ describe("the time claim's cost with a long history", () => {
       ctx(),
     );
     // Without the index by end this read every past claim (2,004 rows for the claim alone).
-    expect(rowsRead).toBeLessThan(400);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(400);
   });
 
   it("giving the profile another account is a few queries, not one per class", async () => {
     const next = await createUser("member");
-    queries = 0;
-    rowsRead = 0;
+    meter.reset();
     await invokeByName(
       "record.update",
       { object: COACH, id: profile, values: { user: next.id } },
       ctx(),
     );
-    expect(queries).toBeLessThan(60);
+    expect(meter.statements).toBeLessThan(60);
     // Re-deriving the 2,000 claims in order of start: a few rows each (2.0M rows before).
-    expect(rowsRead).toBeLessThan(60_000);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(60_000);
     const held = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ?",
       next.id,
@@ -299,23 +263,21 @@ describe("offers, takes, the uncovered read and leaving with a long history", ()
       },
       ctx(),
     )) as { id: string };
-    rowsRead = 0;
-    queries = 0;
+    meter.reset();
     const made = (await invokeByName(
       "staffing.offer",
       { object: KLASS, id: klass.id },
       toolCtx(long),
     )) as { offer: { id: string } };
-    expect(queries).toBeLessThan(120);
-    expect(rowsRead).toBeLessThan(400);
-    rowsRead = 0;
-    queries = 0;
+    expect(meter.statements).toBeLessThan(120);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(400);
+    meter.reset();
     await invokeByName("staffing.take", { offer: made.offer.id }, toolCtx(taker));
-    expect(queries).toBeLessThan(150);
-    expect(rowsRead).toBeLessThan(600);
-    rowsRead = 0;
+    expect(meter.statements).toBeLessThan(150);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(600);
+    meter.reset();
     await invokeByName("staffing.uncovered", {}, toolCtx(admin));
-    expect(rowsRead).toBeLessThan(100);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(100);
   });
 
   it("deactivating the long-serving coach reads their future, not their past", async () => {
@@ -337,16 +299,15 @@ describe("offers, takes, the uncovered read and leaving with a long history", ()
       long.id,
       Date.parse(NOW) / 1000,
     );
-    rowsRead = 0;
-    queries = 0;
+    meter.reset();
     const done = (await invokeByName(
       "user.deactivate",
       { id: long.id, confirm: future?.n },
       ctx(),
     )) as { roster: { shifts: number } };
     expect(done.roster.shifts).toBe(future?.n);
-    expect(queries).toBeLessThan(120);
-    expect(rowsRead).toBeLessThan(600);
+    expect(meter.statements).toBeLessThan(120);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(600);
     const past = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ?",
       long.id,

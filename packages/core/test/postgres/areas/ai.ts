@@ -49,17 +49,6 @@ export const area: PostgresArea = {
         until: "the records area (records/erase-stores.ts)",
       },
     ],
-    // The plan in the tenant tag: entitlements.ts parseEntitlements JSON.parses the jsonb row.
-    "test/ai-hosted.test.ts": [
-      {
-        name: "goes through the shared gateway with the tenant tag, no payload logging and no cache",
-        until: "the commerce area (entitlements.ts)",
-      },
-      {
-        name: "cannot be re-tagged by a caller: per-call headers and options never change the tag",
-        until: "the commerce area (entitlements.ts)",
-      },
-    ],
     // search.global: operations/search.ts still runs FTS5's MATCH (onto searchDocs, step 6).
     "test/ai-relevance.test.ts": [
       {

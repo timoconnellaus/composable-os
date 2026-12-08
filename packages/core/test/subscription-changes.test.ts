@@ -723,7 +723,7 @@ describe("the review of 32b: a change is trusted only while it is open", () => {
     expect(refused).toMatchObject({ code: "conflict", details: { rule: "provider_refused" } });
     expect(await changeRow(id)).toMatchObject({ state: "lapsed", call_outcome: "refused" });
     const audited = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_audit WHERE operation = 'subscription.change.outcome' AND input LIKE ?",
+      "SELECT count(*) AS n FROM core_audit WHERE operation = 'subscription.change.outcome' AND CAST(input AS text) LIKE ?",
       `%${(await changeRow(id))?.id}%`,
     );
     expect(audited?.n).toBe(1);
@@ -983,7 +983,7 @@ describe("the second review of 32b", () => {
     const changeId = (await changeRow(id))?.id;
     expect((await changeRow(id))?.state).toBe("applied");
     const audit = await rawSql.first<{ result: string }>(
-      "SELECT result FROM core_audit WHERE operation = 'subscription.change.outcome' AND input LIKE ?",
+      "SELECT result FROM core_audit WHERE operation = 'subscription.change.outcome' AND CAST(input AS text) LIKE ?",
       `%${changeId}%`,
     );
     expect(jsonColumn(audit?.result ?? "{}")).toMatchObject({ written: false });

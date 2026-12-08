@@ -3,22 +3,41 @@
 // and ./README.md says how a file joins.
 import type { PostgresArea } from "./area.ts";
 
+// Wraps env.DB in a Proxy to land a write between a read and a batch: D1 only until the foundation
+// gives a hook over the handle for both databases.
+const RACE = "the foundation: a race hook over the handle";
+
 export const area: PostgresArea = {
   files: [
     "test/account-orders.test.ts",
+    "test/customer-buyers.test.ts",
+    "test/customer-starting-subscription.test.ts",
+    "test/discounts.test.ts",
     "test/entitlements.test.ts",
+    "test/goods.test.ts",
+    "test/order-adjustments.test.ts",
+    "test/order-other-payment.test.ts",
+    "test/order-payments.test.ts",
+    "test/order-tax.test.ts",
+    "test/orders.test.ts",
     "test/sellable-finance.test.ts",
+    "test/sellable.test.ts",
     "test/shipped.test.ts",
     "test/stock-moves.test.ts",
     "test/stock.test.ts",
+    "test/subscription-access.test.ts",
+    "test/subscription-changes.test.ts",
+    "test/subscription-cooling-off.test.ts",
+    "test/subscription-erase.test.ts",
+    "test/subscription-offers.test.ts",
     "test/subscription-sweep-hourly.test.ts",
+    "test/subscriptions.test.ts",
   ],
   knownFailures: {
-    "test/entitlements.test.ts": [
-      // The CSV import writes its organisations with json_extract over json_each (records/import).
+    "test/order-adjustments.test.ts": [
       {
-        name: "counts every person and organisation an import would create",
-        until: "the records area",
+        name: "a discount that lands between the limit check and the write is judged again",
+        until: RACE,
       },
     ],
   },

@@ -5,10 +5,10 @@
 // until they choose another. Widgets run through the query.sql guards with bound named params,
 // row and time limits, and a 60 s Cache API result cache; nothing here writes on read.
 
-import { type CoreDatabase, flag, jsonColumn, onPostgres } from "@composable-os/db";
+import { type CoreDatabase, dialectValue, flag, jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import type { Kysely } from "kysely";
+import { type Kysely, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
 import { describePrompt, extractJson } from "../dashboards/describe.ts";
@@ -97,10 +97,11 @@ export async function shippedDashboards(db: Kysely<CoreDatabase>): Promise<Shipp
     .where("status", "=", "active")
     .orderBy("id")
     .execute();
-  // On Postgres the Overview's widgets in Postgres's SQL (stage 67 step 8), until the switch.
-  const overview = onPostgres(db)
-    ? { ...OVERVIEW_DASHBOARD, spec: OVERVIEW_DASHBOARD_ON_POSTGRES }
-    : OVERVIEW_DASHBOARD;
+  // On Postgres, the Overview's widgets whose SQL differs (stage 67 step 8); the switch keeps it.
+  const overview = dialectValue(db, {
+    postgres: { ...OVERVIEW_DASHBOARD, spec: OVERVIEW_DASHBOARD_ON_POSTGRES },
+    sqlite: OVERVIEW_DASHBOARD,
+  });
   const out: ShippedDashboard[] = [{ ...overview, home: false }];
   for (const row of rows) {
     const manifest = jsonColumn(row.manifest) as {
@@ -262,7 +263,7 @@ export const dashboardList = defineOperation({
     const rows = await ctx.db
       .selectFrom("core_dashboards")
       .selectAll()
-      .where((eb) => eb.or([eb("shared", "=", 1), eb("owner_id", "=", ctx.user.id)]))
+      .where((eb) => eb.or([sql<SqlBool>`shared`, eb("owner_id", "=", ctx.user.id)]))
       .orderBy("title")
       .orderBy("id")
       .limit(500)

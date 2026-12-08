@@ -9,8 +9,9 @@
 // roster shows a session as its service to anyone but its coach and those who roster; a clash
 // answer names it by its service; it is never offered. The database's own clock decides what has
 // ended, so the dates here are years ahead of it (2031) or behind it (2020).
-import { env } from "cloudflare:workers";
+import { onPostgres } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
+import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -21,7 +22,7 @@ import {
   runRecurringDue,
 } from "../src/index.ts";
 import { feedShifts } from "../src/staffing/feed.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -303,8 +304,11 @@ describe("the declaration", () => {
   });
 
   it("builds the triggers on the service's table and the session's index by service", async () => {
+    // The catalogue: SQLite's, or Postgres's triggers and indexes.
     const results = await rawSql.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE (type = 'trigger' AND (tbl_name = ? OR tbl_name = ?)) OR (type = 'index' AND tbl_name = ?) ORDER BY name",
+      onPostgres(db)
+        ? 'SELECT name FROM (SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?) UNION SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?) AS n ORDER BY name COLLATE "C"'
+        : "SELECT name FROM sqlite_master WHERE (type = 'trigger' AND (tbl_name = ? OR tbl_name = ?)) OR (type = 'index' AND tbl_name = ?) ORDER BY name",
       table(SERVICE),
       table(COACH),
       table(SESSION),
@@ -665,14 +669,14 @@ describe("races and cost", () => {
       await rawSql.batch(statements.slice(i, i + 200));
     }
     const next = await session(profile, pt, at("16", "10:00"), at("16", "11:00"));
-    const result = await env.DB.prepare(
-      `UPDATE ${table(SERVICE)} SET ${column(SERVICE, "bufferAfter")} = 15 WHERE id = ?`,
-    )
-      .bind(pt)
-      .run();
+    const meter = meterDatabase();
+    meter.reset();
+    await sql`UPDATE ${sql.table(table(SERVICE))} SET ${sql.ref(column(SERVICE, "bufferAfter"))} = 15 WHERE id = ${pt}`.execute(
+      meter.db.query,
+    );
     // The trigger finds the service's sessions by the index on it and derives again only the one
-    // not ended: one statement, a bounded read, whatever the history.
-    expect(result.meta.rows_read).toBeLessThan(10_000);
+    // not ended: one statement, a bounded read, whatever the history (rows read: D1's meter).
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(10_000);
     expect(await claimOf(next.id)).toMatchObject({ margin_after: 900 });
     const widened = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND margin_after > 0",

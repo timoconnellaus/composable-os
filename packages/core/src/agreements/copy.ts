@@ -18,7 +18,7 @@
 // Nothing here puts a name typed, a signature or an answer in a log, an error or the approval
 // card; the error column holds a category, never the gatekeeper's or the provider's words.
 
-import { type CoreDatabase, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, dialectSql, jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import type { AgreementPdf } from "@composable-os/pdf";
 // The PDF's page estimate only (a few hundred bytes); the writer is the gatekeeper's and the
@@ -661,11 +661,7 @@ async function sendDocumentCopies(
         attempts = attempts + 1,
         -- The gatekeeper this try goes to: an erase scrubs it there, whatever channel is current
         -- by then (the review of PR #288).
-        via = CASE
-          WHEN via IS NULL THEN json_array(${viaOf(resolved.target)})
-          WHEN EXISTS (SELECT 1 FROM json_each(via) WHERE value = ${viaOf(resolved.target)})
-            THEN via
-          ELSE json_insert(via, '$[#]', ${viaOf(resolved.target)}) END
+        via = ${viaAdded(db, viaOf(resolved.target))}
       WHERE acceptance_id = ${id} AND state IN ('queued', 'sending', 'waiting')
         AND next_at <= ${at}
         AND (guardian_id IS NULL OR ${liveGuardianLink("core_agreement_copy")})
@@ -817,6 +813,19 @@ async function sendDocumentCopies(
 /** A gatekeeper a send reached, as `via` lists it: `<connection id> <resource key>`. */
 const viaOf = (target: { connectionId: string; resource: string }) =>
   `${target.connectionId} ${target.resource}`;
+
+/** `via` with `entry` added at its end, once (a JSON list: `jsonb` on Postgres). */
+const viaAdded = (db: Db, entry: string) =>
+  dialectSql(db, {
+    postgres: () => sql`CASE
+      WHEN via IS NULL THEN jsonb_build_array(CAST(${entry} AS text))
+      WHEN via @> jsonb_build_array(CAST(${entry} AS text)) THEN via
+      ELSE via || jsonb_build_array(CAST(${entry} AS text)) END`,
+    sqlite: () => sql`CASE
+      WHEN via IS NULL THEN json_array(${entry})
+      WHEN EXISTS (SELECT 1 FROM json_each(via) WHERE value = ${entry}) THEN via
+      ELSE json_insert(via, '$[#]', ${entry}) END`,
+  });
 
 /** A scrub is owed again, from now: the sender's send outlived the erase. */
 async function owesScrub(db: Db, acceptanceId: string, at: string): Promise<void> {
@@ -987,7 +996,7 @@ export async function scrubErasedCopies(
 async function scrubTargets(db: Db, via: string | null): Promise<ScrubTarget[]> {
   let listed: string[] = [];
   try {
-    listed = via ? (JSON.parse(via) as string[]) : [];
+    listed = via ? (jsonColumn(via) as string[]) : [];
   } catch {}
   if (!listed.length) {
     const settings = await loadDeliverySettings(db);

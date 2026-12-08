@@ -12,7 +12,7 @@
 // - It never touches core_* tables' schema. (Renaming an object re-points the object type of
 //   its tags, links and search entries: data, not schema.)
 import { type CoreDatabase, onPostgres } from "@composable-os/db";
-import { queryReaderGrantsHere } from "@composable-os/db/query-sql";
+import { queryReaderGrantsHere } from "@composable-os/db/query-reader";
 import {
   type ExtensionManifest,
   type FieldManifest,

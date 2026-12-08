@@ -717,6 +717,7 @@ describe("the ledger", () => {
 // --- Cost -------------------------------------------------------------------------------------------
 
 describe("what a paid order's confirm costs", () => {
+  // What the call runs, counted the same on either database (./database-meter.ts).
   const meter = meterDatabase();
   const { invokeByName } = createInvoker(orderRegistry);
 

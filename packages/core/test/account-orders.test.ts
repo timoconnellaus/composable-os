@@ -1,13 +1,13 @@
 // Stage 48 step 1: the Orders section of My account, against the real host. The base headless
 // entry (`loadOrders` in @composable-os/client) reads a page of the customer's orders and then
 // their lines in one `my.list` whose filter names every order of the page: each id is a bound
-// variable, so this counts what each call runs (on D1 the local runtime enforces neither 1,000
+// variable, so this counts what each call runs, on either database (D1's local runtime enforces neither 1,000
 // statements per invocation nor 100 bound variables per statement). It also holds the section to
 // the customer's own orders: never another customer's, never a child's.
 import { type AccountClient, loadOrders, ORDERS_PAGE } from "@composable-os/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
-import { meterDatabase } from "./database.ts";
+import { type DatabaseMeter, meterDatabase } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 import {
   type Buyer,
@@ -19,8 +19,12 @@ import {
   TICKET_TYPE,
 } from "./order-fixtures.ts";
 
-/** What each call runs, on either run: each statement's bound variables (`meter.bound`). */
-const meter = meterDatabase();
+/** What a call costs, on either run: each statement's bound variables (./database-meter.ts). */
+let meter: DatabaseMeter | undefined;
+const metered = () => {
+  meter ??= meterDatabase();
+  return meter;
+};
 
 /** The client the account blocks are given, over the host's operations as `buyer` calls them. */
 function clientFor(buyer: Buyer, calls: number[][]): AccountClient {
@@ -29,11 +33,12 @@ function clientFor(buyer: Buyer, calls: number[][]): AccountClient {
       return {
         queryKey: [name, input],
         queryFn: async () => {
-          meter.reset();
+          const counted = metered();
+          counted.reset();
           try {
-            return await run(name, input, outside(buyer.principal, { db: meter.db }));
+            return await run(name, input, outside(buyer.principal, { db: counted.db }));
           } finally {
-            calls.push([...meter.bound]);
+            calls.push([...counted.bound]);
           }
         },
       };

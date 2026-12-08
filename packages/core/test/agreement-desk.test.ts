@@ -6,8 +6,7 @@
 // recorded as their own acceptance at the desk, its session naming who started it and the device.
 // The host keeps every limit from the rows: codes, lock-outs, rotation and its grace, clones,
 // lapsing, the idle and total limits, and the heartbeat's bound. All text here is fixture text.
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { deskMarks } from "../src/agreements/desk-marks.ts";
 import {
@@ -21,7 +20,7 @@ import {
 } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
 import { outside } from "./customer-fixtures.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
 
@@ -173,10 +172,12 @@ describe("enrolling a device (ADR 0780)", () => {
     const row = await deviceRow(made.device.id);
     expect(JSON.stringify(row)).not.toContain(made.code);
     const audit = await rawSql.first<{ input: string; result: string }>(
-      "SELECT input, result FROM core_audit WHERE operation = 'device.enrol' AND result LIKE ?",
+      "SELECT input, result FROM core_audit WHERE operation = 'device.enrol' AND CAST(result AS text) LIKE ?",
       `%${made.device.id}%`,
     );
-    expect(`${audit?.input}${audit?.result}`).not.toContain(made.code);
+    expect(audit).toBeTruthy();
+    // Text on D1, parsed jsonb on Postgres: written out either way.
+    expect(JSON.stringify([audit?.input, audit?.result])).not.toContain(made.code);
   });
 
   it("a member, a coach granted agreements:desk and every AI actor are refused, and audited", async () => {
@@ -772,20 +773,9 @@ describe("the marks on a desk acceptance", () => {
 
 describe("cost", () => {
   it("documents and accept read a bounded number of statements, whatever the family", async () => {
-    let statements = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            statements += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const counted = createCrmDb(metered);
+    // Every statement the calls run, counted the same on both databases.
+    const meter = meterDatabase();
+    const counted = meter.db;
     const doc = await liveDocument("guardian", "dependants");
     const { tablet, deviceId } = await enrolled();
     const parent = await person();
@@ -798,18 +788,18 @@ describe("cost", () => {
     const started = await start(parent, deviceId, admin, children);
     await tablet.call("desk.claim", { code: started.code });
     const ctx = (pending = {}) => ({ ...tablet.ctx(undefined, pending), db: counted });
-    statements = 0;
+    meter.reset();
     await invokeByName("desk.documents", {}, ctx());
     // Per person a handful of reads (facts, documents, acceptances, versions): bounded by the
     // family's size (at most 10 children), never by the host's size.
-    expect(statements).toBeLessThan(150);
-    statements = 0;
+    expect(meter.statements).toBeLessThan(150);
+    meter.reset();
     await invokeByName(
       "desk.accept",
       { versionId: doc.versionId, forPersonId: children[0], typedName: "Fixture Parent" },
       ctx(),
     );
-    expect(statements).toBeLessThan(200);
+    expect(meter.statements).toBeLessThan(200);
   });
 });
 

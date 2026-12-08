@@ -201,7 +201,7 @@ export async function makePreviewViewers(
   await db.batch([
     db
       .prepare(
-        "INSERT INTO core_user (id, name, email, email_verified, role, created_at, updated_at) VALUES (?, ?, ?, 1, 'member', ?, ?)",
+        "INSERT INTO core_user (id, name, email, email_verified, role, created_at, updated_at) VALUES (?, ?, ?, true, 'member', ?, ?)",
       )
       .bind(staff, SAMPLE_STAFF.name, SAMPLE_STAFF.email, at, at),
     // A member always, even in a copy whose first account this would be (that one is made admin).
@@ -220,7 +220,7 @@ export async function makePreviewViewers(
       ),
     db
       .prepare(
-        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
       )
       .bind(customer.customerId, customer.personId, SAMPLE_CUSTOMER.email, at, at),
     db

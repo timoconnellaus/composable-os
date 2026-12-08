@@ -9,11 +9,11 @@
 // where the goods go for tax, and blanked by the buyer's erase. Acceptance criteria 2, 5, 6 (the
 // host's part), 7 (as far as orders go), 8 (the grant), 9, 10 (order.quote), 18 (addresses), 19
 // (the runtime refusal) and 20 (the quote's statements).
-import { jsonColumn } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, checkManifest, createInvoker, memoryEventSink } from "../src/index.ts";
-import { meterDatabase, rawSql } from "./database.ts";
+import { dialect, meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { auditRows, context, createUser, db, unique } from "./helpers.ts";
 import {
@@ -505,12 +505,12 @@ describe("a goods order's delivery", () => {
     ).toMatchObject({ kind: "collect", address: null });
 
     // The address is in no view, and order.start's audit row does not hold it.
-    const views = await rawSql.all(
-      "SELECT name FROM sqlite_master WHERE type = 'view' AND sql LIKE '%core_order_delivery%'",
+    const views = (await catalogue(db, ["view"])).filter((v) =>
+      v.sql?.includes("core_order_delivery"),
     );
     expect(views).toEqual([]);
     const started = await rawSql.all(
-      "SELECT input FROM core_audit WHERE operation = 'order.start' AND input LIKE ?",
+      "SELECT input FROM core_audit WHERE operation = 'order.start' AND CAST(input AS text) LIKE ?",
       "%1 Shop Street%",
     );
     expect(started).toEqual([]);
@@ -521,9 +521,14 @@ describe("a goods order's delivery", () => {
     ]) {
       await expect(rawSql.run(sql, order.id)).rejects.toThrow(/core_order_delivery_(fixed|kept)/);
     }
+    // A replace: SQLite's own shape, and Postgres's upsert.
+    const copy =
+      "INTO core_order_delivery (order_id, line_id, kind, created_at) SELECT order_id, line_id, 'here', created_at FROM core_order_delivery WHERE order_id = ?";
     await expect(
       rawSql.run(
-        "INSERT OR REPLACE INTO core_order_delivery (order_id, line_id, kind, created_at) SELECT order_id, line_id, 'here', created_at FROM core_order_delivery WHERE order_id = ?",
+        dialect === "postgres"
+          ? `INSERT ${copy} ON CONFLICT (order_id) DO UPDATE SET kind = excluded.kind`
+          : `INSERT OR REPLACE ${copy}`,
         order.id,
       ),
     ).rejects.toThrow(/core_order_delivery_fixed/);
@@ -706,6 +711,8 @@ describe("order.quote", () => {
   });
 
   it("runs a bounded number of statements and writes none, whatever the number of lines", async () => {
+    // Every statement, a batch's included, counted the same on either database. The pipeline's own
+    // count of staff and outside reads (core_audit_read_counts) is not the quote's.
     const meter = meterDatabase();
     const { invokeByName } = createInvoker(orderRegistry);
     const cost = async (n: number) => {
@@ -717,10 +724,8 @@ describe("order.quote", () => {
         { lines: ids.map((id) => ({ object: VARIANT, id })), delivery: post() },
         outside(PUBLIC, { db: meter.db }),
       );
-      // The pipeline's own count of staff and outside reads (core_audit_read_counts) is not the
-      // quote's.
       const writes = meter.log.filter(
-        ({ sql }) => !/^\s*(select|with)\b/i.test(sql) && !sql.includes("core_audit_read_counts"),
+        (s) => !/^\s*(select|with)\b/i.test(s.sql) && !s.sql.includes("core_audit_read_counts"),
       ).length;
       return { queries: meter.statements, writes };
     };

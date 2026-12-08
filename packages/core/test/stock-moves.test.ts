@@ -889,6 +889,7 @@ describe("a crossing is told once, however long it lasts", () => {
 // --- Cost -------------------------------------------------------------------------------------------
 
 describe("what a count's apply costs", () => {
+  // What the call runs, counted the same on either database (./database-meter.ts).
   const meter = meterDatabase();
   const { invokeByName } = createInvoker(orderRegistry);
 

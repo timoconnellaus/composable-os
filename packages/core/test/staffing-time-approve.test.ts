@@ -488,7 +488,7 @@ describe("approving, rejecting, reopening", () => {
     expect(overlaps).toMatchObject({ code: "conflict", details: { rule: "time_overlap" } });
     expect([(await row(a.id))?.state, (await row(b.id))?.state]).toEqual(["waiting", "waiting"]);
     // An entry whose finish is missing cannot be approved until one is entered.
-    await rawSql.run("UPDATE core_time_entry SET finish_missing = 1 WHERE id = ?", open.id);
+    await rawSql.run("UPDATE core_time_entry SET finish_missing = true WHERE id = ?", open.id);
     expect((await refusal(call("approve", { ids: [open.id] }, manager))).details).toMatchObject({
       rule: "finish_missing",
     });
@@ -505,7 +505,7 @@ describe("approving, rejecting, reopening", () => {
     expect(notice).toBeTruthy();
     expect(JSON.stringify(notice)).not.toContain("nine");
     const audit = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_audit WHERE operation = 'staffing.time.reject' AND (input LIKE '%nine%' OR result LIKE '%nine%')",
+      "SELECT count(*) AS n FROM core_audit WHERE operation = 'staffing.time.reject' AND (CAST(input AS TEXT) LIKE '%nine%' OR CAST(result AS TEXT) LIKE '%nine%')",
     );
     expect(audit?.n).toBe(0);
     // Rejected once more after a correction that still differs; then corrected to match: an
@@ -879,7 +879,7 @@ describe("the review of PR #417", () => {
     const who = await named("Cleaner R8");
     const shift = await duty(who, syd("2026-10-01T15:00"), syd("2026-10-01T17:00"));
     const start = await call("clockIn", { against: shiftRef(shift) }, who, syd("2026-10-01T15:00"));
-    await rawSql.run("UPDATE core_time_entry SET finish_missing = 1 WHERE id = ?", start.id);
+    await rawSql.run("UPDATE core_time_entry SET finish_missing = true WHERE id = ?", start.id);
     const fixed = await call("edit", { id: start.id, endsAt: "2026-10-01T17:00" }, who);
     expect(fixed.entry).toMatchObject({ state: "waiting", approval: null });
   });

@@ -1169,7 +1169,7 @@ export const agreementHealthReviews = defineOperation({
       .innerJoin("core_agreement_acceptance as a", "a.id", "n.acceptance_id")
       .innerJoin("core_agreement_version as v", "v.id", "a.version_id")
       .select(["a.id", "a.person_id", "a.accepted_at", "v.title"])
-      .where("n.any_yes", "=", 1)
+      .where(sql<boolean>`n.any_yes`)
       .where("a.person_id", "is not", null)
       .where("a.erased_at", "is", null)
       .orderBy("a.accepted_at", "desc")

@@ -11,17 +11,11 @@
 //      prefix (sqlite_, pragma_, core_, x_, _cf_, d1_), and no dangerous functions;
 //   5. only `?` / `?NNN` parameters, bound by D1.
 // The checked SQL then runs wrapped as `SELECT * FROM (\n<sql>\n) LIMIT n+1` under a time limit.
-import { type CoreDatabase, catalogue, onPostgres } from "@composable-os/db";
+import { type CoreDatabase, catalogue, numberPlaceholders, onPostgres } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
-import {
-  isQueryTimeout,
-  QuerySqlRefused,
-  queryViews,
-  runQuerySql,
-  validateQuerySql,
-} from "@composable-os/db/query-sql";
+import type { validateQuerySql } from "@composable-os/db/query-sql";
 import { OLD_VIEW_PREFIX, renamedMessage, renamedView, VIEW_PREFIX } from "@composable-os/sdk";
-import { CompiledQuery, type Kysely, sql } from "kysely";
+import { CompiledQuery, type Kysely } from "kysely";
 import { z } from "zod";
 import { OperationError, ValidationError } from "../errors.ts";
 import { defineOperation } from "../operation.ts";
@@ -487,81 +481,9 @@ export const querySql = defineOperation({
   },
 });
 
-/**
- * Every name in the schema (D1's sqlite_master; on Postgres the schema's catalogue), for
- * validateReadOnlySql.
- */
+/** Every table, view and index name of the schema, for validateReadOnlySql. */
 export async function schemaObjectNames(db: Kysely<CoreDatabase>): Promise<Set<string>> {
-  if (onPostgres(db)) return new Set((await catalogue(db)).map((entry) => entry.name));
-  const schema = await sql<{ name: string }>`SELECT name FROM sqlite_master`.execute(db);
-  return new Set(schema.rows.map((r) => r.name));
-}
-
-// --- On Postgres (stage 67 step 8, wired by step 5) ----------------------------------------------
-// Query SQL runs through @composable-os/db/query-sql: Postgres's validator over the schema's rec_*
-// views, then as the schema's reader, read-only, under a statement timeout the server enforces.
-// The SQL is Postgres's; its positional parameters are still written `?` and `?NNN` (query.sql's,
-// and what dashboards/params.ts binds), numbered `$N` here. At the switch this is the only path.
-
-/** `?` and `?NNN` as Postgres's `$N` (a bare `?` is the next number, as SQLite counts it). */
-function dollarParameters(source: string): string {
-  let out = "";
-  let at = 0;
-  let next = 0;
-  for (const token of tokenize(source)) {
-    if (token.kind !== "param" || !token.text.startsWith("?")) continue;
-    const n = token.text.length > 1 ? Number(token.text.slice(1)) : next + 1;
-    next = Math.max(next, n);
-    out += `${source.slice(at, token.start)}$${n}`;
-    at = token.start + token.text.length;
-  }
-  return out + source.slice(at);
-}
-
-/** Query SQL's refusal as query.sql's own. */
-function refusedOnPostgres(error: unknown): never {
-  if (error instanceof QuerySqlRefused) throw new SqlRejectedError(error.reason, error.details);
-  throw error;
-}
-
-/**
- * Checks query SQL (`?`/`?NNN` parameters) without running it: SQLite's validator over `names`
- * on D1, Postgres's over the schema's rec_* views on Postgres. What a dashboard's save and a
- * pack's Today items are checked with.
- */
-export async function checkQuerySql(
-  db: Kysely<CoreDatabase>,
-  source: string,
-  names: ReadonlySet<string>,
-  maxLength?: number,
-): Promise<void> {
-  if (!onPostgres(db)) {
-    validateReadOnlySql(source, names, maxLength);
-    return;
-  }
-  try {
-    validateQuerySql(dollarParameters(source), await queryViews(db), { maxLength });
-  } catch (error) {
-    refusedOnPostgres(error);
-  }
-}
-
-async function runOnPostgres(
-  db: Kysely<CoreDatabase>,
-  source: string,
-  params: readonly (string | number | boolean | null)[],
-  limits: { maxRows: number; timeoutMs: number; maxLength?: number },
-): Promise<ReadOnlySqlResult> {
-  try {
-    return await runQuerySql(db, dollarParameters(source), params, limits, {
-      maxLength: limits.maxLength,
-    });
-  } catch (error) {
-    if (error instanceof QuerySqlRefused) refusedOnPostgres(error);
-    if (isQueryTimeout(error)) throw new QueryTimeoutError(limits.timeoutMs);
-    if (error instanceof OperationError) throw error;
-    throw new ValidationError(`The query failed: ${databaseFailure(error).message}`);
-  }
+  return new Set((await catalogue(db)).map((entry) => entry.name));
 }
 
 export interface ReadOnlySqlResult {
@@ -570,6 +492,95 @@ export interface ReadOnlySqlResult {
   rowCount: number;
   truncated: boolean;
   views: string[];
+}
+
+/**
+ * Query SQL as Postgres reads it during the overlap: its `?` and `?NNN` placeholders (how the
+ * operation's callers and `bindNamedParams` write them) numbered `$N`; text that already has a
+ * `$N` is left as it is. Goes at the switch, when the placeholders are written `$N`.
+ */
+function postgresQueryText(source: string): string {
+  return /\$\d/.test(source) ? source : numberPlaceholders(source);
+}
+
+/**
+ * Step 8's query SQL module, loaded only on Postgres: it reaches `pg` (through the Postgres
+ * handle), which a D1 Worker and the docs' extraction of core's operations must not load.
+ */
+type QuerySqlModule = typeof import("@composable-os/db/query-sql");
+function loadQuerySql(): Promise<QuerySqlModule> {
+  return import("@composable-os/db/query-sql");
+}
+
+/** The Postgres validator's refusal as query.sql's own (the same reason, a ValidationError). */
+function asRejected(module: QuerySqlModule, error: unknown): unknown {
+  return error instanceof module.QuerySqlRefused
+    ? new SqlRejectedError(error.reason, error.details)
+    : error;
+}
+
+/**
+ * Checks read-only SQL for the database `db` reaches, without running it: on Postgres the step 8
+ * validator (`validateQuerySql`, over the schema's rec_* views in `schemaObjects`), on D1
+ * `validateReadOnlySql`. Either refuses with a SqlRejectedError.
+ */
+export async function checkReadOnlySql(
+  db: Kysely<CoreDatabase>,
+  source: string,
+  schemaObjects: ReadonlySet<string>,
+  maxLength?: number,
+): Promise<{ parameterCount: number; views: string[] }> {
+  if (!onPostgres(db)) return validateReadOnlySql(source, schemaObjects, maxLength);
+  const module = await loadQuerySql();
+  try {
+    return module.validateQuerySql(postgresQueryText(source), schemaObjects, { maxLength });
+  } catch (error) {
+    throw asRejected(module, error);
+  }
+}
+
+/**
+ * Postgres's path of runReadOnlySql (stage 67 step 8): the validator, then the query as the
+ * schema's reader inside `cos_query`, READ ONLY, under the statement timeout, its parameters
+ * written in as literals.
+ */
+async function runReadOnlySqlOnPostgres(
+  db: Kysely<CoreDatabase>,
+  source: string,
+  params: readonly (string | number | boolean | null)[],
+  limits: { maxRows: number; timeoutMs: number; maxLength?: number },
+  schemaObjects?: ReadonlySet<string>,
+): Promise<ReadOnlySqlResult> {
+  const module = await loadQuerySql();
+  let checked: ReturnType<typeof validateQuerySql>;
+  try {
+    checked = module.validateQuerySql(
+      postgresQueryText(source),
+      schemaObjects ?? (await schemaObjectNames(db)),
+      { maxLength: limits.maxLength },
+    );
+  } catch (error) {
+    throw asRejected(module, error);
+  }
+  if (checked.parameterCount !== params.length) {
+    throw new ValidationError(
+      `The query has ${checked.parameterCount} parameter(s) but ${params.length} were given`,
+      { field: "params" },
+    );
+  }
+  try {
+    const rows = await module.runAsQueryReader(
+      db,
+      module.inlineParameters(checked, params),
+      limits,
+    );
+    return { ...rows, views: checked.views };
+  } catch (error) {
+    if (error instanceof OperationError) throw error;
+    if (module.isQueryTimeout(error)) throw new QueryTimeoutError(limits.timeoutMs);
+    if (error instanceof module.QuerySqlRefused) throw asRejected(module, error);
+    throw new ValidationError(`The query failed: ${databaseFailure(error).message}`);
+  }
 }
 
 /**
@@ -584,7 +595,9 @@ export async function runReadOnlySql(
   limits: { maxRows: number; timeoutMs: number; maxLength?: number },
   schemaObjects?: ReadonlySet<string>,
 ): Promise<ReadOnlySqlResult> {
-  if (onPostgres(db)) return runOnPostgres(db, source, rawParams, limits);
+  if (onPostgres(db)) {
+    return runReadOnlySqlOnPostgres(db, source, rawParams, limits, schemaObjects);
+  }
   const checked = validateReadOnlySql(
     source,
     schemaObjects ?? (await schemaObjectNames(db)),

@@ -31,10 +31,10 @@ import {
 } from "../staffing/rosterers.ts";
 import {
   addDays,
-  changedOne,
   type Difference,
   differencesOf,
   ENTRY_MAX_HOURS,
+  guarded,
   isoOf,
   overlapOf,
   RANGE_MAX_DAYS,
@@ -510,11 +510,13 @@ export const staffingTimeApprove = defineOperation({
       // Guarded on the entry exactly as it was read: one corrected, withdrawn or decided a moment
       // before fails the whole approval rather than approve what the approver did not see.
       ctx.write(
-        ctx.db
-          .updateTable("core_time_entry")
-          .set(set)
-          .where((eb) => unchanged(eb, e)),
-        changedOne(),
+        ...guarded(
+          ctx.db,
+          ctx.db
+            .updateTable("core_time_entry")
+            .set(set)
+            .where((eb) => unchanged(eb, e)),
+        ),
       );
       approved.push(await itemOf(ctx, e.id, rowOf({ ...set, id: e.id }, e)));
     }
@@ -569,11 +571,13 @@ export const staffingTimeReject = defineOperation({
       updated_at: ctx.now,
     };
     ctx.write(
-      ctx.db
-        .updateTable("core_time_entry")
-        .set(set)
-        .where((eb) => unchanged(eb, entry)),
-      changedOne(),
+      ...guarded(
+        ctx.db,
+        ctx.db
+          .updateTable("core_time_entry")
+          .set(set)
+          .where((eb) => unchanged(eb, entry)),
+      ),
     );
     await queueNotice(ctx, {
       to: [entry.account_id],
@@ -622,11 +626,13 @@ export const staffingTimeReopen = defineOperation({
       updated_at: ctx.now,
     };
     ctx.write(
-      ctx.db
-        .updateTable("core_time_entry")
-        .set(set)
-        .where((eb) => unchanged(eb, entry)),
-      changedOne(),
+      ...guarded(
+        ctx.db,
+        ctx.db
+          .updateTable("core_time_entry")
+          .set(set)
+          .where((eb) => unchanged(eb, entry)),
+      ),
     );
     return { entry: await itemOf(ctx, entry.id, rowOf({ ...set, id: entry.id }, entry)) };
   },

@@ -14,8 +14,8 @@
 // What is kept from the audit log, notices and errors: every note, reason, amount and balance.
 // The audit rows say which request or type, whose, and what moved.
 
-import { flag } from "@composable-os/db";
-import { CompiledQuery } from "kysely";
+import { dialectSql, flag, jsonRows, typed } from "@composable-os/db";
+import { CompiledQuery, type RawBuilder, sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -191,6 +191,16 @@ const amountsInput = z
   );
 
 type TypeRow = import("@composable-os/db").CoreDatabase["core_leave_type"];
+/**
+ * A flag written through Kysely: a JavaScript boolean (D1 binds it as 1 or 0, Postgres's column is
+ * boolean), typed as schema.ts's number until the switch (stage 67 step 14), when this goes.
+ */
+const asFlag = (value: boolean) => value as unknown as number;
+
+/** A date read from JSON text (`->>`): cast on Postgres, where the column is a date; as it is on D1. */
+const asDate = (ctx: HandlerContext, text: RawBuilder<unknown>) =>
+  dialectSql(ctx.db, { postgres: () => sql`CAST(${text} AS date)`, sqlite: () => text });
+
 type StoredType = Omit<TypeRow, "active" | "position"> & { active: number; position: number };
 type RequestRow = import("@composable-os/db").CoreDatabase["core_leave_request"];
 
@@ -201,7 +211,7 @@ function typeOut(t: StoredType): z.infer<typeof typeSchema> {
     unit: t.unit,
     keepsBalance: flag(t.keeps_balance),
     belowZero: t.below_zero,
-    paid: t.paid === 1,
+    paid: flag(t.paid),
     active: flag(t.active),
     position: t.position,
   };
@@ -328,7 +338,7 @@ export const staffingLeaveTypes = defineOperation({
   async handler(input, ctx) {
     await assertShippedToolRun(ctx, "staffing.leave.types");
     let query = ctx.db.selectFrom("core_leave_type").selectAll();
-    if (!input.inactive) query = query.where("active", "=", 1);
+    if (!input.inactive) query = query.where(sql<boolean>`active`);
     const rows = await query.orderBy("position").orderBy("name").limit(200).execute();
     return { items: rows.map(typeOut) };
   },
@@ -375,10 +385,10 @@ export const staffingLeaveSaveType = defineOperation({
     const values = {
       name: input.name,
       unit: input.unit,
-      keeps_balance: input.keepsBalance ? 1 : 0,
+      keeps_balance: asFlag(input.keepsBalance),
       below_zero: input.belowZero,
-      paid: input.paid ? 1 : 0,
-      active: input.active ? 1 : 0,
+      paid: asFlag(input.paid),
+      active: asFlag(input.active),
       position: input.position,
       updated_by: me,
       updated_at: ctx.now,
@@ -475,7 +485,7 @@ async function planAsk(
   },
 ): Promise<Asked> {
   const type = await loadType(ctx, input.type);
-  if (!type.active) {
+  if (!flag(type.active)) {
     throw new ConflictError(`${type.name} is no longer offered.`, { rule: "leave_type_inactive" });
   }
   const { timezone: zone } = await loadGeneralSettings(ctx.db);
@@ -513,7 +523,7 @@ async function planAsk(
   const proposed = await proposedAmounts(ctx.db, account, type.unit, range, partDay);
   const amounts = amountsOver(proposed, input.amounts, type.unit);
   const total = [...amounts.values()].reduce((n, a) => n + a, 0);
-  const balance = type.keeps_balance ? await balanceOf(ctx.db, account, type.id) : null;
+  const balance = flag(type.keeps_balance) ? await balanceOf(ctx.db, account, type.id) : null;
   return { type, zone, range, amounts, proposed, total, balance };
 }
 
@@ -581,11 +591,11 @@ function writeAsk(
   };
   ctx.write(ctx.db.insertInto("core_leave_request").values(row));
   // Every day in one statement (one bound value however many days).
+  const days = [...plan.amounts].map(([date, amount]) => ({ date, amount }));
   ctx.write(
-    CompiledQuery.raw(
-      "INSERT INTO core_leave_day (request_id, date, asked, approved) SELECT ?, json_extract(value, '$.date'), json_extract(value, '$.amount'), NULL FROM json_each(?)",
-      [id, JSON.stringify([...plan.amounts].map(([date, amount]) => ({ date, amount })))],
-    ),
+    sql`INSERT INTO core_leave_day (request_id, date, asked, approved)
+      SELECT ${id}, ${asDate(ctx, sql`j.value ->> 'date'`)}, CAST(j.value ->> 'amount' AS bigint), NULL
+      FROM ${jsonRows(ctx.db, days)}`.compile(ctx.db),
   );
   return row;
 }
@@ -844,15 +854,17 @@ async function approve(
   if (await lockedOver(ctx.db, request.start_date, request.end_date)) throw lockedRefusal();
   const approved = amountsOver(asked, given, type.unit);
   const total = [...approved.values()].reduce((n, a) => n + a, 0);
-  const balance = type.keeps_balance ? await balanceOf(ctx.db, request.account_id, type.id) : null;
+  const balance = flag(type.keeps_balance)
+    ? await balanceOf(ctx.db, request.account_id, type.id)
+    : null;
   const warnings = belowZero(type, balance, total);
   const me = actingAccount(ctx);
   // The days first (their trigger allows it only while the request waits), in one statement.
+  const decided = [...approved].map(([date, amount]) => ({ date, amount }));
   ctx.write(
-    CompiledQuery.raw(
-      "UPDATE core_leave_day SET approved = coalesce((SELECT json_extract(j.value, '$.amount') FROM json_each(?) j WHERE json_extract(j.value, '$.date') = core_leave_day.date), asked) WHERE request_id = ?",
-      [JSON.stringify([...approved].map(([date, amount]) => ({ date, amount }))), request.id],
-    ),
+    sql`UPDATE core_leave_day SET approved = coalesce((SELECT CAST(j.value ->> 'amount' AS bigint)
+      FROM ${jsonRows(ctx.db, decided)} WHERE ${asDate(ctx, sql`j.value ->> 'date'`)} = core_leave_day.date), asked)
+      WHERE request_id = ${request.id}`.compile(ctx.db),
   );
   ctx.write(
     ctx.db
@@ -860,7 +872,7 @@ async function approve(
       .set({ state: "approved", decided_by: me, decided_at: ctx.now, updated_at: ctx.now })
       .where("id", "=", request.id),
   );
-  if (type.keeps_balance && total > 0) {
+  if (flag(type.keeps_balance) && total > 0) {
     ctx.write(
       ctx.db.insertInto("core_leave_balance_entry").values({
         id: newId("leaveBalanceEntry"),
@@ -1368,7 +1380,7 @@ export const staffingLeaveBalances = defineOperation({
     const types = await ctx.db
       .selectFrom("core_leave_type")
       .selectAll()
-      .where("keeps_balance", "=", 1)
+      .where(sql<boolean>`keeps_balance`)
       .orderBy("position")
       .orderBy("name")
       .execute();
@@ -1449,7 +1461,7 @@ async function balanceTarget(ctx: HandlerContext, name: string, account: string,
   await assertPayHolder(ctx, "set leave balances");
   await requireAccount(ctx, account);
   const type = await loadType(ctx, typeId);
-  if (!type.keeps_balance) {
+  if (!flag(type.keeps_balance)) {
     throw new ConflictError(`${type.name} keeps no balance.`, { rule: "leave_no_balance" });
   }
   return type;
@@ -1490,19 +1502,12 @@ export const staffingLeaveSetBalance = defineOperation({
     // The difference from the sum at commit, worked out in the statement: two sets at once leave
     // the balance at the second's amount, never their sum.
     ctx.write(
-      CompiledQuery.raw(
-        "INSERT INTO core_leave_balance_entry (id, account_id, type_id, amount, why, request_id, note, made_by, made_at) SELECT ?, ?, ?, ? - coalesce(sum(amount), 0), 'set', NULL, ?, ?, ? FROM core_leave_balance_entry WHERE account_id = ? AND type_id = ?",
-        [
-          id,
-          input.account,
-          input.type,
-          input.amount,
-          input.note,
-          actingAccount(ctx),
-          ctx.now,
-          input.account,
-          input.type,
-        ],
+      sql`INSERT INTO core_leave_balance_entry (id, account_id, type_id, amount, why, request_id, note, made_by, made_at)
+        SELECT ${id}, ${input.account}, ${input.type},
+          CAST(${input.amount} AS bigint) - coalesce(sum(amount), 0), 'set', NULL, ${input.note},
+          ${actingAccount(ctx)}, ${typed(ctx.db, ctx.now, "timestamptz")}
+        FROM core_leave_balance_entry WHERE account_id = ${input.account} AND type_id = ${input.type}`.compile(
+        ctx.db,
       ),
     );
     await balanceNotice(ctx, input.account, type, "set");
