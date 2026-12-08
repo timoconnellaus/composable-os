@@ -4,14 +4,24 @@
 // The hook that reads them for a form is `use-record-zones.ts`.
 import { clockIn, isTimeZone, momentAt } from "@composable-os/client";
 import { zoneCity } from "@composable-os/ui/lib/places";
-import type { FieldInfo } from "./schema.ts";
+
+/**
+ * What these rules read of a field (as `schema.objects` gives it): its name, type, field type and
+ * options. Kept apart from the schema's types so Node-side tests read it without the Worker's.
+ */
+export interface ZonedField {
+  name: string;
+  type: string;
+  fieldType: string | null;
+  options: Record<string, unknown> | null;
+}
 
 /**
  * The `timezone` field whose zone a datetime field's times are in: the one its `zoneField` option
  * names, else the object's only `timezone` field. Null (the business's zone) for an object with
  * none, or with two or more and no `zoneField`.
  */
-export function zoneFieldOf(fields: readonly FieldInfo[], field: FieldInfo): string | null {
+export function zoneFieldOf(fields: readonly ZonedField[], field: ZonedField): string | null {
   const zones = fields.filter((f) => f.fieldType === "timezone");
   const named = field.options?.zoneField;
   if (typeof named === "string") return zones.some((z) => z.name === named) ? named : null;
@@ -50,7 +60,7 @@ export function zoneWords(zone: string): string {
  * field means (the location's or the business's).
  */
 export function keepClockTimes(
-  fields: readonly FieldInfo[],
+  fields: readonly ZonedField[],
   values: Record<string, unknown>,
   zoneField: string,
   next: unknown,

@@ -4,6 +4,7 @@
 // workerd, because workerd's clock is always UTC.
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { formatDateTime } from "../src/lib/format.ts";
+import type { ZonedField as FieldInfo } from "../src/lib/record-zone.ts";
 import {
   inputIn,
   keepClockTimes,
@@ -12,7 +13,6 @@ import {
   zoneOfValue,
   zoneWords,
 } from "../src/lib/record-zone.ts";
-import type { FieldInfo } from "../src/lib/schema.ts";
 
 const original = process.env.TZ;
 afterAll(() => {
@@ -22,24 +22,12 @@ afterAll(() => {
 const SYDNEY = "Australia/Sydney";
 const BANGKOK = "Asia/Bangkok";
 
-function field(name: string, type: string, options: Record<string, unknown> | null = null) {
-  return {
-    name,
-    label: name,
-    type,
-    fieldType: type,
-    enumValues: null,
-    multi: false,
-    filterable: true,
-    sortable: true,
-    readOnly: false,
-    internal: false,
-    required: false,
-    track: false,
-    extension: "ticketing",
-    description: null,
-    options,
-  } satisfies FieldInfo;
+function field(
+  name: string,
+  type: string,
+  options: Record<string, unknown> | null = null,
+): FieldInfo {
+  return { name, type, fieldType: type, options };
 }
 
 const startsAt = field("startsAt", "datetime");
