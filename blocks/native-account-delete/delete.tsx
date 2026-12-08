@@ -215,5 +215,5 @@ const styles = StyleSheet.create({
   part: { gap: theme.space.md },
   heading: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
   body: { fontSize: theme.font.body, color: theme.color.text },
-  problem: { fontSize: theme.font.body, color: theme.color.danger },
+  problem: { fontSize: theme.font.body, color: theme.color.dangerText },
 });

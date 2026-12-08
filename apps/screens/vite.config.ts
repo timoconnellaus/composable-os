@@ -11,12 +11,18 @@ import { packBlocks } from "../app/pack-blocks-plugin.ts";
 
 // The blocks sit outside this package, so react-native-web is named by where it is installed here.
 const RN_WEB = dirname(createRequire(import.meta.url).resolve("react-native-web/package.json"));
+// lucide's native icons draw with react-native-svg; on the web the same icons are lucide-react's,
+// which take the same props.
+const LUCIDE = createRequire(import.meta.url).resolve("lucide-react");
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 export default defineConfig({
   plugins: [packBlocks(REPO_ROOT), tailwindcss(), react()],
   resolve: {
-    alias: [{ find: /^react-native$/, replacement: RN_WEB }],
+    alias: [
+      { find: /^react-native$/, replacement: RN_WEB },
+      { find: /^lucide-react-native$/, replacement: LUCIDE },
+    ],
     extensions: [".web.tsx", ".web.ts", ".web.js", ".tsx", ".ts", ".mjs", ".js", ".jsx", ".json"],
   },
   define: { __DEV__: "false" },
