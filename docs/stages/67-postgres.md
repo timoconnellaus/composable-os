@@ -662,6 +662,13 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **Messaging** (PR #837): 21 of its 23 test files run on Postgres (5 before), 7 whole, 14 with known
+  failures listed in `areas/messaging.ts` (the D1 meter cases until the foundation's statement
+  meter; the rest until the `records`, `ai`, `outside`, `bookings` and `platform` areas, each
+  naming the form); `archetype-scheduled` and `http-client` wait for step 7 (a pack's install in
+  `beforeAll`). The outbound kind's `max(boolean, boolean)` that stopped other areas' files is
+  `(a OR b)`. A flag compared bare misses D1's partial indexes written `WHERE x = 1`: such reads
+  keep a bound `1` or `= 1` on D1 (`dialectSql`).
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
