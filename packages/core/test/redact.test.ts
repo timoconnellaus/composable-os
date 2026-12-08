@@ -186,23 +186,40 @@ describe("the provider-text redactor", () => {
     expect(redact("gateway production is down")).toBe("gateway production is down");
   });
 
-  it("stays fast on large adversarial text", () => {
+  it("grows linearly on large adversarial text: twice the text, under three times the time", () => {
     const keys = Array.from({ length: 30 }, (_, n) => `s66e-${n}-${crypto.randomUUID()}-Zx9`);
     const redact = redactorFor(keys);
-    const inputs = [
-      `Bearer ${"a".repeat(200_000)}`,
-      `api_key=${"=".repeat(200_000)}`,
-      "api_key ".repeat(25_000),
-      `api_key${" ".repeat(200_000)}`,
-      (keys[0] as string).slice(0, 11).repeat(18_000),
-      (keys[1] as string).slice(3, 15).repeat(16_000),
-      "x".repeat(200_000),
+    // Each shape at `n` times its base size. At n = 1 one run takes about 6 to 15 ms on a laptop:
+    // the clock here counts whole ms, so smaller runs would lose the 2N-to-N ratio in its rounding.
+    const shapes: [string, (n: number) => string][] = [
+      ["Bearer", (n) => `Bearer ${"a".repeat(1_000_000 * n)}`],
+      ["api_key=", (n) => `api_key=${"=".repeat(1_000_000 * n)}`],
+      ["api_key repeated", (n) => "api_key ".repeat(125_000 * n)],
+      ["api_key and spaces", (n) => `api_key${" ".repeat(1_000_000 * n)}`],
+      ["a key's prefix", (n) => (keys[0] as string).slice(0, 11).repeat(90_000 * n)],
+      ["a key's middle", (n) => (keys[1] as string).slice(3, 15).repeat(80_000 * n)],
+      ["plain text", (n) => "x".repeat(1_000_000 * n)],
     ];
-    for (const input of inputs) {
+    const timed = (text: string) => {
       const started = performance.now();
-      redact(input);
-      // About 1 to 3 ms on a laptop; room for a loaded CI machine, none for a quadratic regression.
-      expect(performance.now() - started, input.slice(0, 20)).toBeLessThan(40);
+      redact(text);
+      return performance.now() - started;
+    };
+    for (const [shape, make] of shapes) {
+      const once = make(1);
+      const twice = make(2);
+      timed(once);
+      // N and 2N back to back, the best of five each: a busy machine only ever adds time, to
+      // both. Linear is about 2x; a quadratic regression is about 4x.
+      let n = Number.POSITIVE_INFINITY;
+      let n2 = Number.POSITIVE_INFINITY;
+      for (let round = 0; round < 5; round++) {
+        n = Math.min(n, timed(once));
+        n2 = Math.min(n2, timed(twice));
+      }
+      expect(n2, `${shape}: ${n.toFixed(2)} ms at N, ${n2.toFixed(2)} ms at 2N`).toBeLessThan(
+        3 * n,
+      );
     }
   });
 });
