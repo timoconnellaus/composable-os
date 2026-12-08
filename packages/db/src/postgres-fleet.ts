@@ -28,6 +28,7 @@ import {
 } from "./postgres.ts";
 import type { PostgresBaseline } from "./postgres-files.ts";
 import { splitPostgresStatements } from "./postgres-files.ts";
+import { baselineMigrationName, POSTGRES_MIGRATIONS_TABLE_SQL } from "./postgres-migrations.ts";
 import { dropQueryReaderStatements, queryReaderStatements } from "./query-sql.ts";
 import {
   type ClientId,
@@ -152,7 +153,9 @@ function sqlStateOf(error: unknown): string | undefined {
 
 /**
  * Makes a client's schema: the schema, the baseline (tables, seed rows, search, views, triggers;
- * README.md, "The order a schema is built in"), its schema version in `core_meta`, and its query
+ * README.md, "The order a schema is built in"), `core_migrations` with the baseline's own
+ * name recorded (`baselineMigrationName`: the files after it are pending by name,
+ * postgres-operator.ts), its schema version in `core_meta`, and its query
  * reader (query-sql.ts: the role query SQL runs as, which may read only this schema's rec_* views),
  * all in one batch holding the client's lock. All or nothing: a failure anywhere leaves no schema
  * and no reader, and a schema that is there already is refused, never added to. Returns the
@@ -168,6 +171,10 @@ export async function createClientSchema(
   await createPostgresCrmDb({ connection, schema }).batch([
     raw(`CREATE SCHEMA "${schema}"`),
     ...baseline.statements.map((statement) => raw(statement)),
+    raw(POSTGRES_MIGRATIONS_TABLE_SQL),
+    raw("INSERT INTO core_migrations (name) VALUES ($1)", [
+      baselineMigrationName(baseline.version),
+    ]),
     raw("INSERT INTO core_meta (key, value) VALUES ('schema_version', $1)", [
       String(baseline.version),
     ]),

@@ -193,7 +193,7 @@ export async function addSenderDomain(
     }
   }
   await registry
-    .prepare("INSERT INTO registry_sender_domains (domain, client, verified) VALUES (?, ?, 0)")
+    .prepare("INSERT INTO registry_sender_domains (domain, client, verified) VALUES (?, ?, FALSE)")
     .bind(name, id)
     .run();
 }
@@ -211,7 +211,7 @@ export async function verifySenderDomain(
 ): Promise<void> {
   const changed = await registry
     .prepare(
-      "UPDATE registry_sender_domains SET verified = 1, verified_at = ? WHERE domain = ? AND client = ?",
+      "UPDATE registry_sender_domains SET verified = TRUE, verified_at = ? WHERE domain = ? AND client = ?",
     )
     .bind(at, checkedDomain(domain), validateClientId(client))
     .run();
@@ -226,7 +226,7 @@ export async function unverifySenderDomain(
 ): Promise<void> {
   const changed = await registry
     .prepare(
-      "UPDATE registry_sender_domains SET verified = 0, verified_at = NULL WHERE domain = ? AND client = ?",
+      "UPDATE registry_sender_domains SET verified = FALSE, verified_at = NULL WHERE domain = ? AND client = ?",
     )
     .bind(checkedDomain(domain), validateClientId(client))
     .run();
