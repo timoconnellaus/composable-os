@@ -85,10 +85,11 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 - A second gym's brand is another pair of modes beside these. No member screen draws a colour by
   hand.
 
-The library fixes three things these themes ask for: the heading face and weight (Anton capitals
-for the gym, heavy capitals for staff), the corner of a button (pills for staff, 4 for the gym) and
-capitals. They are numbers and styles in the components, not variables, so both themes show the
-library's headings and corners.
+A theme also sets the face, weight and case of a title and the corner of a button (`heading-family`,
+`heading-weight`, `heading-case`, `button-radius` on the web; `headingFamily`, `headingWeight`,
+`headingCase`, `buttonRadius` on the phone). The staff theme has heavy capitals and pill buttons.
+Ghetto Movement has condensed capitals and a corner of 4. Its headings are drawn in Impact until
+Anton is installed (GUESSES.md, 13).
 
 ## The week in the pictures
 

@@ -17,6 +17,8 @@ does and is raised at the end.
 **Drawn: A.** Staff ask "which classes this week are full or empty": A answers it in one look, and
 the day list (B) is what the phone shows. C spends most of the screen on hours with no class.
 
+**Rows are times.** In the afternoon and evening the classes start at 3:30, 4:30, 5:30 and 6:30 pm on every day, so each row is one start time and a day with no class at that time has a gap. A 5:30 pm class is beside every other day's 5:30 pm class. Saturday morning is the exception: its classes start at 8:00, 9:00 and 10:00 am, not 6:00, 9:30 and 10:30 am. Giving each of those six times a row would leave most of the morning blank, so Saturday's three sit in order in the last column and each chip says its time.
+
 ### A class (`staff/timetable.figcraft`)
 
 | Option | What it is |

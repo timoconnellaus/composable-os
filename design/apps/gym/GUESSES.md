@@ -11,6 +11,16 @@
 7. The member app's tabs are Classes, Bookings, Training and Account.
 8. The member app's purple is `#7a3df5`, not the website's `#8c52ff`, so white words on it pass 4.5 to 1.
 
+### Proposed rules, from flaws found in these pictures
+
+None of these is in `docs/ui-rules.md` yet. Each names the flaw, its cause, and the rule proposed.
+
+9. **An icon is checked against its label whenever the label changes.** The staff menu's Timetable carried a wrench. Cause: the gym shell was copied from the trade shell and the labels were changed but the icons were not. U21 covers the same action looking the same; nothing covers an icon that no longer matches its word. Proposed check: a copied shell is drawn once with every menu item listed as icon and label, and each pair is read.
+10. **A button reads as a button in every theme.** The member app's second button was a dark grey fill on near-black and read as disabled. Cause: the quiet button had only a surface fill, and in the gym's dark brand the surface is one step from the background. U23 (usable by everyone) covers contrast of words, not of a control against the page. Proposed rule: a button's edge or fill is at least 3 to 1 against what it sits on, in every mode, and a new theme is drawn with each button variant before a screen uses it. A cancelling action uses the destructive button (U11).
+11. **A client's app carries the client's face, not only its colour.** The member app and website looked like no gym in particular. Cause: the theme held colours only; the face, weight and case of headings and the corner of buttons were fixed in the components. U43 covers a site; nothing says the same for a client's app. Proposed rule: a brand is colours, heading face, heading case and corner, all theme values, and the client's name is on every screen of its app.
+12. **A grid's rows mean one thing.** In the staff week, Tuesday's 3:30 pm class sat beside Monday's 4:30 pm class. Cause: each day was a stack of its own classes, so a row was only a position. No rule covers it. Proposed rule: in a grid of days, a row is one time; where a day has nothing at that time the cell is empty.
+13. The headings in the member app and website are drawn in Impact, standing in for the gym's Anton. Anton is not installed on this Mac and FigCraft's font download is turned off, which only the owner turns on. The face is one theme variable (`headingFamily`, `heading-family`): set it to Anton once the font is installed and re-render.
+
 ## For the gym to confirm
 
 **The timetable**
