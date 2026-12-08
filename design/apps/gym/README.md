@@ -32,7 +32,9 @@ Each file's pictures are in the folder beside it, one for each frame.
 | A place came free and went to the first on the waitlist | [desktop](staff/timetable/a-place-came-free-with-undo.png) |
 | Book someone into a full class | [desktop](staff/timetable/book-someone-into-a-full-class.png) |
 | Cancel a class | [desktop](staff/timetable/cancel-a-class.png) |
-| Today, the first screen: the classes still to run and the ones done | [desktop](staff/timetable/today-front-desk.png) |
+| Today for the front desk: every class still to run with when check-in opens, and the ones done | [desktop](staff/timetable/today-front-desk.png) |
+| Today for the owner: the classes that are full or nearly empty this week, then today's | [desktop](staff/timetable/today-the-owner.png) |
+| Today for a coach: their own classes today and tomorrow | [desktop](staff/timetable/today-a-coach.png) |
 | A week with no classes | [desktop](staff/timetable/no-classes-this-week.png), [phone](staff/timetable/no-classes-this-week-phone.png) |
 
 **Member's phone app, `member/book-class`**
@@ -65,8 +67,7 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 ## Not drawn yet
 
 - Staff: a class opened on a phone, moving a member to another class, giving a class back after a
-  late cancel and taking the register. One first screen is drawn (Today, for the front
-  desk); the owner's and the coach's own first screens are not.
+  late cancel and taking the register.
 - The website: a class opened, my bookings, cancelling, the waitlist and signing in. Only the
   timetable and a booked class are drawn.
 - The tab bar of the member app has no picture of its own. Its 320 wide frame is in `member/_shell`.
@@ -97,7 +98,7 @@ It is Tuesday 8 December 2026, 2:10 pm. The week is Mon 7 to Sat 12 Dec: 34 clas
 
 - **Places:** a class has 14, Handstands and Prehab 10, Longevity (60+) 12, SPT 4.
 - **Coaches:** Tess Walker, Kai Mercer, and Rosa Delgado for Longevity. The owner at the desk is Mel
-  Tanner.
+  Tanner, and the person at the front desk is Dana Whitlock.
 - **The member with the phone** is Nina Kowalski, on The Athlete ($65 a week, classes without limit,
   no SPT, no Longevity).
 - **Handstands, today 5:30 pm:** 8 of 10 booked, Nina among them. A cancel after 1:30 pm is late.
