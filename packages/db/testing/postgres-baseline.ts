@@ -7,6 +7,10 @@
 import pg from "pg";
 import { assertSchemaName, EXTENSIONS_SCHEMA } from "../src/postgres.ts";
 import { baselineFrom, type PostgresBaseline } from "../src/postgres-files.ts";
+import {
+  baselineMigrationName,
+  POSTGRES_MIGRATIONS_TABLE_SQL,
+} from "../src/postgres-migrations.ts";
 import { dropQueryReaderStatements, queryReaderStatements } from "../src/query-sql.ts";
 
 export const files = import.meta.glob<string>("../postgres/**/*.{sql,tsv}", {
@@ -57,7 +61,8 @@ export const STATEMENTS_PER_TRANSACTION = 40;
 
 /**
  * Makes `schema` (it must not exist) and builds the whole baseline in it: tables, seed rows,
- * search, views and triggers, and `core_meta`'s schema version as the migration runner leaves it.
+ * search, views and triggers, `core_migrations` with the baseline recorded, and `core_meta`'s
+ * schema version as the migration runner leaves it.
  *
  * For tests: a schema only its own test file uses, so the build needs neither the client's lock nor
  * one transaction (a failed build leaves a half-built schema, which the file's `dropSchema` drops).
@@ -77,7 +82,13 @@ export async function buildSchema(
   await client.connect();
   try {
     await client.query(`CREATE SCHEMA "${name}"`);
-    const all = baselineStatements();
+    // `core_migrations` with the baseline's own name, as createClientSchema records it (what
+    // core's update operations read: the files after it are pending by name).
+    const all = [
+      ...baselineStatements(),
+      POSTGRES_MIGRATIONS_TABLE_SQL,
+      `INSERT INTO core_migrations (name) VALUES ('${baselineMigrationName(baseline().version)}')`,
+    ];
     if (options.schemaVersion !== undefined) {
       all.push(
         `INSERT INTO core_meta (key, value) VALUES ('schema_version', '${Math.trunc(options.schemaVersion)}')`,

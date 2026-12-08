@@ -124,7 +124,7 @@ class Tally {
 }
 
 // ---------------------------------------------------------------------------------------------
-// D1: the binding, wrapped (as rows-read-meter.ts did).
+// D1: the binding, wrapped.
 
 /**
  * A meter over a D1 binding; `make` turns the wrapped binding into the handle (`createCrmDb`).

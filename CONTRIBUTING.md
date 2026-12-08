@@ -190,9 +190,9 @@ edits. Do not edit:
 - A rows-read budget, to make room for a migration's tables. A cold call scans `sqlite_master`
   once (the schema cache; query.sql's guard and erase read it too). It has no index, so the scan
   reads a row for every table, index and trigger in the database, and every migration makes it
-  longer. Budgets leave that scan out: measure with `packages/core/test/rows-read-meter.ts`
-  (`rows` is the path's own rows, `schemaScans` counts the scans apart, and a test bounds it),
-  warm the cache unmetered first (`refreshSchemaRegistry`), or derive the bound from
+  longer. Budgets leave that scan out: measure with `meterDatabase()`
+  (`packages/core/test/database.ts`; `rowsRead` is the path's own rows on D1, `schemaScans` counts
+  the scans apart, and a test bounds it), warm the cache unmetered first (`refreshSchemaRegistry`), or derive the bound from
   `SELECT count(*) FROM sqlite_master` (`deals.test.ts`, the runner's `stage6b-rows-read.test.ts`).
   A budget that fails after you add a migration is measuring the schema: fix the test, don't
   raise the number.

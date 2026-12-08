@@ -4,6 +4,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ClientDb } from "../src/client-db.ts";
+import { createCrmDb } from "../src/handle.ts";
 import { CORE_SCHEMA_VERSION, type Migration } from "../src/migrate.ts";
 import { type OperatorEnv, operatorFetch } from "../src/operator.ts";
 import type { ClientId } from "../src/registry.ts";
@@ -88,7 +89,10 @@ const call = async (
  * (review of #530, R3). Imported by path: packages/db does not depend on packages/core.
  */
 const rebuildRecordViews = async (db: D1Database, coreViews: { name: string; sql: string }[]) =>
-  (await import("../../core/src/extensions/record-views.ts")).rebuildRecordViews(db, coreViews);
+  (await import("../../core/src/extensions/record-views.ts")).rebuildRecordViews(
+    createCrmDb(db),
+    coreViews,
+  );
 const raw = (path: string, init: RequestInit = {}) =>
   operatorFetch(
     new Request(`https://operator.example${path}`, {

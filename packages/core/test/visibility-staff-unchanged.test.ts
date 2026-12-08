@@ -1,53 +1,27 @@
 // Stage 22, acceptance criterion 2: the visibility seam changes nothing for staff. Every read
 // below returns the same rows and costs the same D1 `rows_read` as it did before the seam was
 // built. The baseline (test/fixtures/visibility-staff-baseline.json) was recorded by this test on
-// the commit before `packages/core/src/visibility/` existed, on the deterministic seed.
+// the commit before `packages/core/src/visibility/` existed, on the deterministic seed. Stage 67
+// step 9 added each read's statements (meterDatabase, ./database.ts), held on both databases; the
+// rows read are D1's, held on D1 until the switch.
 //
 // To re-record after a deliberate change to a read: empty the baseline to `{}`, run this file
-// with `--silent=false`, and copy the JSON after `SEAM_BASELINE` into the fixture. Say why in the
-// commit: a changed number here is a changed D1 bill or a changed result for staff.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
-import { seedDatabase } from "@composable-os/db/seed";
+// on D1 with `--silent=false`, and copy the JSON after `SEAM_BASELINE` into the fixture. Say why
+// in the commit: a changed number here is a changed bill or a changed result for staff.
 import deals from "@composable-os/pack-deals";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
 import baseline from "./fixtures/visibility-staff-baseline.json";
+import { seed } from "./helpers.ts";
 
 const NOW = "2026-11-10T12:00:00.000Z";
-let rowsRead = 0;
-
-/** env.DB, counting meta.rows_read for every statement Kysely runs. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all") {
-                return async () => {
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+const meter = meterDatabase();
+const db = meter.db;
+/** A read of the catalogue: a cold call's, apart from the read's own statements. */
+const CATALOGUE = /\bsqlite_(master|schema)\b|\bpg_catalog\.pg_\w+|\binformation_schema\./;
 
 // Fixed ids and times, so the seed and every output are the same on every run.
 const admin: ActingUser = {
@@ -64,9 +38,17 @@ const member: ActingUser = {
 };
 
 interface Measured {
-  rowsRead: number;
+  /** D1's rows read (null on Postgres; the baseline's are D1's). */
+  rowsRead: number | null;
+  /** Statements the read ran, but reads of the catalogue: the same on both databases. */
+  statements: number;
   /** SHA-256 of the output JSON: the rows, in order, with every value. */
   output: string;
+  /**
+   * SHA-256 of the output JSON with every object's keys sorted: the same values whatever key
+   * order a JSON column keeps (Postgres's `jsonb` keeps none).
+   */
+  canonical: string;
   /** How many items the output held, so a hash of nothing is noticed. */
   items: number;
 }
@@ -74,6 +56,19 @@ interface Measured {
 async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** JSON with every object's keys sorted. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).sort(([a], [b]) =>
+            a < b ? -1 : a > b ? 1 : 0,
+          ),
+        )
+      : v,
+  );
 }
 
 function countItems(output: unknown): number {
@@ -94,7 +89,7 @@ function countItems(output: unknown): number {
 }
 
 async function measure(name: string, input: unknown, user: ActingUser): Promise<Measured> {
-  rowsRead = 0;
+  meter.reset();
   const output = await invokeByName(name, input, {
     actor: "human",
     user,
@@ -102,7 +97,14 @@ async function measure(name: string, input: unknown, user: ActingUser): Promise<
     db,
     clock: () => new Date(NOW),
   });
-  return { rowsRead, output: await sha256(JSON.stringify(output)), items: countItems(output) };
+  const statements = meter.log.filter((s) => !CATALOGUE.test(s.sql)).length;
+  return {
+    rowsRead: meter.rowsRead,
+    statements,
+    output: await sha256(JSON.stringify(output)),
+    canonical: await sha256(canonicalJson(output)),
+    items: countItems(output),
+  };
 }
 
 async function firstId(table: string, where = "1 = 1"): Promise<string> {
@@ -128,7 +130,7 @@ beforeAll(async () => {
     await rawSql.run("UPDATE core_user SET role = ? WHERE id = ?", user.role, user.id);
   }
   await reconcile(toManifest(deals), NOW);
-  await seedDatabase(env.DB, {
+  await seed({
     people: 1500,
     organisations: 300,
     activities: 600,
@@ -228,6 +230,12 @@ beforeAll(async () => {
 
 describe("staff reads are unchanged by the visibility seam", () => {
   const recorded = baseline as Record<string, Measured>;
+  /**
+   * The reads compared on this run: on Postgres all but search's, whose engine is not FTS5 (its
+   * snippets are ts_headline's, its statements its own: packages/db/postgres/README.md, "Where the
+   * port behaves differently").
+   */
+  const compared = (key: string) => meter.dialect === "d1" || !key.startsWith("search.global");
 
   it("covers every read in the baseline, and the baseline covers every read", () => {
     expect(Object.keys(actual).sort()).toEqual(Object.keys(recorded).sort());
@@ -241,12 +249,36 @@ describe("staff reads are unchanged by the visibility seam", () => {
   });
 
   it("returns the same rows", () => {
+    // The very output recorded before the seam: D1's (Postgres's values are held below).
+    if (meter.dialect !== "d1") return;
     const outputs = (set: Record<string, Measured>) =>
       Object.fromEntries(Object.entries(set).map(([k, m]) => [k, `${m.items} ${m.output}`]));
     expect(outputs(actual)).toEqual(outputs(recorded));
   });
 
-  it("costs the same rows_read", () => {
+  it("returns the same values, whatever the key order", () => {
+    const outputs = (set: Record<string, Measured>) =>
+      Object.fromEntries(
+        Object.entries(set)
+          .filter(([k]) => compared(k))
+          .map(([k, m]) => [k, `${m.items} ${m.canonical}`]),
+      );
+    expect(outputs(actual)).toEqual(outputs(recorded));
+  });
+
+  it("costs the same statements", () => {
+    const cost = (set: Record<string, Measured>) =>
+      Object.fromEntries(
+        Object.entries(set)
+          .filter(([k]) => compared(k))
+          .map(([k, m]) => [k, m.statements]),
+      );
+    expect(cost(actual)).toEqual(cost(recorded));
+  });
+
+  it("costs the same rows_read on D1", () => {
+    // D1's rows read have no Postgres twin; this goes at the switch.
+    if (meter.dialect !== "d1") return;
     const cost = (set: Record<string, Measured>) =>
       Object.fromEntries(Object.entries(set).map(([k, m]) => [k, m.rowsRead]));
     expect(cost(actual)).toEqual(cost(recorded));

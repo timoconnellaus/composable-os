@@ -1,167 +1,233 @@
 {
   "person.list": {
     "rowsRead": 439,
+    "statements": 4,
     "output": "3bb5019731f7f1b569f0bc4513bd3821a92a6cb17ff6eade33daf03398329617",
-    "items": 50
+    "items": 50,
+    "canonical": "ae392cfc1df3894e40cdf81b9ba3ef5e8ed227eddabbf302c4c3746ada9f69c9"
   },
   "person.list page 2": {
     "rowsRead": 489,
+    "statements": 4,
     "output": "6a082965ef3a73d1fe403496d08daef7322476559f1b24eb7e3f0ecc654dd507",
-    "items": 50
+    "items": 50,
+    "canonical": "405645cd5d41d6cdb794aa712923a32f1b14026cce52762c7916d6d3e05751fc"
   },
   "person.list by createdAt": {
     "rowsRead": 644,
+    "statements": 5,
     "output": "0d03122db6e8776ffa1c212535b1c5e130a44f40f86a9f1c4f3c2cdbd926a351",
-    "items": 50
+    "items": 50,
+    "canonical": "ba29e1ede6c72fd6703b5d71a4934f4746068f1f139800b4a53dae52727908e1"
   },
   "person.list filtered": {
     "rowsRead": 454,
+    "statements": 4,
     "output": "2e3eb33db7c561d46f486f15406eaa75322d9d3cb5e56e71c916622b84cc3602",
-    "items": 50
+    "items": 50,
+    "canonical": "9f968d60ac40bf7650e19802b66007cc75ec9e5476f0cc05b5a9ea058f91bb78"
   },
   "person.list fields": {
     "rowsRead": 199,
+    "statements": 4,
     "output": "b77337bbcba2604babcce2fc4276c32accc30e96c159c5278dfac1f41dd48bf1",
-    "items": 20
+    "items": 20,
+    "canonical": "0501fe5b21bfd7570c51a25a640af3a0f076084b94ceac15bca03865aac1eb26"
   },
   "organisation.list": {
     "rowsRead": 833,
+    "statements": 4,
     "output": "ec7578f353d402f1af45f2ace60d8859b7e0ec392e59392328299d833fb5fe2d",
-    "items": 50
+    "items": 50,
+    "canonical": "95477f3f22ff9538b09c7d7af09654e8a1523f6ec85afc4441b64cd93d3d3ce1"
   },
   "activity.list": {
     "rowsRead": 882,
+    "statements": 8,
     "output": "1767f3f0cc908d7c18699f2820522d781f4a04400dd340f4d56f66d5f07fd6ae",
-    "items": 50
+    "items": 50,
+    "canonical": "48306c291d9fa19961ea8608ccfc1b86061d3d0f9076a4c39c9967b85b4f207c"
   },
   "task.list": {
     "rowsRead": 479,
+    "statements": 6,
     "output": "caef9eaa3e0e4cee4aa9b192db262c0f11b31c1fd2edfc8e961e4775fda64cd6",
-    "items": 50
+    "items": 50,
+    "canonical": "072126ec59afcb2698134bd101a1f56fd047d78361cf98b6ea47f645ec1dfffa"
   },
   "task.list filtered": {
     "rowsRead": 534,
+    "statements": 6,
     "output": "0aea57efbdbd08f40cd6d00aafd39188319f8939328d26fcf4987d8039dd4258",
-    "items": 50
+    "items": 50,
+    "canonical": "d12765a0398bc75135ac97a8b5485af3d0bf1d761fae1c323549b13025d70995"
   },
   "task.listMine": {
     "rowsRead": 32,
+    "statements": 4,
     "output": "af5e571271156135770ec227a680f3a8a14c26afa3b73e380055d979cb36909d",
-    "items": 0
+    "items": 0,
+    "canonical": "a64e138934b4be2782fdffd403fe699aedd7a660ddaadde4c04cf1ed56aef2e8"
   },
   "user.list": {
     "rowsRead": 35,
+    "statements": 4,
     "output": "504cc49546b50a6e2588795b63a688cdd0b0fc11cb1a3d8709c16ba52cac1566",
-    "items": 2
+    "items": 2,
+    "canonical": "2dfb54b1317e4297e57cded5ac9adbd37fa80253343ae44df1108a7fece831d8"
   },
   "record.list deals": {
     "rowsRead": 431,
+    "statements": 4,
     "output": "5d595fe82e8d7a5ad9415a2261c86817e6c6b069b3549cf754e316c228612b07",
-    "items": 50
+    "items": 50,
+    "canonical": "c6f12bb5ec4ef3cbea701c40d8d238dc21bdb5f0dbc023c7f8945779fead0b2b"
   },
   "record.list deals by value": {
     "rowsRead": 584,
+    "statements": 5,
     "output": "be3790370854a5a3b46e0f144a5db8dd09b3f7f3d872570f659ff8d5d688f999",
-    "items": 50
+    "items": 50,
+    "canonical": "7589b64bd6d91be75408166b40bd6fcafb2bd757f5b2edc6932772c16d1451b2"
   },
   "record.list stages": {
     "rowsRead": 53,
+    "statements": 4,
     "output": "a76caafd35bb285e804e1e5ea163102c331013f1b3b2f7211c5d35623362d75f",
-    "items": 11
+    "items": 11,
+    "canonical": "9bf075e62dc7194f59e76223beee9e45b20329edd56cecf268f426f696d5e652"
   },
   "record.list person": {
     "rowsRead": 199,
+    "statements": 4,
     "output": "64cc23b81e01699c6172c2ff9158266e3c9a680f139e3ca47fce9850544c1a6e",
-    "items": 20
+    "items": 20,
+    "canonical": "a0831c2c2f6a2bf98dd3ad109a613f3ef032e54606b805e982f6dd57c485c43c"
   },
   "record.get deal": {
     "rowsRead": 32,
+    "statements": 4,
     "output": "763627d3850c423e3c878954d8bc7de00f2c5b6a4e45736f3b0036835a820238",
-    "items": 1
+    "items": 1,
+    "canonical": "1f201b458c834cc1af9295971850ac27bcdc83dbf241fecd860cd9783c7822cb"
   },
   "record.get person": {
     "rowsRead": 39,
+    "statements": 4,
     "output": "13d56a7bb2472e3bbd13c730b886db1a60203c654d3abbfda36d90d2bd75c33d",
-    "items": 1
+    "items": 1,
+    "canonical": "0c38096eeec52f2a820cf2fce07908f3e33e3454c253555935e502587e4b14fe"
   },
   "record.count person": {
     "rowsRead": 1528,
+    "statements": 4,
     "output": "8aa35858c20680b3f267bfeb6b7d630cd387168775a5fc89bc8c9186045471a0",
-    "items": 1497
+    "items": 1497,
+    "canonical": "a5640907c1525cb59640a6fa73acefd7ce7b1a587622f725de75c017c90616ed"
   },
   "record.count person filtered": {
     "rowsRead": 4522,
+    "statements": 4,
     "output": "830ae06dcd699b1fc625443d9fd437a8a22c2758e1cb17d1ce079e0a4cbc285f",
-    "items": 1310
+    "items": 1310,
+    "canonical": "e8075d132d9000b5fb2c1557723bc32296ae1a2bf8dd8e4682b358a3749c5ec9"
   },
   "record.count deals": {
     "rowsRead": 231,
+    "statements": 4,
     "output": "8ae9e90cb7de8144442021ae03a83f672fc4f3060686565d3914372a4397671b",
-    "items": 200
+    "items": 200,
+    "canonical": "61c2c95042c0b8b00bdebaf5db89ca7d5f5b85537b838ad1063752117355a975"
   },
   "record.groups task": {
     "rowsRead": 831,
+    "statements": 4,
     "output": "446c21b0a786a88a5956927fcd8b888fd0a249dbc56d221d3178944ead09df6d",
-    "items": 2
+    "items": 2,
+    "canonical": "674a9066cfe42b2954ecf79057a672313ede2d301cd539ac2fbc39c0309b0fc9"
   },
   "record.groups deals": {
     "rowsRead": 431,
+    "statements": 4,
     "output": "87291a8bfaffaf06f401735426bd58399337c7c9dcf80f7bec839cb2dd04f218",
-    "items": 11
+    "items": 11,
+    "canonical": "3863be89480af680026ea4ac8517976de85788880d838ff1c90369f6d5a58cfe"
   },
   "export.csv person": {
     "rowsRead": 1639,
+    "statements": 4,
     "output": "f692bc3423962fb2774349b47f884aee3280fe19783c7cc8b8cdfd947ce1f62a",
-    "items": 200
+    "items": 200,
+    "canonical": "1f533bc49ad979164aaa8125386114ce6927b429bcb0a76af911945165b4b6fb"
   },
   "export.csv deals": {
     "rowsRead": 431,
+    "statements": 4,
     "output": "b6d5d16114d5fd578426676c191bef7fc7df914c1cf360ce6bf22a3e4e48b50b",
-    "items": 200
+    "items": 200,
+    "canonical": "4577c46fca745e72b5b74ded46229356ef11f038a1fa3f0dcde07326b44a8af8"
   },
   "person.get": {
     "rowsRead": 41,
+    "statements": 8,
     "output": "ca97d7df2b4ad7715e2c678542a5b8c3ef59956cb1171b3a5b5e1c8a074d7cab",
-    "items": 1
+    "items": 1,
+    "canonical": "5a065c84c80175b55825ad478a064696ef7eb0cfe53f973c2ab902ac75623cbf"
   },
   "organisation.get": {
     "rowsRead": 43,
+    "statements": 7,
     "output": "b7867245a2aeb5ee5c3b84f13a0306ec978c84c2d833de573ee3e8499f5aacc2",
-    "items": 1
+    "items": 1,
+    "canonical": "38a633dd55d86dbf54c52c521d408217d191b85b0615f0a9b609da62d0e7507f"
   },
   "activity.get": {
     "rowsRead": 45,
+    "statements": 7,
     "output": "a7d362f4fea60161dd47ba05cf7a46fe19a6eb850d588956069d12c38d5d4a37",
-    "items": 1
+    "items": 1,
+    "canonical": "e139d1013c0c57360c16d4002d8d4b3ca982a805ba58fdbb17d18afe902958ec"
   },
   "task.get": {
     "rowsRead": 40,
+    "statements": 6,
     "output": "aec7e402ec145957603bb789df6bb96681b454f08b74d3f4bc6a5604cb64947f",
-    "items": 1
+    "items": 1,
+    "canonical": "e650554e63c292d5f119bea447ff4fed91a416b331ee37ff09b65a4e6b4a790b"
   },
   "activity.listForRecord": {
     "rowsRead": 63,
+    "statements": 7,
     "output": "0ce02e4e7675a60550178f1ebb6776438045f14a234ed9739fc9aa9ff281c05f",
-    "items": 2
+    "items": 2,
+    "canonical": "59b963f907cfb89b4993f5ebb2053579ed6a1cdd184a900edcd1f6bd95368cdc"
   },
   "affiliation.list": {
     "rowsRead": 36,
+    "statements": 4,
     "output": "b8e5761397ce29b06d739b96782434a8594ef8bab6d95b26b9c67f7430420e18",
-    "items": 1
+    "items": 1,
+    "canonical": "d389a17dacf35c0b46f0689c8b01d674d3b17f848cfaf1da3e95750f3c0d8fcd"
   },
   "search.global": {
     "rowsRead": 155,
+    "statements": 7,
     "output": "6fbc3328a794f0f7898fd0ae67b89bcd98bb66724c6428c0e1c7113d6b0636ff",
-    "items": 15
+    "items": 15,
+    "canonical": "24e156714b3b2cd474873450f48f3ffb965c7f0142e789ab4a221ffd2dd15d9c"
   },
   "search.global deals": {
     "rowsRead": 2478,
+    "statements": 6,
     "output": "b695f78f6c1374f204d00b459347a540f7aeb381542fe8a9018218be4b6d4e54",
-    "items": 20
+    "items": 20,
+    "canonical": "c1d2e2389b1a38a099b2c2791f8927d2e32576daf55f902d88cdfac7065c740f"
   },
   "trash.list": {
     "rowsRead": 41,
+    "statements": 4,
     "output": "3faa342f78f7006f952bb66e11a10990fda8305ad3c1f61e6999b11610bef3be",
-    "items": 3
+    "items": 3,
+    "canonical": "418d0bd597c5e9842bd717b9442778f794bfaee5277d8b06718b7f565a8a3aaa"
   }
 }

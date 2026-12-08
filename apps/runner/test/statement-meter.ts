@@ -1,6 +1,6 @@
 // Counts what a path costs in D1 (docs/cloudflare-costs.md): statements, rows read and rows
 // written, statement by statement, through the binding handed to the path. Unlike
-// packages/core/test/rows-read-meter.ts it also counts `first` and `raw` and rows written, and
+// core's D1 meter (packages/core/test/database-meter.ts) it also counts `first` and `raw` and rows written, and
 // keeps each statement's SQL and parameters so a test can read its query plan.
 import { rawSql } from "./database.ts";
 
