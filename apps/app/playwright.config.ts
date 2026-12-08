@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { e2ePort } from "./dev-database.ts";
 
 // The e2e suite runs against `vite dev`: both Workers, local D1 and the hello Workflow. With
 // COS_DEV_DATABASE=postgres (stage 67 step 12, apps/app/dev-database.ts) it runs on Postgres
@@ -11,7 +12,7 @@ import { defineConfig, devices } from "@playwright/test";
 //   drag or hover, a phone-only assertion), not by default. See CONTRIBUTING.md (End-to-end tests).
 //   A walkthrough or screen-check run (below) runs every test at phone width too.
 // CI splits the run across runners with `--shard=N/4` (.github/workflows/ci.yml).
-const PORT = Number(process.env.E2E_PORT ?? 5179);
+const PORT = e2ePort(process.env);
 const baseURL = `http://localhost:${PORT}`;
 const storageState = "e2e/.auth/user.json";
 // A recorded walkthrough (WALKTHROUGH=1, used by QA to show screen work): a video of every test, slowed so a

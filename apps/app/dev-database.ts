@@ -16,6 +16,11 @@ export const DEV_DATABASE_SWITCH = "COS_DEV_DATABASE";
 /** The schema a dev server uses, when set (the e2e server sets its own; scripts/dev-postgres.mjs). */
 export const DEV_SCHEMA_VARIABLE = "COS_DEV_SCHEMA";
 
+/** The e2e dev server's port: E2E_PORT, else 5179 (playwright.config.ts; its schema is named for it). */
+export function e2ePort(env: Env): number {
+  return Number(env.E2E_PORT ?? 5179);
+}
+
 /** The local container's database (scripts/postgres.mjs; packages/db/testing/postgres-url.ts). */
 export const LOCAL_POSTGRES_URL = "postgres://postgres:postgres@127.0.0.1:54329/cos";
 

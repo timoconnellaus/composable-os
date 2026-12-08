@@ -994,85 +994,8 @@ export function inlineParameters(
 
 // --- The query reader --------------------------------------------------------------------------
 
-/** The reader's name for a schema: `cos_q_` and a hash of the database's and the schema's names. */
-const readerName = (schema: string) =>
-  `'cos_q_' || left(md5(current_database() || '/' || '${schema}'), 24)`;
-
-/**
- * The statements that give a client's schema its query reader, run in the batch that makes the
- * schema (createClientSchema), after its views: a role that cannot log in, may use the schema and
- * SELECT its rec_* views and nothing else; and `cos_query(text)`, a SECURITY DEFINER function it
- * owns, which runs one query as it and which only the connecting role may call. The connecting role
- * needs CREATEROLE (Neon's owner role has it); it becomes a member of the reader with SET (to hand
- * it the function) and without INHERIT. A role of the name left behind by a schema dropped some
- * other way is taken over only if it is plainly a reader: no login, no attribute, a member of
- * nothing.
- */
-export function queryReaderStatements(schema: string): string[] {
-  const s = assertSchemaName(schema);
-  return [
-    `DO $do$
-DECLARE
-  reader text := ${readerName(s)};
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = reader) THEN
-    IF EXISTS (SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = reader AND (rolcanlogin
-        OR rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication OR rolbypassrls))
-      OR EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members m
-        JOIN pg_catalog.pg_roles r ON r.oid = m.member WHERE r.rolname = reader) THEN
-      RAISE EXCEPTION 'cos_query_reader_taken %', reader;
-    END IF;
-  ELSE
-    EXECUTE format('CREATE ROLE %I NOLOGIN', reader);
-  END IF;
-  EXECUTE format('GRANT %I TO CURRENT_USER WITH INHERIT FALSE, SET TRUE', reader);
-  EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', '${s}', reader);
-  -- Made here and handed to the reader, which may own it only with CREATE on the schema, for now.
-  EXECUTE format('GRANT CREATE ON SCHEMA %I TO %I', '${s}', reader);
-  EXECUTE format($f$CREATE FUNCTION %I.${QUERY_FUNCTION}(q text) RETURNS SETOF record
-    LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = %I, extensions
-    AS $body$
-    BEGIN
-      RETURN QUERY EXECUTE q;
-      PERFORM pg_catalog.pg_advisory_unlock_all();
-    EXCEPTION WHEN query_canceled OR others THEN
-      PERFORM pg_catalog.pg_advisory_unlock_all();
-      RAISE;
-    END
-    $body$$f$, '${s}', '${s}');
-  EXECUTE format('REVOKE ALL ON FUNCTION %I.${QUERY_FUNCTION}(text) FROM PUBLIC', '${s}');
-  EXECUTE format('ALTER FUNCTION %I.${QUERY_FUNCTION}(text) OWNER TO %I', '${s}', reader);
-  EXECUTE format('REVOKE CREATE ON SCHEMA %I FROM %I', '${s}', reader);
-  -- Only the connecting role may call it, granted by its owner.
-  PERFORM pg_catalog.set_config('role', reader, true);
-  EXECUTE format('GRANT EXECUTE ON FUNCTION %I.${QUERY_FUNCTION}(text) TO %I', '${s}', session_user);
-  PERFORM pg_catalog.set_config('role', 'none', true);
-END
-$do$`,
-    queryReaderGrants(s),
-  ];
-}
-
-/**
- * Grants a schema's reader SELECT on every rec_* view the schema has now. A view made again loses
- * its grants: the reconciler runs this after it remakes the rec_* views (stage 67 step 7).
- */
-export function queryReaderGrants(schema: string): string {
-  const s = assertSchemaName(schema);
-  return `DO $do$
-DECLARE
-  reader text := ${readerOf(`'${s}'`)};
-  v text;
-BEGIN
-  FOR v IN SELECT c.relname FROM pg_catalog.pg_class c
-    JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = '${s}' AND c.relkind IN ('v', 'm') AND c.relname LIKE 'rec\\_%'
-  LOOP
-    EXECUTE format('GRANT SELECT ON %I.%I TO %I', '${s}', v, reader);
-  END LOOP;
-END
-$do$`;
-}
+// `queryReaderStatements` and `queryReaderGrants` need no driver: they are in ./query-reader.ts.
+export { queryReaderGrants, queryReaderStatements } from "./query-reader.ts";
 
 /**
  * A schema's reader is found while its function is there (`before`, ahead of the DROP SCHEMA) and

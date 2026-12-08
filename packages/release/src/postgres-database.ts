@@ -5,7 +5,7 @@
 //
 // - **One client:** its schema (`host`) is made from the release's Postgres baseline in one
 //   batch, as step 11's `createClientSchema` makes a fleet client's (the same statements,
-//   `core_migrations` table and `<version>_baseline.sql` record; not that function itself, whose
+//   `core_migrations` table, `<version>_baseline.sql` record and query reader; not that function itself, whose
 //   names are `c_<client id>` and refuse `host`, a reserved id); the
 //   state, the update runs and the kill switch are its `core_install`, `core_update_runs` and
 //   `core_settings`, where the host reads them.
@@ -29,6 +29,7 @@ import {
   POSTGRES_MIGRATIONS_TABLE_SQL,
   type PostgresMigration,
 } from "@composable-os/db/postgres-operator";
+import { queryReaderStatements } from "@composable-os/db/query-reader";
 import { CompiledQuery } from "kysely";
 import type { ReleaseBundle } from "./bundle.ts";
 import type { DeploymentDatabase } from "./database.ts";
@@ -140,6 +141,8 @@ export function postgresDeployment(
         raw("INSERT INTO core_migrations (name) VALUES ($1)", [
           baselineMigrationName(baseline.version),
         ]),
+        // Its query reader (stage 67 step 8), which dashboards and the assistant's SQL run as.
+        ...queryReaderStatements(schema).map((statement) => raw(statement)),
       ]);
       log(
         `  Postgres: the database is ready; schema ${schema} made from the baseline (schema version ${baseline.version})`,

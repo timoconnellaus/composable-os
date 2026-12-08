@@ -42,6 +42,11 @@ function evidence() {
   };
 }
 
+/** The e2e run's schema on Postgres for the dev server on `port` (what local-database.ts writes to). */
+export function e2eSchemaName(port) {
+  return devSchemaName(join(here, "../.."), "e2e", port);
+}
+
 /**
  * On Postgres (COS_DEV_DATABASE=postgres, apps/app/dev-database.ts): a schema of this run's own,
  * named after the checkout and the port, dropped and built fresh from the baseline before the
@@ -49,10 +54,9 @@ function evidence() {
  */
 async function postgresSchema() {
   if (devDatabase(process.env) !== "postgres") return {};
-  const root = join(here, "../..");
   const { ensureContainer, prepareDevPostgres } = await import("../../../scripts/dev-postgres.mjs");
   ensureContainer();
-  const schema = devSchemaName(root, "e2e", Number(process.env.PORT ?? 5179));
+  const schema = e2eSchemaName(Number(process.env.PORT ?? 5179));
   await prepareDevPostgres({ url: devPostgresUrl(process.env), schema, fresh: true });
   return { [DEV_SCHEMA_VARIABLE]: schema };
 }

@@ -6,6 +6,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createPostgresPool } from "@composable-os/db/postgres";
+import { QUERY_FUNCTION } from "@composable-os/db/query-reader";
+import { dropQueryReaderStatements } from "@composable-os/db/query-sql";
 import { afterAll, describe, expect, it } from "vitest";
 import { openBundle } from "../src/bundle.ts";
 import type { DeploymentState } from "../src/deploy.ts";
@@ -48,7 +50,16 @@ describe.skipIf(!up)("a single client's deployment database on Postgres", () => 
   const db = openPostgresDeployment(URL_, { fleet: false, schema: SCHEMA });
   afterAll(async () => {
     const pool = createPostgresPool(URL_, { max: 1 });
-    await pool.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
+    const reader = dropQueryReaderStatements(SCHEMA);
+    await pool.query(
+      [
+        "BEGIN",
+        reader.before,
+        `DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`,
+        reader.after,
+        "COMMIT",
+      ].join(";\n"),
+    );
     await pool.end();
     await db.close();
   });
@@ -63,6 +74,16 @@ describe.skipIf(!up)("a single client's deployment database on Postgres", () => 
     const applied = await db.appliedMigrations();
     expect(applied).toHaveLength(1);
     expect(applied[0]).toMatch(/^\d{4,}_baseline\.sql$/);
+    // Its query reader, which dashboards and the assistant's SQL run as (stage 67 step 8).
+    const pool = createPostgresPool(URL_, { max: 1 });
+    const reader = await pool.query(
+      `SELECT p.prosecdef AS definer FROM pg_catalog.pg_proc p
+       JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = $1 AND p.proname = $2`,
+      [SCHEMA, QUERY_FUNCTION],
+    );
+    await pool.end();
+    expect(reader.rows).toEqual([{ definer: true }]);
 
     const state = {
       version: "1.0.0",

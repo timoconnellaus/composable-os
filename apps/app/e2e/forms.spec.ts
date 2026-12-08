@@ -10,14 +10,11 @@
 //   bar, nothing is loaded from anywhere else, it is answered once.
 //
 // Staff handling the inbox is step 8's journey.
-import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { unique } from "./helpers.ts";
+import { localSql } from "./local-database.ts";
 
-const APP = join(dirname(fileURLToPath(import.meta.url)), "..");
 const FORM = "forms.form";
 const SUBMISSION = "forms.submission";
 
@@ -175,15 +172,6 @@ test("a visitor fills in a form on the business's website (the form block)", asy
   expect(kept?.values).toMatchObject({ via: "site", certainty: "address" });
   await guest.context().close();
 });
-
-/** A statement on the local D1 database the dev server uses (as scripts/dev-setup.mjs does). */
-function localSql(sql: string) {
-  execFileSync("pnpm", ["exec", "wrangler", "d1", "execute", "DB", "--local", "--command", sql], {
-    cwd: APP,
-    stdio: "pipe",
-    env: { ...process.env, CI: "true" },
-  });
-}
 
 /**
  * A personal link for `personId` to `formId`, and its token, as routine mail makes one when the

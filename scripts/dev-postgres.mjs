@@ -8,6 +8,9 @@
 //   node scripts/dev-postgres.mjs            the dev schema, built if absent (dev-setup.mjs runs it)
 //   node scripts/dev-postgres.mjs --fresh    the dev schema dropped and built again
 //   node scripts/dev-postgres.mjs --name     print the dev schema's name and nothing else
+//   node scripts/dev-postgres.mjs --sql <statements> --schema <name>
+//                                            run statements in a schema, as one transaction (the
+//                                            e2e specs' own rows, e2e/local-database.ts)
 //
 // COS_POSTGRES_URL names another server (CI's service container), and then no container starts.
 import { spawnSync } from "node:child_process";
@@ -26,6 +29,7 @@ import {
   baselineMigrationName,
   POSTGRES_MIGRATIONS_TABLE_SQL,
 } from "../packages/db/src/postgres-migrations.ts";
+import { QUERY_FUNCTION, queryReaderStatements } from "../packages/db/src/query-reader.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -67,7 +71,8 @@ export function baselineRecord(baseline) {
 
 /**
  * The transactions that build `schema` from `baseline`, each one simple-protocol message:
- * the statements in order, the baseline's `core_migrations` row (`baselineRecord`), and last
+ * the statements in order, the baseline's `core_migrations` row (`baselineRecord`), the schema's
+ * query reader (what dashboards and the assistant's SQL run as, as a client's schema has it), and last
  * the baseline's schema version in core_meta, as a fleet client's schema has it
  * (createClientSchema), which is also what says the build finished.
  */
@@ -78,6 +83,7 @@ export function buildTransactions(schema, baseline) {
   const all = [
     ...baseline.statements,
     ...baselineRecord(baseline),
+    ...queryReaderStatements(schema),
     `INSERT INTO core_meta (key, value) VALUES ('schema_version', '${Math.trunc(baseline.version)}')`,
   ];
   const path = `SET LOCAL search_path TO "${schema}", ${EXTENSIONS_SCHEMA}`;
@@ -115,6 +121,16 @@ async function dropSchema(client, schema) {
     await client.query(`DROP TABLE IF EXISTS ${list} CASCADE`);
   }
   await client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+}
+
+/** Whether `schema` has its query reader's function (queryReaderStatements made it). */
+async function hasQueryReader(client, schema) {
+  const { rows } = await client.query(
+    `SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = $1 AND p.proname = $2`,
+    [schema, QUERY_FUNCTION],
+  );
+  return rows.length > 0;
 }
 
 /** The schema's recorded baseline version, or null when it is absent or its build did not finish. */
@@ -158,9 +174,15 @@ export async function prepareDevPostgres({ url, schema, fresh = false, log = con
               "Rebuild it (its data goes) with: node scripts/dev-postgres.mjs --fresh",
           );
         } else {
-          // A schema built before the baseline's row was recorded gets it now.
+          // A schema built before the baseline's row was recorded, or before it was given its query
+          // reader, gets them now.
           const path = `SET LOCAL search_path TO "${schema}", ${EXTENSIONS_SCHEMA}`;
-          await client.query(["BEGIN", path, ...baselineRecord(baseline), "COMMIT"].join(";\n"));
+          const reader = (await hasQueryReader(client, schema))
+            ? []
+            : queryReaderStatements(schema);
+          await client.query(
+            ["BEGIN", path, ...baselineRecord(baseline), ...reader, "COMMIT"].join(";\n"),
+          );
           log(`${schema} is ready (baseline ${version})`);
         }
         return { schema, built: false };
@@ -178,8 +200,34 @@ export async function prepareDevPostgres({ url, schema, fresh = false, log = con
   }
 }
 
+/**
+ * Runs `sql` (one or more statements) in `schema`, in one transaction: what an e2e spec writes
+ * straight into the dev server's database (e2e/local-database.ts), as `wrangler d1 execute` does on D1.
+ */
+export async function runSql({ url, schema, sql }) {
+  if (!SCHEMA_NAME.test(schema) || schema.startsWith("pg_")) {
+    throw new Error(`not a schema name: ${JSON.stringify(schema)}`);
+  }
+  const client = new (pg().Client)({ connectionString: url });
+  client.on("error", () => {});
+  await client.connect();
+  try {
+    const path = `SET LOCAL search_path TO "${schema}", ${EXTENSIONS_SCHEMA}`;
+    await client.query(["BEGIN", path, sql, "COMMIT"].join(";\n"));
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
+  const sqlAt = args.indexOf("--sql");
+  if (sqlAt >= 0) {
+    const schema = args[args.indexOf("--schema") + 1];
+    if (!args.includes("--schema") || !schema) throw new Error("--sql needs --schema <name>");
+    await runSql({ url: devPostgresUrl(process.env), schema, sql: args[sqlAt + 1] ?? "" });
+    return;
+  }
   const schema = devSchemaName(root, "dev");
   if (args.includes("--name")) {
     console.log(schema);

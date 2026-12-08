@@ -12,6 +12,7 @@ import {
   LOCAL_POSTGRES_URL,
 } from "../apps/app/dev-database.ts";
 import { baselineFrom } from "../packages/db/src/postgres-files.ts";
+import { queryReaderStatements } from "../packages/db/src/query-reader.ts";
 import {
   baselineFiles,
   buildTransactions,
@@ -80,13 +81,16 @@ test("a Worker's dev config on Postgres: Hyperdrive, COS_DATABASE and COS_SCHEMA
   });
 });
 
-test("the build: the schema, then the baseline in transactions of 40, the version last", () => {
+test("the build: the schema, then the baseline in transactions of 40, its reader, the version last", () => {
   const baseline = baselineFrom(baselineFiles());
   const transactions = buildTransactions("cos_dev_x", baseline);
   assert.equal(transactions[0], 'CREATE SCHEMA "cos_dev_x"');
   assert.equal(
     transactions.length - 1,
-    Math.ceil((baseline.statements.length + 3) / STATEMENTS_PER_TRANSACTION),
+    Math.ceil(
+      (baseline.statements.length + 3 + queryReaderStatements("cos_dev_x").length) /
+        STATEMENTS_PER_TRANSACTION,
+    ),
   );
   for (const sql of transactions.slice(1)) {
     assert.match(sql, /^BEGIN;\nSET LOCAL search_path TO "cos_dev_x", extensions;\n/);
@@ -101,6 +105,9 @@ test("the build: the schema, then the baseline in transactions of 40, the versio
   const all = transactions.join("\n");
   assert.match(all, /CREATE TABLE IF NOT EXISTS core_migrations/);
   assert.ok(all.includes(`VALUES ('${baseline.version}_baseline.sql')`));
+  // Its query reader, which dashboards and the assistant's SQL run as (stage 67 step 8).
+  for (const statement of queryReaderStatements("cos_dev_x")) assert.ok(all.includes(statement));
+  assert.ok(all.indexOf("cos_query") < all.indexOf("'schema_version'"));
   assert.throws(() => buildTransactions('x"; DROP SCHEMA public; --', baseline), /schema name/);
   assert.throws(() => buildTransactions("pg_catalog", baseline), /schema name/);
 });
