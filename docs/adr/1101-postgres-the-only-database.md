@@ -96,3 +96,16 @@ to put at risk.
   and type that treats a boolean as 0 or 1, a date as text or JSON as a string changes.
 - **The first gym's host,** set up on D1 in its own Cloudflare account, is not upgraded past the
   switch; it is installed again on the fleet once the move is built. No data is carried.
+
+## Amended 2026-12-08: one fleet for each group of products
+[ADR 1180](1180-products-in-repositories-of-their-own.md): decision 5 is narrowed. Products that
+are deployed together (gym and trades) share a fleet and a repository; another group (insurance,
+when it comes) has a deployment and a repository of its own.
+
+## Amended 2026-12-08: the control plane is deleted, not parked
+[ADR 1180](1180-products-in-repositories-of-their-own.md) decision 9 (the owner, answering stage 92
+the same day: "Delete it now as part of this stage"): decision 7's parked control plane
+(`hosts/crm/apps/control`) is deleted by [stage 92](../stages/92-products-in-their-own-repositories.md)
+step 8, with the deploy engine's namespace path. "COS-69 becomes the removal of namespace host
+deploys" is superseded: that removal is stage 92 step 8. Sign-up and billing in front of the shared
+host stays the shape to build if the hosted product is ever sold by sign-up.
