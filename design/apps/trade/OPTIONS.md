@@ -181,15 +181,15 @@ screen has a desktop picture and a phone one. The cast and the model the picture
 
 **Recommended: A.** The same page serves sending parts and asking the warehouse for them. C's starting list is worth adding to A.
 
-### My day (drawn by another session on 2026-12-08; its recommendation is that session's to give) (`mobile/my-day.figcraft`)
+### My day (`mobile/my-day.figcraft`)
 
 | Option | What it is | Pictures |
 | --- | --- | --- |
-| A | The map above, the next visit on a card, and the run in a sheet that pulls up | [phone](mobile/my-day/a-the-map-above-the-next-visit-on-a-card-the-run-in-a-sheet-that-pulls-up.png) |
+| A (recommended) | The map above, the next visit on a card, and the run in a sheet that pulls up | [phone](mobile/my-day/a-the-map-above-the-next-visit-on-a-card-the-run-in-a-sheet-that-pulls-up.png) |
 | B | The map on the whole screen and a strip of visits | [phone](mobile/my-day/b-the-map-on-the-whole-screen-with-a-strip-of-visits.png) |
 | C | The run as a list under a small map | [phone](mobile/my-day/c-the-run-as-a-list-under-a-small-map.png) |
 
-No recommendation is recorded here yet.
+**Recommended: A.** The next visit, its arrival time and the text to the client are on one card under the map, and the rest of the run is one pull away. B hides the run behind a strip of cards, and C gives the map too little room to show where the van is.
 
 ## Phone app: storeperson
 
