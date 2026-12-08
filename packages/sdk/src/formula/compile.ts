@@ -54,6 +54,7 @@ export interface CompileOptions {
 export const POSTGRES_DIFFERENCES = [
   "A date or date-and-time is a typed value: a date branch of an if() or coalesce() whose other branch is a date-and-time is that day's midnight UTC as a date-and-time (SQLite gave the date's text).",
   "A whole number of 10^15 or more joined as text is written as Postgres writes a float (1e+15), not as SQLite does (1.0e+15).",
+  "A number joined as text that 15 significant digits do not hold is written in its shortest exact form on Postgres (0.8999999999999999), with 17 digits on SQLite (0.89999999999999991): the same number.",
   "Arithmetic past the 64-bit range fails on Postgres (SQLite turned it into a float).",
   "lower() and upper() fold letters outside A-Z on Postgres as the column's collation does; SQLite folded A-Z only.",
 ] as const;
@@ -139,10 +140,12 @@ function asText(value: Typed, pg: boolean): string {
       if (!pg) {
         return `(CASE WHEN ${v} = CAST(${v} AS INTEGER) THEN CAST(CAST(${v} AS INTEGER) AS TEXT) ELSE CAST(${v} AS TEXT) END)`;
       }
-      // SQLite writes a float with 15 significant digits (0.1 + 0.2 is 0.3); Postgres writes the
-      // shortest exact form (0.30000000000000004). Rounded to 15 significant digits, trailing
-      // zeros dropped, as SQLite does.
-      return `(CASE WHEN ${v} IS NULL THEN NULL WHEN abs(${v}) < 1e15 AND ${v} = trunc(${v}) THEN CAST(CAST(${v} AS bigint) AS text) WHEN abs(${v}) >= 1e15 THEN CAST(CAST(${v} AS double precision) AS text) ELSE CAST(trim_scale(round(CAST(${v} AS numeric), 14 - CAST(floor(log(abs(CAST(${v} AS numeric)))) AS integer))) AS text) END)`;
+      // A whole number below 10^15 without its ".0". SQLite writes any other float with 15
+      // significant digits when they read back as the same float (0.1 + 0.2 is 0.3), and with 17
+      // when they do not; Postgres writes the 15 the same way, and otherwise its shortest exact form
+      // (a listed difference: 0.8999999999999999 where SQLite writes 0.89999999999999991).
+      const fifteen = `round(CAST(${v} AS numeric), 14 - CAST(floor(log(abs(CAST(${v} AS numeric)))) AS integer))`;
+      return `(CASE WHEN ${v} IS NULL THEN NULL WHEN abs(${v}) < 1e15 AND ${v} = trunc(${v}) THEN CAST(CAST(${v} AS bigint) AS text) WHEN abs(${v}) < 1e15 AND CAST(${fifteen} AS double precision) = ${v} THEN CAST(trim_scale(${fifteen}) AS text) ELSE CAST(CAST(${v} AS double precision) AS text) END)`;
     }
     case "boolean":
       return `(CASE WHEN ${value.sql} IS NULL THEN NULL WHEN ${value.sql} THEN 'true' ELSE 'false' END)`;

@@ -15,6 +15,8 @@ export interface Platform {
   sdkSrc: string;
   /** packages/db/migrations: the core schema, as numbered .sql files. */
   migrations: string;
+  /** packages/db/postgres: the core schema on Postgres (the baseline), for `--postgres`. */
+  postgres?: string | undefined;
 }
 
 export function findPlatform(from: string): Platform | null {
@@ -23,7 +25,7 @@ export function findPlatform(from: string): Platform | null {
     const sdkSrc = join(dir, "packages", "sdk", "src");
     const migrations = join(dir, "packages", "db", "migrations");
     if (existsSync(join(sdkSrc, "index.ts")) && existsSync(migrations)) {
-      return { root: dir, sdkSrc, migrations };
+      return { root: dir, sdkSrc, migrations, ...postgresOf(join(dir, "packages", "db", "postgres")) };
     }
     const up = dirname(dir);
     if (up === dir) return bundledPlatform();
@@ -40,7 +42,9 @@ function bundledPlatform(): Platform | null {
     if (existsSync(join(sdkSrc, "index.ts")) && existsSync(migrations)) {
       // Installed, the CLI is under node_modules, where TypeScript treats sources as a library's
       // and emits no declarations for them: the type check works on a copy outside it.
-      if (!root.split(sep).includes("node_modules")) return { root, sdkSrc, migrations };
+      if (!root.split(sep).includes("node_modules")) {
+        return { root, sdkSrc, migrations, ...postgresOf(join(root, "postgres")) };
+      }
       const copy = join(
         tmpdir(),
         `cos-platform-${createHash("sha256").update(root).digest("hex").slice(0, 16)}`,
@@ -52,8 +56,18 @@ function bundledPlatform(): Platform | null {
         const zod = dirname(createRequire(import.meta.url).resolve("zod/package.json"));
         symlinkSync(zod, join(copy, "node_modules", "zod"), "dir");
       }
-      return { root: copy, sdkSrc: join(copy, "sdk"), migrations: join(copy, "migrations") };
+      return {
+        root: copy,
+        sdkSrc: join(copy, "sdk"),
+        migrations: join(copy, "migrations"),
+        ...postgresOf(join(copy, "postgres")),
+      };
     }
   }
   return null;
+}
+
+/** The Postgres baseline's directory, when it is there (a cos built before stage 67 has none). */
+function postgresOf(dir: string): { postgres?: string } {
+  return existsSync(join(dir, "baseline.sql")) ? { postgres: dir } : {};
 }

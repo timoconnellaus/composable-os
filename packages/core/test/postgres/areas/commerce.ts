@@ -4,6 +4,6 @@
 import type { PostgresArea } from "./area.ts";
 
 export const area: PostgresArea = {
-  files: ["test/shipped.test.ts"],
+  files: ["test/sellable-finance.test.ts", "test/shipped.test.ts"],
   knownFailures: {},
 };
