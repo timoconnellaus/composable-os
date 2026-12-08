@@ -384,7 +384,9 @@ describe("a sample of each area's rules", () => {
     const [after] = await rows<{ rev: string | null }>(
       "SELECT (SELECT rev FROM core_agreement_rev WHERE id = 1) AS rev",
     );
-    expect(after?.rev).toEqual(before?.rev === null ? null : String(Number(before?.rev) + 1));
+    // The row is a seed (seeds.sql), so the guard has a revision to move.
+    expect(before?.rev).not.toBeNull();
+    expect(Number(after?.rev)).toBe(Number(before?.rev) + 1);
   });
 
   it("audit: entries are append-only but for a redaction's erasing", async () => {

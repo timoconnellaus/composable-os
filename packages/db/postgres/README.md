@@ -7,6 +7,7 @@ switch (stage 67 step 14, ADR 1101). Nothing on SQLite or D1 reads these files.
 | --- | --- | --- |
 | `types.tsv` | The type map: every column of every core table, its Postgres type and the rule that placed it | The generator; `judgment` rows by a person |
 | `baseline.sql` | Tables, columns, defaults, primary keys, unique constraints, checks, indexes (partial and expression ones too) and foreign keys | The generator, from the map |
+| `seeds.sql` | The rows the SQLite migrations leave in an empty database (the agreements' revision row, the document counters' series, the starter journeys, the note kinds, the default settings …), in the map's types | The generator (`seeds.ts`), from a migrated SQLite database; its decisions by a person |
 | `views.sql` | The 36 views in their final form, in the map's types | A person |
 | `triggers/<area>.sql` | The triggers, ported by hand, one file per area (records, audit, capacity, subscriptions, rostering, checklists, agreements, commerce, finance, content), each table's triggers together | A person, by the conventions below |
 | `../src/schema-postgres.ts` | The Kysely table types for Postgres, beside the SQLite ones in `schema.ts` | The generator, from the map |
@@ -19,14 +20,43 @@ node packages/db/scripts/postgres-baseline/generate.ts --check  # fail if any of
 ```
 
 (Node 24: it uses `node:sqlite`.) It applies every SQLite migration to an in-memory SQLite
-database, reads the tables back, places a type for every column and writes the three files. Run
+database, reads the tables back, places a type for every column and writes the four files. Run
 it after every merge of `main` into `postgres`. It fails, naming each one, on a column it cannot
 place and on a check, default or index it has no rule to translate: add a `judgment` row or a
-rule, never a guess. `packages/db/test-postgres/baseline.test.ts` applies `baseline.sql`,
-`views.sql` and `triggers/` to a fresh schema in one batch and checks every column against the
-map; `triggers.test.ts` checks that every SQLite trigger and view at the schema version is there
+rule, never a guess. `packages/db/test-postgres/baseline.test.ts` applies the files in their
+order (below) to a fresh schema in one batch and checks every column against the map;
+`seeds.test.ts` checks that every table SQLite's migrations leave rows in holds the same rows; `triggers.test.ts` checks that every SQLite trigger and view at the schema version is there
 by name (or is a listed exception, with its reason), that every rule code is raised, and tests
 every write guard and a sample of each area's rules.
+
+## The order a schema is built in
+
+One batch, in this order (`test-postgres/baseline-files.ts`, `baselineStatements`):
+
+1. `baseline.sql`: the tables, indexes and foreign keys.
+2. `seeds.sql`: the seed rows, before any trigger exists, so no ported rule refuses one (some
+   refuse exactly such an insert: a second `core_agreement_rev` row, a counter's series).
+3. `views.sql`.
+4. `triggers/<area>.sql`, in name order.
+
+## The seed rows
+
+`seeds.ts` copies every row a freshly migrated SQLite database holds, table by table in primary
+key order, in the map's types (a flag `true`/`false`, JSON as compact `jsonb` text). It
+migrates SQLite twice to find what cannot be copied:
+
+- **A value from the clock.** An instant the migration took from `now` (later than the run's
+  start) is `now()`; an instant held in JSON (`finance_installed_at`) is `now()` in the
+  migrations' text form. An instant from the clock anywhere else fails the run.
+- **A value that differs between the two databases** fails the run unless it has a decision in
+  `DECISIONS`, with its reason. The one there: `core_settings`'s `text_number_salt`, 32 random
+  hex digits per database (0911's `randomblob`), made from two `gen_random_uuid()` hashed.
+- **Not seeded** (`NOT_SEEDED`): `sqlite_sequence` (an identity has its own sequence) and
+  `core_meta`, whose one row is `schema_version`, which the migration runner writes after
+  applying (`migrate.ts`). The Postgres runner must insert that row, not update it.
+- An identity column's sequence is set past the seeded ids.
+
+None of the rows is test or demo data: they are what every host starts with.
 
 ## How a column's type is placed
 
@@ -141,5 +171,5 @@ final form.
 | Of those, search sync triggers | 6 | 0 | 6 (step 6: they go) |
 | Rule codes | 174 distinct, in 445 `RAISE(ABORT)` and 13 `RAISE(IGNORE)` | 174, held equal by `triggers.test.ts` | 0 |
 | Views | 36 | 36 | 0 |
-| Seed rows the migrations insert (such as `core_agreement_rev`'s row 1 and `core_document_counter`'s series, which their triggers then refuse to insert) | Among 43 top-level `INSERT`s, some of which only copy rows across a table rebuild | 0 | All: the baseline is the schema; where the seeds go is not decided here |
+| Seed rows the migrations insert | 27 rows in 9 tables (and `core_meta`'s `schema_version`, the runner's) | All 27, generated in `seeds.sql` | 0 |
 | Full-text tables | 2 (`core_search`, `core_published_text_fts`) | 0 | 2 (step 6) |

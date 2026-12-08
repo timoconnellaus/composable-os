@@ -595,8 +595,16 @@ here (CONTRIBUTING.md, Working in parallel).
   guards, all 174 rule codes), all 36 views in `views.sql`. `test-postgres/baseline.test.ts` and
   `triggers.test.ts` apply them to a fresh schema in one batch, hold every trigger, view and rule
   code to the SQLite migrations at 1870, and test every guard and a sample of each area. Left: the
-  6 search sync triggers and 2 full-text tables (step 6); the migrations' seed rows (`core_agreement_rev`'s,
-  `core_document_counter`'s and others), not in the baseline.
+  6 search sync triggers and 2 full-text tables (step 6).
+  **Seeds** — built — PR #PRNUM — `packages/db/postgres/seeds.sql`, generated (`scripts/postgres-baseline/seeds.ts`,
+  covered by `--check`): the 27 rows in 9 tables a freshly migrated SQLite database holds
+  (`core_agreement_rev` 1, `core_document_counter` 3, `core_journey` 4, `core_location` 1,
+  `core_note_kind` 4, `core_outbound_kind` 1, `core_outside_settings` 1, `core_settings` 10,
+  `core_setup` 1), applied after `baseline.sql` and before the views and triggers. An instant
+  the migration took from the clock is `now()`; one decision by hand: `text_number_salt` is
+  random per database. Not seeded: `core_meta`'s `schema_version` (the runner's: the Postgres
+  runner must insert it, as `migrate.ts` only updates it) and `sqlite_sequence`.
+  `test-postgres/seeds.test.ts` holds every seeded table to D1's rows, in normal form.
 
 - **Step 4** — built — PR #814 — Fixtures: `rawSql` (`run`, `first`, `all`, and `statement` and
   `batch` for the tests that batch) in `packages/core/test/database.ts`, over `env.DB` in the D1 run
