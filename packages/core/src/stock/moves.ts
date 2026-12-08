@@ -294,7 +294,7 @@ export async function stockMovesOnMove(
     // -1), inserted only when the lines' count or latest change differs from what was read.
     const latest = rows.reduce((m, row) => (String(row.u) > m ? String(row.u) : m), "");
     ctx.write(
-      sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE (SELECT count(*) FROM ${sql.table(lineObject.source)} WHERE ${through} = ${id}) <> ${rows.length} OR (SELECT max(updated_at) FROM ${sql.table(lineObject.source)} WHERE ${through} = ${id}) IS DISTINCT FROM ${latest || null}`.compile(
+      sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) SELECT 'unmoved', CAST(${object.name} AS text), CAST(${id} AS text), -1 WHERE (SELECT count(*) <> ${rows.length} OR max(updated_at) IS DISTINCT FROM ${latest || null} FROM ${sql.table(lineObject.source)} WHERE ${through} = ${id})`.compile(
         ctx.db,
       ),
     );

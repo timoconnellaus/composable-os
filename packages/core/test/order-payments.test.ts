@@ -4,6 +4,8 @@
 // 6 (expiry and late payment), 7 (the confirmation email's link), 8 (refunds through approval),
 // 11 (no card data anywhere a full checkout wrote), 12 (`order.paid` reaches an automation once),
 // 12a (deposits through real events) and stage 26's criterion 5 (an order's holds).
+
+import { catalogue } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,

@@ -1750,7 +1750,13 @@ async function anythingDue(db: Db, now: string): Promise<boolean> {
   const [open, finishing, release, mail] = await Promise.all([
     dueOpen(db, now),
     dueFinish(db, now),
-    followUp(sql<boolean>`release_left`),
+    // The partial index's own predicate on each database (SQLite matches it as written).
+    followUp(
+      dialectSql(db, {
+        postgres: () => sql<boolean>`release_left`,
+        sqlite: () => sql<boolean>`release_left = 1`,
+      }),
+    ),
     followUp(sql<boolean>`mail_state IN ('due', 'sending')`),
   ]);
   return open.length > 0 || finishing.length > 0 || release.length > 0 || mail.length > 0;
