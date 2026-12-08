@@ -149,8 +149,9 @@ quoting the agency's number. Bank details on an invoice: BSB 062 000, account 12
 | 12 Constitution Road, Dulwich Hill | Daniel Kim | 0402 555 877 | Ian Burgess | Cooks River |
 | 6/30 Stanmore Road, Stanmore | Lucy Fraser | 0439 555 410 | Helen Zhou | Inner West |
 
-**Work orders** (12 open; the list's groups are Order received, Waiting on the tenant, Waiting on
-the agency's approval, Visit booked, Work done to report or invoice)
+**Work orders** (12 open; the list's groups are Order received, Waiting on the tenant, Ready to
+book, Waiting on the agency's approval, Visit booked, Work done to report or invoice. A work order
+whose tenant has agreed a time and whose visit is not booked is in Ready to book)
 
 | Agency's number | Property | Property manager | What is wrong | Spending limit | Where it is up to |
 | --- | --- | --- | --- | --- | --- |
@@ -159,7 +160,7 @@ the agency's approval, Visit booked, Work done to report or invoice)
 | BH-11907 | 88 Marion Street | Olivia Grant | Kitchen mixer tap dripping | $300 | Order received: typed in, Mon 4:40 pm (Olivia rang) |
 | BH-11893 | 2/9 Livingstone Road | Tom Petrakis | Gas cooktop burner won't light | $450 | Waiting on the tenant: texted Fri 4 Dec 10:12 am, called Mon 7 Dec 9:05 am, no answer twice |
 | WO-48190 | 5/212 Enmore Road | Hannah Lim | Blocked shower drain | $400 | Waiting on the tenant: texted Mon 3:10 pm |
-| M-2284 | 104 Illawarra Road | Nadia Haddad | Leak under the bathroom vanity | $300 | Time agreed, visit to book: Grace agreed Thu 10 Dec, 12 to 2 pm by text today 8:41 am (the work-orders list keeps it under "Waiting on the tenant" with the fact "Tenant agreed Thu 12 to 2 pm, visit to book") |
+| M-2284 | 104 Illawarra Road | Nadia Haddad | Leak under the bathroom vanity | $300 | Ready to book: Grace agreed Thu 10 Dec, 12 to 2 pm by text today 8:41 am (the work-orders list shows it under "Ready to book" with the fact "Tenant agreed Thu 12 to 2 pm") |
 | M-2279 | 12 Constitution Road | Nadia Haddad | Burst flexi hose, vanity water damaged | $350 | Waiting on approval: $620 quoted, asked Fri 4 Dec (4 days) |
 | WO-48177 | 6/30 Stanmore Road | Marcus Reid | Hot water unit past repair, replace | $500 | Waiting on approval: $1,840 quoted, asked Mon 7 Dec 2:15 pm |
 | BH-11885 | 88 Marion Street | Olivia Grant | Blocked kitchen sink | $300 | Booked: Wed 9 Dec, 8 to 10 am, Sam (Van 1) |

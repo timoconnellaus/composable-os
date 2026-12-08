@@ -15,7 +15,7 @@ screen has a desktop picture and a phone one. The cast and the model the picture
 | B | A board with a column for each place a work order gets stuck | [desktop](staff/work-orders/b-board-a-column-for-each-place-it-gets-stuck.png), [phone](staff/work-orders/b-board-a-column-for-each-place-it-gets-stuck-phone.png) |
 | C | Counts across the top and every work order in one table | [desktop](staff/work-orders/c-counts-then-every-work-order-in-one-table.png), [phone](staff/work-orders/c-counts-then-every-work-order-in-one-table-phone.png) |
 
-**Recommended: A.** One line per work order says where it is stuck, and the groups put what needs the office at the top. The table cuts short what is wrong, and the board's cards are cramped at five columns.
+**Recommended: A.** One line per work order says where it is stuck, and the groups put what needs the office at the top. The table cuts short what is wrong, and the board's six columns do not fit across the screen.
 
 ### One work order (`staff/work-order.figcraft`)
 
