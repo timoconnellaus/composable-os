@@ -82,7 +82,7 @@ describe("months close and reopen in order, for every writer", () => {
     await call("finance.close", { month: "2033-05" }, admin, JUNE);
     await expect(
       rawSql.run(
-        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_z', '2033-04', '2033-04-01', '2033-04-30', 'UTC', 1, 2, 9, 'closing', 'x', 'x', 0, 0, 0)",
+        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_z', '2033-04', '2033-04-01', '2033-04-30', 'UTC', 1, 2, 9, 'closing', 'x', '2030-01-01T00:00:00.000Z', 0, 0, 0)",
       ),
     ).rejects.toThrow(/core_finance_period_(order|held)/);
   });
