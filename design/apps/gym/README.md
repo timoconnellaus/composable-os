@@ -15,7 +15,7 @@ One file holds the product: `design/apps/gym.figcraft`. This is a trial of one f
 | --- | --- |
 | Cover | What the file is |
 | Components | The staff shell (`Gym shell / desktop`, `Gym shell / phone`), the member shell (`Gym member app`), and the parts drawn more than once: `Week timetable`, `Class sheet`, `Classes list`, and the website's timetable and bookings lists at desktop and phone width |
-| Bookings | Three sections, in the order a booking flows: Staff (theme Gym Light), Member's phone app (Ghetto Movement Dark), Member's website (Ghetto Movement Light). Each screen is a section inside its side |
+| Bookings | Three sections, in the order a booking flows: Staff (brand Gym, Light), Member's phone app (brand Ghetto Movement, Dark), Member's website (brand Ghetto Movement, Light). Each screen is a section inside its side |
 | Front desk and the door, Memberships, Today's training | Empty: not drawn yet |
 
 The pictures are in `bookings/`, one for each frame, named for the side: `staff-`, `app-`, `website-`.
@@ -87,12 +87,12 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 
 ## The themes
 
-- **Staff: Gym Light and Gym Dark.** Deep navy (`#0b1437`) for the frame of the app and for words.
+- **Staff: the Gym brand, light and dark.** Deep navy (`#0b1437`) for the frame of the app and for words.
   Acid lime (`#c4f23a`) fills the main action and marks the open place. Words on lime are navy,
   13.8 to 1. Lime is never words on white (1.3 to 1); links and ticks take navy. Lavender
   (`#b8b5ff`) is the second colour: the dot beside a slice, and as a tint the chosen row and the
   count beside a heading.
-- **Member: Ghetto Movement Light and Ghetto Movement Dark.** Black (`#0b0b0b`) and off-white
+- **Member: the Ghetto Movement brand, light and dark.** Black (`#0b0b0b`) and off-white
   (`#f5f4f0`), with purple under the main action. The purple is `#7a3df5`, the gym's own darker
   purple, with white words at 5.5 to 1. The website's `#8c52ff` reaches 4.4 to 1 under white, short
   of 4.5. The phone app is drawn dark, as the gym's app is today.

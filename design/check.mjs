@@ -24,11 +24,14 @@ const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/Mac
 const root = new URL(".", import.meta.url).pathname;
 const scratch = mkdtempSync(join(tmpdir(), "design-check-"));
 
+// Kept until the owner removes it, and not checked: its parts are in library.figcraft now.
+const RETIRED = ["library-native.figcraft"];
+
 function filesUnder(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) return filesUnder(path);
-    return name.endsWith(".figcraft") ? [path] : [];
+    return name.endsWith(".figcraft") && !RETIRED.includes(name) ? [path] : [];
   });
 }
 

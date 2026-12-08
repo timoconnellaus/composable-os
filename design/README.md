@@ -99,23 +99,18 @@ Applying a text style clears a layer's OpenType features. Set tabular figures ag
 
 ## A product's theme
 
-The library's part of this section is rebuilt: a product's theme is a Brand mode with Theme's Light
-or Dark, not a pair of modes in Theme, and the old `Native theme` collection is gone (its roles are
-`native/*` in Theme). The product files still use the pairs until they are moved over.
+A product's theme is a mode of Brand (Composable OS, Tradies, Gym, Ghetto Movement) with Theme's
+Light or Dark. Composable OS is the default, which a product without its own brand uses. The
+Foundations pages show each brand's colours.
 
-A product's theme is a pair of modes in each library's theme collection, named for the product:
-`Tradies Light` and `Tradies Dark` in `Theme` (`library.figcraft`) and in `Native theme`
-(`library-native.figcraft`). `Light` and `Dark` are the default theme, which a product without
-its own theme uses. The Foundations page shows each mode's colours.
-
-- **A new product's theme:** `variable.addMode {collection: "Theme", name: "<Product> Light", from: "Light"}`
-  and the same for Dark, then `variable.set` with `mode` for each value the theme changes. A
-  variable the theme does not set keeps the default theme's value. Do the same in `Native theme`,
-  then publish both libraries.
-- **A file takes its product's theme on each page:** `page.select`, then
-  `library.setVariableMode {library, collection: "Theme", mode: "Tradies Light"}` (a phone app's
-  file: `Native theme`). Every component on the page follows. A dark frame is set to
-  `Tradies Dark` by its id. No layer is coloured by hand for a theme.
+- **A new brand:** `variable.addMode {collection: "Brand", name: "<Brand>", from: "Composable OS"}`,
+  then `variable.set` with `mode` for each choice the brand changes, each an alias to a Base value
+  (add the Base value first if it is new). Publish the library and accept the update in every file.
+- **A file takes its brand on each page or frame:** `page.select`, then
+  `library.setVariableMode {library: "Composable OS library", collection: "Brand", mode: "Tradies"}`,
+  or `variable.setMode {ids, collection: "Brand", mode}` on a frame, and the same with `Theme` and
+  `Dark` for a dark frame. A page that holds more than one brand sets both on each frame. No layer is
+  coloured by hand for a theme.
 - **Text on the brand colour** is `primary-foreground` (`onPrimary` in the phone apps) and must
   reach 4.5 to 1 on `primary`. A brand colour too light for words on white (the Tradies yellow is
   1.2 to 1) is a fill or a mark only: links, the radio dot and a ticked box's edge take
@@ -134,16 +129,16 @@ its own theme uses. The Foundations page shows each mode's colours.
 - **A theme changes only what is bound to a variable.** Corner sizes and font weights are fixed
   numbers in the components. A theme that needs to change one first binds it to a variable in
   the library, with the default theme's value unchanged.
-- **The gym product's staff theme** is `Gym Light` and `Gym Dark`: a deep navy frame (`#0b1437`),
+- **The gym product's staff theme** is the `Gym` brand: a deep navy frame (`#0b1437`),
   acid lime (`#c4f23a`, words on it navy) for the main action, and lavender (`#b8b5ff`) as the second
   colour. Its `attention` is the lavender.
-- **A client's brand** is a pair of modes too, named for the client: `Ghetto Movement Light` and
-  `Ghetto Movement Dark` are the first gym's, used by its member app and website. The staff app
+- **A client's brand** is a mode of Brand too, named for the client: `Ghetto Movement` is the first
+  gym's, used by its member app and website. The staff app
   never takes a client's brand. The gym themes are described in `apps/gym/README.md`.
 - **A theme is more than colours.** It also sets the face, weight and case of a title and the corner
-  of a button: `heading-family`, `heading-weight`, `heading-case` and `button-radius` in `Theme`;
-  `headingFamily`, `headingWeight`, `headingCase` and `buttonRadius` in `Native theme`. `buttonBorder`
-  is the outline of a quiet phone button and `primaryText` is the brand's colour for words.
+  of a button: `heading-family`, `heading-weight`, `heading-case` and `button-radius`, for the web and the phone
+  apps alike. `native/buttonBorder` is the outline of a quiet phone button and `native/primaryText`
+  is the brand's colour for words.
 - **The Tradies theme** is hi-vis yellow (`#ddf924`, words on it `#171613`) on a charcoal sidebar,
   top bar and tab bar (`#171613`, in dark `#070604`), with warm greys. Its `attention` is its brand
   yellow, so red is left to the row.
