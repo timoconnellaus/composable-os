@@ -643,7 +643,13 @@ platform's tagged source, is now the owner's decision 8.
 Spec agreed (owner, 2026-12-08). Each build step changes its own line here (CONTRIBUTING.md,
 Working in parallel).
 
-- **Step 1** — not built — The catalogue is a build input; the CLI and the kit read products from the release
+- **Step 1** — built — PR #816 — The catalogue is a build input; the CLI and the kit read products from the release:
+  `products/catalogue.ts` and `COS_PRODUCTS` (`productsAlias`, `loadCatalogue`, `defaultProductProblem`
+  in packages/product), read by the host through `@composable-os/products/built`; the gym's demo in
+  `products/gym/demo/`; `products.json` whole and `catalog.json` in the kit (`products/src/kit.ts`);
+  `cos client` and `cos product copy` read the release's products. No migration or ADR. Left for
+  step 3: the CLI's host list (Part B's third bullet), and the published CLI holds only the fixture
+  once step 6 empties the catalogue.
 
 - **Step 2** — not built — needs: step 1 — The fixture product and the fixture host; tests moved to them
 
