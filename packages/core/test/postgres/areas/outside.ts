@@ -15,6 +15,9 @@ export const area: PostgresArea = {
     "test/customer-via.test.ts",
     "test/form-questions.test.ts",
     "test/native-redirects.test.ts",
+    "test/outside-file-review.test.ts",
+    "test/outside-file.test.ts",
+    "test/outside.test.ts",
     "test/owner-client-approval.test.ts",
     "test/public-scope.test.ts",
     "test/signed-in-scope.test.ts",
@@ -121,6 +124,52 @@ export const area: PostgresArea = {
       {
         name: "is filled with the deployment's zone, and a record without one still takes an unrelated edit",
         until: "the bookings area",
+      },
+    ],
+    "test/outside-file-review.test.ts": [
+      // person.erase: records/erase.ts concatenates jsonb with ||.
+      {
+        name: "keeps nothing of them: hidden characters, compatibility forms, case, quotes, brackets, a new id",
+        until: "the records area",
+      },
+      // person.erase: records/erase.ts concatenates jsonb with ||.
+      {
+        name: "drops a booking whose row gives a new id and an erased person's address",
+        until: "the records area",
+      },
+      // builds a Proxy over env.DB.
+      {
+        name: "fails the whole batch: the erased row is not put back, and the load is told to run the dry run again",
+        until: "the foundation's statement meter",
+      },
+      // builds a Proxy over env.DB.
+      {
+        name: "fails it too for a link or an unlink in between",
+        until: "the foundation's statement meter",
+      },
+    ],
+    "test/outside-file.test.ts": [
+      // person.erase: records/erase.ts concatenates jsonb columns of core_pending_action with ||.
+      {
+        name: "keeps nothing of them by the same ref, a new ref on their address, or their ref on a new address, and says how many",
+        until: "the records area",
+      },
+      // person.erase: records/erase.ts concatenates jsonb with ||.
+      {
+        name: "drops an erased member's bookings and an erased coach from a timetable, and scrubs the coach's name from titles",
+        until: "the records area",
+      },
+    ],
+    "test/outside.test.ts": [
+      // query.sql gives internal, not invalid_input, on Postgres (operations/query.ts).
+      {
+        name: "keeps the copy out of query.sql",
+        until: "the extensions area",
+      },
+      // import.csv.commit inserts with json_extract FROM json_each (operations/import.ts).
+      {
+        name: "links an unlinked outside person when an import or a restore gives a Person their address",
+        until: "the records area",
       },
     ],
     "test/owner-client-approval.test.ts": [

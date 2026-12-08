@@ -6,13 +6,14 @@
 // suppressed refs and addresses of erased Persons, and the links already held. Nothing here
 // writes a Person: a link by address changes no name, address or phone, touches no customer
 // account and sends nothing.
-import { type CoreDatabase, flag } from "@composable-os/db";
+import { type CoreDatabase, dialectValue, flag, rawQuery } from "@composable-os/db";
 import {
   type HeldLink,
   type MatchOutcome,
   matchPeople,
 } from "@composable-os/gatekeeper-booking-system";
-import { CompiledQuery, type Kysely, sql } from "kysely";
+import type { CompiledQuery, Kysely, SqlBool } from "kysely";
+import { sql } from "kysely";
 import { saltedHash } from "../contact/suppression.ts";
 import { foldAddress, foldedSql, normaliseCustomerEmail } from "../customers/accounts.ts";
 import { ConfigError } from "../errors.ts";
@@ -79,7 +80,7 @@ export async function personsByFolded(
         db
           .selectFrom("core_person_emails as e")
           .select([foldedSql("e.email", db).as("folded"), "e.person_id"])
-          .where("e.live", "=", 1)
+          .where(sql<SqlBool>`e.live`)
           .where(foldedSql("e.email", db), "in", jsonList(part))
           .execute(),
       ),
@@ -365,40 +366,102 @@ export async function unlinkedOf(
 }
 
 /**
+ * An insert of `rows` (each keyed by column name) as one JSON parameter a statement, at most `count`
+ * rows and `max` bytes of JSON each: `INSERT INTO t (cols) SELECT … FROM json_each(?)` on D1; on
+ * Postgres `jsonb_populate_recordset`, which reads each key as its column's own type (a flag,
+ * a number, an instant, a date, JSON), with `fixed` written into every row. A flag is written as a
+ * JavaScript boolean, a JSON column's value as the value itself on Postgres (not its text).
+ */
+export function insertJsonRows(
+  db: Db,
+  table: string,
+  columns: readonly string[],
+  rows: readonly Record<string, unknown>[],
+  fixed: Record<string, unknown> = {},
+  bounds: { max?: number; count?: number } = {},
+): CompiledQuery[] {
+  const fixedCols = Object.keys(fixed);
+  const all = [...fixedCols, ...columns];
+  const parts = boundedChunks(rows, bounds.max ?? MAX_JSON_PARAM, bounds.count);
+  const text = dialectValue(db, {
+    postgres: `INSERT INTO ${table} (${all.join(", ")}) SELECT ${all.map((c) => `j.${c}`).join(", ")} FROM jsonb_populate_recordset(CAST(NULL AS ${table}), CAST(? AS jsonb)) AS j`,
+    sqlite: `INSERT INTO ${table} (${all.join(", ")}) SELECT ${[
+      ...fixedCols.map(() => "?"),
+      ...columns.map((c) => `json_extract(value, '$.${c}')`),
+    ].join(", ")} FROM json_each(?)`,
+  });
+  return parts.map((part) =>
+    dialectValue(db, {
+      postgres: () => rawQuery(db, text, [JSON.stringify(part.map((r) => ({ ...r, ...fixed })))]),
+      sqlite: () => rawQuery(db, text, [...Object.values(fixed), JSON.stringify(part)]),
+    })(),
+  );
+}
+
+/**
  * The timeline activity a link adds to each Person linked, naming no address: set based (two
  * statements per 100 Persons), so a load or an import that links hundreds stays in budget.
  */
 export function linkActivityStatements(
+  db: Db,
   persons: readonly string[],
   author: { userId: string | null; actor: string; now: string; how: "address" | "staff" },
 ): CompiledQuery[] {
   if (!persons.length) return [];
   const rows = persons.map((person) => ({ id: newId("activity"), person }));
-  const payload = JSON.stringify({ kind: "outside_link", how: author.how });
+  const payload = { kind: "outside_link", how: author.how };
   // As the pipeline's own activities: an extension's, a customer's or the public's are `system`.
   const actor = ["human", "assistant", "mcp", "automation"].includes(author.actor)
     ? author.actor
     : "system";
+  const each = {
+    type: "system",
+    subject: LINK_SUBJECT,
+    body: null,
+    occurred_at: author.now,
+    author_user_id: author.userId,
+    author_actor: actor,
+    created_at: author.now,
+    updated_at: author.now,
+  };
   return [
-    ...chunk(rows, 100).map((part) =>
-      CompiledQuery.raw(
-        "INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, author_user_id, author_actor, created_at, updated_at) SELECT json_extract(value, '$.id'), 'system', ?, NULL, ?, ?, ?, ?, ?, ? FROM json_each(?)",
-        [
-          LINK_SUBJECT,
-          payload,
-          author.now,
-          author.userId,
-          actor,
-          author.now,
-          author.now,
-          JSON.stringify(part.map((a) => ({ id: a.id }))),
-        ],
-      ),
-    ),
-    ...chunk(rows, 100).map((part) =>
-      CompiledQuery.raw(
-        "INSERT INTO core_activity_links (activity_id, object_type, record_id) SELECT json_extract(value, '$.id'), 'person', json_extract(value, '$.person') FROM json_each(?)",
-        [JSON.stringify(part)],
+    ...dialectValue(db, {
+      // A JSON column's value goes in as the value: Postgres reads each key as its column's type.
+      postgres: () =>
+        insertJsonRows(
+          db,
+          "core_activity",
+          ["id"],
+          rows.map((a) => ({ id: a.id })),
+          { ...each, payload },
+          { count: 100 },
+        ),
+      sqlite: () =>
+        chunk(rows, 100).map((part) =>
+          rawQuery(
+            db,
+            "INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, author_user_id, author_actor, created_at, updated_at) SELECT json_extract(value, '$.id'), 'system', ?, NULL, ?, ?, ?, ?, ?, ? FROM json_each(?)",
+            [
+              LINK_SUBJECT,
+              JSON.stringify(payload),
+              author.now,
+              author.userId,
+              actor,
+              author.now,
+              author.now,
+              JSON.stringify(part.map((a) => ({ id: a.id }))),
+            ],
+          ),
+        ),
+    })(),
+    ...chunk(rows, 100).flatMap((part) =>
+      insertJsonRows(
+        db,
+        "core_activity_links",
+        ["activity_id", "record_id"],
+        part.map((a) => ({ activity_id: a.id, record_id: a.person })),
+        { object_type: "person" },
+        { count: 100, max: Number.POSITIVE_INFINITY },
       ),
     ),
   ];
@@ -543,7 +606,7 @@ export async function matchPersonAddresses(
     if (!linked.includes(personId)) linked.push(personId);
   }
   ctx.write(
-    ...linkActivityStatements(linked, {
+    ...linkActivityStatements(ctx.db, linked, {
       userId: ctx.user.id === SYSTEM_USER.id ? null : ctx.user.id,
       actor: ctx.actor,
       now: ctx.now,
