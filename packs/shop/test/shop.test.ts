@@ -194,6 +194,76 @@ describe("the Shop pack (test host)", () => {
     expect(last.sql).not.toMatch(/\bcore_/);
   });
 
+  // The host's query.sql as the real one behaves: at most maxRows rows (200 when none is given),
+  // with truncated set when there were more.
+  function stockHost(count: number, reply: (rows: unknown[], maxRows: number) => unknown) {
+    const all = Array.from({ length: count }, (_, i) => ({
+      variant_id: `v${i}`,
+      variant: `Variant ${i}`,
+      item_id: "i1",
+      item: "Club hoodie",
+      category: "Clothing",
+      on_hand: 1,
+      held: 0,
+      available: 1,
+      reorder_at: 3,
+      reorder_qty: 12,
+      supplier_id: null,
+      supplier: null,
+    }));
+    return hostWith({}, (input) => {
+      const maxRows = typeof input.maxRows === "number" ? input.maxRows : 200;
+      return reply(all.slice(0, maxRows), maxRows);
+    });
+  }
+  type Levels = { truncated: boolean; variants: unknown[] };
+
+  it("stockLevels asks the host for 200 rows and says truncated when the host does", async () => {
+    const { host, calls } = stockHost(201, (rows, maxRows) => ({
+      rows,
+      truncated: 201 > maxRows,
+    }));
+    const out = (await host.runTool("stockLevels", {})) as Levels;
+    const call = calls.at(-1) as { sql: string; maxRows?: number };
+    expect(call.maxRows).toBe(200);
+    // The host does the limiting; the statement carries no LIMIT of its own.
+    expect(call.sql).not.toMatch(/\bLIMIT\b/i);
+    // Low first, then the least available, then by name.
+    expect(call.sql).toContain(
+      "ORDER BY (v.reorder_at IS NOT NULL AND v._stk_on_hand <= v.reorder_at) DESC, " +
+        "v._stk_available ASC, v.name ASC",
+    );
+    expect(out.variants).toHaveLength(200);
+    expect(out.truncated).toBe(true);
+  });
+
+  it("stockLevels says not truncated at exactly 200, or when the host says nothing", async () => {
+    const exact = stockHost(200, (rows) => ({ rows, truncated: false }));
+    const all = (await exact.host.runTool("stockLevels", {})) as Levels;
+    expect(all.variants).toHaveLength(200);
+    expect(all.truncated).toBe(false);
+    // A reply without truncated, or with anything but true, is not truncated.
+    for (const truncated of [undefined, "true", 1]) {
+      const { host } = stockHost(200, (rows) => ({ rows, truncated }));
+      expect(((await host.runTool("stockLevels", {})) as Levels).truncated).toBe(false);
+    }
+  });
+
+  it("stockLevels reports truncation the same way for a filtered set", async () => {
+    const { host, calls } = stockHost(250, (rows, maxRows) => ({
+      rows,
+      truncated: 250 > maxRows,
+    }));
+    const out = (await host.runTool("stockLevels", {
+      lowOnly: true,
+      category: "Clothing",
+      supplierId: "org_1",
+    })) as Levels;
+    expect((calls.at(-1) as { maxRows?: number }).maxRows).toBe(200);
+    expect(out.variants).toHaveLength(200);
+    expect(out.truncated).toBe(true);
+  });
+
   it("shipmentsToSend lists what is left to do, with the buyer's name", async () => {
     const { host } = hostWith({
       [SHIPMENT]: [
