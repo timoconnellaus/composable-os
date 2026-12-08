@@ -662,6 +662,16 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **Area `bookings`** (PR #838): agreements, checklists, allowance, capacity and the waitlist,
+  locations, occupies and timed moves in the form both databases run (flags bare and written as
+  booleans, JSON through `jsonColumn`/`jsonRows`/`jsonList`/`->>`, `lower()` for NOCASE,
+  `IS NOT DISTINCT FROM`, instants bound in a SELECT list named `timestamptz`, julianday and
+  strftime forked); the allowance's `total` period starts in year 1 (Postgres has no year 0).
+  11 of 31 files on Postgres (4 before), 19 cases known to fail with their `until`. The generated
+  triggers and backfills (occupies, agree, the allowance terms, the counters) are step 7's forms.
+  Waiting on others: commerce's `order-fixtures.ts` (`email_verified` as 1, the currency) blocks
+  four agreement files; records' `state IS ?` in transitions blocks allowance; step 7 blocks the
+  nine files that install a pack.
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
