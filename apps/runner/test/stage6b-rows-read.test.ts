@@ -7,6 +7,7 @@ import { liveBinding, loadBindings, retryOutbox, revokeBindingsPlan } from "@com
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 
 let rowsRead = 0;
 let recorded: { sql: string; params: unknown[] }[] = [];
@@ -65,10 +66,8 @@ async function scans(tables: readonly string[]): Promise<string[]> {
   const found: string[] = [];
   for (const { sql, params } of recorded) {
     if (!/^\s*(SELECT|DELETE|UPDATE|WITH)/i.test(sql)) continue;
-    const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
-      .bind(...params)
-      .all<{ detail: string }>();
-    for (const { detail } of plan.results) {
+    const plan = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params);
+    for (const { detail } of plan) {
       for (const table of tables) {
         if (new RegExp(`^SCAN ${table}\\b`).test(detail) && !/USING .*INDEX/.test(detail)) {
           found.push(`${detail} ← ${sql.slice(0, 120)}`);
@@ -82,32 +81,45 @@ async function scans(tables: readonly string[]): Promise<string[]> {
 const AT = new Date().toISOString();
 
 beforeAll(async () => {
-  const statements: D1PreparedStatement[] = [];
+  const statements: RawStatement[] = [];
   // 3,000 consumed events and 5 waiting ones.
   for (let i = 0; i < 3005; i++) {
     statements.push(
-      env.DB.prepare(
+      rawSql.statement(
         `INSERT INTO core_integration_event (id, source, connection_id, type, payload, occurred_at, created_at, consumed_at) VALUES (?, 'webhook', 'conn_x', 'invoice.paid', '{"endpointId":"none"}', ?, ?, ?)`,
-      ).bind(`iev_${String(i).padStart(26, "0")}`, AT, AT, i < 3000 ? AT : null),
+        `iev_${String(i).padStart(26, "0")}`,
+        AT,
+        AT,
+        i < 3000 ? AT : null,
+      ),
     );
   }
   // 1,000 bindings over 100 automations and 50 connections, half revoked.
   for (let i = 0; i < 1000; i++) {
     statements.push(
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_automation_binding (automation_id, slot, gatekeeper, purpose, connection_id, bound_by, bound_at, revoked_at) VALUES (?, ?, 'fake', 'p', ?, 'usr_x', ?, ?)",
-      ).bind(`ext.a${i % 100}`, `s${Math.floor(i / 100)}`, `conn_${i % 50}`, AT, i % 2 ? AT : null),
+        `ext.a${i % 100}`,
+        `s${Math.floor(i / 100)}`,
+        `conn_${i % 50}`,
+        AT,
+        i % 2 ? AT : null,
+      ),
     );
   }
   for (let i = 0; i < 100; i++) {
     statements.push(
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_automations (id, extension_id, key, label, trigger_type, trigger_object, spec, enabled, created_at, updated_at) VALUES (?, 'ext', ?, 'A', 'manual', NULL, '{}', 1, ?, ?)",
-      ).bind(`ext.a${i}`, `a${i}`, AT, AT),
+        `ext.a${i}`,
+        `a${i}`,
+        AT,
+        AT,
+      ),
     );
   }
   for (let i = 0; i < statements.length; i += 100) {
-    await env.DB.batch(statements.slice(i, i + 100));
+    await rawSql.batch(statements.slice(i, i + 100));
   }
 });
 
@@ -117,9 +129,9 @@ describe("stage 6b rows read and query plans", () => {
       pollIntegrationEvents({ ...env, DB: metered } as typeof env),
     );
     expect(result.consumed).toBe(5);
-    const schema = await env.DB.prepare("SELECT count(*) AS n FROM sqlite_master").first<{
+    const schema = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM sqlite_master");
     // Dispatch reads sqlite_master once, which grows with the schema. The poll itself and
     // dispatch's settings, schema registry and automation lookups read about 50 rows more.
     expect(rows).toBeLessThanOrEqual((schema?.n ?? 0) + 60);
@@ -152,15 +164,15 @@ describe("stage 6b rows read and query plans", () => {
     expect(rows).toBeLessThanOrEqual(80);
     expect(await scans(["core_automation_binding", "core_automations"])).toEqual([]);
     // Applying it pauses only the automations bound to that connection.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_automations (id, extension_id, key, label, trigger_type, spec, enabled, paused_reason, created_at, updated_at) VALUES ('ext.waiting', 'ext', 'waiting', 'W', 'manual', '{}', 1, 'Waiting for connections', ?, ?)",
-    )
-      .bind(AT, AT)
-      .run();
+      AT,
+      AT,
+    );
     await createCrmDb(env.DB).batch(result.statements);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ id: string; paused_reason: string }>(
       "SELECT id, paused_reason FROM core_automations WHERE paused_reason IS NOT NULL ORDER BY id",
-    ).all<{ id: string; paused_reason: string }>();
+    );
     expect(results.find((r) => r.id === "ext.waiting")?.paused_reason).toBe(
       "Waiting for connections",
     );

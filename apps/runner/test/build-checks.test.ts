@@ -17,6 +17,7 @@ import {
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runChecks, timingLine } from "../src/checks/sandbox.ts";
 import { extensionHost } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createAdmin, db, unique } from "./helpers.ts";
 
 type Mode = "answers" | "down";
@@ -203,9 +204,10 @@ it("is here", () => expect(1).toBe(1));
 `;
 
 const tableOnLive = async (table: string) =>
-  (await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?")
-    .bind(table)
-    .first()) !== null;
+  (await rawSql.first(
+    "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+    table,
+  )) !== null;
 
 const publish = async () => {
   const seen = await draft();

@@ -34,6 +34,7 @@ import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
 const packFiles = (glob: Record<string, string>) =>
@@ -162,19 +163,15 @@ interface Row {
   cost_minor: number | null;
 }
 const rowsOf = async (recordId: string, runId: string): Promise<Row[]> =>
-  (
-    await env.DB.prepare(
-      "SELECT * FROM core_routine_mail WHERE record_id = ? AND run_id = ? ORDER BY channel",
-    )
-      .bind(recordId, runId)
-      .all<Row>()
-  ).results;
+  await rawSql.all<Row>(
+    "SELECT * FROM core_routine_mail WHERE record_id = ? AND run_id = ? ORDER BY channel",
+    recordId,
+    runId,
+  );
 const textOf = async (recordId: string, runId: string) =>
   (await rowsOf(recordId, runId)).find((r) => r.channel === "text") as Row;
 const rowById = async (id: string) =>
-  (await env.DB.prepare("SELECT * FROM core_routine_mail WHERE id = ?")
-    .bind(id)
-    .first<Row>()) as Row;
+  (await rawSql.first<Row>("SELECT * FROM core_routine_mail WHERE id = ?", id)) as Row;
 
 /** A member: a Person with an address, maybe a phone (added by `by`), and a customer account. */
 async function member(
@@ -198,11 +195,14 @@ async function member(
   }
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { kind: "customer", customerId, personId: person.id, email };
 }
 
@@ -244,13 +244,16 @@ async function booking(who: CustomerPrincipal, classId?: string) {
 async function confirm(bookingId: string, extra: { db?: typeof db.query } = {}) {
   const runId = newId("automationRun");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object,
        record_id, status, started_at, updated_at)
      VALUES (?, 'bookings.bookingConfirmed', 'bookings', ?, 'bookings.booking', ?, 'running', ?, ?)`,
-  )
-    .bind(runId, JSON.stringify({ type: "record" }), bookingId, now, now)
-    .run();
+    runId,
+    JSON.stringify({ type: "record" }),
+    bookingId,
+    now,
+    now,
+  );
   await prepareRoutineMail(extra.db ?? db.query, {
     extensionId: "bookings",
     automationId: "bookings.bookingConfirmed",
@@ -301,11 +304,10 @@ const stopped = async (to: string) => {
   const hash = await numberHash(db.query, to);
   return Boolean(
     // The consent register's suppression list (ADR 0675, migration 0913 took core_text_stop in).
-    await env.DB.prepare(
+    await rawSql.first(
       "SELECT 1 FROM core_contact_suppression WHERE channel = 'text' AND value_hash = ?",
-    )
-      .bind(hash)
-      .first(),
+      hash,
+    ),
   );
 };
 
@@ -480,11 +482,10 @@ describe("only the host's routine messages send a text (ADR 0672)", { timeout: 6
         ),
       ).rejects.toThrow(/Refused: a text goes only from the host's own/);
     }
-    const pending = await env.DB.prepare(
+    const pending = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_pending_action WHERE connection_id = ?",
-    )
-      .bind(textConnection)
-      .first<{ n: number }>();
+      textConnection,
+    );
     expect(pending?.n).toBe(0);
   });
 
@@ -595,12 +596,11 @@ describe("the month's text limit (ADR 0672)", { timeout: 60_000 }, () => {
       expect(email?.status).not.toBe("over_limit");
     }
     expect(texts.map((t) => t.status)).toEqual(["sent", "sent", "over_limit", "over_limit"]);
-    const told = await env.DB.prepare(
+    const told = await rawSql.all<{ dedupe_key: string }>(
       "SELECT dedupe_key FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE 'routine-text.%'",
-    )
-      .bind(admin.id)
-      .all<{ dedupe_key: string }>();
-    const keys = told.results.map((r) => r.dedupe_key);
+      admin.id,
+    );
+    const keys = told.map((r) => r.dedupe_key);
     expect(keys.filter((k) => k.startsWith("routine-text.limit:"))).toHaveLength(1);
     expect(keys.filter((k) => k.startsWith("routine-text.80:"))).toHaveLength(1);
     await run("routineMail.settings.update", { textLimitMinor: 1_000_000 }, staff());
@@ -669,11 +669,10 @@ describe("the review of PR #435", { timeout: 60_000 }, () => {
       [a, a, b, b, c, c].map((n) => run("me.phone.startCheck", { number: n.typed }, as(who))),
     );
     expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(3);
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_phone_check WHERE person_id = ?",
-    )
-      .bind(who.personId)
-      .first<{ n: number }>();
+      who.personId,
+    );
     expect(rows?.n).toBe(3);
   });
 
@@ -685,9 +684,11 @@ describe("the review of PR #435", { timeout: 60_000 }, () => {
     const before = await spend();
     expect((await claimRoutineText(db.query, text.id, textConnection))?.status).toBe("send");
     // The host stopped before it handed the text over: the row is left sending.
-    await env.DB.prepare("UPDATE core_routine_mail SET updated_at = ? WHERE id = ?")
-      .bind(new Date(Date.now() - HOUR).toISOString(), text.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_routine_mail SET updated_at = ? WHERE id = ?",
+      new Date(Date.now() - HOUR).toISOString(),
+      text.id,
+    );
     await sendReadyTexts({ db: db.query, integrations }, { ids: [text.id] });
     expect(await rowById(text.id)).toMatchObject({ status: "sent", recipient: "", body: null });
     expect(await sentTo(phone.to)).toHaveLength(1);
@@ -709,11 +710,12 @@ describe("the review of PR #435", { timeout: 60_000 }, () => {
     const first = await rowById(text.id);
     expect(first.status).toBe("waiting");
     // As if the host stopped after the gatekeeper took it, before the row said so.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_routine_mail SET status = 'held', pending_action_id = NULL, recipient = ?, body = ?, cost_minor = NULL, claimed_at = NULL WHERE id = ?",
-    )
-      .bind(phone.to, "Example Gym: words Reply STOP to stop", text.id)
-      .run();
+      phone.to,
+      "Example Gym: words Reply STOP to stop",
+      text.id,
+    );
     await sendReadyTexts({ db: db.query, integrations }, { ids: [text.id] });
     expect(await rowById(text.id)).toMatchObject({
       status: "waiting",
@@ -733,11 +735,11 @@ describe("the review of PR #435", { timeout: 60_000 }, () => {
       const text = await textOf(bookingId, runId);
       await sendReadyTexts({ db: db.query, integrations }, { ids: [text.id] });
       expect(await rowById(text.id)).toMatchObject({ status: "off" });
-      const told = await env.DB.prepare(
+      const told = await rawSql.first<{ n: number }>(
         "SELECT COUNT(*) AS n FROM core_notifications WHERE user_id = ? AND title LIKE 'Texts reached%' AND created_at >= ?",
-      )
-        .bind(admin.id, since)
-        .first<{ n: number }>();
+        admin.id,
+        since,
+      );
       expect(told?.n).toBe(0);
     } finally {
       await run("routineMail.settings.update", { textLimitMinor: 1_000_000 }, staff());

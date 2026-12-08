@@ -12,6 +12,7 @@ import {
 import { createCrmDb } from "@composable-os/db";
 import { automationHost } from "../src/automations/host.ts";
 import { extensionHost } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 
 export const db = createCrmDb(env.DB);
 export const host = extensionHost(env);
@@ -26,11 +27,13 @@ export async function createAdmin(): Promise<ActingUser> {
   const id = newId("user");
   const email = `${unique("admin")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, 1, ?, ?, 'admin')",
-  )
-    .bind(id, email, now, now)
-    .run();
+    id,
+    email,
+    now,
+    now,
+  );
   return { id, email, name: "Admin", role: "admin" };
 }
 
@@ -52,11 +55,14 @@ export async function newCustomer(
   )) as { id: string };
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { principal: { kind: "customer", customerId, personId: person.id }, email };
 }
 
@@ -77,7 +83,7 @@ export async function refusal(call: Promise<unknown>) {
 /** A staff user with the member role. */
 export async function createMember(): Promise<ActingUser> {
   const user = await createAdmin();
-  await env.DB.prepare("UPDATE core_user SET role = 'member' WHERE id = ?").bind(user.id).run();
+  await rawSql.run("UPDATE core_user SET role = 'member' WHERE id = ?", user.id);
   return { ...user, role: "member" };
 }
 
@@ -118,17 +124,17 @@ export async function extensionRow(id: string) {
 }
 
 export async function auditFor(operation: string, userId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    actor: string;
+    outcome: string;
+    user_id: string;
+    origin: string;
+    error: string | null;
+  }>(
     "SELECT actor, outcome, user_id, origin, error FROM core_audit WHERE operation = ? AND user_id = ? ORDER BY at, id",
-  )
-    .bind(operation, userId)
-    .all<{
-      actor: string;
-      outcome: string;
-      user_id: string;
-      origin: string;
-      error: string | null;
-    }>();
+    operation,
+    userId,
+  );
   return results;
 }
 
