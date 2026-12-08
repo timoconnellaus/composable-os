@@ -118,7 +118,7 @@ The first client is the gym that stage 27 was built for.
 | 9 | **A client in its own account, and a self-hosted install, stay as built,** on D1 | question 3 |
 | 10 | **Staging is a second deployment** holding every client's staging environment. Each release runs there before live | question 4 |
 | 11 | **The first client starts with its own web app and repository.** The standard web app and settings-only gyms are the next stage, with their own interview | question 5 |
-| 12 | **Workers for Platforms holds each client's own code that has to be a Worker.** In this stage that is a bespoke client's web app: one Worker each, in a namespace, calling the shared host. Later it is also where a client's own gatekeeper would go, as a second Worker. A client's own records, tools and automations stay extensions, run in the host's sandbox. _Note 2026-11-27 (the owner, for step 8): the namespace is not built in step 8. How a client's web app is served (Worker Loader, or an upload to a namespace) waits for stage 75's step 1 spike; step 8 builds cos-front with a holding page as its one target (ADR 0619)._ | question 6, which proposed switching it off |
+| 12 | **Workers for Platforms holds each client's own code that has to be a Worker.** In this stage that is a bespoke client's web app: one Worker each, in a namespace, calling the shared host. Later it is also where a client's own gatekeeper would go, as a second Worker. A client's own records, tools and automations stay extensions, run in the host's sandbox. _Note 2026-11-27 (the owner, for step 8): the namespace is not built in step 8. How a client's web app is served (Worker Loader, or an upload to a namespace) waits for stage 75's step 1 spike; step 8 builds cos-front with a holding page as its one target (ADR 0619)._ _Note 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): withdrawn. No namespace is used; a client's web app is a published screen version served by the host (stage 75)._ | question 6, which proposed switching it off |
 
 ## The design in one page
 
@@ -431,6 +431,8 @@ Steps 2 and 3 can run side by side; 4 and 6 after 3.
 None open. Decisions 7 to 12 answer them.
 
 ## Status
+
+> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): a client's database becomes a schema in Postgres. Steps 1 and 2 (`ClientDb`) are replaced by [stage 67](67-postgres.md) and deleted at its switch; steps 3 to 8 stand; steps 9 to 11 are done on Postgres. Decision 12's namespace is withdrawn.
 
 Spec agreed (owner, 2026-11-23; design confirmed 2026-11-25). No build step is built yet. Each
 build step adds a bullet of its own here (CONTRIBUTING.md, Working in parallel).

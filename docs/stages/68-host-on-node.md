@@ -15,6 +15,11 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architec
 
 Status: **spec proposed (2026-11-26)**. Not built until its interview settles the questions at its end.
 
+> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): Postgres is the only
+> database, so where this spec says two databases read Postgres. Its queues, schedules and
+> workflow engine, kept in Postgres, are to be used on Cloudflare too, woken there by a cron tick
+> or a message. To be revised before its interview.
+
 ## Goal
 
 The host runs as a Node server as well as on Workers. The app and the runner's work start from

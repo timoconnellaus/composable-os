@@ -25,3 +25,5 @@ Read: ADR [0191](../adr/0191-saas-and-enterprise-model.md), ADRs 0001, 0012, 005
 ## Status
 
 - **All steps** — built — PR #43 — SaaS control plane, built against fakes and not deployed: it is deployed on the first sign-up.
+
+> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): parked. It was never deployed, and a host cannot run in a dispatch namespace (stage 46, step 1). Deploying a host into a namespace is removed from the deploy engine (COS-69).
