@@ -20,6 +20,7 @@
 // grantable.
 import { MUST_READ_ENTRY_RE, MUST_READ_MAX } from "@composable-os/sdk";
 import { sql } from "kysely";
+import { valuesEqual } from "../diff.ts";
 import { ForbiddenError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -379,9 +380,7 @@ export async function assertMayChangeMustRead(
   if (!acknowledged) return;
   const { who, managed = [] } = acknowledged.publishable.acknowledge;
   const changed = [who, ...managed].filter(
-    (field) =>
-      field in values &&
-      !(before && JSON.stringify(before[field] ?? null) === JSON.stringify(values[field] ?? null)),
+    (field) => field in values && !(before && valuesEqual(before[field], values[field])),
   );
   const [field] = changed;
   if (field === undefined) return;

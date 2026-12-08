@@ -1,6 +1,6 @@
 // person.erase / organisation.erase: hard delete now, plus the sanctioned audit redaction
 // (ADR 0019). Ordinary updates and deletes of audit rows stay refused.
-import { onPostgres } from "@composable-os/db";
+import { jsonColumnOf, onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -13,6 +13,9 @@ import {
 import { db, rawSql } from "./database.ts";
 import { insertActivity, insertTask } from "./fixtures.ts";
 import { auditChanges, context, createUser, setPreset, timeline, unique } from "./helpers.ts";
+
+/** A JSON column as its value: D1 gives its text, Postgres the parsed `jsonb`. */
+const json = (value: unknown) => jsonColumnOf(db, value);
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -127,16 +130,18 @@ describe("person.erase", () => {
 
     // Audit rows: inputs, results and errors mentioning them are erased; who/when/what kept.
     const created = await auditFor("person.create", member.id);
-    const subjectCreate = created.find(
-      (r) => String(r.input) === '"[erased]"' && r.outcome === "ok",
-    );
-    expect(subjectCreate).toMatchObject({ result: '"[erased]"', actor: "human", risk: "write" });
+    const subjectCreate = created.find((r) => json(r.input) === "[erased]" && r.outcome === "ok");
+    expect({ ...subjectCreate, result: json(subjectCreate?.result) }).toMatchObject({
+      result: "[erased]",
+      actor: "human",
+      risk: "write",
+    });
     const failed = created.find((r) => r.outcome === "error");
-    expect(failed?.input).toBe('"[erased]"');
-    expect(JSON.parse(String(failed?.error))).toEqual({ code: "conflict", message: "[erased]" });
-    const bystanderRow = created.find((r) => String(r.result).includes(bystander.id));
-    expect(String(bystanderRow?.input)).toContain("Bystander");
-    expect((await auditFor("person.changeJob", member.id)).at(-1)?.input).toBe('"[erased]"');
+    expect(json(failed?.input)).toBe("[erased]");
+    expect(json(failed?.error)).toEqual({ code: "conflict", message: "[erased]" });
+    const bystanderRow = created.find((r) => JSON.stringify(json(r.result)).includes(bystander.id));
+    expect(JSON.stringify(json(bystanderRow?.input))).toContain("Bystander");
+    expect(json((await auditFor("person.changeJob", member.id)).at(-1)?.input)).toBe("[erased]");
     const blob = JSON.stringify(
       await rawSql.all(
         "SELECT a.input, a.result, a.error, c.diff FROM core_audit a LEFT JOIN core_audit_changes c ON c.audit_id = a.id",
@@ -147,10 +152,11 @@ describe("person.erase", () => {
     expect(blob).not.toContain("+1 555 0100 999");
 
     // The erase itself is audited and its own row is intact.
-    expect((await auditFor("person.erase", admin.id)).at(-1)).toMatchObject({
+    const eraseRow = (await auditFor("person.erase", admin.id)).at(-1);
+    expect({ ...eraseRow, input: json(eraseRow?.input) }).toMatchObject({
       outcome: "ok",
       risk: "destructive",
-      input: JSON.stringify({ id: person.id }),
+      input: { id: person.id },
     });
     const markers = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_audit_redactions WHERE record_id = ? AND operation = 'person.erase' AND user_id = ?",
@@ -461,7 +467,11 @@ describe("person.erase and the approval queue", () => {
         const stored = JSON.stringify(row).toLowerCase();
         expect(stored).not.toContain(email.toLowerCase());
         expect(stored).not.toContain(person.id.toLowerCase());
-        expect(row).toMatchObject({ input: '"[erased]"', reason: "[erased]", preview: "[]" });
+        expect({ ...row, input: json(row?.input), preview: json(row?.preview) }).toMatchObject({
+          input: "[erased]",
+          reason: "[erased]",
+          preview: [],
+        });
       }
       expect(await pendingRow(applied.actionId)).toMatchObject({ status: "applied" });
       expect(await pendingRow(update.actionId)).toMatchObject({

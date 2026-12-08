@@ -169,7 +169,7 @@ export async function liveContent(
     .select(["version", "content"])
     .where("object_type", "=", object)
     .where("record_id", "=", id)
-    .where("current", "=", 1)
+    .where(sql<boolean>`current`)
     .executeTakeFirst();
   return row
     ? { version: Number(row.version), content: jsonColumn(row.content) as Record<string, unknown> }
@@ -465,7 +465,7 @@ export async function currentVersion(ctx: HandlerContext, object: string, id: st
     .select("version")
     .where("object_type", "=", object)
     .where("record_id", "=", id)
-    .where("current", "=", 1)
+    .where(sql<boolean>`current`)
     .executeTakeFirst();
   return row ? Number(row.version) : null;
 }

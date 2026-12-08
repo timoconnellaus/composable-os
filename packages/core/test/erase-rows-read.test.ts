@@ -4,43 +4,54 @@
 // a lookup that turns into a scan per term or per record shows up. Sync is a hot path: the
 // erased-address check is one primary-key lookup per batch, so it adds at most one row per
 // distinct address.
+//
+// D1 bills rows read; Postgres has no such count (stage 67), so there the file runs the same calls
+// and checks what they do, and the budgets hold on D1 only, going with it at the switch.
 import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, erasedAddresses, invokeByName, newId } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { dialect, db as plain, type RawStatement, rawSql } from "./database.ts";
 import { createUser, unique } from "./helpers.ts";
 
 let rowsRead = 0;
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all") {
-                return async () => {
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+/** D1 only: rows_read of every read (`all`) through the binding. */
+const metered = (binding: D1Database) =>
+  new Proxy(binding, {
+    get(target, prop) {
+      if (prop === "prepare") {
+        return (query: string) => {
+          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
+            new Proxy(stmt, {
+              get(s, p) {
+                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
+                if (p === "all") {
+                  return async () => {
+                    const result = await s.all();
+                    rowsRead += result.meta.rows_read;
+                    return result;
+                  };
+                }
+                const value = Reflect.get(s, p);
+                return typeof value === "function" ? value.bind(s) : value;
+              },
+            });
+          return wrap(target.prepare(query));
+        };
+      }
+      const value = Reflect.get(target, prop);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+const db = dialect === "d1" ? createCrmDb(metered(env.DB)) : plain;
+
+/** seedDatabase's D1 surface over the run's database (D1 or the file's Postgres schema). */
+const seedTarget = {
+  prepare: (sql: string) => rawSql.statement(sql),
+  batch: (statements: unknown[]) => rawSql.batch(statements as RawStatement[]),
+};
 
 let admin: ActingUser;
 const NOTIFICATIONS = 1000;
@@ -48,7 +59,13 @@ const RUNS = 1000;
 
 beforeAll(async () => {
   admin = await createUser("admin");
-  await seedDatabase(env.DB, { people: 3000, organisations: 600, activities: 600, tasks: 400 });
+  await seedDatabase(seedTarget, {
+    people: 3000,
+    organisations: 600,
+    activities: 600,
+    tasks: 400,
+    dialect: dialect === "postgres" ? "postgres" : "sqlite",
+  });
   const now = new Date().toISOString();
   const statements: RawStatement[] = [];
   for (let i = 0; i < NOTIFICATIONS; i++) {
@@ -116,14 +133,14 @@ describe("erase rows read", () => {
       "core_extension_kv",
       "core_search_docs",
       // Erase lists the x_* tables from sqlite_master, a row per table, index and trigger.
-      "sqlite_master",
+      ...(dialect === "d1" ? ["sqlite_master"] : []),
     ]);
     rowsRead = 0;
     await invokeByName("person.erase", { id: person.id }, ctx());
     // Measured 4,362 rows against 7,603 in those tables (each free-text table is read at most
     // once; everything keyed by the subject is an index lookup). Before terms were bound one by
     // one it was 26,962: D1 bills every json_each row a join walks, once per scanned row.
-    expect(rowsRead).toBeLessThan(scanned);
+    if (dialect === "d1") expect(rowsRead).toBeLessThan(scanned);
   });
 });
 
@@ -152,6 +169,6 @@ describe("sync rows read", () => {
     expect([...erased].sort()).toEqual(["gone1999@list.example", "gone7@list.example"]);
     // The json_each list of hashes is walked once and each is probed once: about two rows per
     // address, however long the list is.
-    expect(rowsRead).toBeLessThanOrEqual(addresses.length * 2 + 4);
+    if (dialect === "d1") expect(rowsRead).toBeLessThanOrEqual(addresses.length * 2 + 4);
   });
 });

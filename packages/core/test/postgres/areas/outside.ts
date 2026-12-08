@@ -44,10 +44,10 @@ export const area: PostgresArea = {
   ],
   knownFailures: {
     "test/account-delete.test.ts": [
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
+      // The test expects a flag as 1; Postgres returns true.
       {
         name: "ends the subscription at the period's end, cancels the order, disables and tells admins",
-        until: "the records area",
+        until: "the outside area: the test compares a flag to 1 (read it with flag())",
       },
     ],
     "test/customer-email-change.test.ts": [
@@ -58,10 +58,10 @@ export const area: PostgresArea = {
       },
     ],
     "test/intake-forms-pack.test.ts": [
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
+      // The test expects a flag as 1; Postgres returns true.
       {
         name: "is titled after its form, keeps the rating and marks a ticked 'keep me updated'",
-        until: "the records area",
+        until: "the outside area: the test compares a flag to 1 (read it with flag())",
       },
     ],
     "test/outside-file-review.test.ts": [
