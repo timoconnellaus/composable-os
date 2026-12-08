@@ -10,8 +10,10 @@
 // Read as the host, set-based: one read per staffed object for its shifts, then one each for the
 // people, the kinds' names, the places and the open offers; the warnings from one read of the
 // qualifications and one of the unavailabilities of the people on it. A range is at most 62 days.
+import { dialectOf } from "@composable-os/db";
 import { type RawBuilder, sql } from "kysely";
 import { declaredOf, recordFacts, templateCopies, usable } from "../checklists/index.ts";
+import { ident } from "../extensions/naming.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -21,6 +23,7 @@ import { orgReader, visibleSource } from "../visibility/index.ts";
 import type { StaffWarning } from "./index.ts";
 import { regularOverlaps } from "./index.ts";
 import { kindObjectOf } from "./kinds.ts";
+import { epochSeconds } from "./sql.ts";
 
 /** One shift on the roster. */
 export interface RosterShift {
@@ -147,6 +150,7 @@ export async function rosterRange(
         whose = sql`${sql.ref(who)} IN ${jsonList([...accountOf.keys()])}`;
       }
     }
+    const startSeconds = sql.raw(epochSeconds(ident(starts), dialectOf(ctx.db)));
     const rows = await sql<{
       id: string;
       who: string | null;
@@ -162,10 +166,10 @@ export async function rosterRange(
       FROM ${sql.table(table)}
       WHERE deleted_at IS NULL AND ${sql.ref(state)} IN (${sql.join(def.live.map((s) => sql`${s}`))})
         AND ${sql.ref(starts)} >= ${lo} AND ${sql.ref(starts)} < ${hi}
-        AND CAST(strftime('%s', ${sql.ref(starts)}) AS INTEGER) >= ${range.from}
-        AND CAST(strftime('%s', ${sql.ref(starts)}) AS INTEGER) < ${range.to}
+        AND ${startSeconds} >= ${range.from}
+        AND ${startSeconds} < ${range.to}
         AND ${whose}
-      ORDER BY ${sql.ref(starts)} LIMIT ${PER_OBJECT + 1}`.execute(ctx.db);
+      ORDER BY ${sql.ref(starts)}, id LIMIT ${PER_OBJECT + 1}`.execute(ctx.db);
     if (!rows.rows.length) continue;
     // More than one read gives: the answer says it was cut short (ask for fewer days).
     if (rows.rows.length > PER_OBJECT) {

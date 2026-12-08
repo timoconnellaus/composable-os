@@ -33,9 +33,10 @@ import {
   type AgainstRef,
   addDays,
   assertNoOverlap,
-  changedOne,
   ENTRY_MAX_HOURS,
   entryById,
+  flagValue,
+  guarded,
   HOST,
   hostApproves,
   inLockedPeriod,
@@ -156,7 +157,7 @@ export function unchanged(
     eb("against_object", "is", entry.against_object),
     eb("against_record", "is", entry.against_record),
     eb("note", "is", entry.note),
-    eb("finish_missing", "=", entry.finish_missing),
+    eb("finish_missing", "=", flagValue(flag(entry.finish_missing))),
     eb("held", "is", entry.held),
     eb("updated_at", "=", entry.updated_at),
   ]);
@@ -517,13 +518,15 @@ export const staffingTimeClockOut = defineOperation({
     // Guarded: an entry finished, withdrawn or marked finish missing meanwhile is left as it is,
     // and the call fails rather than answer a finish that was not saved.
     ctx.write(
-      ctx.db
-        .updateTable("core_time_entry")
-        .set(changes)
-        .where("id", "=", open.id)
-        .where("ends", "is", null)
-        .where("finish_missing", "=", 0),
-      changedOne(),
+      ...guarded(
+        ctx.db,
+        ctx.db
+          .updateTable("core_time_entry")
+          .set(changes)
+          .where("id", "=", open.id)
+          .where("ends", "is", null)
+          .where("finish_missing", "=", flagValue(false)),
+      ),
     );
     return {
       id: open.id,
@@ -693,7 +696,6 @@ export const staffingTimeEdit = defineOperation({
       ...(finished && flag(entry.finish_missing)
         ? { held: entry.held ?? ("person" as const) }
         : {}),
-      finish_missing: finished ? 0 : entry.finish_missing,
       ...(entry.state === "rejected" ? { rejected_why: null } : {}),
       ...(input.note !== undefined ? { note: input.note || null } : {}),
       updated_at: ctx.now,
@@ -706,16 +708,23 @@ export const staffingTimeEdit = defineOperation({
     };
     // Guarded: an entry approved or changed meanwhile is left as it is, and the call fails
     // rather than answer a change that was not saved.
+    // Finished, its finish is no longer missing; otherwise it is as it was (the guard says so).
     ctx.write(
-      ctx.db
-        .updateTable("core_time_entry")
-        .set(changes)
-        .where((eb) => unchanged(eb, entry)),
-      changedOne(),
+      ...guarded(
+        ctx.db,
+        ctx.db
+          .updateTable("core_time_entry")
+          .set({ ...changes, ...(finished ? { finish_missing: flagValue(false) } : {}) })
+          .where((eb) => unchanged(eb, entry)),
+      ),
     );
     return {
       id: entry.id,
-      entry: await itemOf(ctx, entry.id, rowOf({ ...changes, id: entry.id }, entry)),
+      entry: await itemOf(
+        ctx,
+        entry.id,
+        rowOf({ ...changes, ...(finished ? { finish_missing: 0 } : {}), id: entry.id }, entry),
+      ),
     };
   },
 });
@@ -754,8 +763,10 @@ export const staffingTimeWithdraw = defineOperation({
     }
     await assertPeriodOpen(ctx, entry.starts);
     ctx.write(
-      ctx.db.deleteFrom("core_time_entry").where((eb) => unchanged(eb, entry)),
-      changedOne(),
+      ...guarded(
+        ctx.db,
+        ctx.db.deleteFrom("core_time_entry").where((eb) => unchanged(eb, entry)),
+      ),
     );
     return { id: entry.id };
   },
