@@ -32,6 +32,7 @@
     "@composable-os/config": "workspace:*",
     "@composable-os/core": "workspace:*",
     "@composable-os/db": "workspace:*",
+    "@composable-os/demo-data": "workspace:*",
     "@composable-os/extension-check": "workspace:*",
     "@composable-os/hosts": "workspace:*",
     "@composable-os/pack-programs": "workspace:*",

@@ -1,7 +1,7 @@
 // What a call costs the database, counted the same way on both runs of a suite (stage 67 step 5;
-// core's suite, and the apps' since step 10): the statements it runs and the round trips they
-// take. `meterDatabase()` (test/database.ts, on either run) gives a handle to pass to the code
-// under test and the counts since the last reset.
+// core's and the apps'): the statements it runs and the round trips they take. `meterDatabase()`
+// (a test's `./database.ts`, on either run) gives a handle to pass to the code under test and the
+// counts since the last reset.
 //
 // Statements and round trips are the honest common measure: the two handles map one call to the
 // same work. A Kysely query is one statement in one round trip on both (a D1 prepare and run; one
@@ -54,6 +54,11 @@ export interface DatabaseMeter {
    * a rows budget on D1 writes `if (meter.rowsRead !== null)`, and the case goes at the switch.
    */
   readonly rowsRead: number | null;
+  /**
+   * D1 only: `meta.rows_written` of every statement run with `all`, `run` or a batch; null on
+   * Postgres. For the overlap, as `rowsRead`.
+   */
+  readonly rowsWritten: number | null;
   /** Which run this is. */
   readonly dialect: "d1" | "postgres";
 }
@@ -68,6 +73,7 @@ class Tally {
   #inRoundTrip = 0;
   schemaScans = 0;
   rowsRead = 0;
+  rowsWritten = 0;
 
   reset(): void {
     this.log = [];
@@ -76,6 +82,7 @@ class Tally {
     this.#inRoundTrip = 0;
     this.schemaScans = 0;
     this.rowsRead = 0;
+    this.rowsWritten = 0;
   }
 
   /** A round trip starts: the statements after this, until the next, are its. */
@@ -119,6 +126,9 @@ class Tally {
       },
       get rowsRead() {
         return dialect === "d1" ? tally.rowsRead : null;
+      },
+      get rowsWritten() {
+        return dialect === "d1" ? tally.rowsWritten : null;
       },
     };
   }
@@ -165,8 +175,12 @@ export function meterD1(binding: D1Database, make: (d1: D1Database) => CrmDb): D
             const scan = tally.statement(sql, params);
             const run = Reflect.get(target, key) as (...a: unknown[]) => Promise<unknown>;
             const result = await run.apply(target, args);
-            const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-            if (key === "all" || key === "run") await rows(scan, meta?.rows_read);
+            const meta = (result as { meta?: { rows_read?: number; rows_written?: number } } | null)
+              ?.meta;
+            if (key === "all" || key === "run") {
+              await rows(scan, meta?.rows_read);
+              tally.rowsWritten += meta?.rows_written ?? 0;
+            }
             return result;
           };
         }
@@ -191,6 +205,7 @@ export function meterD1(binding: D1Database, make: (d1: D1Database) => CrmDb): D
           const results = await target.batch(statements);
           for (const [i, result] of results.entries()) {
             await rows(scans[i] ?? false, result.meta.rows_read);
+            tally.rowsWritten += result.meta.rows_written ?? 0;
           }
           return results;
         };

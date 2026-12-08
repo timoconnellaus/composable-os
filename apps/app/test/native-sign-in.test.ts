@@ -375,12 +375,10 @@ describe("a door account signs in natively", () => {
     // The refresh token is spent.
     const refreshed = await post("/api/v1/auth/refresh", { refreshToken: before.refreshToken });
     expect(refreshed.status).toBe(401);
-    const audit = await db.query
-      .selectFrom("core_audit")
-      .select(["operation", "actor", "user_id"])
-      .where("operation", "=", "deviceSession.signOut")
-      .where("input", "like", `%${before.sessionId}%`)
-      .executeTakeFirst();
+    const audit = await rawSql.first(
+      "SELECT operation, actor, user_id FROM core_audit WHERE operation = 'deviceSession.signOut' AND CAST(input AS text) LIKE ?",
+      `%${before.sessionId}%`,
+    );
     expect(audit).toMatchObject({ actor: "human" });
   });
 

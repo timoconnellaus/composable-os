@@ -309,11 +309,12 @@ export async function buildCacheReport(
   db: Kysely<CoreDatabase>,
   options: { now: string; since?: string | undefined; limit: number },
 ): Promise<{ report: CacheReportExport; truncated: boolean }> {
-  const since = options.since ?? "";
+  // No `since`: every row (an empty string is no instant on Postgres's `timestamptz`).
+  const since = options.since;
   const observations = await db
     .selectFrom("core_ai_cache_observation")
     .selectAll()
-    .where("at", ">=", since)
+    .$if(since !== undefined, (q) => q.where("at", ">=", since as string))
     .orderBy("at", "desc")
     .orderBy("id", "desc")
     .limit(options.limit)
@@ -321,14 +322,14 @@ export async function buildCacheReport(
   const decisions = await db
     .selectFrom("core_ai_compaction_decision")
     .selectAll()
-    .where("at", ">=", since)
+    .$if(since !== undefined, (q) => q.where("at", ">=", since as string))
     .orderBy("at", "desc")
     .limit(options.limit)
     .execute();
   const history = await db
     .selectFrom("core_ai_cache_estimate_history")
     .selectAll()
-    .where("at", ">=", since)
+    .$if(since !== undefined, (q) => q.where("at", ">=", since as string))
     .orderBy("at", "desc")
     .orderBy("id", "desc")
     .limit(options.limit)

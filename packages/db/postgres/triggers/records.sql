@@ -672,13 +672,14 @@ CREATE TRIGGER core_person_link_guard_check BEFORE INSERT ON core_person_link_gu
 
 -- core_extensions ---------------------------------------------------------------------------------
 
--- core_staff_feed_tool_removed (0814): manifest.tools is an object keyed by tool name; SQLite's LIKE is ILIKE
+-- core_staff_feed_tool_removed (0814): manifest.tools is an object keyed by tool name; SQLite's LIKE is ILIKE;
+-- the manifest is json (kept in its key order), so json's functions
 CREATE FUNCTION core_staff_feed_tool_removed() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   DELETE FROM core_staff_feed
   WHERE tool ILIKE 'x.' || NEW.id || '.%'
     AND NOT EXISTS (
-      SELECT 1 FROM jsonb_object_keys(CASE WHEN jsonb_typeof(NEW.manifest -> 'tools') = 'object'
+      SELECT 1 FROM json_object_keys(CASE WHEN json_typeof(NEW.manifest -> 'tools') = 'object'
         THEN NEW.manifest -> 'tools' END) t(key)
       WHERE core_staff_feed.tool = 'x.' || NEW.id || '.' || t.key
     );

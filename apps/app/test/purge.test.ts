@@ -1,6 +1,7 @@
 // The scheduled Trash purge entry (src/server/purge.ts), run in workerd against real D1.
 import { env } from "cloudflare:workers";
 import { GateDeniedError } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { runScheduledMaintenance, runScheduledPurge } from "../src/server/purge.ts";
 import { rawSql } from "./database.ts";
@@ -30,13 +31,13 @@ describe("runScheduledPurge", () => {
     expect(await exists("per_01JC00000000000000000PURGE1")).toBe(false);
     expect(await exists("per_01JC00000000000000000KEEP01")).toBe(true);
 
-    const audit = await rawSql.first(
+    const audit = await rawSql.first<{ origin: unknown }>(
       "SELECT actor, user_id, origin, outcome FROM core_audit WHERE operation = 'trash.purge'",
     );
-    expect(audit).toEqual({
+    expect({ ...audit, origin: jsonColumn(audit?.origin) }).toEqual({
       actor: "automation",
       user_id: "system",
-      origin: '{"surface":"system","automationId":"trash.purge"}',
+      origin: { surface: "system", automationId: "trash.purge" },
       outcome: "ok",
     });
   });
@@ -73,6 +74,6 @@ describe("runScheduledMaintenance", () => {
     const cached = await rawSql.first<{
       tables: string;
     }>("SELECT tables FROM core_storage_stats WHERE id = 1");
-    expect(JSON.parse(cached?.tables ?? "{}")).toMatchObject({ core_extension_runs: 1 });
+    expect(jsonColumn(cached?.tables ?? "{}")).toMatchObject({ core_extension_runs: 1 });
   });
 });

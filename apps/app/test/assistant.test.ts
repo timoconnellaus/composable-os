@@ -15,7 +15,7 @@ import {
   resolveActingUser,
   type ThreadServerFrame,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import {
   type AssistantHttpEnv,
@@ -215,7 +215,7 @@ describe("the in-app assistant", () => {
       user.id,
     );
     expect(audit).toMatchObject({ actor: "assistant", gate: "review", outcome: "review" });
-    expect(JSON.parse(audit?.origin ?? "{}")).toEqual({ surface: "assistant", sessionId: id });
+    expect(jsonColumn(audit?.origin ?? "{}")).toEqual({ surface: "assistant", sessionId: id });
     const approved = (await invokeByName(
       "approval.approve",
       {

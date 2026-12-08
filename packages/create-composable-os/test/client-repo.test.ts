@@ -153,7 +153,22 @@ describe("cos create", () => {
     expect(read(dir, "product.ts")).toContain('mobile: {\n    dir: "apps/mobile",');
     // The app's store identity is there to fill in (stage 63).
     expect(read(dir, "product.ts")).toContain("// app: {");
-    expect(JSON.parse(read(dir, "apps/mobile/package.json")).name).toBe("gym-mobile");
+    const mobilePackage = JSON.parse(read(dir, "apps/mobile/package.json"));
+    expect(mobilePackage.name).toBe("gym-mobile");
+    // The copied Account tab's blocks import packages of their own (native-base's icons): each
+    // block.json's packages are in the app's dependencies, so pnpm install brings them.
+    const lock = JSON.parse(read(dir, "blocks.lock.json")) as Record<string, unknown>;
+    expect(Object.keys(lock)).toContain("native-base");
+    for (const block of Object.keys(lock)) {
+      const manifest = JSON.parse(
+        readFileSync(join(here, "../../../blocks", block, "block.json"), "utf8"),
+      ) as { packages?: Record<string, string> };
+      for (const [name, range] of Object.entries(manifest.packages ?? {})) {
+        expect(mobilePackage.dependencies[name], `${block}: ${name}`).toBe(
+          name.startsWith("@composable-os/") ? "1.0.0" : range,
+        );
+      }
+    }
     // The app's identity comes from product.ts through app.config.ts (stage 63): no app.json.
     expect(existsSync(join(dir, "apps/mobile/app.json"))).toBe(false);
     expect(read(dir, "apps/mobile/app.config.ts")).toContain('from "../../product.ts"');

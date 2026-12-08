@@ -17,14 +17,6 @@ export const list: PostgresList = {
     "test-two-clients/workspace-transfer.test.ts",
   ],
   knownFailures: {
-    // A client on Postgres has no builder's preview copy yet: callAsDraft refuses ("This client has
-    // no preview copy").
-    "test-two-clients/entries.test.ts": [
-      {
-        name: "runs a client's draft scope only for the app, a client's copy, and a runner method (stage 87)",
-        until: "stage 67 step 11's preview copy wired into the client's environment on Postgres",
-      },
-    ],
     // The fixture's stage:trades:inspection entry fails with an internal error in core's product
     // setup on Postgres, so the ledger's $start stays "new".
     "test-two-clients/shipped-stamp.test.ts": [

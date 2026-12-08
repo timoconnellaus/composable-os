@@ -220,6 +220,18 @@ export interface ReleaseManifest {
   commit: string;
   /** GitHub `owner/repo` the release is published from (and attested by). */
   repository: string;
+  /**
+   * The platform the host was built from (stage 92 Part C): its released version and its commit.
+   * The platform's own release names itself; a product repository's names the platform version
+   * it pins. Absent in releases older than stage 92 step 3.
+   */
+  platform?: { version: string; commit: string };
+  /**
+   * The host definition the release was built for (`hosts/<id>/host.ts`, as data; stage 92 Part B):
+   * its names, label, packs and update repository, so the CLI can install a host it does not carry
+   * from `--repo` and the release alone. Absent in releases older than stage 92 step 3.
+   */
+  host?: Readonly<Record<string, unknown>>;
   wranglerVersion: string;
   /** The runtime-extension contract this release's host speaks (ADR 0023). */
   extensionContract: { version: number; supported: number[] };

@@ -1,16 +1,18 @@
+import { ArrowLeftRight, CalendarDays, Truck } from "lucide-react-native";
+import { BackHeader } from "../../../blocks/native-base/back-header.tsx";
 import { Button } from "../../../blocks/native-base/button.tsx";
-import { DatePickerField } from "../../../blocks/native-base/date-picker.tsx";
-import { EmptyState } from "../../../blocks/native-base/empty-state.tsx";
 import { Field } from "../../../blocks/native-base/field.tsx";
 import { List } from "../../../blocks/native-base/list.tsx";
 import { Row } from "../../../blocks/native-base/row.tsx";
 import { Screen } from "../../../blocks/native-base/screen.tsx";
+import { SearchField } from "../../../blocks/native-base/search-field.tsx";
+import { Stepper } from "../../../blocks/native-base/stepper.tsx";
 import { TabBar } from "../../../blocks/native-base/tab-bar.tsx";
 
 const tabs = [
-  { key: "classes", label: "Classes" },
-  { key: "bookings", label: "Bookings" },
-  { key: "account", label: "Account" },
+  { key: "day", label: "My day", icon: CalendarDays },
+  { key: "stock", label: "Van stock", icon: Truck },
+  { key: "transfers", label: "Transfers", icon: ArrowLeftRight },
 ] as const;
 
 const noop = () => {};
@@ -18,37 +20,37 @@ const noop = () => {};
 export default function Preview() {
   return (
     <>
-      <Screen title="Account">
+      <Screen>
+        <BackHeader
+          back="Parts used"
+          onBack={noop}
+          title="Add a part"
+          line="Replace toilet inlet valve · from Van 1"
+        />
+        <SearchField label="Search parts" value="valve" onChangeText={noop} />
         <List>
           {[
-            <Row key="m" title="Unlimited monthly" detail="Renews on 2 April" onPress={noop} />,
-            <Row key="a" title="My agreements" detail="1 to agree to" onPress={noop} />,
+            <Row key="c" title="Cistern inlet valve" detail="2 in Van 1" onPress={noop} />,
+            <Row key="t" title="Tempering valve 15 mm" detail="1 in Van 1" onPress={noop} />,
           ]}
         </List>
-        <Field label="Name" value="Jordan Lee" onChangeText={noop} />
+        <Stepper
+          size="large"
+          label="Cistern inlet valve"
+          caption="2 in Van 1"
+          value={1}
+          max={2}
+          onChange={noop}
+        />
         <Field
-          label="Phone"
-          value="0400 12"
+          label="Job number"
+          value="J-104"
           onChangeText={noop}
-          error="Enter a full phone number."
+          error="No job has this number."
         />
-        <DatePickerField
-          mode="day-month"
-          label="Birthday"
-          caption="Birthday (optional): day and month only"
-          value={{ day: 14, month: 3 }}
-          onSave={noop}
-          onRemove={noop}
-        />
-        <Button label="Save" onPress={noop} />
-        <EmptyState
-          icon="◎"
-          title="You have no subscription"
-          line="Memberships are set up on the business's website."
-          action={{ label: "See memberships", onPress: noop }}
-        />
+        <Button size="large" label="Use 1 on this job" onPress={noop} />
       </Screen>
-      <TabBar tabs={tabs} current="account" onChange={noop} />
+      <TabBar tabs={tabs} current="stock" onChange={noop} />
     </>
   );
 }

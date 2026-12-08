@@ -15,6 +15,11 @@ How releases are built (ADR 0053, ADR 0160, ADR 0161). Deploying them is `packag
   own exactly as it would be built alone, then merges them (`merge.ts`): each product's bundle and
   manifest under its own name and one `SHA256SUMS` listing every file, refused if a part's files
   are not what its own `SHA256SUMS` lists.
+- `--commit <sha>` and `--platform-version <v>` (stage 92 Part C; what `cos release build` passes in
+  a product repository): the manifest's `commit` is the product repository's, and its `platform`
+  names the pinned platform version and this checkout's commit. Without them a release names
+  itself: `platform: { version, commit }` is its own version and commit. The kit's `catalog.json`
+  is read with the platform's own host and catalogue, whatever the build is for.
 - `--images-pushed` (release.yml passes it when its push job pushed this version's checks image,
   `push-checks-image.ts`): the manifest names the container images. Without it, cos-checks'
   entry names none and a fleet runs without the checks sandbox (ADR 1092).
@@ -30,6 +35,12 @@ How releases are built (ADR 0053, ADR 0160, ADR 0161). Deploying them is `packag
 - **Completeness:** `test/release-completeness.test.ts` fails when a pack under `packs/` or a block
   under `blocks/` or `packs/*/blocks/` is not in what a release publishes (the bundle, its client
   kit, the npm packages). Something left out on purpose goes in its allow-list, with why.
+- `npm-packages.ts` builds every npm package, `@composable-os/products` (the product framework,
+  without its `./built` and `./catalogue`, which only a host build has) and
+  `@composable-os/demo-data` among them (stage 92). `check-npm-packages.ts` makes a fresh client
+  repository from them, then a fresh product repository (the fixture product in a repository of its
+  own) and runs `cos product check` against the built release and `cos product test` on this
+  checkout (`--platform-source`).
 - `changelog.ts --tag vX.Y.Z` writes the release notes from PR titles (`--all` for a whole changelog).
 - `inspect-bundle.ts <bundle>` opens a bundle the way deployers do and prints what it holds.
 

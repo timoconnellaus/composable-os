@@ -518,7 +518,7 @@ describe("cos programs import against the real host", () => {
     const mentions = async () =>
       (
         await rawSql.first<{ n: number }>(
-          "SELECT count(*) AS n FROM core_import_key WHERE instr(lower(import_key), lower(?1)) > 0 OR instr(lower(written), lower(?1)) > 0",
+          "SELECT count(*) AS n FROM core_import_key WHERE lower(import_key) LIKE '%' || lower(?1) || '%' OR lower(CAST(written AS text)) LIKE '%' || lower(?1) || '%'",
           ana,
         )
       )?.n ?? 0;
