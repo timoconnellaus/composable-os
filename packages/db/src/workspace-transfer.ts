@@ -14,7 +14,6 @@
 //
 // Exported as `@composable-os/db/workspace-transfer`.
 import { isObjectName, objectNameParts } from "./client-bindings.ts";
-import { postgresRegistryOf, registryKind } from "./client-environment.ts";
 import {
   generationPart,
   hostBindingKey,
@@ -28,6 +27,7 @@ import {
   readPostgresFirstServed,
 } from "./postgres-fleet.ts";
 import { type ClientId, type ClientRecord, clientIdProblem } from "./registry.ts";
+import { postgresRegistryOf, registryKind } from "./registry-kind.ts";
 import { readClient, unfinishedOperation } from "./registry-writes.ts";
 
 /** Which way a transfer goes. */

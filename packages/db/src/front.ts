@@ -24,7 +24,6 @@
 // serves the client's published version (under Worker Loader or by a namespace Worker, as stage
 // 75's spike decides): it implements `WebTarget`, and nothing else here changes.
 import { beingUpdatedResponse, unknownHostResponse } from "./client-entries.ts";
-import { postgresRegistryOf, registryKind } from "./client-environment.ts";
 import { readPostgresWebHostname, type WebHostnameRow } from "./postgres-fleet.ts";
 import {
   type ClientEnvironmentName,
@@ -34,6 +33,7 @@ import {
   isUnder,
   registrableDomain,
 } from "./registry.ts";
+import { postgresRegistryOf, registryKind } from "./registry-kind.ts";
 
 /** What cos-front is bound to on a fleet deployment (and nothing else). */
 export interface FrontEnv {
