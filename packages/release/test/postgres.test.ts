@@ -143,7 +143,8 @@ describe("an install on Postgres", () => {
     expect(database.calls.slice(0, 3)).toEqual(["prepare", "migrate", "writeState"]);
     expect(cf.d1.size).toBe(0);
     expect(cf.creates.filter((c) => c.type === "d1")).toEqual([]);
-    const [[id, config]] = [...cf.hyperdrive];
+    expect(cf.hyperdrive.size).toBe(1);
+    const [id, config] = [...cf.hyperdrive][0] ?? [];
     expect(config?.origin).toMatchObject({
       host: "ep-quiet-sun-123456.ap-southeast-2.aws.neon.tech",
       password: PASSWORD,
