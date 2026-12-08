@@ -114,6 +114,7 @@ here is what made parallel PRs conflict.
 | CW | 1830–1849 | 1140–1149 | Domain briefs and stage 89, Archetypes (`timoconnellaus/archetypes`): `docs/domains/` (trades, insurance, law) and the archetypes spec (`docs/stages/89-archetypes.md`): ADRs 1140 and 1141; migration 1830 for `core_party` | specced |
 | CY | 1870–1889 | 1160–1169 | Stage 91, The product as a whole composition (spec `docs/stages/91-product-composition.md`, `timoconnellaus/product-spec`): setup, features, bindings, demo and scenarios in `products/<id>/`; ADR 1160 written; migration 1870 for step 2's setup ledger; spec agreed 2026-12-03 | specced |
 | CZ | — | 1170–1179 | CI: a quick check on pull requests, the full suite nightly and before a release (`ci/nightly-full-suite`); ADR 1170 written, ADR 0630 amended; no migrations | in flight |
+| DA | 1890–1909 | 1180–1189 | Stage 92, Products in repositories of their own (spec `docs/stages/92-products-in-their-own-repositories.md`, proposed 2026-12-08, `docs/private-products`): the catalogue a build input, the fixture product and host, product repositories' commands, the CRM and the products moved out; ADR 1180 written; no migration expected; each step's numbers are in its Status | specced |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)
