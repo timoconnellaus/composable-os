@@ -230,7 +230,13 @@ async function namedElsewhere(
     .execute()) as { kind: unknown; countries: unknown; active?: unknown }[];
   const named = new Set<string>();
   for (const row of rows) {
-    if (row.kind !== "post" || !flag(row.active) || row.active === false) continue;
+    // An option with no `active` field is on; only one switched off is passed over.
+    if (
+      row.kind !== "post" ||
+      (row.active !== undefined && row.active !== null && !flag(row.active))
+    ) {
+      continue;
+    }
     for (const country of parseCountries(row.countries).countries) named.add(country);
   }
   return named;

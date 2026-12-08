@@ -97,7 +97,10 @@ for (const target of targets) {
     });
     text = text.replace(COMPARE, (all, expr, column, op, digit) => {
       if (!isFlag(column)) return all;
-      if (digit === "0" && nullable.has(column)) return all;
+      // `x === 0` is false for a missing value and `!flag(x)` true: only for a column NOT NULL in
+      // every table, read off a row that is there (no `?.`). An extension's field (`row.active`
+      // of an x_ table) can still be missing: review each `=== 0` the run changes.
+      if (digit === "0" && (nullable.has(column) || expr.includes("?."))) return all;
       flags += 1;
       const truthy = (op === "===") === (digit === "1");
       return `${truthy ? "" : "!"}flag(${expr})`;

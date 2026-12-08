@@ -488,7 +488,7 @@ export async function matchPersonAddresses(
     .select("enabled")
     .where("id", "=", 1)
     .executeTakeFirst();
-  if (!flag(settings?.enabled)) return;
+  if (settings && !flag(settings.enabled)) return;
   const sharing = new Map<string, number>();
   for (const r of rows) {
     if (r.address_folded) sharing.set(r.address_folded, (sharing.get(r.address_folded) ?? 0) + 1);
