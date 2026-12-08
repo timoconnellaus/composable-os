@@ -229,5 +229,6 @@ describe("the provider-text redactor", () => {
         `${shape}: 2N over N, a call, each round: ${ratios.map((r) => r.toFixed(2))}`,
       ).toBeLessThan(3);
     }
-  }, 60_000);
+    // About 12,000 calls: seconds on an idle laptop; a full run beside another took it to 55 s.
+  }, 120_000);
 });
