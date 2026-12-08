@@ -361,7 +361,6 @@ interface Wire {
   describe(message: { type: "P" }): void;
   execute(config: { rows: number }): void;
   sync(): void;
-  sendCopyFail(message: string): void;
   stream: { cork?: () => void; uncork?: () => void };
   on(event: "readyForQuery", listener: () => void): void;
   removeListener(event: "readyForQuery", listener: () => void): void;
@@ -370,7 +369,7 @@ interface Wire {
 /** How a unit ended: its results, or the error it ended with; the connection's state after. */
 type Outcome =
   | { results: QueryResult[]; refused?: Error; status: string | null }
-  | { error: Error; status: string | null; atServer: boolean };
+  | { error: Error; status: string | null; atServer: boolean; discard: boolean };
 
 /**
  * A whole unit as one message group, given to a plain pg client as a "submittable": pg calls
@@ -387,6 +386,7 @@ class OneSyncUnit {
   #error: Error | undefined;
   #wire: Wire | undefined;
   #done = false;
+  #discard = false;
   readonly #ready = () => this.#end();
 
   constructor(
@@ -445,9 +445,17 @@ class OneSyncUnit {
 
   handlePortalSuspended() {}
 
-  /** COPY … FROM STDIN has nothing to read here: refused, which fails the unit. */
-  handleCopyInResponse(wire: Wire) {
-    wire.sendCopyFail("the Postgres handle does not copy from a stream");
+  /**
+   * COPY … FROM STDIN waits for data the handle never sends, and the protocol gives no safe way
+   * back to the group's Sync from there: the unit fails and its connection is discarded, which
+   * rolls back everything the group did.
+   */
+  handleCopyInResponse() {
+    this.#error ??= new Error(
+      "the Postgres handle does not copy from a stream (COPY … FROM STDIN)",
+    );
+    this.#discard = true;
+    this.#end();
   }
 
   handleCopyData() {}
@@ -477,7 +485,7 @@ class OneSyncUnit {
     const status = this.#client.getTransactionStatus() ?? null;
     if (this.#error) {
       const atServer = isPostgresError(this.#error);
-      this.#settle({ error: this.#error, status, atServer });
+      this.#settle({ error: this.#error, status, atServer, discard: this.#discard });
     } else {
       this.#settle({ results: this.#results, refused: this.#refused, status });
     }
@@ -530,6 +538,10 @@ async function runOnConnection(
     });
     if ("error" in outcome) {
       const error = outcome.error;
+      if (outcome.discard) {
+        broken = error;
+        throw error;
+      }
       // Not the server's (a broken socket, a client that cannot be queried): the connection goes.
       if (!outcome.atServer) {
         broken = error;
