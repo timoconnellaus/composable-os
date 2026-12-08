@@ -583,7 +583,14 @@ here (CONTRIBUTING.md, Working in parallel).
   costs one round trip (7 ms) and is what the handle should send. Every closed connection emits an
   `error` event ("This socket has been closed") that needs a listener.
 
-- **Step 2** — not built — needs: step 1 — Errors: the normal form, the decoder, `errors.ts` on a table
+- **Step 2** — built — PR #819 — Errors: the normal form, the decoder, `errors.ts` on a table
+  `@composable-os/db/errors` (`database-error.ts`): `rule` (code, detail), `unique` (table, columns
+  read once from the catalogue), `foreign_key`, `check` (name), `not_null`, `serialization`,
+  `connection`, `unknown`; the Postgres handle throws it as a `DatabaseError`, and on the D1 run
+  the decoder reads SQLite's message, the one place that does until the switch. `errors.ts` maps
+  rule codes and unique keys by a table (`REFUSALS`, `MAPPED_RULE_CODES` for step 3's rule-code
+  check); core's other readers and `sql-export.ts` read the normal form. The baseline generator keeps
+  a named CHECK's name. Left: nothing retries a `serialization` failure yet.
 
 - **Step 3** — built — PR #817 — The baseline: generator, ported triggers, views, checks, guards, date functions, the rule-code check
   The generator (`packages/db/scripts/postgres-baseline/generate.ts`, re-run with

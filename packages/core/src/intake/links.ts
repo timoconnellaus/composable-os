@@ -14,6 +14,7 @@
 // follows every link spends none. An unknown, used, expired or revoked token, a link whose Person
 // was erased or whose form no longer takes answers by link, all get one answer (`linkRefused`).
 import type { CoreDatabase } from "@composable-os/db";
+import { ruleCode } from "@composable-os/db/errors";
 import { PERSONAL_LINK_PARAM, PERSONAL_LINK_PATH } from "@composable-os/sdk";
 import { type Compilable, CompiledQuery, type Kysely } from "kysely";
 import { sha256Hex } from "../digest.ts";
@@ -178,10 +179,10 @@ export async function ensureLink(db: Db, want: LinkFor): Promise<EnsuredLink> {
       })
       .execute();
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes("core_intake_link_once")) return { refused: "once" };
+    const code = ruleCode(error);
+    if (code === "core_intake_link_once") return { refused: "once" };
     // Two sends about one record at once: the database kept one; the other reads it.
-    if (!message.includes("core_intake_link_exists")) throw error;
+    if (code !== "core_intake_link_exists") throw error;
   }
   const made = await existing();
   return made ? answer(made) : { refused: "asked" };
@@ -335,6 +336,5 @@ export async function liveLinksOf(
 
 /** Whether a database failure is migration 1010's refusal of a second use, or a late one. */
 export function isLinkUsedError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error ?? "");
-  return message.includes("core_intake_link_used");
+  return ruleCode(error) === "core_intake_link_used";
 }

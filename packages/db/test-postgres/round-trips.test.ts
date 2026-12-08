@@ -61,11 +61,16 @@ describe("a unit of work", () => {
   });
 
   it("a failed batch costs one round trip too, and is rolled back", async () => {
-    const took = await timed(() =>
+    const fail = () =>
       db
         .batch([q.insertInto("item").values({ id: "g" }), q.insertInto("item").values({ id: "a" })])
-        .catch(() => null),
-    );
+        .catch(() => null);
+    // The first failure on a unique index costs one more, once: its columns are read from the
+    // catalogue for the error's normal form (stage 67 step 2) and kept.
+    const first = await timed(fail);
+    expect(first).toBeGreaterThanOrEqual(2 * DELAY - 5);
+    expect(first).toBeLessThan(3 * DELAY);
+    const took = await timed(fail);
     expect(took).toBeLessThan(2 * DELAY);
     expect(await q.selectFrom("item").select("id").where("id", "=", "g").execute()).toEqual([]);
   });

@@ -181,6 +181,18 @@ export const MODULE_STATE = {
     "client",
     "keyed by the client's staff auth secret the preview ticket key is derived from",
   ],
+  "packages/core/src/errors.ts#BY_RULE": [
+    "independent",
+    "the error table by rule code, worked out once from the code's own REFUSALS",
+  ],
+  "packages/core/src/errors.ts#BY_UNIQUE": [
+    "independent",
+    "the error table's unique keys, worked out once from the code's own REFUSALS",
+  ],
+  "packages/core/src/errors.ts#failures": [
+    "call",
+    "keyed by the operation error one failed call made, gone with it",
+  ],
   "packages/core/src/errors.ts#hasStock": [
     "independent",
     "a lookup function set at load; what it reads is the client's schema",
@@ -268,6 +280,10 @@ export const MODULE_STATE = {
     "the directory per host env; it keys every client's environment by client",
   ],
   "packages/db/src/handle.ts#databases": ["client", "the database each handle reaches, by handle"],
+  "packages/db/src/postgres.ts#uniqueColumns": [
+    "client",
+    "keyed by the connection, then the client's schema and an index's name: the index's column names, no row",
+  ],
   "packages/db/src/postgres.ts#identities": [
     "client",
     "one identity object per Postgres connection and client schema, what databaseOf gives a handle",

@@ -245,10 +245,12 @@ function tableSql(table: TableDef, types: ReadonlyMap<string, PgType>, baseline:
     } else if (column.collate && column.collate.toUpperCase() !== "BINARY") {
       throw new Untranslatable(`${where}: COLLATE ${column.collate}`);
     } else if (column.unique) line += " UNIQUE";
-    for (const c of column.checks) {
+    column.checks.forEach((c, k) => {
       const sql = checkSql(c, types, where);
-      if (sql) line += ` CHECK (${sql})`;
-    }
+      // A named CHECK keeps its name: an error names it (database-error.ts, stage 67 step 2).
+      const named = column.checkNames[k];
+      if (sql) line += `${named ? ` CONSTRAINT ${ident(named)}` : ""} CHECK (${sql})`;
+    });
     if (column.references) {
       baseline.foreignKeys.push(
         `ALTER TABLE ${ident(name)} ADD FOREIGN KEY (${ident(column.name)}) ${referencesSql(column.references, where)};`,
@@ -263,7 +265,7 @@ function tableSql(table: TableDef, types: ReadonlyMap<string, PgType>, baseline:
     else if (c.kind === "unique") constraints.push(`  UNIQUE (${columns})`);
     else if (c.kind === "check") {
       const sql = checkSql(c.tokens, types, where);
-      if (sql) constraints.push(`  CHECK (${sql})`);
+      if (sql) constraints.push(`  ${c.name ? `CONSTRAINT ${ident(c.name)} ` : ""}CHECK (${sql})`);
     } else {
       baseline.foreignKeys.push(
         `ALTER TABLE ${ident(name)} ADD FOREIGN KEY (${columns}) ${referencesSql(c.tokens, where)};`,

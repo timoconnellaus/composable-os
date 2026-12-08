@@ -16,7 +16,11 @@ import { postgresUrl } from "../db/testing/postgres-url.ts";
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
 /** The test files that run on Postgres so far. */
-export const POSTGRES_TEST_FILES = ["test/integration-events.test.ts", "test/raw-sql.test.ts"];
+export const POSTGRES_TEST_FILES = [
+  "test/integration-events.test.ts",
+  "test/raw-sql.test.ts",
+  "test/database-errors.test.ts",
+];
 
 /**
  * Cases that fail on Postgres until a later step, by file and name, with why. Each runs as

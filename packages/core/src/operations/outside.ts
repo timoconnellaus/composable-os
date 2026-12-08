@@ -20,7 +20,7 @@
 // match for an account that holds bookingSystem:manage, to explain them.
 import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
-import { ConflictError, ForbiddenError, ValidationError } from "../errors.ts";
+import { ConflictError, ForbiddenError, ruleRaised, ValidationError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import {
   clearMappingStatement,
@@ -947,7 +947,7 @@ export const outsideFileLoad = defineOperation({
   // The load's guard failed its batch: the copy moved between its plan and its write (an erase,
   // a link, another load): nothing was written (the review, S3).
   explainFailure: async (error) =>
-    /core_outside_stale/.test(`${error.message} ${JSON.stringify(error.details ?? null)}`)
+    ruleRaised(error) === "core_outside_stale"
       ? new ConflictError(STALE, { rule: "outside_preview_stale" })
       : null,
   async handler(input, ctx) {

@@ -89,6 +89,8 @@ an instant), it stays `text` by judgment, marked TWO KINDS, until core splits or
 
 ## How the generator translates checks, defaults and indexes
 
+- A named check keeps its name (`CONSTRAINT core_capacity_within_places CHECK …`): the error
+  normal form (`src/database-error.ts`, step 2) names a failed check by it, and core reads two.
 - A check the type now holds is dropped: `x IN (0, 1)` of a boolean, `json_valid(x)`, a
   `GLOB` or `length()` of a date or time shape.
 - A flag compared with `0` or `1` becomes `x` or `NOT x`; a flag's default `0`/`1`
@@ -109,7 +111,8 @@ final form.
 
 - **The rule code is the whole message.** `RAISE(ABORT, 'core_x')` is
   `RAISE EXCEPTION 'core_x'` (SQLSTATE P0001, raise_exception), so the error decoder (step 2)
-  reads the same code SQLite's message carried. A message SQLite builds with data
+  reads the same code SQLite's message carried: the first word of the message is the code, the
+  rest its detail. A message SQLite builds with data
   (`'core_allowance_refused ' || json_object(…)`) keeps that shape with `format()`.
 - **`RAISE(IGNORE)` is `RETURN NULL`** from a `BEFORE … FOR EACH ROW` trigger: the row is not
   written and the statement goes on. A trigger that lets the row through ends `RETURN NEW` (`OLD`
