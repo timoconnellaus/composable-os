@@ -46,6 +46,7 @@ import programs from "../../../packs/programs/index.ts";
 import { apiContext, handleApi } from "../src/server/http/api.ts";
 import { mediaStoreFor } from "../src/server/media.ts";
 import { boundTestEnv } from "./bound-env.ts";
+import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
@@ -328,11 +329,11 @@ afterAll(() => setVideoHost(undefined));
 
 const courseId = async (key: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ record_id: string }>(
       "SELECT record_id FROM core_import_key WHERE object_type = ? AND import_key = ?",
+      COURSE,
+      key,
     )
-      .bind(COURSE, key)
-      .first<{ record_id: string }>()
   )?.record_id as string;
 
 describe("cos courses import against the real host (ADR 0495)", () => {
@@ -458,9 +459,10 @@ describe("cos courses import against the real host (ADR 0495)", () => {
     );
     expect(mine).toHaveLength(4);
     expect(mine.find((e) => e.values.holder === people.cy?.personId)?.values.completed).toBe(true);
-    const orders = await env.DB.prepare("SELECT count(*) AS n FROM core_order WHERE person_id = ?")
-      .bind(people.ana?.personId)
-      .first<{ n: number }>();
+    const orders = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_order WHERE person_id = ?",
+      people.ana?.personId,
+    );
     expect(orders?.n).toBe(0);
     // Progress by the lesson's sourceId.
     const progress = await invoke(
@@ -601,9 +603,9 @@ describe("cos courses import against the real host (ADR 0495)", () => {
     });
     // The caption route takes a staff device token only: a cookie, or none, is refused.
     const id = (
-      await env.DB.prepare("SELECT id FROM core_media WHERE kind = 'video' LIMIT 1").first<{
+      await rawSql.first<{
         id: string;
-      }>()
+      }>("SELECT id FROM core_media WHERE kind = 'video' LIMIT 1")
     )?.id;
     const refused = await serve(
       new Request(`${ORIGIN}/api/v1/media/${id}/captions?language=fr`, {

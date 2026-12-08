@@ -780,7 +780,7 @@ here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 9** — not built — needs: step 2, step 4, step 6, step 7, step 8 — Core's suite green
 
-- **Step 10** — in progress — branch `postgres-step-10-registry` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
+- **Step 10** — in progress — branch `postgres-step-10-host` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
   **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1
   path and chosen by `COS_REGISTRY = "postgres"` with a `HYPERDRIVE` binding (`hostMode` fails
   closed on one without the other, or with `REGISTRY` bound too). `packages/db/postgres/registry.sql`:
@@ -810,16 +810,39 @@ here (CONTRIBUTING.md, Working in parallel).
   record a Postgres client's version from the baseline it was made with; schemas are kept apart by
   the path, not by privilege (one role reaches every schema by a qualified name; step 8's reader
   role limits query SQL); a client on Postgres has no builder's preview copy until step 11.
-  **Left for step 10's later parts:** sign-in (`packages/auth` handed the client's handle or
-  connection and schema in place of the D1 binding); the app's and runner's raw statements (5 and 9
-  `.prepare(` outside tests, on `env.DB`, which is a CrmDb on Postgres) and the other readers of
-  `env.REGISTRY` on a request's path (`front.ts`, `workspace-transfer.ts`, `apps/app/src/server/health.ts`)
-  and the operator's (`operator.ts`, `registry-writes.ts`, `registry-senders.ts`: step 11);
-  the app's and runner's suites on Postgres (the fixtures codemod over their 34 and 102 files, the
-  two-client suites with a fleet on Postgres); `HostBindings.DB`'s type (a `D1Database` until the
-  switch); the Workers' `HYPERDRIVE` binding and `COS_REGISTRY` in their wrangler configuration and
-  the deploy engine (step 12); bundling `registry.sql` and the baseline for the operator's Worker
-  (step 11); a single-client deployment on Postgres (`DB` as one schema's handle, step 12).
+  **Part 2, built (PR #835):** sign-in: `packages/auth` takes the client's handle (`AuthDatabase`, a
+  CrmDb or the D1 binding it wraps) and its five raw statements are Kysely on it; on D1 better-auth
+  is still given the binding, on Postgres its Kysely adapter as `"postgres"` over the handle's
+  `query` with `transaction: false` and a plugin that reads its date columns as `Date`s (with dates
+  supported the adapter converts nothing back, and the handle returns instants as strings);
+  `test-postgres/sign-in.test.ts` (the first admin, sign-in, the session, sign-out, an expired
+  session, a deactivated person, an invite's staff code with its grants, a customer's code). The
+  app's 5 and the runner's 9 raw statements through `createCrmDb(env.DB)` in the overlap form;
+  `getMigrationLevel` takes a handle. The other readers of the registry on a request's path
+  (`front.ts`, `workspace-transfer.ts`, the app's health) read D1 or the Postgres registry by
+  `registryKind` (`postgresRegistryOf` and four readers in `postgres-fleet.ts`;
+  `test-postgres/registry-readers.test.ts`). `HostBindings.DB` is `D1Database | CrmDb`, as are the
+  app's support, operations and updater environments. The fixtures codemod over the app's tests (129
+  calls in 34 files) and the runner's (564 in 102, 7 by hand), each with a `test/database.ts`; a
+  Postgres run for each app (`vitest.postgres.config.ts`, `COS_TEST_DB=postgres`: a `HYPERDRIVE`
+  binding, `env.DB` the handle for a schema of the test file's own built from the baseline;
+  `@composable-os/db/testing/postgres-suite`), run by each app's test script in every shard, CI's
+  app and runner shards given the Postgres service. The lists (`apps/*/test/postgres/list.ts`) are
+  from CI's survey of every file: 47 of the app's 98 pass whole, 8 of the 86 runner files surveyed
+  (its second shard's 43 were not: that shard's D1 run failed first, since fixed); most listed files
+  read little SQL, the rest wait on core's SQL (step 5's areas). Deviations: better-auth's
+  `validateSchema` is off on Postgres (it reads every schema's tables, on each request's instance);
+  on Postgres `/api/health` reports the schema behind until the switch (the baseline's 1870 against
+  `CORE_SCHEMA_VERSION`, as part 1 found for the directory).
+  **Left of step 10:** the two-client suites on a Postgres fleet: their set-up writes the registry
+  through `registry-writes.ts` and `setUpTwoClients` on D1 (the operator's writers, step 11), and
+  the entries use the fixed `registry` and `c_<id>` schemas, which a shared local database cannot
+  give each run; the runner's second shard surveyed; the apps' lists grown as step 5's areas land;
+  `HostBindings.DB`'s `D1Database` half and the apps' `Env.DB` from `wrangler types` (the switch).
+  Not this step's: the operator's readers and writers (`operator.ts`, `registry-writes.ts`,
+  `registry-senders.ts`) and bundling `registry.sql` and the baseline (step 11); the Workers'
+  `HYPERDRIVE` binding and `COS_REGISTRY` in wrangler, the deploy engine, a single-client
+  deployment on Postgres and local development (step 12).
 
 - **Step 11** — built — PR #841 — The operator's commands and the builder's preview copy, beside the
   D1 path and switched as step 10's host is (`COS_REGISTRY = "postgres"` with `HYPERDRIVE`; `cos`

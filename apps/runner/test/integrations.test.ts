@@ -9,6 +9,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { extensionHost } from "../src/index.ts";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, hostFor, integrationRuntime } from "../src/integrations/runtime.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, unique } from "./helpers.ts";
 
 const integrations = integrationRuntime(env);
@@ -364,15 +365,14 @@ describe("sync", () => {
     });
     await op(member, "connection.syncNow", { id: connection.id });
 
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.all<{ id: string; subject: string; body: string; body_ref: string }>(
       "SELECT id, subject, body, body_ref FROM core_activity WHERE external_key LIKE ? ORDER BY subject",
-    )
-      .bind(`email:%.${ext}@mail.test`)
-      .all<{ id: string; subject: string; body: string; body_ref: string }>();
+      `email:%.${ext}@mail.test`,
+    );
     // Inside the window only, and never the restricted one.
-    expect(rows.results.map((r) => r.subject)).toEqual(["About recent"]);
+    expect(rows.map((r) => r.subject)).toEqual(["About recent"]);
     const body = await op<{ body: string; full: boolean }>(member, "activity.getBody", {
-      id: rows.results[0]?.id,
+      id: rows[0]?.id,
     });
     expect(body).toMatchObject({ body: "Body of recent", full: true });
 
@@ -385,7 +385,7 @@ describe("sync", () => {
       "SELECT count(*) AS n FROM core_integration_event WHERE payload LIKE '%classified%' OR payload LIKE '%Restricted plans%'",
       "SELECT count(*) AS n FROM core_audit WHERE input LIKE '%Restricted plans%' OR input LIKE '%classified%'",
     ]) {
-      expect((await env.DB.prepare(sql).first<{ n: number }>())?.n, sql).toBe(0);
+      expect((await rawSql.first<{ n: number }>(sql))?.n, sql).toBe(0);
     }
     const objects = await env.BLOBS.list();
     for (const object of objects.objects) {
@@ -398,21 +398,21 @@ describe("sync", () => {
     expect(await provider.hookCount()).toBeGreaterThanOrEqual(1);
     await message("pushed", 0);
     await op(member, "connection.syncNow", { id: connection.id });
-    const pushed = await env.DB.prepare(
+    const pushed = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_activity WHERE external_key = ?",
-    )
-      .bind(`email:pushed.${ext}@mail.test`)
-      .first<{ n: number }>();
+      `email:pushed.${ext}@mail.test`,
+    );
     expect(pushed?.n).toBe(1);
 
     // A delete in the mailbox propagates.
     await provider.deleteMessage("recent");
     await op(member, "connection.syncNow", { id: connection.id });
-    const gone = await env.DB.prepare("SELECT deleted_at FROM core_activity WHERE id = ?")
-      .bind(rows.results[0]?.id)
-      .first<{ deleted_at: string | null }>();
+    const gone = await rawSql.first<{ deleted_at: string | null }>(
+      "SELECT deleted_at FROM core_activity WHERE id = ?",
+      rows[0]?.id,
+    );
     expect(gone?.deleted_at).not.toBeNull();
-    expect(await env.BLOBS.get(rows.results[0]?.body_ref ?? "")).toBeNull();
+    expect(await env.BLOBS.get(rows[0]?.body_ref ?? "")).toBeNull();
   });
 
   it("propagates deletes a provider reports only by no longer listing them", async () => {
@@ -439,9 +439,10 @@ describe("sync", () => {
     await op(member, "connection.syncNow", { id: connection.id });
     const key = `email:quiet.${ext}@mail.test`;
     const live = () =>
-      env.DB.prepare("SELECT deleted_at FROM core_activity WHERE external_key = ?")
-        .bind(key)
-        .first<{ deleted_at: string | null }>();
+      rawSql.first<{ deleted_at: string | null }>(
+        "SELECT deleted_at FROM core_activity WHERE external_key = ?",
+        key,
+      );
     expect((await live())?.deleted_at).toBeNull();
     // Gone from the mailbox with no change recorded (like Gmail or Outlook without a feed).
     await provider.dropMessage("quiet");
@@ -462,11 +463,10 @@ describe("sync", () => {
     const { connection, calendar } = await syncedConnection(member, "metadata");
     await op(member, "connection.setSync", { id: connection.id, mail: null, calendar });
     await op(member, "connection.syncNow", { id: connection.id });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT type, subject, disclosure FROM core_activity WHERE external_key = ?",
-    )
-      .bind(`ical:e1.${ext}@cal.test`)
-      .first();
+      `ical:e1.${ext}@cal.test`,
+    );
     expect(row).toMatchObject({ type: "meeting", subject: "Intro call", disclosure: "metadata" });
   });
 
@@ -703,11 +703,10 @@ export default () => call(${JSON.stringify(connection.id)}, "OUTBOX", "send", { 
           }),
         ) as Promise<{ ok: boolean; value: { value: { status: string } }; error?: unknown }>;
       const checkOf = async () => {
-        const row = await env.DB.prepare(
+        const row = await rawSql.first<{ outbound_check: string | null }>(
           "SELECT outbound_check FROM core_pending_action WHERE connection_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
-        )
-          .bind(connection.id)
-          .first<{ outbound_check: string | null }>();
+          connection.id,
+        );
         return JSON.parse(row?.outbound_check ?? "null") as {
           recipientsChecked: boolean;
           findings: { kind: string }[];

@@ -51,7 +51,11 @@ import {
 
 /** What this module needs of a Worker's `env`: its D1 binding, and on a many-client host more. */
 export interface HostBindings {
-  DB: D1Database;
+  /**
+   * The client's database: the D1 binding (or cos-client-db's `ClientDb` over it), or on a fleet
+   * on Postgres its schema's handle (stage 67 step 10). `createCrmDb` takes either.
+   */
+  DB: D1Database | CrmDb;
   /** The registry. Bound only on a host that serves many clients. */
   REGISTRY?: D1Database;
   /**

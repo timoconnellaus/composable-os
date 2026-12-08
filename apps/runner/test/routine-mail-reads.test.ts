@@ -8,6 +8,7 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 import { runMomentDateRelative } from "../src/automations/schedule.ts";
+import { rawSql } from "./database.ts";
 import { run, unique } from "./helpers.ts";
 import {
   booked,
@@ -35,11 +36,12 @@ useRoutineMail();
 // ---- The third review: how the mail check reads the marks (ADR 0590) ---------------------------
 
 const markOf = async (object: string, id: string, field: string) =>
-  env.DB.prepare(
+  rawSql.first<{ standing: string }>(
     "SELECT standing FROM core_value_mark WHERE object_type = ? AND record_id = ? AND field = ?",
-  )
-    .bind(object, id, field)
-    .first<{ standing: string }>();
+    object,
+    id,
+    field,
+  );
 
 /** A Person a person made, with a pass, and an address the AI then swaps in. */
 async function swapped(label: string) {
@@ -67,11 +69,14 @@ describe("an address is its own (the third review, A1 and A2)", { timeout: 90_00
     const { personId, attacker } = await swapped("a1");
     // The attacker signs in with it: the sign-in matches the Person by that address.
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-    )
-      .bind(`cus_${unique("a1")}`, personId, attacker, now, now)
-      .run();
+      `cus_${unique("a1")}`,
+      personId,
+      attacker,
+      now,
+      now,
+    );
     const out = await bookFor(personId);
     const [row] = await rowsFor(out.bookingId as string);
     expect(row).toMatchObject({ recipient: attacker, status: "waiting", routine: 0 });
@@ -81,13 +86,11 @@ describe("an address is its own (the third review, A1 and A2)", { timeout: 90_00
 
   it("A2: an address an AI put on a Person stays held after an order of the Person is paid from it", async () => {
     const { personId, attacker } = await swapped("a2");
-    const cols = (
-      await env.DB.prepare("PRAGMA table_info(core_order)").all<{
-        name: string;
-        notnull: number;
-        dflt_value: string | null;
-      }>()
-    ).results;
+    const cols = await rawSql.all<{
+      name: string;
+      notnull: number;
+      dflt_value: string | null;
+    }>("PRAGMA table_info(core_order)");
     const vals: Record<string, unknown> = {
       id: `ord_${unique("a2")}`,
       person_id: personId,
@@ -105,11 +108,10 @@ describe("an address is its own (the third review, A1 and A2)", { timeout: 90_00
       if (c.notnull && c.dflt_value === null && !(c.name in vals)) vals[c.name] = 0;
     }
     const names = Object.keys(vals);
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_order (${names.join(",")}) VALUES (${names.map(() => "?").join(",")})`,
-    )
-      .bind(...names.map((n) => vals[n]))
-      .run();
+      ...names.map((n) => vals[n]),
+    );
     const out = await bookFor(personId);
     const [row] = await rowsFor(out.bookingId as string);
     expect(row).toMatchObject({ recipient: attacker, status: "waiting", routine: 0 });
@@ -168,13 +170,10 @@ describe("every relation on the way is shown (the third review, B1)", { timeout:
     let reminder: Row | undefined;
     await vi.waitFor(
       async () => {
-        const rows = (
-          await env.DB.prepare(
-            "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.reminder'",
-          )
-            .bind(bookingId)
-            .all<Row>()
-        ).results;
+        const rows = await rawSql.all<Row>(
+          "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.reminder'",
+          bookingId,
+        );
         reminder = rows.find((r) => r.status !== "ready" && r.status !== "sending");
         expect(reminder).toBeTruthy();
       },
@@ -202,10 +201,7 @@ describe("what the marks cost (the third review, C1)", { timeout: 120_000 }, () 
       timezone: "Australia/Sydney",
     });
     const count = async () =>
-      Number(
-        (await env.DB.prepare("SELECT count(*) AS n FROM core_value_mark").first<{ n: number }>())
-          ?.n,
-      );
+      Number((await rawSql.first<{ n: number }>("SELECT count(*) AS n FROM core_value_mark"))?.n);
     const before = await count();
     await run(
       "recurring.generate",
@@ -285,21 +281,23 @@ describe("an approval clears only its own email (the third review, E1)", {
     expect(parRow?.held_reason).toContain(`${attacker} (ai)`);
     const kidSources = JSON.parse(
       (
-        await env.DB.prepare("SELECT sources FROM core_routine_mail WHERE id = ?")
-          .bind(kidRow?.id)
-          .first<{ sources: string }>()
+        await rawSql.first<{ sources: string }>(
+          "SELECT sources FROM core_routine_mail WHERE id = ?",
+          kidRow?.id,
+        )
       )?.sources ?? "[]",
     ) as { r: string }[];
     expect(kidSources.some((s) => s.r === parent.id)).toBe(false);
     // Gatekeeper actions are decided in order: the emails earlier tests left waiting are rejected
     // first, then whichever of these two was queued first is decided first.
     const earlier = (
-      await env.DB.prepare(
+      await rawSql.all<{ id: string }>(
         "SELECT id FROM core_pending_action WHERE status = 'pending' AND connection_id = ? AND id < ? AND id <> ? ORDER BY id",
+        mailConnection,
+        String(kidRow?.pending_action_id),
+        String(parRow?.pending_action_id),
       )
-        .bind(mailConnection, String(kidRow?.pending_action_id), String(parRow?.pending_action_id))
-        .all<{ id: string }>()
-    ).results.map((r) => r.id);
+    ).map((r) => r.id);
     if (earlier.length) await run("approval.reject", { actionIds: earlier }, staff());
     const approve = () =>
       run("approval.approve", { actionIds: [kidRow?.pending_action_id] }, staff());
@@ -323,13 +321,10 @@ describe("an approval clears only its own email (the third review, E1)", {
     let all: Row[] = [];
     await vi.waitFor(
       async () => {
-        all = (
-          await env.DB.prepare(
-            "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.change'",
-          )
-            .bind(out.bookingId)
-            .all<Row>()
-        ).results;
+        all = await rawSql.all<Row>(
+          "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.change'",
+          out.bookingId,
+        );
         expect(all.filter((r) => r.status !== "ready" && r.status !== "sending").length).toBe(2);
       },
       { timeout: 30_000, interval: 200 },
@@ -349,13 +344,11 @@ describe("erasure takes the marks of the person's orders (the third review, 6b)"
   it("an erased person's order keeps no mark", async () => {
     const who = await member("erase6b");
     const orderId = `ord_${unique("e6b")}`;
-    const cols = (
-      await env.DB.prepare("PRAGMA table_info(core_order)").all<{
-        name: string;
-        notnull: number;
-        dflt_value: string | null;
-      }>()
-    ).results;
+    const cols = await rawSql.all<{
+      name: string;
+      notnull: number;
+      dflt_value: string | null;
+    }>("PRAGMA table_info(core_order)");
     const vals: Record<string, unknown> = {
       id: orderId,
       person_id: who.personId,
@@ -373,23 +366,21 @@ describe("erasure takes the marks of the person's orders (the third review, 6b)"
       if (c.notnull && c.dflt_value === null && !(c.name in vals)) vals[c.name] = 0;
     }
     const names = Object.keys(vals);
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_order (${names.join(",")}) VALUES (${names.map(() => "?").join(",")})`,
-    )
-      .bind(...names.map((n) => vals[n]))
-      .run();
-    await env.DB.prepare(
+      ...names.map((n) => vals[n]),
+    );
+    await rawSql.run(
       "INSERT INTO core_value_mark (object_type, record_id, field, value_hash, standing, by_id, at) VALUES ('order', ?, 'email', 'h', 'customer', NULL, ?)",
-    )
-      .bind(orderId, new Date().toISOString())
-      .run();
+      orderId,
+      new Date().toISOString(),
+    );
     await run("person.erase", { id: who.personId }, staff());
     expect(await markOf("order", orderId, "email")).toBeNull();
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_value_mark WHERE record_id = ?",
-    )
-      .bind(who.personId)
-      .first<{ n: number }>();
+      who.personId,
+    );
     expect(Number(left?.n)).toBe(0);
   });
 });
@@ -407,9 +398,7 @@ describe("an address the host cannot be sure of (the fourth review, L5)", {
     await givePass(person.id);
     // A trailing dot: an address the host's pattern does not take (written outside the rules).
     const odd = `${own}.`;
-    await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-      .bind(odd, person.id)
-      .run();
+    await rawSql.run("UPDATE core_person_emails SET email = ? WHERE person_id = ?", odd, person.id);
     const out = await bookFor(person.id);
     const [row] = await rowsFor(out.bookingId as string);
     // Kept, failed with the reason, in the log staff read: not sent, not dropped.

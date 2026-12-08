@@ -17,6 +17,7 @@ import { type ApiEnv, apiContext } from "../src/server/http/api.ts";
 import { handleBound } from "../src/server/http/bound.ts";
 import type { McpEnv } from "../src/server/mcp/handler.ts";
 import { runOperation } from "../src/server/operations.ts";
+import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, type TestUser, testEnv, unique } from "./mcp-helpers.ts";
 
 const CUSTOMER_SECRET = "customer-secret-for-the-pdf-routes-456";
@@ -128,24 +129,22 @@ beforeAll(async () => {
     change: "small",
   });
   versionId = version.id;
-  const hash = await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-    .bind(versionId)
-    .first<{ hash: string }>();
+  const hash = await rawSql.first<{ hash: string }>(
+    "SELECT hash FROM core_agreement_version WHERE id = ?",
+    versionId,
+  );
   // Ada's acceptance, as `accept.ts` writes it (the route's subject is the download, not agreeing).
   acceptanceId = `aga_${unique("pdf")}`;
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id, by, email, how, typed_name, channel, accepted_at) VALUES (?, ?, ?, ?, ?, 'self', ?, 'typed', 'Fixture Name', 'web', ?)",
-  )
-    .bind(
-      acceptanceId,
-      documentId,
-      versionId,
-      hash?.hash,
-      ada.personId,
-      ada.email,
-      new Date().toISOString(),
-    )
-    .run();
+    acceptanceId,
+    documentId,
+    versionId,
+    hash?.hash,
+    ada.personId,
+    ada.email,
+    new Date().toISOString(),
+  );
 }, 60_000);
 
 async function expectPdf(response: Response): Promise<Uint8Array> {
@@ -220,11 +219,10 @@ describe("staff", () => {
     );
     expect(new TextDecoder("latin1").decode(blank)).not.toContain(acceptanceId);
     // Every staff download of a signed PDF is audited.
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ result: string }>(
       "SELECT result FROM core_audit WHERE operation = 'agreement.acceptance.pdf' AND result LIKE ?",
-    )
-      .bind(`%${acceptanceId}%`)
-      .first<{ result: string }>();
+      `%${acceptanceId}%`,
+    );
     expect(row?.result).toBeTruthy();
     expect(row?.result).not.toContain("Fixture Name");
   });

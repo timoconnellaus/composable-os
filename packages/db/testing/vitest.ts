@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { type ClientDbCaller, clientDbCallerProps } from "../src/client-proofs.ts";
+import { postgresUrl } from "./postgres-url.ts";
 
 /** The variable and the value that switch a suite to a client's database. */
 export const TEST_DB_VAR = "COS_TEST_DB";
@@ -42,15 +43,33 @@ export function usingClientDb(env: NodeJS.ProcessEnv = process.env): boolean {
   return env[TEST_DB_VAR] === CLIENT_DB_MODE;
 }
 
+/**
+ * The value that runs a suite on Postgres (stage 67 step 10): `env.DB` is the handle for a schema of
+ * the test file's own, reached through a `HYPERDRIVE` binding to the local Postgres
+ * (postgres-env-db.ts). An app's `vitest.postgres.config.ts` sets it (postgres-suite.ts).
+ */
+export const POSTGRES_MODE = "postgres";
+
+export function usingPostgres(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env[TEST_DB_VAR] === POSTGRES_MODE;
+}
+
+/** The setup file that puts the file's schema where `env.DB` was, on Postgres. */
+export const POSTGRES_SETUP_FILE = fileURLToPath(
+  new URL("./postgres-env-db.ts", import.meta.url).href,
+);
+
 /** The setup file that swaps `env.DB`; it runs before the suite's own setup files. */
-export const CLIENT_DB_SETUP_FILE = fileURLToPath(new URL("./use-client-db.ts", import.meta.url));
+export const CLIENT_DB_SETUP_FILE = fileURLToPath(
+  new URL("./use-client-db.ts", import.meta.url).href,
+);
 
 let bundled: Promise<string> | undefined;
 
 /** testing/client-db-worker.ts as one module, built once per run. */
 function clientDbWorkerScript(): Promise<string> {
   bundled ??= build({
-    entryPoints: [fileURLToPath(new URL("./client-db-worker.ts", import.meta.url))],
+    entryPoints: [fileURLToPath(new URL("./client-db-worker.ts", import.meta.url).href)],
     bundle: true,
     format: "esm",
     platform: "neutral",
@@ -73,6 +92,10 @@ interface MiniflareLike {
  * unchanged otherwise.
  */
 export async function withClientDb<T extends MiniflareLike>(miniflare: T): Promise<T> {
+  if (usingPostgres()) {
+    const hyperdrives = (miniflare as { hyperdrives?: Record<string, string> }).hyperdrives;
+    return { ...miniflare, hyperdrives: { ...hyperdrives, HYPERDRIVE: postgresUrl() } };
+  }
   return usingClientDb() ? addClientDb(miniflare) : miniflare;
 }
 
@@ -154,6 +177,13 @@ export async function addClientDbService<T extends MiniflareLike>(
 
 /** The suite's setup files, with the swap first when the suite runs on a client's database. */
 export function clientDbSetupFiles(setupFiles: string[]): string[] {
+  // On Postgres the schema is built from the baseline: the SQLite migrations are not applied.
+  if (usingPostgres()) {
+    return [
+      POSTGRES_SETUP_FILE,
+      ...setupFiles.filter((file) => !/apply-migrations\.ts$/.test(file)),
+    ];
+  }
   return usingClientDb() ? [CLIENT_DB_SETUP_FILE, ...setupFiles] : setupFiles;
 }
 

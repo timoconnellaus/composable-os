@@ -1,3 +1,4 @@
+import type { CrmDb } from "@composable-os/db";
 // The UI adapter for the operations registry (ADR 0003): turns a signed-in Principal plus an
 // operation name and input into a pipeline invocation. Framework-free so it is tested directly in
 // workerd; `call-operation.ts` wraps it in a TanStack Start server function, and `#/lib/operations`
@@ -45,7 +46,7 @@ import { runner } from "./runner.ts";
 import { updaterRuntimeFor } from "./updater.ts";
 
 export interface OperationsEnv extends AiAppEnv, DeskEnv {
-  DB: D1Database;
+  DB: D1Database | CrmDb;
   /** Deploy-time approval floor (ADR 0011), JSON. Empty means none. */
   APPROVAL_FLOOR?: string;
   /** Days before a pending action expires (ADR 0022). Default 7. */

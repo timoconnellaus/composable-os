@@ -29,6 +29,7 @@ import { productById } from "@composable-os/products/built";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, install, source } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -109,11 +110,10 @@ beforeAll(async () => {
 
 /** The record the fixture's setup entry `key` made, from its ledger. */
 async function setUpId(key: string): Promise<string> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ made: string }>(
     "SELECT made FROM core_product_setup WHERE product = 'fixture' AND key = ?",
-  )
-    .bind(key)
-    .first<{ made: string }>();
+    key,
+  );
   return (JSON.parse(row?.made ?? "{}") as { id: string }).id;
 }
 
@@ -122,8 +122,7 @@ afterAll(() => {
   setDeployedTestEnvironment(null);
 });
 
-const count = async (sql: string) =>
-  Number((await env.DB.prepare(sql).first<{ n: number }>())?.n ?? 0);
+const count = async (sql: string) => Number((await rawSql.first<{ n: number }>(sql))?.n ?? 0);
 
 describe("the fixture's demo", () => {
   let loaded: Job;
@@ -150,9 +149,9 @@ describe("the fixture's demo", () => {
     expect(loaded.records).toBeGreaterThan(0);
     // On top of setup: the set-up record setup made is used, kept, never made again; the one the
     // business deleted is made by the demo from the fixture's setup entry, as the demo's own.
-    const { results: marks } = await env.DB.prepare(
+    const marks = await rawSql.all<{ step_key: string; object_type: string; record_id: string }>(
       "SELECT step_key, object_type, record_id FROM core_demo_records WHERE step_key LIKE '$setup:%' ORDER BY step_key",
-    ).all<{ step_key: string; object_type: string; record_id: string }>();
+    );
     const byKey = Object.fromEntries(marks.map((m) => [m.step_key.slice("$setup:".length), m]));
     expect(byKey["pipeline:small"]).toMatchObject({
       object_type: "kept",
@@ -161,10 +160,10 @@ describe("the fixture's demo", () => {
     expect(byKey["stage:small:booked"]).toMatchObject({ object_type: "jobs.stage" });
     expect(byKey["stage:small:booked"]?.record_id).not.toBe(await setUpId("stage:small:booked"));
     // The job is on the pipeline setup made, at the stage the demo made in place of the deleted one.
-    const job = await env.DB.prepare("SELECT pipeline, stage FROM x_jobs_job").first<{
+    const job = await rawSql.first<{
       pipeline: string;
       stage: string;
-    }>();
+    }>("SELECT pipeline, stage FROM x_jobs_job");
     expect(job).toEqual({
       pipeline: await setUpId("pipeline:small"),
       stage: byKey["stage:small:booked"]?.record_id,
@@ -334,13 +333,14 @@ describe("a carried clock from extension code", () => {
     const out = await run<{ id: string }>("x.stampers.stamp", {
       carriedAt: "2026-01-05T09:00:00.000Z",
     });
-    const row = await env.DB.prepare("SELECT created_at FROM x_stampers_note WHERE id = ?")
-      .bind(out.id)
-      .first<{ created_at: string }>();
+    const row = await rawSql.first<{ created_at: string }>(
+      "SELECT created_at FROM x_stampers_note WHERE id = ?",
+      out.id,
+    );
     expect(Date.now() - Date.parse(row?.created_at ?? "")).toBeLessThan(60_000);
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ origin: string }>(
       "SELECT origin FROM core_audit WHERE operation = 'record.create' ORDER BY rowid DESC LIMIT 1",
-    ).first<{ origin: string }>();
+    );
     expect(audit?.origin).not.toContain("carried");
   });
 });

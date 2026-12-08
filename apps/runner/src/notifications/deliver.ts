@@ -50,12 +50,12 @@ export function systemCallIntegration(env: NotificationEnv): CallIntegration {
     let caller = callers.get(connectionId);
     if (!caller) {
       caller = (async () => {
-        const row = await env.DB.prepare(
-          `SELECT u.id, u.name, u.role FROM core_integration_connection c
-           JOIN core_user u ON u.id = c.owner_user_id WHERE c.id = ?`,
-        )
-          .bind(connectionId)
-          .first<{ id: string; name: string; role: string }>();
+        const row = await createCrmDb(env.DB)
+          .query.selectFrom("core_integration_connection as c")
+          .innerJoin("core_user as u", "u.id", "c.owner_user_id")
+          .select(["u.id", "u.name", "u.role"])
+          .where("c.id", "=", connectionId)
+          .executeTakeFirst();
         if (!row) throw new Error(`Connection ${connectionId} has no owner`);
         return {
           actor: "automation",

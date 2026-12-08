@@ -47,6 +47,7 @@ import {
   tasksOn,
   withEvents,
 } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { call, context, createAdmin, db, install } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -188,9 +189,10 @@ describe("AC1: triggers", () => {
       expect((await runsOf(`${FIXTURE_ID}.sleeper`)).length).toBe(before);
       expect(await tasksOn(item.id)).toEqual([]);
       const actionId = (queued as { pending: { actionId: string } }).pending.actionId;
-      const preview = await env.DB.prepare("SELECT simulated FROM core_pending_action WHERE id = ?")
-        .bind(actionId)
-        .first<{ simulated: string }>();
+      const preview = await rawSql.first<{ simulated: string }>(
+        "SELECT simulated FROM core_pending_action WHERE id = ?",
+        actionId,
+      );
       expect(JSON.parse(preview?.simulated ?? "{}").notes?.join(" ")).toContain(
         "Runs on approval: it uses automation runs",
       );
