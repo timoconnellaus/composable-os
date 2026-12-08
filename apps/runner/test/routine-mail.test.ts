@@ -22,6 +22,7 @@ import { RunHost } from "../src/executor/host.ts";
 import { routineMailConnection } from "../src/integrations/code.ts";
 import { hostFor } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { db, run, unique } from "./helpers.ts";
 import {
   admin,
@@ -48,11 +49,10 @@ import {
 } from "./routine-mail-fixture.ts";
 
 async function pendingOf(actionId: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ operation: string; action_kind: string; status: string; input: string }>(
     "SELECT operation, action_kind, status, input FROM core_pending_action WHERE id = ?",
-  )
-    .bind(actionId)
-    .first<{ operation: string; action_kind: string; status: string; input: string }>();
+    actionId,
+  );
 }
 
 useRoutineMail();
@@ -73,9 +73,10 @@ describe("a member's routine email under Balanced", { timeout: 60_000 }, () => {
     expect(mail?.subject).toMatch(/^Booked: Strength/);
     expect(mail?.text).toContain(`You can see your bookings when you sign in: ${SITE}/bookings.`);
     // The words are cleared once it is decided; the kind, record and recipient stay.
-    const stored = await env.DB.prepare("SELECT subject, body FROM core_routine_mail WHERE id = ?")
-      .bind(row.id)
-      .first();
+    const stored = await rawSql.first(
+      "SELECT subject, body FROM core_routine_mail WHERE id = ?",
+      row.id,
+    );
     expect(stored).toEqual({ subject: null, body: null });
     const log = await run<{ items: { id: string; status: string; triggeredBy: unknown }[] }>(
       "routineMail.log",
@@ -152,11 +153,10 @@ describe("the switch per kind", { timeout: 60_000 }, () => {
       const [row] = await rowsFor(out.bookingId as string);
       expect(row).toMatchObject({ status: "off", routine: 0, pending_action_id: null });
       expect(await mailTo(who.email)).toEqual([]);
-      const pending = await env.DB.prepare(
+      const pending = await rawSql.first<{ n: number }>(
         "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'integration.outbound' AND status = 'pending' AND input LIKE ?",
-      )
-        .bind(`%${who.email}%`)
-        .first<{ n: number }>();
+        `%${who.email}%`,
+      );
       expect(pending?.n).toBe(0);
       const view = await run<{ kinds: { id: string; on: boolean; lastWeek: { off: number } }[] }>(
         "routineMail.get",
@@ -316,15 +316,11 @@ describe("only an automation of a shipped pack", { timeout: 60_000 }, () => {
         ...over,
       });
     // Ejected (now a runtime extension, the assistant's to change): refused.
-    await env.DB.prepare(
-      "UPDATE core_extensions SET source = 'runtime' WHERE id = 'bookings'",
-    ).run();
+    await rawSql.run("UPDATE core_extensions SET source = 'runtime' WHERE id = 'bookings'");
     try {
       await expect(prepare({})).rejects.toMatchObject({ code: "forbidden" });
     } finally {
-      await env.DB.prepare(
-        "UPDATE core_extensions SET source = 'shipped' WHERE id = 'bookings'",
-      ).run();
+      await rawSql.run("UPDATE core_extensions SET source = 'shipped' WHERE id = 'bookings'");
     }
     // Another extension naming Bookings' kind, or Bookings' run claimed by another automation.
     await expect(
@@ -454,25 +450,21 @@ describe("the policy and the rails", { timeout: 60_000 }, () => {
     await givePass(who.personId);
     const now = new Date().toISOString();
     for (let i = 0; i < 20; i++) {
-      await env.DB.prepare(
+      await rawSql.run(
         `INSERT INTO core_routine_mail (id, kind, message, extension_id, record_object, record_id,
            recipient, recipient_key, recipient_rule, automation_id, run_id, trigger_type,
            idempotency_key, routine, status, claimed_at, created_at, updated_at)
          VALUES (?, 'bookings.reminder', 'reminder', 'bookings', 'bookings.booking', ?, ?, ?,
            'person', 'bookings.classReminder', 'arn_cap', 'dateRelative', ?, 1, 'sent', ?, ?, ?)`,
-      )
-        .bind(
-          `rml_cap_${who.customerId}_${i}`,
-          `rec_${i}`,
-          // A plus-tagged, upper-cased address of the same mailbox counts against it (D4).
-          who.email.replace("@", `+tag${i}@`).toUpperCase(),
-          who.email,
-          `cap:${who.email}:${i}`,
-          now,
-          now,
-          now,
-        )
-        .run();
+        `rml_cap_${who.customerId}_${i}`,
+        `rec_${i}`,
+        who.email.replace("@", `+tag${i}@`).toUpperCase(),
+        who.email,
+        `cap:${who.email}:${i}`,
+        now,
+        now,
+        now,
+      );
     }
     const out = await book(who, await klass());
     const [row] = await rowsFor(out.bookingId as string);
@@ -552,12 +544,11 @@ describe("never on an AI's say-so, for the record's life (B1)", { timeout: 60_00
     const [held] = await rowsFor(out.bookingId as string);
     expect(held).toMatchObject({ status: "waiting", routine: 0 });
     // Gatekeeper actions apply in order: earlier held emails of this file's other tests first.
-    const before = await env.DB.prepare(
+    const before = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_pending_action WHERE status = 'pending' AND operation = 'integration.outbound' AND id <= ? ORDER BY id",
-    )
-      .bind(held?.pending_action_id)
-      .all<{ id: string }>();
-    await run("approval.approve", { actionIds: before.results.map((r) => r.id) }, staff());
+      held?.pending_action_id,
+    );
+    await run("approval.approve", { actionIds: before.map((r) => r.id) }, staff());
     await vi.waitFor(async () => expect(await mailTo(who.email)).toHaveLength(1), {
       timeout: 30_000,
       interval: 200,
@@ -646,9 +637,10 @@ describe("the switch at send time (F2), and off until turned on (D1)", { timeout
         resource: connection.resource,
       });
       expect(outcome).toEqual({ status: "off" });
-      const stored = await env.DB.prepare("SELECT status FROM core_routine_mail WHERE id = ?")
-        .bind(prepared.toSend[0]?.id)
-        .first();
+      const stored = await rawSql.first(
+        "SELECT status FROM core_routine_mail WHERE id = ?",
+        prepared.toSend[0]?.id,
+      );
       expect(stored).toEqual({ status: "off" });
       expect(await mailTo(who.email)).toHaveLength(1);
     } finally {
@@ -661,9 +653,9 @@ describe("the switch at send time (F2), and off until turned on (D1)", { timeout
   });
 
   it("until a human admin turns a pack on, its emails are ordinary sends; the admins were told", async () => {
-    const notice = await env.DB.prepare(
+    const notice = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE dedupe_key = 'routine-mail.available:bookings'",
-    ).first<{ n: number }>();
+    );
     expect(notice?.n).toBeGreaterThan(0);
     await run("routineMail.settings.update", { packs: { bookings: false } }, staff());
     try {
@@ -798,12 +790,11 @@ describe("what a person's approval clears (the second review, B2)", { timeout: 6
     expect(held).toMatchObject({ recipient: who.email, status: "waiting" });
     const attacker = `${unique("attacker").toLowerCase()}@evil.test`;
     await run("person.update", { id: who.personId, emails: [{ email: attacker }] }, mcp());
-    const before = await env.DB.prepare(
+    const before = await rawSql.all<{ id: string }>(
       "SELECT id FROM core_pending_action WHERE status = 'pending' AND operation = 'integration.outbound' AND id <= ? ORDER BY id",
-    )
-      .bind(held?.pending_action_id)
-      .all<{ id: string }>();
-    await run("approval.approve", { actionIds: before.results.map((r) => r.id) }, staff());
+      held?.pending_action_id,
+    );
+    await run("approval.approve", { actionIds: before.map((r) => r.id) }, staff());
     // The reminder, a clock run: to the address the AI put there, so held.
     const startsAt = Date.parse(String((await get(CLASS, k)).startsAt));
     await runMomentDateRelative(env, new Date(startsAt - 180 * 60_000));
@@ -833,11 +824,14 @@ describe("the pack switch when a row is claimed (the second review)", { timeout:
         resource: connection.resource,
       });
       expect(outcome.status).toBe("waiting");
-      const stored = await env.DB.prepare(
+      const stored = await rawSql.first<{
+        routine: number;
+        ordinary: number;
+        pending_action_id: string;
+      }>(
         "SELECT routine, ordinary, pending_action_id FROM core_routine_mail WHERE id = ?",
-      )
-        .bind(prepared.toSend[0]?.id)
-        .first<{ routine: number; ordinary: number; pending_action_id: string }>();
+        prepared.toSend[0]?.id,
+      );
       expect(stored).toMatchObject({ routine: 0, ordinary: 1 });
       expect((await pendingOf(stored?.pending_action_id as string))?.action_kind).toBe(
         "email.send",

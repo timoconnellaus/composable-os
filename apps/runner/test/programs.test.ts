@@ -11,7 +11,6 @@
 // session that is not theirs), 7's data half (one row per logged set in the rec_* view).
 // Criterion 6 is the stage 22 isolation suite (packages/core/test/isolation-suite.ts) and the
 // isolation case below.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -24,6 +23,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Layout } from "../../../packs/programs/layout.ts";
 import { listedPacks } from "../src/extensions/shipped-list.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -106,11 +106,15 @@ async function createStaff(role: "member", name: string): Promise<ActingUser> {
   const id = `usr_${unique("staff")}`;
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role };
 }
 
@@ -252,9 +256,10 @@ beforeAll(async () => {
 
 describe("the pack in a product (criterion 1)", () => {
   it("is installed as shipped with its objects and tools", async () => {
-    const row = await env.DB.prepare("SELECT source, status FROM core_extensions WHERE id = ?")
-      .bind("programs")
-      .first();
+    const row = await rawSql.first(
+      "SELECT source, status FROM core_extensions WHERE id = ?",
+      "programs",
+    );
     expect(row).toEqual({ source: "shipped", status: "active" });
     for (const object of [EXERCISE, PROGRAM, CLASSTYPE, ASSIGNMENT, SESSION, LOG]) {
       expect(getObject(object), object).toBeDefined();
@@ -484,11 +489,10 @@ describe("versions and assign (criteria 3 and 4)", () => {
     expect(
       await refusal(run("record.publish", { object: PROGRAM, id }, assistant(coach))),
     ).toMatchObject({ code: "forbidden", details: { permission: "records:publish" } });
-    const versions = await env.DB.prepare(
+    const versions = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_publish_version WHERE record_id = ?",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(versions?.n).toBe(0);
   });
 
@@ -750,9 +754,9 @@ describe("logging (criterion 5)", () => {
   });
 
   it("nobody can log on a session that is not theirs", async () => {
-    const before = await env.DB.prepare(`SELECT count(*) AS n FROM x_programs_log`).first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>(`SELECT count(*) AS n FROM x_programs_log`);
     const onB = await refusal(
       run(
         "x.programs.logAdd",
@@ -793,9 +797,9 @@ describe("logging (criterion 5)", () => {
     expect(
       await refusal(run("x.programs.logUpdate", { logId: bSet.id, actual: { reps: 99 } }, as(a))),
     ).toMatchObject({ inner: "not_found" });
-    const after = await env.DB.prepare(`SELECT count(*) AS n FROM x_programs_log`).first<{
+    const after = await rawSql.first<{
       n: number;
-    }>();
+    }>(`SELECT count(*) AS n FROM x_programs_log`);
     expect((after?.n ?? 0) - (before?.n ?? 0)).toBe(1);
   });
 
@@ -976,11 +980,9 @@ describe("erasing a person (ADR 0320, ADR 0448)", () => {
   it("their sets go; their assignment and sessions stay with nothing that names them", async () => {
     const e = await createCustomer("erased");
     const email = (
-      await env.DB.prepare("SELECT email FROM core_customer WHERE id = ?")
-        .bind(e.customerId)
-        .first<{
-          email: string;
-        }>()
+      await rawSql.first<{
+        email: string;
+      }>("SELECT email FROM core_customer WHERE id = ?", e.customerId)
     )?.email as string;
     // A coach wrote the client's address into the program's notes: it is in a version, and in the
     // plans of the sessions made from it.
@@ -1005,9 +1007,10 @@ describe("erasing a person (ADR 0320, ADR 0448)", () => {
     await run("person.erase", { id: e.personId }, staff(admin));
 
     // Their sets are gone: a set exists only to be someone's (its person is required).
-    const sets = await env.DB.prepare("SELECT count(*) AS n FROM x_programs_log WHERE session = ?")
-      .bind(session)
-      .first<{ n: number }>();
+    const sets = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM x_programs_log WHERE session = ?",
+      session,
+    );
     expect(sets?.n).toBe(0);
     // Their assignment and sessions stay, for the gym's planned-and-done numbers, with no person
     // and nothing in their text or plans that names them.
@@ -1018,24 +1021,22 @@ describe("erasing a person (ADR 0320, ADR 0448)", () => {
     );
     expect(assignment.values.person).toBeNull();
     expect(String(assignment.values.title)).not.toContain("Given-");
-    const kept = await env.DB.prepare(
+    const kept = await rawSql.all<Record<string, unknown>>(
       "SELECT * FROM x_programs_session WHERE assignment = ? ORDER BY date",
-    )
-      .bind(out.assignmentId)
-      .all<Record<string, unknown>>();
-    expect(kept.results).toHaveLength(4);
-    for (const row of kept.results) expect(row.person).toBeNull();
-    const versions = await env.DB.prepare(
+      out.assignmentId,
+    );
+    expect(kept).toHaveLength(4);
+    for (const row of kept) expect(row.person).toBeNull();
+    const versions = await rawSql.all<{ content: string }>(
       "SELECT content FROM core_publish_version WHERE record_id = ?",
-    )
-      .bind(id)
-      .all<{ content: string }>();
-    const everything = JSON.stringify([assignment, kept.results, versions.results]);
+      id,
+    );
+    const everything = JSON.stringify([assignment, kept, versions]);
     expect(everything).not.toContain(email);
     expect(everything).not.toContain(e.personId);
     expect(everything).toContain("about the knee");
     // The plan still reads as its schema.
-    const plan = JSON.parse(String(kept.results[0]?.plan));
+    const plan = JSON.parse(String(kept[0]?.plan));
     expect(plan.notes).toEqual([{ text: "Ask [erased] about the knee" }]);
   });
 });
@@ -1043,9 +1044,9 @@ describe("erasing a person (ADR 0320, ADR 0448)", () => {
 describe("assign refuses a program that was never published", () => {
   it("with a clear message, and makes nothing", async () => {
     const id = await program("Never published", "client");
-    const before = await env.DB.prepare("SELECT count(*) AS n FROM x_programs_assignment").first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM x_programs_assignment");
     const refused = await refusal(
       run(
         "x.programs.assign",
@@ -1057,9 +1058,9 @@ describe("assign refuses a program that was never published", () => {
     expect(refused.message).toContain(
       "This program has not been published: a person with the publish permission publishes it first",
     );
-    const after = await env.DB.prepare("SELECT count(*) AS n FROM x_programs_assignment").first<{
+    const after = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM x_programs_assignment");
     expect(after?.n).toBe(before?.n);
   });
 });

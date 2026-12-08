@@ -20,6 +20,7 @@ import {
   summaryEntry,
   transferEntry,
 } from "./accounting-fixture.ts";
+import { rawSql } from "./database.ts";
 import { meterStatements } from "./statement-meter.ts";
 
 const NOW = "2026-11-26T03:00:00.000Z";
@@ -290,9 +291,7 @@ describe("one run", () => {
     }
     if (state === "unknown") {
       // A backlog of answers lost (none of them in the books): each is looked up first.
-      await env.DB.prepare(
-        "UPDATE core_accounting_post SET state = 'unknown' WHERE state = 'queued'",
-      ).run();
+      await rawSql.run("UPDATE core_accounting_post SET state = 'unknown' WHERE state = 'queued'");
     }
     const meter = meterStatements(env.DB);
     const result = await runAccounting({

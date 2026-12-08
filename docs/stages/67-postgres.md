@@ -700,6 +700,20 @@ here (CONTRIBUTING.md, Working in parallel).
   `beforeAll`). The outbound kind's `max(boolean, boolean)` that stopped other areas' files is
   `(a OR b)`. A flag compared bare misses D1's partial indexes written `WHERE x = 1`: such reads
   keep a bound `1` or `= 1` on D1 (`dialectSql`).
+  **finance** (PR #845): `accounting/`, `finance/`, `invoices/` and
+  their operations on both databases. 16 of finance's 23 files on Postgres (2 before), with known
+  failures `until` the records area (its erase's `instr`), the commerce area (the currency
+  setting), the foundation (two tests that proxy `env.DB` to land a write between a read and a batch) and a type-map row
+  (`core_payout_sync.since` holds a date, mapped `timestamptz`). Forms fixed: settings read with
+  `jsonColumnOf` (the first month), the close's and payout lines' JSON array inserts as typed
+  columns (`jsonb_to_recordset`), `IS` with a literal as `IS [NOT] DISTINCT FROM`, `char(9)`
+  as a tab literal, `sum(a = b)` as `count(*) FILTER`, `printf('%04d')` as a `CASE`, the
+  unary `+` planner hint on SQLite only, `granted_permissions` with `@>`, `jsonList` for
+  lists; a wrong value fixed on both: the late scan's inner `core_finance_period f` shadowed the
+  outer row's `f` (SQLite fell back to the outer one; Postgres refused). Waiting on others:
+  `invoices`, `quotes`, `finance-invoices` (commerce's currency setting and `order-fixtures.ts`'s
+  `email_verified`, `staff-discounts.ts`, `agreement.ts`, `records/transitions.ts`), the cost
+  tests (to move onto `meterDatabase`), `invoice-orders` (step 7).
 
   **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 33 of its 47 test files run on
   Postgres (4 before), 75 cases in them known failures (`areas/outside.ts`; nearly all the records
@@ -797,7 +811,7 @@ here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 9** — not built — needs: step 2, step 4, step 6, step 7, step 8 — Core's suite green
 
-- **Step 10** — in progress — branch `postgres-step-10-registry` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
+- **Step 10** — in progress — branch `postgres-step-10-host` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
   **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1
   path and chosen by `COS_REGISTRY = "postgres"` with a `HYPERDRIVE` binding (`hostMode` fails
   closed on one without the other, or with `REGISTRY` bound too). `packages/db/postgres/registry.sql`:
@@ -827,18 +841,97 @@ here (CONTRIBUTING.md, Working in parallel).
   record a Postgres client's version from the baseline it was made with; schemas are kept apart by
   the path, not by privilege (one role reaches every schema by a qualified name; step 8's reader
   role limits query SQL); a client on Postgres has no builder's preview copy until step 11.
-  **Left for step 10's later parts:** sign-in (`packages/auth` handed the client's handle or
-  connection and schema in place of the D1 binding); the app's and runner's raw statements (5 and 9
-  `.prepare(` outside tests, on `env.DB`, which is a CrmDb on Postgres) and the other readers of
-  `env.REGISTRY` on a request's path (`front.ts`, `workspace-transfer.ts`, `apps/app/src/server/health.ts`)
-  and the operator's (`operator.ts`, `registry-writes.ts`, `registry-senders.ts`: step 11);
-  the app's and runner's suites on Postgres (the fixtures codemod over their 34 and 102 files, the
-  two-client suites with a fleet on Postgres); `HostBindings.DB`'s type (a `D1Database` until the
-  switch); the Workers' `HYPERDRIVE` binding and `COS_REGISTRY` in their wrangler configuration and
-  the deploy engine (step 12); bundling `registry.sql` and the baseline for the operator's Worker
-  (step 11); a single-client deployment on Postgres (`DB` as one schema's handle, step 12).
+  **Part 2, built (PR #835):** sign-in: `packages/auth` takes the client's handle (`AuthDatabase`, a
+  CrmDb or the D1 binding it wraps) and its five raw statements are Kysely on it; on D1 better-auth
+  is still given the binding, on Postgres its Kysely adapter as `"postgres"` over the handle's
+  `query` with `transaction: false` and a plugin that reads its date columns as `Date`s (with dates
+  supported the adapter converts nothing back, and the handle returns instants as strings);
+  `test-postgres/sign-in.test.ts` (the first admin, sign-in, the session, sign-out, an expired
+  session, a deactivated person, an invite's staff code with its grants, a customer's code). The
+  app's 5 and the runner's 9 raw statements through `createCrmDb(env.DB)` in the overlap form;
+  `getMigrationLevel` takes a handle. The other readers of the registry on a request's path
+  (`front.ts`, `workspace-transfer.ts`, the app's health) read D1 or the Postgres registry by
+  `registryKind` (`postgresRegistryOf` and four readers in `postgres-fleet.ts`;
+  `test-postgres/registry-readers.test.ts`). `HostBindings.DB` is `D1Database | CrmDb`, as are the
+  app's support, operations and updater environments. The fixtures codemod over the app's tests (129
+  calls in 34 files) and the runner's (564 in 102, 7 by hand), each with a `test/database.ts`; a
+  Postgres run for each app (`vitest.postgres.config.ts`, `COS_TEST_DB=postgres`: a `HYPERDRIVE`
+  binding, `env.DB` the handle for a schema of the test file's own built from the baseline;
+  `@composable-os/db/testing/postgres-suite`), run by each app's test script in every shard, CI's
+  app and runner shards given the Postgres service. The lists (`apps/*/test/postgres/list.ts`) are
+  from CI's survey of every file: 47 of the app's 98 pass whole, 8 of the 86 runner files surveyed
+  (its second shard's 43 were not: that shard's D1 run failed first, since fixed); most listed files
+  read little SQL, the rest wait on core's SQL (step 5's areas). Deviations: better-auth's
+  `validateSchema` is off on Postgres (it reads every schema's tables, on each request's instance);
+  on Postgres `/api/health` reports the schema behind until the switch (the baseline's 1870 against
+  `CORE_SCHEMA_VERSION`, as part 1 found for the directory).
+  **Left of step 10:** the two-client suites on a Postgres fleet: their set-up writes the registry
+  through `registry-writes.ts` and `setUpTwoClients` on D1 (the operator's writers, step 11), and
+  the entries use the fixed `registry` and `c_<id>` schemas, which a shared local database cannot
+  give each run; the runner's second shard surveyed; the apps' lists grown as step 5's areas land;
+  `HostBindings.DB`'s `D1Database` half and the apps' `Env.DB` from `wrangler types` (the switch).
+  Not this step's: the operator's readers and writers (`operator.ts`, `registry-writes.ts`,
+  `registry-senders.ts`) and bundling `registry.sql` and the baseline (step 11); the Workers'
+  `HYPERDRIVE` binding and `COS_REGISTRY` in wrangler, the deploy engine, a single-client
+  deployment on Postgres and local development (step 12).
 
-- **Step 11** — not built — needs: step 10 — The operator's commands and the builder's preview copy
+- **Step 11** — built — PR #841 — The operator's commands and the builder's preview copy, beside the
+  D1 path and switched as step 10's host is (`COS_REGISTRY = "postgres"` with `HYPERDRIVE`; `cos`
+  reaches the registry with `COS_FLEET_DATABASE_URL`). **The registry's writers** are D1's
+  (`registry-writes.ts`, `registry-senders.ts`, `registry-sealing.ts`), their SQL made to read the same
+  on both (`TRUE`/`FALSE`, the operator's state read as text or `jsonb`), handed the registry's schema
+  by `registryAsD1` (`@composable-os/db/postgres-operator`; a batch is one transaction holding the
+  registry's lock). **Create:** the operator's `migrate` makes a missing schema from the bundled
+  baseline (`createClientSchema`: schema, baseline, seeds, `core_migrations` with
+  `<version>_baseline.sql`, `core_meta.schema_version`, one batch), then applies the files after
+  it; `cos client add` records the version the schema reports, so a client's version is the
+  baseline's it was made with (1870), not `CORE_SCHEMA_VERSION`. **Pause** is the registry's status, as
+  on D1. **Remove:** `erase-db` leaves the schema; the last step, `remove-client`
+  (`removePostgresClient`), drops the schema and deletes the registry rows in one transaction holding
+  the client's and the registry's locks. **Migrations after the baseline** (`migrateClientSchema`):
+  every file the schema has not recorded in `core_migrations`, by name, never by number (a number
+  block below the baseline's is still after it), all in one transaction: a failure leaves the schema
+  as it was and names its file; the version is the highest number recorded. **Where they live
+  (proposed, for the coordinator):** until the switch, `packages/db/postgres/migrations/NNNN_name.sql`,
+  numbered from the stage's block of `docs/parallel-work.md`, none yet (the baseline is re-cut
+  instead, and no Postgres fleet is live, decision 11); at the switch they become
+  `packages/db/migrations/` after `NNNN_baseline.sql`. A release does not carry them yet (step 12),
+  so `cos` sends none. **`cos fleet upgrade`** on Postgres refuses to start without
+  `--backup-taken` (the provider's backup, no bookmark per client), migrates each client in one
+  transaction, leaves a failed client as it was and paused and goes on; a later rollback of the
+  Workers says to restore from the backup. **Export and import** (`@composable-os/db/postgres-transfer`,
+  format `cos-pg-export/1`, the same operator actions and folder as D1's): parts of a table's rows as
+  one `jsonb` array kept as text end to end (bigints past 2^53, doubles, bytes and JSON as Postgres
+  wrote them), a page at a time in `ctid` order, the schema's fingerprint checked each part; the
+  first part says the version, every migration recorded and the extension (`x_*`) tables'
+  definitions; an import makes the schema from this code's baseline and those migrations (refused
+  for another baseline or a missing file), makes the extension tables from definitions checked
+  against a short grammar, drops the foreign keys and user triggers while rows go in, and its last
+  part puts them back, moves the identities and checks every count in one transaction; between two
+  schemas of one database or two databases alike. Not carried: the `rec_*` views and an extension
+  table's checks (the reconciler's, step 7; `cos client import` skips `rebuild-views` on Postgres).
+  **Bundled:** `apps/operator/src/postgres-files.ts` imports the baseline's files and
+  `registry.sql` as text (wrangler's `Text` rule; 2.5 MB upload, 439 KB gzipped); a new trigger file
+  must be added there; action `prepare-database` runs `prepareFleetDatabase` (for step 12's deploy).
+  **The builder's preview copy** (`@composable-os/db/postgres-draft`): `copyClientSchema` reads the
+  client's catalogue, then in one batch holding the client's lock (writes wait, reads do not; the
+  catalogue's fingerprint checked again under it, re-read up to 3 times) builds `d_<client id>`
+  (one copy per client, as today): functions, tables from the catalogue (not `LIKE`, which would tie
+  a generated column to the client's function), rows by `INSERT … SELECT`, keys and checks, indexes,
+  sequences at the client's values, foreign keys, views in dependency order, triggers last, and
+  the copy's own query reader (step 8's `queryReaderStatements` and grants; the client's `cos_query`,
+  whose path names the client's schema, is never copied); an old copy is replaced in the same batch.
+  A removal and an import make or drop the client's query reader with its schema, as
+  `createClientSchema` and `dropClientSchema` do. Measured on this loaded machine (load about 60): the baseline
+  with 71,000 rows (148 MB with indexes), 2,990 statements: the client's lock held 3.2 s (a write
+  waited 2.9 s), 15.6 s in all with the catalogue read; replacing a copy 3.4 s held, 14.5 s.
+  Tests: `test-postgres/operator.test.ts`, `draft-copy.test.ts` (the measurement is skipped unless
+  `measure` is set in the file). **Left:** wiring the copy into the client's environment on Postgres
+  (`client-draft.ts`'s `PreviewCopy` over `copyClientSchema`/`dropDraftSchema`, `ClientPart.copy` in
+  `client-environment-build.ts`, and the preview's `D1Database`-typed paths), with step 10's later
+  parts; a release carrying the Postgres migrations and `cos` choosing the fleet's database from its
+  state rather than `COS_FLEET_DATABASE_URL` (step 12); the `rec_*` views after an import (step 7).
+  No change to `packages/core`.
 
 - **Step 12** — not built — needs: step 10 — The deploy engine, `cos install`, local development, the end-to-end suite
 

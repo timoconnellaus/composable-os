@@ -14,6 +14,7 @@ import {
 import { afterAll, beforeAll, expect, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
 import { gymHost } from "./pack-files.ts";
 
@@ -85,13 +86,10 @@ export async function rowsFor(recordId: string, count = 1): Promise<Row[]> {
   let rows: Row[] = [];
   await vi.waitFor(
     async () => {
-      rows = (
-        await env.DB.prepare(
-          "SELECT * FROM core_routine_mail WHERE record_id = ? ORDER BY created_at, id",
-        )
-          .bind(recordId)
-          .all<Row>()
-      ).results;
+      rows = await rawSql.all<Row>(
+        "SELECT * FROM core_routine_mail WHERE record_id = ? ORDER BY created_at, id",
+        recordId,
+      );
       expect(rows.filter((r) => r.status !== "ready" && r.status !== "sending")).toHaveLength(
         count,
       );
