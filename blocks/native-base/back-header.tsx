@@ -1,0 +1,75 @@
+import { ChevronLeft } from "lucide-react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Icon } from "./icon.tsx";
+import { theme } from "./theme.ts";
+
+/**
+ * The top of a screen opened from another: the way back, named for where it goes ("Van stock"),
+ * then the title, an optional line that says which one this is, and one optional action across
+ * from the way back. Put it first in a `Screen` that has no title of its own.
+ */
+export function BackHeader({
+  back,
+  onBack,
+  title,
+  line,
+  action,
+}: {
+  /** Where the way back goes: the screen before this one. */
+  back: string;
+  onBack: () => void;
+  title: string;
+  line?: string | null;
+  action?: { label: string; onPress: () => void } | null;
+}) {
+  return (
+    <View style={styles.header}>
+      <View style={styles.top}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Back to ${back}`}
+          hitSlop={{ left: theme.space.sm, right: theme.space.sm }}
+          onPress={onBack}
+          style={styles.back}
+        >
+          <Icon icon={ChevronLeft} size={24} />
+          <Text style={styles.backLabel} numberOfLines={1}>
+            {back}
+          </Text>
+        </Pressable>
+        {action ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={{ left: theme.space.sm, right: theme.space.sm }}
+            onPress={action.onPress}
+            style={styles.action}
+          >
+            <Text style={styles.actionLabel}>{action.label}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <Text style={styles.title} accessibilityRole="header">
+        {title}
+      </Text>
+      {line ? <Text style={styles.line}>{line}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { gap: theme.space.xs },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  back: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: 44,
+    marginLeft: -theme.space.xs - 2,
+    paddingRight: theme.space.sm,
+    flexShrink: 1,
+  },
+  backLabel: { fontSize: theme.font.body, color: theme.color.text },
+  action: { minHeight: 44, justifyContent: "center", paddingLeft: theme.space.sm },
+  actionLabel: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.primary },
+  title: { fontSize: theme.font.title, fontWeight: "600", color: theme.color.text },
+  line: { fontSize: theme.font.body, color: theme.color.muted },
+});

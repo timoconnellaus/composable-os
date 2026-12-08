@@ -46,10 +46,12 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    `--color-popover*` lines in `@theme inline`, and `@import "tw-animate-css";` for its opening:
    an app made before 2026-11-30 adds them from the template (and `tw-animate-css` to its
    dev dependencies), or the list is drawn with no background. The native blocks take their look from
-   `native-base/theme.ts`: every text, spinner and surface reads its colours, so a dark theme is
-   those values changed. When you change a copied native block, write its text with
+   `native-base/theme.ts`: every text, spinner and surface reads its colours, and a dark brand
+   background takes the base layer's dark set. When you change a copied native block, write its text with
    `native-base/text.tsx`'s `Text` (or a style with `color: theme.color.*`), never a bare React
-   Native `<Text>`, which draws black. Change the copied files freely (layout, wording); keep their calls to
+   Native `<Text>`, which draws black; words that say what went wrong take `theme.color.dangerText`.
+   Icons are lucide's, drawn with `native-base/icon.tsx` (`<Icon icon={Search} />`, the icon
+   imported from `lucide-react-native`). Change the copied files freely (layout, wording); keep their calls to
    operations as they are. A control you add to a copied web block is a base-layer part
    (`cos add ui-select`, `ui-field`, `ui-textarea`, `ui-checkbox`, `ui-radio-group`, `ui-table`,
    `ui-toggle-group`, `ui-picker`, `ui-item`, `ui-empty-state`, `ui-alert`, ...), never a

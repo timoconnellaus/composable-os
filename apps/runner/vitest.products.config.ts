@@ -2,9 +2,61 @@
 // harness (`@composable-os/products/testing`) is built on it, and core depends on the products
 // package, so they run here. Their own run, with the harness's runtime as a setup file, so the
 // runner's own files run as they would without them.
+//
+// COS_PRODUCT_REPOSITORY (stage 92 Part C, `cos product test`): the root of a product repository,
+// whose products' scenarios and product tests run here instead of this repository's, with
+// COS_PRODUCTS its catalogue. Its files import the product framework and the demo data's by
+// name; they are this checkout's (the platform version the repository pins), the same modules the
+// harness's runtime is given to, and vitest is the runner's.
+import { isAbsolute, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { mergeConfig } from "vitest/config";
 import { runnerTestConfig } from "./vitest.shared.ts";
 
-export default runnerTestConfig(
-  ["../../products/*/scenarios/**/*.test.ts", "../../products/test/workerd/**/*.test.ts"],
+const here = fileURLToPath(new URL(".", import.meta.url));
+const platform = resolve(here, "../..");
+const repository = process.env.COS_PRODUCT_REPOSITORY?.trim();
+
+/** The test files of a product repository at `root`, as globs from this folder. */
+export function productRepositoryTests(root: string): string[] {
+  const from = relative(here, isAbsolute(root) ? root : resolve(process.cwd(), root));
+  return [
+    `${from}/products/*/scenarios/**/*.test.ts`,
+    `${from}/products/*/test/**/*.test.ts`,
+    `${from}/products/test/**/*.test.ts`,
+  ];
+}
+
+const config = runnerTestConfig(
+  repository
+    ? productRepositoryTests(repository)
+    : ["../../products/*/scenarios/**/*.test.ts", "../../products/test/workerd/**/*.test.ts"],
   ["./test/products/harness.ts"],
 );
+
+export default repository
+  ? mergeConfig(config, {
+      resolve: {
+        alias: [
+          {
+            find: /^@composable-os\/products$/,
+            replacement: resolve(platform, "products/src/index.ts"),
+          },
+          {
+            find: /^@composable-os\/products\/testing$/,
+            replacement: resolve(platform, "products/src/testing/index.ts"),
+          },
+          {
+            find: /^@composable-os\/products\/testing\/suite$/,
+            replacement: resolve(platform, "products/src/testing/suite.ts"),
+          },
+          {
+            find: /^@composable-os\/demo-data$/,
+            replacement: resolve(platform, "packages/demo-data/src/index.ts"),
+          },
+        ],
+        dedupe: ["vitest"],
+      },
+      server: { fs: { allow: [platform, resolve(repository)] } },
+    })
+  : config;

@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./built": "./src/built.ts",
     "./catalogue": "./catalogue.ts",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./testing/suite": "./src/testing/suite.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

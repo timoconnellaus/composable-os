@@ -14,6 +14,12 @@ sandbox); `apps/runner/src/executor/executor.ts`, `host.ts`, `worker-code.ts`, `
 
 Status: **spec proposed (2026-11-26)**. Not built until its interview settles the questions at its end.
 
+> Note, 2026-12-08 ([ADR 1101](../adr/1101-postgres-the-only-database.md)): Postgres is the only
+> database, on both targets, so where this spec says the Postgres target read both. The Worker
+> Loader stays the sandbox on Cloudflare. An automation's step reaches the sandbox from stage 68's
+> workflow engine on both targets, not from a Cloudflare Workflow. Nothing else here changes; the
+> spec still needs its interview.
+
 ## Goal
 
 On AWS, pack and extension code runs in a Lambda function that has no network but a door to the

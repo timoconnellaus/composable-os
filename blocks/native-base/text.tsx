@@ -19,5 +19,5 @@ export function Text({
 const styles = StyleSheet.create({
   text: { color: theme.color.text },
   muted: { color: theme.color.muted },
-  danger: { color: theme.color.danger },
+  danger: { color: theme.color.dangerText },
 });
