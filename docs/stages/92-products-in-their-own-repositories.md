@@ -200,7 +200,8 @@ From the interview "Products in a private repo" of 2026-12-08, and his change th
    is not rewritten.
 7. **A product repository is for a group of products that are deployed together.** "There might be
    separate deployments though - so it's one repo for a group of products. Tradies and gym will go
-   together. Insurance coming soon will need its own" (his answer to this spec's first question).
+   together. Insurance coming soon will need its own. As insurance will be deployed to a different AWS
+   account" (his answer to this spec's first question).
    `Composable-OS/products` is the gym and trades group and its fleet. A later group (insurance)
    gets a repository and a deployment of its own, made the same way. He was offered a repository
    for each product and did not choose it.

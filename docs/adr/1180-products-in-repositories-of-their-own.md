@@ -116,6 +116,6 @@ The owner, answering stage 92's first question the same day: "it's one repo for 
 products. Tradies and gym will go together. Insurance coming soon will need its own". A product
 repository holds the products that share a deployment, and builds and deploys that deployment.
 `Composable-OS/products` is the gym and trades group. A later group gets a repository and a
-deployment of its own. A repository for each product was offered and not chosen. This narrows
+deployment of its own: insurance, he added, "will be deployed to a different AWS account". A repository for each product was offered and not chosen. This narrows
 [ADR 1101](1101-postgres-the-only-database.md)'s decision 5 from one fleet for every product to
 one fleet for each group.
