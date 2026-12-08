@@ -20,7 +20,7 @@ import {
   PendingApprovalError,
   runRefundsDue,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { dialect, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, createBuyer, outside, refusal, run, signedInJustNow } from "./order-fixtures.ts";
@@ -1717,54 +1717,62 @@ describe("the invoice's version moves with every money act (second review, item 
 });
 
 describe("INSERT OR REPLACE cannot get round the guards (second review, item 3)", () => {
-  it("P8c: on an invoice's order, its lines, its adjustments, the invoice and its credit notes", async () => {
-    const invoice = await issued(undefined, {
-      lines: [
-        {
-          description: "Workshop",
-          unitPrice: 10_000,
-          discount: { kind: "amount", value: 500, reason: "Regular" },
-        },
-      ],
-    });
-    const order = invoice.orderId as string;
-    const note = await issueCredit(
-      (
-        await credit({
-          invoiceId: invoice.id,
-          amount: { value: 100, taxRate: "gst" },
-          settle: "reduce",
-        })
-      ).id,
-    );
-    for (const sql of [
-      "INSERT OR REPLACE INTO core_order (id, person_id, email, currency, total, state, placed_as, created_at, updated_at) VALUES (?1, NULL, NULL, 'AUD', 1, 'pending', 'staff', '2026-01-01', '2026-01-01')",
-      "INSERT OR REPLACE INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity, unit_price, line_total, created_at) SELECT id, order_id, 0, 'invoice', 'x', 'x', 1, 1, 1, created_at FROM core_order_line WHERE order_id = ?1",
-      "INSERT OR REPLACE INTO core_order_adjustment (id, order_id, line_id, kind, given_by, amount, created_at) SELECT id, order_id, line_id, 'staff', 'x', 1, created_at FROM core_order_adjustment WHERE order_id = ?1",
-    ]) {
-      await expect(rawSql.run(sql, order), sql).rejects.toThrow(
-        /core_order_invoice|core_order_adjustment_kept/,
+  // SQLite's REPLACE deletes the row and inserts another, past the update guards; Postgres has no
+  // INSERT OR REPLACE (a conflict there is an update, which the guards see).
+  it.skipIf(dialect === "postgres")(
+    "P8c: on an invoice's order, its lines, its adjustments, the invoice and its credit notes",
+    async () => {
+      const invoice = await issued(undefined, {
+        lines: [
+          {
+            description: "Workshop",
+            unitPrice: 10_000,
+            discount: { kind: "amount", value: 500, reason: "Regular" },
+          },
+        ],
+      });
+      const order = invoice.orderId as string;
+      const note = await issueCredit(
+        (
+          await credit({
+            invoiceId: invoice.id,
+            amount: { value: 100, taxRate: "gst" },
+            settle: "reduce",
+          })
+        ).id,
       );
-    }
-    for (const sql of [
-      "INSERT OR REPLACE INTO core_invoice SELECT * FROM core_invoice WHERE id = ?1",
-      "INSERT OR REPLACE INTO core_invoice_line SELECT * FROM core_invoice_line WHERE invoice_id = ?1",
-    ]) {
-      await expect(rawSql.run(sql, invoice.id), sql).rejects.toThrow();
-    }
-    for (const sql of [
-      "INSERT OR REPLACE INTO core_credit_note SELECT * FROM core_credit_note WHERE id = ?1",
-      "INSERT OR REPLACE INTO core_credit_note_line SELECT * FROM core_credit_note_line WHERE credit_note_id = ?1",
-    ]) {
-      await expect(rawSql.run(sql, note.id), sql).rejects.toThrow();
-    }
-    expect(await orderOf(invoice)).toMatchObject({ invoice_id: invoice.id, total: invoice.total });
-    const lines = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_order_line WHERE order_id = ?",
-      order,
-    );
-    expect(lines?.n).toBe(1);
-  });
+      for (const sql of [
+        "INSERT OR REPLACE INTO core_order (id, person_id, email, currency, total, state, placed_as, created_at, updated_at) VALUES (?1, NULL, NULL, 'AUD', 1, 'pending', 'staff', '2026-01-01', '2026-01-01')",
+        "INSERT OR REPLACE INTO core_order_line (id, order_id, position, object_type, record_id, title, quantity, unit_price, line_total, created_at) SELECT id, order_id, 0, 'invoice', 'x', 'x', 1, 1, 1, created_at FROM core_order_line WHERE order_id = ?1",
+        "INSERT OR REPLACE INTO core_order_adjustment (id, order_id, line_id, kind, given_by, amount, created_at) SELECT id, order_id, line_id, 'staff', 'x', 1, created_at FROM core_order_adjustment WHERE order_id = ?1",
+      ]) {
+        await expect(rawSql.run(sql, order), sql).rejects.toThrow(
+          /core_order_invoice|core_order_adjustment_kept/,
+        );
+      }
+      for (const sql of [
+        "INSERT OR REPLACE INTO core_invoice SELECT * FROM core_invoice WHERE id = ?1",
+        "INSERT OR REPLACE INTO core_invoice_line SELECT * FROM core_invoice_line WHERE invoice_id = ?1",
+      ]) {
+        await expect(rawSql.run(sql, invoice.id), sql).rejects.toThrow();
+      }
+      for (const sql of [
+        "INSERT OR REPLACE INTO core_credit_note SELECT * FROM core_credit_note WHERE id = ?1",
+        "INSERT OR REPLACE INTO core_credit_note_line SELECT * FROM core_credit_note_line WHERE credit_note_id = ?1",
+      ]) {
+        await expect(rawSql.run(sql, note.id), sql).rejects.toThrow();
+      }
+      expect(await orderOf(invoice)).toMatchObject({
+        invoice_id: invoice.id,
+        total: invoice.total,
+      });
+      const lines = await rawSql.first<{ n: number }>(
+        "SELECT count(*) AS n FROM core_order_line WHERE order_id = ?",
+        order,
+      );
+      expect(lines?.n).toBe(1);
+    },
+  );
 
   it("only an invoice's order moves back to pending (second review, item 9)", async () => {
     const shop = await run<{ id: string }>(

@@ -32,7 +32,9 @@ export const area: PostgresArea = {
     "test/cascades-widened.test.ts",
     "test/count.test.ts",
     "test/create-many.test.ts",
+    "test/document-field.test.ts",
     "test/duplicates-normalise.test.ts",
+    "test/duplicates-relations.test.ts",
     "test/duplicates.test.ts",
     "test/erase-assistant.test.ts",
     "test/erase-stores.test.ts",
@@ -44,10 +46,12 @@ export const area: PostgresArea = {
     "test/import-export.test.ts",
     "test/merge.test.ts",
     "test/note-kinds.test.ts",
+    "test/note-levels.test.ts",
     "test/number-bounds.test.ts",
     "test/organisation.test.ts",
     "test/parties.test.ts",
     "test/person-codes.test.ts",
+    "test/person-links.test.ts",
     "test/person.test.ts",
     "test/place-fields.test.ts",
     "test/record-files.test.ts",
@@ -64,6 +68,7 @@ export const area: PostgresArea = {
     "test/transition-race.test.ts",
     "test/trash-states-and-fold.test.ts",
     "test/trash.test.ts",
+    "test/update.test.ts",
     "test/view-audit.test.ts",
     "test/views.test.ts",
   ],
@@ -297,6 +302,72 @@ export const area: PostgresArea = {
       {
         name: "audit.list filters by user, actor, operation, record and date, and paginates",
         until: U.notesScope,
+      },
+    ],
+    "test/note-levels.test.ts": [
+      // query.sql runs as the query reader, which a test schema lacks (cos_q_none).
+      {
+        name: "is in no bulk path, for anyone",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      // Races a write with a proxy over D1's binding (env.DB).
+      {
+        name: "fails a change planned from the old level whole",
+        until: "the foundation (part 3): the race hook",
+      },
+    ],
+    // Erasing scans extension text with coalesce(column, '') on a jsonb column (records/erase-subject.ts).
+    "test/person-links.test.ts": [
+      {
+        name: "erasing a guardian leaves the child, with no guardian, and tells staff",
+        until: "the records area (second pass): src/records/erase-subject.ts",
+      },
+    ],
+    // update.* reads core_migrations, which buildSchema does not make (createClientSchema records the baseline there).
+    "test/update.test.ts": [
+      {
+        name: "turns the kill switch on during the update and off after, even after a rollback",
+        until:
+          "the foundation (part 3): buildSchema recording core_migrations as createClientSchema does",
+      },
+      {
+        name: "leaves the kill switch on when an admin had turned it on before",
+        until:
+          "the foundation (part 3): buildSchema recording core_migrations as createClientSchema does",
+      },
+      {
+        name: "preflight blocks an update that would break a runtime extension, and says why (AC5)",
+        until:
+          "the foundation (part 3): buildSchema recording core_migrations as createClientSchema does",
+      },
+      {
+        name: "applies an update for a human admin, records the run and audits it",
+        until:
+          "the foundation (part 3): buildSchema recording core_migrations as createClientSchema does",
+      },
+      {
+        name: "rolls back only the latest successful update",
+        until:
+          "the foundation (part 3): buildSchema recording core_migrations as createClientSchema does",
+      },
+      {
+        name: "is queued, not run, under a floor that reviews a person's destructive actions",
+        until:
+          "the foundation (part 3): buildSchema recording core_migrations as createClientSchema does",
+      },
+    ],
+    // The object's document-path fields come in another order (planLevel before planTitle); cause not found.
+    "test/document-field.test.ts": [
+      {
+        name: "shows declared paths as columns that lists filter and sort by and query.sql reads",
+        until: "the extensions area: the order of a document field's path columns",
+      },
+    ],
+    // A merge writes CAST(jsonb_agg(…) AS text) into a jsonb relation column (records/relations.ts).
+    "test/duplicates-relations.test.ts": [
+      {
+        name: "a deal's parties, and any extension relation to people, follow a merged person",
+        until: "the records area (second pass): src/records/relations.ts",
       },
     ],
   },

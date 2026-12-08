@@ -32,6 +32,8 @@ export interface DatabaseMeter {
   readonly statements: number;
   /** Round trips to the database since the last reset (a batch is one; so is a read). */
   readonly roundTrips: number;
+  /** The most statements one round trip ran since the last reset (the largest batch). */
+  readonly largestRoundTrip: number;
   /** Every statement since the last reset, in order (for a message, or a test of its shape). */
   readonly log: readonly MeteredStatement[];
   /** Bound values of each statement since the last reset, in order (D1's 100 per statement). */
@@ -58,18 +60,30 @@ const CATALOGUE = /\bsqlite_(master|schema)\b|\bpg_catalog\.|\binformation_schem
 class Tally {
   log: MeteredStatement[] = [];
   roundTrips = 0;
+  largestRoundTrip = 0;
+  #inRoundTrip = 0;
   schemaScans = 0;
   rowsRead = 0;
 
   reset(): void {
     this.log = [];
     this.roundTrips = 0;
+    this.largestRoundTrip = 0;
+    this.#inRoundTrip = 0;
     this.schemaScans = 0;
     this.rowsRead = 0;
   }
 
+  /** A round trip starts: the statements after this, until the next, are its. */
+  roundTrip(): void {
+    this.roundTrips += 1;
+    this.#inRoundTrip = 0;
+  }
+
   statement(sql: string, bound: number): boolean {
     this.log.push({ sql, bound });
+    this.#inRoundTrip += 1;
+    this.largestRoundTrip = Math.max(this.largestRoundTrip, this.#inRoundTrip);
     const scan = CATALOGUE.test(sql);
     if (scan) this.schemaScans += 1;
     return scan;
@@ -86,6 +100,9 @@ class Tally {
       },
       get roundTrips() {
         return tally.roundTrips;
+      },
+      get largestRoundTrip() {
+        return tally.largestRoundTrip;
       },
       get log() {
         return tally.log;
@@ -140,7 +157,7 @@ export function meterD1(binding: D1Database, make: (d1: D1Database) => CrmDb): D
         }
         if (key === "all" || key === "run" || key === "first" || key === "raw") {
           return async (...args: unknown[]) => {
-            tally.roundTrips += 1;
+            tally.roundTrip();
             const scan = tally.statement(sql, bound);
             const run = Reflect.get(target, key) as (...a: unknown[]) => Promise<unknown>;
             const result = await run.apply(target, args);
@@ -162,7 +179,7 @@ export function meterD1(binding: D1Database, make: (d1: D1Database) => CrmDb): D
       if (key === "prepare") return (sql: string) => wrap(target.prepare(sql), sql, 0);
       if (key === "batch") {
         return async (statements: D1PreparedStatement[]) => {
-          tally.roundTrips += 1;
+          tally.roundTrip();
           const scans = statements.map((s) => {
             const shape = shapes.get(s) ?? { sql: "", bound: 0 };
             return tally.statement(shape.sql, shape.bound);
@@ -216,7 +233,7 @@ export function meterPostgres(
     const submit = unit.submit;
     // An own property on the unit, so pg's later calls of the unit's handlers keep their `this`.
     unit.submit = (wire: Wire) => {
-      tally.roundTrips += 1;
+      tally.roundTrip();
       let pending: string | null = null;
       const counted = new Proxy(wire, {
         get(target, key) {

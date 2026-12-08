@@ -14,7 +14,7 @@ import {
   storeSummaryStatement,
 } from "../src/ai/summaries.ts";
 import { type ActingUser, type Actor, invoke } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { dialect, meterDatabase, rawSql } from "./database.ts";
 import { auditRows, context, createUser, db, refusal, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -61,9 +61,13 @@ async function log(
 /** Every audit row and change that holds `text`, anywhere. */
 async function auditHolding(text: string): Promise<number> {
   const rows = await rawSql.first<{ n: number }>(
-    `SELECT (SELECT COUNT(*) FROM core_audit WHERE instr(coalesce(input, ''), ?1) > 0
-        OR instr(coalesce(result, ''), ?1) > 0 OR instr(coalesce(error, ''), ?1) > 0)
-      + (SELECT COUNT(*) FROM core_audit_changes WHERE instr(diff, ?1) > 0) AS n`,
+    dialect === "postgres"
+      ? `SELECT (SELECT COUNT(*) FROM core_audit WHERE strpos(CAST(input AS text), ?1) > 0
+          OR strpos(CAST(result AS text), ?1) > 0 OR strpos(CAST(error AS text), ?1) > 0)
+        + (SELECT COUNT(*) FROM core_audit_changes WHERE strpos(CAST(diff AS text), ?1) > 0) AS n`
+      : `SELECT (SELECT COUNT(*) FROM core_audit WHERE instr(coalesce(input, ''), ?1) > 0
+          OR instr(coalesce(result, ''), ?1) > 0 OR instr(coalesce(error, ''), ?1) > 0)
+        + (SELECT COUNT(*) FROM core_audit_changes WHERE instr(diff, ?1) > 0) AS n`,
     text,
   );
   return Number(rows?.n ?? 0);
@@ -167,7 +171,7 @@ describe("a note kept to a client's coaches", () => {
     expect(jsonColumn(last.result)).toEqual({ notes: [note] });
     await invoke("activity.get", { id: note }, as(manager));
     const gets = await auditRows("activity.get", manager.id);
-    expect(JSON.parse((gets.at(-1) as { result: string }).result)).toEqual({ notes: [note] });
+    expect(jsonColumn((gets.at(-1) as { result: string }).result)).toEqual({ notes: [note] });
     // A timeline with no such note writes no row: reads by people are not otherwise audited.
     const before = (await auditRows("activity.listForRecord", member.id)).length;
     await timelineIds(member);
@@ -238,7 +242,7 @@ describe("a sensitive note", () => {
       expect(opened.body).toContain(word);
       expect(opened.locked).toBeUndefined();
       const rows = await auditRows("note.open", reader.id);
-      expect(JSON.parse((rows.at(-1) as { result: string }).result)).toEqual({ notes: [note] });
+      expect(jsonColumn((rows.at(-1) as { result: string }).result)).toEqual({ notes: [note] });
     }
     expect(await auditHolding(word)).toBe(0);
   });
@@ -457,38 +461,9 @@ describe("the notes permissions", () => {
   });
 });
 
-/** What one call ran on D1: each statement's bound variables. */
-let ran: number[] = [];
-const counted = new Proxy(env.DB, {
-  get(target, key) {
-    if (key === "prepare") {
-      return (query: string) => {
-        const statement = target.prepare(query);
-        return new Proxy(statement, {
-          get(inner, name) {
-            if (name === "bind") {
-              return (...values: unknown[]) => {
-                ran.push(values.length);
-                return inner.bind(...values);
-              };
-            }
-            const value = Reflect.get(inner, name);
-            if (typeof value === "function") {
-              if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                ran.push(0);
-              }
-              return value.bind(inner);
-            }
-            return value;
-          },
-        });
-      };
-    }
-    const value = Reflect.get(target, key);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const countedDb = createCrmDb(counted);
+/** The meter (test/database.ts): what one call ran, each statement's bound variables. */
+const meter = meterDatabase();
+const countedDb = meter.db;
 
 describe("the timeline read with the note scope, in a bounded number of statements", () => {
   it("does not grow with the notes on the page", async () => {
@@ -514,13 +489,13 @@ describe("the timeline read with the note scope, in a bounded number of statemen
           as(admin),
         );
       }
-      ran = [];
+      meter.reset();
       await invoke(
         "activity.listForRecord",
         { object: "person", recordId: busy, limit: 100 },
         { ...as(carer), db: countedDb },
       );
-      counts.push(ran);
+      counts.push([...meter.bound]);
     }
     const [small, large] = counts as [number[], number[]];
     expect(large.length).toBe(small.length);

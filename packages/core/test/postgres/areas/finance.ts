@@ -16,6 +16,7 @@ export const area: PostgresArea = {
   files: [
     "test/accounting-settings.test.ts",
     "test/finance-close-batch.test.ts",
+    "test/finance-close-cost.test.ts",
     "test/finance-day-summaries.test.ts",
     "test/finance-first-month.test.ts",
     "test/finance-invoices.test.ts",
@@ -25,12 +26,17 @@ export const area: PostgresArea = {
     "test/finance-payouts-outage.test.ts",
     "test/finance-payouts.test.ts",
     "test/finance-periods.test.ts",
+    "test/finance-report-cost.test.ts",
     "test/finance-review.test.ts",
     "test/finance-settings-guard.test.ts",
     "test/finance-settings-race.test.ts",
     "test/finance-through-orders.test.ts",
+    "test/invoice-orders.test.ts",
+    "test/invoice-statements.test.ts",
     "test/invoice-tax.test.ts",
+    "test/invoices.test.ts",
     "test/proposal.test.ts",
+    "test/quotes.test.ts",
   ],
   knownFailures: {
     // Wraps env.DB in a Proxy to land a write between the read and the batch.
@@ -78,6 +84,18 @@ export const area: PostgresArea = {
       {
         name: "fails the settings change whole, and the first month stays the closed one",
         until: METER,
+      },
+    ],
+    "test/invoices.test.ts": [
+      // query.sql over rec_invoice runs as the query reader, which a test schema lacks (cos_q_none).
+      {
+        name: "rec_invoice carries numbers, states, amounts and ids, never an address, notes or bank details",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      // Races a write with a proxy over D1's binding (env.DB).
+      {
+        name: "an operation whose read went stale meanwhile changes nothing, bill-to and delete included",
+        until: "the foundation (part 3): the race hook",
       },
     ],
   },

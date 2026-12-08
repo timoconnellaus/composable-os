@@ -28,10 +28,12 @@ export const area: PostgresArea = {
     "test/redact-env-names.test.ts",
     "test/redact.test.ts",
     "test/retention.test.ts",
+    "test/s35-6.test.ts",
     "test/setup.test.ts",
     "test/support.test.ts",
     "test/today-items.test.ts",
     "test/today-reach.test.ts",
+    "test/today.test.ts",
   ],
   knownFailures: {
     "test/assignment.test.ts": [
@@ -136,6 +138,61 @@ export const area: PostgresArea = {
       {
         name: "approve creates a separate support user until the grant expires; revoke ends it",
         until: "the records area: COLLATE NOCASE in src/list.ts",
+      },
+    ],
+    // Today's items run as the query reader, which a test schema lacks (cos_q_none): each item fails and is left out.
+    "test/today.test.ts": [
+      {
+        name: "counts from local midnight, ten hours ahead of UTC, compared with yesterday",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "agrees with a dashboard widget's today preset",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "is not the server's UTC day: the same instant in UTC would be 14 June",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "for an admin, and for a pack role's narrower reach",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "an item its role opens reads only what the role reads: no money, approvals, inbox, People or other pack",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "a role limited to today gets today's window only, never another day's figure",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "a limited role holding a grant is held to the limit too (a grant of another pack's tool)",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "an assistant gets the packs' items and the money, never approvals, checklists, shifts or the inbox",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "lists attention first, then each item's place",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "is Sales' net for the local day, a refund today of an older sale taken off",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "contributes no item, by today.get or today.rows",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "does not grow with the records or the declared items",
+        until: "the foundation (part 3): the query reader in buildSchema",
+      },
+      {
+        name: "an item that fails when read costs one failed statement, is left out, and is shown to admins",
+        until: "the foundation (part 3): the query reader in buildSchema",
       },
     ],
   },

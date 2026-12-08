@@ -166,7 +166,7 @@ describe("who makes and ends a link", () => {
         parent,
         child,
       ),
-    ).rejects.toThrow(/UNIQUE/);
+    ).rejects.toThrow(/UNIQUE|unique constraint/);
     const listed = await invoke("person.link.list", { personId: child }, context(admin));
     expect(listed.items.map((l: { guardian: { id: string } }) => l.guardian.id)).toEqual([parent]);
   });
@@ -590,7 +590,7 @@ describe("what a live link gives, and only that", () => {
     // The parent's account signs in with this address (their Person has another).
     const now = new Date().toISOString();
     await rawSql.run(
-      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
       `cus_${unique("acct")}`,
       parent,
       email,
@@ -829,7 +829,7 @@ describe("merging and erasing People with links", () => {
       context(admin),
     );
     await rawSql.run(
-      "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
       JSON.stringify({ mode: "active", threshold: 0.5, enabledAt: "2000-01-01T00:00:00.000Z" }),
       new Date().toISOString(),
     );
@@ -902,7 +902,7 @@ describe("merging and erasing People with links", () => {
       "SELECT preview FROM core_pending_action WHERE id = ?",
       again,
     );
-    expect(preview?.preview).toContain("1 moved, 0 ended, 0 deleted");
+    expect(JSON.stringify(preview?.preview)).toContain("1 moved, 0 ended, 0 deleted");
   });
 
   it("a merge that moves a live link needs people:link: a member is refused, an admin is not", async () => {

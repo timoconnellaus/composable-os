@@ -6,6 +6,7 @@ import type { PostgresArea } from "./area.ts";
 export const area: PostgresArea = {
   files: [
     "test/carried-clock.test.ts",
+    "test/practitioner-principal.test.ts",
     "test/roster-approvals.test.ts",
     "test/s58-3.test.ts",
     "test/s58-5.test.ts",
@@ -229,6 +230,13 @@ export const area: PostgresArea = {
       {
         name: "an order already stored keeps its balance_due_at (ex. 9)",
         until: "the bookings area (PR #838: operations/location.ts orders by name COLLATE NOCASE)",
+      },
+    ],
+    // Erasing scans extension text with coalesce(column, '') on a jsonb column (records/erase-subject.ts).
+    "test/practitioner-principal.test.ts": [
+      {
+        name: "erasing the Person removes the account, its sessions and the codes sent to its address",
+        until: "the records area (second pass): src/records/erase-subject.ts",
       },
     ],
   },

@@ -5,6 +5,7 @@ import type { PostgresArea } from "./area.ts";
 
 export const area: PostgresArea = {
   files: [
+    "test/access.test.ts",
     "test/account-delete.test.ts",
     "test/audiences-isolation.test.ts",
     "test/audiences.test.ts",
@@ -12,6 +13,7 @@ export const area: PostgresArea = {
     "test/contact-senders.test.ts",
     "test/contact.test.ts",
     "test/customer-accounts.test.ts",
+    "test/customer-calendar-feed.test.ts",
     "test/customer-email-change.test.ts",
     "test/customer-erase.test.ts",
     "test/customer-fields.test.ts",
@@ -24,19 +26,27 @@ export const area: PostgresArea = {
     "test/form-questions.test.ts",
     "test/intake-forms-pack.test.ts",
     "test/intake-links.test.ts",
+    "test/intake.test.ts",
+    "test/me-attention.test.ts",
     "test/me-my.test.ts",
     "test/me-portal.test.ts",
     "test/native-redirects.test.ts",
+    "test/outside-bounds.test.ts",
     "test/outside-erase-scenarios.test.ts",
     "test/outside-erase.test.ts",
+    "test/outside-file-bounds.test.ts",
     "test/outside-file-review.test.ts",
     "test/outside-file.test.ts",
+    "test/outside-ingest-cost.test.ts",
     "test/outside.test.ts",
     "test/owner-client-approval.test.ts",
     "test/public-limits.test.ts",
     "test/public-scope.test.ts",
     "test/public-when-all.test.ts",
+    "test/publish-requests.test.ts",
+    "test/publishable-author.test.ts",
     "test/publishable.test.ts",
+    "test/published-text.test.ts",
     "test/signed-in-scope.test.ts",
     "test/user-email.test.ts",
     "test/user.test.ts",
@@ -462,6 +472,20 @@ export const area: PostgresArea = {
       {
         name: "lists users with roles, filterable by role, for any signed-in user",
         until: "the records area",
+      },
+    ],
+    // Erasing scans extension text with coalesce(column, '') on a jsonb column (records/erase-subject.ts).
+    "test/published-text.test.ts": [
+      {
+        name: "remakes the page's rows without them, moves the cache's key, and leaves none for a page erased with them",
+        until: "the records area (second pass): src/records/erase-subject.ts",
+      },
+    ],
+    // record.import refuses with a ValidationError before the author-only check (operations/import.ts).
+    "test/publishable-author.test.ts": [
+      {
+        name: "staff are refused every author's field, by update, create, import and a restored version",
+        until: "the records area (second pass): operations/import.ts",
       },
     ],
   },
