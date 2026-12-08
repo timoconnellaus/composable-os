@@ -115,6 +115,8 @@ flow.
   on its "Components" page. `node design/check.mjs` lists the plain layers left inside screens.
 - A part drawn twice becomes a component. If a second product needs it, it moves to the library.
 - A page holds more than one theme, so the theme is set on each screen's frame, not on the page.
+- A library publish is followed by accepting the update in every file that uses it, in the same
+  commit. `node design/check.mjs` fails on a broken library link or an update not accepted.
 - No layer in any design file carries a raw value. Every fill, stroke, text colour, corner radius,
   gap, padding, font family, weight and size is bound to a library variable or comes from a
   component. Raw values exist only inside the library's variables. `node design/check.mjs` lists

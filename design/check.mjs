@@ -11,6 +11,8 @@
 // each plain frame or text there is a part that should be a component. It lists them and does not
 // fail, until the count reaches none.
 //
+// Fails when a file has a broken link to a library, or updates from one it has not accepted.
+//
 // Fails when a layer carries a raw value where a library variable belongs: a fill, stroke, text
 // colour, corner radius, gap, padding, font family, weight or size that is not bound.
 import { execFileSync } from "node:child_process";
@@ -147,7 +149,18 @@ const files = process.argv.length > 2 ? process.argv.slice(2) : filesUnder(root)
 const problems = [];
 const plain = [];
 const unbound = [];
+const behind = [];
 for (const file of files) {
+  const [linked] = run(file, [{ command: "library.list", params: {} }]);
+  for (const library of linked.libraries ?? []) {
+    const name = relative(process.cwd(), file);
+    if (library.error)
+      behind.push(`${name}: the link to "${library.name}" is broken (${library.path})`);
+    else if (library.updates > 0)
+      behind.push(
+        `${name}: ${library.updates} update${library.updates === 1 ? "" : "s"} to "${library.name}" not accepted`,
+      );
+  }
   plain.push(
     ...plainLayersInScreens(file).map((line) => `${relative(process.cwd(), file)}, ${line}`),
   );
@@ -211,7 +224,13 @@ if (problems.length > 0) {
   );
   process.exit(1);
 }
-if (unbound.length > 0) process.exit(1);
+if (behind.length > 0) {
+  console.error(behind.join("\n"));
+  console.error(
+    "\nAccept the library's updates in each file (library.acceptUpdates), or mend the link.",
+  );
+}
+if (unbound.length > 0 || behind.length > 0) process.exit(1);
 console.log(
   `${files.length} design file${files.length === 1 ? "" : "s"} checked: nothing overlaps.`,
 );
