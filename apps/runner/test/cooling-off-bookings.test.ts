@@ -16,6 +16,7 @@ import {
   runCoolOffSweep,
   runWaitlistDue,
 } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { minuteTick } from "../src/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
@@ -386,7 +387,11 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
       subs.push(sub?.id as string);
     }
     const states = async () =>
-      await rawSql.all<{ state: string; release_left: number; mail_state: string | null }>(
+      await rawSql.all<{
+        state: string;
+        release_left: number | boolean;
+        mail_state: string | null;
+      }>(
         `SELECT state, release_left, mail_state FROM core_subscription_cool_off WHERE subscription_id IN (${subs.map(() => "?").join(", ")})`,
         ...subs,
       );
@@ -403,10 +408,10 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
       ticks.push(meter.statements.length);
       expect(out.orders?.coolingOff?.releases ?? 0).toBeLessThanOrEqual(1);
       const rows = await states();
-      if (rows.every((r) => r.release_left === 0 && r.mail_state !== "due")) break;
+      if (rows.every((r) => !flag(r.release_left) && r.mail_state !== "due")) break;
     }
     const left = await states();
-    expect(left.every((r) => r.release_left === 0)).toBe(true);
+    expect(left.every((r) => !flag(r.release_left))).toBe(true);
     console.log("cooling off: statements a whole minute tick", { ticks, max: Math.max(...ticks) });
     // Measured 499 (ADR 0647): kept well under D1's 1,000, so a busy minute has room.
     expect(Math.max(...ticks)).toBeLessThan(700);

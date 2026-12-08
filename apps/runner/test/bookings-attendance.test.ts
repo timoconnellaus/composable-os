@@ -36,7 +36,7 @@ import {
   runTimedMovesDue,
   runWaitlistDue,
 } from "@composable-os/core";
-import { catalogue, tableColumns } from "@composable-os/db";
+import { catalogue, flag, tableColumns } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -419,7 +419,7 @@ describe("attendance (criterion 7)", () => {
     // The member's own booking stands as theirs; the pass and the tick, made through the pack's
     // tools by a person, as the host's (ADR 0590's marks).
     const ticked = await signalsOf(p1.personId);
-    expect(ticked.map((r) => [r.signal, r.object_type, r.standing, r.bulk])).toEqual([
+    expect(ticked.map((r) => [r.signal, r.object_type, r.standing, flag(r.bulk) ? 1 : 0])).toEqual([
       ["bookings.attended", BOOKING, "host", 0],
       ["bookings.booked", BOOKING, "customer", 0],
       ["memberships.passStarted", PASS, "host", 0],

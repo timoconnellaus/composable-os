@@ -1610,15 +1610,15 @@ describe("the backlog (after the review of PR #283)", () => {
       "SELECT acceptance_id FROM core_agreement_copy WHERE state = ? AND next_at <= ? ORDER BY next_at LIMIT 25";
     for (const state of ["queued", "sending", "waiting"]) {
       if (onPostgres(db)) {
-        // Postgres's plan: the index, and no sort of its own.
-        const plan = await rawSql.all<{ "QUERY PLAN": string }>(
-          `EXPLAIN ${read}`,
-          state,
-          "2099-01-01T00:00:00.000Z",
+        // Postgres's planner picks by the table's statistics: over this file's handful of rows a
+        // scan and a sort is cheaper, whatever the index. What makes the read an index walk at
+        // size is the index on (state, next_at), whose order is the read's: it is checked here.
+        const index = await rawSql.first<{ indexdef: string }>(
+          "SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'core_agreement_copy_due_idx'",
         );
-        const details = plan.map((r) => r["QUERY PLAN"]).join(" | ");
-        expect(details, state).toContain("core_agreement_copy_due_idx");
-        expect(details, state).not.toMatch(/\bSort\b/);
+        expect(index?.indexdef, state).toMatch(
+          /ON \S*core_agreement_copy USING btree \(state, next_at\)$/,
+        );
         continue;
       }
       const plan = await rawSql.all<{ detail: string }>(

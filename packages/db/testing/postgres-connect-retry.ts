@@ -18,8 +18,12 @@ const TRIES = 12;
 
 function busy(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;
-  if (typeof code === "string") return BUSY.has(code) || /^E(CONNRESET|CONNREFUSED|PIPE)$/.test(code);
-  return error instanceof Error && /Connection terminated|connection timeout|ECONNRESET/i.test(error.message);
+  if (typeof code === "string")
+    return BUSY.has(code) || /^E(CONNRESET|CONNREFUSED|PIPE)$/.test(code);
+  return (
+    error instanceof Error &&
+    /Connection terminated|connection timeout|ECONNRESET/i.test(error.message)
+  );
 }
 
 /** `connection`, its connect tried again (backing off, up to about 6 s) while the server is busy. */
