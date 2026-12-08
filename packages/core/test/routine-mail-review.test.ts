@@ -39,7 +39,7 @@ beforeAll(async () => {
     },
   };
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES (?, 'Mailer', ?, 0, ?, ?, 'member', 'extension')",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES (?, 'Mailer', ?, false, ?, ?, 'member', 'extension')",
     `extension:${EXT}`,
     `${EXT}@extensions.crm.invalid`,
     now,
@@ -69,7 +69,7 @@ async function ready(recipient: string, key: string, extra: { claimed?: string }
     `INSERT INTO core_routine_mail (id, kind, message, extension_id, record_object, record_id,
        recipient, recipient_key, recipient_rule, automation_id, run_id, trigger_type,
        idempotency_key, routine, status, connection_id, subject, body, claimed_at, created_at, updated_at)
-     VALUES (?, ?, 'note', ?, ?, 'rec_1', ?, ?, 'person', ?, 'arn_1', 'record', ?, 1, ?, ?, 'Note',
+     VALUES (?, ?, 'note', ?, ?, 'rec_1', ?, ?, 'person', ?, 'arn_1', 'record', ?, true, ?, ?, 'Note',
        'A note.', ?, ?, ?)`,
     id,
     `${EXT}.note`,
@@ -168,7 +168,7 @@ describe("an order's address (D2)", () => {
     const personId = (person as { id: string }).id;
     const now = new Date().toISOString();
     await rawSql.run(
-      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+      "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
       `cus_${unique("f")}`,
       personId,
       "verified@x.test",
