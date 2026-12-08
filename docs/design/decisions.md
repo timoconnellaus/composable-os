@@ -60,3 +60,7 @@ changed, and their reason in their own words. A reason that comes up twice becom
   the name off a row (U48), one fact in several reds (U49).
 - 2026-12-08, the work orders list (`design/apps/trade/staff/work-orders`): a work order whose
   tenant has agreed a time, with the visit not yet booked, gets its own group, "Ready to book".
+- 2026-12-08, the Tradies designs: the owner picked an option for each of the 20 flows, each the
+  recommended one (`design/apps/trade/OPTIONS.md`).
+- 2026-12-08, the storeperson's tab and screen: "Stocktake", the trade's word, over "Counts" and
+  "Stock takes" (U39).
