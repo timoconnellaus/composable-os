@@ -49,7 +49,7 @@ function UpgradeNotice() {
   );
   if (!shown) return null;
   return (
-    <div role="alert" style={{ padding: 16, background: "#fff3cd", fontFamily: "system-ui" }}>
+    <div role="alert" style={{ padding: 16, background: "#fff3cd" }}>
       These pages are out of date.{" "}
       <button type="button" onClick={() => window.location.reload()}>
         Load the new version

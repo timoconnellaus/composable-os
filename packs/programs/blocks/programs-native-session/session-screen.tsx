@@ -516,8 +516,13 @@ function NativeSet({
 }
 
 const styles = StyleSheet.create({
-  muted: { color: theme.color.muted, fontSize: theme.font.small },
-  heading: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
+  muted: { color: theme.color.muted, fontFamily: theme.font.family, fontSize: theme.font.small },
+  heading: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
   name: { fontSize: theme.font.body, fontWeight: "600" },
   block: { gap: theme.space.sm, marginTop: theme.space.md },
   item: {
@@ -534,7 +539,12 @@ const styles = StyleSheet.create({
   },
   set: { gap: 2, paddingVertical: theme.space.xs },
   setRow: { flexDirection: "row", alignItems: "center", gap: theme.space.sm },
-  setNumber: { width: 20, color: theme.color.muted, fontWeight: "600" },
+  setNumber: {
+    width: 20,
+    color: theme.color.muted,
+    fontFamily: theme.font.family,
+    fontWeight: "600",
+  },
   input: {
     flex: 1,
     minHeight: 44,
@@ -544,12 +554,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space.sm,
     fontSize: theme.font.body,
     color: theme.color.text,
+    fontFamily: theme.font.family,
     backgroundColor: theme.color.background,
     textAlign: "center",
   },
   inputDone: { borderColor: theme.color.primary },
   effort: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  effortSet: { fontWeight: "600", color: theme.color.text },
+  effortSet: { fontWeight: "600", color: theme.color.text, fontFamily: theme.font.family },
   clock: {
     minWidth: 56,
     minHeight: 44,
@@ -570,8 +581,13 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.background,
   },
   tickDone: { backgroundColor: theme.color.primary, borderColor: theme.color.primary },
-  tickMark: { fontSize: 20, color: theme.color.muted },
-  tickMarkDone: { fontSize: 18, fontWeight: "700", color: theme.color.onPrimary },
+  tickMark: { fontSize: 20, color: theme.color.muted, fontFamily: theme.font.family },
+  tickMarkDone: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: theme.color.onPrimary,
+    fontFamily: theme.font.family,
+  },
   chip: {
     minWidth: 44,
     minHeight: 40,
@@ -592,8 +608,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.color.danger,
   },
-  warningText: { color: theme.color.text },
-  error: { color: theme.color.danger, fontSize: theme.font.small },
+  warningText: { color: theme.color.text, fontFamily: theme.font.family },
+  error: { color: theme.color.danger, fontFamily: theme.font.family, fontSize: theme.font.small },
   timer: {
     flexDirection: "row",
     alignItems: "center",

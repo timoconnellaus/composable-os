@@ -77,6 +77,11 @@ export function NeedsAttention({
 
 const styles = StyleSheet.create({
   part: { gap: theme.space.sm },
-  title: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
-  body: { fontSize: theme.font.body, color: theme.color.text },
+  title: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
 });

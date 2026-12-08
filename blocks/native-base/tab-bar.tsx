@@ -43,6 +43,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.background,
   },
   tab: { flex: 1, alignItems: "center", paddingVertical: theme.space.sm + 4 },
-  label: { fontSize: theme.font.small, color: theme.color.muted },
-  current: { color: theme.color.primary, fontWeight: "600" },
+  label: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
+  current: { color: theme.color.primary, fontFamily: theme.font.family, fontWeight: "600" },
 });

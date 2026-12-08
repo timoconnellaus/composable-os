@@ -240,8 +240,13 @@ function NativeLogged({
 }
 
 const styles = StyleSheet.create({
-  muted: { color: theme.color.muted, fontSize: theme.font.small },
-  heading: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.text },
+  muted: { color: theme.color.muted, fontFamily: theme.font.family, fontSize: theme.font.small },
+  heading: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
   set: {
     gap: theme.space.xs,
     padding: theme.space.sm,

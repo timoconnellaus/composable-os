@@ -255,7 +255,7 @@ export function SignInAgain({
 
 const styles = StyleSheet.create({
   part: { gap: theme.space.md },
-  body: { fontSize: theme.font.body, color: theme.color.text },
-  muted: { fontSize: theme.font.small, color: theme.color.muted },
-  problem: { fontSize: theme.font.body, color: theme.color.danger },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
+  muted: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
+  problem: { fontSize: theme.font.body, color: theme.color.danger, fontFamily: theme.font.family },
 });

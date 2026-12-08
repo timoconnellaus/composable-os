@@ -71,7 +71,8 @@ describe("the browser-only build", () => {
     expect(files).toContain("index.html");
     expect(files.filter((f) => f.startsWith("assets/")).length).toBeGreaterThan(0);
     for (const file of files.filter((f) => f.startsWith("assets/"))) {
-      expect(file).toMatch(/^assets\/[\w-]+-[\w-]{8}\.(js|css)$/);
+      // Inter's files are bundled with the app: nothing is fetched from another origin.
+      expect(file).toMatch(/^assets\/[\w-]+-[\w-]{8}\.(js|css|woff2)$/);
     }
     // No Worker, no server entry, no source map.
     expect(files.some((f) => /server|worker|\.map$/.test(f))).toBe(false);

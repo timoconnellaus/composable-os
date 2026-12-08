@@ -154,6 +154,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.color.background },
   content: { padding: theme.space.md },
   wrap: { gap: theme.space.md },
-  body: { fontSize: theme.font.body, color: theme.color.text },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
   bold: { fontWeight: "600" },
 });

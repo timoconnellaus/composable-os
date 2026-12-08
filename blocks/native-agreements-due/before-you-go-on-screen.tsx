@@ -121,7 +121,12 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.color.background },
   content: { padding: theme.space.md },
   wrap: { gap: theme.space.md },
-  title: { fontSize: theme.font.title, fontWeight: "600", color: theme.color.text },
-  body: { fontSize: theme.font.body, color: theme.color.text },
+  title: {
+    fontSize: theme.font.title,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
   bold: { fontWeight: "600" },
 });

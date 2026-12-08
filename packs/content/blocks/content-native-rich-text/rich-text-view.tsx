@@ -273,12 +273,21 @@ export function RichTextView({
 
 const styles = StyleSheet.create({
   document: { gap: theme.space.md },
-  body: { fontSize: theme.font.body, color: theme.color.text, lineHeight: theme.font.body * 1.5 },
+  body: {
+    fontSize: theme.font.body,
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+    lineHeight: theme.font.body * 1.5,
+  },
   bold: { fontWeight: "700" },
   italic: { fontStyle: "italic" },
   code: { fontFamily: "Courier", backgroundColor: theme.color.surface },
-  link: { textDecorationLine: "underline", color: theme.color.primary },
-  muted: { color: theme.color.muted, fontSize: theme.font.small },
+  link: {
+    textDecorationLine: "underline",
+    color: theme.color.primary,
+    fontFamily: theme.font.family,
+  },
+  muted: { color: theme.color.muted, fontFamily: theme.font.family, fontSize: theme.font.small },
   listRow: { flexDirection: "row", gap: theme.space.sm },
   listText: { flex: 1 },
   quote: {
@@ -309,5 +318,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space.md,
     alignSelf: "flex-start",
   },
-  buttonText: { color: theme.color.onPrimary, fontSize: theme.font.body, fontWeight: "600" },
+  buttonText: {
+    color: theme.color.onPrimary,
+    fontFamily: theme.font.family,
+    fontSize: theme.font.body,
+    fontWeight: "600",
+  },
 });

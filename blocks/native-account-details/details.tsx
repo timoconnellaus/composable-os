@@ -175,6 +175,6 @@ function YourBirthday({
 
 const styles = StyleSheet.create({
   form: { gap: theme.space.md },
-  label: { fontSize: theme.font.small, color: theme.color.muted },
-  body: { fontSize: theme.font.body, color: theme.color.text },
+  label: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
+  body: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
 });
