@@ -6,10 +6,6 @@ import type { PostgresArea } from "./area.ts";
 /** What each known failure waits on: the first statement it fails on is another area's or step's. */
 const U = {
   meter: "the cost tests' rewrite: D1's query plan and rows_written have no Postgres twin",
-  related: "the extensions area: extensions/schema.ts's json_each(r2.<column>) related filter",
-  keyOrder: "the foundation, part 3: an extension's definitions as json (key order kept)",
-  queryCatalogue: "the foundation, part 3: operations/query.ts on sqlite_master",
-  race: "the foundation, part 3: a race hook for tests (no env.DB on Postgres)",
 } as const;
 
 export const area: PostgresArea = {
@@ -21,8 +17,10 @@ export const area: PostgresArea = {
     "test/document-field.test.ts",
     "test/duplicates-normalise.test.ts",
     "test/duplicates-relations.test.ts",
+    "test/duplicates-rows-read.test.ts",
     "test/duplicates.test.ts",
     "test/erase-assistant.test.ts",
+    "test/erase-rows-read.test.ts",
     "test/erase-stores.test.ts",
     "test/erase.test.ts",
     "test/filter.test.ts",
@@ -49,6 +47,7 @@ export const area: PostgresArea = {
     "test/rich-text.test.ts",
     "test/s89-5-parties.test.ts",
     "test/sdk-core-fields.test.ts",
+    "test/search.test.ts",
     "test/states-customer.test.ts",
     "test/states.test.ts",
     "test/text-numbers.test.ts",
@@ -59,16 +58,6 @@ export const area: PostgresArea = {
     "test/views.test.ts",
   ],
   knownFailures: {
-    "test/document-field.test.ts": [
-      {
-        name: "shows declared paths as columns that lists filter and sort by and query.sql reads",
-        until: U.keyOrder,
-      },
-    ],
-    "test/note-levels.test.ts": [
-      { name: "is in no bulk path, for anyone", until: U.queryCatalogue },
-      { name: "fails a change planned from the old level whole", until: U.race },
-    ],
     "test/folded-address.test.ts": [
       // EXPLAIN QUERY PLAN and D1's rows_written on env.DB.
       {

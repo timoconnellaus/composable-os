@@ -4,8 +4,7 @@
 // one at a time, each opening audited. Both are out of every bulk path (timelines of those who may
 // not read them, search, query.sql, exports, the Trash, counts, embeddings, summaries, the audit
 // log an AI reads), no AI actor reads either with any grant, and the audit holds none of the text.
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn, onPostgres } from "@composable-os/db";
+import { jsonColumn, onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { embeddingTexts } from "../src/ai/embedding.ts";
 import {
@@ -16,6 +15,7 @@ import {
 import { type ActingUser, type Actor, invoke } from "../src/index.ts";
 import { meterDatabase, rawSql } from "./database.ts";
 import { auditRows, context, createUser, db, refusal, unique } from "./helpers.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 let admin: ActingUser;
 let otherAdmin: ActingUser;
@@ -617,28 +617,18 @@ describe("a note's level changed meanwhile", () => {
   it("fails a change planned from the old level whole", async () => {
     const note = (await log(author, "coaches", "Racing")).id;
     // The author's edit reads the note at `coaches`; an admin raises it before the edit commits.
-    const racing = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "batch") {
-          return async (statements: D1PreparedStatement[]) => {
-            await target
-              .prepare("UPDATE core_activity SET level = 'sensitive' WHERE id = ?")
-              .bind(note)
-              .run();
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
+    const racing = racingDatabase(db, {
+      beforeBatch: () =>
+        rawSql.run("UPDATE core_activity SET level = 'sensitive' WHERE id = ?", note),
     });
     const stale = await refusal(
       invoke(
         "activity.update",
         { id: note, body: "Edited from the old read" },
-        { ...as(author), db: createCrmDb(racing) },
+        { ...as(author), db: racing.db },
       ),
     );
+    expect(racing.fired).toBe(true);
     expect(stale.details?.rule).toBe("note_changed");
     const row = await rawSql.first<{ level: string; body: string }>(
       "SELECT level, body FROM core_activity WHERE id = ?",
