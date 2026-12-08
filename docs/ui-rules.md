@@ -926,3 +926,24 @@ of the same warning colour.
 red "Low" badge in a row with a red edge breaks it.
 
 **Source:** the owner, 2026-12-08.
+
+### U50. Cards in a row are one height, and their parts line up across the row
+
+**Rule:** every card in a row takes the tallest card's height. The label, the number and the note
+each start at the same height in every card.
+
+**Why:** the six count cards above the Tradies work orders list were three different heights, and
+their numbers sat at two heights, because some labels wrapped to two lines (2026-12-09). Each card
+took its own content's height, and the row did not stretch them. The eye reads a ragged row as a
+fault before it reads a number.
+
+**Check:** in each row of cards, measure every card's height and where each part starts. Any
+difference fails. A label fits on one line at the narrowest desktop width, or every label in the
+row keeps room for the same number of lines. `node design/check.mjs` fails a design file with a
+row of the same card at different heights.
+
+**Example:** "Awaiting tenant" and "Order received" on one line each, their counts on one line
+across the row, passes. "Waiting on the tenant" on two lines beside "Order received" on one, with
+the count below each, breaks it.
+
+**Source:** the owner, 2026-12-09.

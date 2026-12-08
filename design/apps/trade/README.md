@@ -158,7 +158,9 @@ quoting the agency's number. Bank details on an invoice: BSB 062 000, account 12
 | 6/30 Stanmore Road, Stanmore | Lucy Fraser | 0439 555 410 | Helen Zhou | Inner West |
 
 **Work orders** (12 open; the list's groups are Order received, Waiting on the tenant, Ready to
-book, Waiting on the agency's approval, Visit booked, Work done to report or invoice. A work order
+book, Waiting on the agency's approval, Visit booked, Work done to report or invoice. The count
+cards above the table name them in short so each fits one line (U50): Order received, Awaiting
+tenant, Ready to book, Awaiting agency, Visit booked, Report or invoice. A work order
 whose tenant has agreed a time and whose visit is not booked is in Ready to book)
 
 | Agency's number | Property | Property manager | What is wrong | Spending limit | Where it is up to |

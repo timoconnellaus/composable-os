@@ -162,6 +162,11 @@ one for each flow, stay beside them until the owner removes them.
   component. Raw values exist only inside the library's variables. `node design/check.mjs` lists
   each layer with a raw value and fails on any. Where no variable fits, none is invented in a
   product file: the library gains it.
+- Cards in a row are one height (U50). The tallest card hugs its content and the others fill the
+  row's height (`sizingV: fill`), with the row hugging. A row that wraps on a phone is drawn as rows
+  of two, since a wrapping row cannot stretch its cards. `TodayTile` has `twoLineLabel`: set it on
+  every tile of a row where one label needs two lines, so the numbers line up. `node
+  design/check.mjs` fails on a row of the same card at different heights.
 
 ## Working on a file
 

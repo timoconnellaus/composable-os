@@ -15,6 +15,9 @@
 //
 // Fails when a layer carries a raw value where a library variable belongs: a fill, stroke, text
 // colour, corner radius, gap, padding, font family, weight or size that is not bound.
+//
+// Fails when the cards in a row are not one height (docs/ui-rules.md, U50): instances of the same
+// component, side by side in a horizontal row, with different heights.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -153,11 +156,53 @@ function unboundValues(file) {
   return found;
 }
 
+/**
+ * Rows whose cards are not one height (docs/ui-rules.md, U50): the children of a horizontal row
+ * that are instances of the same component and sit on the same line but differ in height. A card
+ * is a component with its own outline or fill; a column of a board or a calendar ("…Column") grows
+ * with what it holds and is not one. Returns "page / row: component (heights)".
+ */
+function unevenRows(file) {
+  const { pages, nodes } = documentOf(file);
+  const found = [];
+  const walk = (id, page) => {
+    const node = nodes[id];
+    if (!node) return;
+    if (!node.mirror && node.layout?.mode === "horizontal") {
+      const lines = new Map();
+      for (const child of node.children ?? []) {
+        const card = nodes[child];
+        if (card?.kind?.type !== "instance" || card.visible === false) continue;
+        if (card.child_layout?.absolute || !(card.height > 0)) continue;
+        // A wrapping row has several lines: cards are compared with those on their own line.
+        const line = `${card.kind.component} ${Math.round(card.transform?.[5] ?? 0)}`;
+        lines.set(line, [...(lines.get(line) ?? []), Math.round(card.height)]);
+      }
+      for (const [line, heights] of lines) {
+        if (new Set(heights).size < 2) continue;
+        const component = nodes[line.split(" ")[0]];
+        const set = nodes[component?.parent];
+        const name = set?.type === "componentSet" ? set.name : component?.name;
+        const boxed = [...(component?.strokes ?? []), ...(component?.fills ?? [])].some(
+          (paint) => paint.visible !== false,
+        );
+        if (!boxed || /Column$/.test(name ?? "")) continue;
+        found.push(`${page} / ${node.name}: ${name} (${heights.join(", ")})`);
+      }
+    }
+    for (const child of node.children ?? []) walk(child, page);
+  };
+  for (const page of pages)
+    for (const child of nodes[page].children ?? []) walk(child, nodes[page].name);
+  return found;
+}
+
 const files = process.argv.length > 2 ? process.argv.slice(2) : filesUnder(root);
 const problems = [];
 const plain = [];
 const unbound = [];
 const behind = [];
+const uneven = [];
 for (const file of files) {
   const [linked] = run(file, [{ command: "library.list", params: {} }]);
   for (const library of linked.libraries ?? []) {
@@ -172,6 +217,7 @@ for (const file of files) {
   plain.push(
     ...plainLayersInScreens(file).map((line) => `${relative(process.cwd(), file)}, ${line}`),
   );
+  uneven.push(...unevenRows(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
   const raw = unboundValues(file);
   if (raw.length > 0) unbound.push({ file: relative(process.cwd(), file), raw });
   const [pages] = run(file, [{ command: "page.list", params: {} }]);
@@ -238,7 +284,13 @@ if (behind.length > 0) {
     "\nAccept the library's updates in each file (library.acceptUpdates), or mend the link.",
   );
 }
-if (unbound.length > 0 || behind.length > 0) process.exit(1);
+if (uneven.length > 0) {
+  console.error(uneven.join("\n"));
+  console.error(
+    `\n${uneven.length} row${uneven.length === 1 ? "" : "s"} of cards of different heights (U50): the cards fill the row's height.\n`,
+  );
+}
+if (unbound.length > 0 || behind.length > 0 || uneven.length > 0) process.exit(1);
 console.log(
   `${files.length} design file${files.length === 1 ? "" : "s"} checked: nothing overlaps.`,
 );
