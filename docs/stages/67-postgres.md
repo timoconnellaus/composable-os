@@ -685,8 +685,8 @@ here (CONTRIBUTING.md, Working in parallel).
   `every: false`, people and organisations, limit 50), each passing `terms.join(" ")`; `ftsQuery`
   goes; `records/erase.ts` drops the FTS5 `optimize` statement.
 
-- **Step 7** — in progress — PR #831 — The reconciler, the `rec_*` views, the formula compiler, `cos ext check` and `cos ext test`
-  Built, one code path for both databases (`onPostgres(db)` where the two differ): the reconciler
+- **Step 7** — in progress — branch `postgres-step-7-reconciler` — The reconciler, the `rec_*` views, the formula compiler, `cos ext check` and `cos ext test`
+  PR #831. Built, one code path for both databases (`onPostgres(db)` where the two differ): the reconciler
   writes an `x_*` table's columns in the mapped types (`boolean`, `jsonb` for json, multi-select
   and many-relations, `timestamptz`, `date`, `double precision`, `bigint`, `text COLLATE "C"`),
   its indexes and uniques (a case-folded unique on `lower()`), names over 63 bytes cut and ended with
