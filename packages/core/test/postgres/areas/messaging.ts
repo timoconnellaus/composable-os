@@ -68,16 +68,6 @@ export const area: PostgresArea = {
         until: "the ai area (ai/summaries.ts: json_each over core_ai_summary.sources)",
       },
     ],
-    "test/journey-birthday.test.ts": [
-      {
-        name: "reads one indexed statement a page, however many People",
-        until: "the foundation's statement meter",
-      },
-      {
-        name: "person.setBirthday carries the guard: a batch planned from a stale read is refused",
-        until: "the foundation's statement meter",
-      },
-    ],
     "test/journeys.test.ts": [
       {
         name: "runs a handful of statements, each with few bound variables",

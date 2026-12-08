@@ -15,7 +15,6 @@ const U = {
   aiSummary: "the ai area: ai/summaries.ts's json_each over core_ai_summary.sources",
   notesScope: "the outside area: visibility/notes.ts's (SELECT NULL WHERE 0)",
   meter: "the foundation's statement meter on Postgres",
-  related: "the extensions area: extensions/schema.ts's json_each(r2.<column>) related filter",
   extHelpers: "the extensions area: test/extension-helpers.ts's columns() (pragma_table_info)",
   visRecords: "the outside area: visibility/records.ts's json_each in withAuthorValues",
   querySql: "stage 67 step 8: query.sql on Postgres",
@@ -31,6 +30,7 @@ export const area: PostgresArea = {
     "test/affiliation.test.ts",
     "test/count.test.ts",
     "test/create-many.test.ts",
+    "test/document-field.test.ts",
     "test/duplicates-normalise.test.ts",
     "test/duplicates.test.ts",
     "test/erase-assistant.test.ts",
@@ -108,7 +108,6 @@ export const area: PostgresArea = {
         until: U.meter,
       },
     ],
-    "test/record.test.ts": [{ name: "stores every type and reads it back", until: U.related }],
     "test/trash.test.ts": [
       {
         name: "hard-deletes activities and tasks deleted more than 30 days ago, with links and search entries",

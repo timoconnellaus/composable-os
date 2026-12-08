@@ -69,6 +69,7 @@ beforeAll(async () => {
     organisations: 600,
     activities: 600,
     tasks: 400,
+    dialect: meter.dialect === "postgres" ? "postgres" : "sqlite",
   });
   const person = await rawSql.first<{ id: string }>(
     "SELECT id FROM core_person WHERE deleted_at IS NULL LIMIT 1",

@@ -179,7 +179,11 @@ final form.
 ## Where the port behaves differently
 
 - **JSON compares by value.** A `jsonb` column equals another with the same value, not the same
-  text (SQLite compared JSON as text).
+  text (SQLite compared JSON as text), and keeps neither key order nor spacing. Where the order
+  is read (an extension's stored object and field definitions, `core_extension_objects` and
+  `core_extension_fields`: the reconciler compares them as text and a document field's keys keep
+  their order) the map says `json` by judgment, which keeps the text as written. A `json` column
+  has no `=`: compare it `CAST(x AS text)`.
 - **JSON in a message** is `json_build_object`'s text: the keys in SQLite's order, with spaces
   SQLite did not write (`{"object" : "class", …}`); it parses to the same value.
 - **AFTER row triggers** run at the end of the statement, not after each row: a trigger that
@@ -279,6 +283,15 @@ Query SQL (a dashboard widget's, a saved query's, the assistant's) runs on Postg
   validator refuses it), and the catalogue's names (schemas, which are client ids, tables,
   columns) are visible to the reader; their rows are not.
 
+**Core's callers** (stage 67 step 5): `query.sql`, a dashboard widget and a Today item go
+through `runReadOnlySql` (`packages/core/src/operations/query.ts`), which on Postgres runs
+`runQuerySql` with the `?`/`?NNN` parameters numbered `$N`, its refusals as query.sql's own and
+its timeout as `QueryTimeoutError`; a dashboard's save is checked by `checkQuerySql` (Postgres's
+validator there). `schemaObjectNames` reads the catalogue; the Overview is
+`OVERVIEW_DASHBOARD_ON_POSTGRES` there; `ALL_TIME` starts in year 1. The reconciler gives the
+reader its grants back after it remakes the views (`queryReaderGrantsHere`, a schema with no
+reader left alone), and a test file's schema (`buildSchema`) has a reader, dropped with it.
+
 `test-postgres/query-sql.test.ts` holds the boundary with the validator bypassed;
 `query-sql-validator.test.ts` the validator; `dashboards.test.ts` the dashboards below.
 
@@ -339,7 +352,7 @@ The helpers, all in `@composable-os/db` (`src/overlap.ts`, `src/catalogue.ts`), 
 
 | Where | Write | Not |
 | --- | --- | --- |
-| A flag in SQL | `WHERE live`, `NOT live`, `live = true`, `count(*) FILTER (WHERE live)` (SQLite takes all four) | `live = 1`, `sum(live)` |
+| A flag in SQL | `WHERE live`, `NOT live`, `live = true`, `count(*) FILTER (WHERE live)` (SQLite takes all four); but where D1 has a partial index written `WHERE live = 1`, see below | `live = 1`, `sum(live)` |
 | A flag read in code | `flag(row.live)` | `row.live === 1`, `=== true` |
 | A flag written | a JavaScript boolean, or `true`/`false` in the SQL | `1`/`0` written in the SQL text (a bound `1` happens to work) |
 | A JSON column read | `jsonColumn(row.x)`; `jsonColumnOf(db, row.value)` where the column can hold a bare string (`core_settings.value`) | `JSON.parse(row.x)` |
@@ -353,6 +366,15 @@ The helpers, all in `@composable-os/db` (`src/overlap.ts`, `src/catalogue.ts`), 
 | Times and dates | compare a typed column with an ISO string parameter (both); work dates out in TypeScript and bind them | `substr(at, 1, 10)`, `at >= date('now')` |
 | What the schema holds | `catalogue(db, kinds)`, `tableColumns(db, table)` | `sqlite_master`, `PRAGMA`, `pragma_table_info` |
 | No form runs on both | `dialectSql(db, { postgres, sqlite })`, each arm a function returning Kysely's `sql`; `dialectValue`; `onPostgres(db)` | two code paths without the marker |
+
+**A bare flag misses D1's partial indexes.** SQLite uses a partial index only when the query
+repeats its predicate literally, and many of D1's partial indexes say `WHERE x = 1`. A read
+written `WHERE enabled` (the common form) is right on both but scans the table on D1 where it
+scanned the index. Where the read sits on such an index (look for the index in the SQLite
+migrations), keep D1's literal form in a fork:
+``dialectSql(db, { postgres: () => sql`a.enabled`, sqlite: () => sql`a.enabled = 1` })``
+(`automations/registry.ts` does). The Postgres baseline's
+partial indexes say `WHERE (x)`, which Postgres's planner matches with `WHERE x`.
 
 What has no common form and is forked with `dialectSql`: `json_each`/`json_group_array`/
 `json_object` (Postgres's `jsonb_array_elements`, `jsonb_agg`, `jsonb_build_object`), `strftime`,
@@ -430,6 +452,13 @@ beforeAll(() => other.ready());          // was applyMigrations(env.DB_OTHER_CLI
 await other.rawSql.run("UPDATE core_user SET role = 'admin' WHERE id = ?", id); // was .prepare(…)
 await invoke("person.create", input, context(admin, { db: other.db }));
 ```
+
+**A race landed where it would land** (`racingDatabase(db, race)`, `test/racing-database.ts`):
+the test file's handle with a write of the test's run once just before the call's first batch
+(`beforeBatch`), or just after the first read whose SQL matches (`afterRead: { matches, run }`),
+on either run; `fired` says it ran. A guard's test proves with it that a batch planned from a
+stale read is refused. It wraps the handle, not D1's binding: a `new Proxy(env.DB, …)` that
+runs a write in `batch` or after a `prepare` becomes it.
 
 Filling the builder's copy from the live database (`fillCopy`, `emptyDatabase`) works on D1
 bindings and is step 11's.

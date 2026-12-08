@@ -40,20 +40,5 @@ export const area: PostgresArea = {
         until: RACE,
       },
     ],
-    // Each lands a write between the count's read and its batch.
-    "test/stock-moves.test.ts": [
-      {
-        name: "a line added after the count's lines were read fails the apply; applied again, it counts",
-        until: RACE,
-      },
-      {
-        name: "a line edited after the read fails the apply; it is applied as it stands",
-        until: RACE,
-      },
-      {
-        name: "a line added or edited while the count is applied fails the line's write",
-        until: RACE,
-      },
-    ],
   },
 };

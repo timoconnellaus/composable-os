@@ -54,13 +54,6 @@ export const area: PostgresArea = {
         until: "the foundation's statement meter",
       },
     ],
-    "test/customer-pipeline.test.ts": [
-      // pipeline.ts counts reads with max() of two timestamptz into core_audit_read_counts.
-      {
-        name: "reads are counted per account and operation, not audited row by row",
-        until: "the foundation",
-      },
-    ],
     "test/intake-forms-pack.test.ts": [
       // records/transitions.ts writes `state IS ?` (a transition on Postgres).
       {

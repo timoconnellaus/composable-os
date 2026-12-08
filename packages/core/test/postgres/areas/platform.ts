@@ -27,6 +27,7 @@ export const area: PostgresArea = {
     "test/redact.test.ts",
     "test/retention.test.ts",
     "test/support.test.ts",
+    "test/today-items.test.ts",
   ],
   knownFailures: {
     "test/assignment.test.ts": [
@@ -38,22 +39,6 @@ export const area: PostgresArea = {
       {
         name: "adds one option from a picker without undoing another admin's edit (UI rule U4)",
         until: "the extensions area: JSON.parse in extensions/schema.ts",
-      },
-    ],
-    // Runs migration 0600, a data migration written in SQLite's SQL (json_set, json_extract) for
-    // actions queued before the dry-run fix; Postgres's schema starts from the baseline.
-    "test/dry-run.test.ts": [
-      {
-        name: "marks the tool actions pending at upgrade as having run, and rejects nothing",
-        until: "stage 67 step 10: the migrations on Postgres",
-      },
-    ],
-    "test/pipeline.test.ts": [
-      // src/pipeline.ts counts a read with `max(last_at, excluded.last_at)` (scalar max of two
-      // timestamptz has no Postgres form: `greatest`).
-      {
-        name: "lets AI reads through and counts them per hour instead of auditing each (ADR 0090)",
-        until: "the foundation: src/pipeline.ts's read count (greatest)",
       },
     ],
     // search.global reads core_search with FTS5's MATCH (step 6's `searchDocs` is not yet its reader).
