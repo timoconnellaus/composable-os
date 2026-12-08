@@ -1,0 +1,248 @@
+// A fleet on Postgres (stage 67 step 10, ADR 1101; stage 67 "A schema per client"): one database
+// holds the registry as a schema of its own (`registry`) and every client as a schema
+// (`c_<client id>`), reached through one Hyperdrive binding. This module names the schemas, makes
+// the database ready, makes and drops a client's schema, opens a client's handle and reads the
+// registry. Built beside the D1 path (the REGISTRY binding, ClientDb) and chosen by configuration
+// (`COS_REGISTRY = "postgres"`, client-environment.ts) until the switch (step 14).
+//
+// - **A schema's name is the registry's rule, never input:** `clientSchemaName` of a client id
+//   `validateClientId` accepts, hyphens as underscores (an id has no underscore, so two ids never
+//   give one name).
+// - **The path is set by the handle, per unit** (postgres.ts): a client's handle is made for its
+//   schema and nothing else, so no statement names a schema and no path is left on a connection.
+// - **One connection source per binding:** a fresh pg client per unit through Hyperdrive, which
+//   pools the server's connections. Nothing holds a socket between units, so one handle serves
+//   every request of a client in an isolate (the Workers runtime refuses a socket opened by one
+//   request to another).
+//
+// Exported as `@composable-os/db/postgres-fleet`, never from `@composable-os/db`.
+import { CompiledQuery } from "kysely";
+import type { PoolClient } from "pg";
+import pg from "pg";
+import type { CrmDb } from "./handle.ts";
+import {
+  assertSchemaName,
+  createPostgresCrmDb,
+  dropSchema,
+  type PostgresConnection,
+  prepareDatabase,
+} from "./postgres.ts";
+import type { PostgresBaseline } from "./postgres-files.ts";
+import { splitPostgresStatements } from "./postgres-files.ts";
+import {
+  type ClientId,
+  type RegistrySnapshot,
+  registrySnapshotOf,
+  stampOf,
+  validateClientId,
+} from "./registry.ts";
+import { SECRET_ROWS_SQL, type SecretRow } from "./registry-secrets.ts";
+
+/** The registry's schema in the fleet's database. */
+export const REGISTRY_SCHEMA = "registry";
+
+/** The first part of every client's schema name: `c_<client id>`. */
+export const CLIENT_SCHEMA_PREFIX = "c";
+
+const PREFIX = /^[a-z][a-z0-9]{0,15}$/;
+
+/**
+ * A client's schema: `c_` and its id with hyphens as underscores. Only a valid client id is
+ * accepted; a schema is never named from anything else. `prefix` is for tests, which share one
+ * database with other runs.
+ */
+export function clientSchemaName(client: ClientId | string, prefix = CLIENT_SCHEMA_PREFIX): string {
+  const id = validateClientId(client);
+  if (!PREFIX.test(prefix)) throw new RangeError(`not a schema prefix: ${JSON.stringify(prefix)}`);
+  return assertSchemaName(`${prefix}_${id.replaceAll("-", "_")}`);
+}
+
+// --- Connections ------------------------------------------------------------------------------
+
+/** What a Hyperdrive binding gives the handle (the Workers type has more). */
+export interface HyperdriveLike {
+  connectionString: string;
+}
+
+const connections = new WeakMap<object, PostgresConnection>();
+
+/**
+ * The connection source over a Hyperdrive binding, one per binding object (so the handle's caches
+ * keyed by it are one per deployment): each unit gets a pg client of its own, connected for it and
+ * ended when it is released. Hyperdrive answers the connect itself (1 to 2 ms) and keeps the
+ * server's connections pooled (docs/research/postgres-through-hyperdrive.md, 6). Every client
+ * listens for `error`: a closed socket emits one, and an `error` nobody hears is thrown.
+ */
+export function hyperdriveConnection(
+  binding: HyperdriveLike,
+  options: { onError?: (error: Error) => void } = {},
+): PostgresConnection {
+  const known = connections.get(binding);
+  if (known) return known;
+  const connection: PostgresConnection = {
+    async connect() {
+      const client = new pg.Client({ connectionString: binding.connectionString });
+      client.on("error", (error) => options.onError?.(error));
+      try {
+        await client.connect();
+      } catch (error) {
+        await client.end().catch(() => {});
+        throw error;
+      }
+      const own = client as unknown as PoolClient;
+      own.release = () => {
+        void client.end().catch(() => {});
+      };
+      return own;
+    },
+  };
+  connections.set(binding, connection);
+  return connection;
+}
+
+// --- The database -----------------------------------------------------------------------------
+
+const raw = (text: string, parameters: readonly unknown[] = []) =>
+  CompiledQuery.raw(text, [...parameters]);
+
+/** SQLSTATE for a schema that is there already. */
+const DUPLICATE_SCHEMA = "42P06";
+
+/**
+ * Makes the fleet's database ready before it takes traffic, once (idempotent): the extensions
+ * schema and the role's empty default path (`prepareDatabase`), then the registry's schema from
+ * `registrySql` (packages/db/postgres/registry.sql) in one batch, if it is not there. Run by the
+ * operator (step 11 wires it to `cos`).
+ */
+export async function prepareFleetDatabase(
+  connection: PostgresConnection,
+  registrySql: string,
+  options: { registrySchema?: string } = {},
+): Promise<{ registry: "made" | "there" }> {
+  await prepareDatabase(connection);
+  const schema = assertSchemaName(options.registrySchema ?? REGISTRY_SCHEMA);
+  const db = registryDb(connection, schema);
+  if (await registryIsMade(db)) return { registry: "there" };
+  try {
+    await db.batch([
+      raw(`CREATE SCHEMA "${schema}"`),
+      ...splitPostgresStatements(registrySql).map((statement) => raw(statement)),
+    ]);
+  } catch (error) {
+    // Two operators at once: the second waited for the lock and found the schema made.
+    if (sqlStateOf(error) === DUPLICATE_SCHEMA && (await registryIsMade(db))) {
+      return { registry: "there" };
+    }
+    throw error;
+  }
+  return { registry: "made" };
+}
+
+async function registryIsMade(db: CrmDb): Promise<boolean> {
+  const result = await db.query.executeQuery<{ made: boolean }>(
+    raw("SELECT to_regclass('registry_meta') IS NOT NULL AS made"),
+  );
+  return result.rows[0]?.made === true;
+}
+
+function sqlStateOf(error: unknown): string | undefined {
+  const failure = (error as { failure?: { sqlState?: string } } | null)?.failure;
+  return failure?.sqlState;
+}
+
+/**
+ * Makes a client's schema: the schema, the baseline (tables, seed rows, search, views, triggers;
+ * README.md, "The order a schema is built in") and its schema version in `core_meta`, all in one
+ * batch holding the client's lock. All or nothing: a failure anywhere leaves no schema, and a
+ * schema that is there already is refused, never added to. Returns the schema's name.
+ */
+export async function createClientSchema(
+  connection: PostgresConnection,
+  client: ClientId | string,
+  baseline: PostgresBaseline,
+  options: { prefix?: string } = {},
+): Promise<string> {
+  const schema = clientSchemaName(client, options.prefix);
+  await createPostgresCrmDb({ connection, schema }).batch([
+    raw(`CREATE SCHEMA "${schema}"`),
+    ...baseline.statements.map((statement) => raw(statement)),
+    raw("INSERT INTO core_meta (key, value) VALUES ('schema_version', $1)", [
+      String(baseline.version),
+    ]),
+  ]);
+  return schema;
+}
+
+/** Drops a client's schema and everything in it, holding its lock; nothing when it is not there. */
+export async function dropClientSchema(
+  connection: PostgresConnection,
+  client: ClientId | string,
+  options: { prefix?: string } = {},
+): Promise<void> {
+  await dropSchema(connection, clientSchemaName(client, options.prefix));
+}
+
+/** The handle for a client's schema: what its environment's `DB` is on a fleet on Postgres. */
+export function clientDatabase(
+  connection: PostgresConnection,
+  client: ClientId | string,
+  options: { prefix?: string } = {},
+): CrmDb {
+  return createPostgresCrmDb({ connection, schema: clientSchemaName(client, options.prefix) });
+}
+
+// --- The registry -----------------------------------------------------------------------------
+
+/** The handle for the registry's schema: the directory's and the operator's only. */
+export function registryDb(connection: PostgresConnection, schema = REGISTRY_SCHEMA): CrmDb {
+  return createPostgresCrmDb({ connection, schema: assertSchemaName(schema) });
+}
+
+const STAMP = "SELECT value, nonce FROM registry_meta WHERE key = 'version'";
+
+/**
+ * The registry's five reads as one statement, so one snapshot (a statement's subqueries share it
+ * at READ COMMITTED) and one round trip, whatever the number of clients.
+ */
+const SNAPSHOT = `SELECT
+  (SELECT jsonb_build_object('value', value, 'nonce', nonce) FROM registry_meta WHERE key = 'version') AS meta,
+  (SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) FROM (SELECT id, environment, status, tier, repository, location_hint, schema_version, secret_generation, imported FROM registry_clients) r) AS clients,
+  (SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) FROM (SELECT client, name, value FROM registry_settings) r) AS settings,
+  (SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) FROM (SELECT hostname, client, surface, verified, is_primary FROM registry_hostnames) r) AS hostnames,
+  (SELECT coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) FROM (SELECT domain, client, verified FROM registry_sender_domains) r) AS senders`;
+
+/** The registry's stamp (`RegistrySnapshot.stamp`): one row read. */
+export async function readPostgresRegistryStamp(registry: CrmDb): Promise<string> {
+  const result = await registry.query.executeQuery<{ value: number; nonce: string }>(raw(STAMP));
+  return stampOf(result.rows[0]).stamp;
+}
+
+/** The whole registry, as `readRegistry` reads it from D1. */
+export async function readPostgresRegistry(registry: CrmDb): Promise<RegistrySnapshot> {
+  const result = await registry.query.executeQuery<{
+    meta: { value: number; nonce: string } | null;
+    clients: unknown[];
+    settings: unknown[];
+    hostnames: unknown[];
+    senders: unknown[];
+  }>(raw(SNAPSHOT));
+  const row = result.rows[0];
+  return registrySnapshotOf({
+    meta: row?.meta,
+    clients: row?.clients ?? [],
+    settings: row?.settings ?? [],
+    hostnames: row?.hostnames ?? [],
+    senders: row?.senders ?? [],
+  });
+}
+
+/** A client's sealed secret rows (`openClientSecrets` opens them). */
+export async function readPostgresSecretRows(
+  registry: CrmDb,
+  client: ClientId,
+): Promise<SecretRow[]> {
+  const result = await registry.query.executeQuery<SecretRow>(
+    raw(SECRET_ROWS_SQL.replace("?", "$1"), [validateClientId(client)]),
+  );
+  return result.rows;
+}

@@ -800,7 +800,8 @@ const STAMP_SQL = "SELECT value, nonce FROM registry_meta WHERE key = 'version'"
 
 const NO_STAMP = "The registry has no version stamp: its migrations have not run";
 
-function stampOf(row: { value: number; nonce: string } | null | undefined): {
+/** A stamp row as `RegistrySnapshot.stamp` says it (`<n>:<nonce>`); throws with no row. */
+export function stampOf(row: { value: number; nonce: string } | null | undefined): {
   version: number;
   stamp: string;
 } {
@@ -827,7 +828,20 @@ interface ClientRow {
   location_hint: string | null;
   schema_version: number | null;
   secret_generation: string | null;
-  imported: number;
+  imported: number | boolean;
+}
+
+/**
+ * The registry's five reads as rows, from D1 (`readRegistry`) or from the Postgres registry
+ * (`readPostgresRegistry`, postgres-fleet.ts): what `registrySnapshotOf` reads. A flag may be 0 or 1
+ * (SQLite) or a boolean (Postgres).
+ */
+export interface RegistryRows {
+  meta: { value: number; nonce: string } | null | undefined;
+  clients: readonly unknown[];
+  settings: readonly unknown[];
+  hostnames: readonly unknown[];
+  senders: readonly unknown[];
 }
 
 /**
@@ -849,13 +863,27 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
     ),
     registry.prepare("SELECT domain, client, verified FROM registry_sender_domains"),
   ]);
-  const { version, stamp } = stampOf(
-    meta?.results[0] as { value: number; nonce: string } | undefined,
-  );
+  return registrySnapshotOf({
+    meta: meta?.results[0] as { value: number; nonce: string } | undefined,
+    clients: clients?.results ?? [],
+    settings: settings?.results ?? [],
+    hostnames: hostnames?.results ?? [],
+    senders: senders?.results ?? [],
+  });
+}
+
+/** A flag as SQLite (0 or 1) or Postgres (a boolean) gives it. */
+function isSet(value: unknown): boolean {
+  return value === true || Number(value) === 1;
+}
+
+/** The registry's snapshot from its rows, read as one consistent read. */
+export function registrySnapshotOf(rows: RegistryRows): RegistrySnapshot {
+  const { version, stamp } = stampOf(rows.meta);
   const problems: string[] = [];
 
   const clientMap = new Map<ClientId, ClientRecord>();
-  for (const row of (clients?.results ?? []) as unknown as ClientRow[]) {
+  for (const row of rows.clients as ClientRow[]) {
     const problem = clientIdProblem(row.id);
     if (problem) {
       problems.push(`client ${JSON.stringify(row.id)} left out: ${problem}`);
@@ -874,12 +902,12 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
         typeof row.secret_generation === "string" && /^[0-9a-f]{32}$/.test(row.secret_generation)
           ? row.secret_generation
           : null,
-      imported: Number(row.imported) === 1,
+      imported: isSet(row.imported),
     });
   }
 
   const settingMap = new Map<ClientId, Record<string, string>>();
-  for (const row of (settings?.results ?? []) as {
+  for (const row of rows.settings as {
     client: string;
     name: string;
     value: string;
@@ -896,12 +924,12 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
 
   const hostnameMap = new Map<string, HostnameRecord>();
   const unverified = new Set<string>();
-  for (const row of (hostnames?.results ?? []) as {
+  for (const row of rows.hostnames as {
     hostname: string;
     client: string;
     surface: string;
-    verified: number;
-    is_primary: number;
+    verified: number | boolean;
+    is_primary: number | boolean;
   }[]) {
     if (!isClientId(row.client) || !clientMap.has(row.client)) continue;
     if (canonicalHostname(row.hostname) !== row.hostname) {
@@ -910,7 +938,7 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
       );
       continue;
     }
-    if (Number(row.verified) !== 1) {
+    if (!isSet(row.verified)) {
       unverified.add(row.hostname);
       continue;
     }
@@ -918,7 +946,7 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
       hostname: row.hostname,
       client: row.client,
       surface: row.surface as HostnameSurface,
-      primary: Number(row.is_primary) === 1,
+      primary: isSet(row.is_primary),
     });
   }
 
@@ -960,11 +988,7 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
     hostnames: hostnameMap,
     unverified,
     addresses: addressMap,
-    senderDomains: readSenderDomains(
-      (senders?.results ?? []) as SenderDomainRow[],
-      clientMap,
-      problems,
-    ),
+    senderDomains: readSenderDomains(rows.senders as SenderDomainRow[], clientMap, problems),
     problems,
   };
 }
@@ -974,7 +998,7 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
 interface SenderDomainRow {
   domain: string;
   client: string;
-  verified: number;
+  verified: number | boolean;
 }
 
 /**
@@ -1012,7 +1036,7 @@ function readSenderDomains(
       );
       continue;
     }
-    rowsKept.push({ domain: row.domain, client: row.client, verified: Number(row.verified) === 1 });
+    rowsKept.push({ domain: row.domain, client: row.client, verified: isSet(row.verified) });
   }
   const shared = new Set<string>();
   for (const one of rowsKept) {

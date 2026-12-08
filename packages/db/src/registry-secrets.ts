@@ -216,7 +216,7 @@ function bytesOf(value: unknown): Uint8Array<ArrayBuffer> | null {
   return null;
 }
 
-interface SecretRow {
+export interface SecretRow {
   name: string;
   kind: string;
   enc: unknown;
@@ -248,9 +248,27 @@ export async function readClientSecrets(
   importedClient = false,
 ): Promise<OpenedSecrets> {
   const { results } = await registry
-    .prepare("SELECT name, kind, enc, ciphertext, key_id FROM registry_secrets WHERE client = ?")
+    .prepare(SECRET_ROWS_SQL)
     .bind(validateClientId(client))
     .all<SecretRow>();
+  return openClientSecrets(results, keyring, environment, client, importedClient);
+}
+
+/** A client's sealed rows: the same statement on D1 and on Postgres (`$1` there). */
+export const SECRET_ROWS_SQL =
+  "SELECT name, kind, enc, ciphertext, key_id FROM registry_secrets WHERE client = ?";
+
+/**
+ * Opens a client's sealed rows, read from D1 (`readClientSecrets`) or from the Postgres registry
+ * (postgres-fleet.ts), as `readClientSecrets` says.
+ */
+export async function openClientSecrets(
+  results: readonly SecretRow[],
+  keyring: OpeningKeyring | null,
+  environment: ClientEnvironmentName,
+  client: ClientId,
+  importedClient = false,
+): Promise<OpenedSecrets> {
   const out: OpenedSecrets = { given: {}, imported: {}, problems: [] };
   for (const row of results) {
     const left = (why: string) =>

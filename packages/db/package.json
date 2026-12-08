@@ -7,6 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./postgres": "./src/postgres.ts",
+    "./postgres-fleet": "./src/postgres-fleet.ts",
+    "./postgres-files": "./src/postgres-files.ts",
     "./errors": "./src/database-error.ts",
     "./search": "./src/search.ts",
     "./seed": "./src/seed.ts",

@@ -85,6 +85,11 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   // A namespace of `ClientDb` in its own Worker (`cos-client-db`), bound by script name.
   CLIENT_DB: HOST("every client's database, the operator's raw namespace (step 7)"),
   CLIENT_DB_QUERIES: HOST("every client's database's query path: a client's is its DB alone"),
+  // Stage 67 step 10: a fleet on Postgres, one database of schemas through Hyperdrive.
+  HYPERDRIVE: HOST(
+    "the fleet's database, every client's schema and the registry's: a client's is its DB alone",
+  ),
+  COS_REGISTRY: HOST("where the registry is (postgres): read by the directory"),
   COS_HOST_ENVIRONMENT: HOST("which environment the deployment holds; read by the directory"),
   // Each Worker's own fan-out queue (stage 66 step 4): a cron's one message per client.
   CLIENT_FANOUT: HOST("the crons' fan-out: one message per client, sent by the host"),
