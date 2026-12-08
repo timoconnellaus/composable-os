@@ -662,7 +662,7 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
-  **finance** (PR, branch `postgres-step-5-finance`): `accounting/`, `finance/`, `invoices/` and
+  **finance** (PR #845): `accounting/`, `finance/`, `invoices/` and
   their operations on both databases. 16 of finance's 23 files on Postgres (2 before), with known
   failures `until` the records area (its erase's `instr`), the commerce area (the currency
   setting), the foundation's statement meter (two tests that proxy `env.DB`) and a type-map row
