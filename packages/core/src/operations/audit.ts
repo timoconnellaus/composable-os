@@ -1,5 +1,7 @@
 // audit.* operations: the admin Audit page (audit.list) and a record's History tab
 // (audit.listForRecord), both views over core_audit + core_audit_changes (ADR 0017, ADR 0018).
+
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { VERDICT_OPERATION } from "../adjudicator/review.ts";
@@ -180,7 +182,7 @@ export const auditList = defineOperation({
           object: c.object_type,
           recordId: c.record_id,
           action: c.action,
-          diff: JSON.parse(c.diff) as z.infer<typeof diffSchema>,
+          diff: jsonColumn(c.diff) as z.infer<typeof diffSchema>,
         },
       ]);
     }
@@ -195,7 +197,7 @@ export const auditList = defineOperation({
         actor: row.actor,
         userId: row.user_id,
         userName: row.user_name,
-        origin: JSON.parse(row.origin) as Record<string, unknown>,
+        origin: jsonColumn(row.origin) as Record<string, unknown>,
         input: parse(row.input),
         result: parse(row.result),
         gateDecision: row.gate_decision,
@@ -292,7 +294,7 @@ export const auditListForRecord = defineOperation({
         userId: row.user_id,
         userName: row.user_name,
         action: row.action,
-        diff: JSON.parse(row.diff) as z.infer<typeof diffSchema>,
+        diff: jsonColumn(row.diff) as z.infer<typeof diffSchema>,
       })),
       nextCursor:
         rows.length > input.limit && last

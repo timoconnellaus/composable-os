@@ -9,6 +9,8 @@
 //
 // Everything that leaves the Worker goes through ctx.updater (src/server/updater.ts in cos-app).
 // No telemetry: the only outbound reads are public GitHub release pages (ADR 0166).
+
+import { jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import {
   CHANNELS,
@@ -193,7 +195,7 @@ export const updateReleases = defineOperation({
       .selectAll()
       .where("channel", "=", channel)
       .executeTakeFirst();
-    let releases: ReleaseInfo[] = cached ? (JSON.parse(cached.releases) as ReleaseInfo[]) : [];
+    let releases: ReleaseInfo[] = cached ? (jsonColumn(cached.releases) as ReleaseInfo[]) : [];
     let fetchedAt = cached?.fetched_at ?? null;
     let error: string | null = null;
     const stale = !fetchedAt || Date.parse(ctx.now) - Date.parse(fetchedAt) > RELEASE_CACHE_MS;
@@ -336,7 +338,7 @@ async function runPreflight(
       let contractVersion = 0;
       try {
         contractVersion = Number(
-          (JSON.parse(e.manifest) as { contractVersion?: number }).contractVersion ?? 0,
+          (jsonColumn(e.manifest) as { contractVersion?: number }).contractVersion ?? 0,
         );
       } catch {}
       return { id: e.id, source: e.source, status: e.status, contractVersion };

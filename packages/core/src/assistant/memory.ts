@@ -6,7 +6,7 @@
 //
 // Customer facts never live here: they go on the record as a note (ADR 0342 decision 5).
 import { type PendingLine, pendingTailBlock, type TailBlock } from "@composable-os/agent-core";
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
@@ -180,7 +180,7 @@ export async function memoryPaused(db: Kysely<CoreDatabase>, userId: string): Pr
     .select("paused")
     .where("user_id", "=", userId)
     .executeTakeFirst();
-  return row?.paused === 1;
+  return flag(row?.paused);
 }
 
 /** The workspace's team memory governance. A missing or unreadable setting is the default. */

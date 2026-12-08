@@ -15,7 +15,7 @@
 // The seam (`EmbeddingProducer`): today the pipeline enqueues and cos-app drains after the commit;
 // stage 5's event queue can call `enqueueEmbeddings` / `drainEmbeddingQueue` from its consumer
 // instead, without changing what is embedded or how.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonRows, typed } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
 
 type Statement = Compilable | CompiledQuery;
@@ -121,8 +121,8 @@ export function enqueueEmbeddings(
   const json = JSON.stringify(unique.map((r) => [r.object, r.id]));
   return sql`
     INSERT INTO core_embedding_queue (object_type, record_id, queued_at, attempts)
-    SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), ${now}, 0
-    FROM json_each(${json}) j
+    SELECT j.value ->> 0, j.value ->> 1, ${typed(db, now, "timestamptz")}, 0
+    FROM ${jsonRows(db, json)}
     WHERE true
     ON CONFLICT (object_type, record_id) DO UPDATE SET queued_at = excluded.queued_at, attempts = 0
   `.compile(db);

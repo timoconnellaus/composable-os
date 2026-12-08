@@ -5,7 +5,7 @@
 // are a person's; a manual entry of 500 people runs in a handful of statements. Nothing sends.
 // The words here are fixture text.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -719,7 +719,7 @@ describe("the review of PR #378", () => {
       "SELECT preview FROM core_pending_action WHERE id = ?",
       asked.actionId,
     );
-    const shown = JSON.parse(row?.preview ?? "[]") as {
+    const shown = jsonColumn(row?.preview ?? "[]") as {
       object: string;
       diff: Record<string, { after: unknown }>;
     }[];

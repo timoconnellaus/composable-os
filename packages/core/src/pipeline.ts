@@ -11,6 +11,8 @@ import {
   type AuditChangeAction,
   type CrmDb,
   databaseOf,
+  jsonColumn,
+  onPostgres,
   type ReviewSource,
 } from "@composable-os/db";
 import { ruleCode } from "@composable-os/db/errors";
@@ -443,7 +445,7 @@ async function loadExtensionCaller(db: CrmDb, userId: string): Promise<Extension
     .where("user_id", "=", userId)
     .executeTakeFirst();
   if (row?.status !== "active") return null;
-  const manifest = JSON.parse(row.manifest) as { permissions: ExtensionCaller["permissions"] };
+  const manifest = jsonColumn<{ permissions: ExtensionCaller["permissions"] }>(row.manifest);
   return { id: row.id, permissions: manifest.permissions };
 }
 
@@ -642,13 +644,27 @@ function auditChangeInserts(
   auditId: string,
   at: string,
   rows: { o: string; r: string; a: string; d: string }[],
-): Compilable[] {
-  const statements: Compilable[] = [];
+): (Compilable | CompiledQuery)[] {
+  const statements: (Compilable | CompiledQuery)[] = [];
   let chunk: typeof rows = [];
   let bytes = 0;
   const flush = () => {
     if (!chunk.length) return;
     const json = JSON.stringify(chunk);
+    if (onPostgres(db)) {
+      statements.push(
+        sql`
+        INSERT INTO core_audit_changes (audit_id, object_type, record_id, action, diff, at)
+        SELECT ${auditId}, j.value ->> 'o', j.value ->> 'r', j.value ->> 'a',
+          CAST(j.value ->> 'd' AS jsonb), CAST(${at} AS timestamptz)
+        FROM jsonb_array_elements(CAST(${json} AS jsonb)) WITH ORDINALITY AS j(value, n)
+        ORDER BY j.n
+      `.compile(db.query),
+      );
+      chunk = [];
+      bytes = 0;
+      return;
+    }
     statements.push(
       db.query
         .insertInto("core_audit_changes")

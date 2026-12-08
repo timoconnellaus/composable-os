@@ -1,6 +1,6 @@
 // Extension schema state (core_extension_objects / core_extension_fields), the field registry
 // built from it, and the rec_* view SQL generated from it (ADR 0023, ADR 0024).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, catalogue, jsonColumn } from "@composable-os/db";
 import {
   type AcknowledgeNotices,
   type AgreeManifest,
@@ -245,13 +245,12 @@ export async function loadSchemaState(db: Kysely<CoreDatabase>): Promise<SchemaS
   const [objects, fields, indexes] = await Promise.all([
     db.selectFrom("core_extension_objects").selectAll().orderBy("name").execute(),
     db.selectFrom("core_extension_fields").selectAll().orderBy("id").execute(),
-    sql<{ name: string; tbl_name: string }>`
-      SELECT name, tbl_name FROM sqlite_master
-      WHERE type = 'index' AND substr(tbl_name, 1, 2) = 'x_' AND sql IS NOT NULL
-    `.execute(db),
+    catalogue(db, ["index"]),
   ]);
   return {
-    indexes: indexes.rows.map((row) => ({ name: row.name, table: row.tbl_name })),
+    indexes: indexes
+      .filter((index) => index.table.startsWith("x_") && index.sql !== null)
+      .map((index) => ({ name: index.name, table: index.table })),
     objects: objects.map((row) => ({
       name: row.name,
       extensionId: row.extension_id,
@@ -259,7 +258,7 @@ export async function loadSchemaState(db: Kysely<CoreDatabase>): Promise<SchemaS
       tableName: row.table_name,
       status: row.status,
       hiddenAt: row.hidden_at,
-      definition: JSON.parse(row.definition) as ObjectDefinitionJson,
+      definition: jsonColumn<ObjectDefinitionJson>(row.definition),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     })),
@@ -272,7 +271,7 @@ export async function loadSchemaState(db: Kysely<CoreDatabase>): Promise<SchemaS
       tableName: row.table_name,
       columnName: row.column_name,
       type: row.type as FieldTypeName,
-      definition: JSON.parse(row.definition) as FieldDefinitionJson,
+      definition: jsonColumn<FieldDefinitionJson>(row.definition),
       status: row.status,
       hiddenAt: row.hidden_at,
       createdAt: row.created_at,
@@ -1689,9 +1688,9 @@ export function objectTableOf(object: string): string | undefined {
  */
 export async function refreshSchemaRegistry(db: Kysely<CoreDatabase>): Promise<void> {
   const row = await sql<{ stamp: string }>`
-    SELECT (SELECT count(*) || ':' || coalesce(max(updated_at), '') || ':' || coalesce(max(id), 0) FROM core_extension_fields)
-      || '/' || (SELECT count(*) || ':' || coalesce(max(updated_at), '') FROM core_extension_objects)
-      || '/' || (SELECT count(*) || ':' || coalesce(max(updated_at), '') FROM core_field_options) AS stamp
+    SELECT (SELECT count(*) || ':' || coalesce(CAST(max(updated_at) AS text), '') || ':' || coalesce(max(id), 0) FROM core_extension_fields)
+      || '/' || (SELECT count(*) || ':' || coalesce(CAST(max(updated_at) AS text), '') FROM core_extension_objects)
+      || '/' || (SELECT count(*) || ':' || coalesce(CAST(max(updated_at) AS text), '') FROM core_field_options) AS stamp
   `.execute(db);
   const stamp = row.rows[0]?.stamp ?? "";
   const held = registry.get();

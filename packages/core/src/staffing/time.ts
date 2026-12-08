@@ -10,7 +10,7 @@
 // out of the Trash), or nothing (other work). The host's clock is the record of a clocked entry:
 // its start and finish are `ctx.now`, never a time the request carries. No finish is ever
 // invented: an entry left open is marked finish missing and its person told.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { CompiledQuery, type Kysely, type Selectable, sql } from "kysely";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
@@ -389,7 +389,7 @@ export async function itemsOf(
       zone: r.zone,
       localDate: r.local_date,
       against,
-      finishMissing: r.finish_missing === 1,
+      finishMissing: flag(r.finish_missing),
       note: r.note,
       rejectedWhy: r.rejected_why,
       approval:

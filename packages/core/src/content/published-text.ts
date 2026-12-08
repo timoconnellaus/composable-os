@@ -15,6 +15,8 @@
 // One statement writes a record's rows whatever its length: the sections go in as one JSON
 // parameter, so a document of a thousand headings costs what a short one does (D1 runs at most
 // 1,000 statements per invocation and binds at most 100 variables per statement).
+
+import { jsonColumn } from "@composable-os/db";
 import { richTextSections } from "@composable-os/sdk";
 import { CompiledQuery, sql } from "kysely";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -240,7 +242,7 @@ export async function reindexStep(
     for (const v of batch) {
       let content: Record<string, unknown> = {};
       try {
-        content = JSON.parse(v.content) as Record<string, unknown>;
+        content = jsonColumn(v.content) as Record<string, unknown>;
       } catch {}
       ctx.write(...publishedTextWrites(object, v.record_id, Number(v.version), content));
     }

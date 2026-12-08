@@ -6,6 +6,7 @@
 // none takes it, the limits are held before and after the bytes arrive, the cap, erase. Against a
 // real local R2 bucket.
 import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { RECORD_FILES_PER_NOTE } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -483,7 +484,7 @@ describe("who is served a file (criterion 10)", () => {
         "SELECT result FROM core_audit WHERE operation = 'file.serve' AND user_id = ? ORDER BY at DESC LIMIT 1",
         user.id,
       );
-      expect(JSON.parse(row?.result ?? "null"), user.name).toEqual({ files: [id], notes: [note] });
+      expect(jsonColumn(row?.result ?? "null"), user.name).toEqual({ files: [id], notes: [note] });
     }
     expect((await refusal(serve(member, id))).code).toBe("not_found");
     // Looking after them ended: on the next serve, nothing.

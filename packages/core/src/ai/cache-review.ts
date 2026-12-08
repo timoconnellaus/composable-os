@@ -16,7 +16,7 @@ import {
   observeCache,
   parseCacheReportExport,
 } from "@composable-os/agent-core/compaction";
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import type { HandlerContext } from "../operation.ts";
@@ -366,7 +366,7 @@ export async function buildCacheReport(
       role: o.role,
       at: o.at,
       gapSeconds: o.gap_seconds,
-      prefixUnchanged: o.prefix_unchanged === 1,
+      prefixUnchanged: flag(o.prefix_unchanged),
       cachedTokens: o.cached_tokens,
       promptTokens: o.prompt_tokens,
       prefixTokens: o.prefix_tokens,
@@ -377,8 +377,8 @@ export async function buildCacheReport(
       model: d.model,
       role: d.role,
       at: d.at,
-      input: JSON.parse(d.input) as unknown,
-      result: JSON.parse(d.result) as unknown,
+      input: jsonColumn(d.input) as unknown,
+      result: jsonColumn(d.result) as unknown,
       actual:
         d.actual_turns !== null && d.actual_cost !== null
           ? { turns: d.actual_turns, cost: d.actual_cost }

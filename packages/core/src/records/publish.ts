@@ -11,6 +11,8 @@
 // for a person (the operations' `alwaysReview`), shows what would go live against what is live
 // (`publishDiff`), and applies only while the working copy is exactly what was asked for (the
 // fingerprint under DRAFT_KEY, which the pipeline compares on approval).
+
+import { jsonColumn } from "@composable-os/db";
 import { documentBytes } from "@composable-os/sdk";
 import { CompiledQuery, sql } from "kysely";
 import { clearPublishedTextWrite, publishedTextWrites } from "../content/published-text.ts";
@@ -170,7 +172,7 @@ export async function liveContent(
     .where("current", "=", 1)
     .executeTakeFirst();
   return row
-    ? { version: Number(row.version), content: JSON.parse(row.content) as Record<string, unknown> }
+    ? { version: Number(row.version), content: jsonColumn(row.content) as Record<string, unknown> }
     : null;
 }
 
@@ -333,7 +335,7 @@ export function publishWrites(
     typeof snapshot.content === "string" ? snapshot.content : JSON.stringify(snapshot.content);
   const values =
     typeof snapshot.content === "string"
-      ? (JSON.parse(snapshot.content) as Record<string, unknown>)
+      ? (jsonColumn(snapshot.content) as Record<string, unknown>)
       : snapshot.content;
   return [
     // The media the new current version references (ADR 0444): what the public may be served.

@@ -15,7 +15,7 @@ import {
 } from "../src/postgres-fleet.ts";
 import type { ClientId } from "../src/registry.ts";
 import { testPool, uniqueSchema } from "../testing/postgres.ts";
-import { read } from "./baseline-files.ts";
+import { read } from "../testing/postgres-baseline.ts";
 
 const sqliteMigrations = import.meta.glob<string>("../registry-migrations/*.sql", {
   query: "?raw",

@@ -5,7 +5,7 @@
 // not read them, search, query.sql, exports, the Trash, counts, embeddings, summaries, the audit
 // log an AI reads), no AI actor reads either with any grant, and the audit holds none of the text.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { embeddingTexts } from "../src/ai/embedding.ts";
 import {
@@ -164,7 +164,7 @@ describe("a note kept to a client's coaches", () => {
     const rows = await auditRows("activity.listForRecord", carer.id);
     expect(rows.length).toBeGreaterThan(0);
     const last = rows.at(-1) as { result: string; actor: string };
-    expect(JSON.parse(last.result)).toEqual({ notes: [note] });
+    expect(jsonColumn(last.result)).toEqual({ notes: [note] });
     await invoke("activity.get", { id: note }, as(manager));
     const gets = await auditRows("activity.get", manager.id);
     expect(JSON.parse((gets.at(-1) as { result: string }).result)).toEqual({ notes: [note] });

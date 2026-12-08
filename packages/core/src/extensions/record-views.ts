@@ -10,7 +10,7 @@
 // table is its own object's (or its side table) and its column a real column there, and every
 // relation names an object that passes too. Anything else refuses the import and empties the
 // database, so no view is ever made over a core table from imported rows.
-import { createDb } from "@composable-os/db";
+import { createDb, jsonColumn } from "@composable-os/db";
 import { emptyDatabase } from "@composable-os/db/sql-export";
 import { isCoreTarget, objectTable, sideTable, splitObjectName } from "./naming.ts";
 import { buildViews, loadSchemaState } from "./schema.ts";
@@ -121,7 +121,7 @@ export async function importedStateProblems(db: D1Database): Promise<string[]> {
     }
     let to: unknown;
     try {
-      to = (JSON.parse(field.definition) as { to?: unknown }).to;
+      to = (jsonColumn(field.definition) as { to?: unknown }).to;
     } catch {
       problems.push(`${where}: its definition is not JSON`);
       continue;

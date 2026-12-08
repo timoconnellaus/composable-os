@@ -15,6 +15,8 @@
 // and chat (step 4); snooze with reply targets (step 5). Categories (`conversation.setCategory`),
 // Settings → Inbox and saved replies are step 3's: operations/inbox-settings.ts and
 // operations/saved-reply.ts.
+
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { enqueueConversationEmbeddings, enqueueEmbeddings } from "../ai/embedding.ts";
@@ -325,7 +327,7 @@ export const conversationGet = defineOperation({
         row.about_object ? (titles.get(`${row.about_object}:${row.about_id}`) ?? null) : undefined,
       ),
       messages: page.reverse().map((m) => {
-        const payload = JSON.parse(m.payload) as Record<string, unknown>;
+        const payload = jsonColumn(m.payload) as Record<string, unknown>;
         const note = m.type === "note";
         return {
           id: m.id,

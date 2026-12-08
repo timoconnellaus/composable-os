@@ -34,7 +34,8 @@
     "./front": "./src/front.ts",
     "./testing/vitest": "./testing/vitest.ts",
     "./testing/conformance": "./testing/conformance.ts",
-    "./testing/contents": "./testing/contents.ts"
+    "./testing/contents": "./testing/contents.ts",
+    "./testing/postgres-baseline": "./testing/postgres-baseline.ts"
   },
   "scripts": {
     "postinstall": "node scripts/schema-version.mjs",

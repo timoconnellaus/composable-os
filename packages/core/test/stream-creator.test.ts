@@ -7,6 +7,7 @@
 
 import { env } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -232,9 +233,9 @@ describe("the real provider names the creator", () => {
       allowedOrigins: [],
       creator: "own-client",
     });
-    expect(JSON.parse(sent[0]?.body ?? "{}").creator).toBe("own-client");
+    expect(jsonColumn(sent[0]?.body ?? "{}").creator).toBe("own-client");
     expect(sent[1]?.headers.get("upload-creator")).toBe("own-client");
-    expect(JSON.parse(sent[2]?.body ?? "{}").creator).toBe("own-client");
+    expect(jsonColumn(sent[2]?.body ?? "{}").creator).toBe("own-client");
     expect((await provider.details("u1"))?.creator).toBe("own-client");
     // A single client names none: the requests are as they were.
     await provider.createUpload({ ...input, creator: undefined, bytes: 10 } as never);

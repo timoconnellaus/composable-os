@@ -5,7 +5,7 @@
 // nested call that needs its own approval leaves the outer one waiting on it; approving runs it
 // all once.
 import { env } from "cloudflare:workers";
-import { isReadOnlySql } from "@composable-os/db";
+import { isReadOnlySql, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -346,10 +346,10 @@ describe("a dry run", () => {
     expect(actions.map((a) => a.operation)).toEqual(["dryRunTest.nestedCreate"]);
     // The nested create is in the preview a reviewer approves.
     const row = await pendingRow(details(queued).actionId);
-    expect(JSON.parse(row?.preview ?? "[]")).toEqual([
+    expect(jsonColumn(row?.preview ?? "[]")).toEqual([
       expect.objectContaining({ object: "task", action: "create" }),
     ]);
-    expect(JSON.parse(row?.depends_on ?? "[]")).toEqual([]);
+    expect(jsonColumn(row?.depends_on ?? "[]")).toEqual([]);
     const result = await approve(details(queued).actionId);
     expect(result.results.map((r) => r.status)).toEqual(["applied"]);
     expect(await taskTitled(title)).toMatchObject({ deleted_at: null });
@@ -367,8 +367,8 @@ describe("a dry run", () => {
     expect(queued).toMatchObject({ code: "pending_approval" });
     expect(await taskTitled(before)).toMatchObject({ id: task.id });
     const row = await pendingRow(details(queued).actionId);
-    expect(JSON.parse(row?.depends_on ?? "[]")).toEqual([]);
-    expect(JSON.parse(row?.preview ?? "[]")).toEqual([
+    expect(jsonColumn(row?.depends_on ?? "[]")).toEqual([]);
+    expect(jsonColumn(row?.preview ?? "[]")).toEqual([
       expect.objectContaining({ object: "task", id: task.id, action: "update" }),
     ]);
     const result = await approve(details(queued).actionId);

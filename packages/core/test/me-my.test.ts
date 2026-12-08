@@ -2,6 +2,8 @@
 // `me.update` are the caller's own Person, declared fields only; `my.list` and `my.get` read any
 // object that declares a customer through the seam; the session operations touch only the
 // caller's own `core_customer_session` rows and never return a token.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import committed from "../open-operations.json";
 import {
@@ -244,7 +246,7 @@ describe("me.update", () => {
       outcome: "ok",
       object_type: "person",
     });
-    const diff = JSON.parse(results[0]?.diff ?? "{}") as Record<string, unknown>;
+    const diff = jsonColumn(results[0]?.diff ?? "{}") as Record<string, unknown>;
     // The person.update snapshot: the phone shows in `phones`, as on the History tab.
     expect(Object.keys(diff).sort()).toEqual(["givenName", "phones"]);
   });

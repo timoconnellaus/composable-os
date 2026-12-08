@@ -50,7 +50,7 @@
 //
 // Every statement binds at most a few parameters (lists go as one JSON parameter), and their
 // number does not grow with the copy, but for the free-text scrub (at most 100 rows a statement).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { CompiledQuery, type Kysely, type SqlBool, sql } from "kysely";
 import { foldedSql, normaliseCustomerEmail } from "../customers/accounts.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -634,7 +634,7 @@ export async function queueMergeOutside(
   for (const w of waiting) {
     let ids: string[] = [];
     try {
-      const parsed = JSON.parse(w.candidates) as unknown;
+      const parsed = jsonColumn(w.candidates) as unknown;
       if (Array.isArray(parsed)) ids = parsed.filter((v): v is string => typeof v === "string");
     } catch {
       ids = [];

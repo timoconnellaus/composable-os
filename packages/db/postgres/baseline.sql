@@ -146,7 +146,7 @@ CREATE TABLE core_activity (
   updated_at timestamptz NOT NULL,
   deleted_at timestamptz,
   deleted_by text COLLATE "C",
-  external_key jsonb,
+  external_key text COLLATE "C",
   thread_key text COLLATE "C",
   private_to text COLLATE "C",
   body_ref text COLLATE "C",
@@ -910,7 +910,7 @@ CREATE TABLE core_checklist_run (
   record_id text COLLATE "C" NOT NULL,
   checklist_id text COLLATE "C" NOT NULL,
   version bigint NOT NULL,
-  name jsonb NOT NULL,
+  name text COLLATE "C" NOT NULL,
   steps jsonb NOT NULL CHECK (jsonb_typeof(steps) = 'array' AND jsonb_array_length(steps) BETWEEN 1 AND 50),
   account_id text COLLATE "C",
   opens bigint NOT NULL,
@@ -2067,7 +2067,7 @@ CREATE TABLE core_notifications (
   type text COLLATE "C" NOT NULL,
   title text COLLATE "C" NOT NULL,
   body text COLLATE "C",
-  link jsonb,
+  link text COLLATE "C",
   source jsonb NOT NULL DEFAULT '{}'::jsonb,
   dedupe_key text COLLATE "C",
   read_at timestamptz,
@@ -3236,7 +3236,7 @@ CREATE TABLE core_routine_mail (
   until_at timestamptz,
   created_at timestamptz NOT NULL,
   updated_at timestamptz NOT NULL,
-  form_link jsonb
+  form_link text COLLATE "C"
 );
 
 CREATE TABLE core_sample_records (

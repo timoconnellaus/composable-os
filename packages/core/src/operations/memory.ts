@@ -7,6 +7,8 @@
 // (`bookkeeping`): a save is undone with one tap instead. Only the chat can write: an assistant
 // call without a chat turn (an agent) is refused, so agents read memory and cannot change it.
 // Customer facts are refused here and go on the record as a note (`activity.proposeNote`).
+
+import { jsonColumn } from "@composable-os/db";
 import { z } from "zod";
 import {
   customersNamedIn,
@@ -278,7 +280,7 @@ function historyEntry(
 }
 
 const historyOf = (row: Pick<MemoryRow, "history">): MemoryHistoryEntry[] =>
-  row.history ? (JSON.parse(row.history) as MemoryHistoryEntry[]) : [];
+  row.history ? (jsonColumn(row.history) as MemoryHistoryEntry[]) : [];
 
 async function ownLine(ctx: HandlerContext, id: string): Promise<MemoryRow> {
   const row = await memoryRow(ctx.db, id);
@@ -310,7 +312,7 @@ function lineFor(ctx: HandlerContext, row: MemoryRow): MemoryLine {
 }
 
 const replacedBy = (row: MemoryRow): string | null => {
-  const checked = row.checked ? (JSON.parse(row.checked) as { replaces?: unknown }) : null;
+  const checked = row.checked ? (jsonColumn(row.checked) as { replaces?: unknown }) : null;
   return typeof checked?.replaces === "string" ? checked.replaces : null;
 };
 

@@ -7,6 +7,8 @@
 //
 // Matching follows ADR 0019: the subject's ids and identifying terms (6+ characters, any case)
 // anywhere; their names as whole words only where the row is known to be about them.
+
+import { jsonColumn } from "@composable-os/db";
 import { type CompiledQuery as Compiled, CompiledQuery, type SqlBool, sql } from "kysely";
 import { mentions } from "../assistant/scrub.ts";
 import { releaseAllClaimsOfStatements } from "../capacity/claimants.ts";
@@ -280,7 +282,7 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
   const relations = live.filter((f) => {
     if (f.type !== "relation" || !f.column_name) return false;
     try {
-      return (JSON.parse(f.definition) as { to?: string }).to === s.object;
+      return (jsonColumn(f.definition) as { to?: string }).to === s.object;
     } catch {
       return false;
     }
@@ -291,7 +293,7 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
   const gone = new Set<string>();
   const released = new Set<string>();
   for (const field of relations) {
-    const def = JSON.parse(field.definition) as { required?: boolean; many?: boolean };
+    const def = jsonColumn(field.definition) as { required?: boolean; many?: boolean };
     const table = field.table_name;
     const column = field.column_name as string;
     const texts = textColumns(table);
@@ -734,11 +736,11 @@ export async function queueEraseRuns(
     if (aboutSet.has(run.id)) {
       let type: unknown = null;
       try {
-        type = (JSON.parse(run.trigger) as { type?: unknown }).type ?? null;
+        type = (jsonColumn(run.trigger) as { type?: unknown }).type ?? null;
       } catch {}
       let steps: unknown[] = [];
       try {
-        steps = (JSON.parse(run.steps) as Record<string, unknown>[]).map((step) => ({
+        steps = (jsonColumn(run.steps) as Record<string, unknown>[]).map((step) => ({
           name: step.name,
           kind: step.kind,
           status: step.status,
@@ -845,7 +847,7 @@ export async function queueEraseRuns(
     ctx.write(
       ctx.db
         .updateTable("core_integration_event")
-        .set({ payload: JSON.stringify(scrubJson(JSON.parse(event.payload), m).value ?? {}) })
+        .set({ payload: JSON.stringify(scrubJson(jsonColumn(event.payload), m).value ?? {}) })
         .where("id", "=", event.id),
     );
   }
@@ -859,7 +861,7 @@ export async function queueEraseRuns(
   for (const row of outbox) {
     let messages: unknown[] = [];
     try {
-      messages = JSON.parse(row.messages) as unknown[];
+      messages = jsonColumn(row.messages) as unknown[];
     } catch {}
     const kept = messages.filter((msg) => !mentions(msg, termOnly));
     ctx.write(

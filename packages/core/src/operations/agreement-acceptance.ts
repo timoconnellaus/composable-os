@@ -18,6 +18,8 @@
 // accepts, records paper, sets the mark, or reads a name typed, a signature or an answer, with any
 // grant (`actors: ["human"]`, and the customer operations are open to customers only). Every input
 // that holds one is redacted in the audit, and errors name rules, never values.
+
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { planAcceptance } from "../agreements/accept.ts";
@@ -182,9 +184,9 @@ export async function versionsById(
       number: v.number,
       kind: v.kind,
       title: v.title,
-      body: JSON.parse(v.body),
+      body: jsonColumn(v.body),
       tickLabel: v.tick_label,
-      questions: v.questions ? (JSON.parse(v.questions) as Question[]) : null,
+      questions: v.questions ? (jsonColumn(v.questions) as Question[]) : null,
       how: v.how,
       effectiveFrom: v.effective_from,
       hash: v.hash,
@@ -527,8 +529,8 @@ export const meAgreementsGet = defineOperation({
       agentPersonId: one.agentPersonId === me ? me : null,
       version,
       typedName: mine ? row.typed_name : null,
-      signature: mine && signature ? (JSON.parse(signature.strokes) as Signature) : null,
-      answers: answers ? JSON.parse(answers.answers) : null,
+      signature: mine && signature ? (jsonColumn(signature.strokes) as Signature) : null,
+      answers: answers ? jsonColumn(answers.answers) : null,
     };
   },
 });
@@ -1278,7 +1280,7 @@ export const agreementAcceptanceGet = defineOperation({
       version: version.get(row.version_id) ?? null,
       personName: row.person_id ? (people.get(row.person_id) ?? null) : null,
       typedName: row.typed_name,
-      signature: signature ? (JSON.parse(signature.strokes) as Signature) : null,
+      signature: signature ? (jsonColumn(signature.strokes) as Signature) : null,
       agentName: row.agent_person_id ? (people.get(row.agent_person_id) ?? null) : null,
       recordedByName: row.recorded_by ? (users.get(row.recorded_by) ?? null) : null,
       signedBy: freeText ? row.signed_by : null,
@@ -1328,9 +1330,9 @@ export const agreementAnswersGet = defineOperation({
       .where("n.acceptance_id", "=", input.acceptanceId)
       .executeTakeFirst();
     if (!row) throw new NotFoundError("health answers", input.acceptanceId);
-    const questions = (row.questions ? JSON.parse(row.questions) : []) as Question[];
+    const questions = (row.questions ? jsonColumn(row.questions) : []) as Question[];
     const text = new Map(questions.map((q) => [q.key, q.text]));
-    const answers = JSON.parse(row.answers) as { key: string; yes: boolean; note?: string }[];
+    const answers = jsonColumn(row.answers) as { key: string; yes: boolean; note?: string }[];
     return {
       acceptanceId: row.id,
       personId: row.person_id,

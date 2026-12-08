@@ -19,6 +19,8 @@
 //
 // A person's door only (`actors: ["human"]`): `cos content import` signs a staff member in for the
 // run. An assistant or an MCP client writes records with record.create like any write.
+
+import { jsonColumn } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
@@ -177,7 +179,7 @@ export const recordImport = defineOperation({
       }
       const written = foldUniqueValues(
         object,
-        JSON.parse(prior.written) as Record<string, unknown>,
+        jsonColumn(prior.written) as Record<string, unknown>,
       );
       // Changed here since the import wrote it: a person's edit is never overwritten.
       const edited = Object.keys(written).filter((f) => !same(record.values[f], written[f]));

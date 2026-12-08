@@ -10,7 +10,7 @@
 // time of day, across a clock change) and then minutes. Each part may be a number or a number
 // field, so the pack decides where the numbers come from (a class type's override over the
 // organisation's default, copied by the host onto the class).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { registryFieldName } from "../extensions/naming.ts";
 import { getObject } from "../fields/index.ts";
@@ -121,7 +121,7 @@ export async function extensionSettingValues(
   const defaults = Object.fromEntries(
     Object.entries(
       (declared
-        ? (JSON.parse(declared.manifest) as { settings?: Record<string, { default?: unknown }> })
+        ? (jsonColumn(declared.manifest) as { settings?: Record<string, { default?: unknown }> })
         : {}
       ).settings ?? {},
     ).map(([name, s]) => [name, s.default ?? null]),

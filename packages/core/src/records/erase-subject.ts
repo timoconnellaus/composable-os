@@ -15,7 +15,7 @@
 //   whose record was the subject, a notification that links to them, an extension row related to
 //   them, an assistant conversation that looked them up). Never across the database.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type SqlBool, sql } from "kysely";
 import { scrubPattern } from "../assistant/scrub.ts";
 import { jsonList } from "./common.ts";
@@ -86,7 +86,7 @@ async function formerValues(
   for (const row of rows) {
     let diff: Record<string, { before?: unknown; after?: unknown }>;
     try {
-      diff = JSON.parse(row.diff) as typeof diff;
+      diff = jsonColumn(row.diff) as typeof diff;
     } catch {
       continue;
     }
@@ -183,7 +183,7 @@ export async function personSubject(
   ]);
   const profiles = people.flatMap((p) => {
     try {
-      return (JSON.parse(p.social_profiles) as { url?: unknown }[])
+      return (jsonColumn(p.social_profiles) as { url?: unknown }[])
         .map((s) => s.url)
         .filter((u): u is string => typeof u === "string");
     } catch {
@@ -193,9 +193,9 @@ export async function personSubject(
   const lower = (values: readonly string[]) => values.map((e) => e.trim().toLowerCase());
   // A live address of theirs is theirs. One they held before (in the audit, an address change, or
   // left behind in the Trash) is theirs only while no other identified Person holds it now (#302).
-  const current = lower(emails.filter((e) => e.live === 1).map((e) => e.email));
+  const current = lower(emails.filter((e) => flag(e.live)).map((e) => e.email));
   const before = lower([
-    ...emails.filter((e) => e.live !== 1).map((e) => e.email),
+    ...emails.filter((e) => !flag(e.live)).map((e) => e.email),
     ...former.filter((v) => v.includes("@")),
     ...changed.former,
   ]).filter((a) => !current.includes(a));

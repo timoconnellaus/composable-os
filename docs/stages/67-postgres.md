@@ -646,7 +646,22 @@ here (CONTRIBUTING.md, Working in parallel).
   boolean about 42). The apps' tests are left: the same codemod would move 129 calls in 34 of the
   app's files and 564 in 102 of the runner's (7 by hand), for step 10.
 
-- **Step 5** — not built — needs: step 3 — Core's SQL moved to Postgres, the lint check reporting; with it search's four readers onto `@composable-os/db/search` (step 6 says which and how)
+- **Step 5** — in progress — branch `postgres-step-5-foundation` — Core's SQL moved to Postgres, the lint check reporting; with it search's four readers onto `@composable-os/db/search` (step 6 says which and how)
+  **Foundation** (PR #823): core runs on both databases until the switch, one code path, the
+  Postgres form where they differ and SQLite's beside it only where no common form exists
+  (`dialectSql`; `packages/db/postgres/README.md`, "Core during the overlap", for the
+  coordinator to confirm); `@composable-os/db`'s `overlap.ts` (`flag`, `jsonColumn`, `jsonRows`,
+  `typed`, the dialect helpers) and `catalogue.ts`; the Postgres handle rewrites `jsonList`,
+  `.orIgnore()` and a raw statement's `?` once, for every call; a values codemod
+  (`scripts/postgres-values-codemod.mjs`, 214 `JSON.parse`, 125 flags in 167 files). Core's
+  Postgres run builds the whole baseline in a schema per test file (`buildSchema`, transactions of
+  40 statements, about 3 s a file under load; dropped twenty tables a transaction, about 1.5 s: one
+  transaction for all ran out of Postgres's 6,400 lock slots), runs in every core shard in CI, and
+  lists its files by area (`packages/core/test/postgres/areas/`, one file per area). Activity and
+  tasks proven on both; 61 of 331 files pass whole on Postgres. The work list
+  ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
+  causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
+  `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`

@@ -11,7 +11,7 @@ import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { type SearchMatch, searchDocs, searchPublishedText } from "../src/search.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
-import { baselineStatements } from "./baseline-files.ts";
+import { baselineStatements } from "../testing/postgres-baseline.ts";
 
 const OPEN = String.fromCharCode(1);
 const CLOSE = String.fromCharCode(2);

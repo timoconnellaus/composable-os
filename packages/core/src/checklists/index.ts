@@ -23,7 +23,7 @@
 //
 // Every read here is set-based: one read per declaring object for its records, one for the runs,
 // one for the ticks, one for the names; nothing is read per step or per record.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { ConflictError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
@@ -227,15 +227,15 @@ export async function templateCopies(
       id: t.id,
       name: t.name,
       version: t.version,
-      active: t.active === 1,
+      active: flag(t.active),
       steps: [],
     });
   }
   for (const s of steps) {
     out.get(s.checklist_id)?.steps.push({
       text: s.text,
-      required: s.required === 1,
-      note: s.asks_note === 1,
+      required: flag(s.required),
+      note: flag(s.asks_note),
     });
   }
   return out;

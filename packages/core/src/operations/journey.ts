@@ -19,6 +19,8 @@
 //   journey.settings, settings.update          read: journeys:read; update: a human admin, not on MCP
 //
 // Staff audience only: nothing here is open to customers or the public.
+
+import { flag, jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
@@ -311,7 +313,7 @@ async function toVersion(
 ): Promise<z.infer<typeof versionSchema>> {
   let definition: unknown = null;
   try {
-    definition = JSON.parse(row.definition);
+    definition = jsonColumn(row.definition);
   } catch {
     definition = null;
   }
@@ -432,7 +434,7 @@ export const journeyGet = defineOperation({
       draftHash,
       draftUpdatedBy: row.draft_updated_by,
       draftUpdatedVia: row.draft_updated_via,
-      draftedByAssistant: row.draft_ai === 1,
+      draftedByAssistant: flag(row.draft_ai),
       problems: await problemsOf(ctx, row, draft),
       summary: draft ? journeySummary(draft, row.kind) : null,
       versions: (
@@ -731,7 +733,7 @@ export const journeyPreview = defineOperation({
       number: shown ? shown.number : (versions.at(-1)?.number ?? 0) + 1,
       draftHash: shown ? null : await journeyHash(row.kind, row.draft),
       draftRev: shown ? null : row.draft_rev,
-      draftedByAssistant: shown ? shown.drafted_by === "assistant" : row.draft_ai === 1,
+      draftedByAssistant: shown ? shown.drafted_by === "assistant" : flag(row.draft_ai),
       summary: shown ? shown.summary : journeySummary(definition, row.kind),
       problems: shown ? [] : await problemsOf(ctx, row, definition),
       person,
@@ -859,7 +861,7 @@ export const journeyPublish = defineOperation({
       summary: journeySummary(definition, row.kind),
       hash: draftHash,
       draft_rev: input.draftRev,
-      drafted_by: row.draft_ai === 1 ? "assistant" : "person",
+      drafted_by: flag(row.draft_ai) ? "assistant" : "person",
       published_at: ctx.now,
       published_by: publishedBy,
       requested_by: ctx.approval ? ctx.user.id : null,
@@ -1257,7 +1259,7 @@ export const journeyLog = defineOperation({
       items: rows.map((r) => {
         let detail: unknown = null;
         try {
-          detail = r.detail === null ? null : JSON.parse(r.detail);
+          detail = r.detail === null ? null : jsonColumn(r.detail);
         } catch {
           detail = null;
         }

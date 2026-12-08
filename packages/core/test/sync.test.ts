@@ -2,7 +2,7 @@
 // threading, deletes, each sharing level, mark-private, suggestion thresholds, job-change
 // signals, sync events, and the rows-read budget of one batch.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, newId, type SyncItem } from "../src/index.ts";
@@ -134,7 +134,7 @@ describe("matching and writing", () => {
       { object_type: "organisation", record_id: org.id },
       { object_type: "person", record_id: ada.id },
     ]);
-    expect(JSON.parse(row?.payload ?? "{}")).toMatchObject({
+    expect(jsonColumn(row?.payload ?? "{}")).toMatchObject({
       direction: "inbound",
       messageId: known.messageId,
     });
@@ -153,7 +153,7 @@ describe("matching and writing", () => {
       "SELECT input, result FROM core_audit WHERE operation = 'sync.ingest' AND user_id = ? ORDER BY at DESC LIMIT 1",
       alice.id,
     );
-    expect(JSON.parse(audit?.result ?? "{}")).toMatchObject({ created: 1, skipped: 1 });
+    expect(jsonColumn(audit?.result ?? "{}")).toMatchObject({ created: 1, skipped: 1 });
     expect(audit?.input).not.toContain("Body text");
   });
 
@@ -212,7 +212,7 @@ describe("matching and writing", () => {
       key,
     );
     expect(row).toMatchObject({ type: "meeting", subject: "Kick-off", body: "Agenda" });
-    expect(JSON.parse(row?.payload ?? "{}").attendees[0]).toMatchObject({ personId: ada.id });
+    expect(jsonColumn(row?.payload ?? "{}").attendees[0]).toMatchObject({ personId: ada.id });
     await ingest(alice, conn, [{ ...meeting, title: "Kick-off (moved)" }]);
     expect(
       (await rawSql.first("SELECT subject FROM core_activity WHERE external_key = ?", key))

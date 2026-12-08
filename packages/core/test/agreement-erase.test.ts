@@ -7,6 +7,8 @@
 // scrubbed through the host's own agreements mail; a copy whose send was in flight ends not sent
 // or scrubbed after. Merge moves acceptances and changes nothing in them. All text here is fixture
 // text, not wording anyone should use.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { agreementsDue } from "../src/agreements/due.ts";
 import { agreementAddresses } from "../src/agreements/people.ts";
@@ -970,7 +972,7 @@ describe("retention and the purge (criterion 14)", () => {
     const setAudit = await rawSql.first<{ result: string }>(
       "SELECT result FROM core_audit WHERE operation = 'agreement.setRetention' AND outcome = 'ok' ORDER BY rowid DESC LIMIT 1",
     );
-    expect(JSON.parse(setAudit?.result ?? "{}")).toMatchObject({ purgeable: purgeableAt });
+    expect(jsonColumn(setAudit?.result ?? "{}")).toMatchObject({ purgeable: purgeableAt });
 
     const result = await runAgreementRetention(db);
     expect(result.purged).toBeGreaterThanOrEqual(3);
@@ -1325,14 +1327,14 @@ describe("who opened which kept record (finding 4)", () => {
       "SELECT input, result FROM core_audit WHERE operation = 'agreement.acceptance.get' AND user_id = ? ORDER BY rowid DESC LIMIT 1",
       admin.id,
     );
-    expect(JSON.parse(audit?.result ?? "{}")).toEqual({ acceptanceId: done.id, kept: true });
+    expect(jsonColumn(audit?.result ?? "{}")).toEqual({ acceptanceId: done.id, kept: true });
     expect(audit?.result).not.toContain("Fixture Typed Name");
     expect(audit?.result).not.toContain("strokes");
     await run("agreement.kept.find", { email: buyer.email }, staff());
     const find = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'agreement.kept.find' ORDER BY rowid DESC LIMIT 1",
     );
-    expect(JSON.parse(find?.result ?? "{}").acceptanceIds).toContain(done.id);
+    expect(jsonColumn(find?.result ?? "{}").acceptanceIds).toContain(done.id);
     expect(`${find?.input}${find?.result}`).not.toContain(buyer.email);
   });
 });
@@ -1619,7 +1621,7 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
         scrub_error: "unreachable",
         scrub_gone_since: expect.any(String),
       });
-      expect(JSON.parse(copy?.scrub_done as string).sort(), label).toEqual([...live].sort());
+      expect(jsonColumn(copy?.scrub_done as string).sort(), label).toEqual([...live].sort());
     }
   });
 
@@ -1634,7 +1636,7 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
         const { asked, copy } = await erasedWith(label, order);
         expect(asked, label).toContain(`${connectionId} k1`);
         expect(copy, label).toMatchObject({ scrub_error: "failed", scrub_gone_since: null });
-        expect(JSON.parse(copy?.scrub_done as string), label).toEqual([`${connectionId} k1`]);
+        expect(jsonColumn(copy?.scrub_done as string), label).toEqual([`${connectionId} k1`]);
       }
     } finally {
       failing.delete(flaky);
@@ -1673,7 +1675,7 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
       "SELECT result FROM core_audit WHERE operation = 'agreement.purgeKept' ORDER BY rowid DESC LIMIT 1",
     );
     const named = (
-      JSON.parse(audit?.result ?? "{}").unscrubbed as {
+      jsonColumn(audit?.result ?? "{}").unscrubbed as {
         acceptanceId: string;
         gatekeepers: string[];
       }[]

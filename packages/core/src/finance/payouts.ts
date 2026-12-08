@@ -24,7 +24,7 @@
 //   end settled: one figure, with the sources it came from. A payment recorded by hand (a
 //   transfer, cash) never reaches the provider and is in no payout and not in this figure.
 // - **Currency**: one, the organisation's; a payout in another is listed apart and summed nowhere.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import type { CountedSource, ReportRow } from "./close.ts";
 import { type BookEntry, type EntryLine, entryKey } from "./entries.ts";
@@ -501,7 +501,7 @@ export async function payoutBook(
         lineCount: p.line_count,
         unreadableLines: p.unreadable_lines,
         status: p.status,
-        itemised: p.itemised === 1,
+        itemised: flag(p.itemised),
         orders: orders.slice(0, ROW_IDS),
         orderCount: orders.length,
       }),

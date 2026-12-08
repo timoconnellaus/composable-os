@@ -10,7 +10,7 @@
 // host's part), 7 (as far as orders go), 8 (the grant), 9, 10 (order.quote), 18 (addresses), 19
 // (the runtime refusal) and 20 (the quote's statements).
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, checkManifest, createInvoker, memoryEventSink } from "../src/index.ts";
@@ -813,6 +813,6 @@ describe("tax at checkout for posted goods", () => {
       order.id,
     );
     expect(stored?.tax_lines).not.toContain("Shop Street");
-    expect((JSON.parse(stored?.tax_lines ?? "[]") as SentLine[]).every((l) => !l.place)).toBe(true);
+    expect((jsonColumn(stored?.tax_lines ?? "[]") as SentLine[]).every((l) => !l.place)).toBe(true);
   });
 });

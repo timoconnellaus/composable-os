@@ -4,7 +4,7 @@
 // rows_read budget. The record's owner is in the record's own insert: the audit row of the create
 // already carries it, and nothing writes the owner afterwards.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import deals from "@composable-os/pack-deals";
 import leads from "@composable-os/pack-leads";
 import { toManifest } from "@composable-os/sdk";
@@ -57,7 +57,7 @@ async function auditDiff(recordId: string) {
     "SELECT diff, action FROM core_audit_changes WHERE record_id = ? ORDER BY rowid LIMIT 1",
     recordId,
   );
-  return row ? { action: row.action, diff: JSON.parse(row.diff) } : null;
+  return row ? { action: row.action, diff: jsonColumn(row.diff) } : null;
 }
 
 async function timelineSubjects(object: string, id: string) {
@@ -546,7 +546,7 @@ describe("assignment.apply", () => {
       "SELECT diff FROM core_audit_changes WHERE record_id = ? ORDER BY rowid DESC LIMIT 1",
       a.id,
     );
-    expect(JSON.parse(results[0]?.diff ?? "{}").ownerId).toMatchObject({
+    expect(jsonColumn(results[0]?.diff ?? "{}").ownerId).toMatchObject({
       after: sam.id,
       assignedBy: "East",
     });

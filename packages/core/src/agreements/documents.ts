@@ -4,7 +4,7 @@
 //
 // The tables are core tables, not records (migration 0850): no rec_* view reads them. Versions are
 // refused any update or delete by the database; the host only ever inserts one.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { AGREEMENT_KINDS, RICH_TEXT_SCHEMA, validateDocument } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
@@ -229,8 +229,8 @@ export async function versionIntact(v: StoredVersion, kind: string): Promise<boo
   let body: unknown;
   let questions: Question[] | null;
   try {
-    body = JSON.parse(v.body);
-    questions = v.questions === null ? null : (JSON.parse(v.questions) as Question[]);
+    body = jsonColumn(v.body);
+    questions = v.questions === null ? null : (jsonColumn(v.questions) as Question[]);
   } catch {
     return false;
   }

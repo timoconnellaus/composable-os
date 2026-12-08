@@ -13,7 +13,7 @@
 // by the host (step 2, ADR 0851); the rest wait for an approver (operations/staffing-time-approve.ts).
 //
 // No note reaches the audit log (redacted) and no entry's times reach a notice to anyone else.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import type { ExpressionBuilder } from "kysely";
 import { z } from "zod";
 import {
@@ -491,7 +491,7 @@ export const staffingTimeClockOut = defineOperation({
       });
     }
     const now = secondsOf(ctx.now);
-    if (open.finish_missing === 1) {
+    if (flag(open.finish_missing)) {
       throw new ConflictError(
         "This entry's finish is missing: enter the time you really finished instead.",
         { rule: "finish_missing", entry: open.id },
@@ -637,7 +637,7 @@ export const staffingTimeEdit = defineOperation({
           field: "startsAt",
         });
       }
-      if (input.endsAt !== undefined && entry.finish_missing !== 1) {
+      if (input.endsAt !== undefined && !flag(entry.finish_missing)) {
         throw new ValidationError("Finish an open entry by stopping the clock", {
           field: "endsAt",
         });
@@ -650,7 +650,7 @@ export const staffingTimeEdit = defineOperation({
     let date = entry.local_date;
     await assertPeriodOpen(ctx, entry.starts);
     if (ends !== null && (timesChanged || breakMins !== entry.break_minutes)) {
-      const late = entry.ends === null && entry.finish_missing === 1;
+      const late = entry.ends === null && flag(entry.finish_missing);
       date = await checkEntered(ctx, starts, ends, breakMins, org, { late });
     }
     // What it is against: as given, or the shift it is against checked again (a shift given to
@@ -690,7 +690,7 @@ export const staffingTimeEdit = defineOperation({
         ? { recorded_starts: null, recorded_ends: null, recorded_break_minutes: null }
         : {}),
       // A finish the host had marked missing, entered afterwards, waits for an approver.
-      ...(finished && entry.finish_missing === 1
+      ...(finished && flag(entry.finish_missing)
         ? { held: entry.held ?? ("person" as const) }
         : {}),
       finish_missing: finished ? 0 : entry.finish_missing,
@@ -735,7 +735,7 @@ export const staffingTimeWithdraw = defineOperation({
   async handler(input, ctx) {
     await assertTimeCall(ctx, "staffing.time.withdraw");
     const entry = await ownEntry(ctx, input.id);
-    const missing = entry.state === "open" && entry.finish_missing === 1;
+    const missing = entry.state === "open" && flag(entry.finish_missing);
     if (entry.held === "approver") {
       // Sent back or reopened by an approver: corrected, never deleted and entered again for the
       // host to approve on a match (ADR 0851).

@@ -43,6 +43,7 @@ import {
   isPostgresError,
 } from "./database-error.ts";
 import { type CrmDb, ReadOnlyDatabaseError, reaches } from "./handle.ts";
+import { overlapPlugin, overlapStatement } from "./overlap.ts";
 import type { CoreDatabase } from "./schema.ts";
 
 /** The schema every Postgres extension is installed in, on every unit's path after the client's. */
@@ -281,6 +282,9 @@ function columnsOf(
   return columns;
 }
 
+/** The statement a Postgres error was raised by, kept on the way from the unit to the decoder. */
+const statementOf = new WeakMap<object, string>();
+
 /**
  * The error a failed unit throws: a DatabaseError in the normal form. A value the handle refused
  * to read (a RangeError) and a programming error are not the database's and pass through.
@@ -298,7 +302,8 @@ async function toDatabaseError(
       const where = typeof error.schema === "string" ? error.schema : schema;
       columns = await columnsOf(connection, where, index).catch(() => []);
     }
-    return new DatabaseError(decodePostgresError(error, columns), { cause: error });
+    const statement = statementOf.get(error);
+    return new DatabaseError(decodePostgresError(error, columns), { cause: error, statement });
   }
   return error;
 }
@@ -469,6 +474,9 @@ class OneSyncUnit {
   handleError(error: Error) {
     this.#error ??= error;
     const fromServer = isPostgresError(error);
+    // The statement the server was on: every one before it answered CommandComplete.
+    const statement = this.#statements[this.#results.length];
+    if (fromServer && statement) statementOf.set(error, statement.sql);
     const severity = (error as { severity?: unknown }).severity;
     if (!fromServer || severity === "FATAL" || severity === "PANIC") this.#end();
   }
@@ -674,7 +682,7 @@ class PostgresUnitConnection implements DatabaseConnection {
   }
 
   async executeQuery<R>(compiled: CompiledQuery): Promise<KyselyQueryResult<R>> {
-    const statement = { sql: compiled.sql, parameters: compiled.parameters };
+    const statement = { sql: overlapStatement(compiled.sql), parameters: compiled.parameters };
     if (this.readOnly) {
       try {
         return toKyselyResult<R>(await this.units.read(statement));
@@ -755,7 +763,7 @@ class PostgresUnitDialect implements Dialect {
 
 function compile(statement: Parameters<CrmDb["batch"]>[0][number]): Statement {
   const { sql, parameters } = "compile" in statement ? statement.compile() : statement;
-  return { sql, parameters };
+  return { sql: overlapStatement(sql), parameters };
 }
 
 /**
@@ -786,7 +794,10 @@ export function createPostgresCrmDb(options: PostgresCrmDbOptions): CrmDb {
   const identity = identityOf(options.connection, options.schema);
   const make = (readOnly: boolean): CrmDb => {
     const query = reaches(
-      new Kysely<CoreDatabase>({ dialect: new PostgresUnitDialect(units, readOnly) }),
+      new Kysely<CoreDatabase>({
+        dialect: new PostgresUnitDialect(units, readOnly),
+        plugins: [overlapPlugin],
+      }),
       identity,
     );
     const handle: CrmDb = {

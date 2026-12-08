@@ -29,7 +29,7 @@
 //   longer bound is retired, so it is not due every minute.
 // - **Told once.** A payout whose lines do not sum to it, or with lines the gatekeeper could not
 //   read, tells whoever may close the books (`finance:close` holders), once per payout.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Compilable, CompiledQuery, type Kysely } from "kysely";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -421,7 +421,7 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
   const tell: Reading[] = [];
   /** Each payout's lines read this run (not yet written): line ref → amount less fee. */
   const readNow = new Map<string, Map<string, number>>();
-  const pending: Reading[] = row.pending ? (JSON.parse(row.pending) as Reading[]) : [];
+  const pending: Reading[] = row.pending ? (jsonColumn(row.pending) as Reading[]) : [];
 
   const isRecorded = async (ref: string) =>
     recordedNow.has(ref) ||
@@ -464,7 +464,7 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
       if (!(await isFailed(ref))) fail(ref);
       return;
     }
-    const reading = row.reading ? (JSON.parse(row.reading) as Reading).ref : null;
+    const reading = row.reading ? (jsonColumn(row.reading) as Reading).ref : null;
     if (ref === reading || pending.some((p) => p.ref === ref)) return;
     pending.push({
       provider,
@@ -482,7 +482,7 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
 
   /** Reads the rest of `row.reading`'s lines; true once all are read and the payout is staged. */
   const readLines = async (): Promise<boolean> => {
-    const payout = JSON.parse(row.reading as string) as Reading;
+    const payout = jsonColumn(row.reading as string) as Reading;
     if (!payout.itemised) {
       record(payout);
       row.reading = null;

@@ -13,6 +13,8 @@
 //
 // What is kept from the audit log, notices and errors: every note, reason, amount and balance.
 // The audit rows say which request or type, whose, and what moved.
+
+import { flag } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -197,10 +199,10 @@ function typeOut(t: StoredType): z.infer<typeof typeSchema> {
     id: t.id,
     name: t.name,
     unit: t.unit,
-    keepsBalance: t.keeps_balance === 1,
+    keepsBalance: flag(t.keeps_balance),
     belowZero: t.below_zero,
     paid: t.paid === 1,
-    active: t.active === 1,
+    active: flag(t.active),
     position: t.position,
   };
 }
@@ -1297,7 +1299,7 @@ export const staffingLeavePending = defineOperation({
           .select(["id", "keeps_balance"])
           .where("id", "in", jsonList([...new Set(rows.map((r) => r.type_id)), ""]))
           .execute()
-      ).map((t) => [t.id, t.keeps_balance === 1]),
+      ).map((t) => [t.id, flag(t.keeps_balance)]),
     );
     const items = [];
     for (const [i, r] of rows.entries()) {

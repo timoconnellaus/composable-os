@@ -7,6 +7,8 @@
 // back publishes a draft of reverses. Every builder tool declares its reverse, none is outbound,
 // running the business (settings, records, journeys, automations) is never the builder's, and
 // erase reaches the build tables.
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -224,7 +226,7 @@ describe("Publish and History (criteria 7, 8)", () => {
     );
     expect(audit?.user_id).toBe(owner.id);
     expect(audit?.actor).toBe("human");
-    expect(JSON.parse(audit?.origin ?? "{}")).toMatchObject({
+    expect(jsonColumn(audit?.origin ?? "{}")).toMatchObject({
       surface: "build",
       askedBy: partner.id,
     });

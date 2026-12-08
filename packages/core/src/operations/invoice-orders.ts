@@ -15,6 +15,8 @@
 // moves only through the existing order, payment and refund paths: the issue starts an order with
 // `createOrder`, a recorded payment is stage 34's shared step (`applyOtherPayment`, ADR 0694), a
 // credit note's refund of a provider payment the existing approval (`requestRefund`).
+
+import { flag } from "@composable-os/db";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import {
@@ -168,7 +170,7 @@ export const invoiceAllowPartPayments = defineOperation({
         object: "invoice",
         id: doc.id,
         action: "update",
-        before: { allowPartPayments: doc.allow_part_payments === 1 },
+        before: { allowPartPayments: flag(doc.allow_part_payments) },
         after: { allowPartPayments: input.allow },
       });
     }
