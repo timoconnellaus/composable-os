@@ -150,8 +150,9 @@ type VersionRow = {
   hash: string;
 };
 
-const parse = <T>(json: string | null): T | null =>
-  json === null ? null : (JSON.parse(json) as T);
+/** A jsonb column of an agreement (D1's text, Postgres's parsed value), or null. */
+const parse = <T>(json: unknown): T | null =>
+  json === null || json === undefined ? null : jsonColumn<T>(json);
 
 async function loadDocument(ctx: HandlerContext, id: string): Promise<DocumentRow> {
   const row = await ctx.db

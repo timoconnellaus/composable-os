@@ -2602,7 +2602,7 @@ CREATE TABLE core_payout_sync (
   last_ok_date date,
   pending jsonb,
   done boolean NOT NULL,
-  since timestamptz NOT NULL,
+  since date NOT NULL,
   cursor text COLLATE "C",
   reading jsonb,
   line_cursor text COLLATE "C",

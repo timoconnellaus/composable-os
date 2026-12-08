@@ -4,11 +4,6 @@
 import type { PostgresArea } from "./area.ts";
 
 const RECORDS = "the records area";
-const COMMERCE = "the commerce area";
-// core_payout_sync.since holds a date (YYYY-MM-DD, the day a pass reads from) but the type map
-// makes it timestamptz (name-instant), so it reads back as an instant and a payout arriving on
-// that day compares below it and is not read again.
-const SINCE = "the type map: core_payout_sync.since as date";
 
 export const area: PostgresArea = {
   files: [
@@ -44,21 +39,6 @@ export const area: PostgresArea = {
         until: RECORDS,
       },
     ],
-    "test/finance-payouts-outage.test.ts": [
-      {
-        name: "another account starts its own; the old marker is retired, not due every minute",
-        until: SINCE,
-      },
-    ],
-    // The preview reads the currency setting through orders/settings.ts (JSON.parse of a jsonb
-    // value: null on Postgres), the closed version names it; the second reads the first's file.
-    "test/finance-payouts.test.ts": [
-      { name: "writes payout entries from the same lines as the report", until: COMMERCE },
-      {
-        name: "a payout arriving in closed April, read in May, is May's, late, and April stays as it was",
-        until: COMMERCE,
-      },
-    ],
     "test/finance-review.test.ts": [
       // The erase reaches the pending actions through records/erase.ts's instr().
       {
@@ -73,14 +53,6 @@ export const area: PostgresArea = {
       {
         name: "a member granted finance:read reads over a read-scope MCP connection, never the file",
         until: RECORDS,
-      },
-    ],
-    // Wraps env.DB in a Proxy to land the first close between the settings' read and batch.
-    // The order's checkout reads the currency setting (orders/settings.ts JSON.parse).
-    "test/finance-through-orders.test.ts": [
-      {
-        name: "each line's share of the money and of the provider's tax lands on its category and code",
-        until: COMMERCE,
       },
     ],
   },
