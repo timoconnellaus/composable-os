@@ -303,9 +303,9 @@ are "Stocktakes not finished", "Stocktakes finished", "1 short", "2 over", "Reco
 | When | Who, from | Part | Job |
 | --- | --- | --- | --- |
 | Today, 2 to 4 pm window | Sam, Van 1 | Cistern inlet valve 1, PTFE tape 1 | Replace toilet inlet valve, 70 Palace Street, Petersham (Zoe Hartley). The job the phone's `use-part` is drawn on |
-| Mon 7 Dec, 8:10 am | Sam, Van 1 | PVC trap 50 mm 1 | Replace kitchen mixer, 14 Norton Street, Leichhardt |
+| Mon 7 Dec, 8:10 am | Sam, Van 1 | PVC trap 50 mm 2 (Van 1 had its minimum of 2 after the Friday load, so it has none now) | Replace kitchen mixer, 14 Norton Street, Leichhardt |
 | Thu 3 Dec, 1:50 pm | Priya, Van 3 | Copper tube 15 mm | Leaking copper pipe under the laundry tub, 104 Illawarra Road (M-2259) |
-| Wed 2 Dec, 11:40 am | Sam, Van 1 | PVC trap 50 mm 1 | Blocked laundry tub, 12 Constitution Road, Dulwich Hill |
+| Wed 2 Dec, 11:40 am | Dale, Van 2 | PVC trap 50 mm 1 (Van 2 then received 2 from the Warehouse on Fri 4 Dec and has 3) | Blocked laundry tub, 12 Constitution Road, Dulwich Hill |
 | Wed 2 Dec | Priya, Van 3 | | Replace kitchen isolation valves, 12 Constitution Road (M-2261) |
 | Tue 1 Dec | Priya, Van 3 | | Gas heater service, Corner Bakehouse, 301 King Street |
 | Thu 26 Nov, 10:15 am | Priya, Van 3 | Copper tube 15 mm | Burst pipe in the garden, 2/9 Livingstone Road, Petersham |
