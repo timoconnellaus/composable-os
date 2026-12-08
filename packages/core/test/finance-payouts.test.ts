@@ -12,6 +12,7 @@
 // and two reads at once, record each once; (c) a recorded payout cannot be changed by any write
 // path, and a provider correction (a failure after arrival) becomes a new entry; (d) a payout
 // dated in a closed month does not change it: it is counted, late, in the next.
+import { onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type Actor, invokeByName, newId, runPayoutsDue } from "../src/index.ts";
 import { rawSql } from "./database.ts";
@@ -442,18 +443,33 @@ describe("closing April: one payout entry per payout, each balanced", () => {
 
 describe("a recorded payout never changes (proof c)", () => {
   it("is refused every write: update, delete, replace, upsert, update or replace", async () => {
+    // SQLite's REPLACE forms; Postgres has none, and its upsert (or a plain UPDATE) is the same write.
+    const sqliteOr = (sqlite: string, postgres: string) =>
+      onPostgres(db.query) ? postgres : sqlite;
     const tries = [
       "UPDATE core_payout SET amount = 1 WHERE ref = ?1",
       "DELETE FROM core_payout WHERE ref = ?1",
-      "INSERT OR REPLACE INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', ?1, 1, 'NZD', '2026-04-15', 'paid', 1, 0, 0, 'x', 'x')",
-      "INSERT INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', ?1, 1, 'NZD', '2026-04-15', 'paid', 1, 7, 16553, 'x', 'x') ON CONFLICT (provider, ref) DO UPDATE SET amount = 1",
-      "UPDATE OR REPLACE core_payout SET amount = 1 WHERE ref = ?1",
+      sqliteOr(
+        "INSERT OR REPLACE INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', ?1, 1, 'NZD', '2026-04-15', 'paid', true, 0, 0, '2026-04-15T00:00:00.000Z', '2026-04-15T00:00:00.000Z')",
+        "INSERT INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', ?1, 1, 'NZD', '2026-04-15', 'paid', true, 0, 0, '2026-04-15T00:00:00.000Z', '2026-04-15T00:00:00.000Z') ON CONFLICT (provider, ref) DO UPDATE SET amount = excluded.amount, line_count = excluded.line_count, lines_net = excluded.lines_net",
+      ),
+      "INSERT INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', ?1, 1, 'NZD', '2026-04-15', 'paid', true, 7, 16553, '2026-04-15T00:00:00.000Z', '2026-04-15T00:00:00.000Z') ON CONFLICT (provider, ref) DO UPDATE SET amount = 1",
+      sqliteOr(
+        "UPDATE OR REPLACE core_payout SET amount = 1 WHERE ref = ?1",
+        "UPDATE core_payout SET amount = 1 WHERE ref = ?1",
+      ),
       "UPDATE core_payout_line SET amount = 1 WHERE payout_ref = ?1",
       "DELETE FROM core_payout_line WHERE payout_ref = ?1",
-      "UPDATE OR REPLACE core_payout_line SET fee = 0 WHERE payout_ref = ?1",
-      "INSERT OR REPLACE INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency, occurred_at) SELECT provider, ref, payout_ref, kind, 1, 0, currency, occurred_at FROM core_payout_line WHERE payout_ref = ?1",
+      sqliteOr(
+        "UPDATE OR REPLACE core_payout_line SET fee = 0 WHERE payout_ref = ?1",
+        "UPDATE core_payout_line SET fee = 0 WHERE payout_ref = ?1",
+      ),
+      sqliteOr(
+        "INSERT OR REPLACE INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency, occurred_at) SELECT provider, ref, payout_ref, kind, 1, 0, currency, occurred_at FROM core_payout_line WHERE payout_ref = ?1",
+        "INSERT INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency, occurred_at) SELECT provider, ref, payout_ref, kind, 1, 0, currency, occurred_at FROM core_payout_line WHERE payout_ref = ?1 ON CONFLICT (provider, ref) DO UPDATE SET amount = excluded.amount, fee = excluded.fee",
+      ),
       // A new line onto a payout already recorded.
-      "INSERT INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency, occurred_at) VALUES ('fake', 'ftx_new', ?1, 'adjustment', 5, 0, 'NZD', 'x')",
+      "INSERT INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency, occurred_at) VALUES ('fake', 'ftx_new', ?1, 'adjustment', 5, 0, 'NZD', '2026-04-15T00:00:00.000Z')",
     ];
     for (const q of tries) {
       await expect(rawSql.run(q, p1.ref), q).rejects.toThrow(/core_payout_fixed/);
@@ -461,7 +477,7 @@ describe("a recorded payout never changes (proof c)", () => {
     // A payout whose lines are not those read for it is refused too.
     await expect(
       rawSql.run(
-        "INSERT INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', 'fpo_made_up', 100, 'NZD', '2026-04-15', 'paid', 1, 1, 100, 'x', 'x')",
+        "INSERT INTO core_payout (provider, ref, amount, currency, arrival_date, status, itemised, line_count, lines_net, created_at, read_at) VALUES ('fake', 'fpo_made_up', 100, 'NZD', '2026-04-15', 'paid', true, 1, 100, '2026-04-15T00:00:00.000Z', '2026-04-15T00:00:00.000Z')",
       ),
     ).rejects.toThrow(/core_payout_fixed/);
     expect(

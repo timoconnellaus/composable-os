@@ -75,7 +75,7 @@ describe("the first month, once anything is closed", () => {
     // Any writer: a version of February is refused by the table.
     await expect(
       rawSql.run(
-        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_feb', '2030-02', '2030-02-01', '2030-02-28', 'UTC', 1, 2, 1, 'closing', 'x', 'x', 0, 0, 0)",
+        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_feb', '2030-02', '2030-02-01', '2030-02-28', 'UTC', 1, 2, 1, 'closing', 'x', '2030-04-01T00:00:00.000Z', 0, 0, 0)",
       ),
     ).rejects.toThrow(/core_finance_period_order/);
     await setSetting("finance_settings", {});
