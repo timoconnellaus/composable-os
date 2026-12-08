@@ -1142,7 +1142,7 @@ here (CONTRIBUTING.md, Working in parallel).
   (`POSTGRES_SCHEMA_VERSION`, generated from the baseline's header and `postgres/migrations/`), used by
   `getMigrationLevel` on Postgres and by the directory (`ClientDirectory.codeSchemaVersion`), so
   `/api/health` and a client on the baseline are up to date. `scripts/dev-postgres.mjs` records the
-  baseline's `core_migrations` row, as do the apps' test schemas (`buildSchema`'s `recordBaseline`).
+  baseline's `core_migrations` row (as `buildSchema` now does for the tests' schemas).
   The apps' `env.DB` on Postgres takes a connection per unit (`hyperdriveConnection`), not a pool: a
   pooled socket opened in a test was refused in a Durable Object under test, which hung most of the
   runner's files. Every file not listed was then run alone: the lists grow to 80 of the app's 99
@@ -1152,9 +1152,8 @@ here (CONTRIBUTING.md, Working in parallel).
   its query readers' roles by `two-clients-postgres-setup.ts`), one file at a time, instead of a
   schema prefix, which the Workers under test could only be given by a setting a deployment could
   be given too.
-  **Left of step 10:** core's `update.apply` and `update.rollback` pass the updater's
-  `backupTaken` and `databaseRestored` (`packages/core/src`; until then an in-app update on Postgres
-  is refused); a client's builder preview copy on a fleet (`preview.test.ts` is not listed, the
+  Core's `update.apply` and `update.rollback` pass it `backupTaken` and `databaseRestored` (step 9).
+  **Left of step 10:** a client's builder preview copy on a fleet (`preview.test.ts` is not listed, the
   runner's draft-scope case a known failure); `products.test.ts`'s statement count, which reads
   `CLIENT_DB_QUERIES` (a meter over the client's handle on Postgres); core's product setup of a stage
   on Postgres (`shipped-stamp`'s known failure); the files not yet listed, most failing a case or two

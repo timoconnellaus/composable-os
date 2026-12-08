@@ -73,7 +73,7 @@ export const STATEMENTS_PER_TRANSACTION = 40;
 export async function buildSchema(
   connectionString: string,
   schema: string,
-  options: { schemaVersion?: number; recordBaseline?: boolean } = {},
+  options: { schemaVersion?: number } = {},
 ): Promise<void> {
   const name = assertSchemaName(schema);
   const client = new pg.Client({ connectionString });
@@ -92,14 +92,6 @@ export async function buildSchema(
     if (options.schemaVersion !== undefined) {
       all.push(
         `INSERT INTO core_meta (key, value) VALUES ('schema_version', '${Math.trunc(options.schemaVersion)}')`,
-      );
-    }
-    // The baseline's own row in core_migrations, as createClientSchema records it (a client's
-    // schema on a fleet; the apps' suites read the migration level as a host does).
-    if (options.recordBaseline) {
-      all.push(
-        POSTGRES_MIGRATIONS_TABLE_SQL,
-        `INSERT INTO core_migrations (name) VALUES ('${baselineMigrationName(baseline().version)}')`,
       );
     }
     const path = `SET LOCAL search_path TO "${name}", ${EXTENSIONS_SCHEMA}`;

@@ -15,11 +15,9 @@ bindings.DB = db;
 if (bindings.DB !== db) throw new Error("COS_TEST_DB=postgres: env.DB could not be replaced");
 
 beforeAll(async () => {
-  // As createClientSchema makes a client's: the baseline's version and its core_migrations row.
-  await buildSchema(connectionString, schema, {
-    schemaVersion: POSTGRES_SCHEMA_VERSION,
-    recordBaseline: true,
-  });
+  // As createClientSchema makes a client's: the baseline's version (buildSchema records its
+  // core_migrations row).
+  await buildSchema(connectionString, schema, { schemaVersion: POSTGRES_SCHEMA_VERSION });
 });
 
 afterAll(async () => {

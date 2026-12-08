@@ -43,18 +43,6 @@ export interface UpdaterEnv {
   COS_SCHEMA?: string;
 }
 
-/**
- * What `apply` and `rollback` are given beyond core's `UpdaterRuntime`, on Postgres (stage 67
- * step 12): the admin's confirmation that the provider's backup was taken before an update, and
- * that the database was restored from it before rolling back an update that applied migrations.
- * Absent (as `update.apply` and `update.rollback` pass them today), an update on Postgres is
- * refused before anything changes, as `cos upgrade` refuses without `--backup-taken`.
- */
-export interface PostgresConfirmations {
-  backupTaken?: boolean;
-  databaseRestored?: boolean;
-}
-
 export interface UpdaterDeps {
   /** fetch for GitHub (tests: a fake GitHub). */
   githubFetch?: typeof fetch;
@@ -192,7 +180,7 @@ export function updaterRuntimeFor(env: UpdaterEnv, deps: UpdaterDeps = {}): Upda
       record,
       automations,
       backupTaken,
-    }: Parameters<UpdaterRuntime["apply"]>[0] & PostgresConfirmations) {
+    }: Parameters<UpdaterRuntime["apply"]>[0]) {
       const postgres = Boolean(state.postgres);
       if (postgres && backupTaken !== true) {
         // Refused before anything is fetched or changed, as `cos upgrade` refuses.
@@ -280,7 +268,7 @@ export function updaterRuntimeFor(env: UpdaterEnv, deps: UpdaterDeps = {}): Upda
       state,
       automations,
       databaseRestored,
-    }: Parameters<UpdaterRuntime["rollback"]>[0] & PostgresConfirmations) {
+    }: Parameters<UpdaterRuntime["rollback"]>[0]) {
       if (!run.from_version) throw new Error("the run has no previous version");
       const client = api();
       // On Postgres a rollback restores no data: after an update that applied migrations it needs
