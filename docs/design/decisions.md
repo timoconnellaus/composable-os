@@ -45,3 +45,18 @@ changed, and their reason in their own words. A reason that comes up twice becom
 - 2026-12-08, the Tradies landing page: "Every part, with a column for each place" was rejected
   ("that stupid AI wording"), and he asked for the rules of conorbronsdon/avoid-ai-writing to be
   part of the project's rules. The rule from it is U41, words read as a person wrote them.
+- 2026-12-08, the Tradies landing page: "Every office screen works on a phone" was rejected. "This
+  is expected - it doesn't need to be said." The rule from it is U42, leave out what the reader
+  already expects. The line "In development with our first customer" is not shown anywhere on the
+  page either.
+- 2026-12-08, the Tradies landing page's look: "The website has no character either", beside a
+  hi-vis workwear advert, and "The screenshots on the website look terrible... It's not how landing
+  pages present these things." The rules from it are U43, a site looks like the trade it serves,
+  and U44, composed shots instead of screenshots. Stock photographs of tradies in hi-vis stand in
+  until the first customer's own are taken.
+- 2026-12-08, the Tradies theme: hi-vis yellow on a charcoal frame.
+- 2026-12-08, the Tradies designs, five flaws given rules before any fix: a toast over a row or a
+  button (U45), tabs that do not fit (U46), a pane with no empty look (U47), a long address pushing
+  the name off a row (U48), one fact in several reds (U49).
+- 2026-12-08, the work orders list (`design/apps/trade/staff/work-orders`): a work order whose
+  tenant has agreed a time, with the visit not yet booked, gets its own group, "Ready to book".

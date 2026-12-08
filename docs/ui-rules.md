@@ -782,3 +782,139 @@ with a column for each place" breaks it, as does a list of three adjectives wher
 do.
 
 **Source:** the owner, 2026-12-08; conorbronsdon/avoid-ai-writing (MIT), vendored (UPSTREAMS.md).
+
+### U42. Leave out what the reader already expects
+
+**Rule:** a page or a screen does not state what every product of its kind does. It says what is
+different, what the reader has to decide and what they cannot work out for themselves.
+
+**Why:** the owner read "Every office screen works on a phone" on the Tradies landing page
+(2026-12-08): "This is expected - it doesn't need to be said." A line like that spends the reader's
+attention and makes the product sound unsure of itself.
+
+**Check:** for each heading, line and caption, ask whether a competitor's page could carry it
+unchanged and whether a reader would be surprised to learn the opposite. If both are yes, it goes.
+
+**Example:** "Route planning for the whole team is included" passes, since competitors charge extra
+for it. "Works on a phone", "Easy to use" and "Your data is saved" break it.
+
+**Source:** the owner, 2026-12-08.
+
+### U43. A site looks like the trade it serves
+
+**Rule:** a product's site takes its photography, type and colour from the world of the people it
+sells to. For Tradies that is hi-vis workwear, vans and tools, heavy condensed capitals, and the
+product's yellow on black.
+
+**Why:** the owner saw a black page with product pictures in boxes and said "The website has no
+character either" (2026-12-08), beside a workwear advert a tradie would recognise as theirs. A page
+that could belong to any software company tells the visitor it was not made for them.
+
+**Check:** cover the logo and the words. If the page could be selling payroll or a developer tool,
+it fails. Photographs show the trade's people at work, and a stand-in photograph is marked in the
+source to be replaced with the customer's own.
+
+**Example:** a plumber in a hi-vis shirt beside a van, with the heading in heavy capitals, passes.
+A dark gradient with a glowing grid behind a screenshot breaks it.
+
+**Source:** the owner, 2026-12-08.
+
+### U44. A site shows the product as composed shots, not screenshots
+
+**Rule:** a picture of the product on a site is one part of a real screen, enlarged until it reads
+at a glance, set in a device or on a photograph. A whole screen pasted into a box is not used.
+
+**Why:** the owner on the Tradies landing page (2026-12-08): "The screenshots on the website look
+terrible. It looks like a default shadcn app... It's not how landing pages present these things."
+A whole screen shrunk to fit a column cannot be read, so it shows only that the product is a web
+app.
+
+**Check:** each product picture makes one point, and its text is readable at the size it is shown
+on a phone. A phone screen sits in a phone. What the picture shows exists in the design files.
+
+**Example:** the crew's map with the van on its route, inside a phone, passes. So does one stock
+row with the van that is below its minimum. The whole Stock screen at a third of its size breaks
+it.
+
+**Source:** the owner, 2026-12-08.
+
+### U45. A toast never covers a button or the row it reports on
+
+**Rule:** a toast sits clear of the bottom bar, the screen's main button and the row it is about.
+
+**Why:** in the Tradies phone designs a toast confirming a change covered the last row of the list
+and, on a tall screen, the main button (2026-12-08). The person could not see the result or press
+the next thing until it went away.
+
+**Check:** each frame that shows a toast is drawn on the shortest and the tallest phone. Nothing a
+person can press is under the toast, and the row it names is visible.
+
+**Example:** "Transfer sent" above the tab bar, with the transfer's row in view, passes. The same
+toast over the "Receive" button breaks it.
+
+**Source:** the owner, 2026-12-08.
+
+### U46. A tab bar is drawn at the narrowest phone, with every label in full
+
+**Rule:** a phone's tab bar has at most five tabs, each label is one or two short words, and no
+label is cut off at the narrowest phone the product supports.
+
+**Why:** the storeperson's four tabs in the Tradies app did not fit the tab bar (2026-12-08). A tab
+whose label is cut off is a tab nobody can name.
+
+**Check:** the tab bar is drawn at 320 wide with the longest set of tabs any role has, in each
+language the product ships in.
+
+**Example:** "Today", "Jobs", "Stock", "Me" passes. "Deliveries to receive" as a tab label breaks
+it.
+
+**Source:** the owner, 2026-12-08; Apple and Material tab bar guidance.
+
+### U47. A pane that can be empty is drawn empty
+
+**Rule:** a layout with a pane that depends on a list or a selection has a frame for an empty list
+and a frame for nothing selected.
+
+**Why:** the list beside the open item in the Tradies designs had no look for nothing open
+(2026-12-08), so the first thing a person would see on that screen was never designed.
+
+**Check:** each such layout in a design file has both frames, and the empty pane says what goes
+there only where the person would not know (U10).
+
+**Example:** the visits to arrange list with no visit open, showing the list at full width, passes.
+A flow whose every frame has an item open breaks it.
+
+**Source:** the owner, 2026-12-08.
+
+### U48. A row is drawn with its longest real value
+
+**Rule:** a row's design says which field shortens first when the row runs out of room. The field
+that names the row never shortens.
+
+**Why:** a long address pushed the tenant's name off a work order row in the Tradies designs
+(2026-12-08). Sample data with short values hides this until real data arrives.
+
+**Check:** each row is drawn once with the longest value each field really takes (a full street
+address, a double-barrelled name, a seven-figure amount) at the narrowest width. The naming field
+shows in full.
+
+**Example:** "Grace Papadopoulos-Henderson" in full with the address ending in "…" passes. The
+address in full with "Grace Pap…" breaks it.
+
+**Source:** the owner, 2026-12-08.
+
+### U49. One fact gets one mark on a screen
+
+**Rule:** a fact that needs attention is marked once on a screen: in one place, in one colour.
+
+**Why:** in the Tradies designs a late visit and a part below its minimum each showed in two or
+three reds on the same screen (2026-12-08): a red number, a red badge and a red line. Three marks
+read as three problems.
+
+**Check:** for each warning on a frame, count its marks. More than one fails, and so do two shades
+of the same warning colour.
+
+**Example:** a stock count below its minimum shown as a red number passes. The red number beside a
+red "Low" badge in a row with a red edge breaks it.
+
+**Source:** the owner, 2026-12-08.

@@ -32,7 +32,7 @@ A frame the owner has agreed is the design its screen must match (U33 in
 - **One file per screen or flow,** named for it. A `.figcraft` file is a zip that git cannot merge, so two
   pieces of work never share a file. Its agreed frames are exported beside it as
   `<flow>/<frame>.png`.
-- **Words in a design follow the wording rules** (U38 to U41 in `docs/ui-rules.md`) and pass the
+- **Words in a design follow the wording rules** (U38 to U42 in `docs/ui-rules.md`) and pass the
   `avoid-ai-writing` skill before the design is shown: labels, headings, sample messages and the
   words on a site's page alike.
 - **Nothing on a page overlaps.** A frame or a component set that gains variants grows, and can
