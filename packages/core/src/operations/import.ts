@@ -8,7 +8,7 @@
 // to the core tables with the queued-write pattern, like person.ts, rather than through
 // organisation.* operations, but share organisation.ts's domain normalisation, domain-owner
 // lookup and audit snapshot shape, so imported records look the same in History.
-import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, dialectSql, flag, jsonColumn } from "@composable-os/db";
 import { type Compilable, type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
@@ -415,10 +415,17 @@ function queueInsert(
 ) {
   const select = columns.map((c) => `json_extract(value, '$.${c}')`).join(", ");
   for (const chunk of chunks(rows)) {
+    const json = JSON.stringify(chunk);
     ctx.write(
       compiled(
         ctx,
-        sql`${sql.raw(`INSERT ${orIgnore ? "OR IGNORE " : ""}INTO ${table} (${columns.join(", ")}) SELECT ${select} FROM json_each(`)}${JSON.stringify(chunk)}${sql.raw(") ORDER BY key")}`,
+        dialectSql(ctx.db, {
+          // The rows typed as the table's own columns (text, timestamptz, boolean, integer).
+          postgres: () =>
+            sql`${sql.raw(`INSERT INTO ${table} (${columns.join(", ")}) SELECT ${columns.join(", ")} FROM jsonb_populate_recordset(NULL::${table}, CAST(`)}${json}${sql.raw(` AS jsonb)) WITH ORDINALITY ORDER BY ordinality${orIgnore ? " ON CONFLICT DO NOTHING" : ""}`)}`,
+          sqlite: () =>
+            sql`${sql.raw(`INSERT ${orIgnore ? "OR IGNORE " : ""}INTO ${table} (${columns.join(", ")}) SELECT ${select} FROM json_each(`)}${json}${sql.raw(") ORDER BY key")}`,
+        }),
       ),
     );
   }
@@ -434,10 +441,16 @@ function queueUpdate(
   const set = columns.map((c) => `${c} = j.${c}`).join(", ");
   const select = ["id", ...columns].map((c) => `json_extract(value, '$.${c}') AS ${c}`).join(", ");
   for (const chunk of chunks(rows)) {
+    const json = JSON.stringify(chunk);
     ctx.write(
       compiled(
         ctx,
-        sql`${sql.raw(`UPDATE ${table} SET ${set} FROM (SELECT ${select} FROM json_each(`)}${JSON.stringify(chunk)}${sql.raw(`)) AS j WHERE ${table}.id = j.id`)}`,
+        dialectSql(ctx.db, {
+          postgres: () =>
+            sql`${sql.raw(`UPDATE ${table} SET ${set} FROM jsonb_populate_recordset(NULL::${table}, CAST(`)}${json}${sql.raw(` AS jsonb)) AS j WHERE ${table}.id = j.id`)}`,
+          sqlite: () =>
+            sql`${sql.raw(`UPDATE ${table} SET ${set} FROM (SELECT ${select} FROM json_each(`)}${json}${sql.raw(`)) AS j WHERE ${table}.id = j.id`)}`,
+        }),
       ),
     );
   }
@@ -458,10 +471,20 @@ function queueTags(ctx: HandlerContext, object: string, links: { r: string; t: s
     ctx.write(
       compiled(
         ctx,
-        sql`INSERT OR IGNORE INTO core_record_tags (tag_id, object_type, record_id, created_at)
-          SELECT t.id, ${object}, json_extract(j.value, '$.r'), ${ctx.now}
-          FROM json_each(${JSON.stringify(chunk)}) j
-          JOIN core_tags t ON t.name = json_extract(j.value, '$.t')`,
+        dialectSql(ctx.db, {
+          // The tag's name without case: NOCASE on D1, a lower(name) key on Postgres.
+          postgres:
+            () => sql`INSERT INTO core_record_tags (tag_id, object_type, record_id, created_at)
+            SELECT t.id, ${object}, j.value ->> 'r', CAST(${ctx.now} AS timestamptz)
+            FROM jsonb_array_elements(CAST(${JSON.stringify(chunk)} AS jsonb)) AS j(value)
+            JOIN core_tags t ON lower(t.name) = lower(j.value ->> 't')
+            ON CONFLICT DO NOTHING`,
+          sqlite:
+            () => sql`INSERT OR IGNORE INTO core_record_tags (tag_id, object_type, record_id, created_at)
+            SELECT t.id, ${object}, json_extract(j.value, '$.r'), ${ctx.now}
+            FROM json_each(${JSON.stringify(chunk)}) j
+            JOIN core_tags t ON t.name = json_extract(j.value, '$.t')`,
+        }),
       ),
     );
   }

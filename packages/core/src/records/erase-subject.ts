@@ -15,9 +15,10 @@
 //   whose record was the subject, a notification that links to them, an extension row related to
 //   them, an assistant conversation that looked them up). Never across the database.
 
-import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, flag, jsonColumn, onPostgres } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type SqlBool, sql } from "kysely";
 import { scrubPattern } from "../assistant/scrub.ts";
+import { escapeLike } from "../filter.ts";
 import { jsonList } from "./common.ts";
 import { sha256Ref } from "./erase-log.ts";
 
@@ -336,22 +337,30 @@ export function aboutPattern(terms: readonly string[], names: readonly string[])
 /** Terms bound one by one; past this many, one json_each parameter (D1 binds 100 per query). */
 const INLINE_TERMS = 60;
 
+/** `%term%` for `LIKE … ESCAPE '\'`: the term's own `%`, `_` and `\` match only themselves. */
+const containing = (term: string) => `%${escapeLike(term)}%`;
+
 /**
- * Does `text` (an SQL expression) contain one of the lower-cased terms? Bound as
- * `instr(lower(text), ?) > 0 OR …`, not a json_each join, because D1 counts every json_each row
- * it walks as a row read: a join would bill each scanned row once per term.
+ * Does `text` (an SQL expression; a `jsonb` one cast to text by the caller) contain one of the
+ * lower-cased terms? Bound as `lower(text) LIKE '%term%' OR …` (both databases run it), not a
+ * json_each join, because D1 counts every json_each row it walks as a row read: a join would bill
+ * each scanned row once per term. Past INLINE_TERMS, D1's limit on bound values makes it one JSON
+ * parameter; Postgres has no such limit, so with `db` given it stays inline there.
  */
 export function mentionsSql(
   terms: readonly string[],
   text: RawBuilder<unknown> | ReturnType<typeof sql>,
+  // biome-ignore lint/suspicious/noExplicitAny: any Kysely, of core's tables or of none.
+  db?: CrmDb | Kysely<any>,
 ): RawBuilder<SqlBool> {
-  if (!terms.length) return sql<SqlBool>`0`;
-  if (terms.length > INLINE_TERMS) {
-    return sql<SqlBool>`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(terms)}) t
-      WHERE instr(lower(${text}), t.value) > 0)`;
+  if (!terms.length) return sql<SqlBool>`1 = 0`;
+  const lowered = sql`lower(CAST(${text} AS text))`;
+  if (terms.length > INLINE_TERMS && !(db && onPostgres(db))) {
+    return sql<SqlBool>`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(terms.map(containing))}) t
+      WHERE ${lowered} LIKE t.value ESCAPE '\\')`;
   }
   return sql<SqlBool>`(${sql.join(
-    terms.map((t) => sql`instr(lower(${text}), ${t}) > 0`),
+    terms.map((t) => sql`${lowered} LIKE ${containing(t)} ESCAPE '\\'`),
     sql` OR `,
   )})`;
 }

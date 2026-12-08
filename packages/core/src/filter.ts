@@ -9,6 +9,12 @@ import { z } from "zod";
 import { ValidationError } from "./errors.ts";
 import type { FieldDefinition, FieldType, ObjectDefinition } from "./fields/types.ts";
 
+/**
+ * The database a filter runs on, as `dialectOf` names it (@composable-os/db's `Dialect`). Written
+ * here, not imported: this file is read by packages that compile without the Workers types.
+ */
+export type Dialect = "sqlite" | "postgres";
+
 export const FILTER_OPS = [
   "eq",
   "neq",
@@ -161,17 +167,26 @@ function comparison(
   op: FilterOp,
   value: unknown,
   path: string,
+  dialect: Dialect | undefined,
 ): RawBuilder<SqlBool> {
-  const nocase = field.type === "text" ? sql` COLLATE NOCASE` : sql``;
+  // Text compares without case. D1 (the dialect named): SQLite's NOCASE, which its indexes on
+  // `x COLLATE NOCASE` serve. Otherwise lower() on both sides, which both databases run (Postgres
+  // has no NOCASE); SQLite's lower() and NOCASE both fold ASCII only, so a filter finds the same.
+  const text = field.type === "text";
+  const nocaseSqlite = text && dialect === "sqlite";
+  const lowered = text && !nocaseSqlite;
+  const left = lowered ? sql`lower(${col})` : col;
+  const bound = (v: SqlValue) => (lowered ? sql`lower(${v})` : sql`${v}`);
+  const nocase = nocaseSqlite ? sql` COLLATE NOCASE` : sql``;
   switch (op) {
     case "is_null":
       return sql<SqlBool>`${col} IS NULL`;
     case "is_not_null":
       return sql<SqlBool>`${col} IS NOT NULL`;
     case "eq":
-      return sql<SqlBool>`${col} = ${scalar(field, value, path)}${nocase}`;
+      return sql<SqlBool>`${left} = ${bound(scalar(field, value, path))}${nocase}`;
     case "neq":
-      return sql<SqlBool>`(${col} IS NULL OR ${col} <> ${scalar(field, value, path)}${nocase})`;
+      return sql<SqlBool>`(${col} IS NULL OR ${left} <> ${bound(scalar(field, value, path))}${nocase})`;
     case "lt":
       return sql<SqlBool>`${col} < ${scalar(field, value, path)}`;
     case "lte":
@@ -186,9 +201,9 @@ function comparison(
       return sql<SqlBool>`${col} BETWEEN ${low ?? null} AND ${high ?? null}`;
     }
     case "in":
-      return sql<SqlBool>`${col}${nocase} IN (${sql.join(list(field, value, path))})`;
+      return sql<SqlBool>`${left}${nocase} IN (${sql.join(list(field, value, path).map(bound))})`;
     case "not_in":
-      return sql<SqlBool>`(${col} IS NULL OR ${col}${nocase} NOT IN (${sql.join(list(field, value, path))}))`;
+      return sql<SqlBool>`(${col} IS NULL OR ${left}${nocase} NOT IN (${sql.join(list(field, value, path).map(bound))}))`;
     case "contains":
     case "not_contains":
     case "starts_with":
@@ -198,7 +213,11 @@ function comparison(
       const escaped = escapeLike(text);
       const pattern =
         op === "starts_with" ? `${escaped}%` : op === "ends_with" ? `%${escaped}` : `%${escaped}%`;
-      const like = sql<SqlBool>`${col} LIKE ${pattern} ESCAPE '\\'`;
+      // SQLite's LIKE ignores ASCII case; off D1 both sides are lowered, as Postgres's LIKE does not.
+      const like =
+        dialect === "sqlite"
+          ? sql<SqlBool>`${col} LIKE ${pattern} ESCAPE '\\'`
+          : sql<SqlBool>`lower(${col}) LIKE lower(${pattern}) ESCAPE '\\'`;
       return op === "not_contains" ? sql<SqlBool>`(${col} IS NULL OR NOT (${like}))` : like;
     }
   }
@@ -206,6 +225,8 @@ function comparison(
 
 interface CompileState {
   conditions: number;
+  /** The database the filter runs on, where the caller knows it (see `comparison`). */
+  dialect?: Dialect;
 }
 
 function compileNode(
@@ -248,9 +269,9 @@ function compileNode(
     const positive = NEGATED[op];
     const col = sql.raw(r.column);
     if (positive) {
-      return sql<SqlBool>`NOT ${exists(comparison(field, col, positive, value, path))}`;
+      return sql<SqlBool>`NOT ${exists(comparison(field, col, positive, value, path, state.dialect))}`;
     }
-    return exists(comparison(field, col, op, value, path));
+    return exists(comparison(field, col, op, value, path, state.dialect));
   }
 
   if (!OPS_BY_TYPE[field.type].includes(op)) {
@@ -264,6 +285,7 @@ function compileNode(
     op,
     foldedValue(object, name, op, value),
     path,
+    state.dialect,
   );
 }
 
@@ -281,16 +303,19 @@ function foldedValue(object: ObjectDefinition, name: string, op: string, value: 
 /**
  * Validates `filter` against `object`'s field registry and compiles it to a parameterised SQL
  * condition over the object's list source (aliased `alias`, default the source name). Throws
- * ValidationError on unknown fields, unsupported ops, bad values or oversized filters.
+ * ValidationError on unknown fields, unsupported ops, bad values or oversized filters. `dialect`
+ * (`dialectOf(db)`), where the caller knows it, lets D1 compare text through its NOCASE indexes;
+ * without it the condition is the form both databases run.
  */
 export function compileFilter(
   object: ObjectDefinition,
   filter: Filter,
   alias: string = object.source,
+  dialect?: Dialect,
 ): RawBuilder<SqlBool> {
   const parsed = filterSchema.safeParse(filter);
   if (!parsed.success) {
     throw new ValidationError("Invalid filter", { issues: parsed.error.issues });
   }
-  return compileNode(object, parsed.data, alias, "filter", 1, { conditions: 0 });
+  return compileNode(object, parsed.data, alias, "filter", 1, { conditions: 0, dialect });
 }

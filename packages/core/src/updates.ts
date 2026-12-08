@@ -2,7 +2,7 @@
 // deployment's release state in D1 and call this port for everything that leaves the Worker:
 // GitHub Releases (read-only, public) and the Cloudflare API (with the stored scoped token). cos-app
 // implements it in src/server/updater.ts; tests pass a fake.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type {
   AutomationControl,
   Channel,
@@ -67,7 +67,7 @@ export function automationControlFor(db: Kysely<CoreDatabase>): AutomationContro
         .where("key", "=", KILL_SWITCH_SETTING)
         .executeTakeFirst();
       try {
-        return row ? JSON.parse(row.value) === true : false;
+        return row ? jsonColumnOf(db, row.value) === true : false;
       } catch {
         return false;
       }

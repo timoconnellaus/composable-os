@@ -233,7 +233,7 @@ async function loadMembers(
           {
             field: "emails",
             label: "Emails",
-            value: (JSON.parse(r.emails) as string[]).join(", ") || null,
+            value: jsonColumn<string[]>(r.emails).join(", ") || null,
           },
           { field: "phone", label: "Phone", value: r.primary_phone },
           { field: "organisation", label: "Organisation", value: r.organisation_name },
@@ -268,7 +268,7 @@ async function loadMembers(
           {
             field: "domains",
             label: "Domains",
-            value: (JSON.parse(r.domains) as string[]).join(", ") || null,
+            value: jsonColumn<string[]>(r.domains).join(", ") || null,
           },
           { field: "website", label: "Website", value: r.website },
           { field: "industry", label: "Industry", value: r.industry },
