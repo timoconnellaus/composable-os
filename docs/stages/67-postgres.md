@@ -1049,6 +1049,29 @@ here (CONTRIBUTING.md, Working in parallel).
   `folded-address`'s query plan and rows_written. Every changed file passes alone on Postgres
   and on D1; core's `tsc` passes. Not run: the full Postgres suite (it needs the machine to
   itself).
+  **CI's Postgres shards (branch `postgres-4-ci`):** core's Postgres shards failed on GitHub's
+  runners (run 48075291265: about 100 timeouts, "Connection terminated unexpectedly", "the
+  database system is in recovery mode"). Two causes, neither the tests' limits. The service
+  container had Docker's 64 MB of `/dev/shm`: a parallel query in `buildSchema` failed to grow
+  its shared memory ("No space left on device"), a backend died and the server restarted in
+  recovery, failing every file then running. And CI kept every file's schema (no drop, to save
+  1.5 s a file), so the catalogue grew by about 13,000 rows a file, and the reads that scan
+  `pg_class` whole (`catalogue()`, the reconciler's) went from milliseconds to seconds a call by
+  a shard's end: `leads-install` 0.23 s alone, 21 s late in a shard; `staffed-cost`'s
+  wall-clock check 11.7 s against 1.5 s. Now: the unit job starts its Postgres with `node
+  scripts/postgres.mjs --throwaway` (the same image and port; 1 GB of shared memory, and
+  `THROWAWAY`'s settings: fsync, synchronous commit and full-page writes off, minimal WAL, 1 GB
+  shared buffers, 300 connections, no JIT), for every shard that runs Postgres (core's, the app's,
+  the runner's, the rest); the e2e-on-Postgres service gets the shared memory. Files drop their
+  schemas in CI too (`COS_POSTGRES_KEEP_SCHEMAS` is a knob, off unless set). Core's Postgres run
+  is in four shards (`CORE_POSTGRES_SHARDS`) of three files at once (`COS_POSTGRES_WORKERS=3` in
+  the workflow, passed through turbo) on the standard lane (GitHub's 4 vCPU, 16 GB; the fast lane
+  is Namespace's 8 vCPU, 16 GB). Run 48089357780: the four shards 4 m 49 s, 4 m 54 s, 9 m 2 s
+  and 7 m 43 s (vitest 242 s, 248 s, about 6 min and 415 s), every file passing, no stale known
+  failure printed; with the schemas kept (run 48084126052) the same shards took 7-11 min, 3 cases
+  failing. Seen on the way, for step 13: `catalogue()` scans `pg_class` for `current_schema()`
+  (no index on the namespace alone), so its cost grows with every client's schema in a fleet's
+  database.
 
 - **Step 10** — in progress — branch `postgres-step-10-host` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
   **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1
