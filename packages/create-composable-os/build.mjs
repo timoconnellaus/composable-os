@@ -19,14 +19,17 @@ await build({
   target: "node22",
   banner: { js: "#!/usr/bin/env node" },
   legalComments: "none",
-  // PGlite (`cos ext check --postgres`) loads its WebAssembly beside its own module, and pg with
-  // it: a client repository that checks on Postgres installs them.
+  // pg is bundled: `cos install --postgres` and the fleet commands reach the database themselves.
+  // It requires pg-native only when asked for (`new pg.native.Pool`), which cos never does, and
+  // pg-cloudflare's `cloudflare:sockets` only inside a Worker. PGlite (`cos ext check --postgres`)
+  // loads its WebAssembly beside its own module: a client repository that checks on Postgres
+  // installs it.
   external: [
     "typescript",
     "esbuild",
     "@electric-sql/pglite",
     "@electric-sql/pglite-socket",
-    "pg",
+    "pg-native",
     "cloudflare:sockets",
   ],
 });

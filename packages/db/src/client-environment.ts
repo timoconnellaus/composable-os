@@ -5,7 +5,9 @@
 //
 // With no registry bound (no REGISTRY), the deployment serves one client, as every deployment
 // did before stage 66: the client's environment IS the real `env`, `DB` is its D1 binding, and
-// nothing here is read. A self-hosted install and a client in its own account run that way.
+// nothing here is read. A self-hosted install and a client in its own account run that way. On
+// Postgres (`COS_DATABASE = "postgres"`, stage 67 step 12) it is the real `env` with `DB` the
+// handle for its one schema (`singleClientEnv`).
 //
 // On a many-client host, refusal is the default: an environment is handed out only with
 // `served: true`, for a client the registry has, of this deployment's environment, `active`,
@@ -30,8 +32,10 @@ import {
 } from "./client-environment-build.ts";
 import type { CrmDb } from "./handle.ts";
 import { CORE_SCHEMA_VERSION } from "./migrate.ts";
+import { createPostgresCrmDb } from "./postgres.ts";
 import {
   clientDatabase,
+  hyperdriveConnection,
   REGISTRY_SCHEMA,
   readPostgresRegistry,
   readPostgresRegistryStamp,
@@ -85,6 +89,47 @@ export {
 
 /** One client, or many: whether REGISTRY is bound, or the registry is on Postgres. */
 export type HostMode = "single" | "many";
+
+/** The value of `COS_DATABASE` that puts a single-client deployment on Postgres. */
+export const POSTGRES_DATABASE = "postgres";
+
+/** The real env of a single-client deployment on Postgres → its env with `DB` the schema's handle. */
+const singleOnPostgres = new WeakMap<object, object>();
+
+/**
+ * A single-client deployment's environment: the real `env` unchanged on D1; on Postgres
+ * (`COS_DATABASE = "postgres"`, stage 67 step 12) the real `env` with `DB` the handle for its one
+ * schema (`COS_SCHEMA`) through HYPERDRIVE, the same object for every request of the isolate (auth's
+ * caches are keyed by it). Fails closed on a deployment that says it is on Postgres and cannot be,
+ * or that has a D1 `DB` bound too: one database, never two.
+ */
+export function singleClientEnv<E extends object>(env: E): E {
+  const bindings = env as Partial<HostBindings> & { DB?: unknown };
+  if (bindings.COS_DATABASE === undefined) return env;
+  const made = singleOnPostgres.get(env);
+  if (made) return made as E;
+  if (bindings.COS_DATABASE !== POSTGRES_DATABASE) {
+    throw new Error(
+      `COS_DATABASE must be "${POSTGRES_DATABASE}" when set (got ${JSON.stringify(bindings.COS_DATABASE)})`,
+    );
+  }
+  if (!bindings.HYPERDRIVE?.connectionString) {
+    throw new Error("COS_DATABASE is postgres without a HYPERDRIVE binding: no database to reach");
+  }
+  if (!bindings.COS_SCHEMA) throw new Error("COS_DATABASE is postgres without COS_SCHEMA");
+  if (bindings.DB !== undefined) {
+    throw new Error("COS_DATABASE is postgres and a D1 DB is bound: a host has one database");
+  }
+  const connection = hyperdriveConnection(bindings.HYPERDRIVE, {
+    onError: (error) => console.warn(`a Postgres connection ended: ${error.message}`),
+  });
+  const built = Object.freeze({
+    ...env,
+    DB: createPostgresCrmDb({ connection, schema: bindings.COS_SCHEMA }),
+  }) as E;
+  singleOnPostgres.set(env, built);
+  return built;
+}
 
 export function hostMode(env: object): HostMode {
   const bindings = env as Partial<HostBindings>;
@@ -462,7 +507,7 @@ export async function clientForRequest<E extends HostBindings>(
   hostname: string | null | undefined,
 ): Promise<RequestClient<E>> {
   const directory = hostDirectory(env);
-  if (!directory) return { mode: "single", served: true, env };
+  if (!directory) return { mode: "single", served: true, env: singleClientEnv(env) };
   return { mode: "many", ...(await directory.clientForHostname(hostname)) };
 }
 
@@ -481,7 +526,7 @@ export async function environmentFor<E extends HostBindings>(
     if (client !== null) {
       throw new Error("A client was named on a single-client deployment, which has no registry");
     }
-    return { mode: "single", served: true, env };
+    return { mode: "single", served: true, env: singleClientEnv(env) };
   }
   if (client === null) throw new Error("A many-client host needs the client for its environment");
   return { mode: "many", ...(await directory.environmentFor(client)) };

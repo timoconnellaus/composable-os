@@ -79,6 +79,13 @@ export interface HostBindings {
   /** `"postgres"`: the registry and the clients' databases are schemas through HYPERDRIVE. */
   COS_REGISTRY?: string;
   /**
+   * `"postgres"` on a single-client deployment on Postgres (stage 67 step 12): its `DB` is the
+   * handle for `COS_SCHEMA` through HYPERDRIVE, and no D1 database is bound.
+   */
+  COS_DATABASE?: string;
+  /** A single-client deployment's schema on Postgres (`host`). */
+  COS_SCHEMA?: string;
+  /**
    * Which environment of its clients this deployment holds (`live` or `staging`). Required with
    * REGISTRY: the one source of the deployment's environment; a client of the other is unknown.
    */

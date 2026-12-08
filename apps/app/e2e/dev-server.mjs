@@ -10,6 +10,12 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import {
+  DEV_SCHEMA_VARIABLE,
+  devDatabase,
+  devPostgresUrl,
+  devSchemaName,
+} from "../dev-database.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const CRASH_LOG = join(here, ".dev-server", "crashes.jsonl");
@@ -36,13 +42,29 @@ function evidence() {
   };
 }
 
-function main() {
+/**
+ * On Postgres (COS_DEV_DATABASE=postgres, apps/app/dev-database.ts): a schema of this run's own,
+ * named after the checkout and the port, dropped and built fresh from the baseline before the
+ * server starts (Playwright starts the web server before global setup). On D1: nothing.
+ */
+async function postgresSchema() {
+  if (devDatabase(process.env) !== "postgres") return {};
+  const root = join(here, "../..");
+  const { ensureContainer, prepareDevPostgres } = await import("../../scripts/dev-postgres.mjs");
+  ensureContainer();
+  const schema = devSchemaName(root, "e2e", Number(process.env.PORT ?? 5179));
+  await prepareDevPostgres({ url: devPostgresUrl(process.env), schema, fresh: true });
+  return { [DEV_SCHEMA_VARIABLE]: schema };
+}
+
+async function main() {
   mkdirSync(dirname(CRASH_LOG), { recursive: true });
   writeFileSync(CRASH_LOG, "");
+  const database = await postgresSchema();
   const vite = spawn("pnpm", ["exec", "vite", "dev"], {
     stdio: ["ignore", "pipe", "pipe"],
     // No inspector for the e2e server (vite.config.ts says why).
-    env: { ...process.env, COS_E2E_DEV_SERVER: "1" },
+    env: { ...process.env, COS_E2E_DEV_SERVER: "1", ...database },
   });
   let last = 0;
   for (const [stream, out] of [
@@ -73,4 +95,4 @@ function main() {
   vite.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

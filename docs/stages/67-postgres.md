@@ -981,7 +981,60 @@ here (CONTRIBUTING.md, Working in parallel).
   state rather than `COS_FLEET_DATABASE_URL` (step 12); the `rec_*` views after an import (step 7).
   No change to `packages/core`.
 
-- **Step 12** — not built — needs: step 10 — The deploy engine, `cos install`, local development, the end-to-end suite
+- **Step 12** — built — PR #842 — The deploy engine, `cos install`, local development, the end-to-end suite
+  **The engine** (`packages/release`): a deployment is on Postgres when its state has `postgres`
+  (`PostgresState`: the Hyperdrive configuration's id and name, a single client's schema `host`,
+  the Workers' placement), beside the D1 path until the switch. `installRelease` makes or adopts
+  the Hyperdrive configuration by the deployment's database name (`provisionHyperdrive`, caching
+  off, its origin set again on every run so a new password is taken up), makes no D1 database and
+  binds none (`postgresBindings`: `HYPERDRIVE` on the app and runner, and on a fleet the operator's
+  Worker and cos-front; `COS_DATABASE = "postgres"` and `COS_SCHEMA` for one client,
+  `COS_REGISTRY = "postgres"` and no `REGISTRY` for a fleet), places those Workers in the
+  database's region (Neon and RDS hosts, `placement.region`) or by its host (`placement.host`),
+  uploaded whole at the switch since a version does not carry placement, and runs
+  `DeploymentDatabase.prepare` (one client: `prepareDatabase`, then its schema from the release's
+  baseline with `core_meta.schema_version` and `core_migrations`, one batch, as step 11's
+  `createClientSchema` makes a client's, the baseline recorded as `<version>_baseline.sql`; not
+  that function, whose names are `c_<client id>` and refuse `host`, a reserved id; the migrations
+  after it by step 11's `migrateClientSchema`; a fleet:
+  `prepareFleetDatabase` and a `deployment` schema for its state) and the migrations before the
+  state and any Worker. **The connection string** is a secret input: `cos` reads
+  `COS_DATABASE_URL` or asks hidden, never a flag, hands the string and its password to the
+  redactor, and the engine sends its parts only to Hyperdrive, whose API never answers the
+  password (a fleet's: `COS_FLEET_DATABASE_URL`, step 11's name, the one every fleet command and
+  `cos client` read, kept apart from a single install's since one person may hold both; a live
+  upgrade reads staging's from `COS_FLEET_STAGING_DATABASE_URL`); a password shorter than 8
+  characters is refused, since the redactor ignores short values; the state, the logs and every upload hold no part of it (`describeOrigin` names the
+  database and region only); `test/postgres.test.ts` holds that against the fake Cloudflare.
+  The release carries `packages/db/postgres` as `postgres/<path>` (`manifest.postgres`); a
+  release without it is refused on Postgres. **Upgrade and rollback without bookmarks:**
+  `runUpdate` refuses on Postgres unless told the provider's backup was taken (`backupTaken`,
+  `cos upgrade --backup-taken` or the question), runs every pending migration in one
+  transaction (a failure leaves the schema as it was), and on a failed switch or smoke check
+  redeploys the previous release's Workers and says the database keeps the update's migrations;
+  `runRollback` redeploys the previous release and restores no data, and refuses after an update
+  that applied migrations until told the database was restored from that backup. The deployment
+  database (`@composable-os/release/postgres-database`, Node; `memoryDeployment` in tests) keeps
+  a single client's state, runs and kill switch in its schema's `core_install`,
+  `core_update_runs` and `core_settings`, tested on the local Postgres. **A single client's
+  `DB`:** `singleClientEnv` (`@composable-os/db/client-environment`) gives the real env with `DB`
+  the schema's handle through HYPERDRIVE when `COS_DATABASE` is `postgres`, failing closed
+  without HYPERDRIVE or `COS_SCHEMA` or with a D1 `DB` bound. **Local development and the e2e
+  set-up:** behind `COS_DEV_DATABASE=postgres` (`scripts/dev-postgres.mjs`): a schema per
+  checkout built from the baseline in the shared container, and Vite's Worker configuration given
+  the Hyperdrive binding (`localConnectionString`) and the vars in place of `DB`; the committed
+  `wrangler.jsonc` files (and so the release manifest) are unchanged. The e2e server rebuilds a
+  schema per run; CI's `e2e-postgres-shard` job runs the suite on Postgres when asked (the
+  `e2e_postgres` dispatch input or the `e2e-postgres` label), `continue-on-error` until the switch.
+  The CLI's commands: see PR #842. **`cos fleet upgrade` on Postgres** is step 11's `fleetUpdate`:
+  after the backup is confirmed, each client paused and migrated by the operator's `migrate`
+  (`migrateClientSchema`, the release's `postgres/migrations/` files, one transaction per
+  client, a failed one left as it was and paused), the fleet database made ready
+  (`prepareFleetDatabase`, idempotent) and the Workers uploaded once, the state written in the
+  `deployment` schema; `cos client` commands find the fleet's database from its state. **Left:** the app's in-app updater (`apps/app/src/server/updater.ts`,
+  D1 REST) on Postgres, and the app's and runner's reads of `env.DB` outside the client
+  environment (step 10); a
+  single install on Postgres has no Postgres migration after the baseline until the switch.
 
 - **Step 13** — not built — needs: step 9, step 11, step 12, a Neon database — On Cloudflare: a real fleet and a real single install
 

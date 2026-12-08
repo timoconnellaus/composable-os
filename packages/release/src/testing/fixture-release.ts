@@ -2,7 +2,13 @@
 // with assets, crons and secrets, a runner with Durable Object migrations, an optional gatekeeper,
 // D1/R2/KV resources and core migrations), with tiny module bodies.
 import type { HostDefinition } from "@composable-os/product";
-import { clientKitEntry, formatSums, releaseAssetNames, writeBundle } from "../bundle.ts";
+import {
+  clientKitEntry,
+  formatSums,
+  postgresEntry,
+  releaseAssetNames,
+  writeBundle,
+} from "../bundle.ts";
 import { assetHash, sha256Hex } from "../hash.ts";
 import {
   MANIFEST_VERSION,
@@ -63,8 +69,26 @@ export const BASE_MIGRATIONS: [string, string][] = [
   ],
 ];
 
+/**
+ * A tiny Postgres file set (stage 67 step 12), for a fixture release that can be installed on
+ * Postgres: what the engine needs to see is that the files are there, not a real schema.
+ */
+export const FIXTURE_POSTGRES: Readonly<Record<string, string>> = Object.freeze({
+  "baseline.sql":
+    "-- (schema version 1870)\nCREATE TABLE core_meta (key text PRIMARY KEY, value text NOT NULL);\n",
+  "seeds.sql": "",
+  "search.sql": "",
+  "views.sql": "",
+  "registry.sql": "CREATE TABLE registry_meta (key text PRIMARY KEY);\n",
+});
+
 export interface FixtureOptions {
   version: string;
+  /**
+   * The Postgres files the release carries (by path inside packages/db/postgres), e.g.
+   * `FIXTURE_POSTGRES` and a `migrations/<name>.sql`. Absent: none (a release before step 12).
+   */
+  postgres?: Readonly<Record<string, string>>;
   /** Extra migrations after the base ones (e.g. a failing one). */
   migrations?: [string, string][];
   contract?: { version: number; supported: number[] };
@@ -617,6 +641,8 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
   };
   const client = new Map(Object.entries(options.client ?? {}).map(([p, t]) => [p, enc.encode(t)]));
   if (client.size) fixture.client = await clientKitEntry(client);
+  const postgres = new Map(Object.entries(options.postgres ?? {}));
+  if (postgres.size) fixture.postgres = await postgresEntry(postgres);
   const manifest = options.product ? renameManifest(fixture, options.product) : fixture;
   const { bytes, manifestText } = await writeBundle({
     manifest,
@@ -624,6 +650,7 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
     assets,
     migrations: migrationSql,
     client,
+    postgres,
   });
   const digest = await sha256Hex(bytes);
   const names = releaseAssetNames(manifest.product, version);
