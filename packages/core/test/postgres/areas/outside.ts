@@ -44,11 +44,6 @@ export const area: PostgresArea = {
         name: "each Person's own link, naming them, email and the purpose; taken back when it did not go",
         until: "the messaging area",
       },
-      // meterStatements over env.DB.
-      {
-        name: "a send to many reads the same few statements as a send to one",
-        until: "the foundation's statement meter",
-      },
     ],
     "test/contact.test.ts": [
       // routine-mail/index.ts JSON.parse of a jsonb setting falls back to the defaults.

@@ -86,7 +86,7 @@ export async function planRemoval(
   // outside row is on no kept list.
   const scope = (p: { table: string; match?: "person" | "staff" }): RawBuilder<SqlBool> =>
     p.match
-      ? sql<SqlBool>`t.kind = ${sql.lit(p.match)} AND NOT EXISTS (SELECT 1 FROM ${sql.table(
+      ? sql<SqlBool>`t.kind = ${sql.lit(p.match)} AND NOT EXISTS (SELECT 1 FROM ${sql.id(
           p.match === "person" ? "core_outside_person" : "core_outside_staff",
         )} o WHERE o.ref = t.ref AND o.list_id IN ${jsonList(keep)})`
       : sql<SqlBool>`t.list_id NOT IN ${jsonList(keep)}`;
@@ -94,7 +94,7 @@ export async function planRemoval(
   const counted = await sql<Record<string, number>>`SELECT ${sql.join(
     parts.map(
       (p, i) =>
-        sql`(SELECT count(*) FROM ${sql.table(p.table)} t WHERE ${scope(p)}) AS ${sql.ref(`n${i}`)}`,
+        sql`(SELECT count(*) FROM ${sql.id(p.table)} t WHERE ${scope(p)}) AS ${sql.ref(`n${i}`)}`,
     ),
   )}`.execute(db);
   const counts = new Map(
@@ -118,7 +118,7 @@ export async function planRemoval(
     let left = counts.get(key(p)) ?? 0;
     while (left > 0 && deletes < maxStatements) {
       statements.push(
-        sql`DELETE FROM ${sql.table(p.table)} WHERE ${rowId} IN (SELECT t.${rowId} FROM ${sql.table(p.table)} t WHERE ${scope(p)} LIMIT ${passRows})`.compile(
+        sql`DELETE FROM ${sql.id(p.table)} WHERE ${rowId} IN (SELECT t.${rowId} FROM ${sql.id(p.table)} t WHERE ${scope(p)} LIMIT ${passRows})`.compile(
           db,
         ),
       );
