@@ -651,7 +651,7 @@ Working in parallel).
   step 3: the CLI's host list (Part B's third bullet), and the published CLI holds only the fixture
   once step 6 empties the catalogue.
 
-- **Step 2** — built — PR #NNN — The fixture product and the fixture host; tests moved to them:
+- **Step 2** — built — PR #821 — The fixture product and the fixture host; tests moved to them:
   `products/fixture` (six packs, Offers retired, a menu with a coach's own, Settings by place,
   record tabs, setup with every entry kind and an upgrade entry, a demo and a scenario) and
   `hosts/fixture` (`fixture-*`, defaultProduct `fixture`); `hosts/active.ts` points at it and

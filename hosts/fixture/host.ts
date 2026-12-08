@@ -16,7 +16,7 @@ export const host = defineHost({
   packs: ["bookings", "deals", "jobs", "leads", "lifecycle", "memberships"],
   defaultProduct: "fixture",
   updateRepository: "timoconnellaus/composable-os",
-  billingUrl: "https://composableos.dev/",
+  billingUrl: "https://app.fixture.example/billing",
   buildMonthlyUsd: 20,
   strings: {
     name: "Fixture",

@@ -12,7 +12,8 @@ import { CATALOGUE_MODULE, productsAlias } from "../product/src/node.ts";
  * suite that needs a second product (stage 92 Part D).
  */
 export const TEST_CATALOGUE = fileURLToPath(
-  new URL("../../products/test/catalogue.ts", import.meta.url),
+  // .href: a pack's typecheck reads this file with the DOM's URL, which node's types do not take.
+  new URL("../../products/test/catalogue.ts", import.meta.url).href,
 );
 
 type CloudflareTestOptions = Parameters<typeof cloudflareTest>[0];
