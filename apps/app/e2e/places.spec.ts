@@ -1,8 +1,8 @@
 // The menu is places (stage 79 step 6, ADR 1000): the sidebar renders the caller's places from
 // `places.mine`, in its order, each once, a place of several tabs shows them as a strip over the
-// routes that exist, and the machinery is in no entry. This server runs hosts/crm, so its
-// preset is `crm`; the gym's menu (an owner's 14 places, a coach's 6) is proven at the host
-// (packages/core/test/places.test.ts) and seen on staging once COS_PRESET=gym is set there.
+// routes that exist, and the machinery is in no entry. This server runs hosts/fixture, so its
+// product is the fixture (stage 92 Part D); its whole menu, and a coach's, is proven at the host
+// (packages/core/test/places.test.ts).
 import { expect, type Page, test } from "@playwright/test";
 import { isPhone, open, openPlace, placeTabs, pressUntil } from "./helpers.ts";
 
@@ -25,7 +25,7 @@ test("an admin's menu is the preset's places in order, each once, with a place's
 }, async ({ page }) => {
   await open(page, "/");
   const mine = await myPlaces(page);
-  expect(mine.preset).toBe("crm");
+  expect(mine.preset).toBe("fixture");
   if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
   const nav = page.getByLabel("Main navigation");
   // Each entry's link (its count, when it has one, is beside it).
@@ -33,8 +33,8 @@ test("an admin's menu is the preset's places in order, each once, with a place's
     .getByTestId("places-nav")
     .locator('[data-testid^="place-nav-"]')
     .getByRole("link");
-  // Exactly the host's places, in its order (U1, U3): the CRM's first, then the places the
-  // installed packs suggest that the preset does not hold.
+  // Exactly the host's places, in its order (U1, U3): the fixture's first, then the places the
+  // installed packs suggest that the product does not hold.
   await expect(entries).toHaveText(mine.places.map((p) => p.label));
   expect(mine.places.slice(0, 4).map((p) => p.label)).toEqual([
     "Today",
@@ -59,7 +59,7 @@ test("an admin's menu is the preset's places in order, each once, with a place's
   }
 
   // People's tabs, over the routes that exist: To review opens Suggested contacts.
-  // The CRM's three first; then what installed packs suggest for `people` (memberships' lists).
+  // The fixture's three first; then what installed packs suggest for `people`.
   const people = mine.places.find((p) => p.key === "people")?.tabs.map((t) => t.label) ?? [];
   expect(people.slice(0, 3)).toEqual(["People", "To review", "Recent activity"]);
   await openPlace(page, "people");
@@ -104,7 +104,7 @@ test("search finds every place, tab and settings page, each by the name it had b
   // A tab by the names its parts had: "duplicates" finds To review, held in People.
   await search("duplicates");
   await expect(palette.getByRole("option", { name: /^To review/ })).toBeVisible();
-  // A set-up list in Settings → Your business, by its own name: the CRM's pipelines.
+  // A set-up list in Settings → Your business, by its own name: Deals' pipelines.
   await search("pipelines");
   await expect(palette.getByRole("option", { name: /Pipelines/ })).toBeVisible();
   // The machinery is in no menu, and still found (U14, U16).

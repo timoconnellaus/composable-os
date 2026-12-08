@@ -41,8 +41,9 @@ installing a product with no repository.
                                          --accept: record them as merged by hand)
                                          (cos add with no block lists them, with their skins)
   cos product copy <product>             in a client repo: a bespoke product started from one the
-                                         platform ships (gym, crm): its menu written into
-                                         product.ts, to change freely, and its packs listed;
+                                         repo's release ships (its client kit's products.json):
+                                         its menu written into product.ts, to change freely,
+                                         and its packs listed;
                                          cos deploy checks the menu and pins it by hash
   cos client generate                    in a client repo: each app's typed client, again (and
                                          the mobile app's brand.ts from product.ts)
@@ -221,7 +222,7 @@ installing a product with no repository.
   --secret NAME=VALUE    a secret to set (repeatable); WORKER:NAME=VALUE for a gatekeeper's
   --update-token <t>     store a scoped token so Settings → Updates can update in place
   --store-update-token   store --token itself for one-click updates
-  --host <id>         the product to install (default crm; one of crm, composable)
+  --host <id>         the product to install (default crm; one of crm, composable, fixture)
   --host-file <f>     instead, the staging check's throwaway product, defined in a JSON file
                          (id cosstg-…, every name starting with it), for a release built for it
   --repo <owner/repo>    where releases come from (default: the product's own repository)

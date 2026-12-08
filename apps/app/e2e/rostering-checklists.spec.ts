@@ -124,7 +124,7 @@ async function shift(admin: Page, duty: string, at: number, staff: string) {
 
 /** Settings → Checklists: a new checklist of two steps, the second asking for a note. */
 async function writeChecklist(page: Page, name: string): Promise<string> {
-  // Settings → Your business → Team (with no preset place for it in the crm preset, its own
+  // Settings → Your business → Team (with no place for it in the fixture's menu, its own
   // group), then the checklists' set-up page.
   await open(page, "/settings");
   await page.getByTestId("settings-place-team").click();

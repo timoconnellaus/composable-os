@@ -25,7 +25,7 @@ interface FakeScript {
     id: string;
     metadata: Record<string, unknown>;
     modules: string[];
-    /** Module source text by name, so a fake dispatch namespace can run the Worker. */
+    /** Module source text by name. */
     sources: Record<string, string>;
   }[];
   current?: string;
@@ -33,8 +33,6 @@ interface FakeScript {
   schedules: string[];
   workersDev: boolean;
   bindings: Record<string, unknown>[];
-  /** Script tags (Workers for Platforms user Workers). */
-  tags?: string[];
 }
 
 /** One AI Gateway log entry, as the fake serves it (the fields metering reads). */
@@ -126,23 +124,17 @@ export class FakeCloudflare {
   /** Workflows registered by script uploads (a workflow binding without script_name). */
   readonly workflows = new Map<string, { className: string; script: string }>();
   readonly scripts = new Map<string, FakeScript>();
-  /**
-   * Workers for Platforms dispatch namespaces (ADR 0210), each with its own user Workers. Like the
-   * real API, user Workers have no versions, deployments, schedules or workers.dev.
-   */
-  readonly namespaces = new Map<string, Map<string, FakeScript>>();
   readonly customHostnames: {
     id: string;
     hostname: string;
     status: string;
     ssl?: { method?: string; status: string; validation_records?: unknown[] };
     ownership_verification?: { type: string; name: string; value: string };
-    /** The zone it was made on (the control plane's tests make some without). */
+    /** The zone it was made on. */
     zone_id?: string;
   }[] = [];
   /**
-   * Whether a custom hostname turns active on its next read (the control plane's tests, ADR
-   * 0210). Off: it stays pending until `activateCustomHostname`, as a real one does until its
+   * Whether a custom hostname turns active on its next read. Off: it stays pending until `activateCustomHostname`, as a real one does until its
    * owner's DNS proves it (stage 66 step 8).
    */
   autoActivateCustomHostnames = true;
@@ -239,13 +231,6 @@ export class FakeCloudflare {
   live(name: string) {
     const script = this.scripts.get(name);
     return script?.versions.find((v) => v.id === script.current);
-  }
-
-  /** A user Worker in a dispatch namespace, as uploaded last. */
-  userWorker(namespace: string, name: string) {
-    const script = this.namespaces.get(namespace)?.get(name);
-    const live = script?.versions.find((v) => v.id === script.current);
-    return script && live ? { ...live, tags: script.tags, secrets: script.secrets } : undefined;
   }
 
   addGatewayLog(gateway: string, log: Omit<FakeGatewayLog, "id">) {
@@ -1138,46 +1123,13 @@ export class FakeCloudflare {
       return ok(null);
     }
     m = new RegExp(`^${a}/workers/scripts/([^/]+)(/.*)?$`).exec(path);
-    if (m)
-      return this.scriptRoute(this.scripts, false, method, m[1] as string, m[2] ?? "", b, form);
+    if (m) return this.scriptRoute(this.scripts, method, m[1] as string, m[2] ?? "", b, form);
 
-    // Workers for Platforms
-    if (path === `${a}/workers/dispatch/namespaces`) {
-      if (method === "POST") {
-        const name = String(b.name);
-        if (this.namespaces.has(name)) return fail(400, 100119, "namespace exists");
-        this.namespaces.set(name, new Map());
-        return ok({ namespace_name: name });
-      }
-      return ok([...this.namespaces.keys()].map((namespace_name) => ({ namespace_name })));
-    }
-    m = new RegExp(
-      `^${a}/workers/dispatch/namespaces/([^/]+)(?:/scripts(?:/([^/]+)(/.*)?)?)?$`,
-    ).exec(path);
-    if (m) {
-      const ns = this.namespaces.get(decodeURIComponent(m[1] as string));
-      if (!ns) return fail(404, 100118, "namespace not found");
-      if (!path.includes("/scripts")) return ok({ namespace_name: m[1] });
-      if (!m[2]) {
-        if (method === "DELETE") {
-          const tag = (url.searchParams.get("tags") ?? "").replace(/:yes$/, "");
-          for (const [name, script] of ns) if (script.tags?.includes(tag)) ns.delete(name);
-          return ok(null);
-        }
-        return ok(
-          [...ns.values()].map((sc) => ({
-            script: { id: sc.name, migration_tag: sc.migrationTag, tags: sc.tags },
-          })),
-        );
-      }
-      return this.scriptRoute(ns, true, method, m[2], m[3] ?? "", b, form);
-    }
     return fail(404, 7003, `no route for ${method} ${path}`);
   }
 
   private async scriptRoute(
     store: Map<string, FakeScript>,
-    namespaced: boolean,
     method: string,
     name: string,
     rest: string,
@@ -1185,9 +1137,6 @@ export class FakeCloudflare {
     form: FormData | undefined,
   ): Promise<Response> {
     const script = store.get(name);
-    if (namespaced && /^\/(versions|deployments|schedules|subdomain)$/.test(rest)) {
-      return fail(404, 7003, `user Workers have no ${rest.slice(1)}`);
-    }
     if (rest === "" && method === "PUT") {
       if (!form) return fail(400, 10021, "expected multipart");
       const { metadata, modules, sources } = await this.readUpload(form);
@@ -1212,9 +1161,7 @@ export class FakeCloudflare {
         schedules: [],
         workersDev: false,
         bindings: [],
-        tags: [],
       };
-      if (namespaced) target.tags = ((metadata.tags as string[] | undefined) ?? []).slice(0, 8);
       this.registerWorkflows(name, metadata);
       this.applySecrets(target, metadata);
       const versionId = this.id("ver");
@@ -1240,10 +1187,7 @@ export class FakeCloudflare {
     if (rest === "" && method === "DELETE") {
       // As the real API, even with `?force=true` (the staging check's first run): a Worker that
       // consumes a queue is not deleted until its consumers are removed.
-      if (
-        !namespaced &&
-        [...this.queues.values()].some((q) => q.consumers.some((c) => c.script_name === name))
-      ) {
+      if ([...this.queues.values()].some((q) => q.consumers.some((c) => c.script_name === name))) {
         return fail(
           403,
           10064,

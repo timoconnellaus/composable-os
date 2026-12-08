@@ -1,6 +1,6 @@
 // Settings → AI's Judge section (stage 11 step 10, ADR 0230, ADR 0234): Jev's key status and
-// route, a Test button that makes one live call, the key itself (a Workers secret, or on a hosted
-// workspace a workspace secret set through the control plane), the policy adjudicator's reviewer,
+// route, a Test button that makes one live call, the key itself (a Workers secret), the policy
+// adjudicator's reviewer,
 // and each placement with its switch, what it sends, what happens when the judge cannot answer,
 // and its spend from the judge's own count. Admins only; every change is an audited, human-only
 // operation (judge.update, judge.setKey, adjudicator.update).
@@ -280,7 +280,7 @@ function JudgeKeyDialog({ hosted, onClose }: { hosted: boolean; onClose: () => v
             <DialogTitle>TypeSafe API key</DialogTitle>
             <DialogDescription>
               {hosted
-                ? "Stored as a secret on your workspace through the control plane. It is never stored in the database or shown again, and calls with it go straight to TypeSafe."
+                ? "Stored as a secret on your workspace. It is never stored in the database or shown again, and calls with it go straight to TypeSafe."
                 : "Stored as the TYPESAFE_API_KEY secret on cos-app and cos-runner. It is never stored in the database or shown again."}
             </DialogDescription>
           </DialogHeader>

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // cos-runner's shipped build (ADR 0043 as amended 2026-11-23): wrangler bundles the Worker
-// (`wrangler deploy --dry-run`, for the product COS_HOST names), then the main module is
+// (`wrangler deploy --dry-run`, for the host COS_HOST names and the catalogue COS_PRODUCTS names), then the main module is
 // minified for whitespace only. Nothing is renamed and no syntax is rewritten: identifiers,
 // `keep_names`, function and class names, string and template contents (the Dynamic Workers'
 // entry modules among them) and error stacks' function names are as wrangler emitted them. The
@@ -17,7 +17,7 @@ import { readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { hostAlias } from "../../../packages/product/src/node.ts";
+import { hostAlias, productsAlias } from "../../../packages/product/src/node.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -28,7 +28,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export async function buildRunner(outDir, args = [], { quiet = false } = {}) {
   const out = resolve(root, outDir);
   await rm(out, { recursive: true, force: true });
-  const alias = Object.entries(hostAlias()).flatMap(([from, to]) => ["--alias", `${from}:${to}`]);
+  // COS_HOST's host and COS_PRODUCTS's catalogue (stage 92 Part A) replace the platform's own.
+  const alias = Object.entries({ ...hostAlias(), ...productsAlias() }).flatMap(([from, to]) => [
+    "--alias",
+    `${from}:${to}`,
+  ]);
   execFileSync(
     "pnpm",
     ["exec", "wrangler", "deploy", "--dry-run", "--outdir", out, ...alias, ...args],

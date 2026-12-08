@@ -1,6 +1,6 @@
 // The gym product's setup (stage 91 Part B, ADR 1160): the set-up records every gym starts with,
 // in a gym's words, made once by the host at its first install (step 2). Its demo
-// (packages/demo-data/src/gym) files its procedures, help pages and posts under these, by
+// (products/gym/demo) files its procedures, help pages and posts under these, by
 // `{ $setup }`, and makes none of its own (step 6). What one gym has and another does not (its
 // rooms, class types, plans and prices) is the business's, made in the app, and the demo's.
 import type { SetupEntry } from "../src/setup.ts";

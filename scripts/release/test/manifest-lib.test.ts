@@ -13,7 +13,7 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
+import { BUILD_HOST, hosts } from "@composable-os/hosts";
 import type { HostDefinition } from "@composable-os/product";
 import { loadHost } from "@composable-os/product/node";
 import {
@@ -39,7 +39,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..");
 const GOLDEN = join(HERE, "testdata", "golden-manifest.json");
 
-const PRODUCT = hosts[DEFAULT_HOST] as HostDefinition;
+// The fixture host, the build's own (stage 92 Part D).
+const PRODUCT = hosts[BUILD_HOST] as HostDefinition;
 const APP = PRODUCT.names.app;
 const RUNNER = PRODUCT.names.runner;
 const RECORDS = `${PRODUCT.names.resourcePrefix}records`;
@@ -182,10 +183,10 @@ describe("release manifest", () => {
     runner.config = {
       ...runner.config,
       queues: {
-        producers: [{ binding: "EVENTS", queue: "crm-events" }],
-        consumers: [{ queue: "crm-events", max_batch_size: 10, max_batch_timeout: 5 }],
+        producers: [{ binding: "EVENTS", queue: "fixture-events" }],
+        consumers: [{ queue: "fixture-events", max_batch_size: 10, max_batch_timeout: 5 }],
       },
-      vectorize: [{ binding: "VECTORS", index_name: "crm-vectors" }],
+      vectorize: [{ binding: "VECTORS", index_name: "fixture-vectors" }],
     };
     const builds: WorkerBuild[] = packages.map((pkg) => ({
       pkg,
@@ -208,13 +209,16 @@ describe("release manifest", () => {
     expect(entry?.bindings).toContainEqual({
       type: "queue",
       name: "EVENTS",
-      queue_name: "$QUEUE_NAME(crm-events)",
+      queue_name: "$QUEUE_NAME(fixture-events)",
     });
     expect(entry?.queueConsumers).toEqual([
-      { queue: "$QUEUE_NAME(crm-events)", settings: { batch_size: 10, max_wait_time_ms: 5000 } },
+      {
+        queue: "$QUEUE_NAME(fixture-events)",
+        settings: { batch_size: 10, max_wait_time_ms: 5000 },
+      },
     ]);
     expect(manifest.resources.map((r) => `${r.type}:${r.name}`)).toEqual(
-      expect.arrayContaining(["queue:crm-events", "vectorize:crm-vectors"]),
+      expect.arrayContaining(["queue:fixture-events", "vectorize:fixture-vectors"]),
     );
   });
 

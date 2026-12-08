@@ -4,5 +4,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["@types/node"]
   },
-  "include": ["src", "test", "gym", "crm"]
+  "include": ["src", "test", "gym", "crm", "catalogue.ts"]
 }

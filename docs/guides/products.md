@@ -302,8 +302,9 @@ pnpm cos product copy gym   # writes the gym's menu into product.ts and lists th
 
 The copy is the company's own: change its places, tabs, role menus (their order too) and record
 tabs freely. `cos
-product copy` refuses a product the platform does not ship and a `product.ts` that has a menu
-already. `cos deploy` checks the menu before anything changes (`checkBespokeProduct`: its shape,
+product copy` reads the products of the release the repository is on (its client kit's
+`products.json`), never a list built into `cos`; it refuses a product that release does not ship,
+a release too old to carry products' menus, and a `product.ts` that has a menu already. `cos deploy` checks the menu before anything changes (`checkBespokeProduct`: its shape,
 nothing held twice, and every pack it names listed in `packs` and carried by the release, or one of
 the repository's own extensions, whose lists and screens must exist), pins it by hash in the BLOBS
 bucket beside the own extensions (`product-definitions/<sha256>.json`) and names it on the host

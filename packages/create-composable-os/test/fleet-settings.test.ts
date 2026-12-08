@@ -19,7 +19,8 @@ import {
   readClientSettings,
   setClientSetting,
 } from "@composable-os/db/registry-writes";
-import { productById } from "@composable-os/products";
+import type { KitProduct } from "@composable-os/products";
+import { productById, releasedProducts } from "@composable-os/products/built";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addClient,
@@ -63,6 +64,8 @@ const operator = {
 const release: PackCatalogue = {
   carried: ["deals", "leads", "lifecycle", "ticketing", "content", "memberships", "offers"],
   requires: { offers: ["memberships"] },
+  // The products it carries, as its kit's products.json says (stage 92 Part B).
+  products: releasedProducts(),
 };
 
 let registry: D1Database;
@@ -99,7 +102,7 @@ beforeEach(async () => {
   lines = [];
   // No web hostname: a client's own domain needs the fleet's zone (stage 66 step 8), which these
   // registry-only tests have not got. Its staff hostname is its own verified hostname.
-  await addClient(ctx(), { id: "gym-a", settings: { COS_PRODUCT: "crm" } });
+  await addClient(ctx(), { id: "gym-a", settings: { COS_PRODUCT: "fixture-b" } });
 });
 
 describe("cos client setting (G4)", () => {
@@ -132,7 +135,7 @@ describe("cos client setting (G4)", () => {
     );
     expect(await own("gym-a")).toEqual({
       API_ALLOWED_ORIGINS: "https://www.gym-a.example",
-      COS_PRODUCT: "crm",
+      COS_PRODUCT: "fixture-b",
     });
     // What the host reads is what was written.
     expect((await readRegistry(registry)).settings.get("gym-a" as ClientId)).toMatchObject({
@@ -155,7 +158,7 @@ describe("cos client setting (G4)", () => {
   });
 
   it("refuses every allowed origin under the fleet's domain, the client's own staff hostname too, as the host drops them (S4)", async () => {
-    await addClient(ctx(), { id: "gym-b", settings: { COS_PRODUCT: "crm" } });
+    await addClient(ctx(), { id: "gym-b", settings: { COS_PRODUCT: "fixture-b" } });
     for (const origin of [
       "https://gym-b-admin.fleet.example",
       "https://gym-a-admin.fleet.example",
@@ -204,7 +207,7 @@ describe("cos client setting (G4)", () => {
       await expect(set(name, "x"), name).rejects.toThrow(why);
     }
     await set("COS_CLIENT_NAME", "G", { dryRun: true });
-    expect(await own("gym-a")).toEqual({ COS_PRODUCT: "crm" });
+    expect(await own("gym-a")).toEqual({ COS_PRODUCT: "fixture-b" });
     expect(lines.join("\n")).toMatch(/Nothing was changed \(--dry-run\)/);
     await expect(
       settingCommand(ctx(), release, "set", "gym-b", "COS_CLIENT_NAME", "G"),
@@ -260,7 +263,7 @@ describe("cos client setting (G4)", () => {
     lines = [];
     await settingCommand(ctx(), release, "list", "gym-a", undefined, undefined);
     const text = lines.join("\n");
-    expect(text).toContain("COS_PRODUCT=crm");
+    expect(text).toContain("COS_PRODUCT=fixture-b");
     expect(text).toMatch(/COS_FIRST_ADMIN=set, its setup link until \S+/);
     expect(text).not.toContain("owner@gym-a.example");
     expect(text).not.toContain("a".repeat(64));
@@ -341,12 +344,12 @@ describe("COS_ADDITIONS (G4; stage 81 step 3)", () => {
 
   it("are checked at add as the setting command checks them, every other name refused (S2)", async () => {
     expect(
-      addSettingsProblems({ COS_PRODUCT: "crm", COS_ADDITIONS: "offers" }, release)[0],
+      addSettingsProblems({ COS_PRODUCT: "fixture-b", COS_ADDITIONS: "offers" }, release)[0],
     ).toMatch(/lacks memberships/);
     expect(addSettingsProblems({}, release)[0]).toMatch(/--product <id> is required/);
     expect(addSettingsProblems({ COS_FIRST_ADMIN: "{}" }, release)[0]).toMatch(/--admin/);
     expect(
-      addSettingsProblems({ COS_CLIENT_NAME: " Gym", COS_PRODUCT: "crm" }, release)[0],
+      addSettingsProblems({ COS_CLIENT_NAME: " Gym", COS_PRODUCT: "fixture-b" }, release)[0],
     ).toMatch(/space/);
     for (const [name, value, why] of [
       ["AUTH_ALLOW_SIGNUP", "true", /never on a fleet/],
@@ -355,12 +358,12 @@ describe("COS_ADDITIONS (G4; stage 81 step 3)", () => {
       ["APPROVAL_FLOOR", '{"*":{}}', /policy/],
       // A client's packs and menu are its product's (stage 81): never given by hand.
       ["COS_PACKS", "ticketing", /product's and its additions/],
-      ["COS_PRESET", "gym", /a client's menu is its product's/],
+      ["COS_PRESET", "fixture", /a client's menu is its product's/],
     ] as const) {
       expect(addSettingsProblems({ [name]: value }, release)[0], name).toMatch(why);
       // The registry's write refuses them as well, whatever calls it.
       await expect(
-        addClient(ctx(), { id: "gym-c", settings: { COS_PRODUCT: "crm", [name]: value } }),
+        addClient(ctx(), { id: "gym-c", settings: { COS_PRODUCT: "fixture-b", [name]: value } }),
         name,
       ).rejects.toThrow(new RegExp(name));
     }
@@ -371,34 +374,64 @@ describe("COS_ADDITIONS (G4; stage 81 step 3)", () => {
 
 describe("a client's product, COS_PRODUCT (stage 81 step 3)", () => {
   it("is one of the release's products, given at add, and not changed by the setting command", async () => {
-    // `cos client add gym-b --product gym`.
-    const gym = {
+    // `cos client add gym-b --product fixture`.
+    const withFixture = {
       ...release,
-      carried: [...release.carried, ...(productById("gym")?.packs ?? [])],
+      carried: [...release.carried, ...(productById("fixture")?.packs ?? [])],
     };
-    expect(addSettingsProblems({ COS_PRODUCT: "gym" }, gym)).toEqual([]);
+    expect(addSettingsProblems({ COS_PRODUCT: "fixture" }, withFixture)).toEqual([]);
     // A release without the product's packs cannot run it.
-    expect(addSettingsProblems({ COS_PRODUCT: "gym" }, release)[0]).toMatch(
-      /the product gym needs .*which this release does not carry/,
+    expect(addSettingsProblems({ COS_PRODUCT: "fixture" }, release)[0]).toMatch(
+      /the product fixture needs .*which this release does not carry/,
     );
-    await addClient(ctx({ packs: gym }), { id: "gym-b", settings: { COS_PRODUCT: "gym" } });
-    expect((await own("gym-b")).COS_PRODUCT).toBe("gym");
+    await addClient(ctx({ packs: withFixture }), {
+      id: "gym-b",
+      settings: { COS_PRODUCT: "fixture" },
+    });
+    expect((await own("gym-b")).COS_PRODUCT).toBe("fixture");
     // An unknown product, at add and by the registry's own write.
     expect(addSettingsProblems({ COS_PRODUCT: "salon" }, release)[0]).toMatch(
-      /COS_PRODUCT: one of the release's products \(crm, gym\)/,
+      /COS_PRODUCT: one of the release's products \(crm, fixture, fixture-b, gym\)/,
     );
     await expect(
       addClient(ctx(), { id: "gym-c", settings: { COS_PRODUCT: "salon" } }),
     ).rejects.toThrow(/COS_PRODUCT/);
     // The setting command does not change a product: `cos client product set` shows first that
     // nothing the client sees changes.
-    await expect(set("COS_PRODUCT", "gym", { yes: true })).rejects.toThrow(
+    await expect(set("COS_PRODUCT", "fixture", { yes: true })).rejects.toThrow(
       /cos client product set/,
     );
     // Two clients, two products: what the host reads per client.
     const settings = (await readRegistry(registry)).settings;
-    expect(settings.get("gym-a" as ClientId)?.COS_PRODUCT).toBe("crm");
-    expect(settings.get("gym-b" as ClientId)?.COS_PRODUCT).toBe("gym");
+    expect(settings.get("gym-a" as ClientId)?.COS_PRODUCT).toBe("fixture-b");
+    expect(settings.get("gym-b" as ClientId)?.COS_PRODUCT).toBe("fixture");
+  });
+
+  it("is checked against the release's products.json, never against cos's own (stage 92 Part B)", async () => {
+    // A release that carries a product this cos was not built with, and not the fixture.
+    const { fixture: carried } = releasedProducts();
+    const salon: PackCatalogue = {
+      ...release,
+      carried: [...release.carried, ...(carried?.packs ?? [])],
+      products: { salon: { ...(carried as KitProduct), label: "Salon" } },
+    };
+    expect(addSettingsProblems({ COS_PRODUCT: "salon" }, salon)).toEqual([]);
+    expect(addSettingsProblems({ COS_PRODUCT: "fixture" }, salon)[0]).toMatch(
+      /COS_PRODUCT: one of the release's products \(salon\)/,
+    );
+    expect(addSettingsProblems({ COS_PRODUCT: "salon", COS_ADDITIONS: "ofers" }, salon)[0]).toMatch(
+      /COS_ADDITIONS names ofers, which this release does not carry/,
+    );
+    await addClient(ctx({ packs: salon }), { id: "gym-b", settings: { COS_PRODUCT: "salon" } });
+    expect((await own("gym-b")).COS_PRODUCT).toBe("salon");
+    // A release whose kit names no products: none may be named.
+    const none: PackCatalogue = { carried: release.carried, requires: release.requires };
+    expect(addSettingsProblems({ COS_PRODUCT: "fixture-b" }, none)[0]).toMatch(
+      /one of the release's products, and it names none/,
+    );
+    await expect(
+      addClient(ctx({ packs: none }), { id: "gym-c", settings: { COS_PRODUCT: "fixture-b" } }),
+    ).rejects.toThrow(/names no products/);
   });
 });
 
@@ -409,7 +442,17 @@ describe("the commands, through cos itself", () => {
     const world = await startWorld();
     try {
       await world.github.publish(
-        await buildFixtureRelease({ version: "1.0.0", fleet: true, clientGatekeepers: true }),
+        await buildFixtureRelease({
+          version: "1.0.0",
+          fleet: true,
+          clientGatekeepers: true,
+          // Its kit: the packs it carries and its products (stage 92 Part B), which `--product`
+          // is checked against.
+          client: {
+            "packs.json": JSON.stringify(release.carried),
+            "products.json": JSON.stringify(releasedProducts()),
+          },
+        }),
       );
       const keysPath = join(mkdtempSync(join(tmpdir(), "s66s9-")), "staging.json");
       expect(
@@ -435,7 +478,7 @@ describe("the commands, through cos itself", () => {
       const hash = "b".repeat(64);
       for (const [args, said] of [
         [["add", "gym-a", "--product", "crm", "--label", " Gym A"], /--label: no space/],
-        [["add", "gym-a", "--product", "crm", "--admin", "not an address"], /--admin/],
+        [["add", "gym-a", "--product", "fixture-b", "--admin", "not an address"], /--admin/],
         [
           ["add", "gym-a", "--product", "crm", "--setting", "COS_PACKS=*"],
           /COS_PACKS is not set this way/,
@@ -452,7 +495,7 @@ describe("the commands, through cos itself", () => {
         [["add", "gym-a", "--product", "salon"], /COS_PRODUCT: one of the release's/],
         [["setting", "set", "gym-a", "COS_PRESET", "gym"], /COS_PRESET is not set this way/],
         [
-          ["add", "gym-a", "--product", "crm", "--admin", "owner@gym-a.example"],
+          ["add", "gym-a", "--product", "fixture-b", "--admin", "owner@gym-a.example"],
           /--admin-token-sha256 <sha256>/,
         ],
         [
@@ -460,7 +503,7 @@ describe("the commands, through cos itself", () => {
             "add",
             "gym-a",
             "--product",
-            "crm",
+            "fixture-b",
             "--admin",
             "owner@gym-a.example",
             "--admin-token-sha256",
@@ -628,7 +671,7 @@ describe("the client's name moves to COS_CLIENT_NAME (registry migration 1590, s
 });
 
 describe("cos client product set (stage 81 step 5)", () => {
-  const gymPacks = productById("gym")?.packs ?? [];
+  const fixturePacks = productById("fixture")?.packs ?? [];
   /** A client added before products: its own packs and preset rows, and its name. */
   const legacy = async (packs: readonly string[], preset: string | null) => {
     await registry
@@ -646,62 +689,61 @@ describe("cos client product set (stage 81 step 5)", () => {
         .run();
     }
   };
-  const move = (over: Partial<FleetContext> = {}, product = "gym") =>
+  const move = (over: Partial<FleetContext> = {}, product = "fixture") =>
     productCommand(ctx({ io: io(), ...over }), "set", "gym-a", product);
 
   it("prints the packs, menu and name before and after, and changes nothing on a dry run", async () => {
-    await legacy(
-      [...gymPacks, "memberships", "offers"].filter((p, i, a) => a.indexOf(p) === i),
-      "gym",
-    );
+    await legacy([...fixturePacks, "shop"], "fixture");
     const before = await own("gym-a");
     expect(await move({ dryRun: true })).toBe(0);
     const shown = lines.join("\n");
-    const packs = [...new Set([...gymPacks, "offers", "memberships"])].sort().join(", ");
+    const packs = [...fixturePacks, "shop"].sort().join(", ");
     expect(shown).toContain(`packs: ${packs} → ${packs}`);
-    expect(shown).toContain("menu:  gym's → gym's");
+    expect(shown).toContain("menu:  fixture's → fixture's");
     expect(shown).toContain("name:  Gym A → Gym A");
-    expect(shown).toContain("additions: offers (packs it has that gym does not list)");
+    expect(shown).toContain("additions: shop (packs it has that fixture does not list)");
     expect(shown).toContain("Nothing was changed (--dry-run)");
     expect(await own("gym-a")).toEqual(before);
   });
 
   it("writes its product and additions and removes its packs and preset rows, once confirmed", async () => {
-    await legacy([...gymPacks, "offers"], "gym");
+    await legacy([...fixturePacks, "shop"], "fixture");
     await expect(move()).rejects.toThrow(/pass --yes/);
     expect(await move({ yes: true })).toBe(0);
     expect(await own("gym-a")).toEqual({
       COS_CLIENT_NAME: "Gym A",
-      COS_PRODUCT: "gym",
-      COS_ADDITIONS: "offers",
+      COS_PRODUCT: "fixture",
+      COS_ADDITIONS: "shop",
     });
     // Run again, it has nothing to do.
     lines = [];
     expect(await move({ yes: true })).toBe(0);
-    expect(lines.at(-1)).toBe("gym-a already runs gym. Nothing was changed.");
+    expect(lines.at(-1)).toBe("gym-a already runs fixture. Nothing was changed.");
   });
 
   it("asks for the client's id at a terminal", async () => {
-    await legacy(gymPacks, "gym");
+    await legacy(fixturePacks, "fixture");
     await expect(move({ io: io(["gym-b"], true) })).rejects.toThrow(/Not confirmed/);
     expect((await own("gym-a")).COS_PACKS).toBeDefined();
     expect(await move({ io: io(["gym-a"], true) })).toBe(0);
-    expect(await own("gym-a")).toEqual({ COS_CLIENT_NAME: "Gym A", COS_PRODUCT: "gym" });
+    expect(await own("gym-a")).toEqual({ COS_CLIENT_NAME: "Gym A", COS_PRODUCT: "fixture" });
   });
 
   it("refuses when the client would get a pack it has not got, or another menu", async () => {
     await legacy(
-      gymPacks.filter((p) => p !== "shop"),
-      "gym",
+      fixturePacks.filter((p) => p !== "jobs"),
+      "fixture",
     );
     await expect(move({ yes: true })).rejects.toThrow(
-      /gym lists shop, which gym-a does not have: it would be installed/,
+      /fixture lists jobs, which gym-a does not have: it would be installed/,
     );
-    await legacy(gymPacks, "crm");
-    await expect(move({ yes: true })).rejects.toThrow(/its menu would be gym's, not crm's/);
-    await legacy(gymPacks, null);
+    await legacy(fixturePacks, "fixture-b");
     await expect(move({ yes: true })).rejects.toThrow(
-      /its menu would be gym's, not none \(its packs' suggested places\)/,
+      /its menu would be fixture's, not fixture-b's/,
+    );
+    await legacy(fixturePacks, null);
+    await expect(move({ yes: true })).rejects.toThrow(
+      /its menu would be fixture's, not none \(its packs' suggested places\)/,
     );
     // Nothing was written by any of them.
     expect((await own("gym-a")).COS_PRODUCT).toBeUndefined();
@@ -709,15 +751,17 @@ describe("cos client product set (stage 81 step 5)", () => {
 
   it("refuses a product the release does not have, and needs the verb", async () => {
     await expect(move({ yes: true }, "salon")).rejects.toThrow(/one of the release's products/);
-    await expect(productCommand(ctx(), "get", "gym-a", "gym")).rejects.toThrow(
+    await expect(productCommand(ctx(), "get", "gym-a", "fixture")).rejects.toThrow(
       /cos client product set <id> <product>/,
     );
-    await expect(productCommand(ctx(), "set", "gym-z", "gym")).rejects.toThrow(/No client gym-z/);
+    await expect(productCommand(ctx(), "set", "gym-z", "fixture")).rejects.toThrow(
+      /No client gym-z/,
+    );
   });
 
   it("moves a client already on another product only when nothing it sees changes", async () => {
-    // gym-a runs crm (beforeEach): gym's menu and packs differ, so it is refused.
+    // gym-a runs fixture-b (beforeEach): the fixture's menu and packs differ, so it is refused.
     await expect(move({ yes: true })).rejects.toThrow(/would change/);
-    expect((await own("gym-a")).COS_PRODUCT).toBe("crm");
+    expect((await own("gym-a")).COS_PRODUCT).toBe("fixture-b");
   });
 });

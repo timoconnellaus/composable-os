@@ -73,6 +73,16 @@ installer with `--host`. Called the product's definition before stage 81; the id
 published releases and deployment state is still called `product` there.
 _Avoid_: product, for what is deployed
 
+### Catalogue
+
+The products a host is built with, by id, and each one's demo (stage 92 Part A, ADR 1180): a
+`catalogue.ts` exporting `products` and `demos`, a build input as the host is. A build picks one
+with `COS_PRODUCTS` (unset: the platform's own, `products/catalogue.ts`); the host's runtime
+reads it (`@composable-os/products/built`), and a host whose default product is not in it is not
+built. `cos` never reads it: it reads the products of the release it works against (the client
+kit's `products.json`).
+_Avoid_: registry (the fleet's registry of clients), product list
+
 ### CRM
 
 The first product on Composable OS: an AI-native CRM that runs in your own Cloudflare account,
@@ -81,6 +91,17 @@ in prose; the platform's screens and mail name a product only through its label
 (`productName`). A deployment of it is named for it (`crm-app`, `crm-runner`, database `crm`).
 The operations API inside extension code is the platform's, not the CRM's: `codemode:ops`,
 `ctx.ops` and the `rec_*` views.
+
+### Fixture
+
+(stage 92 Part D, ADR 1180)
+
+The product and host the platform keeps for itself and tests through: `products/fixture` (label
+"Fixture") and `hosts/fixture` (names `fixture-*`, default product `fixture`). `hosts/active.ts`
+points at it, so a build, local development and the e2e suite run it; it is not sold and never
+deployed. A test that needs a second product defines a variant with an id `fixture-<name>`
+(`fixture-b`, in `products/test/catalogue.ts`).
+_Avoid_: test product, demo product
 
 ### Hosted product
 
@@ -1274,7 +1295,7 @@ _Avoid_: judge (that is the Jev seam)
 TypeSafe AI's decision model, the judge's provider, pinned to one version in code
 (`JEV_MODEL`). It never writes text or acts. Reached through AI Gateway's custom provider
 `custom-typesafe`; its key is BYOK or the Worker secret `TYPESAFE_API_KEY`, which an admin can
-store from Settings → Platform → AI (on a hosted workspace through the control plane, ADR 0234). See
+store from Settings → Platform → AI (ADR 0234). See
 `docs/jev.md`.
 
 ### Placement
@@ -1404,7 +1425,9 @@ attendance, programs, a shop, a roster, and, with no payments connected, members
 paid through a pretend payment provider the demo connects), loaded on a staging client or in local development from
 Settings → Your business → General, as the admin who pressed Load, through the host's own
 operations (`demo.step`, a part at a time), and removed by Clear (`demo.clear`), exactly what it
-made. One dataset per **product**, keyed by its id, in `packages/demo-data`: a client is offered
+made. One dataset per **product**, keyed by its id, in the product's own folder
+(`products/<id>/demo/`, written in `packages/demo-data`'s framework) and listed in the build's
+**catalogue**: a client is offered
 its product's only, and it runs on top of the product's setup, naming the set-up records setup
 made (`{ $setup: key }`) rather than making its own (stage 91). A product with none fails the
 product check unless it is on `DEMO_PENDING` (the CRM). Never on a live client.
@@ -1423,12 +1446,11 @@ separate build session.
 
 ### Hosted deployment
 
-A deployment we run for a customer in our Cloudflare account (ADR 0210): user Workers in the
-Workers for Platforms dispatch namespace, reached at `<org>.` on the hosted CRM's domain. Only the
-**control plane** calls it an *instance* (`cp_instances`) and knows its **tenant id** (`t…`), which
-prefixes its Worker and resource names and never appears in the deployment's data. The deployment
-sees it only as a deploy var (`COS_TENANT_ID`), for the **tenant tag** on Platform AI calls and
-for signing its calls back to the control plane.
+A deployment we run for a customer in our Cloudflare account, with Platform AI: its **tenant id**
+(`t…`) never appears in the deployment's data, which sees it only as a deploy var
+(`COS_TENANT_ID`), for the **tenant tag** on Platform AI calls. Stage 10's control plane, which
+was to make one in a Workers for Platforms dispatch namespace (ADR 0210), was deleted by stage 92
+step 8; a client is hosted on a fleet (**Client**).
 
 ### Client
 
@@ -1667,18 +1689,12 @@ What a many-client host does with a queue message for a client it does not serve
 and capped per client by a ledger, and is handled when the client is served again, or given up and
 reported as a dead letter.
 
-### Control plane
-
-`crm-control` on the hosted CRM's `app.` host (`hosts/crm/apps/control`): sign-up, plans,
-billing, provisioning, rollouts, support grants, export and delete. It never holds customer data.
-The **dispatch Worker** (`crm-dispatch`) routes each verified hostname to its deployment and runs tenants' crons.
-
 ### Plan
 
 Free, Team, Business or Enterprise (ADR 0211). Said alone, "plan" means this hosted plan; what a
 company's customers subscribe to is a **subscription plan** (or, in the Memberships pack, a
 membership plan). Its limits reach a hosted deployment as
-**entitlements**: one `core_entitlements` row the control plane writes and the deployment enforces
+**entitlements**: one `core_entitlements` row the deployment enforces
 (users, records, **Platform AI**: models we pay for, as opposed to the customer's own keys or MCP).
 A self-hosted deployment has no entitlements and no limits.
 
@@ -1695,9 +1711,8 @@ _Avoid_: built-in AI, credits
 
 ### Own key (hosted BYOK)
 
-On a hosted deployment, a provider key the customer adds in Settings → Platform → AI. The control plane sets
-it as a secret on the tenant's Workers over the signed **deployment channel** (ADR 0250); calls
-with it go directly to the provider (or through the customer's own AI Gateway, if connected),
+On a hosted deployment, a provider key the customer adds in Settings → Platform → AI, stored as a
+secret on the deployment's Workers; calls with it go directly to the provider (or through the customer's own AI Gateway, if connected),
 never through the platform gateway. Shown in the workspace's usage, never billed, never in D1.
 On a self-hosted install "BYOK" means keys stored in its own AI Gateway (ADR 0151, ADR 0180).
 

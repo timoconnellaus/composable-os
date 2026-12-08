@@ -19,7 +19,8 @@
 // no product for is none too; the registry refuses one when it is written.
 
 import { host } from "@composable-os/hosts/active";
-import { type Product, productById } from "@composable-os/products";
+import type { Product } from "@composable-os/products";
+import { productById } from "@composable-os/products/built";
 import { clientScopesHeld, currentClientScope } from "./client-scope.ts";
 import { sha256Hex } from "./digest.ts";
 

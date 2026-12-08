@@ -3,12 +3,11 @@
 // label once, with sections from several packs under one tab, and a link from before named tabs
 // (`?tab=history`, `?tab=x:leads.personLeads`) opens the tab that now holds it.
 //
-// The e2e server runs hosts/crm, so this is the crm preset's contact page, with the packs the
-// crm installs (Leads adds to Sales; a person's deals are parties since stage 89 step 5, drawn
-// on the person page by issue #720, so Sales holds one pack's section here: sections from several
-// packs under one tab are proven at the host, packages/core/test/record-tabs.test.ts). The gym preset's member page (Overview,
-// Bookings, Training, Payments, Messages, Paperwork) is proven at the host
-// (packages/core/test/record-tabs.test.ts) and seen on staging under COS_PRESET=gym.
+// The e2e server runs hosts/fixture, so this is the fixture's contact page (stage 92 Part D), with
+// the packs installed here (Leads adds to Sales; a person's deals are parties since stage 89 step 5,
+// drawn on the person page by issue #720, so Sales holds one pack's section here). Jobs' and
+// Bookings' tabs are there when another spec has installed those packs. Sections from several packs
+// under one tab, and the whole page, are proven at the host (packages/core/test/record-tabs.test.ts).
 import { expect, test } from "@playwright/test";
 import { createPerson, open, unique } from "./helpers.ts";
 
@@ -18,12 +17,16 @@ test("a contact's page shows the preset's tabs, joined sections and old links", 
   const token = unique("tabs");
   const id = await createPerson(page, { given: "Katherine", family: `Johnson${token}` });
 
-  // The crm preset's tabs first, in its order; a pack another spec installed (Bookings) brings
-  // its own after them. Each label once (U26).
+  // The fixture's tabs, in its order; Jobs' and Bookings' only when another spec installed those
+  // packs. Each label once (U26).
   const tabs = page.getByRole("tab");
   await expect(tabs.first()).toHaveText("Timeline");
   const labels = await tabs.allTextContents();
-  expect(labels.slice(0, 5)).toEqual(["Timeline", "Overview", "Sales", "Payments", "Paperwork"]);
+  const order = ["Timeline", "Overview", "Sales", "Jobs", "Bookings", "Payments", "Paperwork"];
+  expect(labels.filter((l) => order.includes(l))).toEqual(order.filter((l) => labels.includes(l)));
+  for (const always of ["Timeline", "Overview", "Sales", "Payments", "Paperwork"]) {
+    expect(labels).toContain(always);
+  }
   expect(new Set(labels).size).toBe(labels.length);
   // It opens on the first: the timeline and its composer.
   await expect(page.getByRole("tab", { name: "Timeline" })).toHaveAttribute(

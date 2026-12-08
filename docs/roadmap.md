@@ -360,3 +360,13 @@ together ([ADR 1160](adr/1160-a-product-holds-its-whole-composition.md)).
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 91 | The product as a whole composition | `setup` on a product (record, settings and call entries run once per business by the host after its packs install, a per-client ledger, untouched copies following the product as stage 82's starters do, upgrade entries for running businesses); pack seeds only neutral, Jobs' Trades and Projects pipelines moved to the trades product; `features` (a pack's switchable parts, an addition may switch one on); `bindings` (stage 86's overrides, order only); a demo and scenarios per product; `released.json` with setup and parts; the compose-product skill ([ADR 1160](adr/1160-a-product-holds-its-whole-composition.md); [spec](stages/91-product-composition.md)) | spec agreed (owner, 2026-12-03) |
+
+## Stage 92: products in repositories of their own
+
+The platform names no product but a fixture. The CRM is built in its own public repository and
+the gym, trades and the fleet in a private one, each like a client repository on a released
+platform ([ADR 1180](adr/1180-products-in-repositories-of-their-own.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 92 | Products in repositories of their own | The product catalogue given to the host at build (`COS_PRODUCTS`, as `COS_HOST`); the CLI and the client kit reading products from the release (`products.json` whole, `catalog.json`); a fixture product and host for the platform's tests; `cos product check`, `cos product test` and `cos release build` for a product repository; the CRM, the gym, the domain briefs and the fleet moved out; a lint refusing any product but the fixture; nightly runs of the CRM's and the private repository's scenarios against `main`; the stage 10 control plane and the deploy engine's namespace path deleted ([ADR 1180](adr/1180-products-in-repositories-of-their-own.md); [spec](stages/92-products-in-their-own-repositories.md)) | spec agreed (owner, 2026-12-08) |
