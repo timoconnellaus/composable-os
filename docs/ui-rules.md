@@ -700,7 +700,10 @@ person who wrote it knew which was meant, so nobody checked that a reader would.
 **Check:** read each label with the rest of the screen covered. If "by whom?", "of what?" or
 "which one?" can be asked of it and it does not answer, it breaks this rule. In a row of steps,
 tabs or states, every label is the same kind of word: all things, or all things done. A label that
-is not one of the product's terms (U6, U32) is plain words for what it means.
+is not one of the product's terms (U6, U32) is plain words for what it means. Labels are checked
+where they live, in the message files (U32): each carries a note of where it shows and what sits
+beside it, a lint and a reviewer read it with only that note, and a design's text is named by its
+message key so it is checked before the screen is built (agreed 2026-12-08).
 
 **Example:** "Order received" as the first step of a work order. "Taken", "Done", "Sent" or "Open"
 alone on a step breaks it when nothing beside it says what was taken, done, sent or is open.
