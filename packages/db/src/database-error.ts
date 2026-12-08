@@ -198,10 +198,11 @@ function sqliteFailure(raw: string): DatabaseFailure {
   return { message, kind: "unknown" };
 }
 
-/** A trigger's message, perhaps behind a wrapper's words: from its rule code on, or as it is. */
+/** A trigger's message, perhaps between a wrapper's words: its rule code and what follows it. */
 function sqliteRule(raised: string): { code: string; detail: string } {
-  const at = RULE_CODE.exec(raised)?.index;
-  return rule(at === undefined ? raised.trim() : raised.slice(at));
+  const found = RULE_CODE.exec(raised);
+  if (!found?.[1]) return rule(raised.trim());
+  return { code: found[1], detail: raised.slice(found.index + found[1].length).trim() };
 }
 
 /**

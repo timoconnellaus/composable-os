@@ -1,7 +1,7 @@
 // The error normal form on Postgres (stage 67 step 2): every failure a unit meets leaves the handle
 // as a DatabaseError whose failure says its kind, its table, a unique index's columns (read once
 // from the catalogue) and a trigger's rule code, so that nothing above the handle reads pg's message
-// text. Against the real local Postgres, over the baseline and its four hand-ported triggers.
+// text. Against the real local Postgres, over the baseline and its hand-ported triggers.
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DatabaseError, type DatabaseFailure } from "../src/database-error.ts";
@@ -11,18 +11,8 @@ import {
   createPostgresPool,
   type PostgresConnection,
 } from "../src/postgres.ts";
-import { freshSchema, splitPostgresStatements, testPool } from "../testing/postgres.ts";
-
-const files = import.meta.glob<string>("../postgres/*.sql", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-const read = (name: string): string => {
-  const text = files[`../postgres/${name}`];
-  if (text === undefined) throw new Error(`packages/db/postgres/${name} is missing`);
-  return text;
-};
+import { freshSchema, testPool } from "../testing/postgres.ts";
+import { baselineStatements } from "./baseline-files.ts";
 
 const pool = testPool(2);
 /** The pool, counting the connections taken: a unique index's columns are read once. */
@@ -43,8 +33,7 @@ beforeAll(async () => {
   db = createPostgresCrmDb({ connection: counting, schema: fresh.schema });
   q = db.query as unknown as typeof q;
   const statements = [
-    ...splitPostgresStatements(read("baseline.sql")),
-    ...splitPostgresStatements(read("triggers.sql")),
+    ...baselineStatements(),
     `CREATE TABLE errs_item (id text PRIMARY KEY, a text, b text, "order" text, n bigint NOT NULL)`,
     "CREATE UNIQUE INDEX errs_item_ab ON errs_item (a, b) WHERE a IS NOT NULL",
     `CREATE UNIQUE INDEX errs_item_order ON errs_item ("order")`,
@@ -127,10 +116,12 @@ describe("the other constraints", () => {
   });
 
   it("a check by its name: the two SQLite names the code reads, and a column's own", async () => {
-    expect(
-      await failureOf(`INSERT INTO core_capacity (object_type, record_id, places, held, taken, updated_at)
-        VALUES ('class', 'over', 1, 1, 1, now())`),
-    ).toMatchObject({
+    const over = `INSERT INTO core_capacity (object_type, record_id, places, held, taken, updated_at)
+      VALUES ('class', 'over', 1, 1, 1, now())`;
+    // The capacity trigger refuses first, with its numbers, as on SQLite.
+    expect(await failureOf(over)).toMatchObject({ kind: "rule", code: "core_capacity_refused" });
+    // The CHECK behind it, reached only without the trigger, by its name.
+    expect(await failureOf("ALTER TABLE core_capacity DISABLE TRIGGER USER", over)).toMatchObject({
       kind: "check",
       sqlState: "23514",
       table: "core_capacity",
@@ -139,9 +130,15 @@ describe("the other constraints", () => {
     expect(
       await failureOf("INSERT INTO core_assignment_state (rule_id, next_index) VALUES ('r1', -1)"),
     ).toMatchObject({ kind: "check", constraint: "core_assignment_state_conflict" });
-    // locationOpenGuard's refusal (core's errors.ts reads this name).
+    // locationOpenGuard's refusal of a closed location (core's errors.ts reads this name).
+    await db.batch([
+      CompiledQuery.raw(`INSERT INTO core_location (id, name, timezone, state, created_at, updated_at)
+        VALUES ('shut', 'Shut', 'Australia/Sydney', 'closed', now(), now())`),
+    ]);
     expect(
-      await failureOf("UPDATE core_location SET state = 'closed_meanwhile' WHERE id = 'l1'"),
+      await failureOf(
+        "UPDATE core_location SET state = 'closed_meanwhile' WHERE id = 'shut' AND state <> 'open'",
+      ),
     ).toMatchObject({
       kind: "check",
       table: "core_location",
