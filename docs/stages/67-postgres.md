@@ -576,7 +576,15 @@ here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 2** — not built — needs: step 1 — Errors: the normal form, the decoder, `errors.ts` on a table
 
-- **Step 3** — not built — needs: step 1 — The baseline: generator, ported triggers, views, checks, guards, date functions, the rule-code check
+- **Step 3** — in progress — branch `postgres-step-3-baseline` — The baseline: generator, ported triggers, views, checks, guards, date functions, the rule-code check
+  First part built: the generator (`packages/db/scripts/postgres-baseline/generate.ts`, re-run with
+  `pnpm --filter @composable-os/db postgres:baseline`, `--check` for stale files) writes the
+  reviewed type map (`packages/db/postgres/types.tsv`, 2,882 columns of 286 tables, 45 by judgment),
+  `baseline.sql` (tables, defaults, keys, uniques, checks, 418 indexes, foreign keys) and the
+  Kysely types `src/schema-postgres.ts`; four triggers ported by hand as worked examples
+  (`triggers.sql`), the conventions in `packages/db/postgres/README.md`; `baseline.test.ts` applies
+  both to a fresh schema. Left: 365 triggers (12 write guards), 36 views, 2 full-text tables
+  (step 6), the rule-code check (168 of 174 codes unported).
 
 - **Step 4** — not built — needs: step 1 — Fixtures: the test helper and the codemod
 
