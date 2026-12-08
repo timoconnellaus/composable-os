@@ -661,6 +661,26 @@ here (CONTRIBUTING.md, Working in parallel).
   tasks proven on both; 61 of 331 files pass whole on Postgres. The work list
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
+  `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **Area `staffing`** (branch `postgres-step-5-staffing`, merged with the local `postgres` on
+  2026-12-08): 34 of 35 files on Postgres (4 after the first pass, 1 before), 23 with every case
+  passing; 32 known failures in 11 files. The source: a pack's time as unix seconds through
+  `epochSeconds` (`staffing/sql.ts`, beside step 7's `createTrigger`/`unixSeconds`); the claim's
+  SQL takes `t.pg`; `core_staff_guard`'s `changes()` is a `WITH … RETURNING` on Postgres
+  (`guarded`, `staffing/time.ts`); pay and leave lines inserted from JSON rows; flags through
+  `flag`; `IS NOT DISTINCT FROM` in the feed's guards and a time entry's `unchanged`
+  (`operations/staffing-time.ts`); a pay period's `start_date` matched as text; tie-breaks on id.
+  The cost files read `meterDatabase()` (rows read on D1 only; SQLite's `EXPLAIN QUERY PLAN`
+  checks on D1 only); test SQL reads Postgres's catalogue beside `sqlite_master` and
+  `pragma_table_info`, casts `jsonb` audit columns to text, writes booleans and real times,
+  holds a batch on the handle and races the pay locks through a Kysely plugin, not a D1 proxy.
+  Known failures wait on: step 14 (cases that write SQLite's `INSERT/UPDATE OR REPLACE`
+  themselves, 13), extensions (`operations/extension-ui.ts` reads settings with `JSON.parse`, 5;
+  `content/published-text.ts` `json_extract` and `content/cache.ts` `randomblob`, 8), bookings
+  (`operations/location.ts` `COLLATE NOCASE`, 6). Not listed: `practitioner-principal` (its
+  `beforeAll` publishes: `randomblob`, extensions). Every changed file run alone on Postgres and on
+  D1; core typechecked.
+
   `core_task.due_at` stays `text`.
   **Foundation, part 2** (PR #830): `meterDatabase()` (`packages/core/test/database-meter.ts`,
   exported by `test/database.ts` on both runs) counts statements and round trips, the same on D1
@@ -680,6 +700,21 @@ here (CONTRIBUTING.md, Working in parallel).
   53 s and 2 m 40 s for 63 files (vitest 69 s and 113 s); the D1 thirds 8 m 16 s, 7 m 51 s (fast
   lane) and 6 m 51 s, against 9 m 38 s, 5 m 19 s and 11 m 15 s with the Postgres files in them.
   No cross-area blocker sits in a foundation file. Left: the areas.
+  **`extensions`** — built — branch `postgres-step-5-extensions` (draft PR #833, superseded by the
+  local merge) — build, content, dashboards, extensions, the HTTP surface, screen versions and the
+  pack roles in forms both databases run (JSON columns through `jsonColumn`, flags as booleans,
+  `json_each` lists as `jsonList`/`jsonRows`, `INSERT OR IGNORE` as `ON CONFLICT`, schema reads
+  through `catalogue`/`tableColumns`, `julianday` and FTS5 forked); query SQL wired to step 8's
+  validator and query reader (loaded only on Postgres: it reaches `pg`), `content.search` onto
+  `searchPublishedText`. 33 of the area's 38 files on Postgres (11 before), 10 of them with known
+  failures: records (`operations/record.ts` passing `mineWhere` its handle; an erase search over
+  an `x_*` table), bookings (`agreements/people.ts`), staffing (`staffing/rosterers.ts`), step 11's
+  preview copy (still D1's), the foundation's query reader in `buildSchema`. Waiting whole:
+  `dashboards`, `query`, `dashboards-rows-read`, `deals`, `deals-dashboards` on the query reader and
+  a Postgres `seedDatabase` (and `rows_read` proxies). Two cases are SQLite's own and skipped on
+  Postgres (`INSERT OR REPLACE` in screen-versions; migration 0500's backfill in media). On purpose:
+  `ALL_TIME` starts at 0001-01-01 (Postgres has no year 0); the shipped features are compared
+  parsed (as text they never matched on Postgres).
   **The `ai` area** (PR #832): 24 of its 28 test files run on Postgres (10 before), 9 cases
   known failures: 8 waiting on other areas (records: `operations/audit.ts`, `erase-stores.ts`,
   `search.global`; commerce: `entitlements.ts`; extensions: `extensions/intent.ts`), one on
@@ -705,6 +740,19 @@ here (CONTRIBUTING.md, Working in parallel).
   fold and sign-up setting), platform (approvals), or step 7; the cost tests of `stock`,
   `stock-moves`, `goods`, `account-orders` and the cooling off still build their D1 meter (on
   first use now), to move onto `meterDatabase` with those files.
+  **Commerce, second pass** (branch `postgres-2-commerce`, merged locally): all 23 of the area's
+  files on Postgres, 4 cases known failures until the foundation's race hook (`order-adjustments`
+  and `stock-moves` land a write between a read and a batch through `env.DB`). Changed: an
+  automatic discount's dates compared as text where a typed `date` column meets `''`
+  (`discounts/deal.ts`); `guesses.ts`'s upserts name `core_wrong_guess`'s columns (ambiguous
+  beside `excluded` on Postgres); `routine-mail/marks.ts` writes one mark per value (a value marked
+  twice in a batch: Postgres refuses an upsert reaching a row twice; SQLite kept the last, as now).
+  The cost tests of `account-orders`, `order-adjustments`, `stock`, `stock-moves`, `goods` and
+  the cooling off on `meterDatabase` (a discount on 50 lines: 70 statements in 15 round trips on
+  both). Tests: flags and `jsonb` read with `flag`/`jsonColumn`, `LIKE` on `jsonb` cast to text,
+  the catalogue for `sqlite_master`, a test trigger in either form, ISO times for typed columns.
+  Other lists: `ai-hosted`'s, `finance-payouts`' and `finance-through-orders`' commerce entries
+  off; `finance-invoices` into finance's list.
 
   **Messaging** (PR #837): 21 of its 23 test files run on Postgres (5 before), 7 whole, 14 with known
   failures listed in `areas/messaging.ts` (the D1 meter cases until the foundation's statement
@@ -748,6 +796,18 @@ here (CONTRIBUTING.md, Working in parallel).
   `invoices`, `quotes`, `finance-invoices` (commerce's currency setting and `order-fixtures.ts`'s
   `email_verified`, `staff-discounts.ts`, `agreement.ts`, `records/transitions.ts`), the cost
   tests (to move onto `meterDatabase`), `invoice-orders` (step 7).
+  **Area `bookings`** (PR #838): agreements, checklists, allowance, capacity and the waitlist,
+  locations, occupies and timed moves in the form both databases run (flags bare and written as
+  booleans, JSON through `jsonColumn`/`jsonRows`/`jsonList`/`->>`, `lower()` for NOCASE,
+  `IS NOT DISTINCT FROM`, instants bound in a SELECT list named `timestamptz`, julianday and
+  strftime forked); the allowance's `total` period starts in year 1 (Postgres has no year 0).
+  All 31 files on Postgres (4 before), 14 with no failure; 60 cases known to fail, every one
+  another's cause with its `until`: extensions 44 (build/erase.ts reads jsonb as text, so
+  person.erase fails; query.sql), messaging 8 (automations/moments.ts, routine-mail/marks.ts),
+  staffing 4 (rosterers.ts's `json_extract`), step 10's migrations 3, records 1
+  (acknowledge.ts compares who must read by `JSON.stringify`). The cost
+  tests count with `meterDatabase()`; occupies' tests read triggers from either catalogue and
+  leave SQLite's REPLACE shapes to the D1 run.
 
   **Records** (PR #839): the records area's source on one path for both databases. Text filters
   and sorts are `lower()` off D1 (D1 keeps `COLLATE NOCASE` and its indexes; a LIKE is lowered

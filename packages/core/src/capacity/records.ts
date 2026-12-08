@@ -251,7 +251,7 @@ export function backfillCounters(input: {
     ? [input.object, input.pool.object, input.pool.object, input.pool.object, input.now]
     : [input.object, input.now];
   return CompiledQuery.raw(
-    `INSERT INTO core_capacity (object_type, record_id, places, pool_object_type, pool_record_id, updated_at) SELECT ?, t.id, ${places}, ${poolObject}, ${poolRecord}, ? FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
+    `INSERT INTO core_capacity (object_type, record_id, places, pool_object_type, pool_record_id, updated_at) SELECT ?, t.id, ${places}, ${poolObject}, ${poolRecord}, ${input.pg ? "CAST(? AS timestamptz)" : "?"} FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
     params,
   );
 }

@@ -12,6 +12,7 @@
 //      nothing is due for them.
 //   5. A subscription checkout never confirmed loses its guest acceptances three days on.
 // All text is fixture text.
+import { flag } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { agreementsDue } from "../src/agreements/due.ts";
 import {
@@ -334,7 +335,7 @@ describe("3: a guest's purchase with a minor's address", () => {
     );
     expect(notices.map((n) => n.user_id)).toContain(admin.id);
     for (const n of notices) {
-      expect(n.human_only).toBe(1);
+      expect(flag(n.human_only)).toBe(true);
       expect(n.body).toContain(o.id);
       expect(n.body).not.toContain(waiver.id);
       expect(n.body).not.toMatch(/Fixture waiver/);

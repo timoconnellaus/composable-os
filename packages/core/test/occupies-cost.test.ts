@@ -6,8 +6,7 @@
 // changed reads its live records only; a series' date reads one more query for its room; a
 // reconcile's clash check is one pass per room (D1 allows 1,000 queries per invocation, and the
 // local runtime does not enforce it).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { dialectValue } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -16,57 +15,18 @@ import {
   invokeByName,
   objectTableOf,
 } from "../src/index.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-let rowsRead = 0;
-let queries = 0;
-/** The SQL of every statement read on its own (not in a batch), for counting what reads what. */
-const texts: string[] = [];
-/** Statements sent in batches (a batch is one query against D1's limit, its statements many). */
-let batched = 0;
-
-/** env.DB, counting meta.rows_read and statements for everything Kysely runs. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        texts.push(query);
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-                  rowsRead += meta?.rows_read ?? 0;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        batched += statements.length;
-        const results = await target.batch(statements);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+// Every statement the code runs, counted the same on both databases; rows read on D1 only
+// (./database-meter.ts: a rows budget holds on D1 and goes at the switch).
+const meter = meterDatabase();
+const db = meter.db;
+/** Asserts a rows budget where the database reports rows read (D1). */
+const rowsBelow = (budget: number) => {
+  if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(budget);
+};
 
 const ext = extId("occcost");
 const ROOM = `${ext}.room`;
@@ -259,16 +219,18 @@ beforeAll(async () => {
 
 describe("the claim on a room's cost with a long history", () => {
   it("a new class in a room with 2,000 past claims reads a handful of claims", async () => {
-    const explained = await rawSql.all<{ detail: string }>(
-      "EXPLAIN QUERY PLAN SELECT 1 FROM core_thing_time c WHERE c.thing_object = ? AND c.thing_record = ? AND c.ends > ? AND c.starts < ?",
+    // The plan's lines: SQLite's `detail`, Postgres's `QUERY PLAN`.
+    const explained = await rawSql.all<Record<string, string>>(
+      `${dialectValue(db, { postgres: "EXPLAIN", sqlite: "EXPLAIN QUERY PLAN" })} SELECT 1 FROM core_thing_time c WHERE c.thing_object = ? AND c.thing_record = ? AND c.ends > ? AND c.starts < ?`,
       ROOM,
       room,
       1,
       2,
     );
-    expect(explained.map((r) => r.detail).join(" ")).toContain("core_thing_time_thing");
-    rowsRead = 0;
-    queries = 0;
+    expect(explained.map((r) => r.detail ?? r["QUERY PLAN"]).join(" ")).toContain(
+      "core_thing_time_thing",
+    );
+    meter.reset();
     await invokeByName(
       "record.create",
       {
@@ -282,7 +244,7 @@ describe("the claim on a room's cost with a long history", () => {
       },
       ctx(),
     );
-    expect(rowsRead).toBeLessThan(400);
+    rowsBelow(400);
   });
 
   it("marking the room again is one statement, deriving 2,000 claims a few rows each", async () => {
@@ -292,17 +254,16 @@ describe("the claim on a room's cost with a long history", () => {
       ctx(),
     );
     expect(await held()).toBe(0);
-    rowsRead = 0;
-    queries = 0;
+    meter.reset();
     await invokeByName(
       "record.update",
       { object: ROOM, id: room, values: { exclusive: true } },
       ctx(),
     );
     expect(await held()).toBe(HISTORY + 1);
-    expect(queries).toBeLessThan(40);
+    expect(meter.statements).toBeLessThan(40);
     // A pair of every two claims would be 2M rows.
-    expect(rowsRead).toBeLessThan(60_000);
+    rowsBelow(60_000);
   });
 
   it("a series' dates in the room read a few rows each for the room", async () => {
@@ -322,8 +283,7 @@ describe("the claim on a room's cost with a long history", () => {
       },
       ctx(),
     )) as { id: string };
-    rowsRead = 0;
-    queries = 0;
+    meter.reset();
     const result = (await invokeByName(
       "recurring.generate",
       { object: SERIES, id: series.id, limit: 25 },
@@ -331,8 +291,8 @@ describe("the claim on a room's cost with a long history", () => {
     )) as { made: number };
     expect(result.made).toBe(25);
     // 25 dates, each a record with its bookkeeping: the room adds one read a date.
-    expect(queries).toBeLessThan(25 * 20);
-    expect(rowsRead).toBeLessThan(25 * 400);
+    expect(meter.statements).toBeLessThan(25 * 20);
+    rowsBelow(25 * 400);
   });
 
   // The review of PR #336, finding 3: the check read every claim still to come on the room (2,090
@@ -367,7 +327,7 @@ describe("the claim on a room's cost with a long history", () => {
     for (let i = 0; i < statements.length; i += 200) {
       await rawSql.batch(statements.slice(i, i + 200));
     }
-    rowsRead = 0;
+    meter.reset();
     await invokeByName(
       "record.create",
       {
@@ -381,7 +341,7 @@ describe("the claim on a room's cost with a long history", () => {
       },
       ctx(),
     );
-    expect(rowsRead).toBeLessThan(400);
+    rowsBelow(400);
     // And one inside them is still refused: the probe finds the one it overlaps.
     await expect(
       invokeByName(
@@ -437,14 +397,14 @@ describe("the claim on a room's cost with a long history", () => {
       startsAt: "2031-07-01T06:00:00.000Z",
       endsAt: "2031-07-01T07:00:00.000Z",
     });
-    rowsRead = 0;
+    meter.reset();
     await invokeByName(
       "record.update",
       { object: `${ext}.service`, id: service, values: { bufferAfter: 20 } },
       ctx(),
     );
     // A scan of the table would read its 4,000 rows.
-    expect(rowsRead).toBeLessThan(400);
+    rowsBelow(400);
     const claim = await rawSql.first<{ ends: number }>(
       "SELECT ends FROM core_thing_time WHERE object_type = ? AND thing_record = ?",
       `${ext}.session`,
@@ -473,16 +433,15 @@ describe("the claim on a room's cost with a long history", () => {
         },
         ctx(),
       )) as { id: string };
-      queries = 0;
-      batched = 0;
-      texts.length = 0;
+      meter.reset();
       const result = (await invokeByName(
         "recurring.generate",
         { object: SERIES, id: series.id, limit: 25 },
         { ...ctx(), actor: "automation", origin: { surface: "system" } },
       )) as { made: number };
       expect(result.made).toBe(25);
-      return queries - batched;
+      // Round trips: a statement on its own is one, a batch one however many it holds.
+      return meter.roundTrips;
     };
     // Against a shared room (a room relation's own reads alike, nothing claimed).
     const floor = (
@@ -497,6 +456,7 @@ describe("the claim on a room's cost with a long history", () => {
     expect(withRoom - shared).toBeLessThanOrEqual(25);
     // Whether the room is claimed: read once for the run, not once a date.
     const roomTable = objectTableOf(ROOM) as string;
+    const texts = meter.log.map((s) => s.sql);
     const flagReads = texts.filter(
       (q) =>
         q.includes(`"${roomTable}"`) &&

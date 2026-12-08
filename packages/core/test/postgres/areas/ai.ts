@@ -46,17 +46,6 @@ export const area: PostgresArea = {
           "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
-    // The plan in the tenant tag: entitlements.ts parseEntitlements JSON.parses the jsonb row.
-    "test/ai-hosted.test.ts": [
-      {
-        name: "goes through the shared gateway with the tenant tag, no payload logging and no cache",
-        until: "the commerce area (entitlements.ts)",
-      },
-      {
-        name: "cannot be re-tagged by a caller: per-call headers and options never change the tag",
-        until: "the commerce area (entitlements.ts)",
-      },
-    ],
     // Runs SQLite's migration 0351 (env.TEST_MIGRATIONS); the Postgres baseline is past it.
     "test/ai-roles-assistant.test.ts": [
       {

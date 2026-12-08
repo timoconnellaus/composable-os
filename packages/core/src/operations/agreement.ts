@@ -29,6 +29,7 @@ import {
   bodySchema,
   bumpRev,
   inEffect,
+  jsonText,
   type Question,
   questionsSchema,
   tickLabelSchema,
@@ -150,8 +151,7 @@ type VersionRow = {
   hash: string;
 };
 
-const parse = <T>(json: string | null): T | null =>
-  json === null ? null : (JSON.parse(json) as T);
+const parse = <T>(json: string | null): T | null => (json === null ? null : jsonColumn<T>(json));
 
 async function loadDocument(ctx: HandlerContext, id: string): Promise<DocumentRow> {
   const row = await ctx.db
@@ -559,6 +559,9 @@ export const agreementDraftSave = defineOperation({
     }
     const next: DocumentRow = {
       ...doc,
+      // As text, whichever database read it: a Postgres jsonb comes back parsed.
+      draft_body: jsonText(doc.draft_body),
+      draft_questions: jsonText(doc.draft_questions),
       ...(input.title !== undefined ? { draft_title: input.title } : {}),
       ...(input.body !== undefined ? { draft_body: JSON.stringify(input.body) } : {}),
       ...(input.tickLabel !== undefined ? { draft_tick_label: input.tickLabel } : {}),
@@ -745,9 +748,9 @@ export const agreementPublish = defineOperation({
       document_id: doc.id,
       number: (latest?.number ?? 0) + 1,
       title: doc.draft_title,
-      body: doc.draft_body ?? "null",
+      body: jsonText(doc.draft_body) ?? "null",
       tick_label: doc.draft_tick_label ?? "",
-      questions: doc.draft_questions,
+      questions: jsonText(doc.draft_questions),
       how: doc.draft_how,
       who: doc.draft_who,
       for_whom: doc.draft_for,

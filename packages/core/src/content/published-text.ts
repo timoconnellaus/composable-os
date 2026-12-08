@@ -16,7 +16,7 @@
 // parameter, so a document of a thousand headings costs what a short one does (D1 runs at most
 // 1,000 statements per invocation and binds at most 100 variables per statement).
 
-import { jsonColumn } from "@composable-os/db";
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { richTextSections } from "@composable-os/sdk";
 import { CompiledQuery, sql } from "kysely";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -126,14 +126,18 @@ export function publishedTextWrites(
   const rows = sectionsOf(object, content);
   const clear = clearPublishedTextWrite(object.name, id);
   if (!rows.length) return [clear];
+  // The rows as one JSON object keyed by their place: `json_each` over an object is the same
+  // row source on both databases (SQLite's, and Postgres's over `json`), in the keys' order, so
+  // the statement needs no handle. Its keys are read with `->>`, which gives text.
+  const keyed = Object.fromEntries(rows.map((row, i) => [String(i), row]));
   return [
     clear,
     CompiledQuery.raw(
       `INSERT INTO core_published_text (object_type, record_id, version, field, section, anchor, heading, body)
-       SELECT ?, ?, ?, json_extract(j.value, '$.f'), json_extract(j.value, '$.s'),
-         json_extract(j.value, '$.a'), json_extract(j.value, '$.h'), json_extract(j.value, '$.b')
+       SELECT CAST(? AS text), CAST(? AS text), CAST(? AS bigint), j.value ->> 'f',
+         CAST(j.value ->> 's' AS bigint), j.value ->> 'a', j.value ->> 'h', j.value ->> 'b'
        FROM json_each(?) j`,
-      [object.name, id, version, JSON.stringify(rows)],
+      [object.name, id, version, JSON.stringify(keyed)],
     ),
   ];
 }
@@ -162,7 +166,7 @@ async function readState(ctx: Pick<HandlerContext, "db">): Promise<IndexState> {
     .where("key", "=", PUBLISHED_TEXT_SETTING)
     .executeTakeFirst();
   try {
-    return row ? (JSON.parse(row.value) as IndexState) : {};
+    return row ? (jsonColumnOf<IndexState>(ctx.db, row.value) ?? {}) : {};
   } catch {
     return {};
   }
@@ -235,7 +239,7 @@ export async function reindexStep(
     }
     const versions = await sql<{ record_id: string; version: number; content: string }>`
       SELECT record_id, version, content FROM core_publish_version
-      WHERE object_type = ${name} AND current = 1 AND record_id > ${after}
+      WHERE object_type = ${name} AND current AND record_id > ${after}
       ORDER BY record_id LIMIT ${room + 1}
     `.execute(ctx.db);
     const batch = versions.rows.slice(0, room);

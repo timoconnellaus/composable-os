@@ -18,6 +18,7 @@
 //   them in the database (staffing/sql.ts); what is here fills them in a create's values, and reads
 //   before a write of the record that every shift following it stays free, naming whoever would be
 //   on two shifts at once, with each shift's warnings and notices.
+import { dialectOf, onPostgres } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { addDaysToDate } from "../automations/cron.ts";
 import {
@@ -53,7 +54,7 @@ import {
   rosterNumbers,
   shiftLink,
 } from "./rosterers.ts";
-import { literal, marginSeconds, type StaffedTables, selectClaims } from "./sql.ts";
+import { epochSeconds, literal, marginSeconds, type StaffedTables, selectClaims } from "./sql.ts";
 
 /** One account's claim on a span of time: unix seconds, half-open, margins included. */
 export interface Claim {
@@ -193,7 +194,7 @@ async function marginsOf(
   if (!table) return { before: 0, after: 0 };
   const row = await sql
     .raw<{ before: number; after: number }>(
-      `SELECT ${marginSeconds(column(def.claimBefore))} AS before, ${marginSeconds(column(def.claimAfter))} AS after FROM ${table} m WHERE m.id = ${literal(kind)}`,
+      `SELECT ${marginSeconds(column(def.claimBefore), onPostgres(ctx.db))} AS before, ${marginSeconds(column(def.claimAfter), onPostgres(ctx.db))} AS after FROM ${table} m WHERE m.id = ${literal(kind)}`,
     )
     .execute(ctx.db);
   return {
@@ -1054,7 +1055,11 @@ export async function holderWritten(
       if (def.account === "required") await assertNoRequiredShifts(ctx, object, staffed, t, id);
       continue;
     }
-    const mine = selectClaims(t, `r.${t.who} = ${literal(id)}`, literal(account));
+    const mine = selectClaims(
+      { ...t, pg: onPostgres(ctx.db) },
+      `r.${t.who} = ${literal(id)}`,
+      literal(account),
+    );
     const outside = await sql
       .raw<{
         shift: string;
@@ -1160,7 +1165,7 @@ async function assertNoRequiredShifts(
     .raw<{ n: number }>(
       `SELECT count(*) AS n FROM ${t.table} r WHERE r.${t.who} = ${literal(id)} ` +
         `AND r.deleted_at IS NULL AND r.${t.state} IN (${t.live.map(literal).join(", ")}) ` +
-        `AND (strftime('%s', r.${t.ends}) IS NULL OR CAST(strftime('%s', r.${t.ends}) AS INTEGER) > ${now})`,
+        `AND (${epochSeconds(`r.${t.ends}`, dialectOf(ctx.db))} IS NULL OR ${epochSeconds(`r.${t.ends}`, dialectOf(ctx.db))} > ${now})`,
     )
     .execute(ctx.db);
   const n = Number(row.rows[0]?.n ?? 0);
@@ -1193,7 +1198,7 @@ export async function assertHolderTrashable(
       .raw<{ n: number }>(
         `SELECT count(*) AS n FROM ${t.table} r WHERE r.${t.who} = ${literal(id)} ` +
           `AND r.deleted_at IS NULL AND r.${t.state} IN (${t.live.map(literal).join(", ")}) ` +
-          `AND (strftime('%s', r.${t.ends}) IS NULL OR CAST(strftime('%s', r.${t.ends}) AS INTEGER) > ${now})`,
+          `AND (${epochSeconds(`r.${t.ends}`, dialectOf(ctx.db))} IS NULL OR ${epochSeconds(`r.${t.ends}`, dialectOf(ctx.db))} > ${now})`,
       )
       .execute(ctx.db);
     const n = Number(row.rows[0]?.n ?? 0);
@@ -1538,8 +1543,8 @@ async function bookedWarnings(
   const endsCol = column(def.ends);
   const stateCol = column(object.states?.field);
   if (shift.client && table && clientCol && startsCol && endsCol && stateCol) {
-    const s = `CAST(strftime('%s', ${startsCol}) AS INTEGER)`;
-    const e = `CAST(strftime('%s', ${endsCol}) AS INTEGER)`;
+    const s = epochSeconds(startsCol, dialectOf(ctx.db));
+    const e = epochSeconds(endsCol, dialectOf(ctx.db));
     const busy = await sql
       .raw<{ id: string }>(
         `SELECT id FROM ${table} WHERE ${clientCol} = ${literal(shift.client)} AND deleted_at IS NULL ` +

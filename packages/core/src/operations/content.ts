@@ -24,6 +24,8 @@
 // They are `hostInternal` because they read three bookkeeping tables beside the records (old
 // slugs, preview links and the cache's generation); every record they return is read through
 // the public's seam.
+import { dialectSql } from "@composable-os/db";
+import { searchPublishedText } from "@composable-os/db/search";
 import { SLUG_MAX, SLUG_RE } from "@composable-os/sdk";
 import { CompiledQuery, sql } from "kysely";
 import { z } from "zod";
@@ -302,7 +304,17 @@ export const contentSearch = defineOperation({
       : cachedContent;
     return cached(ctx.db, object.name, ["search", terms, offset, input.limit], async () => {
       const reader = staffRead ? staffReader(ctx) : publicReader(ctx);
-      const matches = await sql<IndexMatch>`
+      // Postgres: the generated `words` column (stage 67 step 6); SQLite: FTS5, until the switch.
+      const matches = await dialectSql<IndexMatch>(ctx.db, {
+        postgres: () =>
+          searchPublishedText({
+            words: terms.join(" "),
+            objectType: object.name,
+            fields,
+            limit: SEARCH_SCAN,
+            snippet: { open: SNIPPET_OPEN, close: SNIPPET_CLOSE, words: SNIPPET_WORDS },
+          }),
+        sqlite: () => sql<IndexMatch>`
           SELECT t.record_id, t.version, t.field, t.anchor, t.heading, t.body,
             snippet(core_published_text_fts, 1, ${SNIPPET_OPEN}, ${SNIPPET_CLOSE}, '…', ${SNIPPET_WORDS}) AS snip
           FROM core_published_text_fts
@@ -311,7 +323,8 @@ export const contentSearch = defineOperation({
             AND t.field IN ${jsonList(fields)}
           ORDER BY bm25(core_published_text_fts, 5.0, 1.0), t.id
           LIMIT ${SEARCH_SCAN}
-        `.execute(ctx.db);
+        `,
+      }).execute(ctx.db);
       // The best section of each record, in the order of the best.
       const best = new Map<string, IndexMatch>();
       for (const m of matches.rows) if (!best.has(m.record_id)) best.set(m.record_id, m);

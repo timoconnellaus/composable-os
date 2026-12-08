@@ -4,6 +4,8 @@
 // rule and the sweep of unsealed uploads; and one client's versions out of another's reach
 // (criterion 7, as far as versions go). Against real D1 and a real local R2 bucket.
 import { env } from "cloudflare:workers";
+import { jsonRows, onPostgres, typed } from "@composable-os/db";
+import { databaseFailure } from "@composable-os/db/errors";
 import {
   repositoryProblem,
   SCREEN_VERSION_LIMITS,
@@ -14,6 +16,7 @@ import {
   screenVersionManifestSchema,
   sha256OfBytes,
 } from "@composable-os/sdk";
+import { sql } from "kysely";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -32,7 +35,20 @@ import {
 } from "../src/index.ts";
 import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
-import { otherClient, otherDatabase, otherDb } from "./other-client.ts";
+import { otherClient, otherDb, otherRawSql } from "./other-client.ts";
+
+/**
+ * `n` claims on a version's uploads in one statement (hashes `offset`…, as hex), at `size` bytes
+ * each: what the limits are checked against.
+ */
+async function uploadRows(versionId: string, n: number, size: number, offset = 0): Promise<void> {
+  const hashes = Array.from({ length: n }, (_, i) => ({
+    h: (i + offset).toString(16).padStart(64, "0"),
+  }));
+  await sql`INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at)
+    SELECT ${versionId}, j.value ->> 'h', ${size}, ${typed(db.query, new Date().toISOString(), "timestamptz")}
+    FROM ${jsonRows(db.query, hashes)}`.execute(db.query);
+}
 
 const bucket = (env as unknown as { MEDIA_TEST: R2Bucket }).MEDIA_TEST;
 const store: MediaStore = {
@@ -325,11 +341,11 @@ describe("a version's kind", () => {
     if (!refused.ok) expect(refused.error.code).toBe("invalid_input");
     const raw = await attempt(
       rawSql.run(
-        "INSERT INTO core_screen_version (id, kind, state, created_at, created_by, expires_at) VALUES ('scv_kind', 'admin', 'open', '2026', 'u', '2999')",
+        "INSERT INTO core_screen_version (id, kind, state, created_at, created_by, expires_at) VALUES ('scv_kind', 'admin', 'open', '2026-01-01T00:00:00.000Z', 'u', '2999-01-01T00:00:00.000Z')",
       ),
     );
     expect(raw.ok).toBe(false);
-    if (!raw.ok) expect(raw.error.message).toMatch(/CHECK constraint failed/);
+    if (!raw.ok) expect(databaseFailure(raw.error).kind).toBe("check");
   });
 });
 
@@ -497,11 +513,7 @@ describe("the manifest's checks", () => {
 
   it("refuses a version's file past its 1000th, before its bytes are stored", async () => {
     const version = await begin();
-    await rawSql.run(
-      "INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at) SELECT ?, printf('%064x', value + 4096), 0, '2026' FROM json_each(?)",
-      version.id,
-      JSON.stringify(Array.from({ length: SCREEN_VERSION_LIMITS.maxFiles }, (_, i) => i)),
-    );
+    await uploadRows(version.id, SCREEN_VERSION_LIMITS.maxFiles, 0, 4096);
     const bytes = text(`one too many ${version.id}`);
     const result = await attempt(put(version.id, bytes));
     expect(result.ok).toBe(false);
@@ -538,7 +550,7 @@ describe("a sealed version never changes", () => {
       "DELETE FROM core_screen_blob WHERE sha256 IN (SELECT sha256 FROM core_screen_version_file WHERE version_id = ?1)",
       // One of the last ten: kept.
       "DELETE FROM core_screen_version WHERE id = ?1",
-      "INSERT INTO core_screen_version (id, kind, state, created_at, created_by, sealed_at, sealed_by, manifest, manifest_sha256, entry, contract, build_tool, file_count, total_bytes) VALUES (?1 || 'x', 'web', 'sealed', '2026', 'u', '2026', 'u', '{}', 'x', 'index.html', 'v1', 't', 0, 0)",
+      "INSERT INTO core_screen_version (id, kind, state, created_at, created_by, sealed_at, sealed_by, manifest, manifest_sha256, entry, contract, build_tool, file_count, total_bytes) VALUES (?1 || 'x', 'web', 'sealed', '2026-01-01T00:00:00.000Z', 'u', '2026-01-01T00:00:00.000Z', 'u', '{}', 'x', 'index.html', 'v1', 't', 0, 0)",
     ];
     for (const statement of refusals) {
       const result = await attempt(rawSql.run(statement, id));
@@ -552,45 +564,49 @@ describe("a sealed version never changes", () => {
     expect(files?.n).toBe(3);
   });
 
-  it("is not replaced by INSERT OR REPLACE, which fires no delete trigger (review M2)", async () => {
-    const { id } = await store3("replace");
-    const replaced = await attempt(
-      rawSql.run(
-        "INSERT OR REPLACE INTO core_screen_version (id, kind, state, created_at, created_by, expires_at) VALUES (?, 'web', 'open', ?, 'u', '2999-01-01')",
+  // INSERT OR REPLACE is SQLite's own statement: Postgres has none, so the case is SQLite's.
+  it.skipIf(onPostgres(db.query))(
+    "is not replaced by INSERT OR REPLACE, which fires no delete trigger (review M2)",
+    async () => {
+      const { id } = await store3("replace");
+      const replaced = await attempt(
+        rawSql.run(
+          "INSERT OR REPLACE INTO core_screen_version (id, kind, state, created_at, created_by, expires_at) VALUES (?, 'web', 'open', ?, 'u', '2999-01-01')",
+          id,
+          new Date().toISOString(),
+        ),
+      );
+      expect(replaced.ok).toBe(false);
+      if (!replaced.ok) expect(replaced.error.message).toMatch(/core_screen_version_open_first/);
+      const file = await screenVersionFile(db.query, id, "index.html");
+      const before = await rawSql.first(
+        "SELECT * FROM core_screen_blob WHERE sha256 = ?",
+        file?.sha256,
+      );
+      // A held file's row is kept as it is: the replace is ignored, not applied.
+      await rawSql.run(
+        "INSERT OR REPLACE INTO core_screen_blob (sha256, size, object_key, stored_at, last_put_at) VALUES (?, 999, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+        file?.sha256,
+        `screens/${file?.sha256}/scv_${"Z".repeat(26)}`,
+      );
+      expect(
+        await rawSql.first("SELECT * FROM core_screen_blob WHERE sha256 = ?", file?.sha256),
+      ).toEqual(before);
+      // Nor is another file's row taken out by reusing its key.
+      const other = await screenVersionFile(db.query, id, "assets/app.js");
+      await rawSql.run(
+        "INSERT OR REPLACE INTO core_screen_blob (sha256, size, object_key, stored_at, last_put_at) VALUES (?, 1, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
+        "d".repeat(64),
+        other?.objectKey,
+      );
+      expect(await screenVersionFile(db.query, id, "assets/app.js")).toEqual(other);
+      const versionRow = await rawSql.first(
+        "SELECT state, manifest IS NOT NULL AS m FROM core_screen_version WHERE id = ?",
         id,
-        new Date().toISOString(),
-      ),
-    );
-    expect(replaced.ok).toBe(false);
-    if (!replaced.ok) expect(replaced.error.message).toMatch(/core_screen_version_open_first/);
-    const file = await screenVersionFile(db.query, id, "index.html");
-    const before = await rawSql.first(
-      "SELECT * FROM core_screen_blob WHERE sha256 = ?",
-      file?.sha256,
-    );
-    // A held file's row is kept as it is: the replace is ignored, not applied.
-    await rawSql.run(
-      "INSERT OR REPLACE INTO core_screen_blob (sha256, size, object_key, stored_at, last_put_at) VALUES (?, 999, ?, '2026', '2026')",
-      file?.sha256,
-      `screens/${file?.sha256}/scv_${"Z".repeat(26)}`,
-    );
-    expect(
-      await rawSql.first("SELECT * FROM core_screen_blob WHERE sha256 = ?", file?.sha256),
-    ).toEqual(before);
-    // Nor is another file's row taken out by reusing its key.
-    const other = await screenVersionFile(db.query, id, "assets/app.js");
-    await rawSql.run(
-      "INSERT OR REPLACE INTO core_screen_blob (sha256, size, object_key, stored_at, last_put_at) VALUES (?, 1, ?, '2026', '2026')",
-      "d".repeat(64),
-      other?.objectKey,
-    );
-    expect(await screenVersionFile(db.query, id, "assets/app.js")).toEqual(other);
-    const versionRow = await rawSql.first(
-      "SELECT state, manifest IS NOT NULL AS m FROM core_screen_version WHERE id = ?",
-      id,
-    );
-    expect(versionRow).toEqual({ state: "sealed", m: 1 });
-  });
+      );
+      expect(versionRow).toEqual({ state: "sealed", m: 1 });
+    },
+  );
 
   it("keeps a file's key to its own hash and version, whatever inserts the row (review B1)", async () => {
     for (const key of [
@@ -601,13 +617,13 @@ describe("a sealed version never changes", () => {
     ]) {
       const result = await attempt(
         rawSql.run(
-          "INSERT INTO core_screen_blob (sha256, size, object_key, stored_at, last_put_at) VALUES (?, 1, ?, '2026', '2026')",
+          "INSERT INTO core_screen_blob (sha256, size, object_key, stored_at, last_put_at) VALUES (?, 1, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
           "a".repeat(64),
           key,
         ),
       );
       expect(result.ok, key).toBe(false);
-      if (!result.ok) expect(result.error.message, key).toMatch(/CHECK constraint failed/);
+      if (!result.ok) expect(databaseFailure(result.error).kind, key).toBe("check");
     }
   });
 
@@ -758,17 +774,10 @@ describe("the retention rule and the sweep", () => {
 
   it("counts a version's files and bytes in the write, at the SDK's limits", async () => {
     const version = await begin();
-    const rows = (n: number, size: number) =>
-      rawSql.run(
-        "INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at) SELECT ?, printf('%064x', value), ?, '2026' FROM json_each(?)",
-        version.id,
-        size,
-        JSON.stringify(Array.from({ length: n }, (_, i) => i)),
-      );
-    await rows(SCREEN_VERSION_LIMITS.maxFiles, 0);
+    await uploadRows(version.id, SCREEN_VERSION_LIMITS.maxFiles, 0);
     const many = await attempt(
       rawSql.run(
-        "INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at) VALUES (?, ?, 0, '2026')",
+        "INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at) VALUES (?, ?, 0, '2026-01-01T00:00:00.000Z')",
         version.id,
         "e".repeat(64),
       ),
@@ -777,14 +786,14 @@ describe("the retention rule and the sweep", () => {
     if (!many.ok) expect(many.error.message).toMatch(/core_screen_version_too_many_files/);
     const other = await begin();
     await rawSql.run(
-      "INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at) VALUES (?, ?, ?, '2026')",
+      "INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at) VALUES (?, ?, ?, '2026-01-01T00:00:00.000Z')",
       other.id,
       "e".repeat(64),
       SCREEN_VERSION_LIMITS.maxTotalBytes,
     );
     const over = await attempt(
       rawSql.run(
-        "INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at) VALUES (?, ?, 1, '2026')",
+        "INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at) VALUES (?, ?, 1, '2026-01-01T00:00:00.000Z')",
         other.id,
         "f".repeat(64),
       ),
@@ -913,9 +922,9 @@ describe.skipIf(clientScopesHeld())("another client (criterion 7, as far as vers
     );
     expect(into.ok).toBe(false);
     if (!into.ok) expect(into.error.code).toBe("not_found");
-    const count = await otherDatabase
-      .prepare("SELECT count(*) AS n FROM core_screen_version_file")
-      .first<{ n: number }>();
+    const count = await otherRawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_screen_version_file",
+    );
     expect(count?.n).toBe(0);
   });
 });

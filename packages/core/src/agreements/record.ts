@@ -13,7 +13,7 @@
 // (INSERT … SELECT … WHERE), and a guard row after it fails the whole batch when it was not
 // (migration 1071): so "what was shown" is checked against the record as it is at commit, and a
 // write that slipped in between refuses the acceptance (`changed`) with nothing written.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, typed } from "@composable-os/db";
 import type { RecordPointSpec } from "@composable-os/sdk";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
 import { ConflictError, NotFoundError } from "../errors.ts";
@@ -481,7 +481,8 @@ export function acceptanceStatements(
     input.rp.point,
     input.decision,
     input.read.fingerprint,
-    canonicalJson(input.read.snapshot),
+    // A SELECT list gives Postgres no column to infer a type from: the jsonb and the instant say.
+    typed(db, canonicalJson(input.read.snapshot), "jsonb"),
     input.wording?.documentId ?? null,
     input.wording?.versionId ?? null,
     input.personId,
@@ -489,22 +490,28 @@ export function acceptanceStatements(
     input.how,
     input.channel,
     input.typedName ?? null,
-    input.signature === undefined || input.signature === null
-      ? null
-      : JSON.stringify(input.signature),
+    typed(
+      db,
+      input.signature === undefined || input.signature === null
+        ? null
+        : JSON.stringify(input.signature),
+      "jsonb",
+    ),
     input.note ?? null,
     input.handoverId ?? null,
     input.startedBy ?? null,
     input.recordedBy ?? null,
     input.accountId ?? null,
     input.email,
-    input.now,
+    typed(db, input.now, "timestamptz"),
   ];
   const conditions = [
     ...input.read.checks.map(
       (check) =>
         sql`EXISTS (SELECT 1 FROM ${sql.table(check.source)} r WHERE r.id = ${check.id}${sql.join(
-          check.columns.map(([c, v]) => sql` AND r.${sql.ref(c)} IS ${v as string}`),
+          check.columns.map(
+            ([c, v]) => sql` AND r.${sql.ref(c)} IS NOT DISTINCT FROM ${v as string}`,
+          ),
           sql``,
         )})`,
     ),

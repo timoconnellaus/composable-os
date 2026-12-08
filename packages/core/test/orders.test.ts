@@ -3,6 +3,7 @@
 // Acceptance criteria 3 (prices are the host's), 4 and 5 as far as they live in the host (the
 // gatekeeper and the webhook route are the other half), 7 (guest checkout), 9 (currency), 10
 // (isolation, with test/audiences-isolation.test.ts) and 12a (deposit).
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -848,7 +849,7 @@ describe("the engine's hook when a record moves (ADR 0426)", () => {
         "SELECT value FROM core_settings WHERE key = ?",
         `hook_saw_${order.id}`,
       )) as { value: string } | null;
-      expect(row?.value).toBe("12000");
+      expect(jsonColumn(row?.value)).toBe(12000);
 
       const second = await start(outside(alice.principal), [{ id: general }]);
       await expect(run("order.cancel", { id: second.id }, staff())).rejects.toThrow();

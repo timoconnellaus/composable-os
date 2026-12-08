@@ -7,7 +7,7 @@
 // permission) reads who has confirmed; no AI actor does, and none confirms, lists or changes who
 // must read. An AI's publish request carries a suggestion and the approver chooses.
 
-import { jsonColumn } from "@composable-os/db";
+import { dialectValue, jsonColumn } from "@composable-os/db";
 import {
   defineExtension,
   defineTool,
@@ -325,7 +325,12 @@ describe("confirming (criterion 4)", () => {
     await confirm(admin, id, version);
     const where = "WHERE object_type = ? AND record_id = ? AND account_id = ?";
     await expect(
-      rawSql.run(`UPDATE core_publish_ack SET confirmed_at = 'x' ${where}`, PROC, id, admin.id),
+      rawSql.run(
+        `UPDATE core_publish_ack SET confirmed_at = '2031-01-01T00:00:00.000Z' ${where}`,
+        PROC,
+        id,
+        admin.id,
+      ),
     ).rejects.toThrow(/core_publish_ack_immutable/);
     await expect(
       rawSql.run(`DELETE FROM core_publish_ack ${where}`, PROC, id, admin.id),
@@ -333,7 +338,7 @@ describe("confirming (criterion 4)", () => {
     // Not for a version that is not current, nor for someone else's dead account.
     await expect(
       rawSql.run(
-        "INSERT INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, 'x')",
+        "INSERT INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '2031-01-01T00:00:00.000Z')",
         PROC,
         id,
         version + 5,
@@ -553,7 +558,12 @@ describe("the review of PR #340", () => {
     await confirm(admin, id, version);
     await expect(
       rawSql.run(
-        "INSERT OR REPLACE INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '1999-01-01')",
+        dialectValue(db, {
+          postgres:
+            "INSERT INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '1999-01-01') ON CONFLICT (object_type, record_id, version, account_id) DO UPDATE SET confirmed_at = excluded.confirmed_at",
+          sqlite:
+            "INSERT OR REPLACE INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '1999-01-01')",
+        }),
         PROC,
         id,
         version,

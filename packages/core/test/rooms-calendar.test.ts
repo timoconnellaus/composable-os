@@ -8,8 +8,6 @@
 //
 // The triggers read the database's clock (a claim that has ended is history), so the records here
 // are years ahead of any real clock.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -20,7 +18,7 @@ import {
   objectTableOf,
   runRecurringDue,
 } from "../src/index.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -625,43 +623,18 @@ describe("what the calendar costs", () => {
     for (let i = 0; i < statements.length; i += 200)
       await rawSql.batch(statements.slice(i, i + 200));
 
-    let queries = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") queries += 1;
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        if (prop === "batch") {
-          return (list: D1PreparedStatement[]) => {
-            queries += list.length;
-            return target.batch(list);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    // Every statement the call runs, counted the same on both databases.
+    const meter = meterDatabase();
     const out = (await invokeByName(
       "rooms.week",
       { from: "2031-08-01", to: "2031-08-02", roomIds: ids },
-      tool(staff, { db: createCrmDb(metered) }),
+      tool(staff, { db: meter.db }),
     )) as { claims: { title: string }[]; truncated: boolean };
     expect(out.claims).toHaveLength(600);
     expect(out.truncated).toBe(false);
     expect(new Set(out.claims.map((c) => c.title))).toEqual(new Set(["Room use"]));
     // The pipeline's own reads, the shipped check, the caller's rights, the settings, the claims,
     // one per occupying object with claims and one for the rooms' names.
-    expect(queries).toBeLessThan(20);
+    expect(meter.statements).toBeLessThan(20);
   });
 });
