@@ -98,6 +98,9 @@ For a `work` object. Screen standard: a day's-work screen (D1 to D6).
 | `empty` | yes | Message key, the binding's own (U34.6) |
 | `density` | yes | `"roomy"` or `"compact"` (U34.5) |
 
+`act.inPlace` is set only where the row shows everything the action will do (U30, amended 2026-12-08). A
+waiting state without it opens the item, and the action is on the sheet with what it depends on.
+
 The pattern's (as steps 1 and 2 built them): opening on what waits, the count, the Done filter,
 undo by the reverse move, a final move held five seconds, the sheet beside the list, a full-width
 button under the row on a phone, refresh on live updates.

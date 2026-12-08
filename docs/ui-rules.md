@@ -526,6 +526,14 @@ number. A row that only opens the order's page breaks it.
 
 **Source:** ADR 1080; Material and Apple bottom sheets.
 
+**Amended 2026-12-08 (the owner):** a row acts in place only when the row shows everything the
+action will do. Otherwise the row has no button: pressing it opens the item, and the action is
+there with what it depends on. On the Tradies work orders list a row carried "Text again" and
+"Pass back", and the owner could not tell what had been texted or what would be sent: "I would
+open their record - then it might show the message chain with a quick follow up prepared that I
+can send in one press." "Send invoice" on a row that shows the invoice's number, amount and who it
+goes to passes. "Text again" on a row that shows neither the last text nor the next one breaks it.
+
 ### U31. A tab exists because someone goes there to do something
 
 **Rule:** a place's tab is a job someone comes to do. Records reached from somewhere else show on
