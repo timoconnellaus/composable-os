@@ -280,6 +280,10 @@ export const MODULE_STATE = {
     "the directory per host env; it keys every client's environment by client",
   ],
   "packages/db/src/handle.ts#databases": ["client", "the database each handle reaches, by handle"],
+  "packages/db/src/postgres.ts#statementOf": [
+    "client",
+    "keyed by one failed statement's error object, gone with it: the statement's text, no value",
+  ],
   "packages/db/src/postgres.ts#uniqueColumns": [
     "client",
     "keyed by the connection, then the client's schema and an index's name: the index's column names, no row",

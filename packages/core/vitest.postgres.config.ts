@@ -78,10 +78,10 @@ const internalReasons: Plugin = {
     if (process.env.COS_POSTGRES_REASONS !== "1") return null;
     const file = id.split("?")[0] ?? "";
     if (file.endsWith("/packages/db/src/database-error.ts")) {
-      const constructor = "super(failure.message, options);";
-      if (!code.includes(constructor)) throw new Error("database-error.ts no longer says so");
+      const superCall = "super(failure.message, options);";
+      if (!code.includes(superCall)) throw new Error("database-error.ts no longer says so");
       return code.replace(
-        constructor,
+        superCall,
         'super(`${failure.message}${options?.statement ? ` IN ${options.statement.replace(/\\s+/g, " ").slice(0, 400)}` : ""}`, options);',
       );
     }

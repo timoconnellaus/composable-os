@@ -10,7 +10,10 @@ const args = process.argv.slice(2);
 const named = args.some((arg) => !arg.startsWith("-"));
 const flags = args.filter((arg) => arg.startsWith("-"));
 
-const runs = [["vitest.config.ts", args], ...(!named ? [["vitest.postgres.config.ts", flags]] : [])];
+const runs = [
+  ["vitest.config.ts", args],
+  ...(!named ? [["vitest.postgres.config.ts", flags]] : []),
+];
 for (const [config, runArgs] of runs) {
   const run = spawnSync("vitest", ["run", "-c", config, ...runArgs], { stdio: "inherit" });
   if (run.error) throw run.error;

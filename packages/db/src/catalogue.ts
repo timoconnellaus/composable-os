@@ -68,14 +68,17 @@ export async function catalogue(
     SELECT name, type, tbl_name, sql FROM sqlite_master
     WHERE type IN (${sql.join(kinds)}) AND substr(name, 1, 7) <> 'sqlite_'
       AND substr(name, 1, 4) <> '_cf_'
-    ORDER BY name
   `.execute(kysely);
-  return rows.map((row) => ({
-    name: row.name,
-    type: row.type,
-    table: row.tbl_name,
-    sql: row.type === "table" ? null : row.sql,
-  }));
+  // Ordered here, not by SQLite: a sort there reads sqlite_master's rows a second time (D1's
+  // rows_read, which the cost tests hold to one scan).
+  return rows
+    .map((row) => ({
+      name: row.name,
+      type: row.type,
+      table: row.tbl_name,
+      sql: row.type === "table" ? null : row.sql,
+    }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 /** The columns of `table` in the schema, in their order; none when there is no such table. */

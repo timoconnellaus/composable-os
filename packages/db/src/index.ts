@@ -23,6 +23,7 @@ export {
   migrationNumber,
 } from "./migrate.ts";
 export {
+  type CastType,
   type Dialect,
   dialectOf,
   dialectSql,
@@ -36,7 +37,6 @@ export {
   onPostgres,
   rawQuery,
   typed,
-  type CastType,
 } from "./overlap.ts";
 export type * from "./schema.ts";
 

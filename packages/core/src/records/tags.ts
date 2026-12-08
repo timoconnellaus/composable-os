@@ -1,6 +1,6 @@
 // Tags on any record (core_tags + polymorphic core_record_tags). Shared by person, organisation
 // and later task/extension operations.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, dialectSql } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { newId } from "../ids.ts";
@@ -27,9 +27,14 @@ export async function loadTags(
     .select(["rt.record_id", "t.name"])
     .where("rt.object_type", "=", object)
     .where("rt.record_id", "in", jsonList(recordIds))
-    // SQLite's NOCASE folded ASCII only, as lower() does there; on both, the name breaks a tie.
-    .orderBy(sql`lower(t.name)`)
-    .orderBy("t.name")
+    // Postgres has no NOCASE (core_tags.name is unique on lower(name) there); SQLite's NOCASE
+    // folded ASCII only, as lower() does. On D1 the NOCASE order walks the name's index.
+    .orderBy(
+      dialectSql(db, {
+        postgres: () => sql`lower(t.name), t.name`,
+        sqlite: () => sql`t.name COLLATE NOCASE`,
+      }),
+    )
     .execute();
   for (const row of rows) result.get(row.record_id)?.push(row.name);
   return result;
