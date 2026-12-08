@@ -13,7 +13,7 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { manifestSchema, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import planExtension from "../../../packages/core/test/fixtures/onlineplan/index.ts";
@@ -251,7 +251,7 @@ describe("a subscription through the fake provider", () => {
     );
     await vi.waitFor(
       async () =>
-        expect((await subscription(started.subscriptionId))?.cancel_at_period_end).toBe(1),
+        expect(flag((await subscription(started.subscriptionId))?.cancel_at_period_end)).toBe(true),
       { timeout: 15_000 },
     );
     const orders = await rawSql.first<{ n: number }>(

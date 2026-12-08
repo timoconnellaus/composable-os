@@ -1747,8 +1747,8 @@ describe("the calendar feed on the shipped pack (step 5, criterion 9)", () => {
     expect(row?.tool).toBe("x.rostering.feedRotate");
     // Not in the audit log, a tool run's record or a notice.
     for (const query of [
-      "SELECT input || coalesce(result, '') || coalesce(error, '') AS t FROM core_audit",
-      "SELECT coalesce(error, '') || logs || operations AS t FROM core_extension_runs",
+      "SELECT CAST(input AS text) || coalesce(CAST(result AS text), '') || coalesce(CAST(error AS text), '') AS t FROM core_audit",
+      "SELECT coalesce(CAST(error AS text), '') || CAST(logs AS text) || CAST(operations AS text) AS t FROM core_extension_runs",
       "SELECT title || coalesce(body, '') AS t FROM core_notifications",
     ]) {
       const results = await rawSql.all<{ t: string }>(query);

@@ -9,7 +9,7 @@ import {
   installShippedExtensions,
   seedRecordId,
 } from "@composable-os/core";
-import { catalogue, tableColumns } from "@composable-os/db";
+import { catalogue, flag, tableColumns } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { call, createAdmin, db, extensionRow, host, unique } from "./helpers.ts";
@@ -115,10 +115,10 @@ describe("install", () => {
     expect(deal?.place?.key).toBe("sales");
     expect(lead?.place?.order).toBeLessThan(deal?.place?.order ?? 0);
     expect(deal?.fields.find((f) => f.name === "leads.lead")?.readOnly).toBe(true);
-    const automations = await rawSql.all<{ enabled: number }>(
+    const automations = await rawSql.all<{ enabled: unknown }>(
       "SELECT enabled FROM core_automations WHERE extension_id = 'leads' AND removed_at IS NULL",
     );
-    expect(automations.map((a) => a.enabled)).toEqual([0, 0]);
+    expect(automations.map((a) => flag(a.enabled))).toEqual([false, false]);
   });
 
   it("ships its views, tabs, panel and record actions", async () => {

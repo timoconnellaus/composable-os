@@ -397,7 +397,8 @@ describe("invoicing a job (step 8)", () => {
         new Date().toISOString(),
       );
     await expect(claim(job.tiling)).rejects.toThrow(
-      /UNIQUE constraint failed: core_billable_claim\.object, core_billable_claim\.record_id/,
+      // SQLite's words, or Postgres's for the same key.
+      /UNIQUE constraint failed: core_billable_claim\.object, core_billable_claim\.record_id|duplicate key value violates unique constraint "core_billable_claim/,
     );
     // The same row for a record nobody holds is taken: the refusal was the claim already made.
     await claim(job.draftEstimate);

@@ -30,7 +30,7 @@ import {
   settleRoutineText,
   textReach,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -381,7 +381,8 @@ describe("which number is textable (ADR 0673)", { timeout: 60_000 }, () => {
     const phone = mobile();
     const who = await member("person-added", phone);
     const row = await confirmAndText(await booking(who));
-    expect(row).toMatchObject({ status: "sent", routine: 1, recipient: "", body: null });
+    expect(row).toMatchObject({ status: "sent", recipient: "", body: null });
+    expect(flag(row.routine)).toBe(true);
     expect(row.cost_minor).toBe(PRICE);
     const sent = await sentTo(phone.to);
     expect(sent).toHaveLength(1);
@@ -502,7 +503,8 @@ describe("only the host's routine messages send a text (ADR 0672)", { timeout: 6
     );
     const runId = await confirm(bookingId);
     const text = await textOf(bookingId, runId);
-    expect(text).toMatchObject({ status: "held", routine: 0 });
+    expect(text.status).toBe("held");
+    expect(flag(text.routine)).toBe(false);
     await sendReadyTexts({ db: db.query, integrations }, { ids: [text.id] });
     const waiting = await rowById(text.id);
     expect(waiting.status).toBe("waiting");

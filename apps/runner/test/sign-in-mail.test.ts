@@ -22,7 +22,7 @@ import {
   signInMailCall,
   signInMailState,
 } from "@composable-os/core";
-import { jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
@@ -116,7 +116,7 @@ describe("the host's sign-in mail", () => {
     const row = await rawSql.first(
       "SELECT auto_approvable, auto_approve FROM core_outbound_kind WHERE tag = 'fake.signin'",
     );
-    expect(row).toEqual({ auto_approvable: 1, auto_approve: 0 });
+    expect([flag(row?.auto_approvable), flag(row?.auto_approve)]).toEqual([true, false]);
     const state = await signInMailState(db.query);
     expect(state).toMatchObject({ ready: false, kind: { tag: "fake.signin" } });
     expect(state.problem).toContain('"Send sign-in codes" (fake.signin)');

@@ -145,8 +145,9 @@ describe("a pack's tool called by an enrolled device (ADR 0781)", () => {
     // The tool's call is the device's; the record.create inside it is the extension's.
     const audits = await rawSql.all<{ operation: string; actor: string }>(
       `SELECT operation, actor FROM core_audit WHERE operation IN (?, 'record.create')
-       AND at >= datetime('now', '-5 minutes') AND (user_id = ? OR CAST(origin AS text) LIKE ?) ORDER BY at`,
+       AND at >= ? AND (user_id = ? OR CAST(origin AS text) LIKE ?) ORDER BY at`,
       `x.${id}.log`,
+      new Date(Date.now() - 5 * 60_000).toISOString(),
       deviceId,
       `%${id}%`,
     );

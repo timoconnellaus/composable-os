@@ -153,7 +153,7 @@ describe("a product's setup on a new business", () => {
 
     // Every call is audited as the system user, origin product-setup, with the entry's key.
     const audit = await rawSql.all<{ operation: string; user_id: string; origin: string }>(
-      "SELECT operation, user_id, origin FROM core_audit WHERE json_extract(origin, '$.automationId') = 'product-setup' AND operation != 'record.get' AND operation NOT LIKE '%.list' AND operation != 'settings.get'",
+      "SELECT operation, user_id, origin FROM core_audit WHERE origin ->> 'automationId' = 'product-setup' AND operation != 'record.get' AND operation NOT LIKE '%.list' AND operation != 'settings.get'",
     );
     const byKey = new Map(
       audit.map((a) => [(jsonColumn(a.origin) as { setupKey: string }).setupKey, a]),
@@ -169,7 +169,7 @@ describe("a product's setup on a new business", () => {
     // A second run changes nothing: no write is made, and the ledger is as it was.
     const writes = () =>
       count(
-        "SELECT count(*) AS n FROM core_audit WHERE json_extract(origin, '$.automationId') = 'product-setup' AND operation IN ('record.create', 'record.update', 'extensionSettings.update', 'settings.update', 'fieldOptions.add')",
+        "SELECT count(*) AS n FROM core_audit WHERE origin ->> 'automationId' = 'product-setup' AND operation IN ('record.create', 'record.update', 'extensionSettings.update', 'settings.update', 'fieldOptions.add')",
       );
     const before = await writes();
     const second = await run(fixtureProduct);

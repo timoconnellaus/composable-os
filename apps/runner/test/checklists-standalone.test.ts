@@ -22,7 +22,7 @@ import {
   runChecklistDue,
   toOperationError,
 } from "@composable-os/core";
-import { jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -372,7 +372,7 @@ describe("each due day gets one run that anyone who may do it ticks", () => {
       ["DELETE FROM core_checklist_run WHERE id = ?", [row?.id], "core_checklist_closed"],
       ["DELETE FROM core_checklist_tick WHERE run_id = ?", [row?.id], "core_checklist_fixed"],
       [
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES ('ckt_late', ?, 0, 'cleared', ?, ?, 0, ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES ('ckt_late', ?, 0, 'cleared', ?, ?, false, ?)",
         [row?.id, first.id, first.id, new Date().toISOString()],
         "core_checklist_closed",
       ],
@@ -463,7 +463,7 @@ describe("only someone allowed ticks, for every writer", () => {
     const open = await runRow(forMembers);
     expect(
       await dbError(
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, 0, ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, false, ?)",
         newId("checklistTick"),
         open?.id,
         viewer.id,
@@ -474,7 +474,7 @@ describe("only someone allowed ticks, for every writer", () => {
     // And one on someone's behalf by anyone who does not manage checklists.
     expect(
       await dbError(
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, on_behalf_why, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, 1, 'covering', ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, on_behalf_why, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, true, 'covering', ?)",
         newId("checklistTick"),
         open?.id,
         member.id,
@@ -529,7 +529,7 @@ describe("only someone allowed ticks, for every writer", () => {
     const at = (s: number) => new Date(s * 1000).toISOString();
     const tickAt = (when: string) =>
       dbError(
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, 0, ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, false, ?)",
         newId("checklistTick"),
         open?.id,
         person.id,
@@ -647,7 +647,7 @@ describe("those who manage checklists", () => {
     expect(told.every((n) => line(n).includes("Alarm on") && !line(n).includes("Lock up"))).toBe(
       true,
     );
-    expect(told.every((n) => n.human_only === 1)).toBe(true);
+    expect(told.every((n) => flag(n.human_only))).toBe(true);
     // How each day went: the managers'.
     const history = await run<{
       days: { run: string; state: string; missed: string[]; finishedBy: string | null }[];
@@ -697,12 +697,18 @@ describe("those who manage checklists", () => {
     // before this manager in the order it read them (older ids).
     const now = new Date().toISOString();
     const ids = Array.from({ length: 520 }, (_, i) => newId("user", 1_000_000 + i));
-    await rawSql.run(
-      `INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, granted_permissions)
-       SELECT j.value, 'Granted ' || j.key, 'granted' || j.key || '@example.com', 1, ?1, ?1, 'member', '["records:publish"]' FROM json_each(?2) j`,
-      now,
-      JSON.stringify(ids),
+    const rows = ids.map((userId, i) =>
+      rawSql.statement(
+        `INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, granted_permissions)
+         VALUES (?, ?, ?, true, ?, ?, 'member', '["records:publish"]')`,
+        userId,
+        `Granted ${i}`,
+        `granted${i}@example.com`,
+        now,
+        now,
+      ),
     );
+    for (let i = 0; i < rows.length; i += 100) await rawSql.batch(rows.slice(i, i + 100));
     const manager = await account(unique("Zed Ze"));
     await run(
       "user.setPermissions",
@@ -900,7 +906,7 @@ describe("with Bookings and Programs installed: one coach role (ADR 0990)", () =
     const open = await runRow(id);
     expect(
       await dbError(
-        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, 0, ?)",
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, false, ?)",
         newId("checklistTick"),
         open?.id,
         earlier.id,

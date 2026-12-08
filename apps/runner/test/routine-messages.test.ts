@@ -30,7 +30,7 @@ import {
   releaseWaitingRoutineMessages,
   sendHostRoutineMessage,
 } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { createCrmDb, flag, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -428,7 +428,8 @@ describe("a row per channel", { timeout: 60_000 }, () => {
     expect(text?.body).toMatch(
       /^Example Gym: Booked: Strength, \w+day \d+ \w+ at \d{1,2}:\d\d [ap]m\. Reply STOP to stop$/,
     );
-    expect(text).toMatchObject({ segments: 1, recipient: "+61400000000", routine: 1 });
+    expect(text).toMatchObject({ segments: 1, recipient: "+61400000000" });
+    expect(flag(text?.routine)).toBe(true);
     // The log never shows the number, even while the text waits to go.
     const log = await run<{ items: { id: string; recipient: string }[] }>(
       "routineMail.log",
@@ -465,11 +466,11 @@ describe("a row per channel", { timeout: 60_000 }, () => {
       { reach: reachOf(everyone, everyone) },
     );
     const rows = await rowsOf(b.bookingId, runId);
-    expect(rows.map((r) => [r.channel, r.routine, r.status])).toEqual([
-      ["email", 0, "ready"],
+    expect(rows.map((r) => [r.channel, flag(r.routine), r.status])).toEqual([
+      ["email", false, "ready"],
       // Held for a person: never `ready`, the state a sender acts on (the review of PR #339).
-      ["push", 0, "held"],
-      ["text", 0, "held"],
+      ["push", false, "held"],
+      ["text", false, "held"],
     ]);
     for (const row of rows.filter((r) => r.channel !== "text")) {
       expect(row.held_reason).toMatch(/no person stands behind bookings\.class \S+'s title \(ai\)/);
@@ -870,7 +871,8 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
       { now: middayNow() },
     );
     const email = (await rowsOf(b.bookingId, runId)).find((r) => r.channel === "email");
-    expect(email).toMatchObject({ status: "ready", routine: 1 });
+    expect(email?.status).toBe("ready");
+    expect(flag(email?.routine)).toBe(true);
     await run("routineMail.settings.update", { siteOrigin: "https://moved.example" }, staff());
     try {
       const sent = await integrations.sendRoutineMessage?.({

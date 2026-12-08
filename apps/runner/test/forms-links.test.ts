@@ -113,7 +113,7 @@ async function finished(automation: string, recordId: string, count = 1) {
   await vi.waitFor(
     async () => {
       const rows = await rawSql.all<{ status: string }>(
-        "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND test = 0",
+        "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND NOT test",
         automation,
         recordId,
       );
@@ -724,7 +724,7 @@ describe("a personal link never waits for a person (the review's M1)", { timeout
     const runId = unique("arn_");
     const now = new Date().toISOString();
     await rawSql.run(
-      "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object, record_id, status, test, started_at, updated_at) VALUES (?, 'bookings.feedbackAfterClass', 'bookings', '{\"type\":\"dateRelative\"}', ?, ?, 'running', 0, ?, ?)",
+      "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object, record_id, status, test, started_at, updated_at) VALUES (?, 'bookings.feedbackAfterClass', 'bookings', '{\"type\":\"dateRelative\"}', ?, ?, 'running', false, ?, ?)",
       runId,
       BOOKING,
       booking.bookingId,

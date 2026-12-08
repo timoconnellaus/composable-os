@@ -47,6 +47,10 @@ async function ship(shipped: boolean): Promise<void> {
   }
   manifest.tools.cancel.customerFields = { [ORDER]: ["status"] };
   const now = new Date().toISOString();
+  const definition = await rawSql.first<{ definition: string }>(
+    "SELECT definition FROM core_extension_objects WHERE name = ?",
+    ORDER,
+  );
   await rawSql.batch([
     rawSql.statement(
       "UPDATE core_extensions SET source = ?, manifest = ? WHERE id = ?",
@@ -55,8 +59,8 @@ async function ship(shipped: boolean): Promise<void> {
       id,
     ),
     rawSql.statement(
-      "UPDATE core_extension_objects SET definition = json_set(definition, '$.customer', json(?)), updated_at = ? WHERE name = ?",
-      JSON.stringify(customer),
+      "UPDATE core_extension_objects SET definition = ?, updated_at = ? WHERE name = ?",
+      JSON.stringify({ ...jsonColumn(definition?.definition ?? "{}"), customer }),
       now,
       ORDER,
     ),

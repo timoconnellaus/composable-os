@@ -179,8 +179,9 @@ async function refundSpend(db: Db, month: string, segments: number, cost: number
   await db
     .updateTable("core_text_spend")
     .set({
-      segments: sql`MAX(0, segments - ${segments})`,
-      estimated_minor: sql`MAX(0, estimated_minor - ${cost})`,
+      // Never below nothing (a CASE: SQLite's scalar MAX is not Postgres's GREATEST).
+      segments: sql`CASE WHEN segments > ${segments} THEN segments - ${segments} ELSE 0 END`,
+      estimated_minor: sql`CASE WHEN estimated_minor > ${cost} THEN estimated_minor - ${cost} ELSE 0 END`,
       updated_at: now,
     })
     .where("month", "=", month)
