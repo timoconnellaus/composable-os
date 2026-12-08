@@ -4,8 +4,8 @@
 // duplicate's id replaced by the survivor's (once). Found from the schema's own metadata, so it
 // covers Deals, Leads and any AI-written extension alike.
 
-import { jsonColumn } from "@composable-os/db";
-import { CompiledQuery, type SqlBool, sql } from "kysely";
+import { catalogue, jsonColumn, onPostgres } from "@composable-os/db";
+import { CompiledQuery } from "kysely";
 import type { HandlerContext } from "../operation.ts";
 
 const IDENT = /^[a-z][a-z0-9_]*$/;
@@ -26,13 +26,9 @@ export async function relationColumnsTo(
       .where("type", "=", "relation")
       .where("column_name", "is not", null)
       .execute(),
-    ctx.db
-      .selectFrom("sqlite_master" as never)
-      .select(sql<string>`name`.as("name"))
-      .where(sql<SqlBool>`type = 'table' AND name GLOB 'x_*'`)
-      .execute(),
+    catalogue(ctx.db, ["table"]),
   ]);
-  const live = new Set(tables.map((t) => (t as { name: string }).name));
+  const live = new Set(tables.filter((t) => t.name.startsWith("x_")).map((t) => t.name));
   const out: { table: string; column: string; many: boolean }[] = [];
   for (const field of fields) {
     if (!live.has(field.table_name) || !field.column_name) continue;
@@ -60,6 +56,28 @@ export async function queueRepointRelations(
     const c = q(column);
     if (!many) {
       ctx.write(CompiledQuery.raw(`UPDATE ${t} SET ${c} = ? WHERE ${c} = ?`, [toId, fromId]));
+      continue;
+    }
+    if (onPostgres(ctx.db)) {
+      // The many-relation's JSON array of ids (text, as the reconciler writes it), the duplicate's
+      // id replaced by the survivor's once, in the array's order.
+      ctx.write(
+        CompiledQuery.raw(
+          `UPDATE ${t} SET ${c} = (
+             SELECT CAST(jsonb_agg(v ORDER BY k) AS text) FROM (
+               SELECT CASE WHEN j.value = $1 THEN $2 ELSE j.value END AS v, min(j.k) AS k
+               FROM jsonb_array_elements_text(CAST(${t}.${c} AS jsonb)) WITH ORDINALITY AS j(value, k)
+               GROUP BY 1
+             ) AS moved
+           )
+           WHERE CASE
+             WHEN left(CAST(${c} AS text), 1) = '[' AND pg_input_is_valid(CAST(${c} AS text), 'jsonb')
+             THEN jsonb_exists(CAST(${c} AS jsonb), $1)
+             ELSE false
+           END`,
+          [fromId, toId],
+        ),
+      );
       continue;
     }
     ctx.write(

@@ -1,3 +1,4 @@
+import { catalogue, jsonColumn } from "@composable-os/db";
 // Stage 65 step 4 (ADR 0923): the file source. A list exported from a booking system, uploaded by
 // a person with bookingSystem:manage: decoded by its content, mapped (suggested, given or saved),
 // dry run without writing anything, and loaded exactly as the dry run said or refused. Every row
@@ -138,8 +139,10 @@ async function copyState() {
 
 /** Every row of every table, as text, that contains one of `needles` (case-insensitive). */
 async function findAnywhere(needles: readonly string[]) {
-  const tables = await rawSql.all<{ name: string }>(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search%' AND name <> 'd1_migrations'",
+  const tables = (await catalogue(db, ["table"])).filter(
+    (t) =>
+      !["sqlite_", "_cf_", "core_search"].some((p) => t.name.startsWith(p)) &&
+      t.name !== "d1_migrations",
   );
   const hits: string[] = [];
   const lower = needles.map((n) => n.toLowerCase());
@@ -285,9 +288,9 @@ describe("the dry run and the load", () => {
     const audit = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'outside.file.load' ORDER BY at DESC, id DESC LIMIT 1",
     );
-    expect(audit?.input).not.toContain(tag);
-    expect(audit?.result ?? "").not.toContain(tag);
-    expect(audit?.result ?? "").not.toContain("avery");
+    expect(JSON.stringify(jsonColumn(audit?.input ?? null))).not.toContain(tag);
+    expect(JSON.stringify(jsonColumn(audit?.result ?? null))).not.toContain(tag);
+    expect(JSON.stringify(jsonColumn(audit?.result ?? null))).not.toContain("avery");
     // The next export of the same shape loads with the saved mapping.
     const settings = await call<{ mappings: Record<string, unknown> }>(
       "outside.settings.get",

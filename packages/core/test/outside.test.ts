@@ -1,3 +1,4 @@
+import { jsonColumn, tableColumns } from "@composable-os/db";
 // Stage 65 step 3 (ADR 0922): the booking system's copy in core. Lists read through the contract
 // (the fake booking system, and the file source) and planned into one batch that replaces the copy
 // of their kind; matching by address, never merged; links by hand kept across loads; erased
@@ -100,10 +101,17 @@ async function outsidePerson(ref: string) {
 }
 
 async function personRow(id: string) {
-  return rawSql.first<Record<string, unknown>>(
-    "SELECT p.*, (SELECT group_concat(email) FROM core_person_emails WHERE person_id = p.id) AS emails FROM core_person p WHERE id = ?",
-    id,
-  );
+  return rawSql
+    .first<Record<string, unknown>>("SELECT p.* FROM core_person p WHERE id = ?", id)
+    .then(async (row) => {
+      if (!row) return row;
+      // The addresses, in their own statement (group_concat is SQLite's), in a fixed order.
+      const emails = await rawSql.all<{ email: string }>(
+        "SELECT email FROM core_person_emails WHERE person_id = ? ORDER BY id",
+        id,
+      );
+      return { ...row, emails: emails.length ? emails.map((e) => e.email).join(",") : null };
+    });
 }
 
 async function createPerson(admin: ActingUser, emails: string[]) {
@@ -278,11 +286,7 @@ describe("the booking system's copy", () => {
     ).map((r) => r.person_ref);
     expect(memberships).not.toContain("fake-person-005");
     expect(memberships).toContain("fake-person-007");
-    const columns = (
-      await rawSql.all<{
-        name: string;
-      }>("SELECT name FROM pragma_table_info('core_outside_person')")
-    ).map((r) => r.name);
+    const columns = await tableColumns(db, "core_outside_person");
     expect(columns.some((c) => /phone|birth|card|note|postal/.test(c))).toBe(false);
     expect(state.people.length).toBe(12);
   });
@@ -414,8 +418,9 @@ describe("the booking system's copy", () => {
     const audit = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'outside.link' ORDER BY at DESC LIMIT 1",
     );
-    expect(audit?.input ?? "").not.toContain("fake-person-003");
-    expect(audit?.input ?? "").toContain("the parent on the mailbox");
+    const input = JSON.stringify(jsonColumn(audit?.input ?? null));
+    expect(input).not.toContain("fake-person-003");
+    expect(input).toContain("the parent on the mailbox");
 
     // A ref not in the current list is refused.
     expect(

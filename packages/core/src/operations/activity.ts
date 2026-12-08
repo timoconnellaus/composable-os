@@ -919,7 +919,11 @@ export const activityUpdate = defineOperation({
           ...(level !== beforeLevel ? { level } : {}),
           ...(kind && kindId !== beforeKindId
             ? // Evidence is copied from the kind at write and never taken away (step 7).
-              { kind_id: kindId, evidence: sql<0 | 1>`max(evidence, ${kind.evidence ? 1 : 0})` }
+              {
+                kind_id: kindId,
+                // A kind with evidence sets it; one without leaves it as it was.
+                evidence: kind.evidence ? 1 : sql<0 | 1>`evidence`,
+              }
             : {}),
           ...(sections !== undefined
             ? { sections: sections ? JSON.stringify(sections) : null }

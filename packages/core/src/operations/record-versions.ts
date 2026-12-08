@@ -28,7 +28,7 @@
 // shows what would go live against what is live, and applies only while the working copy is
 // exactly what was asked for.
 
-import { jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { type CompiledQuery, sql } from "kysely";
 import { z } from "zod";
 import { NotFoundError, ValidationError } from "../errors.ts";
@@ -171,14 +171,14 @@ interface VersionRow {
 
 const summaryOf = (row: VersionRow) => ({
   version: Number(row.version),
-  current: Number(row.current) === 1,
+  current: flag(row.current),
   publishedAt: row.published_at,
   publishedBy: row.published_by,
   requestedBy: row.requested_by,
   requestedVia: row.requested_via,
   note: row.note,
   bytes: Number(row.bytes),
-  readAgain: row.read_again === null ? null : Number(row.read_again) === 1,
+  readAgain: row.read_again === null ? null : flag(row.read_again),
 });
 
 export const recordPublish = defineOperation({
@@ -461,7 +461,7 @@ export const recordPublishDue = defineOperation({
       const version = await nextVersion(ctx, object.name, due.record_id);
       // Scheduled before the object asked anyone to confirm: it asks (ADR 0702).
       const readAgain = object.publishable.acknowledge
-        ? due.read_again === null || Number(due.read_again) === 1
+        ? due.read_again === null || flag(due.read_again)
         : null;
       ctx.write(
         ...publishWrites(object, due.record_id, version, due, {
@@ -563,7 +563,7 @@ async function readVersion(
   id: string,
   version: number | undefined,
 ): Promise<VersionRow> {
-  const which = version === undefined ? sql`current = 1` : sql`version = ${version}`;
+  const which = version === undefined ? sql`current` : sql`version = ${version}`;
   const rows = await sql<VersionRow>`
     SELECT version, current, content, bytes, published_at, published_by, requested_by,
       requested_via, note, read_again
@@ -602,15 +602,15 @@ export const recordCompareVersions = defineOperation({
   async handler(input, ctx) {
     const object = requirePublishable(input.object);
     const record = await requireRecord(ctx, object, input.id);
-    const from = JSON.parse(
+    const from = jsonColumn<Record<string, unknown>>(
       (await readVersion(ctx, object.name, input.id, input.from)).content ?? "{}",
-    ) as Record<string, unknown>;
+    );
     const to =
       input.to === undefined
         ? Object.fromEntries(object.publishable.content.map((f) => [f, record.values[f] ?? null]))
-        : (JSON.parse(
+        : jsonColumn<Record<string, unknown>>(
             (await readVersion(ctx, object.name, input.id, input.to)).content ?? "{}",
-          ) as Record<string, unknown>);
+          );
     const fields = [...new Set([...object.publishable.content, ...Object.keys(from)])];
     const changes = fields
       .filter((f) => JSON.stringify(from[f] ?? null) !== JSON.stringify(to[f] ?? null))

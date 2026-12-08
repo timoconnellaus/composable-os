@@ -6,7 +6,7 @@
 // hand brings them back, by ref or by address. Merge moves links without losing, doubling or
 // misattaching one; removal is a person's with bookingSystem:manage, never an AI's. Against real D1.
 
-import { jsonColumn } from "@composable-os/db";
+import { catalogue, jsonColumn, onPostgres } from "@composable-os/db";
 import {
   directSession,
   FakeBookingSystem,
@@ -176,8 +176,10 @@ async function createPerson(admin: ActingUser, emails: string[], name = unique("
 
 /** Every row of every table, as text, that contains one of `needles` (case-insensitive). */
 async function findAnywhere(needles: readonly string[]) {
-  const tables = await rawSql.all<{ name: string }>(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search%' AND name <> 'd1_migrations'",
+  const tables = (await catalogue(db, ["table"])).filter(
+    (t) =>
+      !["sqlite_", "_cf_", "core_search"].some((p) => t.name.startsWith(p)) &&
+      t.name !== "d1_migrations",
   );
   const hits: { table: string; needle: string; row: string }[] = [];
   const lower = needles.map((n) => n.toLowerCase());
@@ -436,7 +438,7 @@ describe("erase reaches the booking system's copy", () => {
       "SELECT id FROM core_outside_list WHERE kind = 'members' AND state = 'current'",
     );
     await rawSql.run(
-      "INSERT INTO core_outside_person (ref, list_id, address, address_folded, member_status, active, why_kept) VALUES (?, ?, NULL, NULL, 'member', 1, 'member'), (?, ?, ?, ?, 'member', 1, 'member')",
+      "INSERT INTO core_outside_person (ref, list_id, address, address_folded, member_status, active, why_kept) VALUES (?, ?, NULL, NULL, 'member', true, 'member'), (?, ?, ?, ?, 'member', true, 'member')",
       f.ref(1),
       list?.id,
       `${f.tag}-hand`,
@@ -1162,7 +1164,9 @@ describe("removing the copy", () => {
 
   it("is not held by anything: no trigger or write guard sits on the copy's tables", async () => {
     const results = await rawSql.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name LIKE 'core_outside%'",
+      onPostgres(db)
+        ? "SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND NOT t.tgisinternal AND c.relname LIKE 'core_outside%'"
+        : "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name LIKE 'core_outside%'",
     );
     expect(results).toEqual([]);
   });

@@ -166,7 +166,7 @@ describe("the cost of a load", () => {
           NOW,
         ),
         rawSql.statement(
-          "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, 1, 0, ?)",
+          "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, true, 0, ?)",
           `eml_cost${i}`,
           `per_cost${i}`,
           `cost${i}@cost.example.com`,

@@ -4,6 +4,7 @@
 // columns ADR 0019 keeps on purpose). Also: the organisation equivalent (which keeps a body a person
 // is still on, rewritten without its terms; ADR 0320 amendment), sync dropping an erased
 // address on re-ingest, the erase log and its re-apply, and the per-store helpers.
+import { catalogue } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -104,8 +105,8 @@ async function findAnywhere(
   skip: (table: string, row: Record<string, unknown>) => Record<string, unknown> | null = (_t, r) =>
     r,
 ) {
-  const tables = await rawSql.all<{ name: string }>(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search%' AND name <> 'd1_migrations'",
+  const tables = (await catalogue(db, ["table"])).filter(
+    ({ name }) => !name.startsWith("core_search") && name !== "d1_migrations",
   );
   const hits: { table: string; needle: string; row: string }[] = [];
   const lower = needles.map((n) => n.toLowerCase());
@@ -422,7 +423,7 @@ describe("person.erase reaches every store", () => {
     const sessionId = `ses_${unique("s")}`;
     await rawSql.batch([
       rawSql.statement(
-        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
         customerId,
         person.id,
         email,

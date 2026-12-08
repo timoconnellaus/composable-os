@@ -1,7 +1,7 @@
 // organisation.* operations, mirroring person.*: create/get/update/list/delete/restore, the batch
 // variants, merge and erase. Name, domains, parent and owner are timeline-worthy (the field
 // registry flags them), so updates to them post system activities automatically.
-import { type CoreDatabase, flag } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
@@ -736,7 +736,7 @@ export const organisationList = defineOperation({
       id: row.id,
       name: row.name,
       primaryDomain: row.primary_domain,
-      domains: JSON.parse(row.domains) as string[],
+      domains: jsonColumn<string[]>(row.domains),
       website: row.website,
       industry: row.industry,
       parentId: row.parent_id,
@@ -744,7 +744,7 @@ export const organisationList = defineOperation({
       ownerId: row.owner_id,
       avatarKey: row.avatar_key,
       currentPeopleCount: Number(row.current_people_count),
-      tags: JSON.parse(row.tags) as string[],
+      tags: jsonColumn<string[]>(row.tags),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));

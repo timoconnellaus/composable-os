@@ -22,6 +22,7 @@
 // An item that fails when read is left out for FAILED_ITEM_MS (in the isolate), its error logged
 // once, and listed for admins (`host.unreadable`): one bad item costs one failed statement.
 
+import { dialectValue, jsonColumn } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { clientState } from "../client-scope.ts";
 import { cacheApiWidgetCache, visibilityScope, widgetCacheKey } from "../dashboards/cache.ts";
@@ -292,16 +293,25 @@ export async function visiblePackItems(viewer: Viewer): Promise<VisiblePackItem[
 
 const scalarOf = (query: string) => `(SELECT value FROM (\n${query}\n) LIMIT 1)`;
 
-const columnOf = (item: VisiblePackItem, index: number) =>
-  `json_array(${scalarOf(item.today)}${item.compare ? `, ${scalarOf(item.compare.sql)}` : ""}) AS c${index}`;
+/** An array of a statement's values: `json_array` on D1, `jsonb_build_array` on Postgres. */
+type ArrayOf = "json_array" | "jsonb_build_array";
+
+const arrayOf = (db: Viewer["ctx"]["db"]): ArrayOf =>
+  dialectValue(db, { postgres: "jsonb_build_array", sqlite: "json_array" });
+
+const columnOf = (item: VisiblePackItem, index: number, array: ArrayOf = "json_array") =>
+  `${array}(${scalarOf(item.today)}${item.compare ? `, ${scalarOf(item.compare.sql)}` : ""}) AS c${index}`;
 
 /** The items as statements: at most ITEM_COLUMNS columns and MAX_COMBINED_SQL_LENGTH each. */
-export function chunksOf(items: readonly VisiblePackItem[]): VisiblePackItem[][] {
+export function chunksOf(
+  items: readonly VisiblePackItem[],
+  array: ArrayOf = "json_array",
+): VisiblePackItem[][] {
   const chunks: VisiblePackItem[][] = [];
   let current: VisiblePackItem[] = [];
   let length = 0;
   for (const item of items) {
-    const size = columnOf(item, ITEM_COLUMNS).length + 2;
+    const size = columnOf(item, ITEM_COLUMNS, array).length + 2;
     if (
       current.length &&
       (current.length >= ITEM_COLUMNS || length + size > MAX_COMBINED_SQL_LENGTH - 16)
@@ -329,7 +339,8 @@ async function runChunk(
   names: ReadonlySet<string>,
 ): Promise<[number, number | null][]> {
   const { ctx } = viewer;
-  const sql = `SELECT ${chunk.map(columnOf).join(", ")}`;
+  const array = arrayOf(ctx.db);
+  const sql = `SELECT ${chunk.map((item, i) => columnOf(item, i, array)).join(", ")}`;
   const uses = Math.max(...chunk.map((i) => i.uses));
   const params = paramsOf(viewer.windows).slice(0, uses);
   const cache = ctx.widgetCache ?? cacheApiWidgetCache();
@@ -354,9 +365,11 @@ async function runChunk(
   const row = result.rows[0] ?? {};
   const values: Stored = chunk.map((item, i) => {
     const raw = row[`c${i}`];
+    // D1 returns the array as JSON text, Postgres as the array the driver parsed.
     let pair: unknown[] = [];
     try {
-      pair = typeof raw === "string" ? (JSON.parse(raw) as unknown[]) : [];
+      const parsed: unknown = raw === null || raw === undefined ? [] : jsonColumn(raw);
+      pair = Array.isArray(parsed) ? parsed : [];
     } catch {
       pair = [];
     }
@@ -421,7 +434,7 @@ export async function packItemValues(
   const names = await schemaNames(viewer.ctx.db);
   const out: PlacedItem[] = [];
   const results = await Promise.all(
-    chunksOf(items).map(async (chunk) => {
+    chunksOf(items, arrayOf(viewer.ctx.db)).map(async (chunk) => {
       try {
         return { chunk, values: await runChunk(viewer, chunk, names) };
       } catch {

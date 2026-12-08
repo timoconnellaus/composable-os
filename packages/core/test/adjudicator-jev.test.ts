@@ -4,6 +4,7 @@
 // escalates with the rule named; every unavailable reason escalates (judge_unavailable); the
 // eligibility limits of ADR 0204 unchanged; shadow mode records Jev verdicts; spend counted in the
 // verdict's batch; judge.test and judge.setKey for human admins only, the key never stored.
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -116,7 +117,7 @@ async function queue(promise: Promise<unknown>): Promise<PendingApproval> {
 
 async function setMode(mode: "off" | "shadow" | "active", extra: Record<string, unknown> = {}) {
   await rawSql.run(
-    "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
+    "INSERT INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     JSON.stringify({ mode, threshold: 0.8, enabledAt: "2000-01-01T00:00:00.000Z", ...extra }),
     new Date().toISOString(),
   );
@@ -170,7 +171,7 @@ describe("the Jev reviewer", () => {
       outcome: "recorded",
       reason: `Allowed by rule 1: ${rules[0]?.text}`,
     });
-    const judgement = JSON.parse(String(row?.judgement));
+    const judgement = jsonColumn(row?.judgement);
     expect(judgement).toMatchObject({ rules: 4, thresholds: POLICY_THRESHOLDS });
     expect(judgement.allowedBy).toMatchObject({ rule: 1 });
     expect(await status(p.actionId)).toBe("pending");
@@ -283,8 +284,8 @@ describe("the Jev reviewer", () => {
       expect(calls).toHaveLength(0);
       expect(await status(p.actionId)).toBe("pending");
       const row = await verdictRow(p.actionId);
-      expect(JSON.parse(String(row?.judgement))).toMatchObject({ unavailable: reason });
-      expect(JSON.parse(String(row?.error))).toMatchObject({ code: "judge_unavailable" });
+      expect(jsonColumn(row?.judgement)).toMatchObject({ unavailable: reason });
+      expect(jsonColumn(row?.error)).toMatchObject({ code: "judge_unavailable" });
     },
   );
 
