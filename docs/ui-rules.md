@@ -710,3 +710,25 @@ alone on a step breaks it when nothing beside it says what was taken, done, sent
 
 **Source:** the owner's review of the work order's design, 2026-12-08; Nielsen, match between
 system and the real world.
+
+### U39. Name a thing by the name people already use
+
+**Rule:** where the business or its trade has a usual term ("clear pricing", "lock-in contract",
+"work order"), use it. Don't re-describe it as a phrase about the reader, and don't cut the word
+that carries the meaning to make a line shorter. This holds for every word a person reads: a
+screen, a message, a website.
+
+**Why:** a reason to switch was written as "No contract, and a price you can see". The owner
+(2026-12-08): "This is common AI phrasing. It feels weird. I would have said: no lock-in contract
+and clear pricing." The line swapped two terms the trade already has for a phrase the reader must
+translate back, and dropped "lock-in", the word the claim was about. Both came from writing for
+rhythm instead of naming the thing.
+
+**Check:** would the reader say this phrase out loud to a colleague? If they would use a plainer,
+standard term, use that. Read each claim without its rhythm: every word in it is needed for it to
+be true, and no word it needs is missing.
+
+**Example:** "No lock-in contract and clear pricing" passes. "No contract, and a price you can
+see" breaks it twice; so does "software that works the way you do".
+
+**Source:** the owner's review of the Tradies landing page's reasons, 2026-12-08; U6.

@@ -34,3 +34,8 @@ changed, and their reason in their own words. A reason that comes up twice becom
 - 2026-12-08, one work order's progress steps (the Tradies staff app, `design/apps/trade/staff/work-order`):
   the first step read "Taken". "What does 'taken' mean here - it's ambiguous." He asked for the
   cause and a rule rather than a fix: U38, a label is understood by itself.
+- 2026-12-08, the Tradies landing page's reasons to switch: "No contract, and a price you can see"
+  was rejected. "This is common AI phrasing. It feels weird. I would have said: no lock-in contract
+  and clear pricing." The rule from it is U39, name a thing by the name people already use. The
+  three reasons as agreed: no lock-in contract and clear pricing; route planning for the whole
+  team, included; built for real estate agency work.
