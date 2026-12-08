@@ -6,7 +6,13 @@
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { runnerCallerProps } from "@composable-os/db/client-entries";
+import {
+  clientSchemaName,
+  hyperdriveConnection,
+  useHyperdriveConnection,
+} from "@composable-os/db/postgres-fleet";
 import { clientPacks } from "@composable-os/db/registry";
+import { meterSchemas } from "@composable-os/db/testing/database-meter";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { twoClientRegistryDb } from "@composable-os/db/testing/two-clients-db";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -39,7 +45,26 @@ const counted = {
   take: (where: Target, id: string, part: number) => real.take?.(where, id, part),
   outcome: (where: Target, id: string) => real.outcome?.(where, id),
 };
-const meteredEnv = { ...(env as object), CLIENT_DB_QUERIES: counted } as unknown as Env;
+// A fleet on Postgres sends no statement through the query path: each client's database is its
+// schema, reached through HYPERDRIVE. There the statements are counted by the schema each unit
+// runs in, through a binding of the test's own whose connection is the meter's.
+const hyperdrive =
+  (env as { COS_REGISTRY?: string; HYPERDRIVE?: { connectionString: string } }).COS_REGISTRY ===
+  "postgres"
+    ? (env as unknown as { HYPERDRIVE: { connectionString: string } }).HYPERDRIVE
+    : null;
+const bySchema = hyperdrive ? meterSchemas(hyperdriveConnection(hyperdrive)) : null;
+const meteredHyperdrive = hyperdrive ? { connectionString: hyperdrive.connectionString } : null;
+if (bySchema && meteredHyperdrive) useHyperdriveConnection(meteredHyperdrive, bySchema.connection);
+const meteredEnv = {
+  ...(env as object),
+  CLIENT_DB_QUERIES: counted,
+  ...(meteredHyperdrive ? { HYPERDRIVE: meteredHyperdrive } : {}),
+} as unknown as Env;
+/** Each client's schema, for the counts on Postgres. */
+const clientOfSchema = new Map(
+  Object.values(TWO_CLIENTS).map((c) => [clientSchemaName(c.id), c.id] as const),
+);
 
 function entry(): Runner {
   const ctx = createExecutionContext();
@@ -50,10 +75,15 @@ function entry(): Runner {
 /** One request's install for `client`, and what it sent to each client's database. */
 async function installFor(client: string) {
   sent.clear();
+  bySchema?.reset();
   const results = (await entry().callAs(client, "installShipped", [])) as {
     id: string;
     outcome: string;
   }[];
+  for (const [schema, n] of bySchema?.sent ?? []) {
+    const id = clientOfSchema.get(schema);
+    if (id) sent.set(id, (sent.get(id) ?? 0) + n);
+  }
   return { results, sent: Object.fromEntries(sent) as Record<string, number> };
 }
 

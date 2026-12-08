@@ -1238,18 +1238,31 @@ here (CONTRIBUTING.md, Working in parallel).
   `jsonb` (now on its text, by the value's opening quote). `shipped-stamp`'s product setup case
   passes once `postgres` is merged in (its `it.fails` turned CI red): no known failure is left in
   the two-client list, and `draft-scope` passes whole.
-  **Left of step 10:** 32 of the runner's files, not listed: most fail on a pack's own
+  **The runner's remaining files** (branch `postgres-7-runner2`): 113 of the runner's 129 files run
+  on Postgres (97 before), and the two-client `products.test.ts`. The connection drops CI and the
+  shared local Postgres showed ("Connection terminated unexpectedly", "too many clients") came from
+  each unit of work opening its own connection, which Hyperdrive pools and queues but a test run
+  takes from Postgres directly: the test harness takes a refused or dropped connect again, backing
+  off (`packages/db/testing/postgres-connect-retry.ts`; only the connect, so no statement runs
+  twice). Source: `person.find` matched `lower(emails)` on `jsonb` (now on its text). The rest
+  were the tests' own reads: flags compared with `0`/`1` (now through `flag`), `jsonb` compared
+  as a string or concatenated (`toEqual`, `CAST(… AS text)`), Postgres's DDL (`text COLLATE "C"`),
+  `json_each` over 200 ids (two parts of 100), SQLite's `OR REPLACE` shapes (D1 only); a payment
+  meeting the expiry sweep (`order_stale`, a refusal Postgres's concurrency makes real), an earlier
+  case's held email ahead on the gatekeeper (decided first), and the preview copy's fill (a schema
+  copy: the build tests' timeout is 90 s). `today.get`'s count is on a handle of its own (the
+  file's handle also carried the background runs of the records made before it; CI counted 32 for
+  28), core's `agreement-copy` index check reads the index's definition on Postgres (the planner
+  scans a table of a handful of rows), and `products.test.ts` counts each client's statements by
+  the schema each unit runs in (`meterSchemas`, through a binding whose connection is the meter's:
+  `useHyperdriveConnection`, tests only). Known failure: offers' code batch (`c.active = 1` in
+  `packs/offers/tools.ts`, the packs sessions' SQL).
+  **Left of step 10:** 16 of the runner's files, not listed: they fail on a pack's own
   SQL that Postgres refuses or reads otherwise (`round` of a double, `instr`, `printf`,
   `julianday`, `strftime`, `date()`, `substr` of a `timestamptz`, a column not grouped; in
   `packs/`, step 8's query SQL: bookings, deals, equipment, jobs, leads, memberships, programs, shop,
-  ticketing), a few on the shared local Postgres's connection cap under a 500-way race
-  (`ticketing`, `cooling-off-bookings`), and the rest on a value read otherwise in a case or two
-  (`automations`, `automations-only-with`, `bookings-attendance`, `bookings-messages` and
-  `routine-mail` (Bookings quarantined at install), `build-extension`, `deferred-runs`,
-  `jobs-acceptance`, `offers`, `programs`, `programs-coach`, `rostering-checklists`,
-  `routine-mail-reads`, `routine-messages`, `run-as`, `runtime`, `states`); `products.test.ts`'s
-  statement count over `CLIENT_DB_QUERIES` (a meter over the client's handle on Postgres);
-  `HostBindings.DB`'s `D1Database` half and the apps' `Env.DB` from `wrangler types` (the switch).
+  ticketing), the packs sessions' work; `HostBindings.DB`'s `D1Database` half and the apps'
+  `Env.DB` from `wrangler types` (the switch).
   Not this step's: the operator's readers and writers and bundling `registry.sql` and the baseline
   (step 11); the Workers' `HYPERDRIVE` binding and `COS_REGISTRY` in wrangler, the deploy engine, a
   single-client deployment on Postgres and local development (step 12).

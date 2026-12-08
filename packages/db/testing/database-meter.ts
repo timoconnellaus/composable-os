@@ -298,3 +298,77 @@ export function meterPostgres(
   };
   return tally.meter(make(connection), "postgres");
 }
+
+/**
+ * Statements sent through `pool`, counted by the schema each unit runs in (the first schema of
+ * the path the unit sets): what a fleet on Postgres sends each client's database, as the D1
+ * fleet's tests count what cos-client-db's query path carries for each client. The unit's own
+ * statements (its start, the lock, the path) are not counted, as `meterPostgres` counts.
+ */
+export function meterSchemas(pool: MeteredPool): {
+  connection: MeteredPool;
+  /** Statements by schema since the last reset. */
+  readonly sent: ReadonlyMap<string, number>;
+  reset(): void;
+} {
+  const sent = new Map<string, number>();
+  const unitOf = (unit: { submit(wire: Wire): unknown }): void => {
+    const submit = unit.submit;
+    unit.submit = (wire: Wire) => {
+      let pending: string | null = null;
+      let path = false;
+      let schema: string | null = null;
+      const counted = new Proxy(wire, {
+        get(target, key) {
+          if (key === "parse") {
+            return (query: { text: string }) => {
+              path = /^SELECT set_config\('search_path', /.test(query.text);
+              pending = PROLOGUE.some((re) => re.test(query.text)) ? null : query.text;
+              return target.parse(query);
+            };
+          }
+          if (key === "bind") {
+            return (config: { values: unknown[] }) => {
+              if (path) {
+                const first =
+                  String(config.values[0] ?? "")
+                    .split(",")[0]
+                    ?.trim() ?? "";
+                schema = first.replace(/^"(.*)"$/, "$1") || null;
+              }
+              if (pending !== null && schema !== null) {
+                sent.set(schema, (sent.get(schema) ?? 0) + 1);
+              }
+              pending = null;
+              path = false;
+              return target.bind(config);
+            };
+          }
+          const value = Reflect.get(target, key);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+      return submit.call(unit, counted);
+    };
+  };
+  const connection: MeteredPool = {
+    async connect() {
+      const client = await pool.connect();
+      return new Proxy(client, {
+        get(target, key) {
+          if (key === "query") {
+            return (query: unknown, ...rest: unknown[]) => {
+              if (query && typeof (query as { submit?: unknown }).submit === "function") {
+                unitOf(query as { submit(wire: Wire): unknown });
+              }
+              return (target.query as (...args: unknown[]) => unknown)(query, ...rest);
+            };
+          }
+          const value = Reflect.get(target, key);
+          return typeof value === "function" ? value.bind(target) : value;
+        },
+      });
+    },
+  };
+  return { connection, sent, reset: () => sent.clear() };
+}

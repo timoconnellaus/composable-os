@@ -73,6 +73,18 @@ export interface HyperdriveLike {
 const connections = new WeakMap<object, PostgresConnection>();
 
 /**
+ * Tests only: `hyperdriveConnection(binding)` answers `connection` (a meter over the fleet's
+ * connection, @composable-os/db/testing/database-meter's `meterSchemas`), so a host given that
+ * binding sends every unit through it.
+ */
+export function useHyperdriveConnection(
+  binding: HyperdriveLike,
+  connection: PostgresConnection,
+): void {
+  connections.set(binding, connection);
+}
+
+/**
  * The connection source over a Hyperdrive binding, one per binding object (so the handle's caches
  * keyed by it are one per deployment): each unit gets a pg client of its own, connected for it and
  * ended when it is released. Hyperdrive answers the connect itself (1 to 2 ms) and keeps the
