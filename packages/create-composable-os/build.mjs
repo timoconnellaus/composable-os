@@ -19,7 +19,8 @@ await build({
   target: "node22",
   banner: { js: "#!/usr/bin/env node" },
   legalComments: "none",
-  external: ["typescript", "esbuild"],
+  // pg requires pg-native only when asked for (`new pg.native.Pool`), which cos never does.
+  external: ["typescript", "esbuild", "pg-native"],
 });
 chmodSync(join(here, "dist", "cli.js"), 0o755);
 chmodSync(join(here, "dist", "create.js"), 0o755);
