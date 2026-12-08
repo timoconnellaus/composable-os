@@ -218,6 +218,19 @@ export function numberPlaceholders(text: string): string {
 }
 
 /**
+ * A statement's text as the Postgres handle sends it during the overlap: core's raw statements
+ * (`CompiledQuery.raw`, 400-odd of them) are written with SQLite's `?` placeholders, which the
+ * handle numbers `$1…` here, so no call site needs the handle. Text that already has a `$N` (all
+ * Kysely builds, a statement written in Postgres's form) or a `$` body is left alone. Postgres's `jsonb ?`
+ * operator is therefore written `jsonb_exists(…)` until the switch, when this goes.
+ */
+export function overlapStatement(text: string): string {
+  // `$`: a function's body (a trigger's), Postgres's own, where `?` is jsonb's operator.
+  if (!text.includes("?") || /\$\d|\$\$/.test(text)) return text;
+  return numberPlaceholders(text);
+}
+
+/**
  * `CompiledQuery.raw(text, parameters)` for the database `db` reaches, the text written with
  * `?` placeholders: on Postgres they are numbered `$1…`. For core's raw statements until the
  * switch, which writes them with `$N` (or as Kysely's `sql`) and drops this.

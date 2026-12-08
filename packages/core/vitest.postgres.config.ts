@@ -76,7 +76,9 @@ const internalReasons: Plugin = {
   enforce: "pre",
   transform(code, id) {
     if (process.env.COS_POSTGRES_REASONS !== "1") return null;
-    const file = id.split("?")[0] ?? "";
+    // A file imported as text (`?raw`) is left as it is.
+    if (id.includes("?")) return null;
+    const file = id;
     if (file.endsWith("/packages/db/src/database-error.ts")) {
       const superCall = "super(failure.message, options);";
       if (!code.includes(superCall)) throw new Error("database-error.ts no longer says so");
