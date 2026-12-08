@@ -24,6 +24,7 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db } from "./helpers.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
 
@@ -240,9 +241,9 @@ describe("the Bookings dashboard (criterion 16)", () => {
   });
 
   it("ships its saved views", async () => {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ manifest: string }>(
       "SELECT manifest FROM core_extensions WHERE id = 'bookings'",
-    ).first<{ manifest: string }>();
+    );
     const manifest = JSON.parse(row?.manifest ?? "{}") as { views: Record<string, unknown> };
     expect(Object.keys(manifest.views)).toEqual(
       expect.arrayContaining(["noShowsThisMonth", "lateCancelsThisMonth"]),

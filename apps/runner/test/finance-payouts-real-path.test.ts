@@ -19,6 +19,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import boxOfficeExtension from "../../../packages/core/test/fixtures/boxoffice/index.ts";
 import planExtension from "../../../packages/core/test/fixtures/onlineplan/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, unique } from "./helpers.ts";
 
 const integrations = integrationRuntime(env);
@@ -124,11 +125,10 @@ describe("a payout of what the fake provider was really paid", () => {
     )) as { url: string };
     await pay(checkout.url);
     const paidOf = async (id: string) =>
-      env.DB.prepare(
+      rawSql.first<{ payment_ref: string }>(
         "SELECT payment_ref FROM core_order_payment WHERE order_id = ? AND outcome = 'applied'",
-      )
-        .bind(id)
-        .first<{ payment_ref: string }>();
+        id,
+      );
     await vi.waitFor(async () => expect(await paidOf(order.id)).not.toBeNull(), {
       timeout: 15_000,
     });
@@ -145,9 +145,10 @@ describe("a payout of what the fake provider was really paid", () => {
     )) as { subscriptionId: string; url: string };
     await pay(started.url);
     const periodOrder = async () =>
-      env.DB.prepare("SELECT id FROM core_order WHERE subscription_id = ?")
-        .bind(started.subscriptionId)
-        .first<{ id: string }>();
+      rawSql.first<{ id: string }>(
+        "SELECT id FROM core_order WHERE subscription_id = ?",
+        started.subscriptionId,
+      );
     await vi.waitFor(
       async () => expect(await paidOf((await periodOrder())?.id ?? "")).not.toBeNull(),
       {
@@ -170,11 +171,10 @@ describe("a payout of what the fake provider was really paid", () => {
     await vi.waitFor(
       async () =>
         expect(
-          await env.DB.prepare(
+          await rawSql.first(
             "SELECT id FROM core_order_refund WHERE order_id = ? AND status = 'confirmed'",
-          )
-            .bind(order.id)
-            .first(),
+            order.id,
+          ),
         ).not.toBeNull(),
       { timeout: 15_000 },
     );

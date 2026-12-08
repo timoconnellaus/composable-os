@@ -530,7 +530,7 @@ async function nativeRoute(
   await limitAttempts(request, env);
   const code = field(input, "code", 20);
   const deviceName = deviceNameSchema(input.deviceName);
-  const signedIn = await staffSignInWithCode(auth, env.DB, email, code, headers);
+  const signedIn = await staffSignInWithCode(auth, db, email, code, headers);
   if (!signedIn) throw invalidCode();
   const subjectId = await activeStaff(db, signedIn.userId);
   return dataReply(await issueDeviceSession(db, { audience: "staff", subjectId }, deviceName, now));

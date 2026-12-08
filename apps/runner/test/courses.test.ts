@@ -34,6 +34,7 @@ import type { Outline } from "../../../packs/courses/outline.ts";
 import { automationHost } from "../src/automations/host.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, refusal, run } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -504,9 +505,7 @@ describe("buying one course (criteria 4 and 7)", () => {
 
 describe("the course subscription (stage 32a, step 3: ADRs 0488 to 0490)", () => {
   const subscriptionOf = (id: string) =>
-    env.DB.prepare("SELECT * FROM core_subscription WHERE id = ?")
-      .bind(id)
-      .first<Record<string, unknown>>();
+    rawSql.first<Record<string, unknown>>("SELECT * FROM core_subscription WHERE id = ?", id);
 
   it("a trial through the provider's page gives every published course, one published later too, until it ends", async () => {
     const planId = await create("courses.plan", {
@@ -748,16 +747,15 @@ describe("progress and session lessons (criteria 8 and 9)", () => {
     // writes under Programs, in the same cascade (one root event, one level deeper).
     const audit = async (operation: string, user?: string) =>
       (
-        await env.DB.prepare(
+        await rawSql.all<{ actor: string; user_id: string; origin: string }>(
           `SELECT actor, user_id, origin FROM core_audit WHERE operation = ?${user ? " AND user_id = ?" : ""} ORDER BY at DESC LIMIT 5`,
+          ...(user ? [operation, user] : [operation]),
         )
-          .bind(...(user ? [operation, user] : [operation]))
-          .all<{ actor: string; user_id: string; origin: string }>()
-      ).results.map((r) => ({ ...r, origin: JSON.parse(r.origin) as Record<string, unknown> }));
-    const users = await env.DB.prepare(
+      ).map((r) => ({ ...r, origin: JSON.parse(r.origin) as Record<string, unknown> }));
+    const users = await rawSql.all<{ id: string; user_id: string }>(
       "SELECT id, user_id FROM core_extensions WHERE id IN ('courses', 'programs')",
-    ).all<{ id: string; user_id: string }>();
-    const userOf = Object.fromEntries(users.results.map((r) => [r.id, r.user_id]));
+    );
+    const userOf = Object.fromEntries(users.map((r) => [r.id, r.user_id]));
     const [call] = await audit("x.programs.assign", userOf.courses);
     expect(call).toMatchObject({
       actor: "automation",
@@ -837,14 +835,13 @@ describe("progress and session lessons (criteria 8 and 9)", () => {
 
 describe("one extension calling another's tool (ADR 0478)", () => {
   it("is refused unless the caller declares it, and runs under the called extension's own permissions", async () => {
-    const row = await env.DB.prepare(
-      "SELECT user_id FROM core_extensions WHERE id = 'courses'",
-    ).first<{
+    const row = await rawSql.first<{
       user_id: string;
-    }>();
-    const user = await env.DB.prepare("SELECT id, email, name FROM core_user WHERE id = ?")
-      .bind(row?.user_id)
-      .first<{ id: string; email: string; name: string }>();
+    }>("SELECT user_id FROM core_extensions WHERE id = 'courses'");
+    const user = await rawSql.first<{ id: string; email: string; name: string }>(
+      "SELECT id, email, name FROM core_user WHERE id = ?",
+      row?.user_id,
+    );
     const person = await createCustomer("assigned-by-hand");
     const asCourses = (operations: string[]) =>
       ({
@@ -897,11 +894,10 @@ describe("one extension calling another's tool (ADR 0478)", () => {
       expect(queued).toMatchObject({ code: "pending_approval" });
       expect(await assignments()).toBe(0);
       const actionId = (queued as { details?: { actionId?: string } }).details?.actionId;
-      const pending = await env.DB.prepare(
+      const pending = await rawSql.first(
         "SELECT actor, operation, status FROM core_pending_action WHERE id = ?",
-      )
-        .bind(actionId)
-        .first();
+        actionId,
+      );
       expect(pending).toEqual({
         actor: "extension",
         operation: "x.programs.assign",

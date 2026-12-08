@@ -13,6 +13,7 @@ import {
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { FIXTURE_FILES, FIXTURE_ID, ITEM } from "./automation-fixture.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { call, context, createAdmin, install } from "./helpers.ts";
 
 let rowsRead = 0;
@@ -72,10 +73,8 @@ async function scans(tables: readonly string[]): Promise<string[]> {
   const found: string[] = [];
   for (const { sql, params } of recorded) {
     if (!/^\s*(SELECT|DELETE|UPDATE|WITH)/i.test(sql)) continue;
-    const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
-      .bind(...params)
-      .all<{ detail: string }>();
-    for (const { detail } of plan.results) {
+    const plan = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params);
+    for (const { detail } of plan) {
       for (const table of tables) {
         if (new RegExp(`^SCAN ${table}\\b`).test(detail) && !/USING .*INDEX/.test(detail)) {
           found.push(`${detail} ← ${sql.slice(0, 120)}`);
@@ -94,14 +93,13 @@ beforeAll(async () => {
   await install(admin, FIXTURE_ID, FIXTURE_FILES);
   // Run history for many automations, so an unindexed read would show.
   const now = Date.now();
-  const statements: D1PreparedStatement[] = [];
+  const statements: RawStatement[] = [];
   for (let i = 0; i < 600; i++) {
     const at = new Date(now - i * 60_000).toISOString();
     const automation = i % 6 === 0 ? AUTOMATION : `other.a${i % 5}`;
     statements.push(
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_automation_runs (id, automation_id, extension_id, workflow_id, trigger, record_object, record_id, status, root_event_id, started_at, updated_at) VALUES (?, ?, 'x', ?, '{}', 'autot.item', ?, ?, ?, ?, ?)",
-      ).bind(
         `arn_${String(i).padStart(26, "0")}`,
         automation,
         `run-${i}`,
@@ -111,13 +109,16 @@ beforeAll(async () => {
         at,
         at,
       ),
-      env.DB.prepare(
+      rawSql.statement(
         "INSERT INTO core_automation_run_records (object_type, record_id, run_id, role, at) VALUES ('autot.item', ?, ?, 'trigger', ?)",
-      ).bind(`rec_${i % 50}`, `arn_${String(i).padStart(26, "0")}`, at),
+        `rec_${i % 50}`,
+        `arn_${String(i).padStart(26, "0")}`,
+        at,
+      ),
     );
   }
   for (let i = 0; i < statements.length; i += 100) {
-    await env.DB.batch(statements.slice(i, i + 100));
+    await rawSql.batch(statements.slice(i, i + 100));
   }
   for (let i = 0; i < 60; i++) {
     await call(admin, "record.create", {
