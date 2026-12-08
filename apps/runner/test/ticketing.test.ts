@@ -46,7 +46,7 @@ import { listedPacks } from "../src/extensions/shipped-list.ts";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { runWorkflows, setPreset } from "./automation-fixture.ts";
-import { rawSql } from "./database.ts";
+import { dialect, rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
@@ -887,12 +887,37 @@ describe("the host's rules (criterion 3)", () => {
 
 // --- Criterion 4: never oversold -----------------------------------------------------------------
 
+/**
+ * How many of the rush's guests are in flight at once. On D1, all 500. On Postgres each unit of
+ * work opens a session of its own (Hyperdrive's local connection, packages/db/testing/
+ * postgres-schema.ts), and the local server's sessions are shared and capped (max_connections 100):
+ * 500 at once is refused as "too many clients" before any place is asked for. A deployment's
+ * Hyperdrive pools its sessions the same way. 20 in flight still race for every place, the last
+ * ones included, and every guest after the 100th asks while others are asking: exactly 100 holds.
+ */
+const RUSH_AT_ONCE = dialect === "postgres" ? 20 : 500;
+
+/** Runs `calls`, at most `limit` in flight at once, each starting as one ends; results in order. */
+async function atMostAtOnce<T>(limit: number, calls: (() => Promise<T>)[]): Promise<T[]> {
+  const results: T[] = new Array(calls.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < calls.length) {
+      const i = next++;
+      results[i] = await (calls[i] as () => Promise<T>)();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, calls.length) }, lane));
+  return results;
+}
+
 describe("never oversold (criterion 4)", () => {
   it("500 guests at once for 100 places in an event pool: exactly 100 orders", async () => {
     // The ticket type has more places than its event: the event's pool is what runs out.
     const { event, types } = await eventWith([{ places: 400 }], 100);
-    const outcomes = await Promise.all(
-      Array.from({ length: 500 }, (_, i) =>
+    const outcomes = await atMostAtOnce(
+      RUSH_AT_ONCE,
+      Array.from({ length: 500 }, (_, i) => () =>
         run<Order>(
           "x.ticketing.orderStart",
           { lines: [{ ticketTypeId: types[0] }], email: `rush${i}.${unique("r")}@buyers.test` },
