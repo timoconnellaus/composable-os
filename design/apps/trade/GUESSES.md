@@ -67,6 +67,7 @@ cast and the model are in [`README.md`](README.md); the options are in [`OPTIONS
 50. With no signal, parts used are kept on the phone and sent later. Is that enough, or must receiving and stocktakes work without signal too? (`use-part`, `receive-delivery`)
 51. Do you say "items" for the total count ("3 parts, 7 items")? (`transfer`, `transfers`)
 52. My day is being drawn in `mobile/my-day.figcraft`; its guesses are that work's to list here.
+53. On the phone the storeperson's Stock tab shows what the Warehouse holds, the parts below minimum first, and a part opens to what each place holds. Is looking enough there, or does Pat order from the supplier on the phone too? (phone `stock`)
 
 ## Invented for the pictures
 

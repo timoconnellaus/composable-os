@@ -217,4 +217,5 @@ screen has a desktop picture and a phone one. The cast and the model the picture
 ## Screens with no options
 
 - The Stock slice's Home (`staff/stock.figcraft`, page Home): [desktop](staff/stock/stock-home.png), [phone](staff/stock/stock-home-phone.png).
+- The storeperson's Stock tab (`mobile/stock.figcraft`), drawn as the crew's Van stock is (option A, picked): [phone](mobile/stock/stock.png), [a part opened](mobile/stock/a-part-opened.png).
 - Each flow's states (an opened item, a sheet, a refusal, an undo, an empty list) are the other pictures in its folder.

@@ -28,7 +28,7 @@ frame's picture is beside the file as `<flow>/<frame-name-in-kebab>.png`.
 | Who | Files in `mobile/` |
 | --- | --- |
 | Crew | `van-stock`, `use-part`, `transfer`, `my-day` (the crew's day on a map; being drawn 2026-12-08) |
-| Storeperson | `transfer` (loading a van), `receive-delivery`, `stock-take` |
+| Storeperson | `stock` (what the Warehouse holds), `transfer` (loading a van), `receive-delivery`, `stock-take` |
 | The frame | `_shell` (the library "Trade mobile shell") |
 
 Not drawn yet: the Jobs and Team slices' Home, Customer jobs, Paid invoices, Jobs and Stock
