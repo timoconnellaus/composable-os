@@ -58,7 +58,7 @@ export const personFind = defineOperation({
       .where((eb) =>
         eb.or([
           eb(sql`lower(display_name)`, "like", sql`${like} ESCAPE '\\'`),
-          eb(sql`lower(emails)`, "like", sql`${like} ESCAPE '\\'`),
+          eb(sql`lower(CAST(emails AS text))`, "like", sql`${like} ESCAPE '\\'`),
         ]),
       )
       .orderBy("display_name")

@@ -617,7 +617,12 @@ describe("the place and the clock", () => {
           "order.expireDue",
           {},
           staff({ actor: "automation", clock: () => new Date(Date.now() + 16 * 60_000) }),
-        ),
+        ).catch((error: { details?: { reason?: string } }) => {
+          // The payment moved the order after the sweep read it: the sweep's batch is refused
+          // whole (core_order_stale), and the next minute's finds it paid. Where writes run at
+          // once (Postgres) the two meet; D1 runs one batch after the other.
+          if (error.details?.reason !== "order_stale") throw error;
+        }),
       ]);
       await vi.waitFor(
         async () => {
