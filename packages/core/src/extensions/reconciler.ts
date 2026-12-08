@@ -556,6 +556,7 @@ async function dataIssues(
   plan: { changes: SchemaChange[]; locationFills?: LocationFill[] | undefined },
 ): Promise<ReconcileIssue[]> {
   const issues: ReconcileIssue[] = [];
+  const pg = onPostgres(db);
   // Org-wide, through the seam: the installed object's view as the registry has it now.
   const reader = orgReader(db);
   // biome-ignore lint/suspicious/noExplicitAny: extension views are not in the typed schema.
@@ -633,7 +634,7 @@ async function dataIssues(
     // (imported data) is refused before its triggers are built, naming them (ADR 0621).
     // Shifts that clash and have both ended are not refused: the claim is not made for the later
     // one, and the plan says which (they happened before anything checked).
-    const staffed = staffedTables(next, object);
+    const staffed = staffedTables(next, object, pg);
     if (staffed && staffedColumnsExist(current, staffed)) {
       const seconds = Math.floor(Date.parse(at) / 1000);
       const clash = await sql.raw<ClashRow>(clashQuery(staffed, seconds)).execute(db);
@@ -659,7 +660,7 @@ async function dataIssues(
     }
     // A claim on a thing over records that already share one at once (ADR 0765): refused for
     // records not yet ended, naming them; past ones are reported and claim nothing.
-    const occupies = occupiesTables(next, object);
+    const occupies = occupiesTables(next, object, pg);
     if (occupies && occupiesColumnsExist(current, occupies)) {
       const seconds = Math.floor(Date.parse(at) / 1000);
       const clash = await sql.raw<ThingClashRow>(thingClashQuery(occupies, seconds)).execute(db);
@@ -687,9 +688,9 @@ async function dataIssues(
     // once the plan's located fields are filled: refused, naming them, before the triggers exist.
     // Read only when the rule, its tables or the plan's fills of them change: otherwise the
     // triggers have held it all along.
-    const agree = agreeTables(next, object);
+    const agree = agreeTables(next, object, pg);
     const present = presence(current, plan.locationFills ?? []);
-    if (agree && agreeChanged(agreeTables(current, before), agree, present)) {
+    if (agree && agreeChanged(agreeTables(current, before, pg), agree, present)) {
       const clash = await sql.raw<{ id: string }>(agreeClashQuery(agree, present)).execute(db);
       if (clash.rows.length) {
         issues.push({
@@ -1280,7 +1281,7 @@ export function planFromState(
     // A promo code's folded word (ADR 0940): one live record per word, looked up by this index.
     for (const index of codeWordIndexes(next, object, ext, pg)) wanted.set(index.name, index.ddl);
     // A shift's person (ADR 0621): its holder's triggers find its shifts by it.
-    const staffed = staffedTables(next, object);
+    const staffed = staffedTables(next, object, pg);
     if (staffed) {
       const name = ident(`${object.tableName}__${staffed.who}`);
       wanted.set(
@@ -1309,7 +1310,7 @@ export function planFromState(
       }
     }
     // What a claim on a thing is found by (ADR 0765): its thing, and its margins' records.
-    const occupies = occupiesTables(next, object);
+    const occupies = occupiesTables(next, object, pg);
     for (const column of occupies ? occupiesIndexColumns(occupies) : []) {
       const name = ident(fitName(`${object.tableName}__occupies_${column}`));
       wanted.set(
@@ -1318,7 +1319,7 @@ export function planFromState(
       );
     }
     // What the agree triggers on a room find its classes by (ADR 0911).
-    const agree = agreeTables(next, object);
+    const agree = agreeTables(next, object, pg);
     for (const column of agree ? agreeIndexColumns(agree) : []) {
       const name = ident(fitName(`${object.tableName}__agree_${column}`));
       wanted.set(
@@ -1364,12 +1365,12 @@ export function planFromState(
   // The time claim (ADR 0621): the triggers keeping each shift's claim are dropped before the
   // table changes and built again after them, and every claim is derived again from the records.
   // The claim on a thing (ADR 0765) the same way.
-  const staffed = staffedPlan(current, next, ext);
-  const occupies = occupiesPlan(current, next, ext, now);
+  const staffed = staffedPlan(current, next, ext, pg);
+  const occupies = occupiesPlan(current, next, ext, now, pg);
   // The agree rules (ADR 0911) the same way: dropped before, built after, the table changes.
-  const agree = agreePlan(current, next, ext);
+  const agree = agreePlan(current, next, ext, pg);
   // The hold on what an acceptance of a record covers (ADR 0753) the same way.
-  const hold = holdPlan(current, next, ext);
+  const hold = holdPlan(current, next, ext, pg);
   const plan = finishPlan(
     db,
     ext,
@@ -1391,8 +1392,8 @@ export function planFromState(
       ...staffed.statements,
       ...occupies.statements,
       ...seedWrites,
-      ...capacityBackfill(next, ext, now),
-      ...allowanceBackfill(next, ext, orgZone, now),
+      ...capacityBackfill(next, ext, now, pg),
+      ...allowanceBackfill(next, ext, orgZone, now, pg),
       ...titleBackfill(next, ext),
       ...exceptionCleanup(next, ext),
       ...signalCleanup(current, next, ext, pg),
@@ -1775,7 +1776,12 @@ function titleBackfill(state: SchemaState, ext: string): CompiledQuery[] {
   return statements;
 }
 
-function capacityBackfill(state: SchemaState, ext: string, now: string): CompiledQuery[] {
+function capacityBackfill(
+  state: SchemaState,
+  ext: string,
+  now: string,
+  pg: boolean,
+): CompiledQuery[] {
   // Stock objects' records each get a counter with nothing on hand (ADR 0680).
   const stocked = state.objects
     .filter((o) => o.extensionId === ext && o.status === "active" && o.definition.stock)
@@ -1812,6 +1818,7 @@ function capacityBackfill(state: SchemaState, ext: string, now: string): Compile
             ? { column: ident(pool.columnName), object: pool.definition.to }
             : undefined,
         now,
+        pg,
       }),
     );
   }
@@ -1829,6 +1836,7 @@ function allowanceBackfill(
   ext: string,
   orgZone: string,
   now: string,
+  pg: boolean,
 ): CompiledQuery[] {
   const statements: CompiledQuery[] = [];
   for (const object of state.objects) {
@@ -1881,6 +1889,7 @@ function allowanceBackfill(
         "all",
         orgZone,
         now,
+        pg,
       ),
     );
   }
@@ -1915,7 +1924,7 @@ async function shiftLabel(
  * The tables and columns a staffed object's claim is derived from (staffing/sql.ts), from a schema
  * state, or null when the object declares no `staffed` or a field it names has no column.
  */
-function staffedTables(state: SchemaState, object: ObjectState): StaffedTables | null {
+function staffedTables(state: SchemaState, object: ObjectState, pg: boolean): StaffedTables | null {
   const declared = object.definition.staffed;
   const states = object.definition.states;
   if (!declared || !states) return null;
@@ -1994,6 +2003,7 @@ function staffedTables(state: SchemaState, object: ObjectState): StaffedTables |
     ...(margins ? { margins } : {}),
     ...(declared.account === "required" && account ? { required: true } : {}),
     ...(times ? { times } : {}),
+    ...(pg ? { pg } : {}),
   };
 }
 
@@ -2018,19 +2028,19 @@ function staffedColumnsExist(current: SchemaState, t: StaffedTables): boolean {
  * that declared `staffed` (by the names they had), build them again for every active object that
  * declares it, derive its claims again, and drop the claims of objects that no longer do.
  */
-function staffedPlan(current: SchemaState, next: SchemaState, ext: string) {
+function staffedPlan(current: SchemaState, next: SchemaState, ext: string, pg: boolean) {
   const drops: string[] = [];
   const creates: string[] = [];
   const statements: CompiledQuery[] = [];
   const was = current.objects.filter((o) => o.extensionId === ext && o.definition.staffed);
   for (const object of was) {
-    const t = staffedTables(current, object);
+    const t = staffedTables(current, object, pg);
     if (t) drops.push(...dropStaffedTriggers(t));
   }
   const now = new Set<string>();
   for (const object of next.objects) {
     if (object.extensionId !== ext || object.status !== "active") continue;
-    const t = staffedTables(next, object);
+    const t = staffedTables(next, object, pg);
     if (!t) continue;
     now.add(object.name);
     creates.push(...createStaffedTriggers(t));
@@ -2047,7 +2057,11 @@ function staffedPlan(current: SchemaState, next: SchemaState, ext: string) {
  * The tables and columns an occupying object's claims are derived from (occupies/sql.ts), from a
  * schema state, or null when the object declares no `occupies` or a field it names has no column.
  */
-function occupiesTables(state: SchemaState, object: ObjectState): OccupiesTables | null {
+function occupiesTables(
+  state: SchemaState,
+  object: ObjectState,
+  pg: boolean,
+): OccupiesTables | null {
   const declared = object.definition.occupies;
   const states = object.definition.states;
   if (!declared || !states) return null;
@@ -2096,6 +2110,7 @@ function occupiesTables(state: SchemaState, object: ObjectState): OccupiesTables
     live: [...declared.live],
     ...(before ? { before } : {}),
     ...(after ? { after } : {}),
+    ...(pg ? { pg } : {}),
   };
 }
 
@@ -2126,19 +2141,25 @@ function occupiesColumnsExist(current: SchemaState, t: OccupiesTables): boolean 
  * every active object that declares it, derive its claims again, and drop the claims of objects
  * that no longer do.
  */
-function occupiesPlan(current: SchemaState, next: SchemaState, ext: string, at: string) {
+function occupiesPlan(
+  current: SchemaState,
+  next: SchemaState,
+  ext: string,
+  at: string,
+  pg: boolean,
+) {
   const drops: string[] = [];
   const creates: string[] = [];
   const statements: CompiledQuery[] = [];
   const was = current.objects.filter((o) => o.extensionId === ext && o.definition.occupies);
   for (const object of was) {
-    const t = occupiesTables(current, object);
+    const t = occupiesTables(current, object, pg);
     if (t) drops.push(...dropOccupiesTriggers(t));
   }
   const now = new Set<string>();
   for (const object of next.objects) {
     if (object.extensionId !== ext || object.status !== "active") continue;
-    const t = occupiesTables(next, object);
+    const t = occupiesTables(next, object, pg);
     if (!t) continue;
     now.add(object.name);
     creates.push(...createOccupiesTriggers(t));
@@ -2198,7 +2219,7 @@ function locatedZoneExpr(
  * The tables and columns an object's agree rules read (locations/sql.ts), from a schema state, or
  * null when it declares none or a field a rule names has no column.
  */
-function agreeTables(state: SchemaState, object: ObjectState): AgreeTables | null {
+function agreeTables(state: SchemaState, object: ObjectState, pg: boolean): AgreeTables | null {
   const declared = object.definition.agree;
   if (!declared?.length) return null;
   const field = (o: ObjectState, local: string) =>
@@ -2227,7 +2248,7 @@ function agreeTables(state: SchemaState, object: ObjectState): AgreeTables | nul
     if (!a || !b) return null;
     rules.push({ a, b });
   }
-  return { table: object.tableName, rules };
+  return { table: object.tableName, rules, ...(pg ? { pg } : {}) };
 }
 
 /**
@@ -2312,16 +2333,16 @@ async function locationFillNotices(
  * that declared `agree` (by the names they had), and build them again for every active object
  * that declares it.
  */
-function agreePlan(current: SchemaState, next: SchemaState, ext: string) {
+function agreePlan(current: SchemaState, next: SchemaState, ext: string, pg: boolean) {
   const drops: string[] = [];
   const creates: string[] = [];
   for (const object of current.objects.filter((o) => o.extensionId === ext)) {
-    const t = agreeTables(current, object);
+    const t = agreeTables(current, object, pg);
     if (t) drops.push(...dropAgreeTriggers(t));
   }
   for (const object of next.objects) {
     if (object.extensionId !== ext || object.status !== "active") continue;
-    const t = agreeTables(next, object);
+    const t = agreeTables(next, object, pg);
     if (t) creates.push(...createAgreeTriggers(t));
   }
   return { drops, creates };
@@ -2331,7 +2352,7 @@ function agreePlan(current: SchemaState, next: SchemaState, ext: string) {
  * The tables and columns an object's record point holds once accepted (ADR 0753), from a schema
  * state, or null when it declares none or a field it names has no column.
  */
-function holdTables(state: SchemaState, object: ObjectState): HoldTables | null {
+function holdTables(state: SchemaState, object: ObjectState, pg: boolean): HoldTables | null {
   const declared = object.definition.agreements?.record;
   if (!declared) return null;
   const field = (o: ObjectState, local: string) =>
@@ -2357,20 +2378,26 @@ function holdTables(state: SchemaState, object: ObjectState): HoldTables | null 
     if (!via || held.some((c) => !c)) return null;
     lists.push({ table: child.tableName, via, columns: held as string[] });
   }
-  return { object: object.name, table: object.tableName, columns: columns as string[], lists };
+  return {
+    object: object.name,
+    table: object.tableName,
+    columns: columns as string[],
+    lists,
+    ...(pg ? { pg } : {}),
+  };
 }
 
 /** What a reconcile of `ext` does to the holds: dropped before the tables change, built after. */
-function holdPlan(current: SchemaState, next: SchemaState, ext: string) {
+function holdPlan(current: SchemaState, next: SchemaState, ext: string, pg: boolean) {
   const drops: string[] = [];
   const creates: string[] = [];
   for (const object of current.objects.filter((o) => o.extensionId === ext)) {
-    const t = holdTables(current, object);
+    const t = holdTables(current, object, pg);
     if (t) drops.push(...dropHoldTriggers(t));
   }
   for (const object of next.objects) {
     if (object.extensionId !== ext || object.status !== "active") continue;
-    const t = holdTables(next, object);
+    const t = holdTables(next, object, pg);
     if (t) creates.push(...createHoldTriggers(t));
   }
   return { drops, creates };
