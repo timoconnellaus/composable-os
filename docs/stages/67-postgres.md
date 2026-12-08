@@ -662,6 +662,18 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **Area `staffing`** (PR #840, branch `postgres-step-5-staffing`): 4 of 35 files on Postgres
+  (from 1): `carried-clock`, `staff-invites`, `staffing-time-summary`, `time-local`. The source
+  moved throughout, though most files cannot run yet: a pack's time as unix seconds through
+  `epochSeconds`/`epochNow` (`staffing/sql.ts`, a cast to `timestamptz` that reads text or step 7's
+  typed column); the claim's SQL (`selectClaims`, `clashQuery`, `resyncClaims`, `marginSeconds`)
+  takes the dialect (`greatest`/`least`); `core_staff_guard`'s `changes()` is a `WITH … RETURNING`
+  on Postgres (`guarded`, `staffing/time.ts`); pay and leave lines inserted from JSON rows
+  (`jsonRows`, `->>`, casts); flags through `flag` and booleans; `IS NOT DISTINCT FROM` in the
+  feed's guards; tie-breaks on id. Waiting: 20 files on step 7 (they install a pack; the staffed
+  triggers `createStaffedTriggers` and its siblings are still SQLite's, and the reconciler must pass
+  `dialectOf(db)` to `clashQuery`/`resyncClaims`), 11 on the foundation's statement meter (the
+  `*-cost` files, `s58-7-without-rostering`, `staffing-free`, `staffing-time-jobs`).
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
