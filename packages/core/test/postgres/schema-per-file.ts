@@ -4,10 +4,9 @@
 // name and the handle) with the helpers the test imports.
 import { env } from "cloudflare:workers";
 import { CORE_SCHEMA_VERSION } from "@composable-os/db";
-import { dropSchema } from "@composable-os/db/postgres";
-import { buildSchema } from "@composable-os/db/testing/postgres-baseline";
+import { buildSchema, dropBuiltSchema } from "@composable-os/db/testing/postgres-baseline";
 import { afterAll, beforeAll } from "vitest";
-import { pool, schema } from "./schema.ts";
+import { schema } from "./schema.ts";
 
 beforeAll(async () => {
   await buildSchema(env.HYPERDRIVE.connectionString, schema, {
@@ -16,5 +15,5 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await dropSchema(pool, schema);
+  await dropBuiltSchema(env.HYPERDRIVE.connectionString, schema);
 });

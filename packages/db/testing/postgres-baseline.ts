@@ -86,3 +86,35 @@ export async function buildSchema(
     await client.end().catch(() => {});
   }
 }
+
+/** How many tables one transaction of `dropBuiltSchema` drops (each with its indexes and triggers). */
+export const TABLES_PER_DROP = 20;
+
+/**
+ * Drops a schema `buildSchema` made, tables first in transactions of TABLES_PER_DROP, then the rest (functions, types):
+ * `DROP SCHEMA … CASCADE` of the whole baseline in one transaction locks every object of it and ran
+ * Postgres out of its lock table (53200, "out of shared memory") with files dropping side by side.
+ */
+export async function dropBuiltSchema(connectionString: string, schema: string): Promise<void> {
+  const name = assertSchemaName(schema);
+  const client = new pg.Client({ connectionString });
+  client.on("error", () => {});
+  await client.connect();
+  try {
+    for (;;) {
+      const { rows } = await client.query<{ table: string }>(
+        `SELECT c.relname AS "table" FROM pg_catalog.pg_class c
+         JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') LIMIT ${TABLES_PER_DROP}`,
+        [name],
+      );
+      if (rows.length === 0) break;
+      const list = rows.map((row) => `"${name}"."${row.table.replaceAll('"', '""')}"`).join(", ");
+      // CASCADE takes the views over these tables with them; the schema's drop takes the rest.
+      await client.query(`DROP TABLE IF EXISTS ${list} CASCADE`);
+    }
+    await client.query(`DROP SCHEMA IF EXISTS "${name}" CASCADE`);
+  } finally {
+    await client.end().catch(() => {});
+  }
+}

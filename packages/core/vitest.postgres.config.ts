@@ -131,6 +131,9 @@ export default defineConfig({
     }),
   ],
   test: {
+    // Vitest keeps transformed modules between runs, keyed by the file, not by this config's
+    // switches (COS_POSTGRES_REASONS): a run after a reasons run would see its messages.
+    fsModuleCache: false,
     include: POSTGRES_TEST_FILES,
     // A shard of core's CI run can hold none of the files on Postgres (scripts/test.mjs).
     passWithNoTests: true,

@@ -9,8 +9,10 @@
 // `JSON.stringify(…)` (D1 takes no object; Postgres reads the text into `jsonb`).
 import {
   CompiledQuery,
+  InsertQueryNode,
   type Kysely,
   type KyselyPlugin,
+  OnConflictNode,
   OperationNodeTransformer,
   PostgresAdapter,
   type QueryId,
@@ -104,6 +106,23 @@ const sameFragments = (node: RawNode, fragments: readonly string[]) =>
   node.sqlFragments.every((fragment, i) => fragment === fragments[i]);
 
 class OverlapTransformer extends OperationNodeTransformer {
+  /**
+   * Kysely's `.orIgnore()` is SQLite's `INSERT OR IGNORE`; on Postgres it is
+   * `ON CONFLICT DO NOTHING`, which ignores a conflict on a unique key only (SQLite's ignored a
+   * NOT NULL or CHECK failure too: none of core's 14 uses relies on that).
+   */
+  protected override transformInsertQuery(
+    node: InsertQueryNode,
+    queryId?: QueryId,
+  ): InsertQueryNode {
+    const insert = super.transformInsertQuery(node, queryId);
+    if (insert.orAction?.action !== "ignore" || insert.onConflict) return insert;
+    return InsertQueryNode.cloneWith(insert, {
+      orAction: undefined,
+      onConflict: OnConflictNode.cloneWith(OnConflictNode.create(), { doNothing: true }),
+    });
+  }
+
   protected override transformRaw(node: RawNode, queryId?: QueryId): RawNode {
     const raw = super.transformRaw(node, queryId);
     if (raw.parameters.length !== 1) return raw;
@@ -124,8 +143,8 @@ class OverlapTransformer extends OperationNodeTransformer {
 }
 
 /**
- * The Postgres handle's plugin for the overlap: rewrites `jsonList`'s SQLite form, and nothing
- * else. Goes at the switch.
+ * The Postgres handle's plugin for the overlap: rewrites `jsonList`'s SQLite form and Kysely's
+ * `.orIgnore()`, and nothing else. Goes at the switch.
  */
 export const overlapPlugin: KyselyPlugin = {
   transformQuery: (args) => new OverlapTransformer().transformNode(args.node, args.queryId),
