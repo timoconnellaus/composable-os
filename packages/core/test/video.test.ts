@@ -160,7 +160,7 @@ describe("uploading a video (criterion 2)", () => {
     expect(stream.fake.video(uid)?.requireSignedURLs).toBe(true);
     // The audit log holds the item, never the one-time address.
     const audit = await rawSql.first<{ result: string }>(
-      "SELECT result FROM core_audit WHERE operation = 'media.videoUpload' ORDER BY at DESC LIMIT 1",
+      "SELECT CAST(result AS text) AS result FROM core_audit WHERE operation = 'media.videoUpload' ORDER BY at DESC LIMIT 1",
     );
     expect(audit?.result).toContain(asked.item.id);
     expect(audit?.result ?? "").not.toContain("/upload/");

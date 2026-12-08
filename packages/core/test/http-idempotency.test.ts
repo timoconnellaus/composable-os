@@ -1,8 +1,8 @@
 // Stage 23, acceptance criterion 3: idempotency keys on the HTTP surface (ADR 0416). The same key
 // and input, sent twice and sent twice at once, runs the handler once and returns the same
 // response; a different input with the same key is refused; a write with no key is refused.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { databaseFailure } from "@composable-os/db/errors";
+import { sql } from "kysely";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { objectTableOf } from "../src/extensions/schema.ts";
@@ -28,7 +28,7 @@ import {
   PUBLIC,
   REQUEST,
 } from "./customer-fixtures.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { opRequest, surfaceOver } from "./http-helpers.ts";
 
@@ -300,7 +300,7 @@ describe("a write with a key", () => {
       .selectFrom("core_pending_action")
       .select("id")
       .where("operation", "=", "fixture.countedPerson")
-      .where("input", "like", `%${queuedText}%`)
+      .where(sql`CAST(input AS text)`, "like", `%${queuedText}%`)
       .execute();
     expect(pending).toHaveLength(1);
   });
@@ -455,7 +455,9 @@ describe("claims", () => {
       }),
     ];
     await db.batch(statements("one"));
-    await expect(db.batch(statements("two"))).rejects.toThrow(/UNIQUE/);
+    await expect(db.batch(statements("two"))).rejects.toSatisfy(
+      (error) => databaseFailure(error).kind === "unique",
+    );
     const metas = await rawSql.all("SELECT key FROM core_meta WHERE key LIKE ?", `${marker}%`);
     expect(metas).toEqual([{ key: `${marker}:one` }]);
   });
@@ -552,56 +554,10 @@ it("erasing a person removes their stored replies, and any other reply that name
   expect(await keys()).toEqual([other]);
 });
 
-/** A D1 binding that counts what it is asked to run: statements, and round trips to D1. */
-function countingD1(inner: D1Database) {
-  const count = { statements: 0, roundTrips: 0 };
-  const real = new WeakMap<object, D1PreparedStatement>();
-  const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
-    const proxy = new Proxy(statement, {
-      get(target, prop) {
-        const value = Reflect.get(target, prop) as unknown;
-        if (typeof value !== "function") return value;
-        const fn = value as (...args: unknown[]) => unknown;
-        if (prop === "bind") {
-          return (...args: unknown[]) => wrap(fn.apply(target, args) as D1PreparedStatement);
-        }
-        if (prop === "first" || prop === "all" || prop === "run" || prop === "raw") {
-          return (...args: unknown[]) => {
-            count.roundTrips += 1;
-            return fn.apply(target, args);
-          };
-        }
-        return fn.bind(target);
-      },
-    });
-    real.set(proxy, statement);
-    return proxy;
-  };
-  const d1 = new Proxy(inner, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          count.statements += 1;
-          return wrap(target.prepare(query));
-        };
-      }
-      if (prop === "batch") {
-        return (statements: D1PreparedStatement[]) => {
-          count.roundTrips += 1;
-          return target.batch(statements.map((s) => real.get(s) ?? s));
-        };
-      }
-      const value = Reflect.get(target, prop) as unknown;
-      return typeof value === "function" ? (value as () => unknown).bind(target) : value;
-    },
-  });
-  return { d1, count };
-}
-
 describe("what a key costs (ADR 0416)", () => {
   it("one more round trip and three more statements than the same write without the surface", async () => {
-    const { d1, count } = countingD1(env.DB);
-    const ctx = { principal: a.principal, db: createCrmDb(d1) } as const;
+    const meter = meterDatabase();
+    const ctx = { principal: a.principal, db: meter.db } as const;
     const invoker = createInvoker(registry);
     const direct = async () => {
       await invoker.invokeByName("fixture.countedCreate", { text: unique("cost") }, ctx);
@@ -616,12 +572,9 @@ describe("what a key costs (ADR 0416)", () => {
     await direct();
     await overHttp();
     const measure = async (run: () => Promise<void>) => {
-      const before = { ...count };
+      meter.reset();
       await run();
-      return {
-        statements: count.statements - before.statements,
-        roundTrips: count.roundTrips - before.roundTrips,
-      };
+      return { statements: meter.statements, roundTrips: meter.roundTrips };
     };
     const plain = await measure(direct);
     const keyed = await measure(overHttp);

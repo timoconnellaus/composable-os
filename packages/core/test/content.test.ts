@@ -3,6 +3,7 @@
 // the public reads by its slug; it is a draft, scheduled, published or unpublished; old versions
 // are kept and restored into the working copy; a changed slug redirects; a preview link shows a
 // working copy until it expires; a public read is cached until the next change.
+import { databaseFailure } from "@composable-os/db/errors";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -404,7 +405,7 @@ describe("slugs (criterion 8)", () => {
     )) as { table_name: string };
     await expect(
       rawSql.run(`UPDATE ${table.table_name} SET slug = 'hello-world' WHERE id = ?`, b.id),
-    ).rejects.toThrow(/UNIQUE/);
+    ).rejects.toSatisfy((error) => databaseFailure(error).kind === "unique");
 
     // A published record's changed slug redirects; a draft's does not.
     await publish(a.id);
