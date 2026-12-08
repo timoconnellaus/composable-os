@@ -1138,15 +1138,15 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   set themselves, and `AI_MODEL_ROLES` still reads `assistant` as `assistant.core` with a
   deprecation warning (migration 0351 rewrote stored admin settings).
 - **Hosted placement** ([ADR 0213 amendment](adr/0213-ai-usage-billing.md),
-  `packages/core/src/ai/platform.ts`): the same code, switched by deploy vars the control plane
-  sets. Every Workers AI role becomes **Platform AI** (registry provider `platform`), called over
+  `packages/core/src/ai/platform.ts`): the same code, switched by deploy vars set at
+  provisioning. Every Workers AI role becomes **Platform AI** (registry provider `platform`), called over
   Workers AI's REST endpoint through the one shared platform gateway; the model client forces the
   tenant tag, payload-logging off and cache-skip onto every such request at the fetch, so nothing
   a caller passes (extension code through `codemode:ai` included) can re-tag it. `platformAi`
-  entitlements gate it. The customer's own keys are Workers secrets on the tenant Workers, set
-  through the control plane over the signed deployment channel
-  ([ADR 0250](adr/0250-deployment-to-control-plane-channel.md)), called directly (or through
-  their own connected gateway), never billed. Usage is counted in `core_ai_usage` and shown in
+  entitlements gate it. The customer's own keys are Workers secrets on the deployment's Workers,
+  set by Settings → AI through the Cloudflare API, called directly (or through their own
+  connected gateway), never billed. (The signed channel that set them through the stage 10
+  control plane, ADR 0250, was deleted by stage 92 step 8.) Usage is counted in `core_ai_usage` and shown in
   Settings → Platform → AI, split into billed and own-key. The builder's role `build` is limited
   per client per calendar month (stage 87 step 7, `packages/core/src/build/monthly-limit.ts`):
   its rows in `core_ai_usage` priced at the role's model's peak rates, against the operator's
@@ -1325,7 +1325,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   and a rule allows it; if Jev cannot answer, a person decides
   ([ADR 0235](adr/0235-adjudicator-acting-user-and-change-based-policy.md)). Its raw
   answer is on the verdict row. Settings → Platform → AI's Judge section ([ADR 0234](adr/0234-judge-settings-spend-and-key.md))
-  holds the key (a Workers secret, or on a hosted workspace one set through the control plane), a
+  holds the key (a Workers secret), a
   Test call, the placement switches, the reviewer, and spend per placement, counted in
   `core_judge_usage` by an upsert in the batch each placement already writes (`widget.shape` and
   `extension.check` store nothing, so their calls are in the Workers log only).
@@ -1381,45 +1381,25 @@ How stage 4a built it:
 
 ### 10. Hosted SaaS (stage 10)
 
-Besides self-hosting, we run deployments for customers (ADR 0191). Each is still one isolated
-deployment with its own D1, R2, KV, queues and Vectorize index: no shared database and no tenant id
-in its data. The one shared piece is the Platform AI gateway (below). Built and tested against
-fakes; switched on by `docs/saas-go-live.md`. Below, `<crm-domain>` is the hosted CRM's domain.
+Stage 10 built a control plane and a dispatch Worker (ADR 0210) to run a deployment for each
+customer in a Workers for Platforms dispatch namespace. It was never deployed: ADR 1101 parked
+it, and [stage 92](stages/92-products-in-their-own-repositories.md) step 8 deleted it, with the
+deploy engine's dispatch namespace path and the deployment-to-control-plane channel (ADR 0250).
+Clients are hosted on a fleet instead (stage 66, ADR 0611). What it decided that stays, used
+without it:
 
-```
- browser ─► <org>.<crm-domain> ──────────► crm-dispatch ─(KV host:<hostname>, verified only)─► <tenant>-crm-app
-                                              │ minute cron: runs active tenants' crons     (user Workers in the
-                                              │ (paused / suspended tenants: none)           WfP dispatch namespace
-                                              ▼                                              crm-customers)
- browser ─► app.<crm-domain> ──────────► crm-control: sign-up, plans, Stripe, admin console, jobs queue
-                                              │ Stage 8 engine (installRelease, runUpdate, runRollback)
-                                              ▼ writes: core_entitlements, core_support_grants (customer D1)
- <tenant>-crm-app ─(signed: x-cos-tenant/timestamp/signature)─► crm-control /api/deployment/ai-secret
-                                              └─► WfP script secrets AI_KEY_<P> / AI_CUSTOMER_GATEWAY on the tenant's AI Workers
-```
-
-- **Control plane** (`hosts/crm/apps/control`, [ADR 0210](adr/0210-hosted-deployments-on-workers-for-platforms.md)):
-  `crm-control` with its own D1 (accounts, instances, rollouts, usage, audit; never customer data)
-  and `crm-dispatch`. Provisioning uses Stage 8 bundles and the deploy engine, which can target a
-  dispatch namespace (`dispatchNamespace` in the deployment state; per-tenant names and tags).
-  States: active, paused (idle Free, woken by the next visit), suspended (billing). Placements:
-  namespace, account (fallback), customer-account (managed enterprise, by runbook).
 - **Plans and entitlements** ([ADR 0211](adr/0211-plans-and-entitlements.md)): Free / Team /
-  Business / Enterprise. The control plane writes one `core_entitlements` row; the deployment
-  enforces users, records and platform AI (`PlanLimitError`). Self-hosted: no row, no limits.
+  Business / Enterprise. One `core_entitlements` row; the deployment enforces users, records and
+  platform AI (`PlanLimitError`). No row, no limits.
 - **Support grants** ([ADR 0212](adr/0212-customer-approved-support-grants.md)): requested by
   staff, approved by the customer's admin in Settings → People and access → Support access, time-limited, a dedicated
   support user, audited on both sides; entry by an Ed25519-signed token (`/support/enter`).
-- **AI billing** ([ADR 0213](adr/0213-ai-usage-billing.md) and its amendment) from the shared
-  platform gateway's logs, filtered by tenant tag (`crm-platform`, created by provisioning with
-  caching off and logs on, checked on every provision): cost + 20%, allowance per plan, overage as
-  Stripe meter events, Free credit in dollars; the customer's own keys and MCP free. Hosted
-  deployments get no gateway or gateway token of their own (`aiGateway: false`), only
-  `AI_PLATFORM_GATEWAY_ID`, `AI_PLATFORM_ACCOUNT_ID`, `COS_TENANT_ID`, the shared
-  `AI_PLATFORM_TOKEN` and, on crm-app, `COS_CONTROL_URL` and `COS_CONTROL_KEY`.
-  **Stripe and lifecycle** ([ADR 0214](adr/0214-stripe-billing-and-account-lifecycle.md)):
-  webhooks drive suspend and resume; export and delete. **Rollouts**
-  ([ADR 0215](adr/0215-staged-rollouts.md)): canary → 10% → all, pause on failures, bookmark rollback.
+- **Platform AI** ([ADR 0213](adr/0213-ai-usage-billing.md) and its amendment): with
+  `AI_PLATFORM_GATEWAY_ID`, `AI_PLATFORM_ACCOUNT_ID`, `COS_TENANT_ID` and the shared
+  `AI_PLATFORM_TOKEN` set, every Workers AI role runs through one shared platform gateway with a
+  tenant tag (the hosted placement in section 6). Nothing sets these today: the deploy engine and
+  `cos fleet` do not, and a fleet's client environment leaves `COS_TENANT_ID` out (it is the
+  host's, `client-env-names.ts`).
 
 ## Repository layout
 
@@ -1459,8 +1439,7 @@ packages/
                        email, zoominfo, websearch) and ours (email-send, slack-post, webhook); bound to
                        cos-runner as GATEKEEPER_<NAME> per deployment (docs/integrations.md)
 hosts/                 what is deployed (stage 81, ADR 1002): @composable-os/hosts, active.ts (COS_HOST)
-  crm/                 the CRM's host: host.ts (its names, defaultProduct crm) and its apps
-    apps/control/      hosted SaaS control plane and dispatch Worker (stage 10)  → "crm-control", "crm-dispatch"
+  crm/                 the CRM's host: host.ts (its names, defaultProduct crm)
   composable/          the host of many clients a fleet is installed as (host.ts)
 products/              what a kind of business runs (stage 81, ADR 1002): @composable-os/products
   crm/                 the CRM product: product.ts (packs, menu, words) and scenarios/
@@ -4152,6 +4131,4 @@ No row of this table can loosen identity or approval policy. Only a human admin 
 
 - Push notifications to client apps. (Realtime is decided: live updates, ADR 1030, below "The
   HTTP surface and the typed client".)
-- Whether the hosted control plane (stage 10, now `hosts/crm/apps/control`) serves products
-  other than the CRM.
 - The licence for blocks.

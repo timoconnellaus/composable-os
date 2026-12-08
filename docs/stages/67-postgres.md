@@ -442,7 +442,7 @@ the two-database layer ADR 1101 removed.
   ranges. Each can come later, table by table.
 - Carrying data from a SQLite database to Postgres (decision 11).
 - The parked control plane (`hosts/crm/apps/control`); removing it and the namespace placement
-  is COS-69.
+  is [stage 92](92-products-in-their-own-repositories.md) step 8, which supersedes COS-69.
 - Timing pages against today's numbers, as a gate or a step (the owner, 2026-12-08).
 
 ## Acceptance criteria

@@ -14995,7 +14995,7 @@
     },
     {
       "name": "ai.connectGateway",
-      "description": "Hosted workspaces only (admins): connect the customer's own AI Gateway, so calls with their own provider keys go through it and they get its logs and spend. Takes the Cloudflare account id, the gateway id and, for an authenticated gateway, a token with AI Gateway Run. Stored as a secret on the workspace's Workers through the control plane, never in the database. Platform AI never goes through it. Pass `disconnect` to remove it.",
+      "description": "Hosted workspaces only (admins): connect the customer's own AI Gateway, so calls with their own provider keys go through it and they get its logs and spend. Takes the Cloudflare account id, the gateway id and, for an authenticated gateway, a token with AI Gateway Run. Stored as a secret on the workspace's Workers, never in the database. Platform AI never goes through it. Pass `disconnect` to remove it.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -59916,8 +59916,7 @@
                   {
                     "type": "string",
                     "enum": [
-                      "cloudflare",
-                      "control-plane"
+                      "cloudflare"
                     ]
                   },
                   {
@@ -60088,7 +60087,7 @@
     },
     {
       "name": "judge.setKey",
-      "description": "Store or remove the judge's TypeSafe API key (admins): the Worker secret TYPESAFE_API_KEY on cos-app and cos-runner through the Cloudflare API, or, on a hosted workspace, a workspace secret set through the control plane. It takes effect within seconds. The key is never written to the database, the audit log or any response. Removing it turns the judge off, and the policy adjudicator falls back to the LLM reviewer unless it is set to Jev.",
+      "description": "Store or remove the judge's TypeSafe API key (admins): the Worker secret TYPESAFE_API_KEY on cos-app and cos-runner through the Cloudflare API. It takes effect within seconds. The key is never written to the database, the audit log or any response. Removing it turns the judge off, and the policy adjudicator falls back to the LLM reviewer unless it is set to Jev.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -60276,8 +60275,7 @@
                   {
                     "type": "string",
                     "enum": [
-                      "cloudflare",
-                      "control-plane"
+                      "cloudflare"
                     ]
                   },
                   {

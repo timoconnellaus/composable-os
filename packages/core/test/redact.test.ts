@@ -168,7 +168,7 @@ describe("the provider-text redactor", () => {
   it("collects *_KEY and *_PASSWORD names, never public ones, and only the gateway's token", () => {
     const secret = "s66e-Ab3dEf6hIj9kLm2n";
     const found = credentialsOf({
-      COS_CONTROL_KEY: `${secret}1`,
+      SOME_SERVICE_KEY: `${secret}1`,
       COS_ROOT_KEY: `${secret}2`,
       SUPPORT_SIGNING_KEY: `${secret}3`,
       SMTP_PASSWORD: `${secret}4`,

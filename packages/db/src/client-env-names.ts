@@ -108,10 +108,10 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   // Development only (stage 87 step 4): a checks server on the developer's machine, `pnpm --filter
   // @composable-os/checks dev`. A deployment reaches the sandbox through CHECKS_SANDBOX.
   COS_CHECKS_URL: HOST("a development setting: one local checks server for the whole machine"),
-  COS_TENANT_ID: HOST("stage 10's hosted tenant: one per deployment, no client's"),
-  COS_CONTROL_URL: HOST("stage 10's control plane, one per deployment"),
-  COS_CONTROL_KEY: HOST("stage 10's control plane, one per deployment"),
-  AI_CUSTOMER_GATEWAY: HOST("stage 10's customer gateway: one tenant's logs, not a client's"),
+  COS_TENANT_ID: HOST("Platform AI's tenant tag (ADR 0213): one per deployment, no client's"),
+  AI_CUSTOMER_GATEWAY: HOST(
+    "a hosted deployment's own AI Gateway: one tenant's logs, not a client's",
+  ),
   // Stage 66 step 6 (ADR 0616): the host's two keys, set by the deploy engine on a many-client
   // deployment only (step 7), different on staging and live. Read by the directory alone.
   COS_ROOT_KEY: HOST("every client's derived secrets come from it (registry-secrets.ts)"),

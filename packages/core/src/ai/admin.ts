@@ -9,9 +9,6 @@
 //                    Secrets Store, then DELETE + POST …/gateways/{gateway}/provider_configs
 //                    (AI Gateway Edit + Secrets Store Write)
 //   Usage:           GET  /accounts/{account}/ai-gateway/gateways/{gateway}/logs  (AI Gateway Read)
-//
-// Hosted deployments use hostedAiAdmin (hosted-admin.ts) instead: no Cloudflare API token, keys
-// set through the control plane, usage from the workspace's own counts.
 import { CloudflareClient } from "@composable-os/release";
 import type { CustomerGateway } from "./platform.ts";
 import { type ModelRole, normalizeRole, PROVIDER_INFO, type ProviderId } from "./roles.ts";
@@ -53,8 +50,7 @@ export interface AiAdminStatus {
   /** What is missing, in words, when a mode is unavailable. */
   missing: string[];
   /**
-   * A hosted workspace: keys are secrets on the workspace's own Workers, set through the control
-   * plane, and called directly at the provider (or through the customer's own gateway).
+   * A hosted workspace: keys are secrets on the workspace's own Workers, called directly at the provider (or through the customer's own gateway).
    */
   hosted?: boolean;
   /** Hosted: the customer's own AI Gateway, when connected (never its token). */
@@ -103,8 +99,7 @@ export interface AiAdmin {
   setCustomerGateway?(gateway: CustomerGateway | null): Promise<void>;
   /**
    * The judge's key (ADR 0230, ADR 0234): the secret TYPESAFE_API_KEY on cos-app and cos-runner
-   * (self-hosted, through the Cloudflare API) or on the workspace's Workers (hosted, through the
-   * control plane). Null removes it. The key is only ever in the request that sets it.
+   * through the Cloudflare API. Null removes it. The key is only ever in the request that sets it.
    */
   setJudgeKey?(key: string | null): Promise<{ targets: string[] }>;
 }
