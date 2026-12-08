@@ -88,7 +88,6 @@ WHERE u.object_type IN ('memberships.membership', 'memberships.pass') AND u.retu
 AND u.at >= :dates_from AND u.at < :dates_to GROUP BY week ORDER BY week`,
 };
 
-
 const DEALS_OWNER = "(:owner IS NULL OR d.owner = :owner)";
 const DEALS_CLOSED_IN_RANGE = "d.closed_at >= :date_from AND d.closed_at < :date_to";
 const FORTNIGHT_AGO = "CAST(:now AS timestamptz) - interval '14 days'";

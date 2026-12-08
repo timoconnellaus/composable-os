@@ -351,7 +351,13 @@ describe("preflight and apply", () => {
           bookmark: "bm-2",
           finished_at: new Date().toISOString(),
         });
-        return { status: "succeeded", from: "1.0.0", to: version, bookmark: "bm-2", migrations: [] };
+        return {
+          status: "succeeded",
+          from: "1.0.0",
+          to: version,
+          bookmark: "bm-2",
+          migrations: [],
+        };
       },
       async rollback({ databaseRestored }) {
         given.push({ databaseRestored });
@@ -396,7 +402,13 @@ describe("preflight and apply", () => {
             step: "done",
             finished_at: new Date().toISOString(),
           });
-          return { status: "succeeded", from: "1.0.0", to: version, bookmark: null, migrations: [] };
+          return {
+            status: "succeeded",
+            from: "1.0.0",
+            to: version,
+            bookmark: null,
+            migrations: [],
+          };
         },
       });
       const ctx = context(admin, { updater });

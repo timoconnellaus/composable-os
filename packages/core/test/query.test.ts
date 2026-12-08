@@ -128,7 +128,8 @@ describe("query.sql: allowed queries", () => {
 const ONLY_SELECT = /only (a )?SELECT or WITH/;
 
 /** What the run's validator says, where SQLite's and Postgres's word it differently. */
-const said = (sqlite: RegExp, postgres: RegExp): RegExp => (dialect === "postgres" ? postgres : sqlite);
+const said = (sqlite: RegExp, postgres: RegExp): RegExp =>
+  dialect === "postgres" ? postgres : sqlite;
 
 describe("query.sql: rejections", () => {
   it.each([

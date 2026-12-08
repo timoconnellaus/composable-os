@@ -44,7 +44,12 @@ const widgets = OVERVIEW_DASHBOARD.spec.widgets.filter((w) => w.type !== "markdo
 
 beforeAll(async () => {
   member = await createUser("member");
-  await seed({ people: PEOPLE, organisations: ORGANISATIONS, activities: ACTIVITIES, tasks: TASKS });
+  await seed({
+    people: PEOPLE,
+    organisations: ORGANISATIONS,
+    activities: ACTIVITIES,
+    tasks: TASKS,
+  });
 }, 120_000);
 
 /** What one widget's run cost: its queries, the other statements, and on D1 its rows read. */

@@ -519,13 +519,9 @@ function loadQuerySql(): Promise<QuerySqlModule> {
 function asRejected(module: QuerySqlModule, error: unknown): unknown {
   if (!(error instanceof module.QuerySqlRefused)) return error;
   const name = error.details.name;
-  const renamed =
-    typeof name === "string" && name.toLowerCase().startsWith(OLD_VIEW_PREFIX)
-      ? renamedMessage(name.toLowerCase())
-      : null;
-  if (renamed) {
-    return new SqlRejectedError(renamed, { name, renamedTo: renamedView(name.toLowerCase()) });
-  }
+  const lower = typeof name === "string" ? name.toLowerCase() : "";
+  const renamed = lower.startsWith(OLD_VIEW_PREFIX) ? renamedMessage(lower) : null;
+  if (renamed) return new SqlRejectedError(renamed, { name, renamedTo: renamedView(lower) });
   return new SqlRejectedError(error.reason, error.details);
 }
 

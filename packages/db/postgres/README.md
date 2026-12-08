@@ -318,10 +318,10 @@ each needs (none named needs nothing but `$n`):
 - courses: `done-by-week` (`strftime`/`date(x, …)` → `date_trunc('week', x)`), `quiet`
   (`date(:today, '-14 days')` → `CAST(:today AS date) - 14`), `completed` (`= 1` if the column
   becomes `boolean`); 3 others as written.
-- deals: `stalled` (`strftime`), `weighted-forecast` and `won-by-month` (`date(x, …)`, `substr`,
-  `|| '-01'` → `date_trunc('month', x)`), `win-rate` (`sum` of a comparison →
-  `count(*) FILTER (WHERE …)`); `time-in-stage`, `average-deal` (`round`, as `full`); 6 others as
-  written.
+- deals: ported in step 9 (`DEALS_POSTGRES_SQL`, beside `PACK_POSTGRES_SQL`): `win-rate`
+  (`count(*) FILTER (WHERE …)`), `average-deal` (`round(CAST(… AS numeric), 2)`),
+  `weighted-forecast` and `won-by-month` (`date_trunc('month', x)`, `+ interval '1 month'`),
+  `stalled` (`CAST(:now AS timestamptz) - interval '14 days'`); 8 others as written.
 - leads: `converted-this-month` (`strftime`), `per-week` (`date(x, '-6 days', 'weekday 1')` →
   `date_trunc('week', x)`); 5 others as written.
 - memberships: `active`, `trialing`, `paused`, `failing`, `failing-members` as written (they read
