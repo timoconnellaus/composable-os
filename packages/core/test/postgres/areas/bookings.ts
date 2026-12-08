@@ -14,8 +14,11 @@ export const area: PostgresArea = {
     "test/capacity.test.ts",
     "test/checklist-chunks.test.ts",
     "test/live.test.ts",
+    "test/holds-and-relocate.test.ts",
     "test/locations.test.ts",
+    "test/occupies.test.ts",
     "test/places.test.ts",
+    "test/rooms-calendar.test.ts",
   ],
   knownFailures: {
     "test/agreement-acceptances.test.ts": [
@@ -103,11 +106,43 @@ export const area: PostgresArea = {
         until: "the records area",
       },
     ],
-    "test/places.test.ts": [
-      // Meters D1's own binding (a Proxy of env.DB), which the Postgres run has none of.
+    "test/occupies.test.ts": [
+      // records/transitions.ts: `state IS ?` (Postgres has IS NOT DISTINCT FROM).
       {
-        name: "reads what screens.mine reads, whatever is installed",
-        until: "the foundation's statement meter",
+        name: "claims nothing for a cancelled or trashed class; a restore into a taken time is refused",
+        until: "the records area",
+      },
+      // records/transitions.ts, as above.
+      {
+        name: "is refused while two records still to come overlap in it; a past clash does not stop it",
+        until: "the records area",
+      },
+      // record.list orders a text field by `COLLATE NOCASE`.
+      {
+        name: "generation makes a date whose room is taken with no room, kept as its own, and tells the rosterers",
+        until: "the records area",
+      },
+      // staffing/rosterers.ts: json_extract(manifest, '$.staffing'), so the series' run fails.
+      {
+        name: "makes the later date without the room rather than fail the run",
+        until: "the staffing area",
+      },
+    ],
+    "test/rooms-calendar.test.ts": [
+      // records/transitions.ts: `state IS ?`.
+      {
+        name: "lists every kind of claim with provisional marked, its title, its margins, and no names or money",
+        until: "the records area",
+      },
+      // records/transitions.ts, as above.
+      {
+        name: "counts set-up: a use 18:00 to 22:00 with 30 minutes' set-up clashes with a class to 17:45, not one to 17:30",
+        until: "the records area",
+      },
+      // records/transitions.ts, as above.
+      {
+        name: "generation makes a series' date on a room a confirmed use takes without its room; the use is untouched",
+        until: "the records area",
       },
     ],
   },

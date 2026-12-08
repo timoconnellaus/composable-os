@@ -2,8 +2,6 @@
 // installed and its menu (stage 92 Part D). An admin, a member, a coach and a crew account each get
 // their places; an uninstalled pack's tabs are absent; an organisation's own extension's list lands
 // where it suggests; and the read is two statements whatever is installed.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import type { Product } from "@composable-os/products";
 import { PRODUCTS } from "@composable-os/products/built";
 import { defineExtension, screenGateFingerprint, toManifest } from "@composable-os/sdk";
@@ -19,7 +17,7 @@ import {
   setDeployedProduct,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
 
@@ -307,7 +305,7 @@ describe("places.mine with the fixture's menu and packs", () => {
   it("reads what screens.mine reads, whatever is installed", async () => {
     const admin = await account("admin");
     const counted = async (name: "places.mine" | "screens.mine") => {
-      const m = metered();
+      const m = meterDatabase();
       await invoke(name, {}, context(admin, { db: m.db }));
       return m.statements;
     };
@@ -359,26 +357,3 @@ describe("who reaches places.mine", () => {
     expect(answer.places).toEqual([]);
   });
 });
-
-/** A database whose every statement is counted. */
-function metered() {
-  let statements = 0;
-  const binding = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          statements += 1;
-          return target.prepare(query);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  return {
-    db: createCrmDb(binding),
-    get statements() {
-      return statements;
-    },
-  };
-}
