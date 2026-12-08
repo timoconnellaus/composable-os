@@ -2,7 +2,7 @@
 // has been paid on lasts, and the least a buyer may pay towards a balance. Product settings in
 // core_settings. Only a human admin changes them (order.settings.update).
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import { currencyDigits } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -67,7 +67,7 @@ async function load<T>(
     .executeTakeFirst();
   if (!row) return null;
   try {
-    const parsed = schema.safeParse(JSON.parse(row.value));
+    const parsed = schema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;

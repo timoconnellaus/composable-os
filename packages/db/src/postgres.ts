@@ -232,6 +232,15 @@ const SETTINGS =
 /** The client's lock: a transaction-level advisory lock on a 64-bit hash of the schema's name. */
 const LOCK = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
 
+/**
+ * The statement that takes `schema`'s lock, as a batch of its handle takes it first: for a unit
+ * that must also hold another schema's lock (the preview copy holds its client's while it copies,
+ * postgres-draft.ts).
+ */
+export function schemaLockStatement(schema: string): { sql: string; parameters: unknown[] } {
+  return { sql: LOCK, parameters: [assertSchemaName(schema)] };
+}
+
 /** SQLSTATE for a write in a read-only transaction. */
 const READ_ONLY_TRANSACTION = "25006";
 

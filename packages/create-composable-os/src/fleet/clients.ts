@@ -85,6 +85,15 @@ export class FleetError extends Error {}
 
 export interface FleetContext {
   registry: D1Database;
+  /**
+   * The fleet's database (stage 67 step 11): `"postgres"` when the registry is the database's
+   * `registry` schema and each client a schema, reached by `cos` with the fleet's connection string
+   * (`COS_FLEET_DATABASE_URL`). Absent: D1, over the REST API. The operator's Worker answers the
+   * same actions either way; what differs here is removal (the schema and the rows go in one
+   * transaction), the views after an import (the reconciler's, step 7) and the update (no bookmark:
+   * the provider's backup, and a failed client is left as it was while the others go on).
+   */
+  database?: "postgres";
   operator: Operator;
   fleet: FleetState;
   /** The installed release's core migrations: what a client's database is migrated with. */
@@ -1925,12 +1934,17 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
     await saveOperation(ctx.registry, op.id, state);
   }
   if (state.step === "views") {
-    // No view came from the export: made again from the host's own definitions (N3).
-    const made = await ctx.operator.op<{ views: number }>("rebuild-views", {
-      client: id,
-      migrations: ctx.migrations,
-    });
-    ctx.io.out(`  views: ${made.views} made from this host's definitions`);
+    if (ctx.database === "postgres") {
+      // On Postgres the record views are the reconciler's (stage 67 step 7), not built yet.
+      ctx.io.out("  views: left to the reconciler on Postgres (stage 67 step 7)");
+    } else {
+      // No view came from the export: made again from the host's own definitions (N3).
+      const made = await ctx.operator.op<{ views: number }>("rebuild-views", {
+        client: id,
+        migrations: ctx.migrations,
+      });
+      ctx.io.out(`  views: ${made.views} made from this host's definitions`);
+    }
     state.step = "files";
     await saveOperation(ctx.registry, op.id, state);
   }
@@ -2147,7 +2161,13 @@ export async function removeClient(ctx: FleetContext, raw: string): Promise<numb
     state.step = "registry";
     await saveOperation(ctx.registry, op.id, state);
   }
-  await removeClientRows(ctx.registry, id);
+  if (ctx.database === "postgres") {
+    // Its schema and its registry rows in one transaction (stage 67 step 11): never one without
+    // the other. `erase-db` above left the schema for this step.
+    await ctx.operator.op("remove-client", { client: id });
+  } else {
+    await removeClientRows(ctx.registry, id);
+  }
   state.step = "done";
   await finishOperation(ctx.registry, op.id, "succeeded", state);
   ctx.io.out(`\nRemoved ${id}. Its id is never used again. ${REFRESH_NOTE}`);
