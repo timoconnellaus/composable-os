@@ -1015,8 +1015,10 @@ here (CONTRIBUTING.md, Working in parallel).
   no form both run, three known failures until a pack has a way to carry a Postgres form of a
   tool's SQL: Deals' `stageMetrics` velocity (`julianday`) in deals and stage-history-parity, and
   Courses' `stats` weeks (`date`/`strftime`); rostering-checklists passes on D1 and its SQL is
-  in both forms, but its Postgres run kept losing connections to the shared server's cap (other
-  sessions' races) and is not listed yet.
+  in both forms, but its Postgres run loses connections ("Connection terminated unexpectedly",
+  client-side; the server logs nothing) in a different case each run, also on the recreated
+  server (300 connections), so it is not listed yet: the handle's connections in workerd under its
+  largest cases (400 shifts, 200 runs of 50 steps) are the lead.
 
 - **Step 8** — built — PR #829 — Query SQL: validator, reader role, timeout, dashboards rewritten
   `@composable-os/db/query-sql` (`packages/db/postgres/README.md`, Query SQL): a validator on
