@@ -1,0 +1,154 @@
+// The fixture product (stage 92 Part D, ADR 1180): what the platform's own tests, local
+// development and the e2e suite run, in place of a product a business buys. It is not sold and
+// never deployed. Each part of it is something a real product relies on, so a platform change that
+// breaks a product breaks the fixture first:
+//   - packs with pack roles and record tabs: Deals, Leads and Lifecycle (a CRM's), Jobs (its crew),
+//     Bookings (its coach) and Memberships;
+//   - a menu with places, tabs, a tab of several parts, Settings by place, and a pack role's own
+//     menu (Bookings' coach, `staffmember`);
+//   - a retired pack (Offers): updated where a business has it, installed for none anew;
+//   - setup with every kind of entry and reference, and an upgrade entry (setup.ts);
+//   - a small demo (demo/) and a scenario across two packs (scenarios/).
+// Its history is `fixture` in products/released.json. Tests that need a second product define a
+// variant of it in the test, with an id `fixture-<name>` (`fixture-b` for the two-client tests).
+import { defineProduct } from "../src/product.ts";
+import { setup } from "./setup.ts";
+
+/** Every place an admin sees, in order. */
+const ALL = [
+  "today",
+  "inbox",
+  "people",
+  "organisations",
+  "sales",
+  "jobs",
+  "bookings",
+  "members",
+  "payments",
+  "reports",
+  "settings",
+];
+
+export const fixture = defineProduct({
+  id: "fixture",
+  label: "Fixture",
+  packs: ["bookings", "deals", "jobs", "leads", "lifecycle", "memberships"],
+  // A pack it once listed: every business that has it keeps it updated (stage 81 step 4).
+  retired: ["offers"],
+  menu: {
+    places: [
+      {
+        key: "today",
+        label: "Today",
+        icon: "sun",
+        holds: [
+          { core: "today" },
+          { core: "tasks" },
+          { core: "approvals", label: "Waiting for you" },
+        ],
+      },
+      { key: "inbox", label: "Inbox", icon: "inbox", holds: [{ core: "inbox" }] },
+      {
+        key: "people",
+        label: "People",
+        icon: "users",
+        holds: [
+          { core: "people" },
+          { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
+          { core: "activity", label: "Recent activity" },
+        ],
+      },
+      {
+        key: "organisations",
+        label: "Organisations",
+        icon: "building-2",
+        holds: [{ core: "organisations" }],
+      },
+      {
+        key: "sales",
+        label: "Sales",
+        icon: "handshake",
+        holds: [{ list: "leads.lead" }, { list: "deals.deal" }],
+      },
+      {
+        key: "jobs",
+        label: "Jobs",
+        icon: "wrench",
+        holds: [{ list: "jobs.job" }, { list: "jobs.visit" }, { list: "jobs.site" }],
+      },
+      {
+        key: "bookings",
+        label: "Bookings",
+        icon: "calendar-days",
+        holds: [
+          { list: "bookings.class", label: "Timetable" },
+          { screen: "bookings/classList" },
+          { screen: "bookings/desk", label: "Book someone in" },
+          { list: "bookings.appointment" },
+          { list: "bookings.booking" },
+          { list: "bookings.series", label: "Weekly classes" },
+        ],
+      },
+      {
+        key: "members",
+        label: "Members",
+        icon: "contact",
+        holds: [{ list: "memberships.membership" }, { list: "memberships.pass" }],
+      },
+      {
+        key: "payments",
+        label: "Payments",
+        icon: "credit-card",
+        holds: [{ core: "orders" }, { core: "subscriptions" }],
+      },
+      { key: "reports", label: "Reports", icon: "chart-column", holds: [{ core: "dashboards" }] },
+      { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },
+    ],
+    menus: {
+      admin: ALL,
+      member: ALL,
+      viewer: ALL,
+      // Bookings' coach: a menu of its own (ADR 1000).
+      staffmember: ["today", "people", "bookings"],
+    },
+    settings: {
+      sales: { packs: ["deals", "leads"], lists: ["deals.pipeline", "deals.stage"] },
+      jobs: {
+        packs: ["jobs"],
+        lists: ["jobs.pipeline", "jobs.stage", "jobs.visittype", "jobs.rate"],
+      },
+      bookings: {
+        packs: ["bookings"],
+        lists: [
+          "bookings.classtype",
+          "bookings.room",
+          "bookings.staffmember",
+          "bookings.closure",
+          "bookings.service",
+        ],
+      },
+      members: { packs: ["memberships"], lists: ["memberships.plan", "memberships.passtype"] },
+    },
+    // A contact's page opens on its timeline; each pack's tab after.
+    recordTabs: {
+      person: [
+        { key: "messages", label: "Timeline" },
+        { key: "overview", label: "Overview" },
+        { key: "sales", label: "Sales" },
+        { key: "jobs", label: "Jobs" },
+        { key: "bookings", label: "Bookings" },
+        { key: "payments", label: "Payments" },
+        { key: "paperwork", label: "Paperwork" },
+      ],
+      organisation: [
+        { key: "messages", label: "Timeline" },
+        { key: "overview", label: "Overview" },
+        { key: "sales", label: "Sales" },
+        { key: "jobs", label: "Jobs" },
+        { key: "people", label: "People" },
+        { key: "history", label: "History" },
+      ],
+    },
+  },
+  setup,
+});

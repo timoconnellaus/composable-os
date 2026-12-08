@@ -1,5 +1,6 @@
 // Demo data (Settings → Your business → General, "Load the demo gym"): a dataset of fictional
-// records (packages/demo-data) loaded through the host's own operations, as the admin who pressed
+// records (the product's own, `products/<id>/demo/`, in the build's catalogue; the framework is
+// packages/demo-data) loaded through the host's own operations, as the admin who pressed
 // Load, so every behaviour, allowance and audit row is real. A dataset is thousands of calls, more
 // than one request may make, so a load is a job: `demo.step` runs a budget of its steps and the
 // page calls it again until it says done. `demo.clear` removes what it made, and nothing else.
@@ -26,11 +27,9 @@
 
 import { jsonColumn } from "@composable-os/db";
 import {
-  DEMO_DATASETS,
   DEMO_SEED,
   type DemoDataset,
   type DemoStep,
-  demoDataset,
   FAIL_CHARGE_STEP,
   isFind,
   isMe,
@@ -45,6 +44,7 @@ import {
   SEED_REF_RE,
   type SetupRecord,
 } from "@composable-os/products";
+import { DEMO_DATASETS, demoDataset } from "@composable-os/products/built";
 import { z } from "zod";
 import { onTestEnvironment } from "../carried-clock.ts";
 import {

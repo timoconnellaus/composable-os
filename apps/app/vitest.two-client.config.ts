@@ -6,7 +6,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineWorkersTestConfig } from "@composable-os/config/vitest";
+import { defineWorkersTestConfig, TEST_CATALOGUE } from "@composable-os/config/vitest";
 import { clientAppProps } from "@composable-os/db/client-proofs";
 import { TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { addClientDbService, TEST_PROPS_KEY } from "@composable-os/db/testing/vitest";
@@ -71,6 +71,8 @@ const webApp = (name: string, props?: Record<string, string>) => ({
 export default mergeConfig(
   defineWorkersTestConfig({
     include: ["test-two-clients/**/*.test.ts"],
+    // Two products (stage 92 Part D): gym-a runs the fixture, gym-b its variant fixture-b.
+    catalogue: TEST_CATALOGUE,
     workers: async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
       main: "./test-two-clients/worker.ts",

@@ -48,7 +48,7 @@ export type PlacementSource = "shipped" | "deploy" | "admin" | "fixed";
 
 /**
  * Hosted (SaaS) tenants may not turn on a placement that sends record content until TypeSafe has
- * agreed zero data retention and `docs/saas-go-live.md` records it (ADR 0232, decision 2). Flip
+ * agreed zero data retention and a record of it is kept (ADR 0232, decision 2). Flip
  * this, with that record, to let hosted tenants' layers decide as everyone else's do.
  */
 export const HOSTED_RECORD_CONTENT_ALLOWED = false;

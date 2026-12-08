@@ -63,7 +63,12 @@ export interface NewClient {
  */
 export function newClientProblems(
   client: NewClient,
-  deployment: { callbackHostname?: string | null; fleetDomain?: string | null } = {},
+  deployment: {
+    callbackHostname?: string | null;
+    fleetDomain?: string | null;
+    /** The products a client may name: the release's (`SettingContext.products`). */
+    products?: readonly string[];
+  } = {},
 ): string[] {
   const problems: string[] = [];
   const idProblem = clientIdProblem(client.id);
@@ -110,6 +115,7 @@ export function newClientProblems(
     const problem = operatorSettingProblem(name, value, {
       ownHostnames,
       fleetDomain: deployment.fleetDomain ?? null,
+      ...(deployment.products ? { products: deployment.products } : {}),
     });
     if (problem) problems.push(problem);
   }
@@ -202,7 +208,7 @@ export async function addClientRows(
   registry: D1Database,
   client: NewClient,
   /** The fleet's registrable domain: a setting that needs it is refused without it (S-R1). */
-  deployment: { fleetDomain?: string | null } = {},
+  deployment: { fleetDomain?: string | null; products?: readonly string[] } = {},
 ): Promise<void> {
   const problems = newClientProblems(client, deployment);
   if (problems.length) throw new RangeError(`Not a client to add: ${problems.join("; ")}`);
@@ -307,12 +313,13 @@ export async function setClientSetting(
   id: ClientId,
   name: string,
   value: string | null,
-  deployment: { fleetDomain?: string | null } = {},
+  deployment: { fleetDomain?: string | null; products?: readonly string[] } = {},
 ): Promise<void> {
   const client = validateClientId(id);
   const problem = operatorSettingProblem(name, value, {
     ownHostnames: value === null ? [] : await hostnamesOf(registry, client),
     fleetDomain: deployment.fleetDomain ?? null,
+    ...(deployment.products ? { products: deployment.products } : {}),
   });
   if (problem) throw new RangeError(problem);
   await writeSetting(registry, client, name, value);
@@ -329,6 +336,8 @@ export async function setClientProduct(
   id: ClientId,
   product: string,
   additions: readonly string[],
+  /** The products a client may name: the release's (`SettingContext.products`). */
+  release: { products?: readonly string[] } = {},
 ): Promise<void> {
   const client = validateClientId(id);
   const added = additions.join(",");
@@ -336,7 +345,11 @@ export async function setClientProduct(
     ["COS_PRODUCT", product],
     ["COS_ADDITIONS", added],
   ] as const) {
-    const problem = operatorSettingProblem(name, value);
+    const problem = operatorSettingProblem(
+      name,
+      value,
+      release.products ? { products: release.products } : {},
+    );
     if (problem) throw new RangeError(problem);
   }
   const put = (name: string, value: string) =>

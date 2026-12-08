@@ -12,7 +12,7 @@ import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
 import Runner from "../src/index.ts";
 
 const { a, b } = TWO_CLIENTS;
-const PACKS = ["content", "knowledge", "ticketing"];
+const PACKS = ["deals", "jobs", "leads"];
 const outcomes = (results: { id: string; outcome: string }[]) =>
   Object.fromEntries(results.map((r) => [r.id, r.outcome]));
 const every = (outcome: string) => Object.fromEntries(PACKS.map((id) => [id, outcome]));
@@ -39,8 +39,8 @@ async function record(client: string): Promise<{ list: string } | null> {
 beforeAll(async () => {
   await setUpTwoClients(env);
   // Both have the same packs (`cos client add … --setting COS_PACKS=…`): the same list, so only
-  // the client tells their records apart (review of #559, S2). Content and Knowledge are there
-  // for the gym's setup (stage 91), which makes records of theirs.
+  // the client tells their records apart (review of #559, S2). Deals, Jobs and Leads are there for
+  // the fixture's setup (stage 91), which makes records of theirs (Leads needs Deals).
   for (const id of [a.id, b.id]) {
     await (env as unknown as { REGISTRY: D1Database }).REGISTRY.prepare(
       "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PACKS', ?)",
@@ -74,20 +74,23 @@ describe("each client's record of its shipped install", () => {
   });
 
   it("runs each client's product's setup in the same install (stage 91), in its own ledger", async () => {
-    // Each was new on its product (nothing installed before its first install): the gym's setup
-    // applied in full, the CRM has none, and the first clean run settled each as running, so a
+    // Each was new on its product (nothing installed before its first install): the fixture's
+    // setup applied in full, fixture-b has none, and the first clean run settled each as running, so a
     // later release's new entry reaches it only as an upgrade. Each client's ledger is its own.
     const [ofA, ofB] = [await ledger(a.id), await ledger(b.id)];
     expect(ofA).toEqual([
-      { product: "gym", key: "$start", state: "running" },
+      { product: "fixture", key: "$start", state: "running" },
       ...[
-        "content:category:news",
-        "knowledge:helptopic:bookings",
-        "knowledge:helptopic:memberships",
-        "knowledge:section:desk",
-        "knowledge:section:safety",
-      ].map((key) => ({ product: "gym", key, state: "applied" })),
+        "core:assistant",
+        "jobs:projects-renamed",
+        "jobs:settings",
+        "leads:source:site-board",
+        "pipeline:small",
+        "stage:small:booked",
+        "stage:small:done",
+        "stage:trades:inspection",
+      ].map((key) => ({ product: "fixture", key, state: "applied" })),
     ]);
-    expect(ofB).toEqual([{ product: "crm", key: "$start", state: "running" }]);
+    expect(ofB).toEqual([{ product: "fixture-b", key: "$start", state: "running" }]);
   });
 });

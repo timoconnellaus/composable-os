@@ -7,6 +7,7 @@ import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { repositoryPackIds } from "@composable-os/product/packs";
+import { releasedProducts } from "@composable-os/products/built";
 import { describe, expect, it } from "vitest";
 import { blockDirs, collectClientKit } from "../client-kit.ts";
 import { PACKAGES } from "../npm-packages.ts";
@@ -44,7 +45,7 @@ const blockFolders = [
 ].filter((path) => !(path in UNPUBLISHED_BLOCKS));
 
 const carried = repositoryPackIds(ROOT);
-const kit = collectClientKit(ROOT, carried);
+const kit = collectClientKit(ROOT, carried, { products: releasedProducts() });
 
 describe("what a release publishes", () => {
   it("carries every pack under packs/ in the bundle and the kit's packs.json", () => {

@@ -380,14 +380,14 @@ describe("each client's product (stage 79 step 4, stage 81 step 3)", () => {
 });
 
 describe("a client's packs are its product's and its additions (stage 81 step 3)", () => {
-  it("gym-a (gym) and gym-b (gym plus Offers): the same gym packs, and Offers in gym-b's install alone", () => {
-    const gymA = clientPacks("gym", "");
-    const gymB = clientPacks("gym", "offers");
-    if (!gymA || !gymB) throw new Error("the release has the gym product");
+  it("gym-a (fixture) and gym-b (fixture plus Shop): the same fixture packs, and Shop in gym-b's install alone", () => {
+    const gymA = clientPacks("fixture", "");
+    const gymB = clientPacks("fixture", "shop");
+    if (!gymA || !gymB) throw new Error("the release has the fixture product");
     // What cos-runner installs for each: its environment's COS_PACKS, derived from the two.
     const installs = (packs: string[]) => listedPacks(packs.join(",")).map((p) => p.id);
-    expect(installs(gymA)).not.toContain("offers");
-    expect(installs(gymB)).toContain("offers");
-    expect(installs(gymB).filter((id) => id !== "offers")).toEqual(installs(gymA));
+    expect(installs(gymA)).not.toContain("shop");
+    expect(installs(gymB)).toContain("shop");
+    expect(installs(gymB).filter((id) => id !== "shop")).toEqual(installs(gymA));
   });
 });

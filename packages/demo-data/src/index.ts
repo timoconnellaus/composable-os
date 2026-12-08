@@ -1,13 +1,17 @@
-// Demo datasets (packages/demo-data): a business's worth of fictional records as the operations
-// that make them, generated deterministically with dates relative to the day they are loaded.
-// Core's demo job (`demo.step`, `demo.clear`) runs one, as the admin who asked, and removes it.
-// A dataset is its product's (keyed by the product's id) and runs on top of the product's setup.
-import { gym } from "./gym/index.ts";
+// Demo data (packages/demo-data): the framework a product's demo is written in (stage 92 Part A).
+// A dataset is a business's worth of fictional records as the operations that make them,
+// generated deterministically with dates relative to the day they are loaded. Core's demo job
+// (`demo.step`, `demo.clear`) runs one, as the admin who asked, and removes it.
+//
+// A dataset is its product's (keyed by the product's id), runs on top of the product's setup and
+// lives in the product's own folder (`products/<id>/demo/`): the build's catalogue
+// (`@composable-os/products/catalogue`, its `demos`) names the datasets a host carries. This
+// package names none.
 import { type DemoDataset, setupKeys } from "./types.ts";
 
-export { IMPORT_BATCH } from "./build.ts";
-export { random } from "./random.ts";
-export { addDays, localInstant } from "./time.ts";
+export { defined, IMPORT_BATCH, type ImportRecord, imports } from "./build.ts";
+export { type Random, random } from "./random.ts";
+export { addDays, addMinutes, localInstant, WEEKDAY_KEYS, weekday } from "./time.ts";
 export {
   type DemoActor,
   type DemoDataset,
@@ -29,29 +33,17 @@ export {
   setupKeys,
 } from "./types.ts";
 
-/**
- * Every dataset the release carries, by the id of the product it is the demo of (stage 91 Part
- * G): the demo job offers a client its product's only. A product with none is on
- * `DEMO_PENDING` (products/src/check.ts) or fails the product check.
- */
-export const DEMO_DATASETS: Readonly<Record<string, DemoDataset>> = Object.freeze({
-  [gym.key]: gym,
-});
-
-/** The dataset of the product `key` names, or null. */
-export function demoDataset(key: string): DemoDataset | null {
-  return Object.hasOwn(DEMO_DATASETS, key) ? (DEMO_DATASETS[key] as DemoDataset) : null;
-}
-
 /** The seed a dataset is generated with unless another is given: the same demo every time. */
 export const DEMO_SEED = 20261201;
 
 /**
  * Each dataset's `$setup` keys, by product id: what the product check (`catalogOf`'s `demos`)
  * holds to the product's setup. Every dataset names the same keys whatever day it is loaded on,
- * so one fixed day is read.
+ * so one fixed day is read. `datasets` is a catalogue's `demos`.
  */
-export function demoSetupKeys(): Record<string, string[]> {
+export function demoSetupKeys(
+  datasets: Readonly<Record<string, DemoDataset>>,
+): Record<string, string[]> {
   const options = {
     anchor: "2026-12-01",
     timeZone: "Australia/Sydney",
@@ -59,6 +51,6 @@ export function demoSetupKeys(): Record<string, string[]> {
     seed: DEMO_SEED,
   };
   return Object.fromEntries(
-    Object.entries(DEMO_DATASETS).map(([id, dataset]) => [id, setupKeys(dataset.steps(options))]),
+    Object.entries(datasets).map(([id, dataset]) => [id, setupKeys(dataset.steps(options))]),
   );
 }

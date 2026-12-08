@@ -4,8 +4,6 @@
 // escalates with the rule named; every unavailable reason escalates (judge_unavailable); the
 // eligibility limits of ADR 0204 unchanged; shadow mode records Jev verdicts; spend counted in the
 // verdict's batch; judge.test and judge.setKey for human admins only, the key never stored.
-
-import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -15,7 +13,6 @@ import {
   coreRegistry,
   ForbiddenError,
   fakeJudge,
-  hostedAiAdmin,
   type InvocationContext,
   invoke,
   JUDGE_UNAVAILABLE_REASONS,
@@ -500,44 +497,13 @@ describe("judge.test and judge.setKey", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("on a hosted workspace the key goes to the control plane as TYPESAFE_API_KEY", async () => {
-    const sent: { url: string; body: string }[] = [];
-    const admin2 = hostedAiAdmin(
-      {
-        COS_CONTROL_URL: "https://control.example",
-        COS_CONTROL_KEY: "channel-key-123456",
-        COS_TENANT_ID: "tnt_1",
-      },
-      {
-        fetch: (async (url: string, init: RequestInit) => {
-          sent.push({ url: String(url), body: String(init.body) });
-          return Response.json({ ok: true, targets: ["tenant-app"] });
-        }) as typeof fetch,
-      },
-    );
-    expect(await admin2.setJudgeKey?.(KEY)).toEqual({ targets: ["tenant-app"] });
-    expect(sent[0]?.url).toBe("https://control.example/api/deployment/ai-secret");
-    expect(jsonColumn(sent[0]?.body ?? "{}")).toEqual({ name: "TYPESAFE_API_KEY", value: KEY });
-    await admin2.setJudgeKey?.(null);
-    expect(jsonColumn(sent[1]?.body ?? "{}")).toEqual({ name: "TYPESAFE_API_KEY" });
-    const view = await invoke(
-      "judge.get",
-      {},
-      context(admin, { aiAdmin: admin2, aiEnv: { AI_PLATFORM_GATEWAY_ID: "platform" } }),
-    );
-    expect(view).toMatchObject({
-      hosted: true,
-      on: false,
-      keyStore: { available: true, via: "control-plane" },
-    });
+  it("on a hosted workspace the judge is called straight at TypeSafe, never through a gateway", async () => {
     const keyed = await invoke(
       "judge.get",
       {},
-      context(admin, {
-        aiAdmin: admin2,
-        aiEnv: { AI_PLATFORM_GATEWAY_ID: "platform", TYPESAFE_API_KEY: "set" },
-      }),
+      context(admin, { aiEnv: { AI_PLATFORM_GATEWAY_ID: "platform", TYPESAFE_API_KEY: "set" } }),
     );
+    expect(keyed).toMatchObject({ hosted: true });
     // Hosted: never through a gateway, always straight to TypeSafe.
     expect(keyed).toMatchObject({ on: true, route: "direct", keySource: "secret" });
   });

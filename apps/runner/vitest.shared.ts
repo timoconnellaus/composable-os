@@ -11,9 +11,14 @@ const migrationsDir = fileURLToPath(new URL("../../packages/db/migrations", impo
  * files (vitest.config.ts) and the products' scenarios and product tests (vitest.products.config.ts)
  * run on the same host, in separate runs.
  */
-export const runnerTestConfig = (include: string[], setupFiles: string[] = []) =>
+export const runnerTestConfig = (
+  include: string[],
+  setupFiles: string[] = [],
+  catalogue?: string,
+) =>
   defineWorkersTestConfig({
     include,
+    catalogue,
     workers: async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
       // COS_TEST_DB=client-db: env.DB is a client's database (stage 66, ADR 0612).

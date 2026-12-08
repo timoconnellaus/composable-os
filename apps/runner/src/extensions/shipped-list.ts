@@ -23,7 +23,7 @@
 import { currentProduct, productIdOf, sha256Hex } from "@composable-os/core";
 import { clientParts, type ProductLookup } from "@composable-os/db/registry";
 import { host } from "@composable-os/hosts/active";
-import { productById } from "@composable-os/products";
+import { productById } from "@composable-os/products/built";
 import { clientKeyOf } from "../client-scope.ts";
 import { PRODUCT_PACKS, SHIPPED_EXTENSIONS } from "../generated/shipped.ts";
 
@@ -82,7 +82,7 @@ function starProduct(env: object | undefined) {
 function isCatalogue(value: string | undefined, env: object | undefined): boolean {
   if ((value ?? "*").trim() !== "*") return false;
   const product = starProduct(env);
-  // The host's default product (the CRM's) is its catalogue, as before; a product the deployment
+  // The host's default product (the fixture host's, the fixture) is its catalogue; a product the deployment
   // names installs every pack it lists, as a client repository's do (ADR 0420, amended).
   return !product || product.id === (host.defaultProduct ?? host.preset);
 }

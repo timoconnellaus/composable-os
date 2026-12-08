@@ -210,49 +210,21 @@ export interface CloudflareClientOptions {
   token: string;
   apiBase?: string;
   fetch?: typeof fetch;
-  /**
-   * A Workers for Platforms dispatch namespace (ADR 0210): script calls then address user Workers
-   * in that namespace (`/workers/dispatch/namespaces/{ns}/scripts`) instead of the account's own
-   * scripts. Everything else (D1, R2, queues, AI Gateway…) is account-wide either way.
-   */
-  namespace?: string;
 }
 
 export class CloudflareClient {
   readonly apiBase: string;
   private readonly token: string;
   private readonly fetchImpl: typeof fetch;
-  /** The dispatch namespace script calls go to, if any (ADR 0210). */
-  readonly namespace: string | undefined;
 
   constructor(options: CloudflareClientOptions) {
     this.token = options.token;
     this.apiBase = options.apiBase ?? CLOUDFLARE_API;
     this.fetchImpl = options.fetch ?? ((input, init) => fetch(input, init));
-    this.namespace = options.namespace;
-  }
-
-  /** The same client, with script calls addressed to user Workers in a dispatch namespace. */
-  forNamespace(namespace: string): CloudflareClient {
-    return new CloudflareClient({
-      token: this.token,
-      apiBase: this.apiBase,
-      fetch: this.fetchImpl,
-      namespace,
-    });
   }
 
   private scripts(accountId: string): string {
-    return this.namespace
-      ? `/accounts/${accountId}/workers/dispatch/namespaces/${encodeURIComponent(this.namespace)}/scripts`
-      : `/accounts/${accountId}/workers/scripts`;
-  }
-
-  /** Workers for Platforms has no versions, deployments, schedules or workers.dev for user Workers. */
-  private accountOnly(what: string): void {
-    if (this.namespace) {
-      throw new Error(`${what} is not available for user Workers in a dispatch namespace`);
-    }
+    return `/accounts/${accountId}/workers/scripts`;
   }
 
   async request<T>(
@@ -693,7 +665,6 @@ export class CloudflareClient {
     metadata: Record<string, unknown>,
     modules: ModulePart[],
   ): Promise<string> {
-    this.accountOnly("Worker versions");
     return (
       await this.request<{ id: string }>(
         "POST",
@@ -706,7 +677,6 @@ export class CloudflareClient {
 
   /** Sends 100% of traffic to a version. */
   async deployVersion(accountId: string, name: string, versionId: string, message?: string) {
-    this.accountOnly("Worker deployments");
     await this.request("POST", `${this.scripts(accountId)}/${name}/deployments`, {
       strategy: "percentage",
       versions: [{ version_id: versionId, percentage: 100 }],
@@ -716,31 +686,6 @@ export class CloudflareClient {
 
   async deleteScript(accountId: string, name: string) {
     await this.request("DELETE", `${this.scripts(accountId)}/${name}?force=true`);
-  }
-
-  // ---- Workers for Platforms (ADR 0210) -------------------------------------------------------
-
-  async getDispatchNamespace(accountId: string, name: string): Promise<{ name: string } | null> {
-    const found = await unless404(
-      this.request<{ namespace_name: string }>(
-        "GET",
-        `/accounts/${accountId}/workers/dispatch/namespaces/${encodeURIComponent(name)}`,
-      ),
-    );
-    return found?.result ? { name } : null;
-  }
-
-  async createDispatchNamespace(accountId: string, name: string) {
-    await this.request("POST", `/accounts/${accountId}/workers/dispatch/namespaces`, { name });
-  }
-
-  /** Deletes every user Worker in this client's namespace carrying `tag` (one tenant's Workers). */
-  async deleteScriptsByTag(accountId: string, tag: string) {
-    if (!this.namespace) throw new Error("deleting scripts by tag needs a dispatch namespace");
-    await this.request(
-      "DELETE",
-      `${this.scripts(accountId)}?tags=${encodeURIComponent(`${tag}:yes`)}`,
-    );
   }
 
   // ---- Cloudflare for SaaS custom hostnames (enterprise, ADR 0210) ---------------------------
@@ -983,7 +928,7 @@ export class CloudflareClient {
     });
   }
 
-  /** Removes a secret from a Worker (a user Worker with `forNamespace`). Missing is not an error. */
+  /** Removes a secret from a Worker. Missing is not an error. */
   async deleteSecret(accountId: string, name: string, secret: string) {
     await unless404(
       this.request(
@@ -994,7 +939,6 @@ export class CloudflareClient {
   }
 
   async putSchedules(accountId: string, name: string, crons: string[]) {
-    this.accountOnly("Cron Triggers");
     await this.request(
       "PUT",
       `${this.scripts(accountId)}/${name}/schedules`,
@@ -1003,7 +947,6 @@ export class CloudflareClient {
   }
 
   async setWorkersDev(accountId: string, name: string, enabled: boolean) {
-    this.accountOnly("workers.dev");
     await this.request("POST", `${this.scripts(accountId)}/${name}/subdomain`, {
       enabled,
       previews_enabled: false,

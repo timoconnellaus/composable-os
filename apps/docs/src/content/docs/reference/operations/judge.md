@@ -34,7 +34,7 @@ No fields.
 | `problem` | string or null | yes |   |   |
 | `keyStore` | object | yes |   |   |
 | `keyStore.available` | boolean | yes |   |   |
-| `keyStore.via` | `"cloudflare"`, `"control-plane"` or null | yes |   |   |
+| `keyStore.via` | `"cloudflare"` or null | yes |   |   |
 | `keyStore.missing` | array of string | yes |   |   |
 | `model` | string | yes |   |   |
 | `pricePerMillionInputTokensUsd` | number | yes |   |   |
@@ -63,7 +63,7 @@ No fields.
 
 ## judge.setKey
 
-Store or remove the judge's TypeSafe API key (admins): the Worker secret TYPESAFE_API_KEY on cos-app and cos-runner through the Cloudflare API, or, on a hosted workspace, a workspace secret set through the control plane. It takes effect within seconds. The key is never written to the database, the audit log or any response. Removing it turns the judge off, and the policy adjudicator falls back to the LLM reviewer unless it is set to Jev.
+Store or remove the judge's TypeSafe API key (admins): the Worker secret TYPESAFE_API_KEY on cos-app and cos-runner through the Cloudflare API. It takes effect within seconds. The key is never written to the database, the audit log or any response. Removing it turns the judge off, and the policy adjudicator falls back to the LLM reviewer unless it is set to Jev.
 
 |  |  |
 | --- | --- |
@@ -142,7 +142,7 @@ Switch judge placements on or off (null returns one to its default). Turning off
 | `problem` | string or null | yes |   |   |
 | `keyStore` | object | yes |   |   |
 | `keyStore.available` | boolean | yes |   |   |
-| `keyStore.via` | `"cloudflare"`, `"control-plane"` or null | yes |   |   |
+| `keyStore.via` | `"cloudflare"` or null | yes |   |   |
 | `keyStore.missing` | array of string | yes |   |   |
 | `model` | string | yes |   |   |
 | `pricePerMillionInputTokensUsd` | number | yes |   |   |

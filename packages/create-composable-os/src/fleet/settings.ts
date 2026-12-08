@@ -42,7 +42,6 @@ import {
   setFirstAdmin,
   staffHostnameOf,
 } from "@composable-os/db/registry-writes";
-import { productById } from "@composable-os/products";
 import type { Io } from "../io.ts";
 import {
   additionsFrom,
@@ -53,6 +52,8 @@ import {
   type PackCatalogue,
   productProblems,
   registrableDomain,
+  releaseProductContext,
+  releaseProductLookup,
 } from "./clients.ts";
 
 const REFRESH_NOTE = "A running host serves the change within 10 seconds (its registry refresh).";
@@ -90,7 +91,7 @@ export function additionsProblem(
   product: string | undefined,
   catalogue: PackCatalogue | null | undefined,
 ): string | null {
-  const definition = productById(product);
+  const definition = releaseProductLookup(catalogue)(product);
   if (!definition) {
     return "COS_ADDITIONS adds to a product: this client has none yet (cos client product set gives it one)";
   }
@@ -122,7 +123,10 @@ export function addSettingsProblems(
       problems.push("COS_FIRST_ADMIN: name the first admin with --admin <email>");
       continue;
     }
-    const problem = operatorSettingProblem(name, value, context);
+    const problem = operatorSettingProblem(name, value, {
+      ...context,
+      ...releaseProductContext(catalogue),
+    });
     if (problem) problems.push(problem);
   }
   if (!problems.length) problems.push(...productProblems({ settings }, catalogue));
@@ -174,7 +178,11 @@ export async function settingCommand(
   if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
   const fleetDomain = fleetDomainOf(ctx);
   const ownHostnames = await clientHostnames(ctx, id);
-  const problem = operatorSettingProblem(name, next, { ownHostnames, fleetDomain });
+  const problem = operatorSettingProblem(name, next, {
+    ownHostnames,
+    fleetDomain,
+    ...releaseProductContext(catalogue),
+  });
   if (problem) throw new FleetError(problem);
   const own = await readClientSettings(ctx.registry, id);
   const current = Object.hasOwn(own, name) ? (own[name] as string) : null;
@@ -209,7 +217,10 @@ export async function settingCommand(
     return 0;
   }
   if (current !== null) await confirmFor(ctx, id, `This will ${what}`);
-  await setClientSetting(ctx.registry, id, name, next, { fleetDomain });
+  await setClientSetting(ctx.registry, id, name, next, {
+    fleetDomain,
+    ...releaseProductContext(catalogue),
+  });
   ctx.io.out(`${next === null ? "Removed" : "Set"} ${id}'s ${name}. ${REFRESH_NOTE}`);
   if (name === "COS_ADDITIONS") {
     ctx.io.out(
@@ -228,11 +239,15 @@ interface Seen {
 }
 
 /** What the client sees now: its product's, or (before one) its own packs and preset rows. */
-function seenNow(own: Readonly<Record<string, string>>): Seen {
+function seenNow(
+  own: Readonly<Record<string, string>>,
+  catalogue: PackCatalogue | null | undefined,
+): Seen {
   const name = own.COS_CLIENT_NAME ?? null;
   if (own.COS_PRODUCT) {
     return {
-      packs: clientPacksOf(own.COS_PRODUCT, own.COS_ADDITIONS) ?? [],
+      packs:
+        clientPacksOf(own.COS_PRODUCT, own.COS_ADDITIONS, releaseProductLookup(catalogue)) ?? [],
       menu: own.COS_PRODUCT,
       name,
     };
@@ -264,15 +279,15 @@ export async function productCommand(
     throw new FleetError("cos client product set <id> <product> [--dry-run]");
   }
   const id = idOf(raw);
-  const named = operatorSettingProblem("COS_PRODUCT", product);
+  const named = operatorSettingProblem("COS_PRODUCT", product, releaseProductContext(ctx.packs));
   if (named) throw new FleetError(named);
   if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
   const own = await readClientSettings(ctx.registry, id);
-  const before = seenNow(own);
-  const moved = additionsFrom(before.packs.join(","), product);
+  const before = seenNow(own, ctx.packs);
+  const moved = additionsFrom(before.packs.join(","), product, ctx.packs);
   if (!moved) throw new FleetError(`No product ${product}`);
   const after: Seen = {
-    packs: clientPacksOf(product, moved.additions.join(",")) ?? [],
+    packs: clientPacksOf(product, moved.additions.join(","), releaseProductLookup(ctx.packs)) ?? [],
     menu: product,
     name: before.name,
   };
@@ -312,7 +327,13 @@ export async function productCommand(
     return 0;
   }
   await confirmFor(ctx, id, `This will ${what}`);
-  await setClientProduct(ctx.registry, id, product, moved.additions);
+  await setClientProduct(
+    ctx.registry,
+    id,
+    product,
+    moved.additions,
+    releaseProductContext(ctx.packs),
+  );
   ctx.io.out(`${id} runs ${product}. ${REFRESH_NOTE}`);
   return 0;
 }
