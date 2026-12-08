@@ -1,5 +1,6 @@
 // The invocation pipeline against real D1: role and actor checks, gate (preset + floor), audit rows
 // with field diffs, timeline-worthy system activities, and atomic commit.
+import { jsonColumn } from "@composable-os/db";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -66,7 +67,7 @@ describe("permissions", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
     const rows = await auditRows("person.create", viewer.id);
     expect(rows.at(-1)).toMatchObject({ outcome: "forbidden", risk: "write", actor: "human" });
-    expect(JSON.parse(String(rows.at(-1)?.input))).toEqual({ displayName: name });
+    expect(jsonColumn(rows.at(-1)?.input)).toEqual({ displayName: name });
   });
 
   it("lets viewers read", async () => {
@@ -116,7 +117,9 @@ describe("gate", () => {
   it("runs human calls automatically", async () => {
     const person = await invoke("person.create", { displayName: unique("H") }, context(member));
     const rows = await auditRows("person.create", member.id);
-    expect(rows.find((r) => String(r.result).includes(person.id))).toMatchObject({
+    expect(
+      rows.find((r) => JSON.stringify(jsonColumn(r.result) ?? null).includes(person.id)),
+    ).toMatchObject({
       gate_decision: "auto",
       outcome: "ok",
     });
@@ -263,7 +266,7 @@ describe("audit and timeline", () => {
       context(member),
     );
     const rows = await auditRows("test.secret", member.id);
-    expect(JSON.parse(String(rows.at(-1)?.input))).toEqual({
+    expect(jsonColumn(rows.at(-1)?.input)).toEqual({
       name: "x",
       apiKey: "[redacted]",
       nested: { password: "[redacted]" },
@@ -321,7 +324,7 @@ describe("atomicity", () => {
     const rows = await auditRows("test.halfWrite", member.id);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ outcome: "error" });
-    expect(JSON.parse(String(rows[0]?.error))).toMatchObject({ code: "conflict" });
+    expect(jsonColumn(rows[0]?.error)).toMatchObject({ code: "conflict" });
   });
 
   it("refuses writes from read operations", async () => {

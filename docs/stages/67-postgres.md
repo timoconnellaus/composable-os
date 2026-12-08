@@ -713,6 +713,27 @@ here (CONTRIBUTING.md, Working in parallel).
   `beforeAll`). The outbound kind's `max(boolean, boolean)` that stopped other areas' files is
   `(a OR b)`. A flag compared bare misses D1's partial indexes written `WHERE x = 1`: such reads
   keep a bound `1` or `= 1` on D1 (`dialectSql`).
+  **Platform** (PR #836, branch `postgres-step-5-platform`): an approval's JSON columns read on
+  both (`operations/approval.ts` and `today/host.ts` parsed with a fallback, which on Postgres
+  silently gave the fallback: empty previews, no dependencies, wrong statuses); Today's pack items
+  as `jsonb_build_array` on Postgres and their pair read with `jsonColumn`; the retention setting
+  read with `jsonColumnOf`; the pending actions' compaction forked (`jsonb_agg`,
+  `jsonb_build_object`, `jsonb_array_elements`; its sizes on Postgres are of the `jsonb`'s text);
+  a compacted action's `input` reads as the JSON `null` it holds; a support user's
+  `email_verified` written `false`; tests' reads of `jsonb` columns with `jsonColumn`, and
+  `retention.test.ts`'s fixtures in forms both run. Cost tests: `acting-user-cost` and
+  `assignment` held to statements (`meterDatabase`; assignment's rows budget dropped, it counted
+  only reads run with `all`); `retention`'s rows and query plans kept on D1 only.
+  `test/other-client.ts` on `secondDatabase("other-client")` (`otherRawSql`; `otherDatabase`
+  kept for the files that still read the D1 binding). Messaging's list updated with the
+  coordinator's go-ahead (the approval fix changes its outcomes). 23 of 30 files on Postgres
+  (9 before), with known failures until the records, ai and extensions areas, the
+  foundation (`pipeline.ts`'s read count) and step 10 (migration 0600). Left, waiting on others:
+  `approvals` (records' `search.global`), `cross-flow` (`operations/import.ts`), the three
+  `today` files (`query.ts`'s `sqlite_master`; `finance/book.ts`), `setup` (`location.ts`'s
+  NOCASE, `customers/accounts.ts`'s `instr`), `s35-6` (`orders/settings.ts`,
+  `operations/agreement.ts`), and `rows-read` (D1's `rows_read` and seeding only).
+
   **finance** (PR #845): `accounting/`, `finance/`, `invoices/` and
   their operations on both databases. 16 of finance's 23 files on Postgres (2 before), with known
   failures `until` the records area (its erase's `instr`), the commerce area (the currency
