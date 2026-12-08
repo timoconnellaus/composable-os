@@ -680,18 +680,19 @@ here (CONTRIBUTING.md, Working in parallel).
   53 s and 2 m 40 s for 63 files (vitest 69 s and 113 s); the D1 thirds 8 m 16 s, 7 m 51 s (fast
   lane) and 6 m 51 s, against 9 m 38 s, 5 m 19 s and 11 m 15 s with the Postgres files in them.
   No cross-area blocker sits in a foundation file. Left: the areas.
-  **`extensions`** — built — PR #833 — build, content, dashboards, extensions, the HTTP surface,
-  screen versions and the pack roles in forms both databases run (JSON columns through
-  `jsonColumn`, flags as booleans, `json_each` lists as `jsonList`/`jsonRows`, `INSERT OR IGNORE` as
-  `ON CONFLICT`, schema reads through `catalogue`/`tableColumns`, `julianday` and FTS5 forked);
-  query SQL wired to step 8's validator and query reader (loaded only on Postgres: it reaches `pg`),
-  `content.search` onto `searchPublishedText`. 29 of the area's 38 files on Postgres (11 before),
-  15 of them with known failures, each `until` another area (records most), step 11's preview
-  copy or the foundation's query reader in `buildSchema`. Waiting whole: `dashboards`, `query`,
-  `dashboards-rows-read`, `deals`, `deals-dashboards` on the query reader and a Postgres
-  `seedDatabase`; `screen-versions`, `stream-creator` on `test/other-client.ts` moving to
-  `secondDatabase`; `http-isolation` on records' `publish.ts` (its `beforeAll`); `content` (7 cases
-  on records) on the known-failures plugin skipping a `?raw` import (a pack's `test/content.test.ts`). On purpose:
+  **`extensions`** — built — branch `postgres-step-5-extensions` (draft PR #833, superseded by the
+  local merge) — build, content, dashboards, extensions, the HTTP surface, screen versions and the
+  pack roles in forms both databases run (JSON columns through `jsonColumn`, flags as booleans,
+  `json_each` lists as `jsonList`/`jsonRows`, `INSERT OR IGNORE` as `ON CONFLICT`, schema reads
+  through `catalogue`/`tableColumns`, `julianday` and FTS5 forked); query SQL wired to step 8's
+  validator and query reader (loaded only on Postgres: it reaches `pg`), `content.search` onto
+  `searchPublishedText`. 33 of the area's 38 files on Postgres (11 before), 10 of them with known
+  failures: records (`operations/record.ts` passing `mineWhere` its handle; an erase search over
+  an `x_*` table), bookings (`agreements/people.ts`), staffing (`staffing/rosterers.ts`), step 11's
+  preview copy (still D1's), the foundation's query reader in `buildSchema`. Waiting whole:
+  `dashboards`, `query`, `dashboards-rows-read`, `deals`, `deals-dashboards` on the query reader and
+  a Postgres `seedDatabase` (and `rows_read` proxies). Two cases are SQLite's own and skipped on
+  Postgres (`INSERT OR REPLACE` in screen-versions; migration 0500's backfill in media). On purpose:
   `ALL_TIME` starts at 0001-01-01 (Postgres has no year 0); the shipped features are compared
   parsed (as text they never matched on Postgres).
   **The `ai` area** (PR #832): 24 of its 28 test files run on Postgres (10 before), 9 cases

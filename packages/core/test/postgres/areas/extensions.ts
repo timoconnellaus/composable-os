@@ -9,11 +9,13 @@ export const area: PostgresArea = {
     "test/build-preview-copy.test.ts",
     "test/build-preview.test.ts",
     "test/build.test.ts",
+    "test/content.test.ts",
     "test/dashboards-business-day.test.ts",
     "test/extension-requires.test.ts",
     "test/extension-ui.test.ts",
     "test/extension-unnamed.test.ts",
     "test/http-idempotency.test.ts",
+    "test/http-isolation.test.ts",
     "test/http-surface.test.ts",
     "test/http-tokens.test.ts",
     "test/leads-install.test.ts",
@@ -29,14 +31,17 @@ export const area: PostgresArea = {
     "test/registry.test.ts",
     "test/s81-6.test.ts",
     "test/s89-4.test.ts",
+    "test/screen-versions.test.ts",
     "test/screens.test.ts",
     "test/sql-keywords.test.ts",
     "test/stage-host-facts.test.ts",
     "test/stage-unnamed.test.ts",
+    "test/stream-creator.test.ts",
     "test/video.test.ts",
   ],
   knownFailures: {
-    // The preview copy is a D1 database (env.DRAFT_COPY; fillCopy, emptyDatabase are D1's).
+    // The preview copy is a D1 database (env.DRAFT_COPY; fillCopy and sql-export's emptyDatabase
+    // are D1's).
     "test/build-preview-copy.test.ts": [
       {
         name: "fills the copy when opened, with its sample viewers, and answers a ticket for each viewer",
@@ -67,10 +72,10 @@ export const area: PostgresArea = {
         until: "stage 67 step 11: the builder's preview copy",
       },
     ],
-    // Erase's search of pending actions (records/erase-subject.ts mentionsSql) is SQLite's: instr,
-    // a jsonb joined as text.
+    // Erase reaches agreements/people.ts, which reads core_agreement_desk_session.dependant_ids
+    // with json_each and json_group_array.
     "test/build.test.ts": [
-      { name: "redacts a change that names the erased person", until: "the records area" },
+      { name: "redacts a change that names the erased person", until: "the bookings area" },
     ],
     // Runs query SQL: the test schema has no query reader role (cos_q_*).
     "test/dashboards-business-day.test.ts": [
@@ -87,68 +92,29 @@ export const area: PostgresArea = {
         until: "the foundation's query reader in buildSchema",
       },
     ],
-    // list.ts orders by COLLATE NOCASE (records); staffing/rosterers.ts uses json_extract
-    // (staffing).
+    // staffing/rosterers.ts reads the manifest with json_extract.
     "test/extension-ui.test.ts": [
-      {
-        name: "lists the tabs and panels for a record page as validated view specs",
-        until: "the records area",
-      },
       { name: "returns defaults, validates types and keeps values", until: "the staffing area" },
     ],
-    // record.list orders by COLLATE NOCASE (list.ts); erase matches customer emails with instr
-    // (visibility/guardians.ts).
+    // Erase's search of an x_* table fails 'invalid input syntax for type json' (records'
+    // erase-subject search over the pack's columns).
     "test/http-idempotency.test.ts": [
-      { name: "a read needs none", until: "the records area" },
       {
         name: "erasing a person removes their stored replies, and any other reply that names them",
-        until: "the outside area",
+        until: "the records area",
       },
     ],
-    // customer.disable reads the customer with SQLite's json_object (operations/customer.ts).
-    "test/http-tokens.test.ts": [
-      { name: "disabling a customer ends their device sessions", until: "the outside area" },
-    ],
-    // records/transitions.ts writes `column IS ?`; erase's pending-action search
-    // (records/erase-subject.ts) and merge's `NOT IN (SELECT NULL WHERE 0)` are SQLite's.
+    // Erase and merge reach agreements/people.ts: json_each over a jsonb column, INSERT OR IGNORE
+    // INTO core_agreement_minor.
     "test/measures.test.ts": [
-      {
-        name: "a tick adds one on the business's day in the write's batch; one taken back takes it off",
-        until: "the records area",
-      },
-      { name: "taking off with nothing counted writes nothing", until: "the records area" },
-      {
-        name: "a tick made a day late counts on the session's day, and taken back comes off that day",
-        until: "the records area",
-      },
-      { name: "erase deletes the Person's tallies and answers", until: "the records area" },
+      { name: "erase deletes the Person's tallies and answers", until: "the bookings area" },
       {
         name: "merge adds the tallies and keeps the later answer, and counts nothing twice",
-        until: "the records area",
+        until: "the bookings area",
       },
     ],
-    // records/publish.ts writes INSERT OR IGNORE INTO core_published_media.
-    "test/media.test.ts": [
-      {
-        name: "staff are served any live picture; the public only one a published record shows",
-        until: "the records area",
-      },
-      {
-        name: "the route uploads for staff, streams to whoever media.serve allows, and refuses the rest",
-        until: "the records area",
-      },
-      {
-        name: "a picture only in a field the public does not read is not theirs, though it is published",
-        until: "the records area",
-      },
-      {
-        name: "a picture whose first twenty uses are not public, and a later one is, is served",
-        until: "the records area",
-      },
-      { name: "migration 0500's backfill finds what publishing writes", until: "the records area" },
-    ],
-    // records/transitions.ts writes `column IS ?`; operations/record.ts calls mineWhere without the
-    // handle, so the list keeps julianday.
+    // operations/record.ts calls mineWhere without the handle (its fifth argument), so record.list
+    // keeps SQLite's julianday over the timestamptz columns.
     "test/pack-role-mine.test.ts": [
       {
         name: "follows the records on the next call: a place cancelled, a visit in the Trash",
@@ -171,17 +137,16 @@ export const area: PostgresArea = {
         name: "creates no limited record and no record naming someone, but others",
         until: "the records area",
       },
-    ],
-    // record.list orders by COLLATE NOCASE (list.ts).
-    "test/reconciler.test.ts": [
-      { name: "adds an object: table, view, registry and records", until: "the records area" },
       {
-        name: "adds fields to organisation in a side table joined into rec_organisation",
+        name: "a new record naming another's job, or one that does not exist, is not found alike",
         until: "the records area",
       },
+    ],
+    // Runs query SQL: the test schema has no query reader role (cos_q_*).
+    "test/reconciler.test.ts": [
       {
         name: "regenerates rec_* views with every extension's columns and formulas",
-        until: "the records area",
+        until: "the foundation's query reader in buildSchema",
       },
     ],
     // staffing/rosterers.ts reads the manifest with json_extract.
@@ -194,34 +159,6 @@ export const area: PostgresArea = {
       {
         name: "books the same crew member on visits that do not overlap",
         until: "the staffing area",
-      },
-    ],
-    // A filter compares with COLLATE NOCASE (filter.ts).
-    "test/sql-keywords.test.ts": [
-      { name: "creates, reads, filters, sorts and updates", until: "the records area" },
-    ],
-    // operations/import-records.ts writes json_each lists by hand; records/transitions.ts writes
-    // `column IS ?`.
-    "test/stage-host-facts.test.ts": [
-      { name: "is refused to an import", until: "the records area" },
-      {
-        name: "lets the extension's own code set the fact only from a tool a person calls",
-        until: "the records area",
-      },
-      {
-        name: "is open to staff once the host has set the fact, and the fact cannot then be emptied",
-        until: "the records area",
-      },
-      {
-        name: "is made by platform code that sets the fact in the act's own write",
-        until: "the records area",
-      },
-    ],
-    // records/publish.ts writes INSERT OR IGNORE INTO core_published_media.
-    "test/video.test.ts": [
-      {
-        name: "the public: a published trailer plays for anyone; a staff-only field's video, a draft's and a made-up id are the one not-found",
-        until: "the records area",
       },
     ],
   },

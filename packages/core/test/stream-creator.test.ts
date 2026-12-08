@@ -5,9 +5,8 @@
 // account, two clients' hosts over it), through the media operations with each client's own
 // database, and the real provider's requests.
 
-import { env } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { jsonColumn } from "@composable-os/db";
+import { databaseOf, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -25,18 +24,12 @@ import {
   type VideoHost,
 } from "../src/index.ts";
 import { rawSql } from "./database.ts";
-import { context, createUser } from "./helpers.ts";
-import {
-  asOtherClient,
-  OTHER_CLIENT,
-  otherClient,
-  otherDatabase,
-  otherDb,
-} from "./other-client.ts";
+import { context, createUser, db } from "./helpers.ts";
+import { asOtherClient, OTHER_CLIENT, otherClient, otherDb, otherRawSql } from "./other-client.ts";
 
 const BASE = "https://host.test/api/v1/media/fake-stream";
 const account = createFakeStream({ baseUrl: BASE, autoReady: false });
-const OWN: ClientScope = { database: env.DB, client: "own-client" };
+const OWN: ClientScope = { database: databaseOf(db), client: "own-client" };
 const asOwnClient = <T>(run: () => T) => runInClientScope(OWN, run);
 const hosts: Record<string, VideoHost> = {
   "own-client": creatorCheckedVideoHost(account, "own-client"),
@@ -169,12 +162,14 @@ describe.skipIf(clientScopesHeld())(
         id,
       );
       const columns = Object.keys(ready ?? {});
-      await otherDatabase
-        .prepare(
-          `INSERT INTO core_media (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
-        )
-        .bind(...columns.map((c) => (ready as Record<string, unknown>)[c] ?? null))
-        .run();
+      // A JSON column comes back parsed on Postgres: written back as its text.
+      await otherRawSql.run(
+        `INSERT INTO core_media (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+        ...columns.map((c) => {
+          const value = (ready as Record<string, unknown>)[c] ?? null;
+          return value !== null && typeof value === "object" ? JSON.stringify(value) : value;
+        }),
+      );
       const as = {
         actor: "human" as const,
         user: otherAdmin,

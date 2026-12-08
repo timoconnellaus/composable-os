@@ -3,6 +3,7 @@
 // the public reads by its slug; it is a draft, scheduled, published or unpublished; old versions
 // are kept and restored into the working copy; a changed slug redirects; a preview link shows a
 // working copy until it expires; a public read is cached until the next change.
+import { dialectValue } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -517,7 +518,12 @@ describe("the cache (criterion 11)", () => {
     expect(kept).toBeGreaterThan(0);
     // Behind the pipeline's back the version changes: the cache still answers, so it was used.
     await rawSql.run(
-      "UPDATE core_publish_version SET content = json_set(content, '$.title', 'Changed behind') WHERE record_id = ? AND current = 1",
+      dialectValue(db.query, {
+        postgres:
+          "UPDATE core_publish_version SET content = jsonb_set(content, '{title}', '\"Changed behind\"') WHERE record_id = ? AND current",
+        sqlite:
+          "UPDATE core_publish_version SET content = json_set(content, '$.title', 'Changed behind') WHERE record_id = ? AND current",
+      }),
       post.id,
     );
     expect(await read("cached")).toMatchObject({
