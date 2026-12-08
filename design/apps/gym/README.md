@@ -26,7 +26,7 @@ Each file's pictures are in the folder beside it, one for each frame.
 | --- | --- |
 | The week's timetable | [desktop](staff/timetable/timetable-the-week.png) |
 | A day on a phone | [phone](staff/timetable/timetable-a-day-phone.png) |
-| A class opened: who is booked, who is waiting, when check-in opens | [desktop](staff/timetable/a-class-opened.png) |
+| A class opened: who is booked, who is waiting, when check-in opens | [desktop](staff/timetable/a-class-opened.png), [phone](staff/timetable/a-class-opened-phone.png) |
 | Cancel a place, more than 4 hours before | [desktop](staff/timetable/cancel-a-place-in-time.png) |
 | Cancel a place, late | [desktop](staff/timetable/cancel-a-place-late.png) |
 | A place came free and went to the first on the waitlist | [desktop](staff/timetable/a-place-came-free-with-undo.png) |
@@ -72,7 +72,7 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 
 ## Not drawn yet
 
-- Staff: a class opened on a phone, giving a class back after a late cancel, and the toast after a
+- Staff: giving a class back after a late cancel, and the toast after a
   check-in. In "Move someone to another class" the class is drawn in a text field; it should be a
   picker (U27).
 - The website: signing in, cancelling in time, leaving a waitlist, and the questions at phone width.
