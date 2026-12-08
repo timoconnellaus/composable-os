@@ -1147,7 +1147,14 @@ here (CONTRIBUTING.md, Working in parallel).
   now `set_config` of `transaction_isolation` (and `transaction_read_only` for a read), silent,
   and a session at another level refuses the unit (25001). Tests in `one-sync.test.ts` (the
   refusal, the level, no notice) and `fleet.test.ts` (the server closes first); round trips and
-  statements unchanged, a unit 0.32-0.41 ms before and after.
+  statements unchanged, a unit 0.32-0.41 ms before and after. **The assistant's restart hang
+  (2026-12-08):** the server's close ended only the runtime socket's readable side, and with
+  nothing closing it after, a Durable Object holding such sockets could not be evicted: the app's
+  `assistant.test.ts` "keeps one thread per user that survives the object restarting" hung at
+  `evictDurableObject`. `endServerFirst` now closes the socket once the server has (a passive
+  close, still no TIME_WAIT on the client's side); `fleet.test.ts` checks it. The app's Postgres
+  config: 826 passed, 1 failed (`build.test.ts`'s monthly-limit case at its 60 s limit under
+  load 10-14; the file passes alone, 9/9 in 17 s); packages/db's Postgres tests 410 passed.
   **The known failures (branch `postgres-4-known`):** the area lists' known failures went from 59
   to 8, every one of those the other step-9 session's (`update.test.ts` 6, `today.test.ts` 2);
   bookings, ai, commerce, messaging, outside and staffing list none. **Source:**

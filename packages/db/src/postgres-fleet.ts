@@ -80,7 +80,11 @@ interface EndingClient {
   _ending?: boolean;
   _ended?: boolean;
   connection?: {
-    stream?: { write?: (data: Uint8Array) => unknown };
+    /** pg-cloudflare's socket: `_cfSocket` is the runtime's, null once it is closed. */
+    stream?: {
+      write?: (data: Uint8Array) => unknown;
+      _cfSocket?: { close(): Promise<void> } | null;
+    };
     once?: (event: "end", listener: () => void) => unknown;
   };
 }
@@ -105,7 +109,15 @@ function endServerFirst(client: pg.Client): void {
   // The server's close is then the end pg expects, not "Connection terminated unexpectedly".
   own._ending = true;
   const fallback = setTimeout(() => void client.end().catch(() => {}), 5_000);
-  wire.once("end", () => clearTimeout(fallback));
+  // The server's close ends only the socket's readable side: the runtime keeps the socket open
+  // until it is closed here, and a Durable Object holding one could not be evicted (the app's
+  // assistant thread hung on its restart). Closing after the server is a passive close: no
+  // TIME_WAIT on this side.
+  const socket = wire.stream._cfSocket;
+  wire.once("end", () => {
+    clearTimeout(fallback);
+    void socket?.close().catch(() => {});
+  });
   wire.stream.write(TERMINATE);
 }
 
