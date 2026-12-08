@@ -5,10 +5,14 @@
 // anything is deployed, so a tampered bundle is refused here exactly as in the CLI.
 import type { UpdaterRuntime } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
+import { hyperdriveConnection } from "@composable-os/db/postgres-fleet";
 import { host as activeHost } from "@composable-os/hosts/active";
 import type { HostDefinition } from "@composable-os/product";
 import {
+  appliedMigrationsOfRun,
+  BACKUP_NEEDED,
   CloudflareClient,
+  type DeploymentDatabase,
   type DeploymentState,
   d1ApiMigrations,
   databaseIdOf,
@@ -21,7 +25,9 @@ import {
   type ReleaseBundle,
   runRollback,
   runUpdate,
+  SINGLE_CLIENT_SCHEMA,
 } from "@composable-os/release";
+import { postgresDeployment } from "@composable-os/release/postgres-database";
 import { runner } from "./runner.ts";
 
 export interface UpdaterEnv {
@@ -32,6 +38,21 @@ export interface UpdaterEnv {
   COS_ACCOUNT_ID?: string;
   /** Optional scoped Cloudflare API token (a secret). Without it, updates use the CLI. */
   COS_UPDATE_TOKEN?: string;
+  /** On Postgres (stage 67): the database, through Hyperdrive, and the client's schema. */
+  HYPERDRIVE?: Hyperdrive;
+  COS_SCHEMA?: string;
+}
+
+/**
+ * What `apply` and `rollback` are given beyond core's `UpdaterRuntime`, on Postgres (stage 67
+ * step 12): the admin's confirmation that the provider's backup was taken before an update, and
+ * that the database was restored from it before rolling back an update that applied migrations.
+ * Absent (as `update.apply` and `update.rollback` pass them today), an update on Postgres is
+ * refused before anything changes, as `cos upgrade` refuses without `--backup-taken`.
+ */
+export interface PostgresConfirmations {
+  backupTaken?: boolean;
+  databaseRestored?: boolean;
 }
 
 export interface UpdaterDeps {
@@ -45,7 +66,35 @@ export interface UpdaterDeps {
   smoke?: (hostname: string, version: string) => Promise<void>;
   /** The product this deployment is of; the build's own by default (tests: a fixture product). */
   product?: Pick<HostDefinition, "id" | "updateRepository" | "names">;
+  /** On Postgres: the deployment's database (tests: `memoryDeployment`); HYPERDRIVE's by default. */
+  database?: (state: DeploymentState) => DeploymentDatabase;
 }
+
+/**
+ * A single client's deployment database on Postgres, through the app's HYPERDRIVE binding: the
+ * same `DeploymentDatabase` `cos upgrade` opens with the connection string (its schema's
+ * `core_install`, `core_update_runs` and `core_settings`; migrations by `migrateClientSchema`).
+ */
+function hyperdriveDeployment(env: UpdaterEnv, state: DeploymentState): DeploymentDatabase {
+  if (!env.HYPERDRIVE) {
+    throw new Error("this deployment is on Postgres and the app has no HYPERDRIVE binding");
+  }
+  if (state.fleet) throw new Error("a fleet is updated with cos fleet upgrade");
+  return postgresDeployment(hyperdriveConnection(env.HYPERDRIVE), {
+    fleet: false,
+    schema: state.postgres?.schema ?? env.COS_SCHEMA ?? SINGLE_CLIENT_SCHEMA,
+  });
+}
+
+/** On Postgres no D1 migration runs: the deployment database migrates (`runUpdate`). */
+const NO_D1_MIGRATIONS = {
+  async applied(): Promise<string[]> {
+    return [];
+  },
+  async apply(): Promise<void> {
+    throw new Error("a deployment on Postgres has no D1 database to migrate");
+  },
+};
 
 /**
  * The default smoke check, from inside the Worker being replaced: the runner answers over its
@@ -73,6 +122,18 @@ async function defaultSmoke(env: UpdaterEnv, hostname: string, version: string) 
   throw new Error(`smoke check failed: ${lastError}`);
 }
 
+/** A run's preflight JSON with the migrations the update applied added (`appliedMigrationsOfRun`). */
+function withApplied(preflight: string | null, applied: readonly string[] = []): string {
+  let parsed: Record<string, unknown> = {};
+  try {
+    const value: unknown = preflight ? JSON.parse(preflight) : {};
+    if (value && typeof value === "object") parsed = value as Record<string, unknown>;
+  } catch {
+    // A preflight that is not JSON is replaced by the record of what was applied.
+  }
+  return JSON.stringify({ ...parsed, applied: [...applied] });
+}
+
 export function updaterRuntimeFor(env: UpdaterEnv, deps: UpdaterDeps = {}): UpdaterRuntime {
   const host = deps.product ?? activeHost;
   const repository = env.COS_RELEASE_REPO || host.updateRepository;
@@ -98,6 +159,8 @@ export function updaterRuntimeFor(env: UpdaterEnv, deps: UpdaterDeps = {}): Upda
   const verified = (version: string) => fetchVerifiedRelease(version, github);
   const smoke =
     deps.smoke ?? ((hostname: string, version: string) => defaultSmoke(env, hostname, version));
+  const databaseOf =
+    deps.database ?? ((state: DeploymentState) => hyperdriveDeployment(env, state));
 
   return {
     currentVersion,
@@ -122,7 +185,33 @@ export function updaterRuntimeFor(env: UpdaterEnv, deps: UpdaterDeps = {}): Upda
       }
       return out;
     },
-    async apply({ version, state, run, record, automations }) {
+    async apply({
+      version,
+      state,
+      run,
+      record,
+      automations,
+      backupTaken,
+    }: Parameters<UpdaterRuntime["apply"]>[0] & PostgresConfirmations) {
+      const postgres = Boolean(state.postgres);
+      if (postgres && backupTaken !== true) {
+        // Refused before anything is fetched or changed, as `cos upgrade` refuses.
+        await record({
+          ...run,
+          status: "failed",
+          step: "backup",
+          error: BACKUP_NEEDED,
+          finished_at: new Date().toISOString(),
+        });
+        return {
+          status: "failed",
+          from: run.from_version ?? state.version,
+          to: version,
+          bookmark: null,
+          migrations: [],
+          error: BACKUP_NEEDED,
+        };
+      }
       const client = api();
       // Refuses a bundle whose digest, SHA256SUMS or attestation does not check out.
       let target: Awaited<ReturnType<typeof verified>>;
@@ -146,7 +235,8 @@ export function updaterRuntimeFor(env: UpdaterEnv, deps: UpdaterDeps = {}): Upda
           error: message,
         };
       }
-      const databaseId = databaseIdOf(target.bundle.manifest, state.resources);
+      const database = postgres ? databaseOf(state) : null;
+      const databaseId = database ? "" : databaseIdOf(target.bundle.manifest, state.resources);
       let previous: ReleaseBundle | null = null;
       const current = run;
       return runUpdate({
@@ -160,7 +250,11 @@ export function updaterRuntimeFor(env: UpdaterEnv, deps: UpdaterDeps = {}): Upda
           previous ??= (await verified(run.from_version)).bundle;
           return previous;
         },
-        migrations: d1ApiMigrations(client, state.accountId, databaseId),
+        migrations: database
+          ? NO_D1_MIGRATIONS
+          : d1ApiMigrations(client, state.accountId, databaseId),
+        // On Postgres: the database, and the admin's confirmation of the provider's backup.
+        ...(database ? { database, backupTaken: true } : {}),
         automations,
         smoke,
         onStep: async (step, outcome) => {
@@ -173,22 +267,40 @@ export function updaterRuntimeFor(env: UpdaterEnv, deps: UpdaterDeps = {}): Upda
               ? `${outcome.error}; rollback failed: ${outcome.rollbackError}`
               : (outcome?.error ?? null);
             current.finished_at = new Date().toISOString();
+            // On Postgres a rollback needs to know whether this update changed the schema (as
+            // `cos upgrade` records it: `appliedMigrationsOfRun`).
+            if (database) current.preflight = withApplied(current.preflight, outcome?.migrations);
           }
           await record({ ...current });
         },
       });
     },
-    async rollback({ run, state, automations }) {
+    async rollback({
+      run,
+      state,
+      automations,
+      databaseRestored,
+    }: Parameters<UpdaterRuntime["rollback"]>[0] & PostgresConfirmations) {
       if (!run.from_version) throw new Error("the run has no previous version");
       const client = api();
+      // On Postgres a rollback restores no data: after an update that applied migrations it needs
+      // the admin's word that the database was restored from the backup (`runRollback` refuses).
+      const database = state.postgres ? databaseOf(state) : null;
       const previous = await verified(run.from_version);
       await runRollback({
         api: client,
         state,
-        databaseId: databaseIdOf(previous.bundle.manifest, state.resources),
+        databaseId: database ? "" : databaseIdOf(previous.bundle.manifest, state.resources),
         previous: previous.bundle,
         previousDigest: previous.digest,
         bookmark: run.bookmark,
+        ...(database
+          ? {
+              database,
+              databaseRestored: databaseRestored === true,
+              updateMigrations: appliedMigrationsOfRun(run),
+            }
+          : {}),
         automations,
       });
     },

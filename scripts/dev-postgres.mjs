@@ -22,6 +22,10 @@ import {
   devSchemaName,
 } from "../apps/app/dev-database.ts";
 import { baselineFrom } from "../packages/db/src/postgres-files.ts";
+import {
+  baselineMigrationName,
+  POSTGRES_MIGRATIONS_TABLE_SQL,
+} from "../packages/db/src/postgres-migrations.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -49,9 +53,23 @@ export function baselineFiles(dir = join(root, "packages/db/postgres")) {
 }
 
 /**
+ * What a schema made from the baseline records of it, as createClientSchema (a fleet's client) and
+ * the deploy engine (one client) record it: the `core_migrations` table with the baseline as
+ * `<version>_baseline.sql` (so step 11's migrateClientSchema applies only the files after it).
+ * Idempotent, for a schema built before it was recorded.
+ */
+export function baselineRecord(baseline) {
+  return [
+    POSTGRES_MIGRATIONS_TABLE_SQL,
+    `INSERT INTO core_migrations (name) VALUES ('${baselineMigrationName(Math.trunc(baseline.version))}') ON CONFLICT (name) DO NOTHING`,
+  ];
+}
+
+/**
  * The transactions that build `schema` from `baseline`, each one simple-protocol message:
- * the statements in order, the last one recording the baseline's schema version in core_meta, as
- * a fleet client's schema has it (createClientSchema), which is also what says the build finished.
+ * the statements in order, the baseline's `core_migrations` row (`baselineRecord`), and last
+ * the baseline's schema version in core_meta, as a fleet client's schema has it
+ * (createClientSchema), which is also what says the build finished.
  */
 export function buildTransactions(schema, baseline) {
   if (!SCHEMA_NAME.test(schema) || schema.startsWith("pg_")) {
@@ -59,6 +77,7 @@ export function buildTransactions(schema, baseline) {
   }
   const all = [
     ...baseline.statements,
+    ...baselineRecord(baseline),
     `INSERT INTO core_meta (key, value) VALUES ('schema_version', '${Math.trunc(baseline.version)}')`,
   ];
   const path = `SET LOCAL search_path TO "${schema}", ${EXTENSIONS_SCHEMA}`;
@@ -139,6 +158,9 @@ export async function prepareDevPostgres({ url, schema, fresh = false, log = con
               "Rebuild it (its data goes) with: node scripts/dev-postgres.mjs --fresh",
           );
         } else {
+          // A schema built before the baseline's row was recorded gets it now.
+          const path = `SET LOCAL search_path TO "${schema}", ${EXTENSIONS_SCHEMA}`;
+          await client.query(["BEGIN", path, ...baselineRecord(baseline), "COMMIT"].join(";\n"));
           log(`${schema} is ready (baseline ${version})`);
         }
         return { schema, built: false };

@@ -31,7 +31,7 @@ import {
   withOAuthHelpers,
 } from "./client-environment-build.ts";
 import type { CrmDb } from "./handle.ts";
-import { CORE_SCHEMA_VERSION } from "./migrate.ts";
+import { expectedSchemaVersion } from "./migrate.ts";
 import { createPostgresCrmDb } from "./postgres.ts";
 import {
   clientDatabase,
@@ -218,7 +218,10 @@ export interface ClientDirectoryOptions {
   /** How long a read of the registry is used before its stamp is read again. */
   refreshMs?: number;
   now?: () => number;
-  /** The schema version this code expects (tests). */
+  /**
+   * The schema version this code expects (tests). By default the registry's database's: on
+   * Postgres the baseline's until the switch (`expectedSchemaVersion`), on D1 `CORE_SCHEMA_VERSION`.
+   */
   codeSchemaVersion?: number;
   /** On Postgres: the registry's schema (tests; a deployment's is `registry`). */
   registrySchema?: string;
@@ -279,7 +282,14 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
     }
     this.#refreshMs = options.refreshMs ?? REGISTRY_REFRESH_MS;
     this.#now = options.now ?? Date.now;
-    this.#codeSchemaVersion = options.codeSchemaVersion ?? CORE_SCHEMA_VERSION;
+    this.#codeSchemaVersion =
+      options.codeSchemaVersion ??
+      expectedSchemaVersion(registryKind(env) === "postgres" ? "postgres" : "d1");
+  }
+
+  /** The schema version a client's database must be at to be served (`isSchemaBehind`). */
+  get codeSchemaVersion(): number {
+    return this.#codeSchemaVersion;
   }
 
   /** The deployment's environment, the only one this directory finds clients of. */
