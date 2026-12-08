@@ -917,7 +917,27 @@ here (CONTRIBUTING.md, Working in parallel).
   core's per-file test schemas have no reader. Residual: `pg_notify` (refused by the validator
   only) and the catalogue's names are visible to the reader.
 
-- **Step 9** — not built — needs: step 2, step 4, step 6, step 7, step 8 — Core's suite green
+- **Step 9** — in progress — branch `postgres-3-step9` — Core's suite green
+  **First part (the unlisted files and the slow test):** 39 of the 52 core test files in no area's
+  list now run on Postgres and join their areas' lists (15 passed already; 24 after their cost
+  meters moved to `meterDatabase` and their own SQLite forms to the common form or a
+  `dialectSql`-style fork in the test); known failures name what each waits on (the foundation's
+  query reader, race hook and `core_migrations` in `buildSchema`; the records area's
+  `erase-subject.ts`, `relations.ts` and `import.ts`). `quote.reviseAs` writes `tax_by_rate` as
+  JSON text on both. The meter gains `largestRoundTrip`. **The slow test**
+  (`http-isolation.test.ts`, "no response holds a value from B's rows"): about 33,000 HTTP calls,
+  155,000 units (4.7 a call: the schema stamp, the idempotency claim and its release, the audit),
+  one connection reused throughout (1.6 s waiting for the pool in all); each unit about 1.2 ms on the
+  local Postgres in workerd against about 0.3 ms on D1. The handle wrote every protocol message of a
+  unit as its own socket write (pg-cloudflare has no cork); it now writes the group as one buffer: a
+  read unit 0.75-0.93 ms to 0.42 ms, a write 0.86-1.1 ms to 0.37-0.44 ms, the case 184 s to 119 s at
+  the same load (D1: 46 s). **Left:** `dashboards` and `judge-widget` (the query reader; their
+  failing cases have generated names a known failure cannot name), `ai-rows-read`,
+  `deals-dashboards`, `query` and `search` (`seedDatabase`'s SQLite SQL), the five rows-read files
+  (`dashboards-rows-read`, `deals`, `duplicates-rows-read`, `erase-rows-read`, `rows-read`) and
+  `visibility-staff-unchanged` (D1 proxies, `seedDatabase`, and rows budgets to rewrite as statement
+  budgets), and `record-views` (`rebuildRecordViews` takes a D1 binding: a Postgres import carries
+  no views, step 7).
 
 - **Step 10** — in progress — branch `postgres-step-10-host` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
   **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1
