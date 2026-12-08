@@ -26,7 +26,9 @@ five questions; the fifth was decided by the coordinator. His answers widened a 
 every client's sessions, made chat two kinds of conversation and move the first gym's TV all at
 once, when coaching has moved (step 14). Later the same day he let any coach assign a program to
 any client (decision 12) and said a chat is between people (decision 10, as amended); chat's design
-is [stage 85](85-chat-between-people.md), agreed the same day.
+is [stage 85](85-chat-between-people.md), agreed the same day. On 2026-12-09 he moved the first
+gym's TV ahead of coaching and let a screen keep its remote (decisions 13 to 17, "Amended
+2026-12-09").
 
 ## Goal
 
@@ -180,6 +182,38 @@ His answers when he agreed the spec (2026-12-01), to its questions:
     the gym product, the coach role may assign a client program to any client. "My clients" stays
     the list of the people a coach looks after: a convenience list, not a limit. Nothing he was not
     asked about is widened (ADR 1001's note of this date).
+
+### Amended 2026-12-09 (the owner's interview of that day)
+
+The first gym's TV is the only part of its current system it still uses every day, so the owner
+moved it to the front. Decisions 1 to 12 stay as written; where one of these changes them, it says
+which.
+
+13. **The TV moves first, ahead of coaching.** Replaces decision 11 ("all at once, when coaching
+    has moved"). The first gym's TV moves as soon as its views are built (steps 4 to 6), still all
+    at once (never half on each system), without waiting for steps 2, 3 and 7. Step 14 no longer
+    needs step 8, step 11 or the gym's coaches on the platform build.
+14. **What the first move carries:** slides, timer, the class program (today's workout,
+    `programs.class`) and classes, plus home, message and idle. The client view
+    (`programs.client`) and the semi-private carousel (`programs.semiPrivate`) come later, as
+    planned, with step 3 (now step 15).
+15. **The TV keeps its remote.** Coaches pick the program, page through it and run the timer from
+    the TV's remote today, and keep doing so. Amends the design's "the TV never names a class or a
+    person itself" and ADR 1030 decision 7: a paired screen may switch itself between views about no
+    one person (the timer, the slides, home, message, idle, class programs and classes), through
+    `screen.select`. Views about one person (`programs.client`, `programs.semiPrivate`) stay
+    staff's to put on a screen (`screen.show`). The rule (ADR 0781's note of this date, ADR 1032):
+    a view declares `selfSelect: true` only if its read names no person, and the contract check
+    refuses `selfSelect` on a view whose arguments or read reach one person; whichever way a view
+    was chosen, the screen's read tool is called only with the arguments of what it is showing.
+16. **Programs are imported first.** The first gym's programs are loaded into the Programs pack
+    with `cos programs import` (stage 41) before the move; from moving day coaches write programs
+    on the platform. A prerequisite of step 14, not a build step.
+17. **Classes come from the old booking system,** through the booking-system connection (stage 65,
+    `packages/gatekeeper-booking-system`, and core's copy of its timetable), not from Bookings.
+    *Open with the owner:* whether that is a timetable file loaded first (stage 65's file source,
+    built) or a live connector. The classes view is designed to read the connection's timetable
+    either way. This changes step 5's `bookings.classes` view (decision recorded there).
 
 ## The design in one page
 
@@ -339,6 +373,14 @@ His answers when he agreed the spec (2026-12-01), to its questions:
    - The device check (ADR 0781 rule 4, amended): a screen reaches `device.heartbeat`,
      `screen.current` and a view's read tool only when that view is the one it shows, called with
      exactly the arguments staff set. The TV never names a class or a person itself.
+   - *Amended 2026-12-09 (decision 15):* a view may declare `selfSelect: true`, and the contract
+     check refuses it on a view whose arguments or read reach one person. A screen's own
+     `screen.select { view, args }` (device, its own screen only) shows a `selfSelect` view: its
+     arguments are parsed and it is announced as `screen.show` is. The device check is otherwise
+     unchanged: the read tool is called only with the arguments of what the screen shows, whoever
+     chose it. Tests add: a screen selecting a `selfSelect` view succeeds; a screen selecting a
+     person view is refused; a screen selecting for another screen is refused; the contract check
+     refuses `selfSelect` on a person view.
    - The desk origin serves `/screen` (the TV page) beside `/enrol`; on the shared host it is the
      client's desk hostname.
    - Tests: a screen showing class A asking for class B refused; a screen asking for a view it is
@@ -361,6 +403,13 @@ His answers when he agreed the spec (2026-12-01), to its questions:
      person at a time at the settings' interval, people with no session that day left out, an
      empty class showing the class's name). Bookings' view: `bookings.classes` (today's classes,
      times, coach's first name, places left).
+   - *Amended 2026-12-09 (decisions 13 to 15, 17):* step 5 builds the views of the first move
+     (home, message, timer, slides, idle, `programs.class` and the classes view), each but the
+     person views `selfSelect`, and the TV page answers the remote: choosing a view, paging through
+     a class program's blocks and running the timer (each a `screen.select`). The classes view
+     reads the booking-system connection's timetable (stage 65's copy, from a loaded file or a
+     live connector, the owner's open choice), not Bookings; which pack declares it is settled
+     here. `programs.client` and `programs.semiPrivate` move to step 15.
    - Staff control: a web block in the staff admin (the Screens place) and operations reachable by
      MCP: which screen shows what, and a button for each view. Every operation the old staff tools
      had has one here (show program, next and previous block, timer, message, slides, home).
@@ -377,6 +426,8 @@ His answers when he agreed the spec (2026-12-01), to its questions:
    - Scripts: `pnpm tv:build` (`./gradlew assembleDebug` and `assembleRelease` with a local
      keystore) and `pnpm tv:install` (`adb install -r`), with the runbook: `adb connect <tv>:5555`
      after turning on network debugging on the TV.
+   - *Amended 2026-12-09 (decision 15):* the shell passes the remote's keys (the arrows, select,
+     back, play and pause) to the page.
 7. **Step 7, the coach's screens in the app.**
    - Native blocks: `programs-native-my-clients` (the people the coach looks after, today's session
      for each, and search over every client, since any coach works with any client: decisions 8
@@ -412,7 +463,8 @@ His answers when he agreed the spec (2026-12-01), to its questions:
     switched on in the platform build.
 11. **Step 11, control of the TV in the app.** A native block, `screens-native-control`: the
     screens, what each shows, and the same buttons as the web; from the semi-private class, "Show on
-    the TV". In the first gym's repository, wired in.
+    the TV". In the first gym's repository, wired in. *Amended 2026-12-09:* no longer needed
+    before the TV moves (decision 15: the TV keeps its remote).
 12. **Step 12, TestFlight for the gym's staff.** In the first gym's repository: `mobile.app` in
     `product.ts` with an iOS id for the test app (the real id plus `.beta`; decided by this spec), the template's `app.yml` copied, the
     owner's App Store Connect API key, distribution certificate and team id as secrets of its
@@ -426,6 +478,12 @@ His answers when he agreed the spec (2026-12-01), to its questions:
     repository, once its coaching has moved (its programs imported and its coaches using the
     platform build): every view at once, as in "Moving the first gym's TV". Never before, and never
     in two parts.
+    *Amended 2026-12-09 (decisions 13, 14 and 16):* the TV moves first, once steps 4 to 6 are built
+    and its programs are imported, not once coaching has moved: every view of the first move at
+    once (slides, timer, the class program, classes, home, message, idle), never in two parts.
+15. **Step 15, the client view and the semi-private carousel** (decision 14). `programs.client`
+    and `programs.semiPrivate` as step 5 first described them (staff-only views, never
+    `selfSelect`), with their tests (the carousel skipping a person without a session).
 
 ## Dependencies
 
@@ -469,8 +527,11 @@ TV from the staff admin on the web and through MCP.
 | 12 | TestFlight for the gym's staff | the first gym's repository, runbook |
 | 13 | Docs and the notes | docs |
 | 14 | The first gym's TV moves, all at once | the first gym's repository |
+| 15 | The client view and the semi-private carousel | Programs |
 
 Step 1 first; step 6 can run beside anything once step 4 has fixed the desk origin's `/screen`.
+*Amended 2026-12-09:* the TV goes first: steps 4, 5 and 6, then step 14 (decision 13); step 15
+follows step 3.
 Steps 2, 3 and 4 can run beside each other after step 1 (2 and 3 touch Programs: one session after
 the other). Step 10 waits for stage 85's blocks (its step 5).
 
@@ -560,6 +621,9 @@ every 5 minutes regardless, as a safety net.
 - **What a paired screen may read:** only its current view, only with the arguments staff set. This
   is narrower than an audience: the screen never chooses a class or a person, so a stolen TV
   credential shows what was on the TV and nothing else.
+  *Amended 2026-12-09 (decision 15):* the TV keeps its remote, so a screen may choose a view about
+  no one person (`selfSelect`) for itself, a class program included; it never chooses a person. A
+  stolen TV credential shows what was on the TV, or any of the views about nobody.
 - **The TV page is a block** (`screens-tv`), restyled by the client like any web block. The views'
   blocks are the packs'.
 - **States today and after:** home, timer, message, slides and idle are the Screens pack's views;
@@ -588,6 +652,12 @@ The owner's answer: "All at once, when coaching has moved" (decision 11).
      `/tv`, its screen objects and its staff tools.
 3. **Why all at once:** a TV half on each system would show platform slides beside the old
    system's programs, and coaches would control it from two places.
+
+*Amended 2026-12-09 (decisions 13 to 17):* "when the gym's coaching has moved" is replaced by
+"once steps 4 to 6 are built and its programs are imported". The move carries slides, timer, the
+class program, classes, home, message and idle; the client and semi-private views come later
+(step 15). The classes come from its booking system through the booking-system connection.
+Coaches keep running the TV from its remote; the old staff tools retire with the old TV.
 
 ### One app
 
@@ -656,7 +726,8 @@ coach chat closes to new messages, are replaced.
 - **A screen is a device of use `screen`;** the Screens pack is general; gym views are Programs' and
   Bookings'.
 - **Pairing by a 6-character code the TV shows,** typed by an admin.
-- **A screen reads only what it shows, with the arguments staff set.**
+- **A screen reads only what it shows, with the arguments staff set.** *Amended 2026-12-09
+  (decision 15):* or that it chose itself, for a `selfSelect` view about no one person.
 - **Slides stay HTML, in a sandbox with no scripts.**
 - **Phones stay portrait; tablets turn.**
 - **No `eas.json`:** the template's prebuild and xcodebuild path.
@@ -696,9 +767,9 @@ Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONT
 
 - **Step 3** — not built — needs: step 1 — The semi-private class
 
-- **Step 4** — not built — needs: step 1 — Screens in core
+- **Step 4** — in progress — branch `stage-83-step-4` — Screens in core
 
-- **Step 5** — not built — needs: step 3, step 4 — The Screens pack and the views
+- **Step 5** — not built — needs: step 4 — The Screens pack and the views
 
 - **Step 6** — not built — needs: step 4 — The TV shell in the template
 
@@ -716,10 +787,13 @@ Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONT
 
 - **Step 13** — not built — needs: step 5, step 7 — Docs and the notes
 
-- **Step 14** — not built — needs: step 8, step 11, the first gym's coaching on the platform — The first gym's TV moves, all at once
+- **Step 14** — not built — needs: step 5, step 6, the first gym's programs imported, the owner's choice of how classes arrive — The first gym's TV moves, all at once
+
+- **Step 15** — not built — needs: step 3, step 5 — The client view and the semi-private carousel
 
 ## Questions for the owner
 
-None open. His answers are decisions 8 to 12 under "Decided by the owner"; question 4 (the test
+Open (2026-12-09, decision 17): whether the first gym's classes arrive as a loaded timetable
+file first or through a live connector. Otherwise none open. His answers are decisions 8 to 12 under "Decided by the owner"; question 4 (the test
 app) is under "Decided by this spec". Chat's questions are [stage 85](85-chat-between-people.md)'s.
 The coordinator's assumption that an old coach chat closes to new messages is void (decision 10).
