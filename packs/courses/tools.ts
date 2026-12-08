@@ -768,8 +768,9 @@ export const stats = defineTool({
   }),
   risk: "read",
   async handler(input, ctx) {
-    const only = input.courseId ? "WHERE c.id = :course" : "";
-    const params = input.courseId ? { course: input.courseId } : {};
+    // query.sql binds `?` placeholders from an array; it refuses named parameters.
+    const only = input.courseId ? "WHERE c.id = ?" : "";
+    const params = input.courseId ? [input.courseId] : [];
     const rows = await ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", {
       sql: `SELECT c.id AS course_id, c.title AS title,
   (SELECT count(*) FROM rec_x_courses_enrolment e WHERE e.course = c.id AND e.status = 'active') AS active,
@@ -783,7 +784,7 @@ FROM rec_x_courses_course c ${only} ORDER BY c.title`,
       sql: `SELECT ${WEEK("p.done_at")} AS week,
   count(*) AS done
 FROM rec_x_courses_progress p WHERE p.state = 'done' AND p.done_at IS NOT NULL
-${input.courseId ? "AND p.course = :course" : ""}
+${input.courseId ? "AND p.course = ?" : ""}
 GROUP BY week ORDER BY week`,
       params,
     });

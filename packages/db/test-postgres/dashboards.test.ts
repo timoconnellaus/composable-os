@@ -252,7 +252,21 @@ describe("the packs' widgets over core's views on Postgres", () => {
     now: "2026-12-08T07:00:00.000Z",
   };
   const views = new Set(["rec_order", "rec_order_line", "rec_subscription", "rec_allowance_use"]);
-  for (const [id, sql] of Object.entries(PACK_POSTGRES_SQL)) {
+  // A widget over a pack's own views (rec_x_*) is validated here; it runs in the runner's tests
+  // of its pack, which install it (leads, courses).
+  const overExtensions = Object.entries(PACK_POSTGRES_SQL).filter(([, sql]) =>
+    /\brec_x_/.test(sql),
+  );
+  for (const [id, sql] of overExtensions) {
+    it(`${id} validates`, () => {
+      const { text } = positional(sql, (n) => `$${n}`, { ...values, today: "2026-12-08" });
+      const named = new Set([...views, ...(sql.match(/\brec_\w+/g) ?? [])]);
+      expect(() => validateQuerySql(text, named)).not.toThrow();
+    });
+  }
+  for (const [id, sql] of Object.entries(PACK_POSTGRES_SQL).filter(
+    ([, s]) => !/\brec_x_/.test(s),
+  )) {
     it(`${id} validates and runs as the query reader`, async () => {
       const { text, params } = positional(sql, (n) => `$${n}`, values);
       expect(() => validateQuerySql(text, views)).not.toThrow();
