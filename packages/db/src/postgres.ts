@@ -6,14 +6,16 @@
 // connection, because Hyperdrive and every production pooler hand a connection to another caller
 // between transactions:
 //
-//   a read     BEGIN … READ ONLY · set_config(search_path, …, true) · the statement · COMMIT
-//   a batch    BEGIN … READ COMMITTED · the client's lock · set_config(…) · the statements · COMMIT
+//   a read     SET TRANSACTION … READ ONLY · set_config(search_path, …, true) · the statement
+//   a batch    SET TRANSACTION … READ COMMITTED · the client's lock · set_config(…) · the statements
 //
-// The client is in `pg`'s pipeline mode, so the statements of a unit go out together and the unit
-// costs one round trip, not one per statement. Each statement is its own extended-protocol
-// message group with its own Sync, inside the explicit transaction: when one fails, those after it
-// fail with 25P02 and the COMMIT completes as a ROLLBACK, so the connection is idle again when the
-// unit ends and nothing it did is kept.
+// A unit goes to the server as ONE extended-protocol message group: Parse, Bind, Describe and
+// Execute for each statement, then a single Sync, with no BEGIN or COMMIT. Postgres runs such a
+// group as one implicit transaction: it commits at the Sync if every statement succeeded, and when
+// one fails it skips everything up to the Sync and rolls the whole group back. The connection is
+// idle when the unit ends either way. A unit costs one round trip to the server whatever its size,
+// and through Hyperdrive one forwarded group (docs/research/postgres-through-hyperdrive.md: pg's
+// pipeline mode ends every statement with its own Sync, which Hyperdrive forwards one at a time).
 //
 // A failed unit throws a DatabaseError in the error normal form (database-error.ts, stage 67 step
 // 2): the kind, the rule code a trigger raised, the table and a unique index's columns.
@@ -52,13 +54,13 @@ export const EXTENSIONS_SCHEMA = "extensions";
  */
 export const EMPTY_SCHEMA = "cos_empty";
 
-/** What the handle takes connections from: a `pg` Pool whose clients run in pipeline mode. */
+/** What the handle takes connections from: a `pg` Pool of plain clients (not in pipeline mode). */
 export interface PostgresConnection {
   connect(): Promise<PoolClient>;
 }
 
 export interface PostgresCrmDbOptions {
-  /** Where connections come from: `createPostgresPool(…)`, or any pool of pipelined clients. */
+  /** Where connections come from: `createPostgresPool(…)`, or any pool of plain `pg` clients. */
   connection: PostgresConnection;
   /** The client's schema (`c_<client id>`). Lowercase letters, digits and underscores. */
   schema: string;
@@ -79,11 +81,23 @@ export function assertSchemaName(schema: string): string {
   return schema;
 }
 
-/** A pool for the handle: `pg` clients in pipeline mode over a connection string. */
-export function createPostgresPool(connectionString: string, options: { max?: number } = {}): Pool {
-  // `pipeline` is a Client option in pg 8.23 that @types/pg does not declare yet.
-  const config = { connectionString, max: options.max ?? 10, pipeline: true };
-  return new pg.Pool(config as pg.PoolConfig);
+/**
+ * A pool for the handle: plain `pg` clients over a connection string. It listens for `error` on
+ * itself and on every client it hands out: a client's socket closing (pg-cloudflare says "This
+ * socket has been closed" when a connection is ended, or the runtime closes it) emits one, and an
+ * `error` event nobody listens for is thrown. A unit that meets the failure throws it on its own.
+ */
+export function createPostgresPool(
+  connectionString: string,
+  options: { max?: number; onError?: (error: Error) => void } = {},
+): Pool {
+  const pool = new pg.Pool({ connectionString, max: options.max ?? 10 });
+  const heard = (error: Error) => options.onError?.(error);
+  pool.on("error", heard);
+  pool.on("connect", (client) => {
+    client.on("error", heard);
+  });
+  return pool;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -200,8 +214,12 @@ interface Statement {
   parameters: readonly unknown[];
 }
 
-const READ_BEGIN = "BEGIN ISOLATION LEVEL READ COMMITTED READ ONLY";
-const WRITE_BEGIN = "BEGIN ISOLATION LEVEL READ COMMITTED";
+/**
+ * A unit's first statement: the implicit transaction's level, and for a read its refusal to write.
+ * It must come before any statement that takes a snapshot, so it is always first.
+ */
+const READ_START = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED READ ONLY";
+const WRITE_START = "SET TRANSACTION ISOLATION LEVEL READ COMMITTED";
 /** One per unit: the path (client's schema, then extensions), UTC and ISO dates, all transaction-local. */
 const SETTINGS =
   "SELECT set_config('search_path', $1, true), set_config('TimeZone', 'UTC', true), set_config('DateStyle', 'ISO, YMD', true)";
@@ -292,27 +310,183 @@ function connectionFailure(error: unknown): DatabaseError {
   return new DatabaseError(failure, { cause: error });
 }
 
-/** COMMIT completed as a ROLLBACK: an earlier statement failed and nothing was kept. */
+/**
+ * A unit that ended with the connection not idle: one of its statements opened a transaction of its
+ * own (`BEGIN`), so the group did not end at its Sync. The connection is discarded, which rolls
+ * that transaction back: nothing the unit did is kept, and its path is never left behind.
+ */
 export class AbortedUnitError extends Error {
   override name = "AbortedUnitError";
 }
 
 /**
- * Runs `statements` as one transaction on one connection, pipelined, and returns their results.
- * Throws the first statement's error; the transaction is rolled back and the connection idle.
+ * Runs `statements` as one transaction on one connection, sent as one message group, and returns
+ * their results. Throws the failing statement's error; nothing is kept and the connection is idle.
  */
 async function runUnit(
   connection: PostgresConnection,
   schema: string,
   prologue: readonly Statement[],
   statements: readonly Statement[],
-  begin: string,
+  start: string,
 ): Promise<QueryResult[]> {
   try {
-    return await runOnConnection(connection, prologue, statements, begin);
+    return await runOnConnection(connection, prologue, statements, start);
   } catch (error) {
     // Decoded once the connection is back in the pool: a unique failure's columns are read on one.
     throw await toDatabaseError(error, connection, schema);
+  }
+}
+
+/** pg's value writer (`pg.utils.prepareValue`), which @types/pg does not declare. */
+const prepareValue = (pg as unknown as { utils: { prepareValue(value: unknown): unknown } }).utils
+  .prepareValue;
+
+/** pg's row reader for one statement's result, which @types/pg does not declare as a class. */
+interface ResultReader extends QueryResult {
+  addFields(fields: unknown[]): void;
+  parseRow(fields: unknown[]): Record<string, unknown>;
+  addRow(row: Record<string, unknown>): void;
+  addCommandComplete(message: { text: string }): void;
+}
+const ResultClass = (
+  pg as unknown as { Result: new (rowMode: undefined, types: unknown) => ResultReader }
+).Result;
+const newResult = () => new ResultClass(undefined, TYPES);
+
+/** What pg's Connection offers a submittable (pg-protocol's writer); @types/pg does not declare it. */
+interface Wire {
+  parse(query: { text: string; types: number[] }): void;
+  bind(config: { values: unknown[] }): void;
+  describe(message: { type: "P" }): void;
+  execute(config: { rows: number }): void;
+  sync(): void;
+  sendCopyFail(message: string): void;
+  stream: { cork?: () => void; uncork?: () => void };
+  on(event: "readyForQuery", listener: () => void): void;
+  removeListener(event: "readyForQuery", listener: () => void): void;
+}
+
+/** How a unit ended: its results, or the error it ended with; the connection's state after. */
+type Outcome =
+  | { results: QueryResult[]; refused?: Error; status: string | null }
+  | { error: Error; status: string | null; atServer: boolean };
+
+/**
+ * A whole unit as one message group, given to a plain pg client as a "submittable": pg calls
+ * `submit` with its connection when the client is free and hands it each reply. Each statement's
+ * rows are read by pg's own Result with the handle's type readers, as `client.query` reads them.
+ */
+class OneSyncUnit {
+  readonly #statements: readonly { sql: string; values: unknown[] }[];
+  readonly #client: PoolClient;
+  readonly #settle: (outcome: Outcome) => void;
+  readonly #results: QueryResult[] = [];
+  #current: ResultReader = newResult();
+  #refused: Error | undefined;
+  #error: Error | undefined;
+  #wire: Wire | undefined;
+  #done = false;
+  readonly #ready = () => this.#end();
+
+  constructor(
+    statements: readonly { sql: string; values: unknown[] }[],
+    client: PoolClient,
+    settle: (outcome: Outcome) => void,
+  ) {
+    this.#statements = statements;
+    this.#client = client;
+    this.#settle = settle;
+  }
+
+  submit(wire: Wire): null {
+    this.#wire = wire;
+    // The client's own listener runs first, so the transaction status is read after it is set.
+    wire.on("readyForQuery", this.#ready);
+    wire.stream.cork?.();
+    try {
+      for (const statement of this.#statements) {
+        // No parameter types: the server infers them while parsing, in the same round trip.
+        wire.parse({ text: statement.sql, types: [] });
+        wire.bind({ values: statement.values });
+        wire.describe({ type: "P" });
+        wire.execute({ rows: 0 });
+      }
+      wire.sync();
+    } finally {
+      wire.stream.uncork?.();
+    }
+    return null;
+  }
+
+  handleRowDescription(message: { fields: unknown[] }) {
+    this.#current.addFields(message.fields);
+  }
+
+  handleDataRow(message: { fields: unknown[] }) {
+    if (this.#refused) return;
+    try {
+      this.#current.addRow(this.#current.parseRow(message.fields));
+    } catch (error) {
+      // A value the handle refuses to read (past 2^53). The server goes on; the unit throws it.
+      this.#refused = error as Error;
+    }
+  }
+
+  handleCommandComplete(message: { text: string }) {
+    this.#current.addCommandComplete(message);
+    this.#next();
+  }
+
+  /** An empty statement (nothing but whitespace or comments): a result with no command. */
+  handleEmptyQuery() {
+    this.#next();
+  }
+
+  handlePortalSuspended() {}
+
+  /** COPY … FROM STDIN has nothing to read here: refused, which fails the unit. */
+  handleCopyInResponse(wire: Wire) {
+    wire.sendCopyFail("the Postgres handle does not copy from a stream");
+  }
+
+  handleCopyData() {}
+
+  handleReadyForQuery() {}
+
+  /**
+   * An error the server sent for one statement (it then skips to the Sync and answers
+   * ReadyForQuery, which ends the unit), or the connection's own failure (no ReadyForQuery comes).
+   */
+  handleError(error: Error) {
+    this.#error ??= error;
+    const fromServer = isPostgresError(error);
+    const severity = (error as { severity?: unknown }).severity;
+    if (!fromServer || severity === "FATAL" || severity === "PANIC") this.#end();
+  }
+
+  #next() {
+    this.#results.push(this.#current);
+    this.#current = newResult();
+  }
+
+  #end() {
+    if (this.#done) return;
+    this.#done = true;
+    this.#wire?.removeListener("readyForQuery", this.#ready);
+    const status = this.#client.getTransactionStatus() ?? null;
+    if (this.#error) {
+      const atServer = isPostgresError(this.#error);
+      this.#settle({ error: this.#error, status, atServer });
+    } else {
+      this.#settle({ results: this.#results, refused: this.#refused, status });
+    }
+  }
+
+  /** The connection ended under the unit: the client's `end` event. */
+  ended() {
+    this.#error ??= new Error("Connection terminated unexpectedly");
+    this.#end();
   }
 }
 
@@ -320,64 +494,79 @@ async function runOnConnection(
   connection: PostgresConnection,
   prologue: readonly Statement[],
   statements: readonly Statement[],
-  begin: string,
+  start: string,
 ): Promise<QueryResult[]> {
+  // Values are written before anything is sent, so one pg cannot write fails here, not mid-group.
+  const all = [{ sql: start, parameters: [] }, ...prologue, ...statements].map((statement) => ({
+    sql: statement.sql,
+    values: statement.parameters.map((value) => prepareValue(toParameter(value))),
+  }));
   let client: PoolClient;
   try {
     client = await connection.connect();
   } catch (error) {
     throw connectionFailure(error);
   }
-  if (!(client as unknown as { pipeline?: boolean }).pipeline) {
+  if ((client as unknown as { pipeline?: boolean }).pipeline) {
     client.release();
-    throw new Error("the Postgres handle needs clients in pipeline mode (createPostgresPool)");
+    throw new Error(
+      "the Postgres handle needs plain clients, not pipeline mode (createPostgresPool)",
+    );
   }
-  const all: Statement[] = [{ sql: begin, parameters: [] }, ...prologue, ...statements];
-  all.push({ sql: "COMMIT", parameters: [] });
   let broken: Error | undefined;
   // A connection that ends while the unit holds it emits "error" on the client as well as failing
-  // the unit's statements; a pool listens only to its idle clients, so the unit listens while it
-  // holds this one, or the event is thrown as an uncaught error.
-  const ended = (error: Error) => {
+  // the unit; the unit listens while it holds the client (createPostgresPool's clients listen too).
+  const failed = (error: Error) => {
     broken ??= error;
   };
-  client.on("error", ended);
+  let unit: OneSyncUnit | undefined;
+  const closed = () => unit?.ended();
+  client.on("error", failed);
+  client.on("end", closed);
   try {
-    const settled = await Promise.allSettled(
-      all.map((statement) =>
-        client.query({
-          text: statement.sql,
-          values: statement.parameters.map(toParameter),
-          types: TYPES,
-        }),
-      ),
-    );
-    const failed = settled.find((outcome) => outcome.status === "rejected");
-    if (failed) {
-      const error = failed.reason as Error;
-      // A database error (it has a SQLSTATE) or a value the handle refused to read (a RangeError,
-      // past 2^53) leaves the connection usable; anything else (a broken socket, a protocol
-      // error) does not, and the pool must discard it. A refused value does not roll the unit
-      // back: Postgres had already run the statement, so a write that returned it is kept.
-      if (!sqlState(error) && !(error instanceof RangeError)) {
+    const outcome = await new Promise<Outcome>((settle) => {
+      unit = new OneSyncUnit(all, client, settle);
+      (client as unknown as { query(submittable: OneSyncUnit): void }).query(unit);
+    });
+    if ("error" in outcome) {
+      const error = outcome.error;
+      // Not the server's (a broken socket, a client that cannot be queried): the connection goes.
+      if (!outcome.atServer) {
         broken = error;
         throw connectionFailure(error);
       }
       // The server ended the session (a FATAL: shut down, terminated, class 08): the error has a
       // SQLSTATE, but the connection is gone all the same.
-      if (isPostgresError(error) && decodePostgresError(error).kind === "connection")
+      const severity = (error as { severity?: unknown }).severity;
+      if (
+        severity === "FATAL" ||
+        severity === "PANIC" ||
+        (isPostgresError(error) && decodePostgresError(error).kind === "connection")
+      ) {
         broken = error;
+      } else if (outcome.status !== "I") {
+        // A statement's own BEGIN left a transaction open (or failed) past the Sync.
+        broken = error;
+      }
       throw error;
     }
-    const results = settled.map(
-      (outcome) => (outcome as PromiseFulfilledResult<QueryResult>).value,
-    );
-    if (results.at(-1)?.command !== "COMMIT") {
-      throw new AbortedUnitError("the transaction was rolled back");
+    if (outcome.status !== "I") {
+      broken = new AbortedUnitError("a statement left a transaction open; nothing was kept");
+      throw broken;
     }
-    return results.slice(1 + prologue.length, -1);
+    // A value the handle refused to read: the group had already committed, so a write that
+    // returned it is kept (as a refused read keeps nothing it did not do). The connection is fine.
+    if (outcome.refused) throw outcome.refused;
+    if (outcome.results.length !== all.length) {
+      broken = new Error(
+        `the server answered ${outcome.results.length} of a unit's ${all.length} statements`,
+      );
+      throw connectionFailure(broken);
+    }
+    return outcome.results.slice(1 + prologue.length);
   } finally {
-    client.off("error", ended);
+    client.off("error", failed);
+    client.off("end", closed);
     client.release(broken);
   }
 }
@@ -430,7 +619,7 @@ class SchemaUnits {
       this.#schema,
       [this.#settings],
       [statement],
-      READ_BEGIN,
+      READ_START,
     );
     return result as QueryResult;
   }
@@ -442,7 +631,7 @@ class SchemaUnits {
       this.#schema,
       [...this.#lock, this.#settings],
       statements,
-      WRITE_BEGIN,
+      WRITE_START,
     );
   }
 
