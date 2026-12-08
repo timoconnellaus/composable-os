@@ -195,12 +195,12 @@ describe("choosing the catalogue a build carries (stage 92 Part A)", () => {
   it("loads the platform's catalogue when none is chosen, and refuses a host whose default product it lacks", async () => {
     const catalogue = await loadCatalogue({});
     expect(catalogue.file).toBe(DEFAULT_CATALOGUE);
-    expect(Object.keys(catalogue.products).sort()).toEqual(["crm", "gym"]);
-    const crm = await loadHost("crm");
-    expect(defaultProductProblem(crm, catalogue)).toBeNull();
+    expect(Object.keys(catalogue.products).sort()).toEqual(["crm", "fixture", "gym"]);
+    const fixture = await loadHost("fixture");
+    expect(defaultProductProblem(fixture, catalogue)).toBeNull();
     expect(defaultProductProblem({ id: "x" }, catalogue)).toBeNull();
     expect(defaultProductProblem({ id: "x", defaultProduct: "salon" }, catalogue)).toMatch(
-      /the host x's defaultProduct salon is not in its build's catalogue \(.*: crm, gym\)/,
+      /the host x's defaultProduct salon is not in its build's catalogue \(.*: crm, fixture, gym\)/,
     );
     expect(
       defaultProductProblem({ id: "x", defaultProduct: "crm" }, { file: "c.ts", products: {} }),

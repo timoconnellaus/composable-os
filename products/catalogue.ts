@@ -8,6 +8,8 @@
 // kit's `products.json`). A product repository writes its own, with the same two exports.
 import type { DemoDataset } from "@composable-os/demo-data";
 import { crm } from "./crm/product.ts";
+import { fixture as fixtureDemo } from "./fixture/demo/index.ts";
+import { fixture } from "./fixture/product.ts";
 import { gym as gymDemo } from "./gym/demo/index.ts";
 import { gym } from "./gym/product.ts";
 import type { Product } from "./src/product.ts";
@@ -16,9 +18,11 @@ import type { Product } from "./src/product.ts";
 export const products: Readonly<Record<string, Product>> = {
   [gym.id]: gym,
   [crm.id]: crm,
+  [fixture.id]: fixture,
 };
 
 /** Each product's demo dataset, by the product's id (stage 91 Part G). */
 export const demos: Readonly<Record<string, DemoDataset>> = {
   [gym.id]: gymDemo,
+  [fixture.id]: fixtureDemo,
 };

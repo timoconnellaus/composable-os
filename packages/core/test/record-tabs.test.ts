@@ -1,8 +1,8 @@
 // Stage 79 step 9 (ADR 1000, U26): a record page's tabs are named by key. Core's own sections and
 // each pack's record tabs, tabbed panels and record screens name the tab they are a section of;
-// one key is one tab; the client's preset orders and labels the keys. With the first client's
-// twelve packs and the gym preset, a member's page is the six tabs the owner agreed, each label
-// once, and an uninstalled pack's or a refused screen's section is absent.
+// one key is one tab; the client's product orders and labels the keys. With the fixture product's
+// packs and menu (stage 92 Part D), a contact's page is its seven tabs, each label once, and an
+// uninstalled pack's or a refused screen's section is absent.
 import { env } from "cloudflare:workers";
 import type { Menu, Product } from "@composable-os/products";
 import { PRODUCTS } from "@composable-os/products/built";
@@ -15,23 +15,10 @@ import { reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
 
-const gym = PRODUCTS.gym as Product;
+const fixture = PRODUCTS.fixture as Product;
 
-/** The first client's packs, in an order that installs each after what it requires. */
-const FIRST_CLIENT = [
-  "content",
-  "bookings",
-  "programs",
-  "courses",
-  "memberships",
-  "ticketing",
-  "shop",
-  "forms",
-  "rostering",
-  "dailychecks",
-  "equipment",
-  "knowledge",
-];
+/** The fixture's packs, in an order that installs each after what it requires. */
+const FIRST_CLIENT = ["deals", "leads", "lifecycle", "jobs", "bookings", "memberships"];
 
 const manifests = new Map<string, ExtensionManifest>(
   releasePackExtensions.map((e) => {
@@ -86,47 +73,40 @@ beforeAll(async () => {
 afterAll(() => setBuiltScreens(null));
 afterEach(() => setDeployedProduct(null));
 
-describe("a member's page in the gym preset, with the first client's twelve packs", () => {
-  it("is the six tabs of ADR 1000, in order, each label once (U26)", async () => {
-    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+describe("a contact's page in the fixture's menu, with its packs", () => {
+  it("is the product's seven tabs, in order, each label once (U26)", async () => {
+    setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     const tabs = await pageTabs("person");
     expect(labels(tabs)).toEqual([
+      "Timeline",
       "Overview",
+      "Sales",
+      "Jobs",
       "Bookings",
-      "Training",
       "Payments",
-      "Messages",
       "Paperwork",
     ]);
-    expect(tabs.length).toBeLessThanOrEqual(gym.menu.recordTabs?.person?.length ?? 0);
+    expect(tabs.length).toBeLessThanOrEqual(fixture.menu.recordTabs?.person?.length ?? 0);
     expect(new Set(labels(tabs)).size).toBe(tabs.length);
   });
 
   it("holds every pack's sections in the tab of its question, and memberships once", async () => {
-    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     const tabs = await pageTabs("person");
+    expect(sectionsOf(tabs, "Timeline")).toEqual(["timeline", "conversations"]);
     expect(sectionsOf(tabs, "Overview")).toEqual(["summary", "memberships.holdings", "attention"]);
+    expect(sectionsOf(tabs, "Sales")).toEqual(["leads.personLeads"]);
+    expect(sectionsOf(tabs, "Jobs")).toEqual(["jobs.personJobs"]);
     expect(sectionsOf(tabs, "Bookings")).toEqual([
-      "ticketing.personTickets",
       "bookings.personBookings",
       "bookings.personAppointments",
-    ]);
-    expect(sectionsOf(tabs, "Training")).toEqual([
-      "programs.client",
-      "courses.personCourses",
-      "courses.personProgress",
-      "programs.personAssignments",
-      "programs.personTraining",
-      "programs.personSessions",
     ]);
     expect(sectionsOf(tabs, "Payments")).toEqual([
       "memberships.personMemberships",
       "memberships.personPasses",
-      "shop.personShipments",
       "subscriptions",
     ]);
-    expect(sectionsOf(tabs, "Messages")).toEqual(["timeline", "conversations"]);
-    expect(sectionsOf(tabs, "Paperwork")).toEqual(["agreements", "forms.personAnswers", "history"]);
+    expect(sectionsOf(tabs, "Paperwork")).toEqual(["agreements", "history"]);
     // What was two "Memberships" tabs is one section each, in two tabs that answer two questions.
     const all = tabs.flatMap((t) => t.sections.map((s) => s.label));
     expect(all.filter((l) => l === "Memberships")).toHaveLength(1);
@@ -134,86 +114,79 @@ describe("a member's page in the gym preset, with the first client's twelve pack
   });
 
   it("leaves out an uninstalled pack's sections, and a tab left with none", async () => {
-    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
-    await setStatus("shop", "disabled");
+    setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     await setStatus("memberships", "disabled");
     try {
       const tabs = await pageTabs("person");
       expect(sectionsOf(tabs, "Payments")).toEqual(["subscriptions"]);
       expect(sectionsOf(tabs, "Overview")).toEqual(["summary", "attention"]);
-      await setStatus("programs", "disabled");
-      await setStatus("courses", "disabled");
+      await setStatus("jobs", "disabled");
       expect(labels(await pageTabs("person"))).toEqual([
+        "Timeline",
         "Overview",
+        "Sales",
         "Bookings",
         "Payments",
-        "Messages",
         "Paperwork",
       ]);
     } finally {
-      for (const id of ["shop", "memberships", "programs", "courses"]) {
-        await setStatus(id, "active");
-      }
+      for (const id of ["memberships", "jobs"]) await setStatus(id, "active");
     }
   });
 
   it("leaves out a record screen the caller may not open, and keeps the lists they may read", async () => {
-    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     const tabs = await pageTabs("person", viewer);
     expect(sectionsOf(tabs, "Overview")).not.toContain("memberships.holdings");
-    expect(sectionsOf(tabs, "Training")).not.toContain("programs.client");
     expect(sectionsOf(tabs, "Payments")).toContain("memberships.personMemberships");
   });
 
   it("merges a class's list screen and its bookings into one tab", async () => {
-    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     const tabs = await pageTabs("bookings.class");
     expect(labels(tabs)).toEqual(["Overview", "Bookings", "Timeline", "History"]);
     expect(sectionsOf(tabs, "Bookings")).toEqual(["bookings.classList", "bookings.classBookings"]);
   });
 
-  it("gives a supplier its supplies", async () => {
-    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+  it("gives an organisation its sales and jobs, in the product's order", async () => {
+    setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     const tabs = await pageTabs("organisation");
-    expect(labels(tabs)).toEqual(["Overview", "Supplies", "People", "Messages", "History"]);
-    expect(sectionsOf(tabs, "Supplies")).toEqual(["shop.supplierVariants"]);
-    // It offers linking a variant (Shop declares `link`): a variant has one usual supplier.
-    const supplies = tabs.find((t) => t.label === "Supplies")?.sections[0];
-    expect(supplies?.kind === "view" && supplies.view.link).toBe(true);
-    // No other section of a supplier's page links: its people are affiliations, not a relation.
-    const others = tabs
-      .flatMap((t) => t.sections)
-      .filter((s) => s.kind === "view" && s.id !== "shop.supplierVariants");
-    expect(others.filter((s) => s.kind === "view" && s.view.link)).toEqual([]);
+    expect(labels(tabs)).toEqual(["Timeline", "Overview", "Sales", "Jobs", "People", "History"]);
+    expect(sectionsOf(tabs, "Sales")).toEqual([
+      "leads.organisationLeads",
+      "deals.organisationDeals",
+    ]);
+    expect(sectionsOf(tabs, "Jobs")).toEqual(["jobs.organisationJobs"]);
   });
 });
 
-describe("with no preset, or another", () => {
+describe("with no preset, or the host's default", () => {
   it("orders the keys by default and labels each by its words", async () => {
     setDeployedProduct({ [PRODUCT_VAR]: "none" });
     const tabs = await pageTabs("person");
+    // A key nobody orders (jobs) follows the known ones.
     expect(labels(tabs)).toEqual([
       "Overview",
+      "Sales",
       "Bookings",
-      "Training",
       "Payments",
       "Messages",
       "Paperwork",
+      "Jobs",
     ]);
   });
 
-  it("follows the crm preset's words, each label once", async () => {
-    // hosts/crm's default.
+  it("follows the host's default product (hosts/fixture's, the fixture) when none is named", async () => {
     setDeployedProduct({});
     const tabs = await pageTabs("person");
-    // The gym's packs bring keys the crm preset does not order: they follow its own.
     expect(labels(tabs)).toEqual([
       "Timeline",
       "Overview",
+      "Sales",
+      "Jobs",
+      "Bookings",
       "Payments",
       "Paperwork",
-      "Bookings",
-      "Training",
     ]);
     expect(new Set(labels(tabs)).size).toBe(tabs.length);
   });
@@ -222,7 +195,7 @@ describe("with no preset, or another", () => {
     const out = await invoke("view.recordViews", { object: "person" }, context(admin));
     const tab = out.tabs.find((t) => t.id === "memberships.personMemberships");
     expect(tab?.tab).toBe("payments");
-    expect(out.panels.find((p) => p.id === "programs.personSessions")?.tab).toBe("training");
+    expect(out.tabs.find((t) => t.id === "jobs.personJobs")?.tab).toBe("jobs");
   });
 });
 
@@ -231,7 +204,7 @@ describe("grouping sections into tabs", () => {
     ({ kind: "core", id, label: id, order, tab }) as const;
 
   it("never gives two tabs one label, and drops a key with no section", () => {
-    const preset: Menu = structuredClone(gym.menu);
+    const preset: Menu = structuredClone(fixture.menu);
     preset.recordTabs = {
       person: [
         { key: "messages", label: "Bookings" },

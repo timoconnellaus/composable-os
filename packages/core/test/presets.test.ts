@@ -35,15 +35,16 @@ describe("the preset a single-client deployment runs under", () => {
   afterEach(() => setDeployedProduct(null));
 
   it("is its product's default when its COS_PRESET is unset", () => {
-    expect(host.defaultProduct).toBe("crm");
-    expect(host.preset).toBe("crm");
+    // hosts/fixture, the platform's own host (stage 92 Part D).
+    expect(host.defaultProduct).toBe("fixture");
+    expect(host.preset).toBe("fixture");
     setDeployedProduct({});
-    expect(currentProduct()?.id).toBe("crm");
+    expect(currentProduct()?.id).toBe("fixture");
   });
 
   it("is its COS_PRESET when set, and none for a preset the release does not carry", () => {
-    setDeployedProduct({ [PRODUCT_VAR]: " gym " });
-    expect(currentProduct()?.id).toBe("gym");
+    setDeployedProduct({ [PRODUCT_VAR]: " fixture-b " });
+    expect(currentProduct()?.id).toBe("fixture-b");
     setDeployedProduct({ [PRODUCT_VAR]: "salon" });
     expect(currentProduct()).toBeNull();
   });
@@ -96,7 +97,7 @@ describe("a bespoke product pinned by hash", () => {
     // It wins over a COS_PRODUCT the deployment also has.
     await setDeployedProduct({
       [PRODUCT_DEFINITION_VAR]: hash,
-      [PRODUCT_VAR]: "gym",
+      [PRODUCT_VAR]: "fixture-b",
       BLOBS: bucket,
     });
     expect(currentProduct()?.id).toBe("studio");
@@ -125,9 +126,9 @@ describe("a bespoke product pinned by hash", () => {
 
   it("none pinned is as before: the deployment's COS_PRODUCT, else its host's default", async () => {
     await setDeployedProduct({ [PRODUCT_DEFINITION_VAR]: "", BLOBS: bucket });
-    expect(currentProduct()?.id).toBe("crm");
-    await setDeployedProduct({ [PRODUCT_VAR]: "gym", BLOBS: bucket });
-    expect(currentProduct()?.id).toBe("gym");
+    expect(currentProduct()?.id).toBe("fixture");
+    await setDeployedProduct({ [PRODUCT_VAR]: "fixture-b", BLOBS: bucket });
+    expect(currentProduct()?.id).toBe("fixture-b");
   });
 });
 

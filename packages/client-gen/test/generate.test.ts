@@ -150,7 +150,9 @@ export const b = api.query("fixture.save", { text: "x" });
 
   it("the CRM product's whole client compiles", () => {
     const dir = scratch();
-    const files = renderClient(productContract([deals, leads, lifecycle]), { product: "crm" });
+    const files = renderClient(productContract([deals, leads, lifecycle]), {
+      product: "fixture-b",
+    });
     const app = `import { createCustomerClient } from "./customer.ts";
 import { createStaffClient } from "./staff.ts";
 import { createDealsHooks } from "@composable-os/pack-deals/client";
@@ -203,7 +205,7 @@ describe("the practitioner entry point (stage 43, ADR 0581)", () => {
     expect(operationsFor(contract, "practitioner").map((op) => op.name)).toEqual([
       "practitioner.me",
     ]);
-    const files = renderClient(contract, { product: "crm" });
+    const files = renderClient(contract, { product: "fixture-b" });
     const text = files["practitioner.ts"] as string;
     expect(text).toContain("export function createPractitionerClient(");
     expect(text).toContain('"practitioner.me": {');
@@ -219,7 +221,7 @@ describe("the practitioner entry point (stage 43, ADR 0581)", () => {
 describe("the bundle split (criterion 7)", () => {
   it("the built customer entry point contains no staff operation name", async () => {
     const contract = productContract([deals, greeter]);
-    const files = renderClient(contract, { product: "crm" });
+    const files = renderClient(contract, { product: "fixture-b" });
     const dir = scratch();
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
     const outfile = join(dir, "customer.bundle.js");
@@ -253,7 +255,7 @@ describe("a pack role's client (ADR 0451)", () => {
 
   it("an app with the door role's client names no other staff operation", async () => {
     const dir = scratch();
-    writeFileSync(join(dir, "door.ts"), renderRoleClient(staff, door, { product: "gym" }));
+    writeFileSync(join(dir, "door.ts"), renderRoleClient(staff, door, { product: "fixture" }));
     writeFileSync(
       join(dir, "app.ts"),
       'import { createTicketingDoorClient } from "./door.ts";\nexport const door = (fetch: never) => createTicketingDoorClient({ baseUrl: "https://admin.gym.example", fetch });\n',
@@ -281,7 +283,7 @@ describe("a pack role's client (ADR 0451)", () => {
   it("types the role's calls, and its reads take only the role's objects", () => {
     const dir = scratch();
     const errors = typecheck(dir, {
-      "door.ts": renderRoleClient(staff, door, { product: "gym" }),
+      "door.ts": renderRoleClient(staff, door, { product: "fixture" }),
       "scan.ts": [
         'import { createTicketingDoorClient } from "./door.ts";',
         'const door = createTicketingDoorClient({ baseUrl: "https://admin.gym.example" });',
@@ -309,7 +311,7 @@ describe("a pack role's client (ADR 0451)", () => {
       "door-scanner-screen.tsx",
     );
     const errors = typecheck(dir, {
-      "door.ts": renderRoleClient(staff, door, { product: "gym" }),
+      "door.ts": renderRoleClient(staff, door, { product: "fixture" }),
       "wire.ts": [
         'import { createTicketingHooks, type UseMutation, type UseQuery, type UseState } from "@composable-os/pack-ticketing/client";',
         `import type { DoorScannerScreen } from ${JSON.stringify(block)};`,
@@ -362,10 +364,10 @@ describe("a pack role's client with grants (stage 45 step 7, ADR 0600)", () => {
     const blocks = join(repo, "packs", "rostering", "blocks");
     const errors = typecheck(dir, {
       "coach.ts": renderRoleClient(staff, withGrant, {
-        product: "gym",
+        product: "fixture",
         grants: ["rostering:roster"],
       }),
-      "plain.ts": renderRoleClient(staff, coach, { product: "gym" }).replaceAll(
+      "plain.ts": renderRoleClient(staff, coach, { product: "fixture" }).replaceAll(
         "createBookingsStaffmemberClient",
         "createPlainStaffmemberClient",
       ),
@@ -399,7 +401,7 @@ describe("a pack role's client with grants (stage 45 step 7, ADR 0600)", () => {
     expect(errors.filter((e) => e.startsWith("wire.ts"))).toEqual([]);
     // The header says why it holds more than the role.
     expect(
-      renderRoleClient(staff, withGrant, { product: "gym", grants: ["rostering:roster"] }),
+      renderRoleClient(staff, withGrant, { product: "fixture", grants: ["rostering:roster"] }),
     ).toContain("With the grants rostering:roster");
   });
 });
@@ -412,7 +414,7 @@ describe("the owner's client (stage 60, ADR 0872)", () => {
 
   it("an app with the owner's client names no other staff operation", async () => {
     const dir = scratch();
-    writeFileSync(join(dir, "owner.ts"), renderOwnerClient(staff, owner, { product: "gym" }));
+    writeFileSync(join(dir, "owner.ts"), renderOwnerClient(staff, owner, { product: "fixture" }));
     writeFileSync(
       join(dir, "app.ts"),
       'import { createOwnerClient } from "./owner.ts";\nexport const owner = (fetch: never) => createOwnerClient({ baseUrl: "https://admin.gym.example", fetch });\n',
@@ -439,7 +441,7 @@ describe("the owner's client (stage 60, ADR 0872)", () => {
   it("types its calls; record.list and any other staff operation are type errors", () => {
     const dir = scratch();
     const errors = typecheck(dir, {
-      "owner.ts": renderOwnerClient(staff, owner, { product: "gym" }),
+      "owner.ts": renderOwnerClient(staff, owner, { product: "fixture" }),
       "use.ts": [
         'import { createOwnerClient } from "./owner.ts";',
         'const owner = createOwnerClient({ baseUrl: "https://admin.gym.example" });',
@@ -457,7 +459,7 @@ describe("the owner's client (stage 60, ADR 0872)", () => {
     const dir = scratch();
     const host = join(here, "..", "..", "..", "templates", "client", "apps", "mobile", "src");
     const errors = typecheck(dir, {
-      "owner.ts": renderOwnerClient(staff, owner, { product: "gym" }),
+      "owner.ts": renderOwnerClient(staff, owner, { product: "fixture" }),
       "wire.ts": [
         'import { createOwnerHooks, type OwnerHooks, type OwnerUseMutation, type OwnerUseQuery } from "@composable-os/client";',
         `import { staffSession } from ${JSON.stringify(join(host, "host.ts"))};`,
@@ -476,7 +478,7 @@ describe("the owner's client (stage 60, ADR 0872)", () => {
 
   it("refuses an operation the staff contract does not have", () => {
     expect(() =>
-      renderOwnerClient(staff, { operations: ["today.nothing"] }, { product: "gym" }),
+      renderOwnerClient(staff, { operations: ["today.nothing"] }, { product: "fixture" }),
     ).toThrow(/today\.nothing/);
   });
 });

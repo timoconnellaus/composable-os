@@ -50,7 +50,7 @@ function devOrgExtensions(): string {
   }
 }
 
-/** The packs a client-shaped local runner installs (COS_DEV_PACKS), or "" for the CRM's "*". */
+/** The packs the local runner installs (scripts/dev-setup.mjs: COS_DEV_PACKS, else the fixture's), or "" for "*". */
 function devPacks(): string {
   try {
     return readFileSync(new URL("./.wrangler/cos-packs", import.meta.url), "utf8").trim();

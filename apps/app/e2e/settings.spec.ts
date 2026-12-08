@@ -4,9 +4,9 @@
 // of what is installed is "Installed features"; a person's own preferences are in the account
 // menu; every old settings URL still opens its page.
 //
-// The e2e server runs the crm preset: Deals' settings and its pipelines and stages are under
-// Sales. The gym's Classes (Bookings' booking window) is proven at the host
-// (packages/core/test/places.test.ts), and a role with nothing to change has no Settings entry.
+// The e2e server runs the fixture (hosts/fixture, stage 92 Part D): Deals' settings and its
+// pipelines and stages are under Sales. Bookings' booking window under Bookings is proven at the
+// host (packages/core/test/places.test.ts), and a role with nothing to change has no Settings entry.
 import { expect, test } from "@playwright/test";
 import { open, pressUntil } from "./helpers.ts";
 
