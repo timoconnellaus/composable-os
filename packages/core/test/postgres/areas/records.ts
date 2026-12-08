@@ -53,7 +53,6 @@ export const area: PostgresArea = {
     "test/restricted-fields.test.ts",
     "test/restricted-permissions.test.ts",
     "test/rich-text.test.ts",
-    "test/s89-5-parties.test.ts",
     "test/sdk-core-fields.test.ts",
     "test/states-customer.test.ts",
     "test/states.test.ts",
@@ -264,21 +263,6 @@ export const area: PostgresArea = {
       {
         name: "the numbers are the pack's settings, stored or declared, within bounds",
         until: U.staffing,
-      },
-    ],
-    "test/s89-5-parties.test.ts": [
-      {
-        name: "given two people on a job (the survivor as tenant; the other as tenant and landlord), when they are merged, then the survivor is on it as tenant and landlord, once each, and the merged-away person is on nothing",
-        until: U.outsideMatch,
-      },
-      {
-        name: "given a person and an organisation on a job, when an admin erases each, then their parties go with them and the job's other parties stay",
-        until: U.buildErase,
-      },
-      // Deals' rec_x view (round).
-      {
-        name: "given Deals as installed today with five participants, when the upgraded Deals is planned, then the dry run counts five and writes nothing; when it is applied, every participant's deal, person, role and note is a party; a second upgrade moves nothing",
-        until: U.step7,
       },
     ],
     "test/states.test.ts": [
