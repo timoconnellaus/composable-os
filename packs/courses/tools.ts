@@ -771,11 +771,11 @@ export const stats = defineTool({
     const only = input.courseId ? "WHERE c.id = :course" : "";
     const params = input.courseId ? { course: input.courseId } : {};
     const rows = await ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", {
-      sql: `SELECT c.id AS courseId, c.title AS title,
+      sql: `SELECT c.id AS course_id, c.title AS title,
   (SELECT count(*) FROM rec_x_courses_enrolment e WHERE e.course = c.id AND e.status = 'active') AS active,
   (SELECT count(*) FROM rec_x_courses_enrolment e WHERE e.course = c.id AND e.status = 'ended') AS ended,
   (SELECT count(*) FROM rec_x_courses_enrolment e WHERE e.course = c.id AND e.status = 'void') AS void,
-  (SELECT count(*) FROM rec_x_courses_progress p WHERE p.course = c.id AND p.state = 'done') AS lessonsDone
+  (SELECT count(*) FROM rec_x_courses_progress p WHERE p.course = c.id AND p.state = 'done') AS lessons_done
 FROM rec_x_courses_course c ${only} ORDER BY c.title`,
       params,
     });
@@ -789,12 +789,12 @@ GROUP BY week ORDER BY week`,
     });
     return {
       courses: rows.rows.map((r) => ({
-        courseId: String(r.courseId),
+        courseId: String(r.course_id),
         title: text(r.title),
         active: Number(r.active ?? 0),
         ended: Number(r.ended ?? 0),
         void: Number(r.void ?? 0),
-        lessonsDone: Number(r.lessonsDone ?? 0),
+        lessonsDone: Number(r.lessons_done ?? 0),
       })),
       byWeek: weeks.rows.map((r) => ({ week: String(r.week), done: Number(r.done ?? 0) })),
     };

@@ -306,12 +306,12 @@ function hostWith(options: { held?: string[]; enrolments?: Record<string, unknow
       "query.sql": () => ({
         rows: [
           {
-            courseId: "rec_course",
+            course_id: "rec_course",
             title: "Handstands 101",
             active: 2,
             ended: 0,
             void: 1,
-            lessonsDone: 5,
+            lessons_done: 5,
           },
         ],
       }),
