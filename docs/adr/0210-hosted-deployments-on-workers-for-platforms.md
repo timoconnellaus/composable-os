@@ -101,3 +101,9 @@ ADR 0191 decided one isolated deployment per customer in our account, on Workers
 > Stage 46 moves the dispatch handler, the cron fan-out and the rollout engine into a package both
 > use, and runs the go-live checks listed above on a real namespace as its first step. A client's
 > Workers keep the names its `product.ts` gives them, with no `t…` tenant id.
+
+> **Amended 2026-12-08: parked, and no host in a namespace.** [ADR 1101](1101-postgres-the-only-database.md): the control plane is parked
+> and the deploy engine no longer deploys a host into a dispatch namespace (the `namespace`
+> placement, the dispatch Worker's cron fan-out and the fake namespace go with it; COS-69). The
+> checks of stage 46 step 1 are why. If the hosted product is sold by sign-up, sign-up and billing
+> are built in front of the shared host of ADR 0611.

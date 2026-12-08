@@ -70,3 +70,6 @@ database for each client. It can open a different Durable Object for each.
 ## Note, 2026-11-26 ([ADR 1100](1100-two-targets-cloudflare-and-aws.md))
 On the AWS target, a client's database is a schema of its own in one Postgres database. The rule
 here is kept as written: no table gains a client column. Not built (stage 67).
+
+## Amended 2026-12-08: a client's database is a schema in Postgres
+[ADR 1101](1101-postgres-the-only-database.md): on both targets a client's records are in a schema of its own in one Postgres database, not in a Durable Object. The rule here is kept as written: no table gains a client column. "Workers for Platforms holds a client's own code that has to be a Worker" is withdrawn: a bespoke client's web app is a published screen version served by the host (stage 75), and no namespace is used. "A client's database holds 10 GB at most and handles one query at a time" no longer applies; a client's writes still run one at a time, by a lock (stage 67). One deployment, the registry, the three tiers and the single-client deployment stand, the last on Postgres.
