@@ -34,5 +34,7 @@ export default {
     // The neutral product a host of many clients is installed as (stage 66, ADR 0618): the
     // platform's own name over every pack, not a composition offered to a business (review of #553).
     composable: "the hosted product a host of many clients is installed as",
+    // The platform's own test host (stage 92 Part D): never sold or deployed.
+    fixture: "the platform's test host, which local development and the tests run",
   },
 };

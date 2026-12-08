@@ -98,14 +98,14 @@ export function matrix(shards = SHARDS) {
 
 /**
  * Changed files outside every package that no unit test reads, so they never widen the run: the
- * documents, the factory's and the agents' settings, the root package.json (its scripts; a
+ * documents, the agents' settings, the root package.json (its scripts; a
  * dependency change also changes pnpm-lock.yaml, which runs everything), Biome's config, and the
  * script tests that `pnpm lint` runs.
  */
 export const OUTSIDE_SAFE = [
   /^docs\//,
   /^[^/]+\.md$/,
-  /^\.(factory|kim|claude)\//,
+  /^\.(kim|claude)\//,
   /^(package\.json|biome\.json|orca\.yaml|LICENSE|NOTICE)$/,
   /^scripts\/[^/]+\.test\.mjs$/,
 ];

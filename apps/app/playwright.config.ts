@@ -7,19 +7,18 @@ import { defineConfig, devices } from "@playwright/test";
 //   each test (Biome refuses the option on a `test.describe`). Tag a test when its layout really
 //   differs at phone width (the nav drawer, sheets, a reflowing table or grid, touch in place of
 //   drag or hover, a phone-only assertion), not by default. See CONTRIBUTING.md (End-to-end tests).
-//   A factory walkthrough or screen-check run (below) runs every test at phone width too.
+//   A walkthrough or screen-check run (below) runs every test at phone width too.
 // CI splits the run across runners with `--shard=N/4` (.github/workflows/ci.yml).
 const PORT = Number(process.env.E2E_PORT ?? 5179);
 const baseURL = `http://localhost:${PORT}`;
 const storageState = "e2e/.auth/user.json";
-// The factory's recorded walkthrough (docs/factory/README.md): a video of every test, slowed so a
+// A recorded walkthrough (WALKTHROUGH=1, used by QA to show screen work): a video of every test, slowed so a
 // person can follow it, at desktop and phone widths alike.
-const walkthrough = process.env.FACTORY_VIDEO === "1";
-// The screen checks (FACTORY_CHECKS=1, `factory browser e2e … --checks`) look at every scene at
+const walkthrough = process.env.WALKTHROUGH === "1";
+// The screen checks (SCREEN_CHECKS=1) look at every scene at
 // both widths, as the walkthrough records them: the phone project then runs every test too.
-const everyWidth = walkthrough || process.env.FACTORY_CHECKS === "1";
-// Recorded at the screen's own size, so its words are readable; the factory shrinks the file
-// before it is uploaded (the factory engine's scenarios.mjs, in Keep it moving).
+const everyWidth = walkthrough || process.env.SCREEN_CHECKS === "1";
+// Recorded at the screen's own size, so its words are readable; shrink the file before uploading it.
 const video = (width: number, height: number) =>
   walkthrough ? { video: { mode: "on" as const, size: { width, height } } } : {};
 
@@ -38,7 +37,7 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   // The first page load on a cold `vite dev` can take a while (dependency optimisation).
   expect: { timeout: 15_000 },
-  // A walkthrough holds on each scene's caption and result (e2e/factory-scene.ts), so it gets longer.
+  // A walkthrough holds on each scene's caption and result (e2e/scene.ts), so it gets longer.
   timeout: walkthrough ? 240_000 : 90_000,
   use: {
     baseURL,

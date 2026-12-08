@@ -71,7 +71,7 @@ No fields.
 
 ## ai.connectGateway
 
-Hosted workspaces only (admins): connect the customer's own AI Gateway, so calls with their own provider keys go through it and they get its logs and spend. Takes the Cloudflare account id, the gateway id and, for an authenticated gateway, a token with AI Gateway Run. Stored as a secret on the workspace's Workers through the control plane, never in the database. Platform AI never goes through it. Pass `disconnect` to remove it.
+Hosted workspaces only (admins): connect the customer's own AI Gateway, so calls with their own provider keys go through it and they get its logs and spend. Takes the Cloudflare account id, the gateway id and, for an authenticated gateway, a token with AI Gateway Run. Stored as a secret on the workspace's Workers, never in the database. Platform AI never goes through it. Pass `disconnect` to remove it.
 
 |  |  |
 | --- | --- |

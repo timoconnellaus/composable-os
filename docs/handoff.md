@@ -79,8 +79,7 @@ release becomes Apache 2.0 after two years) with a CLA.
 - **Cloudflare cost rules** (`docs/research/cloudflare-cost-audit.md`): `LOADER.get(stableId)` for code
   that runs more than once; no per-request D1 writes on hot paths; index every query; `rows_read`
   budget tests.
-- **Keys are never stored in D1.** Worker secrets, or AI Gateway BYOK (self-hosted), or tenant Worker
-  secrets set by the control plane (hosted, `hosts/crm/apps/control`).
+- **Keys are never stored in D1.** Worker secrets, or AI Gateway BYOK.
 - Integrations go only through gatekeepers. The gatekeepers listed in `UPSTREAMS.md` are vendored:
   edit them deliberately and note local changes there.
 - Marketing and docs copy: calm, plain, no em dashes (https://github.com/conorbronsdon/avoid-ai-writing).

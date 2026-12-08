@@ -10,8 +10,8 @@
 // The desk origin is its own hostname (desk.localhost locally), with its own cookies and no staff
 // sign-in. The office's calls go through the staff API. All text is fixture text.
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
-import { scene } from "./factory-scene.ts";
 import { unique } from "./helpers.ts";
+import { scene } from "./scene.ts";
 
 const PORT = Number(process.env.E2E_PORT ?? 5179);
 const DESK = `http://desk.localhost:${PORT}`;

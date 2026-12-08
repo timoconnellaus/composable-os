@@ -1,13 +1,9 @@
-// Hosted AI (ADR 0213 amendment, ADR 0250): on a hosted deployment every Workers AI role is
-// Platform AI, called through the one shared platform gateway with a tenant tag that only host
-// code sets; the customer's own keys are workspace secrets set through the control plane, called
-// directly (or through their own gateway), never billed, and never written to D1.
+// Hosted AI (ADR 0213 amendment): on a hosted deployment every Workers AI role is Platform AI,
+// called through the one shared platform gateway with a tenant tag that only host code sets; the
+// customer's own keys are called directly (or through their own gateway) and never billed. The
+// channel that set those keys through the stage 10 control plane (ADR 0250) was deleted by stage 92
+// step 8.
 import { env } from "cloudflare:workers";
-import {
-  AI_SECRET_PATH,
-  deploymentChannelKey,
-  verifyDeploymentRequest,
-} from "@composable-os/release";
 import { generateText } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -15,15 +11,13 @@ import {
   clearEntitlementsCache,
   createModelRunner,
   fakeModels,
-  hostedAiAdmin,
   hostedModelOptions,
-  invoke,
   loadAiSettings,
   type ModelRunnerOptions,
   workspaceUsage,
 } from "../src/index.ts";
 import { fakeAiBinding, fakeOpenAiServer } from "./ai-helpers.ts";
-import { context, createUser, db } from "./helpers.ts";
+import { db } from "./helpers.ts";
 
 const TENANT = "tabc123xyz";
 const PLATFORM = {
@@ -244,97 +238,5 @@ describe("Platform AI on a hosted deployment", () => {
     expect(roles?.summarise.provider).toBe("workers-ai");
     await models.run("summarise", [{ role: "user", content: "x" }]);
     expect(binding.calls).toHaveLength(1);
-  });
-});
-
-describe("the customer's own keys on a hosted deployment", () => {
-  const CONTROL = "https://app.hosted.example";
-
-  async function controlPlane() {
-    const channelKey = await deploymentChannelKey("master-secret", TENANT);
-    const received: { name: string; value?: string }[] = [];
-    const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input, init);
-      const verified = await verifyDeploymentRequest(request, async (tenant) =>
-        tenant === TENANT ? channelKey : null,
-      );
-      if (!verified.ok)
-        return Response.json({ ok: false, error: verified.reason }, { status: 401 });
-      received.push(JSON.parse(verified.body));
-      return Response.json({ ok: true, targets: [`${TENANT}-cos-app`, `${TENANT}-cos-runner`] });
-    }) as typeof fetch;
-    return { channelKey, received, fetch: fetchFn };
-  }
-
-  it("go to the control plane in one signed call and never reach D1", async () => {
-    const admin = await createUser("admin");
-    const cp = await controlPlane();
-    const aiAdmin = hostedAiAdmin(
-      { COS_CONTROL_URL: CONTROL, COS_CONTROL_KEY: cp.channelKey, COS_TENANT_ID: TENANT },
-      { db: db.query, fetch: cp.fetch },
-    );
-    const out = await invoke(
-      "ai.setProviderKey",
-      { provider: "openai", apiKey: KEY },
-      context(admin, { aiAdmin, aiEnv: { ...PLATFORM, AI_PLATFORM_TOKEN: "set" } }),
-    );
-    expect(out.stored).toBe("secret");
-    expect(cp.received).toEqual([{ name: "AI_KEY_OPENAI", value: KEY }]);
-    expect(JSON.stringify(out)).not.toContain(KEY);
-    const tables = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search%'",
-    ).all<{ name: string }>();
-    for (const { name } of tables.results) {
-      const rows = await env.DB.prepare(`SELECT * FROM "${name}"`).all();
-      expect(JSON.stringify(rows.results)).not.toContain("NEVER-IN-D1");
-    }
-
-    await invoke("ai.deleteProviderKey", { provider: "openai" }, context(admin, { aiAdmin }));
-    expect(cp.received.at(-1)).toEqual({ name: "AI_KEY_OPENAI" });
-  });
-
-  it("is refused by the control plane when signed with another tenant's key", async () => {
-    const cp = await controlPlane();
-    const wrongKey = await deploymentChannelKey("master-secret", "tother00000");
-    const aiAdmin = hostedAiAdmin(
-      { COS_CONTROL_URL: CONTROL, COS_CONTROL_KEY: wrongKey, COS_TENANT_ID: TENANT },
-      { fetch: cp.fetch },
-    );
-    await expect(aiAdmin.setProviderKey("openai", KEY, "secret")).rejects.toThrow(/401/);
-    expect(cp.received).toEqual([]);
-  });
-
-  it("connects the customer's own gateway, its token only as a secret", async () => {
-    const admin = await createUser("admin");
-    const cp = await controlPlane();
-    const aiAdmin = hostedAiAdmin(
-      { COS_CONTROL_URL: CONTROL, COS_CONTROL_KEY: cp.channelKey, COS_TENANT_ID: TENANT },
-      { fetch: cp.fetch },
-    );
-    await invoke(
-      "ai.connectGateway",
-      {
-        accountId: "fedcba9876543210fedcba9876543210",
-        gatewayId: "mine",
-        token: "gateway-token-NEVER-IN-D1",
-      },
-      context(admin, { aiAdmin }),
-    );
-    expect(cp.received[0]?.name).toBe("AI_CUSTOMER_GATEWAY");
-    expect(JSON.parse(cp.received[0]?.value ?? "{}")).toEqual({
-      accountId: "fedcba9876543210fedcba9876543210",
-      gatewayId: "mine",
-      token: "gateway-token-NEVER-IN-D1",
-    });
-    const audit = await env.DB.prepare(
-      "SELECT input FROM core_audit WHERE operation = 'ai.connectGateway' AND user_id = ?",
-    )
-      .bind(admin.id)
-      .first<{ input: string }>();
-    expect(audit?.input).not.toContain("NEVER-IN-D1");
-  });
-
-  it("signs the path the control plane serves", () => {
-    expect(AI_SECRET_PATH).toBe("/api/deployment/ai-secret");
   });
 });

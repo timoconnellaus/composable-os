@@ -1,7 +1,7 @@
 // Words on a screen that came from the machine, not from a person: keys, ids, raw dates and
-// numbers, empty values and catch-all errors. The factory's walkthrough runs this over every
-// scene's visible text (docs/factory/roles/design.md), because the owner's review comments on
-// screens were mostly this kind of thing. Pure, so it is tested directly
+// numbers, empty values and catch-all errors. The screen checks (screen-checks.ts) run this over
+// every scene's visible text, because the owner's review comments on screens were mostly this
+// kind of thing. Pure, so it is tested directly
 // (machinery-text.test.ts).
 
 export type MachineryFinding = { rule: string; text: string };
