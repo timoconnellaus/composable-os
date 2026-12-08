@@ -270,8 +270,9 @@ to send", "Transfers to receive", "Transfers sent, not received yet" and "Transf
 | Van 1 to Van 3 | Copper tube 15 mm 1, Copper tube 20 mm 1 | Started and sent by Sam Okafor today 4:10 pm; Priya Shah to receive |
 | Friday loads, Fri 4 Dec, sent by Pat Marsh | to Van 1: 7 parts, 19 items; to Van 2: 9 parts, 24 items; to Van 3: 6 parts, 14 items | Received 2:05 pm, 2:10 pm, 2:40 pm |
 
-Vans to restock this morning (used since the Friday load): Van 1, 2 parts, 2 items (PVC trap
-50 mm 1, Flexi hose 450 mm 1); Van 2, 4 parts, 7 items; Van 3, 2 parts, 2 items. The office's
+Vans to restock this morning (used since the Friday load): Van 1, 1 part, 1 item (Flexi hose
+450 mm 1; its PVC trap 50 mm is not on the load list, because 2 were asked for at 9:02 am as a
+transfer); Van 2, 4 parts, 7 items; Van 3, 2 parts, 2 items: 10 items in all. The office's
 New transfer example is Van 3 to Van 2, 1 Pressure limiting valve 500 kPa (asking for 2 is
 refused: Van 3 has 1).
 
