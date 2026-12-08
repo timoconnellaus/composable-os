@@ -7,7 +7,7 @@
 // replaying and cancelling runs is `records:write`; the kill switch is human admins only and
 // never reachable over MCP. Runs execute in cos-runner, reached through `ctx.automationHost`.
 
-import { type CoreDatabase, flag } from "@composable-os/db";
+import { type CoreDatabase, dialectSql, flag, jsonColumn, jsonRows } from "@composable-os/db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import type { AutomationManifest, ExtensionManifest } from "@composable-os/sdk";
@@ -68,10 +68,11 @@ function host(ctx: HandlerContext): AutomationHost {
   return ctx.automationHost;
 }
 
-function parse<T>(text: string | null, fallback: T): T {
-  if (text === null) return fallback;
+/** A JSON column (text on D1, parsed `jsonb` on Postgres) or JSON text, else the fallback. */
+function parse<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined) return fallback;
   try {
-    return JSON.parse(text) as T;
+    return jsonColumn<T>(value);
   } catch {
     return fallback;
   }
@@ -174,7 +175,7 @@ async function runStats(db: Kysely<CoreDatabase>, ids: readonly string[], now: s
     .select([
       "automation_id",
       sql<number>`count(*)`.as("runs"),
-      sql<number>`sum(status = 'failed')`.as("errors"),
+      sql<number>`count(*) FILTER (WHERE status = 'failed')`.as("errors"),
       sql<string>`max(started_at)`.as("last"),
     ])
     .where("automation_id", "in", jsonList([...ids]))
@@ -187,9 +188,14 @@ async function runStats(db: Kysely<CoreDatabase>, ids: readonly string[], now: s
         .selectFrom("core_automation_runs")
         .select(["automation_id", "status", "started_at"])
         .where(
-          sql<boolean>`(automation_id, started_at) IN (SELECT key, value FROM json_each(${JSON.stringify(
-            Object.fromEntries(rows.map((r) => [r.automation_id, r.last])),
-          )}))`,
+          // Each automation's latest run: (id, instant) pairs as one bound JSON array.
+          sql<boolean>`(automation_id, started_at) IN (SELECT j.value ->> 0, ${dialectSql(db, {
+            postgres: () => sql`CAST(j.value ->> 1 AS timestamptz)`,
+            sqlite: () => sql`j.value ->> 1`,
+          })} FROM ${jsonRows(
+            db,
+            rows.map((r) => [r.automation_id, r.last]),
+          )})`,
         )
         .execute()
     : [];
@@ -331,7 +337,14 @@ export const automationGet = defineOperation({
         .selectFrom("core_automation_runs")
         .select("report")
         .where("automation_id", "=", row.id)
-        .where(sql<boolean>`test = 1`)
+        // D1's partial index (core_automation_runs_test_idx) is `WHERE test = 1`: SQLite uses it
+        // only for that literal form, which Postgres refuses on a boolean.
+        .where(
+          dialectSql(ctx.db, {
+            postgres: () => sql<boolean>`test`,
+            sqlite: () => sql<boolean>`test = 1`,
+          }),
+        )
         .orderBy("started_at", "desc")
         .limit(1)
         .executeTakeFirst(),

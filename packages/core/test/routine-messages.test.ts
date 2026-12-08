@@ -2,6 +2,7 @@
 // end of quiet hours releasing or expiring what waited, the host's own kinds (declared in core,
 // checked as a pack's, off until a human admin turns them on, asked for by host code only), and
 // the settings that switch text and push on, a human admin's only.
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -106,7 +107,7 @@ async function waiting(
   waitUntil: string,
   untilAt: string | null,
   channel = "push",
-  extra: { routine?: 0 | 1; kind?: string } = {},
+  extra: { routine?: boolean; kind?: string } = {},
 ) {
   const id = newId("routineMail");
   const now = new Date().toISOString();
@@ -122,7 +123,7 @@ async function waiting(
     channel,
     `${channel}:per_1`,
     unique("k"),
-    extra.routine ?? 1,
+    extra.routine ?? true,
     waitUntil,
     untilAt,
     now,
@@ -189,7 +190,7 @@ describe("the end of quiet hours (ADR 0676)", () => {
 
   it("a held one is never made ready by the clock; one whose kind or channel was switched off since is off (the review of PR #339)", async () => {
     const seven = "2031-02-02T07:00:00.000Z";
-    const held = await waiting(seven, null, "push", { routine: 0 });
+    const held = await waiting(seven, null, "push", { routine: false });
     const unknown = await waiting(seven, null, "push", { kind: "core.noSuchKind" });
     const switched = await waiting(seven, null, "text");
     await invokeByName(
@@ -223,7 +224,7 @@ describe("the end of quiet hours (ADR 0676)", () => {
          channel, recipient, recipient_key, recipient_rule, trigger_type, idempotency_key, routine,
          status, wait_until, created_at, updated_at)
        SELECT 'rml_bulk' || i, ?, 'note', 'core', 'order', 'ord_1', 'push', '', 'push:p' || i,
-         'person', 'host', 'bulk:' || i, 1, 'waiting', ?, ?, ? FROM n`,
+         'person', 'host', 'bulk:' || i, true, 'waiting', ?, ?, ? FROM n`,
       `core.${RELEASE_KIND}`,
       seven,
       now,
@@ -293,10 +294,12 @@ async function paidOrder(email: string): Promise<string> {
 }
 
 const rowsOf = async (recordId: string) =>
-  await rawSql.all(
-    "SELECT kind, extension_id, channel, status, routine, held_reason, automation_id, run_id, trigger_type, error FROM core_routine_mail WHERE record_id = ? ORDER BY created_at, channel",
-    recordId,
-  );
+  (
+    await rawSql.all<Record<string, unknown>>(
+      "SELECT kind, extension_id, channel, status, routine, held_reason, automation_id, run_id, trigger_type, error FROM core_routine_mail WHERE record_id = ? ORDER BY created_at, channel",
+      recordId,
+    )
+  ).map((row) => ({ ...row, routine: flag(row.routine) }));
 
 describe("host kinds (ADR 0670)", () => {
   it("are declared with the same contract checks as a pack's", () => {
@@ -360,7 +363,7 @@ describe("host kinds (ADR 0670)", () => {
         extension_id: "core",
         channel: "email",
         status: "ready",
-        routine: 1,
+        routine: true,
         held_reason: null,
         automation_id: null,
         run_id: null,

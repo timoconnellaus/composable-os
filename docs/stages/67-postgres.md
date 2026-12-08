@@ -692,6 +692,13 @@ here (CONTRIBUTING.md, Working in parallel).
   `screen-versions`, `stream-creator` on `test/other-client.ts` moving to `secondDatabase`.
   On purpose: `ALL_TIME` starts at 0001-01-01 (Postgres has no year 0); the shipped features are
   compared parsed (as text they never matched on Postgres).
+  **Messaging** (PR #837): 21 of its 23 test files run on Postgres (5 before), 7 whole, 14 with known
+  failures listed in `areas/messaging.ts` (the D1 meter cases until the foundation's statement
+  meter; the rest until the `records`, `ai`, `outside`, `bookings` and `platform` areas, each
+  naming the form); `archetype-scheduled` and `http-client` wait for step 7 (a pack's install in
+  `beforeAll`). The outbound kind's `max(boolean, boolean)` that stopped other areas' files is
+  `(a OR b)`. A flag compared bare misses D1's partial indexes written `WHERE x = 1`: such reads
+  keep a bound `1` or `= 1` on D1 (`dialectSql`).
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
