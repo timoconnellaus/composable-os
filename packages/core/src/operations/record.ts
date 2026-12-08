@@ -15,6 +15,7 @@ import {
 } from "@composable-os/sdk";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { z } from "zod";
+import { sortedJson } from "../ai/sorted-json.ts";
 import {
   assertHolderCreatable,
   assertSpenderDeletable,
@@ -1009,7 +1010,7 @@ async function createMarks(
     const old = await loadRecord(ctx, object, oldId);
     for (const [field, value] of Object.entries(after)) {
       if (field === moved || !old || copied[field]) continue;
-      if (JSON.stringify(old.values[field] ?? null) === JSON.stringify(value ?? null)) {
+      if (sortedJson(old.values[field] ?? null) === sortedJson(value ?? null)) {
         copied[field] = [{ object: object.name, id: oldId, field, value }];
       }
     }
@@ -1049,7 +1050,7 @@ async function settingDefaults(
       (given[f.name] === undefined || given[f.name] === null || given[f.name] === "") &&
       withDefaults[f.name] !== undefined &&
       withDefaults[f.name] !== null &&
-      JSON.stringify(withDefaults[f.name]) !== JSON.stringify(f.options?.default ?? null),
+      sortedJson(withDefaults[f.name]) !== sortedJson(f.options?.default ?? null),
   );
   if (!fields.length || !object.extension) return [];
   const row = await ctx.db
@@ -1296,7 +1297,7 @@ async function timelineFor(
   const tracked = object.fields.filter(
     (f) =>
       f.track === "timeline" &&
-      JSON.stringify(before[f.name] ?? null) !== JSON.stringify(after[f.name] ?? null),
+      sortedJson(before[f.name] ?? null) !== sortedJson(after[f.name] ?? null),
   );
   if (!tracked.length) return undefined;
   const links: RecordRef[] = [{ object: object.name, id }];
@@ -1841,7 +1842,7 @@ export function lockedChange(
     if ((!locked && !holding) || !(field.name in values)) continue;
     const before = stored[field.name] ?? null;
     const after = values[field.name] ?? null;
-    if (JSON.stringify(before) === JSON.stringify(after)) continue;
+    if (sortedJson(before) === sortedJson(after)) continue;
     const own = field.extension !== undefined && ctx.extension?.id === field.extension;
     if (own && !holding) continue;
     return {
@@ -1879,7 +1880,7 @@ async function assertUnlocked(
     (f) =>
       (f.options?.lockedIn?.length || f.name === object.states?.holds) &&
       f.name in values &&
-      JSON.stringify(stored[f.name] ?? null) !== JSON.stringify(values[f.name] ?? null),
+      sortedJson(stored[f.name] ?? null) !== sortedJson(values[f.name] ?? null),
   );
   if (!lockable) return;
   const row = await ctx.db

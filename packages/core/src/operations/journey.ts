@@ -24,6 +24,7 @@ import { dialectSql, flag, jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
@@ -1398,7 +1399,7 @@ export const journeySettingsUpdate = defineOperation({
       action: "update",
       diff: Object.fromEntries(
         (["sendOnOwn", "weekCap", "replyTo"] as const)
-          .filter((key) => JSON.stringify(settings[key]) !== JSON.stringify(next[key]))
+          .filter((key) => sortedJson(settings[key]) !== sortedJson(next[key]))
           .map((key) => [key, { before: settings[key], after: next[key] }]),
       ),
     });

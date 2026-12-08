@@ -467,3 +467,78 @@ describe("in the host (ADR 0445)", () => {
     expect(JSON.stringify(staff.values.layout)).toContain("Coach only");
   });
 });
+
+describe("a document compared by what it holds (stage 67)", () => {
+  // Postgres hands a document back with its keys in jsonb's order (shortest first, then by
+  // bytes: `level` before `title`), not the order they were written in. A comparison of the
+  // two texts said "changed" when nothing had, and a locked document sent back unchanged was
+  // refused.
+  it("an unchanged document sent back while its state locks it is no change", async () => {
+    const ext = extId("doclock");
+    const card = `${ext}.card`;
+    await reconcile(
+      manifest(ext, {
+        objects: {
+          card: {
+            label: "Card",
+            plural: "Cards",
+            titleField: "name",
+            fields: {
+              name: { type: "text", label: "Name", required: true },
+              state: {
+                type: "select",
+                label: "State",
+                options: [
+                  { value: "open", label: "Open" },
+                  { value: "shut", label: "Shut" },
+                ],
+              },
+              body: {
+                type: "document",
+                label: "Body",
+                lockedIn: ["shut"],
+                schema: {
+                  root: {
+                    type: "object",
+                    fields: { title: { type: "text", max: 80 }, level: { type: "text", max: 10 } },
+                  },
+                },
+              },
+            },
+            states: {
+              field: "state",
+              initial: "open",
+              moves: [{ from: "open", to: "shut", by: ["staff"] }],
+            },
+          },
+        },
+      }),
+    );
+    const body = { title: "Hands", level: "easy" };
+    const made = await invoke(
+      "record.create",
+      { object: card, values: { name: "One", body } },
+      context(admin),
+    );
+    await invoke(
+      "record.update",
+      { object: card, id: made.id, values: { state: "shut" } },
+      context(admin),
+    );
+    const again = await invoke(
+      "record.update",
+      { object: card, id: made.id, values: { name: "One again", body } },
+      context(admin),
+    );
+    expect(again.values.name).toBe("One again");
+    expect(again.values.body).toEqual(body);
+    const changed = await refusal(
+      invoke(
+        "record.update",
+        { object: card, id: made.id, values: { body: { title: "Feet", level: "easy" } } },
+        context(admin),
+      ),
+    );
+    expect(changed.message).toContain("does not change while it is shut");
+  });
+});
