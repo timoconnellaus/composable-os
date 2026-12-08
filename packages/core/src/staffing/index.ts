@@ -20,6 +20,7 @@
 //   on two shifts at once, with each shift's warnings and notices.
 import { dialectOf, onPostgres } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
 import {
   checklistTemplateFields,
@@ -109,7 +110,7 @@ const secondsOf = (value: unknown): number | null => {
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
 };
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
 
 // --- What one batch queued ------------------------------------------------------------------------
 

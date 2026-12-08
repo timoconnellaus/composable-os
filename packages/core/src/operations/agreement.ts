@@ -355,7 +355,11 @@ export const agreementList = defineOperation({
   async handler(input, ctx) {
     let query = ctx.db.selectFrom("core_agreement_document").selectAll();
     if (!input.retired) query = query.where("state", "!=", "retired");
-    const docs = (await query.orderBy("created_at").limit(500).execute()) as DocumentRow[];
+    const docs = (await query
+      .orderBy("created_at")
+      .orderBy("id")
+      .limit(500)
+      .execute()) as DocumentRow[];
     const ids = docs.map((d) => d.id);
     const versions = ids.length
       ? ((await ctx.db

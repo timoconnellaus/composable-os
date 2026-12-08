@@ -229,7 +229,7 @@ export async function memoryForAssistant(
     .select(["id", "kind", "text", "condition", "active_since", "created_at"])
     .where("status", "=", "active")
     .where((eb) => eb.or([eb("user_id", "=", userId), eb("kind", "=", "team")]))
-    .orderBy("active_since")
+    .orderBy("active_since", (ob) => ob.asc().nullsFirst())
     .orderBy("id")
     .execute()) as Pick<
     MemoryRow,

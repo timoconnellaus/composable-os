@@ -18,6 +18,7 @@
 
 import { dialectOf, flag, onPostgres } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
+import { sortedJson } from "../ai/sorted-json.ts";
 import {
   type AllowanceRefusalDetails,
   type AllowanceRefusalReason,
@@ -712,7 +713,7 @@ const NOTHING: SpenderOutcome = Object.freeze({ values: {}, statements: [] }) as
 
 const changedIn = (written: Values, before: Values | null, field: string) =>
   Object.hasOwn(written, field) &&
-  JSON.stringify(written[field] ?? null) !== JSON.stringify(before?.[field] ?? null);
+  sortedJson(written[field] ?? null) !== sortedJson(before?.[field] ?? null);
 
 /**
  * Chooses the holder that pays and queues its spend (ADR 0494). `named` is the holder the spender

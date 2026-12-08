@@ -401,7 +401,7 @@ export const affiliationList = defineOperation({
     const rows = await query
       .orderBy("a.is_current", "desc")
       .orderBy("a.is_primary", "desc")
-      .orderBy("a.started_on", "desc")
+      .orderBy("a.started_on", (ob) => ob.desc().nullsLast())
       .orderBy("a.id", "desc")
       .limit(input.limit)
       .execute();

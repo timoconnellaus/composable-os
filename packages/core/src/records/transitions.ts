@@ -14,6 +14,7 @@
 // which runs the same handler with its writes discarded.
 import type { Mover } from "@composable-os/sdk";
 import { CompiledQuery } from "kysely";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { ValidationError } from "../errors.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
@@ -198,8 +199,7 @@ export async function runTransition<P extends Placement>(
     by,
     has,
     changed: (field) =>
-      has(field) &&
-      JSON.stringify(written[field] ?? null) !== JSON.stringify(before?.[field] ?? null),
+      has(field) && sortedJson(written[field] ?? null) !== sortedJson(before?.[field] ?? null),
     set: (field, value) => {
       if (!field) return;
       values[field] = value;

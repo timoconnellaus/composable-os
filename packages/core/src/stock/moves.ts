@@ -22,6 +22,7 @@
 // (`assertStockMovesKept`): the ledger keeps what moved.
 import { type CoreDatabase, flag, onPostgres } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { ValidationError } from "../errors.ts";
 import { fieldStorage, objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -324,7 +325,7 @@ export async function assertStockMovesKept(
   const changed = movedFields(moves).filter(
     (field) =>
       Object.hasOwn(written, field) &&
-      JSON.stringify(idOrValue(written[field])) !== JSON.stringify(idOrValue(before?.[field])),
+      sortedJson(idOrValue(written[field])) !== sortedJson(idOrValue(before?.[field])),
   );
   if (!moves.through) {
     const field = object.states?.field;

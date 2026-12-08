@@ -272,6 +272,7 @@ export const jobChangeList = defineOperation({
       .where("s.status", "=", "open")
       .where("p.deleted_at", "is", null)
       .orderBy("s.created_at", "desc")
+      .orderBy("s.id", "desc")
       .limit(input.limit)
       .execute();
     return {

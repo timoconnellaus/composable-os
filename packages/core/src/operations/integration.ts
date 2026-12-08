@@ -388,7 +388,7 @@ export const connectionList = defineOperation({
         eb.or([eb("scope", "=", "org"), eb("owner_user_id", "=", ctx.user.id)]),
       );
     }
-    const rows = await query.orderBy("created_at").limit(500).execute();
+    const rows = await query.orderBy("created_at").orderBy("id").limit(500).execute();
     return { items: await toViews(ctx, rows) };
   },
 });
