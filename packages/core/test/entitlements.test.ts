@@ -1,7 +1,7 @@
 // Plan entitlements (ADR 0211): the control plane's one core_entitlements row limits users,
 // records (live people + organisations) and platform AI; no row means no limits at all.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, onPostgres } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -75,8 +75,11 @@ describe("no entitlements row (self-hosted)", () => {
   });
 
   it("treats an unparseable or invalid row as no row", async () => {
-    await setPlan("{not json");
-    expect(await loadEntitlements(db.query)).toBeNull();
+    // A row that is not JSON: Postgres's `jsonb` column refuses it, so it cannot occur there.
+    if (!onPostgres(db.query)) {
+      await setPlan("{not json");
+      expect(await loadEntitlements(db.query)).toBeNull();
+    }
     await setPlan(JSON.stringify({ plan: "gold", maxUsers: 1 }));
     expect(await loadEntitlements(db.query)).toBeNull();
     await invoke("person.create", newPerson(), context(admin));
@@ -118,21 +121,21 @@ describe("the user limit", () => {
     const now = new Date().toISOString();
     await rawSql.batch([
       rawSql.statement(
-        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, support_grant_id) VALUES (?, 'S', ?, 0, ?, ?, 'grt_x')",
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, support_grant_id) VALUES (?, 'S', ?, false, ?, ?, 'grt_x')",
         `usr_${unique()}`,
         `${unique("s")}@support.invalid`,
         now,
         now,
       ),
       rawSql.statement(
-        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES (?, 'X', ?, 0, ?, ?, 'extension')",
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES (?, 'X', ?, false, ?, ?, 'extension')",
         `extension:${unique()}`,
         `${unique("x")}@ext.invalid`,
         now,
         now,
       ),
       rawSql.statement(
-        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, deactivated_at) VALUES (?, 'D', ?, 0, ?, ?, ?)",
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, deactivated_at) VALUES (?, 'D', ?, false, ?, ?, ?)",
         `usr_${unique()}`,
         `${unique("d")}@example.com`,
         now,

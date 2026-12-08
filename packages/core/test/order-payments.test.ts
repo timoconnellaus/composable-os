@@ -619,10 +619,9 @@ describe("no card data (criterion 11)", () => {
     } finally {
       Object.assign(console, original);
     }
-    const results = await rawSql.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'core_%' AND name NOT LIKE '%_fts%'",
-    );
-    const tables = results.map((r) => r.name);
+    const tables = (await catalogue(db.query, ["table"]))
+      .map((r) => r.name)
+      .filter((name) => name.startsWith("core_") && !name.includes("_fts"));
     expect(tables).toEqual(
       expect.arrayContaining(["core_order", "core_payment_event", "core_audit"]),
     );
