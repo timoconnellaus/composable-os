@@ -4,8 +4,7 @@
 // is an address an admin allowed; the words follow routine mail's rules; going live and resuming
 // are a person's; a manual entry of 500 people runs in a handful of statements. Nothing sends.
 // The words here are fixture text.
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -20,7 +19,7 @@ import {
 } from "../src/index.ts";
 import { journeyProblems, parseDefinition } from "../src/journeys/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
 
@@ -844,40 +843,7 @@ describe("the review of PR #378", () => {
 });
 
 describe("cost (criterion 16): a manual entry of 500 people", () => {
-  /** Each statement's bound variables, for one call. */
-  let ran: number[] = [];
-  // Built in the case, not at load: the Postgres run has no env.DB (a D1 meter; on Postgres this
-  // case waits for the foundation's statement meter).
-  const counted = () =>
-    new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            const statement = target.prepare(query);
-            return new Proxy(statement, {
-              get(inner, name) {
-                if (name === "bind") {
-                  return (...values: unknown[]) => {
-                    ran.push(values.length);
-                    return inner.bind(...values);
-                  };
-                }
-                const value = Reflect.get(inner, name);
-                if (typeof value === "function") {
-                  if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                    ran.push(0);
-                  }
-                  return value.bind(inner);
-                }
-                return value;
-              },
-            });
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+  const meter = meterDatabase();
 
   it("runs a handful of statements, each with few bound variables", async () => {
     const id = await liveJourney();
@@ -898,15 +864,15 @@ describe("cost (criterion 16): a manual entry of 500 people", () => {
           ),
       );
     }
-    ran = [];
+    meter.reset();
     const out = await invoke(
       "journey.enter",
       { id, personIds: ids },
-      context(admin, { db: createCrmDb(counted()) }),
+      context(admin, { db: meter.db }),
     );
     expect(out.entered).toHaveLength(500);
-    expect(Math.max(...ran)).toBeLessThanOrEqual(100);
+    expect(Math.max(...meter.bound)).toBeLessThanOrEqual(100);
     // Reads, the gate and the audit included: far from D1's 1,000 a call.
-    expect(ran.length).toBeLessThan(60);
+    expect(meter.statements).toBeLessThan(30);
   });
 });

@@ -8,7 +8,7 @@ import { env } from "cloudflare:workers";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 import { foldAddress, foldedSql, samePeople } from "../src/index.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { dialect, type RawStatement, rawSql } from "./database.ts";
 import { db, unique } from "./helpers.ts";
 
 const NOW = new Date().toISOString();
@@ -74,7 +74,12 @@ describe("the folded address", () => {
     expect(await foldedOf(person)).toEqual(cases.map(([, folded]) => folded));
   });
 
-  it("is looked up through migration 0955's index, and writing an address costs no more for it", async () => {
+  // D1's query plan, sqlite_master and rows_written: SQLite's own. Postgres's planner reads a small
+  // table without its index, and has no rows written per statement; the baseline makes the same
+  // index (core_person_emails_folded_idx). D1 only; it goes at the switch.
+  it.skipIf(dialect === "postgres")(
+    "is looked up through migration 0955's index, and writing an address costs no more for it",
+    async () => {
     const tag = unique("plan").toLowerCase();
     const person = await addPerson([`${tag}+1@x.example`]);
     const compiled = samePeople(db.query, person).compile();
@@ -99,7 +104,8 @@ describe("the folded address", () => {
     const tagged = await written(emailRow(person, `${tag}+2@x.example`, 1));
     const plain = await written(emailRow(person, `${tag}.plain@x.example`, 2));
     expect(tagged.meta.rows_written).toBe(plain.meta.rows_written);
-  });
+    },
+  );
 
   it("counts every Person sharing one, one in the Trash too, in two bound values", async () => {
     const tag = unique("s").toLowerCase();

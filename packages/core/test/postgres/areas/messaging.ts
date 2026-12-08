@@ -34,42 +34,6 @@ export const area: PostgresArea = {
     "test/sync.test.ts",
   ],
   knownFailures: {
-    "test/daily-digest.test.ts": [
-      {
-        name: "reads the last day's changes through the audit time index, bounded, once per tick",
-        until: "the foundation's statement meter",
-      },
-    ],
-    "test/inbox-cost.test.ts": [
-      {
-        name: "lists the inbox in the same statements for 2 conversations as for 60",
-        until: "the foundation's statement meter",
-      },
-      {
-        name: "a page of the inbox walks its sort index: 300 open conversations cost what 20 do",
-        until: "the foundation's statement meter",
-      },
-      {
-        name: "reads a conversation in the same statements for 1 message as for 400",
-        until: "the foundation's statement meter",
-      },
-      {
-        name: "erases a Person with 1,200 messages in a bounded batch",
-        until: "the foundation's statement meter",
-      },
-    ],
-    "test/inbox-saved-replies.test.ts": [
-      {
-        name: "lists a page in the same statements for 3 saved replies as for 150",
-        until: "the foundation's statement meter",
-      },
-    ],
-    "test/journeys.test.ts": [
-      {
-        name: "runs a handful of statements, each with few bound variables",
-        until: "the foundation's statement meter",
-      },
-    ],
     "test/notification-delivery.test.ts": [
       {
         name: "a tick reads about its new rows, through indexes, not the tables",
