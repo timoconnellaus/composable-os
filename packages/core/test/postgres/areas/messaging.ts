@@ -33,45 +33,5 @@ export const area: PostgresArea = {
     "test/routines.test.ts",
     "test/sync.test.ts",
   ],
-  knownFailures: {
-    "test/notification-delivery.test.ts": [
-      {
-        name: "a tick reads about its new rows, through indexes, not the tables",
-        until: "the foundation's statement meter",
-      },
-      { name: "an idle tick reads a handful of rows", until: "the foundation's statement meter" },
-      {
-        name: "the digest reads its people and their last day through the primary key and user indexes",
-        until: "the foundation's statement meter",
-      },
-      {
-        name: "a route match reads its settings, the ledger key and the record by primary key",
-        until: "the foundation's statement meter",
-      },
-      {
-        name: "purges the ledger after 90 days in index-ordered chunks",
-        until: "the foundation's statement meter",
-      },
-    ],
-    "test/notifications.test.ts": [
-      {
-        name: "lists a page and counts unread through the user indexes",
-        until: "the foundation's statement meter",
-      },
-      {
-        name: "reads about a page, not the table, per list and unread count",
-        until: "the foundation's statement meter",
-      },
-      {
-        name: "purges notifications older than 90 days in index-ordered chunks",
-        until: "the foundation's statement meter",
-      },
-    ],
-    "test/sync.test.ts": [
-      {
-        name: "a 50-message batch stays on indexes, whatever the table sizes",
-        until: "the foundation's statement meter",
-      },
-    ],
-  },
+  knownFailures: {},
 };

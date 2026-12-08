@@ -2,8 +2,7 @@
 // field, managerOf → admins with a note), dedupe, notification.send in the operation's batch,
 // the per-user inbox (list, unread count, mark read), links → app paths, retention, and that the
 // inbox queries keep to their indexes (EXPLAIN QUERY PLAN, rows read).
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn, onPostgres } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -16,7 +15,7 @@ import {
   purgeNotifications,
   ValidationError,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { dialect, meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -346,52 +345,18 @@ describe("the inbox", () => {
 
 // --- Cost: indexes, rows read, retention ----------------------------------------------------
 
-let rowsRead = 0;
-let metered: ReturnType<typeof createCrmDb> | undefined;
-/**
- * D1's rows_read meter over `env.DB`, built when first used: the Postgres run has no `env.DB`, so
- * its cases fail there (known failures until the foundation's statement meter), and the file loads.
- */
-function meteredDb(): ReturnType<typeof createCrmDb> {
-  if (onPostgres(db)) {
-    throw new Error(
-      "D1's rows_read meter has no Postgres form (until the foundation's statement meter)",
-    );
-  }
-  metered ??= createCrmDb(
-    new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                  if (p === "all" || p === "run" || p === "first") {
-                    return async () => {
-                      const result = await s.all();
-                      rowsRead += result.meta.rows_read;
-                      return result;
-                    };
-                  }
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    }),
-  );
-  return metered;
-}
+/** A call's cost: statements on both runs; D1's rows_read on D1 only. */
+const meter = meterDatabase();
+const rowsReadBelow = (n: number) => {
+  if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(n);
+};
 
+/** The read's plan: SQLite's `detail` lines, or Postgres's `QUERY PLAN` after fresh statistics. */
 async function plan(query: string, ...params: unknown[]): Promise<string> {
-  const results = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${query}`, ...params);
-  return results.map((r) => r.detail).join("\n");
+  if (dialect === "postgres") await rawSql.run("ANALYZE core_notifications");
+  const explain = dialect === "postgres" ? "EXPLAIN" : "EXPLAIN QUERY PLAN";
+  const results = await rawSql.all<Record<string, string>>(`${explain} ${query}`, ...params);
+  return results.map((r) => r.detail ?? r["QUERY PLAN"]).join("\n");
 }
 
 /**
@@ -445,7 +410,7 @@ describe("cost", () => {
       light.id,
     );
     expect(list).toMatch(/core_notifications_user_idx/);
-    expect(list).not.toMatch(/^SCAN core_notifications$/m);
+    expect(list).not.toMatch(/^SCAN core_notifications$|Seq Scan on core_notifications/m);
     const count = await plan(
       "SELECT count(*) FROM (SELECT 1 FROM core_notifications WHERE user_id = ? AND read_at IS NULL LIMIT 1000) AS unread",
       light.id,
@@ -454,15 +419,17 @@ describe("cost", () => {
   });
 
   it("reads about a page, not the table, per list and unread count", async () => {
-    const ctx = context(light, { db: meteredDb() });
-    rowsRead = 0;
+    const ctx = context(light, { db: meter.db });
+    meter.reset();
     const page = await invoke("notification.list", { limit: 30 }, ctx);
     expect(page.items).toHaveLength(30);
     expect(page.unread).toBe(10);
-    expect(rowsRead).toBeLessThan(150);
-    rowsRead = 0;
+    rowsReadBelow(150);
+    expect(meter.statements).toBeLessThanOrEqual(5);
+    meter.reset();
     expect(await invoke("notification.unreadCount", {}, ctx)).toEqual({ unread: 10 });
-    expect(rowsRead).toBeLessThan(40);
+    rowsReadBelow(40);
+    expect(meter.statements).toBeLessThanOrEqual(4);
   });
 
   it("purges notifications older than 90 days in index-ordered chunks", async () => {
@@ -482,10 +449,11 @@ describe("cost", () => {
     const before = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE created_at < '2026-10-17T00:00:00.000Z'",
     );
-    rowsRead = 0;
-    const result = await purgeNotifications(meteredDb().query, now, { chunk: 1000 });
+    meter.reset();
+    const result = await purgeNotifications(meter.db.query, now, { chunk: 1000 });
     expect(result).toEqual({ deleted: Number(before?.n), more: false });
-    expect(rowsRead).toBeLessThan(Number(before?.n) * 8);
+    rowsReadBelow(Number(before?.n) * 8);
+    expect(meter.statements).toBeLessThanOrEqual(4);
     const left = await rawSql.first("SELECT id FROM core_notifications WHERE id = ?", recent);
     expect(left).not.toBeNull();
   });
