@@ -686,9 +686,12 @@ here (CONTRIBUTING.md, Working in parallel).
   `jsonList`, `typed` times; `soldStatement` and `stockCounterInsertMany` take the handle,
   `backfillStockCounters` an optional one); the moved-lines guard compares count and latest
   change apart (`IS DISTINCT FROM`), not as text; flags as booleans; `instr` forked; a boolean's
-  `sum` as `count(*) FILTER`. 3 of 23 files on Postgres (entitlements with 2 known failures).
+  `sum` as `count(*) FILTER`. 3 of 23 files on Postgres (entitlements with 1 known failure; its `rows_read` case on
+  `meterDatabase`).
   The rest wait on records (`transitions.ts`' `IS ?`), outside (`customers/accounts.ts`' email
-  fold and sign-up setting), platform (approvals), the statement meter, or step 7.
+  fold and sign-up setting), platform (approvals), or step 7; the cost tests of `stock`,
+  `stock-moves`, `goods`, `account-orders` and the cooling off still build their D1 meter (on
+  first use now), to move onto `meterDatabase` with those files.
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`

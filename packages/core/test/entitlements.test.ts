@@ -1,7 +1,6 @@
 // Plan entitlements (ADR 0211): the control plane's one core_entitlements row limits users,
 // records (live people + organisations) and platform AI; no row means no limits at all.
-import { env } from "cloudflare:workers";
-import { createCrmDb, onPostgres } from "@composable-os/db";
+import { onPostgres } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -19,7 +18,7 @@ import {
   toOperationError,
 } from "../src/index.ts";
 import { fakeOpenAiServer, testRunner } from "./ai-helpers.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 interface PlanRow {
@@ -210,57 +209,36 @@ describe("the record limit", () => {
       const p = await invoke("person.create", newPerson(), context(admin));
       await invoke("person.delete", { id: p.id }, context(admin));
     }
-    let rowsRead = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                  if (p === "all") {
-                    return async () => {
-                      const result = await s.all();
-                      rowsRead += result.meta.rows_read;
-                      return result;
-                    };
-                  }
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const meteredDb = createCrmDb(metered).query;
+    const meter = meterDatabase();
     const live = await countLiveRecords(db.query);
     const trashed = await rawSql.first<{ n: number }>(
       "SELECT (SELECT COUNT(*) FROM core_person WHERE deleted_at IS NOT NULL) + (SELECT COUNT(*) FROM core_organisation WHERE deleted_at IS NOT NULL) AS n",
     );
-    expect(trashed?.n).toBeGreaterThanOrEqual(40);
+    expect(Number(trashed?.n)).toBeGreaterThanOrEqual(40);
 
-    rowsRead = 0;
-    await countLiveRecords(meteredDb);
-    expect(rowsRead).toBeLessThanOrEqual(live + 4);
+    // The rows budget is D1's own (`rows_read`); it goes at the switch (stage 67 step 14).
+    meter.reset();
+    await countLiveRecords(meter.db.query);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThanOrEqual(live + 4);
 
     // Unlimited: one cached PK read a minute, no counting.
     await setPlan({ plan: "business", maxRecords: null });
-    rowsRead = 0;
-    await invoke("person.create", newPerson(), context(admin, { db: createCrmDb(metered) }));
-    const unlimited = rowsRead;
-    rowsRead = 0;
-    await invoke("person.create", newPerson(), context(admin, { db: createCrmDb(metered) }));
-    expect(rowsRead).toBeLessThanOrEqual(unlimited);
+    meter.reset();
+    await invoke("person.create", newPerson(), context(admin, { db: meter.db }));
+    const unlimited = { statements: meter.statements, rows: meter.rowsRead };
+    meter.reset();
+    await invoke("person.create", newPerson(), context(admin, { db: meter.db }));
+    expect(meter.statements).toBeLessThanOrEqual(unlimited.statements);
+    if (meter.rowsRead !== null && unlimited.rows !== null) {
+      expect(meter.rowsRead).toBeLessThanOrEqual(unlimited.rows);
+    }
     await setPlan({ plan: "free", maxRecords: 1_000_000 });
     await loadEntitlements(db.query);
-    rowsRead = 0;
-    await invoke("person.create", newPerson(), context(admin, { db: createCrmDb(metered) }));
-    expect(rowsRead - unlimited).toBeLessThanOrEqual(live + 10);
+    meter.reset();
+    await invoke("person.create", newPerson(), context(admin, { db: meter.db }));
+    if (meter.rowsRead !== null && unlimited.rows !== null) {
+      expect(meter.rowsRead - unlimited.rows).toBeLessThanOrEqual(live + 10);
+    }
   });
 });
 
