@@ -7,6 +7,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { repositoryPackIds } from "@composable-os/product/packs";
 import { type Extension, toManifest } from "@composable-os/sdk";
+import { demoSetupKeys } from "@composable-os/demo-data";
+import { DEMO_DATASETS } from "../src/built.ts";
 import { type CarriedOperation, type Catalog, catalogOf } from "../src/index.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -35,10 +37,9 @@ export function scenarioFiles(): Record<string, string[]> {
   return out;
 }
 
-/** The demo datasets the release carries, with the setup keys each names (stage 91 Part G). */
+/** The demo datasets the build carries, with the setup keys each names (stage 91 Part G). */
 export async function carriedDemos(): Promise<Record<string, string[]>> {
-  const demos = await import(join(root, "packages/demo-data/src/index.ts"));
-  return (demos.demoSetupKeys as () => Record<string, string[]>)();
+  return demoSetupKeys(DEMO_DATASETS);
 }
 
 /** Core's operations, as `coreRegistry.list()` gives them. */

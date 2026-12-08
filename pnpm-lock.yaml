@@ -2650,6 +2650,9 @@ importers:
 
   products:
     dependencies:
+      '@composable-os/demo-data':
+        specifier: workspace:*
+        version: link:../packages/demo-data
       '@composable-os/sdk':
         specifier: workspace:*
         version: link:../packages/sdk

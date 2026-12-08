@@ -4,7 +4,8 @@
 // twelve packs and the gym preset, a member's page is the six tabs the owner agreed, each label
 // once, and an uninstalled pack's or a refused screen's section is absent.
 import { env } from "cloudflare:workers";
-import { gym, type Menu } from "@composable-os/products";
+import { type Menu, type Product } from "@composable-os/products";
+import { PRODUCTS } from "@composable-os/products/built";
 import { type ExtensionManifest, screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, setBuiltScreens } from "../src/index.ts";
@@ -13,6 +14,8 @@ import { PRODUCT_VAR, setDeployedProduct } from "../src/product.ts";
 import { reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
+
+const gym = PRODUCTS.gym as Product;
 
 /** The first client's packs, in an order that installs each after what it requires. */
 const FIRST_CLIENT = [

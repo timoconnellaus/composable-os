@@ -3,10 +3,7 @@
 // windows and each member's uses are the host's as they were, and each past class's list ticked
 // during it: a few no-shows, then everyone else. One evening class next week is full with a
 // waitlist. A booking the host refuses (no use left that week) is left out, as the desk is told.
-import type { Random } from "../random.ts";
-import { addMinutes } from "../time.ts";
-import type { DemoStep } from "../types.ts";
-import { ref } from "../types.ts";
+import { addMinutes, type DemoStep, type Random, ref } from "@composable-os/demo-data";
 import type { Member } from "./members.ts";
 import { classRef, type PlannedClass } from "./timetable.ts";
 

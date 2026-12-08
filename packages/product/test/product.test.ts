@@ -19,7 +19,16 @@ import {
   LOCATION_HINTS,
   mobileRole,
 } from "../src/index.ts";
-import { hostAlias, hostFile, loadHost } from "../src/node.ts";
+import {
+  CATALOGUE_MODULE,
+  DEFAULT_CATALOGUE,
+  defaultProductProblem,
+  hostAlias,
+  hostFile,
+  loadCatalogue,
+  loadHost,
+  productsAlias,
+} from "../src/node.ts";
 
 const demo: HostDefinition = {
   id: "demo",
@@ -169,6 +178,33 @@ describe("choosing a product for a build", () => {
     const file = hostFile("crm");
     expect(Object.values(hostAlias({ COS_HOST: "crm" }))).toEqual([file]);
     expect(Object.values(hostAlias({ COS_HOST: file }))).toEqual([file]);
+  });
+});
+
+describe("choosing the catalogue a build carries (stage 92 Part A)", () => {
+  it("aliases the catalogue module only when COS_PRODUCTS is set, to an absolute file", () => {
+    expect(productsAlias({})).toEqual({});
+    expect(productsAlias({ COS_PRODUCTS: DEFAULT_CATALOGUE })).toEqual({
+      [CATALOGUE_MODULE]: DEFAULT_CATALOGUE,
+    });
+    expect(() => productsAlias({ COS_PRODUCTS: "nowhere/catalogue.ts" })).toThrow(
+      /no catalogue at .*nowhere\/catalogue\.ts \(COS_PRODUCTS\)/,
+    );
+  });
+
+  it("loads the platform's catalogue when none is chosen, and refuses a host whose default product it lacks", async () => {
+    const catalogue = await loadCatalogue({});
+    expect(catalogue.file).toBe(DEFAULT_CATALOGUE);
+    expect(Object.keys(catalogue.products).sort()).toEqual(["crm", "gym"]);
+    const crm = await loadHost("crm");
+    expect(defaultProductProblem(crm, catalogue)).toBeNull();
+    expect(defaultProductProblem({ id: "x" }, catalogue)).toBeNull();
+    expect(defaultProductProblem({ id: "x", defaultProduct: "salon" }, catalogue)).toMatch(
+      /the host x's defaultProduct salon is not in its build's catalogue \(.*: crm, gym\)/,
+    );
+    expect(
+      defaultProductProblem({ id: "x", defaultProduct: "crm" }, { file: "c.ts", products: {} }),
+    ).toMatch(/c\.ts: none/);
   });
 });
 

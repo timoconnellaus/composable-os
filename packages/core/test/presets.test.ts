@@ -9,8 +9,8 @@ import {
   CORE_ROLE_KEYS,
   CORE_SCREEN_KEYS,
   CORE_SCREEN_PACK,
-  PRODUCT_IDS,
 } from "@composable-os/products";
+import { PRODUCT_IDS } from "@composable-os/products/built";
 import { afterEach, describe, expect, it } from "vitest";
 import { sha256Hex } from "../src/digest.ts";
 import { CORE_SCREEN_PACK as CORE_PACK, CORE_SCREENS } from "../src/operations/screens.ts";

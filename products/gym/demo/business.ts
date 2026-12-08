@@ -2,11 +2,7 @@
 // the team's duties and roster, equipment with a few faults, procedures to read, help pages and
 // posts, a form with answers, daily checklists with their history, and the day's tasks, notes on
 // members and a couple of changes waiting for a person.
-import { imports } from "../build.ts";
-import type { Random } from "../random.ts";
-import { addDays, localInstant, WEEKDAY_KEYS } from "../time.ts";
-import type { DemoOptions, DemoStep } from "../types.ts";
-import { me, ref, setup } from "../types.ts";
+import { addDays, type DemoOptions, type DemoStep, imports, localInstant, me, type Random, ref, setup, WEEKDAY_KEYS } from "@composable-os/demo-data";
 import type { Member } from "./members.ts";
 
 const doc = (...paragraphs: string[]) => ({

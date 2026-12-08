@@ -7,18 +7,17 @@ import {
   type Catalog,
   checkHistory,
   checkProduct,
-  crm,
   DEMO_PENDING,
-  gym,
-  PRODUCT_IDS,
   type Product,
   placeForSuggestion,
-  productById,
   type Released,
-  releasedProducts,
   SCENARIOS_PENDING,
 } from "../src/index.ts";
+import { PRODUCT_IDS, PRODUCTS, productById, releasedProducts } from "../src/built.ts";
 import { carriedCatalog } from "./carried.ts";
+
+const gym = PRODUCTS.gym as Product;
+const crm = PRODUCTS.crm as Product;
 
 let catalog: Catalog;
 // Loading every pack and core's registry takes seconds; more on a busy CI runner.
@@ -55,7 +54,7 @@ describe("the shipped products", () => {
 
   it("give a gym owner the 14 places and a coach the 6 of ADR 1000, in order", () => {
     const label = (key: string) => gym.menu.places.find((p) => p.key === key)?.label;
-    expect(gym.menu.menus.admin.map(label)).toEqual([
+    expect(gym.menu.menus.admin?.map(label)).toEqual([
       "Today",
       "Classes",
       "Members",
@@ -71,7 +70,7 @@ describe("the shipped products", () => {
       "Reports",
       "Settings",
     ]);
-    expect(gym.menu.menus.staffmember.map(label)).toEqual([
+    expect(gym.menu.menus.staffmember?.map(label)).toEqual([
       "Today",
       "Classes",
       "Members",
@@ -351,10 +350,27 @@ describe("a release changing a product (stage 81 step 4)", () => {
   });
 
   it("says what a release carries of each product, for the operator's checks", () => {
-    expect(releasedProducts()).toEqual({
-      crm: { packs: ["deals", "leads", "lifecycle"], retired: [], features: {} },
-      gym: { packs: [...gym.packs], retired: [], features: {} },
+    const carried = releasedProducts();
+    expect(Object.keys(carried)).toEqual(["crm", "gym"]);
+    expect(carried.crm).toMatchObject({
+      label: "CRM",
+      packs: ["deals", "leads", "lifecycle"],
+      retired: [],
+      features: {},
+      retiredFeatures: {},
+      setup: [],
     });
+    // Whole (stage 92 Part B): the menu and setup keys too, as data the CLI reads from the release.
+    expect(carried.gym).toEqual({
+      label: "Gym",
+      packs: [...gym.packs],
+      retired: [],
+      features: {},
+      retiredFeatures: {},
+      menu: JSON.parse(JSON.stringify(gym.menu)),
+      setup: (gym.setup ?? []).map((e) => e.key),
+    });
+    expect(JSON.parse(JSON.stringify(carried))).toEqual(carried);
   });
 });
 
@@ -373,7 +389,7 @@ describe("a product's demo (stage 91 step 6)", () => {
     const salon = { ...copy(gym), id: "salon" };
     const withScenario = { ...catalog, scenarios: { ...catalog.scenarios, salon: ["a.test.ts"] } };
     expect(messages(salon, withScenario)).toEqual([
-      "demo: product salon has no demo: add its dataset in packages/demo-data/src/salon/, keyed by the product's id",
+      "demo: product salon has no demo: add its dataset in products/salon/demo/ and list it in the catalogue's demos, keyed by the product's id",
     ]);
     expect(messages(salon, { ...withScenario, demos: { ...catalog.demos, salon: [] } })).toEqual(
       [],

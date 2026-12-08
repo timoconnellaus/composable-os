@@ -9,13 +9,14 @@ import {
   type Catalog,
   checkHistory,
   checkProduct,
-  crm,
-  gym,
   type Product,
   type Released,
-  releasedProducts,
 } from "../src/index.ts";
+import { PRODUCTS, releasedProducts } from "../src/built.ts";
 import { carriedCatalog } from "./carried.ts";
+
+const gym = PRODUCTS.gym as Product;
+const crm = PRODUCTS.crm as Product;
 
 let carried: Catalog;
 let catalog: Catalog;

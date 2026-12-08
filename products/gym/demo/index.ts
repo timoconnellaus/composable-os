@@ -1,8 +1,7 @@
 // The demo gym (dataset `gym`): a movement gym's worth of fictional records, made through the
 // host's operations so it looks lived-in on the day it is loaded. It becomes the gym product's
 // demo when products are named (stage 81).
-import { random } from "../random.ts";
-import type { DemoDataset, DemoOptions, DemoStep } from "../types.ts";
+import { type DemoDataset, type DemoOptions, type DemoStep, random } from "@composable-os/demo-data";
 import { attendanceSteps, waitlistSteps } from "./attendance.ts";
 import {
   appointmentSteps,

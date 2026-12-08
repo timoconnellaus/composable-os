@@ -8,8 +8,6 @@ import {
   CORE_SETUP_SETTINGS,
   checkHistory,
   checkProduct,
-  crm,
-  gym,
   type Product,
   productSetupHash,
   type Released,
@@ -20,8 +18,12 @@ import {
   setupReferences,
   setupRefusal,
 } from "../src/index.ts";
+import { PRODUCTS } from "../src/built.ts";
 import { carriedCatalog, carriedOperations } from "./carried.ts";
 import { fixtureProduct, fixtureReleased, fixtureSetup } from "./fixtures/fixture-product.ts";
+
+const gym = PRODUCTS.gym as Product;
+const crm = PRODUCTS.crm as Product;
 
 let catalog: Catalog;
 // Loading every pack and core's registry takes seconds; more on a busy CI runner.

@@ -1,7 +1,10 @@
 // Stage 81 step 6 (ADR 1002): the check `cos deploy` holds a client repository's bespoke menu to,
 // against the release's packs (their ids, packs.json) and the repository's own extensions.
 import { describe, expect, it } from "vitest";
-import { checkBespokeProduct, gym, type Menu, type PackFacts } from "../src/index.ts";
+import { productById } from "../src/built.ts";
+import { checkBespokeProduct, type Menu, type PackFacts, type Product } from "../src/index.ts";
+
+const gym = productById("gym") as Product;
 
 const carried = [...gym.packs, "deals", "leads", "lifecycle", "offers"];
 

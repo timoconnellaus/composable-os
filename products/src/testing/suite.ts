@@ -8,7 +8,7 @@
 // The products' scenarios (`products/<id>/scenarios/`) walk the business's days on the same host.
 import { describe, expect, it } from "vitest";
 import { DEMO_PENDING } from "../check.ts";
-import { productById } from "../index.ts";
+import { productById } from "../built.ts";
 import type { Product } from "../product.ts";
 import { editEverySetUpRecord, type ProductHost, productHost } from "./index.ts";
 
