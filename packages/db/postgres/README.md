@@ -436,7 +436,7 @@ if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(500);
 
 A hand-written `new Proxy(env.DB, …)` counting statements or `rows_read` becomes the same.
 `meterStatements()` (`test/statement-meter.ts`) is now a view of the meter, so its four files need
-no change; `test/rows-read-meter.ts` stays for D1 until no test uses it.
+no change; `test/rows-read-meter.ts` went with its last user (`rows-read.test.ts`, step 9).
 
 **A second client's database** (`secondDatabase(name)`, `test/database.ts`;
 `test/second-database.ts`): `"other-client"` is `DB_OTHER_CLIENT` on D1 and a second schema beside

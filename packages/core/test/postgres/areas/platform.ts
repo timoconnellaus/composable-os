@@ -28,6 +28,7 @@ export const area: PostgresArea = {
     "test/redact-env-names.test.ts",
     "test/redact.test.ts",
     "test/retention.test.ts",
+    "test/rows-read.test.ts",
     "test/s35-6.test.ts",
     "test/setup.test.ts",
     "test/support.test.ts",

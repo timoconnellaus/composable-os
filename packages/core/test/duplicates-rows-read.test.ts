@@ -71,7 +71,7 @@ beforeAll(async () => {
     dialect: dialect === "postgres" ? "postgres" : "sqlite",
   });
   // Load the schema cache unmetered: its scan of the catalogue grows with every migration and is
-  // not the scan's (rows-read-meter.ts).
+  // not the scan's (database-meter.ts, `schemaScans`).
   await refreshSchemaRegistry(plain.query);
 }, 120_000);
 
