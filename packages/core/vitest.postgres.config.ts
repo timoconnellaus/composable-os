@@ -157,9 +157,12 @@ export default defineConfig({
         r2Buckets: ["MEDIA_TEST"],
         bindings: {
           PRINT_API_CONTRACT: process.env.PRINT_API_CONTRACT ?? "",
-          // CI's Postgres goes with the job: a file's schemas are not dropped after it
-          // (test/postgres/schema-per-file.ts).
-          COS_POSTGRES_KEEP_SCHEMAS: process.env.CI ? "1" : "",
+          // COS_POSTGRES_KEEP_SCHEMAS=1 keeps a file's schemas after it
+          // (test/postgres/schema-per-file.ts). Never in CI: a schema kept is about 13,000 more rows
+          // in Postgres's catalogue, and the catalogue reads that scan pg_class whole (the
+          // reconciler's `catalogue`) grew from milliseconds to seconds a call by the end of a
+          // shard, cases that take 0.03-0.2 s alone hitting 20 s (run 48084126052).
+          COS_POSTGRES_KEEP_SCHEMAS: process.env.COS_POSTGRES_KEEP_SCHEMAS ?? "",
         },
       },
     }),
