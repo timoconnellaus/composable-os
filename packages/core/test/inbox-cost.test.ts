@@ -95,12 +95,12 @@ async function seed(personId: string, count: number, messages: number) {
     // Message i is i minutes old; nine rows a statement keeps under D1's 100 bound values.
     const rows = Array.from({ length: messages }, (_, n) => ({
       id: `act_${id}_${n + 1}`,
-      type: "email",
+      type: "email" as const,
       subject: "Re",
       body: `Message ${n + 1}`,
       payload: JSON.stringify({ direction: "inbound" }),
       occurred_at: new Date(Date.now() - (n + 1) * 60_000).toISOString(),
-      author_actor: "system",
+      author_actor: "system" as const,
       created_at: now,
       updated_at: now,
       conversation_id: id,
