@@ -3,7 +3,6 @@
 // own operation calls run as the extension, as a staff caller's do, never as the device: what it
 // writes is the extension's, and no account is "me" in it. Real D1, the real workspace and the
 // real sandbox; the device enrolled and claimed through the host's own operations.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type DeskHost,
@@ -11,6 +10,7 @@ import {
   invokeByName,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { context, createAdmin, db, host, install, source, unique } from "./helpers.ts";
 
 const DESK: DeskHost = {
@@ -49,9 +49,10 @@ async function asDevice(name: string, input: unknown = {}): Promise<unknown> {
 
 /** A runtime install made into what a shipped pack declaring a device role would be. */
 async function ship(): Promise<void> {
-  const row = await env.DB.prepare("SELECT manifest FROM core_extensions WHERE id = ?")
-    .bind(id)
-    .first<{ manifest: string }>();
+  const row = await rawSql.first<{ manifest: string }>(
+    "SELECT manifest FROM core_extensions WHERE id = ?",
+    id,
+  );
   const manifest = JSON.parse(row?.manifest ?? "{}");
   for (const name of ["who", "log"]) {
     manifest.tools[name].audiences = ["device"];
@@ -65,9 +66,11 @@ async function ship(): Promise<void> {
       screen: { block: `${id}-tablet`, export: "Tablet" },
     },
   };
-  await env.DB.prepare("UPDATE core_extensions SET source = 'shipped', manifest = ? WHERE id = ?")
-    .bind(JSON.stringify(manifest), id)
-    .run();
+  await rawSql.run(
+    "UPDATE core_extensions SET source = 'shipped', manifest = ? WHERE id = ?",
+    JSON.stringify(manifest),
+    id,
+  );
 }
 
 beforeAll(async () => {
@@ -132,18 +135,20 @@ describe("a pack's tool called by an enrolled device (ADR 0781)", () => {
 
   it("writes as the extension, recording the device as who ticked it", async () => {
     const made = (await asDevice(`x.${id}.log`)) as { id: string };
-    const row = await env.DB.prepare(`SELECT title, by FROM x_${id}_visit WHERE id = ?`)
-      .bind(made.id)
-      .first<{ title: string; by: string }>();
+    const row = await rawSql.first<{ title: string; by: string }>(
+      `SELECT title, by FROM x_${id}_visit WHERE id = ?`,
+      made.id,
+    );
     expect(row).toEqual({ title: "Came", by: NAME });
     // The tool's call is the device's; the record.create inside it is the extension's.
-    const audits = await env.DB.prepare(
+    const audits = await rawSql.all<{ operation: string; actor: string }>(
       `SELECT operation, actor FROM core_audit WHERE operation IN (?, 'record.create')
        AND at >= datetime('now', '-5 minutes') AND (user_id = ? OR origin LIKE ?) ORDER BY at`,
-    )
-      .bind(`x.${id}.log`, deviceId, `%${id}%`)
-      .all<{ operation: string; actor: string }>();
-    expect(audits.results).toEqual(
+      `x.${id}.log`,
+      deviceId,
+      `%${id}%`,
+    );
+    expect(audits).toEqual(
       expect.arrayContaining([
         { operation: `x.${id}.log`, actor: "device" },
         { operation: "record.create", actor: "extension" },

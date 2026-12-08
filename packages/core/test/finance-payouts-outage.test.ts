@@ -6,6 +6,7 @@
 // month closed while the read is failing says so in its closed version. A page cursor that does
 // not move stops the run. Another account starts its own history, and the old account's marker is
 // retired rather than left due every minute.
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PAYOUT_CALLS_PER_RUN, RETIRED_AT } from "../src/finance/payout-sync.ts";
 import { type ActingUser, invokeByName, runPayoutsDue } from "../src/index.ts";
@@ -92,11 +93,12 @@ describe("an outage longer than the lookback loses no payout", () => {
   it("a revoked key is a failure: it keeps its place, says the connection needs attention, and a month closed meanwhile says so", async () => {
     double.mode.reads = "revoked";
     await daily(43, 62);
-    const marker = await rawSql.first<{ state: string; done: number; reason: string }>(
+    const marker = await rawSql.first<{ state: string; done: unknown; reason: string }>(
       "SELECT state, done, reason FROM core_payout_sync WHERE next_at != ?",
       RETIRED_AT,
     );
-    expect(marker).toMatchObject({ state: "failing", done: 0 });
+    expect(marker?.state).toBe("failing");
+    expect(flag(marker?.done)).toBe(false);
     expect(marker?.reason).toMatch(/401/);
     const preview = await notes("2026-02", morning(55));
     expect(preview.some((n) => /needs? attention/.test(n))).toBe(true);

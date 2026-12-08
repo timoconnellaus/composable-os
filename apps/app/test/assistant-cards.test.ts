@@ -10,6 +10,7 @@ import { createCrmDb } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { runOperation } from "../src/server/operations.ts";
 import { turn as assistantTurn, threadState as state } from "./assistant-helpers.ts";
+import { rawSql } from "./database.ts";
 
 const db = createCrmDb(env.DB);
 
@@ -99,11 +100,10 @@ describe("cards in the thread", () => {
       name: "a2ui.produce",
       input: { producer: "tasks.overdueCard", post: true },
     });
-    const refs = await env.DB.prepare(
+    const refs = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_assistant_thread_refs WHERE ref = ?",
-    )
-      .bind("per_01KA8ZQ7Y2V3N4M5P6R7S8T9W0")
-      .first<{ n: number }>();
+      "per_01KA8ZQ7Y2V3N4M5P6R7S8T9W0",
+    );
     expect(refs?.n).toBeGreaterThan(0);
   });
 });

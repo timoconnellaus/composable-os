@@ -14,6 +14,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { DEFERRED_REASON, runDeferredDue, startRuns } from "../src/automations/dispatch.ts";
 import { automationHost } from "../src/automations/host.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, install } from "./helpers.ts";
 
 const EXT = "drained";
@@ -68,11 +69,11 @@ async function backlog(name: string, count: number, tag: string) {
 }
 
 async function waitingOf(name: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_automation_runs WHERE automation_id = ? AND status_reason = ?",
-  )
-    .bind(`${EXT}.${name}`, DEFERRED_REASON)
-    .first<{ n: number }>();
+    `${EXT}.${name}`,
+    DEFERRED_REASON,
+  );
   return row?.n ?? 0;
 }
 
@@ -109,27 +110,23 @@ describe("a retry over the rail (ADR 0573, 0574)", () => {
     // A failed run of "quiet" whose first step completed.
     const failed = `arn_failed${Date.now().toString(36)}`;
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, status, steps, depth, started_at, updated_at) VALUES (?, ?, ?, ?, 'failed', ?, 1, ?, ?)",
-    )
-      .bind(
-        failed,
-        `${EXT}.quiet`,
-        EXT,
-        JSON.stringify({ type: "manual", eventId: "manual:x", key: "manual:x", chain: [] }),
-        JSON.stringify([{ name: "first", kind: "do", status: "completed", value: 1 }]),
-        now,
-        now,
-      )
-      .run();
+      failed,
+      `${EXT}.quiet`,
+      EXT,
+      JSON.stringify({ type: "manual", eventId: "manual:x", key: "manual:x", chain: [] }),
+      JSON.stringify([{ name: "first", kind: "do", status: "completed", value: 1 }]),
+      now,
+      now,
+    );
     const host = automationHost(refuseAll);
     const first = await host.retryRun(failed);
     expect(first.deferred).toBe(true);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ trigger: string; status_reason: string; retry_of: string }>(
       "SELECT trigger, status_reason, retry_of FROM core_automation_runs WHERE id = ?",
-    )
-      .bind(first.runId)
-      .first<{ trigger: string; status_reason: string; retry_of: string }>();
+      first.runId,
+    );
     expect(row?.status_reason).toBe(DEFERRED_REASON);
     expect(row?.retry_of).toBe(failed);
     const trigger = JSON.parse(row?.trigger ?? "{}");

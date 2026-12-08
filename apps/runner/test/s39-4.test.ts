@@ -2,7 +2,6 @@
 // hand-over tools and the office's record on the customer's word, in the real host with real D1.
 // The page itself (opening the URL, approving, declining, signing off) is the e2e scenario's.
 // All names and text here are fixture text.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -11,6 +10,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
@@ -106,11 +106,14 @@ const codeOf = (r: { code?: string; inner?: string; all: string }, code: string)
 async function staffAccount(name: string) {
   const id = `usr_${unique("h")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("h")}@example.com`, now, now)
-    .run();
+    id,
+    name,
+    `${unique("h")}@example.com`,
+    now,
+    now,
+  );
   return { id, email: "", name, role: "member" } as ActingUser;
 }
 
@@ -212,14 +215,12 @@ function handoverOf(answer: Record<string, unknown>) {
 
 /** Every row of the agreement and acceptance tables naming `id`, and the rows naming those. */
 async function acceptanceRows(id: string) {
-  const { results: tables } = await env.DB.prepare(
+  const tables = await rawSql.all<{ name: string }>(
     "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE 'core_%' AND (name LIKE '%accept%' OR name LIKE '%agreement%' OR name LIKE '%handover%')",
-  ).all<{ name: string }>();
+  );
   const all: { table: string; row: Record<string, unknown> }[] = [];
   for (const { name } of tables) {
-    const { results } = await env.DB.prepare(`SELECT * FROM "${name}"`).all<
-      Record<string, unknown>
-    >();
+    const results = await rawSql.all<Record<string, unknown>>(`SELECT * FROM "${name}"`);
     for (const row of results) all.push({ table: name, row });
   }
   const first = all.filter((r) => JSON.stringify(r.row).includes(id));
@@ -232,14 +233,12 @@ async function acceptanceRows(id: string) {
 
 /** Rows anywhere in core_* naming `text`, as strings (to see what a step added). */
 async function coreRowsNaming(text: string) {
-  const { results: tables } = await env.DB.prepare(
+  const tables = await rawSql.all<{ name: string }>(
     "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE 'core_%'",
-  ).all<{ name: string }>();
+  );
   const out = new Set<string>();
   for (const { name } of tables) {
-    const { results } = await env.DB.prepare(`SELECT * FROM "${name}"`).all<
-      Record<string, unknown>
-    >();
+    const results = await rawSql.all<Record<string, unknown>>(`SELECT * FROM "${name}"`);
     for (const row of results) {
       const s = JSON.stringify(row);
       if (s.includes(text)) out.add(`${name}:${s}`);
@@ -262,9 +261,9 @@ beforeAll(async () => {
   }
   visitType = String(
     (
-      await env.DB.prepare("SELECT id FROM rec_x_jobs_visittype WHERE name = 'Electrical'").first<{
+      await rawSql.first<{
         id: string;
-      }>()
+      }>("SELECT id FROM rec_x_jobs_visittype WHERE name = 'Electrical'")
     )?.id,
   );
 }, 180_000);
@@ -558,9 +557,7 @@ describe("stage 39 step 4: acceptance of a record (the hand-over tools, the offi
     expect(after.values.askedBy).toBe(held.values.askedBy);
     // Nor does a raw write in the database get past it (the hold is a trigger, not the tool).
     await expect(
-      env.DB.prepare("UPDATE x_jobs_variation SET title = 'Raw write' WHERE id = ?")
-        .bind(v.variationId)
-        .run(),
+      rawSql.run("UPDATE x_jobs_variation SET title = 'Raw write' WHERE id = ?", v.variationId),
     ).rejects.toBeDefined();
     // Charging less stays possible.
     const voided = await run<{ state: string }>(
