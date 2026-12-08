@@ -17,6 +17,22 @@ on:
         description: Run the full suite (every unit shard, the npm packages, every Playwright suite)
         type: boolean
         default: true
+      e2e_postgres:
+        description: Also run the app's Playwright suite on Postgres (stage 67 step 12; not required)
+        type: boolean
+        default: false
+  # By hand (Actions → CI → Run workflow, or `gh workflow run ci.yml --ref <branch> -f
+  # e2e_postgres=true`), with the same inputs; `-f full=false` leaves out the D1 e2e shards.
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Run the full suite (every unit shard, the npm packages, every Playwright suite)
+        type: boolean
+        default: true
+      e2e_postgres:
+        description: Also run the app's Playwright suite on Postgres (stage 67 step 12; not required)
+        type: boolean
+        default: false
 
 # In a called run, github.workflow is the caller's name, so a nightly or release run is never
 # cancelled by a push to main.
@@ -356,6 +372,56 @@ jobs:
         if: failure()
         with:
           name: playwright-report-shard-${{ matrix.shard }}
+          path: |
+            apps/app/playwright-report
+            apps/app/test-results
+          retention-days: 7
+
+  # The app's Playwright suite on Postgres (stage 67 step 12): the same shards with
+  # COS_DEV_DATABASE=postgres (apps/app/dev-database.ts), against a postgres:17 service container on
+  # the local container's port, as the unit job has; e2e/dev-server.mjs builds the run's schema
+  # from the baseline before the dev server starts. Until the switch (step 14) the app's own server
+  # code is not all on Postgres (step 10), so this lane runs only when asked (the `e2e_postgres`
+  # input of a dispatched or called run, or the `e2e-postgres` label on a pull request, seen from
+  # its next push) and never fails the run (continue-on-error); "E2E smoke (Playwright)" does not
+  # gather it. Step 14 makes it the only e2e lane and removes the opt-in and the continue-on-error.
+  e2e-postgres-shard:
+    name: E2E on Postgres shard ${{ matrix.shard }}/4 (not required)
+    needs: [changes, lint]
+    if: inputs.e2e_postgres == true || contains(github.event.pull_request.labels.*.name, 'e2e-postgres')
+    continue-on-error: true
+    runs-on: ${{ needs.changes.outputs.fast }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cos
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d cos"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      COS_DEV_DATABASE: postgres
+      # The service container: set, so no local container is started (scripts/dev-postgres.mjs).
+      COS_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:54329/cos
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/setup
+        with:
+          playwright: "@composable-os/app"
+      - run: pnpm --filter @composable-os/app test:e2e --shard=${{ matrix.shard }}/4
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-postgres-shard-${{ matrix.shard }}
           path: |
             apps/app/playwright-report
             apps/app/test-results

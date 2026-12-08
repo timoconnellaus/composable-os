@@ -241,6 +241,13 @@ export interface ReleaseManifest {
    * API contract per audience (`contract/<audience>.json`). Optional: older releases lack it.
    */
   client?: { files: { path: string; sha256: string; size: number }[] };
+  /**
+   * The Postgres files of packages/db/postgres a deployment on Postgres is made from (stage 67
+   * step 12): `baseline.sql`, `seeds.sql`, `search.sql`, `views.sql`, `triggers/<area>.sql`
+   * and `registry.sql`, by their path there; the bundle stores each at `postgres/<name>`.
+   * Optional: a release without them cannot be installed on Postgres.
+   */
+  postgres?: { name: string; sha256: string }[];
 }
 
 // ---- Placeholders -------------------------------------------------------------------------------

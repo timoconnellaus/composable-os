@@ -7,6 +7,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { devDatabase, devPostgresUrl, devSchemaName } from "../apps/app/dev-database.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -197,12 +198,24 @@ if (
 // dev loads it as an auxiliary Worker, so the bundle must exist first.
 execFileSync("node", [join(root, "apps/runner/scripts/bundle.mjs")], { stdio: "inherit" });
 
-// The app and the runner share one local D1 database (same database_name, same persist dir).
-execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--local"], {
-  cwd: join(root, "apps/app"),
-  stdio: "inherit",
-  env: { ...process.env, CI: "true" },
-});
+// Stage 67 step 12: with COS_DEV_DATABASE=postgres, local dev runs on Postgres (apps/app/dev-database.ts):
+// the shared container running, the database ready, and this checkout's own schema built from the
+// baseline when absent (scripts/dev-postgres.mjs). In CI the e2e server builds its own schema, so
+// only the database is made ready. Otherwise, as before:
+// the app and the runner share one local D1 database (same database_name, same persist dir).
+if (devDatabase(process.env) === "postgres") {
+  const { ensureContainer, prepareDevPostgres } = await import("./dev-postgres.mjs");
+  ensureContainer();
+  const schema = process.env.CI ? null : devSchemaName(root, "dev");
+  if (schema) await prepareDevPostgres({ url: devPostgresUrl(process.env), schema });
+  console.log(`local dev on Postgres${schema ? `: schema ${schema}` : ""} (COS_DEV_DATABASE)`);
+} else {
+  execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--local"], {
+    cwd: join(root, "apps/app"),
+    stdio: "inherit",
+    env: { ...process.env, CI: "true" },
+  });
+}
 
 // Stage 27: something to sell locally. The box office fixture extension
 // (packages/core/test/fixtures/boxoffice) is the org's own extension here, delivered the way

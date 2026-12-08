@@ -43,6 +43,12 @@ import {
   renderString,
   type WorkerEntry,
 } from "./manifest.ts";
+import {
+  type PostgresState,
+  postgresBindings,
+  type WorkerPlacement,
+  workerPlacement,
+} from "./postgres.ts";
 import type { Channel } from "./semver.ts";
 
 /** What an install chose, kept in D1 (`core_install`) so upgrades redeploy the same way. */
@@ -124,6 +130,12 @@ export interface DeploymentState {
    * sealing public key. Absent on every single-client deployment, whose uploads it never changes.
    */
   fleet?: FleetState;
+  /**
+   * A deployment on Postgres (stage 67 step 12, ADR 1101): its Hyperdrive configuration, its
+   * schema (one client) and where its Workers are placed. Absent: the deployment is on D1. Never
+   * any part of the connection string.
+   */
+  postgres?: PostgresState;
   installedAt?: string;
   updatedAt?: string;
 }
@@ -247,7 +259,7 @@ export function featureOn(state: Pick<DeploymentState, "ai">, feature: Feature):
 export function neededResources(
   manifest: ReleaseManifest,
   gatekeepers: string[],
-  features: Pick<DeploymentState, "ai" | "fleet"> = {},
+  features: Pick<DeploymentState, "ai" | "fleet" | "postgres"> = {},
 ): ResourceEntry[] {
   const installed = new Set(gatekeepers);
   // A fleet's own Workers' resources are needed on a fleet only (stage 66 step 7).
@@ -260,7 +272,9 @@ export function neededResources(
     (r) =>
       (!r.optional || r.usedBy.some((worker) => installed.has(worker))) &&
       (!r.feature || featureOn(features, r.feature)) &&
-      !(r.placeholder && singleClientOnly.has(r.placeholder)),
+      !(r.placeholder && singleClientOnly.has(r.placeholder)) &&
+      // On Postgres no D1 database is made (stage 67 decision 3).
+      !(features.postgres && r.type === "d1"),
   );
 }
 
@@ -486,7 +500,13 @@ export function workerBindings(
   const values = placeholderValues(state, secrets);
   const overrides = state.vars[worker.name] ?? {};
   const wanted = worker.bindings
-    .filter((b) => (!b.feature || featureOn(state, b.feature)) && boundHere(b, state))
+    .filter(
+      (b) =>
+        (!b.feature || featureOn(state, b.feature)) &&
+        boundHere(b, state) &&
+        // On Postgres no D1 database is bound: HYPERDRIVE is (postgresBindings, below).
+        !(state.postgres && b.type === "d1"),
+    )
     .map(({ feature: _feature, ...binding }) => binding as ManifestBinding);
   const deployedNames = state.resourceNames ?? {};
   const bindings = renderBindings(wanted, values).map((binding) => {
@@ -536,6 +556,8 @@ export function workerBindings(
       if (!out.some((b) => b.name === binding.name)) out.push(binding);
     }
   }
+  // On Postgres: no D1 binding, and HYPERDRIVE with the var that says where the records are.
+  out = postgresBindings(worker, out, state.postgres, Boolean(state.fleet));
   // Any secret value supplied but not declared in the manifest (e.g. COS_UPDATE_TOKEN set late).
   for (const [name, text] of Object.entries(secrets)) {
     if (!out.some((b) => b.name === name)) out.push({ type: "secret_text", name, text });
@@ -741,6 +763,11 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
           withoutContainers.has(String((b as { service?: unknown }).service))
         ),
     );
+    const placement: WorkerPlacement | undefined = workerPlacement(
+      worker,
+      state.postgres,
+      Boolean(state.fleet),
+    );
     let containers = Boolean(worker.containers?.length);
     if (containers) {
       const missing = await containersUnavailable(api, state, worker, deployedName);
@@ -769,6 +796,8 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
       // Secrets not set in this deploy keep their stored values.
       keep_bindings: ["secret_text", "secret_key"],
       ...(worker.observability ? { observability: worker.observability } : {}),
+      // Beside the database on Postgres (docs/research/postgres-through-hyperdrive.md, 4).
+      ...(placement ? { placement } : {}),
       ...(assetsJwt ? { assets: { jwt: assetsJwt, config: worker.assets?.config ?? {} } } : {}),
       annotations: {
         "workers/message": `${manifest.productLabel} ${manifest.version}`,
@@ -801,7 +830,9 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         log(containersRefused(deployedName, error));
         withoutContainers.add(deployedName);
       }
-    } else if (existing && !migration) {
+    } else if (existing && !migration && !placement) {
+      // (A Worker placed beside the database is uploaded whole at the switch: placement is a
+      // setting of the script, which a version upload does not carry.)
       const { annotations: _a, observability: _o, ...versionMetadata } = metadata;
       const versionId = await api.uploadVersion(
         state.accountId,

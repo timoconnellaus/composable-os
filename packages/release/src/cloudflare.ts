@@ -206,6 +206,24 @@ export interface ContainerApplicationRequest {
   durable_objects: { namespace_id: string };
 }
 
+/** A Postgres origin as Hyperdrive takes it. The password is sent, and never read back. */
+export interface HyperdriveOrigin {
+  scheme: "postgres" | "postgresql";
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+}
+
+/** A Hyperdrive configuration as the API answers it: its origin has no password. */
+export interface HyperdriveConfig {
+  id: string;
+  name: string;
+  origin: Omit<HyperdriveOrigin, "password"> & { password?: never };
+  caching?: { disabled?: boolean };
+}
+
 export interface CloudflareClientOptions {
   token: string;
   apiBase?: string;
@@ -414,6 +432,53 @@ export class CloudflareClient {
         `/accounts/${accountId}/d1/database/${databaseId}/time_travel/restore?bookmark=${encodeURIComponent(bookmark)}`,
       )
     ).result;
+  }
+
+  // ---- Hyperdrive (stage 67 step 12) ---------------------------------------------------------
+  //
+  // A Hyperdrive configuration holds a Postgres origin, its password included. The API never
+  // gives the password back (a read has the origin without it), so the configuration is where a
+  // deployment's connection string is kept: never in its state, never in a log.
+
+  async listHyperdrive(accountId: string): Promise<HyperdriveConfig[]> {
+    return (
+      await this.request<HyperdriveConfig[]>("GET", `/accounts/${accountId}/hyperdrive/configs`)
+    ).result;
+  }
+
+  /** Makes a configuration. Caching is off: every unit of work is a transaction (ADR 1101). */
+  async createHyperdrive(
+    accountId: string,
+    name: string,
+    origin: HyperdriveOrigin,
+  ): Promise<HyperdriveConfig> {
+    return (
+      await this.request<HyperdriveConfig>("POST", `/accounts/${accountId}/hyperdrive/configs`, {
+        name,
+        origin,
+        caching: { disabled: true },
+      })
+    ).result;
+  }
+
+  /** Points a configuration at `origin` (the password is sent again: it may have changed). */
+  async updateHyperdrive(
+    accountId: string,
+    id: string,
+    name: string,
+    origin: HyperdriveOrigin,
+  ): Promise<HyperdriveConfig> {
+    return (
+      await this.request<HyperdriveConfig>(
+        "PUT",
+        `/accounts/${accountId}/hyperdrive/configs/${id}`,
+        { name, origin, caching: { disabled: true } },
+      )
+    ).result;
+  }
+
+  async deleteHyperdrive(accountId: string, id: string) {
+    await this.request("DELETE", `/accounts/${accountId}/hyperdrive/configs/${id}`);
   }
 
   async listR2(accountId: string) {

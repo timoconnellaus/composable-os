@@ -41,6 +41,14 @@ pnpm lint && pnpm typecheck && pnpm test
   `Date.now() + n * DAY`) fails late in the evening in the organisation's zone; `pnpm lint` refuses
   it. Use `atLocal(days, hour, zone)` from `apps/runner/test/at-local.ts` (issue #779).
 - Never commit secrets, account IDs or `.dev.vars`.
+- **Local dev on Postgres** (stage 67, until the switch makes it the only way):
+  `COS_DEV_DATABASE=postgres pnpm dev` starts the shared local container if it is not running
+  (`scripts/postgres.mjs`, Docker; never stopped for you), and builds this checkout's own schema
+  from the baseline when absent (`cos_dev_<folder>_<hash>`, so worktrees never meet;
+  `node scripts/dev-postgres.mjs --name` prints it, `--fresh` rebuilds it, its data gone). The
+  app and the runner then reach it through a local Hyperdrive binding, added by `vite dev` only.
+  The same switch runs the e2e suite on Postgres, on a schema built fresh for each run. Unset, local
+  dev is on D1 as before.
 - **Signing in locally:** under `pnpm dev` the sign-in page offers one-click buttons, the admin
   (the e2e suite's `e2e@example.com`) and a coach (`coach@example.com`, given the coach role by the
   admin), making either account when it is missing. They exist only in a dev build on a local

@@ -75,6 +75,14 @@ export class FakeCloudflare {
   readonly d1 = new Map<string, { name: string; engine: SqlEngine }>();
   readonly r2 = new Set<string>();
   /**
+   * Hyperdrive configurations (stage 67 step 12), each with the origin it was given, password
+   * included, as Cloudflare keeps it. Like the real API, no answer ever carries the password.
+   */
+  readonly hyperdrive = new Map<
+    string,
+    { name: string; origin: Record<string, unknown>; caching?: unknown }
+  >();
+  /**
    * Every D1 and R2 create, with the location hint it carried (`primary_location_hint` for D1,
    * `locationHint` for R2, ADR 0580), or undefined when it carried none. A hint the real API
    * would refuse is refused here too.
@@ -549,6 +557,48 @@ export class FakeCloudflare {
         return ok({ subdomain: this.subdomain });
       }
       return this.subdomain ? ok({ subdomain: this.subdomain }) : fail(404, 10007, "no subdomain");
+    }
+
+    // Hyperdrive: the origin is kept whole and answered without its password.
+    const withoutPassword = (id: string, h: { name: string; origin: Record<string, unknown> }) => {
+      const { password: _kept, ...origin } = h.origin;
+      return { id, name: h.name, origin, caching: { disabled: true } };
+    };
+    if (path === `${a}/hyperdrive/configs`) {
+      if (method === "POST") {
+        const name = String(b.name);
+        if ([...this.hyperdrive.values()].some((h) => h.name === name)) {
+          return fail(400, 2017, "A Hyperdrive config with that name already exists");
+        }
+        const origin = (b.origin ?? {}) as Record<string, unknown>;
+        if (!origin.host || !origin.database || !origin.user || !origin.password) {
+          return fail(400, 2008, "origin needs host, database, user and password");
+        }
+        const id = this.id("hd")
+          .replace(/[^0-9a-f]/g, "0")
+          .padEnd(32, "0")
+          .slice(0, 32);
+        this.hyperdrive.set(id, { name, origin, caching: b.caching });
+        return ok(withoutPassword(id, { name, origin }));
+      }
+      return ok([...this.hyperdrive].map(([id, h]) => withoutPassword(id, h)));
+    }
+    const hd = new RegExp(`^${a}/hyperdrive/configs/([^/]+)$`).exec(path);
+    if (hd) {
+      const id = hd[1] as string;
+      const found = this.hyperdrive.get(id);
+      if (!found) return fail(404, 2001, "Hyperdrive config not found");
+      if (method === "DELETE") {
+        this.hyperdrive.delete(id);
+        return ok(null);
+      }
+      if (method === "PUT" || method === "PATCH") {
+        const origin = { ...found.origin, ...((b.origin ?? {}) as Record<string, unknown>) };
+        const next = { name: String(b.name ?? found.name), origin, caching: b.caching };
+        this.hyperdrive.set(id, next);
+        return ok(withoutPassword(id, next));
+      }
+      return ok(withoutPassword(id, found));
     }
 
     // D1
@@ -1282,6 +1332,15 @@ export class FakeCloudflare {
       const database = (b as { id?: string; database_id?: string }).database_id;
       if (b.type === "d1" && database && !this.d1.has(database)) {
         return fail(400, 10181, `D1 binding "${b.name}" references a database that was not found`);
+      }
+      // A Hyperdrive binding to a configuration the account does not have.
+      const config = (b as { id?: string }).id;
+      if (b.type === "hyperdrive" && !(config && this.hyperdrive.has(config))) {
+        return fail(
+          400,
+          10021,
+          `Hyperdrive binding "${b.name}" references a config that was not found`,
+        );
       }
       if (b.type === "service" && b.service && !exists(b.service)) {
         return fail(

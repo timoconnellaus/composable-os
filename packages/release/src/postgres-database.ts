@@ -1,0 +1,267 @@
+// A deployment's own records on Postgres (stage 67 step 12): the `DeploymentDatabase` the deploy
+// engine is given for a deployment whose state has `postgres`. It connects with the connection
+// string itself (`cos` holds it for the run, never writes it anywhere), so it is loaded only by
+// Node (`cos`) and never from `@composable-os/release`'s index.
+//
+// - **One client:** its schema (`host`) is made from the release's Postgres baseline in one
+//   batch under the schema's lock, with `core_meta.schema_version` and `core_migrations`; the
+//   state, the update runs and the kill switch are its `core_install`, `core_update_runs` and
+//   `core_settings`, where the host reads them.
+// - **A fleet:** `prepareFleetDatabase` (the registry schema); the clients' schemas are the
+//   operator's (step 11). The state is in a schema of the deployment's own (`deployment`).
+// - **Migrations after the baseline** are the release's `postgres/migrations/*.sql`, all pending
+//   ones in one batch with their `core_migrations` rows: all or nothing.
+
+import {
+  createPostgresCrmDb,
+  createPostgresPool,
+  type PostgresConnection,
+  prepareDatabase,
+} from "@composable-os/db/postgres";
+import { baselineFrom, splitPostgresStatements } from "@composable-os/db/postgres-files";
+import { prepareFleetDatabase } from "@composable-os/db/postgres-fleet";
+import { CompiledQuery } from "kysely";
+import type { ReleaseBundle } from "./bundle.ts";
+import type { DeploymentDatabase } from "./database.ts";
+import type { DeploymentState } from "./deploy.ts";
+import type { RunRecord } from "./operator.ts";
+import { DEPLOYMENT_SCHEMA, SINGLE_CLIENT_SCHEMA } from "./postgres.ts";
+import type { InstalledExtension } from "./preflight.ts";
+import { KILL_SWITCH_SETTING, type KillSwitchStore } from "./update.ts";
+
+const raw = (text: string, parameters: readonly unknown[] = []) =>
+  CompiledQuery.raw(text, [...parameters]);
+
+/** The name a schema's baseline is recorded under in `core_migrations`: its schema version's. */
+export function baselineMigrationName(version: number): string {
+  return `${version}_postgres_baseline.sql`;
+}
+
+const CORE_MIGRATIONS = `CREATE TABLE IF NOT EXISTS core_migrations (
+  name text COLLATE "C" PRIMARY KEY,
+  applied_at timestamptz NOT NULL DEFAULT now()
+)`;
+
+const INSTALL_TABLE = `CREATE TABLE IF NOT EXISTS core_install (
+  key text COLLATE "C" PRIMARY KEY,
+  value jsonb NOT NULL,
+  updated_at timestamptz NOT NULL
+)`;
+
+/** The release's Postgres migrations after the baseline, in order by name. */
+export function postgresMigrations(bundle: ReleaseBundle): { name: string; sql: string }[] {
+  return [...bundle.postgresFiles]
+    .filter(([name]) => /^migrations\/[\w.-]+\.sql$/.test(name))
+    .map(([name, sql]) => ({ name: name.slice("migrations/".length), sql }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function baselineOf(bundle: ReleaseBundle) {
+  const files = Object.fromEntries(bundle.postgresFiles);
+  if (!files["baseline.sql"]) {
+    throw new Error(
+      `${bundle.manifest.productLabel} ${bundle.manifest.version} carries no Postgres baseline: it cannot be installed on Postgres`,
+    );
+  }
+  return baselineFrom(files);
+}
+
+type CrmDb = ReturnType<typeof createPostgresCrmDb>;
+
+async function schemaExists(db: CrmDb, schema: string): Promise<boolean> {
+  const result = await db.query.executeQuery<{ made: boolean }>(
+    raw("SELECT EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = $1) AS made", [schema]),
+  );
+  return result.rows[0]?.made === true;
+}
+
+export interface PostgresDeploymentOptions {
+  /** A fleet (the registry and a schema per client), or one client in `schema`. */
+  fleet: boolean;
+  /** One client's schema (default `host`); tests give their own. */
+  schema?: string;
+  /** A fleet's registry and deployment schemas (tests give their own). */
+  registrySchema?: string;
+  deploymentSchema?: string;
+}
+
+/** The deployment database over a connection (a pool, or a test's). */
+export function postgresDeployment(
+  connection: PostgresConnection,
+  options: PostgresDeploymentOptions,
+  close: () => Promise<void> = async () => {},
+): DeploymentDatabase {
+  const schema = options.fleet
+    ? (options.deploymentSchema ?? DEPLOYMENT_SCHEMA)
+    : (options.schema ?? SINGLE_CLIENT_SCHEMA);
+  // The schema the deployment's own tables are in: the client's (one) or the deployment's (fleet).
+  const db = createPostgresCrmDb({ connection, schema });
+  const single = () => {
+    if (options.fleet) throw new Error("a fleet's clients are the operator's (cos fleet upgrade)");
+  };
+  const applied = async (): Promise<string[]> => {
+    if (!(await schemaExists(db, schema))) return [];
+    const result = await db.query.executeQuery<{ name: string }>(
+      raw("SELECT name FROM core_migrations ORDER BY name"),
+    );
+    return result.rows.map((r) => r.name);
+  };
+  return {
+    kind: "postgres",
+    async prepare(bundle, log = () => {}) {
+      if (options.fleet) {
+        const registry = bundle.postgresFiles.get("registry.sql");
+        if (!registry) {
+          throw new Error(
+            `${bundle.manifest.productLabel} ${bundle.manifest.version} carries no registry.sql: it cannot be a fleet on Postgres`,
+          );
+        }
+        const made = await prepareFleetDatabase(connection, registry, {
+          ...(options.registrySchema ? { registrySchema: options.registrySchema } : {}),
+        });
+        log(
+          `  Postgres: the database is ready; the registry ${made.registry === "made" ? "made" : "exists"}`,
+        );
+        await db.batch([raw(`CREATE SCHEMA IF NOT EXISTS "${schema}"`), raw(INSTALL_TABLE)]);
+        return;
+      }
+      await prepareDatabase(connection);
+      if (await schemaExists(db, schema)) {
+        log(`  Postgres: the database is ready; schema ${schema} exists`);
+        return;
+      }
+      const baseline = baselineOf(bundle);
+      await db.batch([
+        raw(`CREATE SCHEMA "${schema}"`),
+        ...baseline.statements.map((statement) => raw(statement)),
+        raw("INSERT INTO core_meta (key, value) VALUES ('schema_version', $1)", [
+          String(baseline.version),
+        ]),
+        raw(CORE_MIGRATIONS),
+        raw("INSERT INTO core_migrations (name) VALUES ($1)", [
+          baselineMigrationName(baseline.version),
+        ]),
+      ]);
+      log(
+        `  Postgres: the database is ready; schema ${schema} made from the baseline (schema version ${baseline.version})`,
+      );
+    },
+    async migrate(bundle, log = () => {}) {
+      if (options.fleet) return [];
+      const done = new Set(await applied());
+      const pending = postgresMigrations(bundle).filter((m) => !done.has(m.name));
+      if (!pending.length) return [];
+      for (const m of pending) log(`  migration ${m.name}`);
+      await db.batch([
+        ...pending.flatMap((m) => [
+          ...splitPostgresStatements(m.sql).map((statement) => raw(statement)),
+          raw("INSERT INTO core_migrations (name) VALUES ($1)", [m.name]),
+        ]),
+      ]);
+      return pending.map((m) => m.name);
+    },
+    appliedMigrations: applied,
+    async readState() {
+      if (!(await schemaExists(db, schema))) return null;
+      const result = await db.query.executeQuery<{ value: DeploymentState }>(
+        raw("SELECT value FROM core_install WHERE key = 'deployment'"),
+      );
+      return result.rows[0]?.value ?? null;
+    },
+    async writeState(state) {
+      await db.batch([
+        raw(
+          "INSERT INTO core_install (key, value, updated_at) VALUES ('deployment', $1::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+          [JSON.stringify(state)],
+        ),
+      ]);
+    },
+    killSwitch(): KillSwitchStore {
+      single();
+      return {
+        async read() {
+          const result = await db.query.executeQuery<{ value: unknown }>(
+            raw("SELECT value FROM core_settings WHERE key = $1", [KILL_SWITCH_SETTING]),
+          );
+          return result.rows[0]?.value === true;
+        },
+        async write(on) {
+          await db.batch([
+            raw(
+              "INSERT INTO core_settings (key, value, updated_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+              [KILL_SWITCH_SETTING, JSON.stringify(on)],
+            ),
+          ]);
+        },
+      };
+    },
+    async installedExtensions(): Promise<InstalledExtension[]> {
+      if (options.fleet || !(await schemaExists(db, schema))) return [];
+      const result = await db.query.executeQuery<{
+        id: string;
+        source: InstalledExtension["source"];
+        status: InstalledExtension["status"];
+        contract: string | null;
+      }>(
+        raw(
+          "SELECT id, source, status, manifest->>'contractVersion' AS contract FROM core_extensions",
+        ),
+      );
+      return result.rows.map((row) => ({
+        id: row.id,
+        source: row.source,
+        status: row.status,
+        contractVersion: Number(row.contract ?? 0),
+      }));
+    },
+    async saveRun(run: RunRecord) {
+      single();
+      const columns = Object.keys(run) as (keyof RunRecord)[];
+      const values = columns.map((c) =>
+        c === "preflight" && run.preflight !== null ? run.preflight : run[c],
+      );
+      await db.batch([
+        raw(
+          `INSERT INTO core_update_runs (${columns.join(", ")}) VALUES (${columns
+            .map((c, i) => (c === "preflight" ? `$${i + 1}::jsonb` : `$${i + 1}`))
+            .join(", ")}) ON CONFLICT (id) DO UPDATE SET ${columns
+            .filter((c) => c !== "id")
+            .map((c) => `${c} = excluded.${c}`)
+            .join(", ")}`,
+          values,
+        ),
+      ]);
+    },
+    async runs(limit = 10) {
+      if (options.fleet || !(await schemaExists(db, schema))) return [];
+      const result = await db.query.executeQuery<RunRecord & { preflight: unknown }>(
+        raw("SELECT * FROM core_update_runs ORDER BY started_at DESC LIMIT $1", [
+          Math.max(1, Math.min(100, limit)),
+        ]),
+      );
+      return result.rows.map((row) => ({
+        ...row,
+        preflight:
+          row.preflight === null || typeof row.preflight === "string"
+            ? (row.preflight as string | null)
+            : JSON.stringify(row.preflight),
+      }));
+    },
+    close,
+  };
+}
+
+/**
+ * The deployment database of a connection string, for `cos`: a small pool of its own, ended by
+ * `close`. A connection's error is reported without the string (pg's messages name the host at
+ * most).
+ */
+export function openPostgresDeployment(
+  connectionString: string,
+  options: PostgresDeploymentOptions,
+): DeploymentDatabase {
+  const pool = createPostgresPool(connectionString, { max: 2 });
+  return postgresDeployment(pool, options, async () => {
+    await pool.end();
+  });
+}
