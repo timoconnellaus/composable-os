@@ -794,9 +794,10 @@ describe("the review of PR #417", () => {
       deputy,
     );
     const notices = await told(who);
-    expect(notices.map((n) => n.title)).toEqual([
-      "Your recorded time was sent back",
+    // The two are written within a millisecond of each other, so their order is not fixed.
+    expect(notices.map((n) => n.title).sort()).toEqual([
       "Your recorded time was approved with changes",
+      "Your recorded time was sent back",
     ]);
     const text = JSON.stringify(notices);
     for (const word of ["Deputy", "Dee", "15:00", "17:", "2026"]) expect(text).not.toContain(word);
