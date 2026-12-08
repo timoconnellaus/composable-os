@@ -16,6 +16,7 @@
 // summary is never checked again and reading one costs no call. If the judge cannot answer, record
 // and meeting summaries are stored as written and marked "Not checked"; a change-set summary is
 // withheld, and its approver reads the diff instead. Off (no key, or switched off) changes nothing.
+import { jsonColumn } from "@composable-os/db";
 import { choice } from "../questions.ts";
 import { splitSentences } from "../sentences.ts";
 import {
@@ -242,10 +243,10 @@ export async function checkSummary(input: {
 }
 
 /** A stored check parsed back (a bad or missing value reads as no check). */
-export function parseSummaryCheck(text: string | null | undefined): SummaryCheck | null {
+export function parseSummaryCheck(text: unknown): SummaryCheck | null {
   if (!text) return null;
   try {
-    const value = JSON.parse(text) as SummaryCheck;
+    const value = jsonColumn<SummaryCheck>(text);
     return value && (value.status === "checked" || value.status === "unchecked") ? value : null;
   } catch {
     return null;

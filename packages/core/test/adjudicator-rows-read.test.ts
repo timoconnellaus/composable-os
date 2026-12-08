@@ -76,7 +76,7 @@ let fresh: { actionId: string; changeSetId: string };
 
 async function setMode(mode: "off" | "shadow") {
   await rawSql.run(
-    "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
+    "INSERT INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     JSON.stringify({ mode, threshold: 0.8, enabledAt: null }),
     new Date().toISOString(),
   );

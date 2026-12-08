@@ -5,7 +5,7 @@
 
 import { a2uiPartSchema, prepareCard } from "@composable-os/agent-a2ui";
 import { type JobBudget, ordinal } from "@composable-os/agent-core";
-import { type AgentJobState, type CoreDatabase, flag } from "@composable-os/db";
+import { type AgentJobState, type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { isModelRole, MODEL_ROLES, type ModelRole } from "../ai/roles.ts";
@@ -109,10 +109,10 @@ function loadRows(db: Kysely<CoreDatabase>, where: { id?: string; userId?: strin
   return query.orderBy("created_at", "desc").limit(50).execute();
 }
 
-function json<T>(text: string | null, fallback: T): T {
-  if (text === null) return fallback;
+function json<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined) return fallback;
   try {
-    return JSON.parse(text) as T;
+    return jsonColumn<T>(value);
   } catch {
     return fallback;
   }

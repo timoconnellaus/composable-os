@@ -16,7 +16,7 @@ import {
   observeCache,
   parseCacheReportExport,
 } from "@composable-os/agent-core/compaction";
-import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import type { HandlerContext } from "../operation.ts";
@@ -46,7 +46,7 @@ export async function loadCacheRails(db: Kysely<CoreDatabase>): Promise<CacheRai
     .executeTakeFirst();
   if (!row) return DEFAULT_CACHE_RAILS;
   try {
-    return cacheRailsSchema.parse(JSON.parse(row.value));
+    return cacheRailsSchema.parse(jsonColumnOf(db, row.value));
   } catch {
     return DEFAULT_CACHE_RAILS;
   }
@@ -86,10 +86,10 @@ export const cacheEstimateSchema = z.object({
 });
 export type CacheEstimate = z.infer<typeof cacheEstimateSchema>;
 
-function readState(raw: string | undefined): CacheLifetimeState {
+function readState(raw: unknown): CacheLifetimeState {
   if (!raw) return emptyCacheLifetimeState();
   try {
-    return JSON.parse(raw) as CacheLifetimeState;
+    return jsonColumn<CacheLifetimeState>(raw);
   } catch {
     return emptyCacheLifetimeState();
   }
