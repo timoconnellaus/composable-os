@@ -1274,7 +1274,7 @@ here (CONTRIBUTING.md, Working in parallel).
   compare, journey settings' diff, discount terms, the approval preview's check): `sortedJson`
   (`document-field.test.ts`, failing on Postgres without it). The rest compare values built in
   code, `json` columns (kept text) or arrays. (5) Timestamps and numbers: the handle gives
-  `timestamptz` as `…T…​.mmmZ` and `bigint`/`numeric` as numbers, and core writes
+  `timestamptz` as `…T….mmmZ` and `bigint`/`numeric` as numbers, and core writes
   `toISOString()`; 43 hand-built instants are parsed, never compared as text; equality of a
   stored instant with an input (`sync/ingest.ts`) has its input normalised by zod; date columns
   are not compared with instants; none left. Trigger-made instants (`now()`) carry microseconds
