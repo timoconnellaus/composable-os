@@ -33,6 +33,11 @@ A frame the owner has agreed is the design its screen must match (U33 in
   cover its neighbour (the Tradies shell's phone set sat over its desktop set, 2026-12-08). Run
   `node design/check.mjs` before committing a design: it fails on any two top-level layers that
   overlap.
+- **A row shows where its item is up to; it carries a button only when the row itself shows
+  everything the button will do** ("Mark sent" on a packed order). Anything that says something to
+  a person, or needs what happened earlier to judge, is done from the opened item: it shows what
+  has been said and done, with the next step prepared (`MessageDraft`) and sent in one press (the
+  owner, 2026-12-08). `WorkRow` has no action unless `hasAction` is set.
 - **The owner agrees a frame before its screen is built.** One issue per screen or flow links the
   frame and its picture, and a screen's issue waits for that. He passes the built screen in a
   `kim review`, checked against the frame.
@@ -80,7 +85,8 @@ A staff screen starts from the shell (page App shell), then fills its slots:
   (`apps/trade/staff/_shell.figcraft`, "Trade shell": see [`apps/trade/README.md`](apps/trade/README.md)).
 - The queue, board and record parts designed on 2026-12-08 and not built yet (`Queue`,
   `QueueGroup`, `WorkRow`, `RowAction`, `ItemSheet`, `PartyCard`, `StatusStep`,
-  `TimelineEntry`, `SpendingLimit`, `BoardColumn`, `BoardCard`, `TextMessage`) are on Patterns too.
+  `TimelineEntry`, `SpendingLimit`, `BoardColumn`, `BoardCard`, `TextMessage`, `MessageDraft`,
+  `Photo`, `MoneyLine`, `Paper`, `PaperHead`, `PaperText`) are on Patterns too.
   `Sheet` and `Dialog` take their body in a `content` slot (`Dialog`: with `hasContent`).
 
 Things the CLI does that are easy to trip on:
