@@ -89,6 +89,12 @@ its own theme uses. The Foundations page shows each mode's colours.
 - **A theme changes only what is bound to a variable.** Corner sizes and font weights are fixed
   numbers in the components. A theme that needs to change one first binds it to a variable in
   the library, with the default theme's value unchanged.
+- **The gym product's staff theme** is `Gym Light` and `Gym Dark`: a deep navy frame (`#0b1437`),
+  acid lime (`#c4f23a`, words on it navy) for the main action, and lavender (`#b8b5ff`) as the second
+  colour. Its `attention` is the lavender.
+- **A client's brand** is a pair of modes too, named for the client: `Ghetto Movement Light` and
+  `Ghetto Movement Dark` are the first gym's, used by its member app and website. The staff app
+  never takes a client's brand. The gym themes are described in `apps/gym/README.md`.
 - **The Tradies theme** is hi-vis yellow (`#ddf924`, words on it `#171613`) on a charcoal sidebar,
   top bar and tab bar (`#171613`, in dark `#070604`), with warm greys. Its `attention` is its brand
   yellow, so red is left to the row.
