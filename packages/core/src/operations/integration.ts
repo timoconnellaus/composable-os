@@ -4,7 +4,12 @@
 // may auto-apply. The integration host (cos-runner, one Durable Object per connection) is the
 // authority for accounts and facets; these operations keep the D1 mirror the UI reads.
 
-import { type CoreDatabase, type CoreIntegrationConnectionTable, flag } from "@composable-os/db";
+import {
+  type CoreDatabase,
+  type CoreIntegrationConnectionTable,
+  flag,
+  jsonColumn,
+} from "@composable-os/db";
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
 import { revokeBindingsPlan } from "../automations/bindings.ts";
@@ -88,10 +93,11 @@ const connectStartSchema = z.object({ url: z.string(), nonce: z.string() }).null
 
 type ConnectionRow = Selectable<CoreIntegrationConnectionTable>;
 
-function parseJson<T>(text: string | null | undefined, fallback: T): T {
-  if (!text) return fallback;
+/** A JSON column's value (text on D1, jsonb as the driver parsed it on Postgres), or `fallback`. */
+function parseJson<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined || value === "") return fallback;
   try {
-    return JSON.parse(text) as T;
+    return (jsonColumn(value) as T | null) ?? fallback;
   } catch {
     return fallback;
   }

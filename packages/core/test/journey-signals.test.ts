@@ -4,7 +4,7 @@
 // the write (an AI's write records `ai`, a person's approval of it `person`), whether it was a bulk
 // write, and never from an approval queue's dry run. One statement a batch however many records it
 // writes; erase deletes a Person's rows and merge keeps the later of each.
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, flag } from "@composable-os/db";
 import { type JourneySignalSpec, journeySignalFires, validateManifest } from "@composable-os/sdk";
 import type { Compilable, CompiledQuery } from "kysely";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -110,7 +110,7 @@ interface SignalRow {
   object_type: string;
   record_id: string;
   standing: string;
-  bulk: number;
+  bulk: boolean;
 }
 
 async function signals(personId: string): Promise<Record<string, SignalRow>> {
@@ -118,7 +118,10 @@ async function signals(personId: string): Promise<Record<string, SignalRow>> {
     "SELECT signal, last_at, object_type, record_id, standing, bulk FROM core_person_signal WHERE person_id = ? ORDER BY signal",
     personId,
   );
-  return Object.fromEntries(results.map((r) => [r.signal.slice(ext.length + 1), r]));
+  // The flag read in its normal form (SQLite's 0/1, Postgres's false/true).
+  return Object.fromEntries(
+    results.map((r) => [r.signal.slice(ext.length + 1), { ...r, bulk: flag(r.bulk) }]),
+  );
 }
 
 describe("the declaration", () => {
@@ -248,7 +251,7 @@ describe("recording", () => {
       object_type: MEMBER,
       record_id: id,
       standing: "person",
-      bulk: 0,
+      bulk: false,
     });
 
     await update(id, { title: "Renamed" });
@@ -338,7 +341,7 @@ describe("recording", () => {
     const batch = batches.find((b) => b.some((sql) => sql.includes("core_person_signal")));
     expect(batch?.filter((sql) => sql.includes("core_person_signal"))).toHaveLength(1);
     for (const p of people) {
-      expect((await signals(p)).joined).toMatchObject({ bulk: 1, standing: "person" });
+      expect((await signals(p)).joined).toMatchObject({ bulk: true, standing: "person" });
     }
   });
 });
@@ -351,7 +354,7 @@ describe("bulk", () => {
       { object: MEMBER, records: [{ key: unique("k"), values: { title: "One", person: p } }] },
       context(admin),
     );
-    expect((await signals(p)).joined).toMatchObject({ bulk: 1, standing: "person" });
+    expect((await signals(p)).joined).toMatchObject({ bulk: true, standing: "person" });
   });
 });
 
