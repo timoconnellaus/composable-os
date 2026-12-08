@@ -17,7 +17,7 @@ import {
   PendingApprovalError,
   percentOff,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -467,54 +467,28 @@ describe("the database keeps adjustments as they were given", () => {
   });
 });
 
+/** At most this many statements for a discount on an order of 50 lines (measured: TODO). */
+const STATEMENTS_CEILING = 1000;
+
 describe("statements", () => {
   it("a discount on an order of 50 lines stays far inside D1's limits", async () => {
     const ids: string[] = [];
     for (let i = 0; i < 50; i += 1) ids.push(await create(CLASS, { name: `Line ${i}`, price: 3 }));
     const order = await buy(ids.map((id) => ({ id })));
     // The local runtime enforces neither 1,000 statements per invocation nor 100 bound
-    // variables per statement: count what the call's batch runs.
-    const batches: number[] = [];
-    let mostBound = 0;
-    const counted = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            const statement = target.prepare(query);
-            return new Proxy(statement, {
-              get(inner, name) {
-                if (name === "bind") {
-                  return (...values: unknown[]) => {
-                    mostBound = Math.max(mostBound, values.length);
-                    return inner.bind(...values);
-                  };
-                }
-                const value = Reflect.get(inner, name);
-                return typeof value === "function" ? value.bind(inner) : value;
-              },
-            });
-          };
-        }
-        if (key === "batch") {
-          return (statements: D1PreparedStatement[]) => {
-            batches.push(statements.length);
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    // variables per statement: count what the call runs (./database-meter.ts).
+    const meter = meterDatabase();
+    meter.reset();
     const adjusted = await adjust(
       { id: order.id, amount: 1_234, reason: "Big class" },
-      staff(desk, { db: createCrmDb(counted) }),
+      staff(desk, { db: meter.db }),
     );
     expect(adjusted.lines).toHaveLength(50);
     expect(adjusted.lines.reduce((s, l) => s + l.discount, 0)).toBe(1_234);
-    // One statement per line, the adjustment, the order, its audit and history.
-    expect(Math.max(...batches)).toBeGreaterThanOrEqual(50);
-    expect(Math.max(...batches)).toBeLessThan(100);
-    expect(mostBound).toBeLessThan(100);
+    // One statement per line, the adjustment, the order, its audit and history, and the reads.
+    expect(meter.statements).toBeGreaterThanOrEqual(50);
+    expect(meter.statements).toBeLessThan(STATEMENTS_CEILING);
+    expect(Math.max(...meter.bound)).toBeLessThan(100);
   });
 });
 

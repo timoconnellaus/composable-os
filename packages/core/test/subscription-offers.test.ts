@@ -6,7 +6,7 @@
 // hours: charged at once); staff withdraw it; the report says who took theirs and when they are
 // charged from.
 
-import { jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -154,11 +154,13 @@ const confirm = (started: Started) =>
     }),
   );
 
+/** An offer's row, its flag read as a boolean on either database. */
 async function offer(id: string) {
-  return rawSql.first<Record<string, unknown>>(
+  const row = await rawSql.first<Record<string, unknown>>(
     "SELECT * FROM core_subscription_offer WHERE id = ?",
     id,
   );
+  return row && { ...row, charged_from_start: flag(row.charged_from_start) };
 }
 
 async function count(sql: string, ...binds: unknown[]) {
@@ -423,7 +425,7 @@ describe("taking an offer", () => {
     await confirm(started);
     expect(await offer(offerId)).toMatchObject({
       subscription_id: started.subscriptionId,
-      charged_from_start: 0,
+      charged_from_start: false,
     });
     expect(
       await count(
@@ -545,7 +547,7 @@ describe("taking an offer", () => {
     await confirm(started);
     expect(await offer(String(results[0]?.offerId))).toMatchObject({
       subscription_id: started.subscriptionId,
-      charged_from_start: 1,
+      charged_from_start: true,
     });
 
     // Taken charged at once: no trial while that subscription runs.

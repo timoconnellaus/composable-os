@@ -27,7 +27,7 @@ import {
   STOCK_MOVES_STATEMENTS,
   stockMoveStatements,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { CURRENCY, orderRegistry, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -906,42 +906,8 @@ describe("a crossing is told once, however long it lasts", () => {
 // --- Cost -------------------------------------------------------------------------------------------
 
 describe("what a count's apply costs", () => {
-  let queries = 0;
-  // Built on first use: the Postgres run has no D1 binding to meter (the foundation's statement
-  // meter replaces it, stage 67 step 5).
-  const metered = () =>
-    new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(s, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                    return async (...args: unknown[]) => {
-                      queries += 1;
-                      return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                    };
-                  }
-                  const value = Reflect.get(s, p);
-                  return typeof value === "function" ? value.bind(s) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        if (prop === "batch") {
-          return async (statements: D1PreparedStatement[]) => {
-            queries += statements.length;
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-  const meteredDb = () => createCrmDb(metered());
+  // What the call runs, counted the same on either database (./database-meter.ts).
+  const meter = meterDatabase();
   const { invokeByName } = createInvoker(orderRegistry);
 
   async function applyCost(lines: number): Promise<number> {
@@ -972,18 +938,18 @@ describe("what a count's apply costs", () => {
         context(admin),
       );
     }
-    queries = 0;
+    meter.reset();
     await invokeByName(
       "record.update",
       { object: COUNT, id: count, values: { state: "applied" } },
-      asTool("applyCount", { db: meteredDb() }),
+      asTool("applyCount", { db: meter.db }),
     );
     for (const id of [variants[0], variants.at(-1)]) {
       expect((await stockOf(id as string)).onHand).toBe(1);
       // At its level of 1: every keeper told.
       expect(Object.keys(await toldOf(id as string))).toHaveLength(3);
     }
-    return queries;
+    return meter.statements;
   }
 
   it("is the same number of statements for 2 lines as for the limit, well under D1's", async () => {

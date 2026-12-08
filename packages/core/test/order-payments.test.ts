@@ -573,9 +573,16 @@ async function cardNumbersIn(tables: readonly string[]): Promise<string[]> {
     const results = await rawSql.all(`SELECT * FROM ${table}`);
     for (const row of results) {
       for (const value of Object.values(row as Record<string, unknown>)) {
-        if (typeof value !== "string") continue;
+        // A JSON column comes back parsed on Postgres: its text is what is scanned.
+        const text =
+          typeof value === "string"
+            ? value
+            : value !== null && typeof value === "object"
+              ? JSON.stringify(value)
+              : null;
+        if (text === null) continue;
         // Timestamps and ids are long runs of digits too: only digit runs outside them count.
-        const cleaned = value.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "");
+        const cleaned = text.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, "");
         const match = CARD.exec(cleaned);
         if (match && luhn(match[0].replace(/\D/g, ""))) found.push(`${table}: ${match[0]}`);
       }

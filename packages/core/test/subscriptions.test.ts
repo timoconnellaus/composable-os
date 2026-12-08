@@ -3,6 +3,7 @@
 // each once), the order per paid period with the provider's tax, a period's refund credited on
 // its invoice, and the payer's own cancel, resume and portal. The gatekeeper's half (the fake
 // provider's subscriptions and Stripe's requests) is packages/gatekeeper-payments.
+import { flag } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -127,8 +128,13 @@ function deliver(
 }
 
 const row = (id: string) => loadSubscriptionRow(db.query, id).catch(() => null);
+/** A subscription's row, its flag read as a boolean on either database. */
 async function subscriptionRow(id: string) {
-  return rawSql.first<Record<string, unknown>>("SELECT * FROM core_subscription WHERE id = ?", id);
+  const row = await rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_subscription WHERE id = ?",
+    id,
+  );
+  return row && { ...row, cancel_at_period_end: flag(row.cancel_at_period_end) };
 }
 async function periodOrders(id: string) {
   const results = await rawSql.all<Record<string, unknown>>(
@@ -543,7 +549,10 @@ describe("an order per paid period", () => {
     await deliver("updated", read(id, { status: "active", amount: 4900 }));
     expect((await subscriptionRow(id))?.state).toBe("past_due");
     await deliver("updated", read(id, { status: "active", amount: 4900, cancelAtPeriodEnd: true }));
-    expect(await subscriptionRow(id)).toMatchObject({ state: "past_due", cancel_at_period_end: 1 });
+    expect(await subscriptionRow(id)).toMatchObject({
+      state: "past_due",
+      cancel_at_period_end: true,
+    });
     await deliver(
       "deleted",
       read(id, { status: "canceled", amount: 4900, endReason: "cancellation_requested" }),
@@ -776,12 +785,12 @@ describe("the payer's own cancel, resume and portal", () => {
       },
     });
     // Nothing moved yet: only the provider's event moves it.
-    expect((await subscriptionRow(id))?.cancel_at_period_end).toBe(0);
+    expect((await subscriptionRow(id))?.cancel_at_period_end).toBe(false);
     await deliver(
       "updated",
       read(id, { cancelAtPeriodEnd: true, canceledAt: new Date().toISOString() }),
     );
-    expect((await subscriptionRow(id))?.cancel_at_period_end).toBe(1);
+    expect((await subscriptionRow(id))?.cancel_at_period_end).toBe(true);
     expect((await refusal(run("subscription.cancel", { id }, as(buyer)))).code).toBe("conflict");
 
     await run("subscription.resume", { id }, as(buyer));
@@ -790,7 +799,7 @@ describe("the payer's own cancel, resume and portal", () => {
       request: { subscriptionId: id },
     });
     await deliver("updated", read(id));
-    expect((await subscriptionRow(id))?.cancel_at_period_end).toBe(0);
+    expect((await subscriptionRow(id))?.cancel_at_period_end).toBe(false);
   });
 
   it("refuses another customer's subscription, an ended one, and an AI caller", async () => {

@@ -140,7 +140,8 @@ export function guessCounter(
         INSERT INTO core_wrong_guess (guess_key, window_start, wrong, locked_until)
         VALUES (${mine.key}, ${quarter}, 1, NULL)
         ON CONFLICT (guess_key) DO UPDATE SET
-          wrong = CASE WHEN window_start = excluded.window_start THEN wrong + 1 ELSE 1 END,
+          wrong = CASE WHEN core_wrong_guess.window_start = excluded.window_start
+            THEN core_wrong_guess.wrong + 1 ELSE 1 END,
           window_start = excluded.window_start
         RETURNING wrong, locked_until`.execute(db.query);
       reserved = true;
@@ -168,7 +169,7 @@ export function guessCounter(
     async wrong() {
       const row = await sql<{ wrong: number }>`
         INSERT INTO core_wrong_guess (guess_key, window_start, wrong) VALUES (${hostKey}, ${hour}, 1)
-        ON CONFLICT (guess_key) DO UPDATE SET wrong = wrong + 1
+        ON CONFLICT (guess_key) DO UPDATE SET wrong = core_wrong_guess.wrong + 1
         RETURNING wrong`.execute(db.query);
       if (row.rows[0]?.wrong === HOST_WRONG_CODES_PER_HOUR) {
         await tellAdmins(

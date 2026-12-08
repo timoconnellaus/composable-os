@@ -12,6 +12,8 @@
 //   - deposits (criterion 9), refunds of the net (criterion 23's rule), a staff discount on top,
 //     free postage on the goods' net, order.quote writing nothing and agreeing with order.start,
 //     order.applyCode and order.removeCode, discount.check, and a runtime extension (criterion 24).
+
+import { catalogue } from "@composable-os/db";
 import {
   CODE_ALPHABET,
   codeHash,
@@ -40,7 +42,7 @@ import {
   orderStartHeld,
   orderStartInput,
 } from "../src/operations/order.ts";
-import { rawSql } from "./database.ts";
+import { dialect, rawSql } from "./database.ts";
 import { extId, manifest, plan as planOf, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import {
@@ -398,6 +400,11 @@ async function usesOf(orderId: string) {
   return results;
 }
 
+/** The unique indexes on discount code words (`<table>__<column>__code`). */
+async function codeIndexes() {
+  return (await catalogue(db, ["index"])).filter((entry) => entry.name.endsWith("__code"));
+}
+
 async function adjustmentsOf(orderId: string) {
   const results = await rawSql.all<{
     kind: string;
@@ -421,7 +428,7 @@ async function subscribe(buyer: Buyer, planId: string) {
     `INSERT INTO core_subscription (id, payer_person_id, holder_person_id, email, placed_as,
        plan_object, plan_id, plan_title, amount, currency, interval, state, provider, provider_ref,
        cancel_at_period_end, observed_at, created_at, updated_at, version)
-     VALUES (?, ?, ?, ?, 'customer', ?, ?, 'Monthly', 4000, ?, 'month', 'active', 'fake', ?, 0, ?, ?, ?, 0)`,
+     VALUES (?, ?, ?, ?, 'customer', ?, ?, 'Monthly', 4000, ?, 'month', 'active', 'fake', ?, false, ?, ?, ?, 0)`,
     id,
     buyer.principal.personId,
     buyer.principal.personId,
@@ -773,7 +780,7 @@ describe("limits are kept by the database", () => {
     ).value;
     await expect(
       rawSql.run(
-        "INSERT INTO core_discount_use (id, discount_object, discount_id, kind, order_id, state, amount, max_uses, created_at, updated_at) VALUES (?, ?, ?, 'code', ?, 'held', 1, 1, 't', 't')",
+        "INSERT INTO core_discount_use (id, discount_object, discount_id, kind, order_id, state, amount, max_uses, created_at, updated_at) VALUES (?, ?, ?, 'code', ?, 'held', 1, 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
         unique("dcu"),
         DISCOUNT,
         id,
@@ -1290,7 +1297,7 @@ describe("races and limits the review found untested", () => {
     ).value;
     await expect(
       rawSql.run(
-        "INSERT INTO core_discount_use (id, discount_object, discount_id, code_object, code_id, kind, order_id, state, amount, code_max_uses, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'code', ?, 'held', 1, 1, 't', 't')",
+        "INSERT INTO core_discount_use (id, discount_object, discount_id, code_object, code_id, kind, order_id, state, amount, code_max_uses, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'code', ?, 'held', 1, 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
         unique("dcu"),
         DISCOUNT,
         id,
@@ -1467,22 +1474,28 @@ describe("promo codes kept folded, looked up by index, and guessed no faster tha
     );
     expect(again).toMatchObject({ code: "conflict", details: { rule: "code_taken" } });
     // The database holds it too, whatever wrote it: a unique index on the folded word.
-    const results = await rawSql.all<{ sql: string }>(
-      "SELECT sql FROM sqlite_master WHERE type = 'index' AND name LIKE '%\\_\\_code' ESCAPE '\\'",
-    );
+    const results = await codeIndexes();
     expect(results.length).toBeGreaterThanOrEqual(2);
-    expect(results.every((r) => /CREATE UNIQUE INDEX/.test(r.sql))).toBe(true);
+    expect(results.every((r) => /CREATE UNIQUE INDEX/.test(r.sql ?? ""))).toBe(true);
   });
 
   it("a guess is looked up by the index, not by reading every code", async () => {
-    const results = await rawSql.all<{ name: string; tbl_name: string }>(
-      "SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name LIKE '%\\_\\_code' ESCAPE '\\'",
-    );
+    const results = await codeIndexes();
     expect(results.length).toBeGreaterThanOrEqual(2);
     for (const index of results) {
-      const column = index.name.slice(`${index.tbl_name}__`.length, -"__code".length);
+      const column = index.name.slice(`${index.table}__`.length, -"__code".length);
+      if (dialect === "postgres") {
+        // A table this small is read whole by Postgres's planner, index or not: what holds the
+        // guess to the index is that it is one on the column, for the live records the guess reads.
+        expect(index.sql, index.name).toMatch(
+          new RegExp(
+            `ON \\S*${index.table} USING btree \\(${column}\\) WHERE \\(+deleted_at IS NULL\\)`,
+          ),
+        );
+        continue;
+      }
       const plan = await rawSql.all<{ detail: string }>(
-        `EXPLAIN QUERY PLAN SELECT id FROM ${index.tbl_name} WHERE deleted_at IS NULL AND ${column} = ?`,
+        `EXPLAIN QUERY PLAN SELECT id FROM ${index.table} WHERE deleted_at IS NULL AND ${column} = ?`,
         "ANYCODE",
       );
       expect(plan.map((r) => r.detail).join(" "), index.name).toContain(index.name);
@@ -1532,7 +1545,7 @@ describe("promo codes kept folded, looked up by index, and guessed no faster tha
       { id: "rec_fold_b", word: "SUMMER26X" },
       { id: "rec_fold_c", word: "WINTER26X" },
     ]);
-    const built = await rawSql.first("SELECT name FROM sqlite_master WHERE name = ?", index);
+    const built = (await catalogue(db, ["index"])).find((entry) => entry.name === index);
     expect(built).toBeTruthy();
   });
 
