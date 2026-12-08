@@ -51,7 +51,7 @@ the nested `PlaceTabs` (`state: active` on its trigger).
 | --- | --- | --- |
 | **Today** (the count of what waits for review) | the places across only | Today, Tasks, Waiting for you |
 | **Jobs** (a dot when a work order needs the office) | Home, Work orders, Schedule, Invoices, Properties, Jobs settings | Work orders: Work orders, Customer jobs. Schedule: Week by person, Day by van, Visits to arrange. Invoices: Invoices to send, Unpaid invoices, Paid invoices |
-| **Stock** | Home, Stock, Transfers, Stock takes, Stock settings | |
+| **Stock** | Home, Stock, Transfers, Stocktakes, Stock settings | |
 | **Team** | Home, Roster, Time, Time off | |
 | Across the business (under every slice's menu) | People, Payments, Reports, Settings | People: People, Agencies |
 
@@ -86,7 +86,7 @@ parts, and on Patterns the crew app's designed-not-built parts such as `StockRow
 | Role | Tabs | Whose phone is drawn |
 | --- | --- | --- |
 | Crew (`role=crew`) | My day, Van stock, Transfers | Sam Okafor's, Van 1 |
-| Storeperson (`role=store`) | Stock, Transfers, Deliveries, Counts (the tab for Stock takes: "Stock takes" does not fit four tabs at 320 wide) | Pat Marsh's |
+| Storeperson (`role=store`) | Stock, Transfers, Deliveries, Stocktake | Pat Marsh's |
 
 A part used on a job is recorded from the job in My day (`use-part`).
 
@@ -112,7 +112,7 @@ Liam is at TAFE on Thursdays. Only Sam and Priya may do gas work.
 
 Stock places: the **Warehouse** (Unit 4, 14 Sydenham Road, Marrickville), **Van 1**, **Van 2**,
 **Van 3**. Pat Marsh (Dan's brother) is the storeperson: he receives deliveries, loads the vans
-and runs stock takes on Fridays.
+and runs stocktakes on Fridays.
 
 **When each screen is.** Office screens are drawn on Tuesday morning (about 9:15 to 11:30 am);
 the phone app's screens the same afternoon. Anything the office shows as waiting may be done on a
@@ -276,9 +276,9 @@ transfer); Van 2, 4 parts, 7 items; Van 3, 2 parts, 2 items: 10 items in all. Th
 New transfer example is Van 3 to Van 2, 1 Pressure limiting valve 500 kPa (asking for 2 is
 refused: Van 3 has 1).
 
-**Stock takes.** Pat counts on Fridays. Finishing a stock take sets the place's stock to what was
+**Stocktakes.** Pat counts on Fridays. Finishing a stocktake sets the place's stock to what was
 counted, and the office checks each difference (write off, add to a job, count again). The words
-are "Stock takes not finished", "Stock takes finished", "1 short", "2 over", "Recorded 2, counted
+are "Stocktakes not finished", "Stocktakes finished", "1 short", "2 over", "Recorded 2, counted
 1".
 
 | Place | Counted | Result |

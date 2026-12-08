@@ -140,15 +140,15 @@ screen has a desktop picture and a phone one. The cast and the model the picture
 
 **Picked: C.** A load list is checked and sent to Pat while the queue stays in view. It works the same way as Visits to arrange.
 
-### Stock takes (`staff/stock-takes.figcraft`)
+### Stocktakes (`staff/stock-takes.figcraft`)
 
 | Option | What it is | Pictures |
 | --- | --- | --- |
-| A | A queue of stock takes grouped by where each is up to | not kept |
-| B | Each place and its last stock take, then the differences | not kept |
+| A | A queue of stocktakes grouped by where each is up to | not kept |
+| B | Each place and its last stocktake, then the differences | not kept |
 | C (picked) | The differences to check, and one difference beside them | [desktop](staff/stock-takes/c-the-differences-to-check-beside-one-difference.png), [phone](staff/stock-takes/c-the-differences-to-check-beside-one-difference-phone.png) |
 
-**Picked: C.** The office's work is the differences, and each one needs its stock movements beside it to judge. A and B open on the stock takes, which are Pat's work.
+**Picked: C.** The office's work is the differences, and each one needs its stock movements beside it to judge. A and B open on the stocktakes, which are Pat's work.
 
 ## Phone app: crew
 
@@ -204,7 +204,7 @@ screen has a desktop picture and a phone one. The cast and the model the picture
 
 **Picked: A.** It matches checking a docket line by line, and a short or damaged line is one tap away. C invites receiving a delivery without checking it.
 
-### A stock take (`mobile/stock-take.figcraft`)
+### A stocktake (`mobile/stock-take.figcraft`)
 
 | Option | What it is | Pictures |
 | --- | --- | --- |

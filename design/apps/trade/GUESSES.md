@@ -45,14 +45,14 @@ cast and the model are in [`README.md`](README.md); the options are in [`OPTIONS
 31. Does the office ever mark a transfer sent or received for someone else? (`transfers`)
 32. Would the office ask one van for a part for another van, or only the warehouse? (`transfers`)
 33. Does a booked visit list the parts it needs, so a van that lacks one shows up the day before? (`stock`)
-34. Does a stock take set the stock at once, with the office checking each difference afterwards (write off, add to a job, count again)? (`stock-takes`, phone `stock-take`)
+34. Does a stocktake set the stock at once, with the office checking each difference afterwards (write off, add to a job, count again)? (`stock-takes`, phone `stock-take`)
 35. Do parts carry a cost, and is a missing part added to a job billed at cost? (`stock-takes`)
 36. Is a text the way to remind whoever is counting? (`stock-takes`)
 37. Who handles stock day to day, and what goes wrong with it today? (all of stock)
 
 ## The phone app
 
-38. Do the crew want three tabs (My day, Van stock, Transfers) and the storeperson four (Stock, Transfers, Deliveries, Stock takes)? Is the storeperson one person, as Pat is? (the phone app's frame)
+38. Do the crew want three tabs (My day, Van stock, Transfers) and the storeperson four (Stock, Transfers, Deliveries, Stocktake)? Is the storeperson one person, as Pat is? (the phone app's frame)
 39. When a part is below minimum and nothing has been asked for, should Van stock offer "Ask the Warehouse for parts"? (`van-stock`)
 40. May a technician receive a one-line transfer straight from the part, or only from the transfer? (`van-stock`, `transfer`)
 41. Using more of a part than the van shows is allowed and marks the part to be counted. Is that right, or should it be refused? (`use-part`)
@@ -61,10 +61,10 @@ cast and the model are in [`README.md`](README.md); the options are in [`OPTIONS
 44. Does the storeperson change the amounts on a load list when sending, or only tick them? (`transfer`)
 45. Is a delivery "due" an order the office typed in, and do damaged items stay out of stock while the office is told what is short and damaged? (`receive-delivery`)
 46. Are Reece and Tradelink the right kind of supplier to show? (`receive-delivery`)
-47. Can a stock take stay open over days while the van keeps working, as Van 1's does? (`stock-take`)
+47. Can a stocktake stay open over days while the van keeps working, as Van 1's does? (`stock-take`)
 48. When a part is used after it was counted, should its count come down by itself, or should it be counted again? (`stock-take`)
 49. Should the count be made without seeing the recorded number? (`stock-take`)
-50. With no signal, parts used are kept on the phone and sent later. Is that enough, or must receiving and stock takes work without signal too? (`use-part`, `receive-delivery`)
+50. With no signal, parts used are kept on the phone and sent later. Is that enough, or must receiving and stocktakes work without signal too? (`use-part`, `receive-delivery`)
 51. Do you say "items" for the total count ("3 parts, 7 items")? (`transfer`, `transfers`)
 52. My day is being drawn in `mobile/my-day.figcraft`; its guesses are that work's to list here.
 
