@@ -10,6 +10,9 @@ export const area: PostgresArea = {
     // The area that proved the approach (activity and notes on a timeline), and tasks.
     "test/activity.test.ts",
     "test/task.test.ts",
+    // The shared meter and the second client's database (step 5, the foundation's second part).
+    "test/database-meter.test.ts",
+    "test/second-database.test.ts",
   ],
   knownFailures: {},
 };
