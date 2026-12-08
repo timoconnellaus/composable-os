@@ -80,8 +80,13 @@ Decided here, for the owner to confirm:
 Every phone screen sits in `mobile/_shell.figcraft`, published as the library **Trade mobile
 shell** (component `Trade app`, properties `role` and `tab`). Its parts come from
 `design/library-native.figcraft` (the library "Composable OS native library": the native base
-parts, and on Patterns the crew app's designed-not-built parts such as `StockRow`, `CheckRow`,
-`CountRow`, `QuantityRow`, `Stepper`, `Keypad`, `BackHeader`, `Notice`).
+parts, and on Patterns the crew app's parts: `BackHeader`, `SearchField`, `Stepper` and the icons are
+built in `blocks/native-base`; `StockRow`, `CheckRow`, `CountRow`, `QuantityRow`, `Keypad`, `Notice`
+and `NoticeBar` are designed and not built).
+
+A toast on the phone app is a `NoticeBar`: it sits in the flow of the screen above the main button
+or the tabs, and the list ends above it, so it covers no row and no button (U45). Each frame with a
+toast is also drawn at 320 by 568 and 430 by 932, taken as the shortest and the tallest phone.
 
 | Role | Tabs | Whose phone is drawn |
 | --- | --- | --- |
