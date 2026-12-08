@@ -31,3 +31,6 @@ changed, and their reason in their own words. A reason that comes up twice becom
 - 2026-12-08, the door scanner's result card (COS-17): **B, the amount owing in its own panel**. The
   amount is what the person at the door must act on, so it reads as its own block after the
   verdict, without a new colour.
+- 2026-12-08, one work order's progress steps (the Tradies staff app, `design/apps/trade/staff/work-order`):
+  the first step read "Taken". "What does 'taken' mean here - it's ambiguous." He asked for the
+  cause and a rule rather than a fix: U38, a label is understood by itself.

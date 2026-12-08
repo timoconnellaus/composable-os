@@ -685,3 +685,25 @@ that lists ten of the fault's fields as columns cannot be written; a pattern giv
 option to allow it breaks this rule.
 
 **Source:** ADR 1120; Shopify Polaris's resource index and detail patterns.
+
+### U38. A label is understood by itself
+
+**Rule:** a label read alone says what it names. A step or a state names its thing ("Access") or
+says what happened to what ("Order received"). It is never a bare verb form that leaves out who
+did it or what it was done to, and labels that sit together are the same kind of word.
+
+**Why:** a work order's progress read "Taken, Access, First visit, Approval, Work, Report,
+Invoice". "Taken" could mean the office received the order, a technician picked the job up, or
+something was taken away, and it was the one verb in a row of things (the owner, 2026-12-08). The
+person who wrote it knew which was meant, so nobody checked that a reader would.
+
+**Check:** read each label with the rest of the screen covered. If "by whom?", "of what?" or
+"which one?" can be asked of it and it does not answer, it breaks this rule. In a row of steps,
+tabs or states, every label is the same kind of word: all things, or all things done. A label that
+is not one of the product's terms (U6, U32) is plain words for what it means.
+
+**Example:** "Order received" as the first step of a work order. "Taken", "Done", "Sent" or "Open"
+alone on a step breaks it when nothing beside it says what was taken, done, sent or is open.
+
+**Source:** the owner's review of the work order's design, 2026-12-08; Nielsen, match between
+system and the real world.
