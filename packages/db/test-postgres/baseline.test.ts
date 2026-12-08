@@ -58,7 +58,10 @@ beforeAll(async () => {
   drop = fresh.drop;
   db = createPostgresCrmDb({ connection: pool, schema: fresh.schema });
   q = db.query as unknown as typeof q;
-  const statements = [...splitPostgresStatements(read("baseline.sql")), ...splitPostgresStatements(read("triggers.sql"))];
+  const statements = [
+    ...splitPostgresStatements(read("baseline.sql")),
+    ...splitPostgresStatements(read("triggers.sql")),
+  ];
   await db.batch(statements.map((statement) => CompiledQuery.raw(statement)));
 });
 
@@ -117,9 +120,13 @@ describe("the hand-ported triggers", () => {
       sql`INSERT INTO core_capacity (object_type, record_id, places, held, taken, updated_at)
         VALUES ('class', 'c1', 2, 1, 1, now())`.compile(q),
       sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected) VALUES
-        ('claimed', 'class', 'c1', 2), ('full', 'class', 'c1', 0), ('agreements', '', '', 0)`.compile(q),
+        ('claimed', 'class', 'c1', 2), ('full', 'class', 'c1', 0), ('agreements', '', '', 0)`.compile(
+        q,
+      ),
     ]);
-    const { rows } = await sql<{ n: number }>`SELECT count(*) AS n FROM core_write_guard`.execute(q);
+    const { rows } = await sql<{ n: number }>`SELECT count(*) AS n FROM core_write_guard`.execute(
+      q,
+    );
     expect(rows[0]?.n).toBe(0);
     const guard = (kind: string, expected: number) =>
       sql`INSERT INTO core_write_guard (kind, object_type, record_id, expected)
@@ -158,7 +165,9 @@ describe("the hand-ported triggers", () => {
       "core_staff_double_booked",
     );
     // Moving a claim within its own time is not a clash with itself.
-    await db.batch([sql`UPDATE core_staff_time SET starts = 120 WHERE record_id = 's1'`.compile(q)]);
+    await db.batch([
+      sql`UPDATE core_staff_time SET starts = 120 WHERE record_id = 's1'`.compile(q),
+    ]);
   });
 
   it("an ordinary rule raises its code only when its WHEN holds", async () => {
@@ -173,6 +182,8 @@ describe("the hand-ported triggers", () => {
       "core_agreement_draft_changed",
     );
     // An update that does not name draft_rev does not fire it.
-    await db.batch([sql`UPDATE core_agreement_document SET draft_title = 'T' WHERE id = 'd1'`.compile(q)]);
+    await db.batch([
+      sql`UPDATE core_agreement_document SET draft_title = 'T' WHERE id = 'd1'`.compile(q),
+    ]);
   });
 });

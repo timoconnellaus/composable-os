@@ -27,7 +27,8 @@ export function splitPostgresStatements(text: string): string[] {
       current = [];
     }
   }
-  if (current.join("").trim()) throw new Error(`a statement does not end with ;: ${current.join("\n").slice(0, 200)}`);
+  if (current.join("").trim())
+    throw new Error(`a statement does not end with ;: ${current.join("\n").slice(0, 200)}`);
   return out;
 }
 

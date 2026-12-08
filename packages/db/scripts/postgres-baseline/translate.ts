@@ -24,7 +24,9 @@ const RESERVED = new Set(
 
 /** An identifier as Postgres takes it: bare when it can be, quoted when it must be. */
 export function ident(name: string): string {
-  return /^[a-z_][a-z0-9_]*$/.test(name) && !RESERVED.has(name) ? name : `"${name.replace(/"/g, '""')}"`;
+  return /^[a-z_][a-z0-9_]*$/.test(name) && !RESERVED.has(name)
+    ? name
+    : `"${name.replace(/"/g, '""')}"`;
 }
 
 export class Untranslatable extends Error {
@@ -64,16 +66,47 @@ function operandStart(tokens: Token[], end: number): number {
     if (tokens[i]?.kind === ")") depth += 1;
     if (tokens[i]?.kind === "(") {
       depth -= 1;
-      if (depth === 0) return tokens[i - 1]?.kind === "ident" && !KEYWORDS.has((tokens[i - 1] as Token).value.toUpperCase()) ? i - 1 : i;
+      if (depth === 0)
+        return tokens[i - 1]?.kind === "ident" &&
+          !KEYWORDS.has((tokens[i - 1] as Token).value.toUpperCase())
+          ? i - 1
+          : i;
     }
   }
   throw new Error("unbalanced parentheses");
 }
 
-const KEYWORDS = new Set(["AND", "OR", "NOT", "IN", "IS", "NULL", "CASE", "WHEN", "THEN", "ELSE", "END", "BETWEEN", "LIKE", "GLOB", "EXISTS", "TRUE", "FALSE", "ESCAPE", "COLLATE", "DISTINCT", "FROM"]);
+const KEYWORDS = new Set([
+  "AND",
+  "OR",
+  "NOT",
+  "IN",
+  "IS",
+  "NULL",
+  "CASE",
+  "WHEN",
+  "THEN",
+  "ELSE",
+  "END",
+  "BETWEEN",
+  "LIKE",
+  "GLOB",
+  "EXISTS",
+  "TRUE",
+  "FALSE",
+  "ESCAPE",
+  "COLLATE",
+  "DISTINCT",
+  "FROM",
+]);
 
 /** The type of a bare column operand, when the tokens from `start` to `end` are one. */
-function columnType(tokens: Token[], start: number, end: number, types: ReadonlyMap<string, PgType>): PgType | undefined {
+function columnType(
+  tokens: Token[],
+  start: number,
+  end: number,
+  types: ReadonlyMap<string, PgType>,
+): PgType | undefined {
   if (start !== end) return undefined;
   const t = tokens[start];
   return t && (t.kind === "ident" || t.kind === "quoted") ? types.get(t.value) : undefined;
@@ -83,7 +116,11 @@ function columnType(tokens: Token[], start: number, end: number, types: Readonly
  * `tokens`, a SQLite expression over a table whose columns have `types`, as Postgres SQL.
  * `where` says what it is, for the message when it cannot be translated.
  */
-export function translateExpression(tokens: Token[], types: ReadonlyMap<string, PgType>, where: string): string {
+export function translateExpression(
+  tokens: Token[],
+  types: ReadonlyMap<string, PgType>,
+  where: string,
+): string {
   let out = [...tokens];
   // Rewrites run to a fixed point; each finds one pattern and replaces it.
   for (let guard = 0; guard < 1000; guard++) {
@@ -93,26 +130,69 @@ export function translateExpression(tokens: Token[], types: ReadonlyMap<string, 
   }
   for (let i = 0; i < out.length; i++) {
     const t = out[i] as Token;
-    if (t.kind === "ident" && FAILING_FUNCTIONS.has(t.value.toLowerCase()) && out[i + 1]?.kind === "(") {
+    if (
+      t.kind === "ident" &&
+      FAILING_FUNCTIONS.has(t.value.toLowerCase()) &&
+      out[i + 1]?.kind === "("
+    ) {
       throw new Untranslatable(`${where}: SQLite's ${t.value}() in ${render(tokens)}`);
     }
-    if (t.kind === "ident" && (t.value.toUpperCase() === "GLOB" || t.value.toUpperCase() === "REGEXP" || t.value.toUpperCase() === "MATCH")) {
+    if (
+      t.kind === "ident" &&
+      (t.value.toUpperCase() === "GLOB" ||
+        t.value.toUpperCase() === "REGEXP" ||
+        t.value.toUpperCase() === "MATCH")
+    ) {
       throw new Untranslatable(`${where}: ${t.value} in ${render(tokens)}`);
     }
   }
   // Identifiers: columns are quoted when Postgres needs it.
   return render(
-    out.map((t) => (t.kind === "quoted" || (t.kind === "ident" && types.has(t.value)) ? T("ident", ident(t.value)) : t)),
+    out.map((t) =>
+      t.kind === "quoted" || (t.kind === "ident" && types.has(t.value))
+        ? T("ident", ident(t.value))
+        : t,
+    ),
   );
 }
 
 const FAILING_FUNCTIONS = new Set([
-  "json_extract", "json_each", "json_tree", "json_object", "json_array", "json_group_array", "json_valid", "json_type",
-  "json_array_length", "strftime", "julianday", "datetime", "date", "time", "unixepoch", "printf", "typeof", "changes",
-  "last_insert_rowid", "random", "randomblob", "hex", "unicode", "char", "glob", "like", "iif", "total", "group_concat",
+  "json_extract",
+  "json_each",
+  "json_tree",
+  "json_object",
+  "json_array",
+  "json_group_array",
+  "json_valid",
+  "json_type",
+  "json_array_length",
+  "strftime",
+  "julianday",
+  "datetime",
+  "date",
+  "time",
+  "unixepoch",
+  "printf",
+  "typeof",
+  "changes",
+  "last_insert_rowid",
+  "random",
+  "randomblob",
+  "hex",
+  "unicode",
+  "char",
+  "glob",
+  "like",
+  "iif",
+  "total",
+  "group_concat",
 ]);
 
-function rewriteOnce(tokens: Token[], types: ReadonlyMap<string, PgType>, where: string): Token[] | null {
+function rewriteOnce(
+  tokens: Token[],
+  types: ReadonlyMap<string, PgType>,
+  where: string,
+): Token[] | null {
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i] as Token;
     const upper = t.kind === "ident" ? t.value.toUpperCase() : "";
@@ -122,30 +202,60 @@ function rewriteOnce(tokens: Token[], types: ReadonlyMap<string, PgType>, where:
       const close = closing(tokens, i + 1);
       const args = tokens.slice(i + 2, close);
       const argType = args.length === 1 ? columnType(args, 0, 0, types) : undefined;
-      if (name === "ifnull") return [...tokens.slice(0, i), T("ident", "coalesce"), ...tokens.slice(i + 1)];
-      if (name === "instr") return [...tokens.slice(0, i), T("ident", "strpos"), ...tokens.slice(i + 1)];
+      if (name === "ifnull")
+        return [...tokens.slice(0, i), T("ident", "coalesce"), ...tokens.slice(i + 1)];
+      if (name === "instr")
+        return [...tokens.slice(0, i), T("ident", "strpos"), ...tokens.slice(i + 1)];
       if (name === "json_valid") {
-        if (argType !== "jsonb") throw new Untranslatable(`${where}: json_valid() of a column that is not jsonb`);
+        if (argType !== "jsonb")
+          throw new Untranslatable(`${where}: json_valid() of a column that is not jsonb`);
         return [...tokens.slice(0, i), TRUE(), ...tokens.slice(close + 1)];
       }
       if (name === "json_type" || name === "json_array_length") {
-        if (argType !== "jsonb") throw new Untranslatable(`${where}: ${name}() of a column that is not jsonb`);
+        if (argType !== "jsonb")
+          throw new Untranslatable(`${where}: ${name}() of a column that is not jsonb`);
         const after = tokens.slice(close + 1);
-        if (name === "json_type" && !(after[0]?.text === "=" && after[1]?.kind === "string" && ["array", "object"].includes(after[1].value))) {
-          throw new Untranslatable(`${where}: json_type() compared with something other than 'array' or 'object'`);
+        if (
+          name === "json_type" &&
+          !(
+            after[0]?.text === "=" &&
+            after[1]?.kind === "string" &&
+            ["array", "object"].includes(after[1].value)
+          )
+        ) {
+          throw new Untranslatable(
+            `${where}: json_type() compared with something other than 'array' or 'object'`,
+          );
         }
-        return [...tokens.slice(0, i), T("ident", name === "json_type" ? "jsonb_typeof" : "jsonb_array_length"), ...tokens.slice(i + 1)];
+        return [
+          ...tokens.slice(0, i),
+          T("ident", name === "json_type" ? "jsonb_typeof" : "jsonb_array_length"),
+          ...tokens.slice(i + 1),
+        ];
       }
       if (name === "length" && argType === "jsonb") {
         // A size limit on stored JSON holds its text.
-        return [...tokens.slice(0, i + 2), T("ident", "CAST"), T("(", "("), ...args, T("ident", "AS"), T("ident", "text"), T(")", ")"), ...tokens.slice(close)];
+        return [
+          ...tokens.slice(0, i + 2),
+          T("ident", "CAST"),
+          T("(", "("),
+          ...args,
+          T("ident", "AS"),
+          T("ident", "text"),
+          T(")", ")"),
+          ...tokens.slice(close),
+        ];
       }
-      if (name === "length" && (argType === "date" || argType === "time" || argType === "timestamptz")) {
+      if (
+        name === "length" &&
+        (argType === "date" || argType === "time" || argType === "timestamptz")
+      ) {
         // length() of a typed date or time stood for its shape, which the type now holds: the
         // comparison it is in is true.
         const op = tokens[close + 1];
         const value = tokens[close + 2];
-        if (op?.kind === "op" && value?.kind === "number") return [...tokens.slice(0, i), TRUE(), ...tokens.slice(close + 3)];
+        if (op?.kind === "op" && value?.kind === "number")
+          return [...tokens.slice(0, i), TRUE(), ...tokens.slice(close + 3)];
         throw new Untranslatable(`${where}: length() of a ${argType}`);
       }
     }
@@ -161,25 +271,38 @@ function rewriteOnce(tokens: Token[], types: ReadonlyMap<string, PgType>, where:
       if (type === "boolean") throw new Untranslatable(`${where}: a flag IN (${list})`);
     }
     // A flag compared with 0 or 1.
-    if (t.kind === "op" && ["=", "==", "!=", "<>"].includes(t.text) && tokens[i + 1]?.kind === "number" && (tokens[i + 1]?.text === "0" || tokens[i + 1]?.text === "1")) {
+    if (
+      t.kind === "op" &&
+      ["=", "==", "!=", "<>"].includes(t.text) &&
+      tokens[i + 1]?.kind === "number" &&
+      (tokens[i + 1]?.text === "0" || tokens[i + 1]?.text === "1")
+    ) {
       const start = operandStart(tokens, i - 1);
       if (columnType(tokens, start, i - 1, types) === "boolean") {
         const truthy = (t.text === "=" || t.text === "==") === (tokens[i + 1]?.text === "1");
         const operand = tokens.slice(start, i);
-        const replacement = truthy ? [T("(", "("), ...operand, T(")", ")")] : [T("(", "("), T("ident", "NOT"), ...operand, T(")", ")")];
+        const replacement = truthy
+          ? [T("(", "("), ...operand, T(")", ")")]
+          : [T("(", "("), T("ident", "NOT"), ...operand, T(")", ")")];
         return [...tokens.slice(0, start), ...replacement, ...tokens.slice(i + 2)];
       }
     }
-    if (t.kind === "op" && t.text === "==") return [...tokens.slice(0, i), T("op", "="), ...tokens.slice(i + 1)];
+    if (t.kind === "op" && t.text === "==")
+      return [...tokens.slice(0, i), T("op", "="), ...tokens.slice(i + 1)];
     // x [NOT] GLOB 'pattern'
     if (upper === "GLOB") {
       const negated = isWord(tokens[i - 1], "NOT");
       const operandEnd = negated ? i - 2 : i - 1;
       const start = operandStart(tokens, operandEnd);
       const pattern = tokens[i + 1];
-      if (pattern?.kind !== "string") throw new Untranslatable(`${where}: GLOB of something other than a literal`);
+      if (pattern?.kind !== "string")
+        throw new Untranslatable(`${where}: GLOB of something other than a literal`);
       const type = columnType(tokens, start, operandEnd, types);
-      if (!negated && ((type === "date" && pattern.value === DATE_GLOB) || (type === "time" && pattern.value === TIME_GLOB))) {
+      if (
+        !negated &&
+        ((type === "date" && pattern.value === DATE_GLOB) ||
+          (type === "time" && pattern.value === TIME_GLOB))
+      ) {
         return [...tokens.slice(0, start), TRUE(), ...tokens.slice(i + 2)];
       }
       if (type && type !== "text") throw new Untranslatable(`${where}: GLOB of a ${type}`);
@@ -193,14 +316,25 @@ function rewriteOnce(tokens: Token[], types: ReadonlyMap<string, PgType>, where:
       ];
     }
     // SQLite's LIKE is blind to ASCII case; Postgres's ILIKE is the same test.
-    if (upper === "LIKE") return [...tokens.slice(0, i), T("ident", "ILIKE"), ...tokens.slice(i + 1)];
+    if (upper === "LIKE")
+      return [...tokens.slice(0, i), T("ident", "ILIKE"), ...tokens.slice(i + 1)];
     // a IS b and a IS NOT b compare values with NULL equal to NULL.
     if (upper === "IS") {
       const negated = isWord(tokens[i + 1], "NOT");
       const next = tokens[negated ? i + 2 : i + 1];
-      if (next && !isWord(next, "NULL") && !isWord(next, "TRUE") && !isWord(next, "FALSE") && !isWord(next, "DISTINCT")) {
+      if (
+        next &&
+        !isWord(next, "NULL") &&
+        !isWord(next, "TRUE") &&
+        !isWord(next, "FALSE") &&
+        !isWord(next, "DISTINCT")
+      ) {
         const words = negated ? ["IS", "DISTINCT", "FROM"] : ["IS", "NOT", "DISTINCT", "FROM"];
-        return [...tokens.slice(0, i), ...words.map((w) => T("ident", w)), ...tokens.slice(negated ? i + 2 : i + 1)];
+        return [
+          ...tokens.slice(0, i),
+          ...words.map((w) => T("ident", w)),
+          ...tokens.slice(negated ? i + 2 : i + 1),
+        ];
       }
     }
   }
@@ -257,7 +391,8 @@ export function translateDefault(tokens: Token[], type: PgType, where: string): 
     throw new Untranslatable(`${where}: a number's default ${text}`);
   }
   if (type === "text") {
-    if (only?.kind === "string" || only?.kind === "number") return only.text.startsWith("'") ? only.text : `'${only.text}'`;
+    if (only?.kind === "string" || only?.kind === "number")
+      return only.text.startsWith("'") ? only.text : `'${only.text}'`;
     throw new Untranslatable(`${where}: a text default ${text}`);
   }
   if (type === "timestamptz" && isWord(only, "CURRENT_TIMESTAMP")) return "CURRENT_TIMESTAMP";

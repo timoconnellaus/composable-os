@@ -18,7 +18,11 @@ export type KyselyTables = Map<string, Map<string, KyselyColumn>>;
 const WRAPPERS = new Set(["ColumnType", "Generated", "Defaulted", "GeneratedAlways"]);
 
 function selectType(node: ts.TypeNode, source: ts.SourceFile): string {
-  if (ts.isTypeReferenceNode(node) && WRAPPERS.has(node.typeName.getText(source)) && node.typeArguments?.[0]) {
+  if (
+    ts.isTypeReferenceNode(node) &&
+    WRAPPERS.has(node.typeName.getText(source)) &&
+    node.typeArguments?.[0]
+  ) {
     return selectType(node.typeArguments[0], source);
   }
   return node.getText(source).replace(/\s+/g, " ");
@@ -26,16 +30,25 @@ function selectType(node: ts.TypeNode, source: ts.SourceFile): string {
 
 /** The tables of `CoreDatabase` in `schemaFile`, with their columns. */
 export function readKyselyTables(schemaFile: string): KyselyTables {
-  const program = ts.createProgram([schemaFile], { noEmit: true, strict: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, allowImportingTsExtensions: true });
+  const program = ts.createProgram([schemaFile], {
+    noEmit: true,
+    strict: true,
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    allowImportingTsExtensions: true,
+  });
   const checker = program.getTypeChecker();
   const source = program.getSourceFile(schemaFile);
   if (!source) throw new Error(`cannot read ${schemaFile}`);
   const interfaces = new Map<string, ts.InterfaceDeclaration | ts.TypeAliasDeclaration>();
   ts.forEachChild(source, (node) => {
-    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) interfaces.set(node.name.text, node);
+    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node))
+      interfaces.set(node.name.text, node);
   });
   const database = interfaces.get("CoreDatabase");
-  if (!database || !ts.isInterfaceDeclaration(database)) throw new Error("no CoreDatabase interface");
+  if (!database || !ts.isInterfaceDeclaration(database))
+    throw new Error("no CoreDatabase interface");
   const tables: KyselyTables = new Map();
   for (const member of database.members) {
     if (!ts.isPropertySignature(member) || !member.type) continue;
@@ -55,7 +68,9 @@ export function readKyselyTables(schemaFile: string): KyselyTables {
       columns.set(property.name, {
         written: declaration.type.getText(file).replace(/\s+/g, " "),
         select: selectType(declaration.type, file),
-        doc: ts.displayPartsToString(property.getDocumentationComment(checker)).replace(/\s+/g, " "),
+        doc: ts
+          .displayPartsToString(property.getDocumentationComment(checker))
+          .replace(/\s+/g, " "),
       });
     }
     tables.set(table, columns);

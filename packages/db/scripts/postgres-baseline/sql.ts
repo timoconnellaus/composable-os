@@ -38,14 +38,24 @@ export function lex(sql: string, options: { comments?: boolean } = {}): Token[] 
     if (ch === "-" && next === "-") {
       const end = sql.indexOf("\n", i);
       const stop = end === -1 ? sql.length : end + 1;
-      if (options.comments) out.push({ kind: "comment", text: sql.slice(i, stop), value: sql.slice(i + 2, stop).trim() });
+      if (options.comments)
+        out.push({
+          kind: "comment",
+          text: sql.slice(i, stop),
+          value: sql.slice(i + 2, stop).trim(),
+        });
       i = stop;
       continue;
     }
     if (ch === "/" && next === "*") {
       const end = sql.indexOf("*/", i + 2);
       const stop = end === -1 ? sql.length : end + 2;
-      if (options.comments) out.push({ kind: "comment", text: sql.slice(i, stop), value: sql.slice(i + 2, stop - 2).trim() });
+      if (options.comments)
+        out.push({
+          kind: "comment",
+          text: sql.slice(i, stop),
+          value: sql.slice(i + 2, stop - 2).trim(),
+        });
       i = stop;
       continue;
     }
@@ -147,14 +157,28 @@ export function render(tokens: Token[]): string {
       prev.kind === "(" ||
       token.kind === ")" ||
       token.kind === "," ||
-      (token.kind === "(" && prev.kind === "ident" && !KEYWORDS_BEFORE_PAREN.has(prev.value.toUpperCase()));
+      (token.kind === "(" &&
+        prev.kind === "ident" &&
+        !KEYWORDS_BEFORE_PAREN.has(prev.value.toUpperCase()));
     out += (glue ? "" : " ") + token.text;
     prev = token;
   }
   return out;
 }
 
-const KEYWORDS_BEFORE_PAREN = new Set(["IN", "AND", "OR", "NOT", "CHECK", "WHEN", "THEN", "ELSE", "AS", "EXISTS", "IS"]);
+const KEYWORDS_BEFORE_PAREN = new Set([
+  "IN",
+  "AND",
+  "OR",
+  "NOT",
+  "CHECK",
+  "WHEN",
+  "THEN",
+  "ELSE",
+  "AS",
+  "EXISTS",
+  "IS",
+]);
 
 export interface ColumnDef {
   name: string;
@@ -194,7 +218,17 @@ export interface TableDef {
 }
 
 const COLUMN_STOP = new Set([
-  "CONSTRAINT", "PRIMARY", "NOT", "NULL", "UNIQUE", "CHECK", "DEFAULT", "COLLATE", "REFERENCES", "GENERATED", "AS",
+  "CONSTRAINT",
+  "PRIMARY",
+  "NOT",
+  "NULL",
+  "UNIQUE",
+  "CHECK",
+  "DEFAULT",
+  "COLLATE",
+  "REFERENCES",
+  "GENERATED",
+  "AS",
 ]);
 
 function nameList(tokens: Token[]): string[] {
@@ -207,7 +241,9 @@ function nameList(tokens: Token[]): string[] {
 
 /** CREATE TABLE `sql` (as sqlite_master holds it) taken apart. */
 export function parseCreateTable(sql: string): TableDef {
-  const tokens = lex(sql, { comments: true }).filter((t, k, all) => t.kind !== "comment" || all.slice(0, k).some((x) => x.kind === "("));
+  const tokens = lex(sql, { comments: true }).filter(
+    (t, k, all) => t.kind !== "comment" || all.slice(0, k).some((x) => x.kind === "("),
+  );
   let i = 0;
   const expect = (word: string) => {
     if (!isWord(tokens[i], word)) throw new Error(`expected ${word} in ${sql.slice(0, 80)}`);
@@ -226,7 +262,10 @@ export function parseCreateTable(sql: string): TableDef {
   const columns: ColumnDef[] = [];
   const constraints: TableConstraint[] = [];
   for (const withComments of body) {
-    const comment = withComments.filter((t) => t.kind === "comment").map((t) => t.value).join(" ");
+    const comment = withComments
+      .filter((t) => t.kind === "comment")
+      .map((t) => t.value)
+      .join(" ");
     const part = withComments.filter((t) => t.kind !== "comment");
     if (part.length === 0) continue;
     let j = 0;
@@ -236,19 +275,42 @@ export function parseCreateTable(sql: string): TableDef {
       j = 2;
     }
     const head = part[j];
-    if (isWord(head, "PRIMARY") || isWord(head, "UNIQUE") || isWord(head, "CHECK") || isWord(head, "FOREIGN")) {
-      const kind = isWord(head, "PRIMARY") ? "primary" : isWord(head, "UNIQUE") ? "unique" : isWord(head, "CHECK") ? "check" : "foreign";
+    if (
+      isWord(head, "PRIMARY") ||
+      isWord(head, "UNIQUE") ||
+      isWord(head, "CHECK") ||
+      isWord(head, "FOREIGN")
+    ) {
+      const kind = isWord(head, "PRIMARY")
+        ? "primary"
+        : isWord(head, "UNIQUE")
+          ? "unique"
+          : isWord(head, "CHECK")
+            ? "check"
+            : "foreign";
       const open = part.findIndex((t, k) => k >= j && t.kind === "(");
       const end = closing(part, open);
       const inner = part.slice(open + 1, end);
-      if (kind === "check") constraints.push({ kind, name: constraintName, columns: [], tokens: inner });
+      if (kind === "check")
+        constraints.push({ kind, name: constraintName, columns: [], tokens: inner });
       else if (kind === "foreign") {
         const ref = part.findIndex((t) => isWord(t, "REFERENCES"));
-        constraints.push({ kind, name: constraintName, columns: nameList(inner), tokens: part.slice(ref + 1) });
+        constraints.push({
+          kind,
+          name: constraintName,
+          columns: nameList(inner),
+          tokens: part.slice(ref + 1),
+        });
       } else {
         const rest = part.slice(end + 1);
-        if (rest.some((t) => isWord(t, "CONFLICT"))) throw new Error(`ON CONFLICT in a constraint of ${name}`);
-        constraints.push({ kind, name: constraintName, columns: nameList(inner).map(stripOrder), tokens: [] });
+        if (rest.some((t) => isWord(t, "CONFLICT")))
+          throw new Error(`ON CONFLICT in a constraint of ${name}`);
+        constraints.push({
+          kind,
+          name: constraintName,
+          columns: nameList(inner).map(stripOrder),
+          tokens: [],
+        });
       }
       continue;
     }
@@ -274,11 +336,19 @@ function parseColumn(table: string, part: Token[]): Omit<ColumnDef, "comment"> {
   };
   let j = 1;
   const typeWords: string[] = [];
-  while (j < part.length && !(part[j]?.kind === "ident" && COLUMN_STOP.has((part[j] as Token).value.toUpperCase()))) {
+  while (
+    j < part.length &&
+    !(part[j]?.kind === "ident" && COLUMN_STOP.has((part[j] as Token).value.toUpperCase()))
+  ) {
     const t = part[j] as Token;
     if (t.kind === "(") {
       const end = closing(part, j);
-      typeWords.push(part.slice(j, end + 1).map((x) => x.text).join(""));
+      typeWords.push(
+        part
+          .slice(j, end + 1)
+          .map((x) => x.text)
+          .join(""),
+      );
       j = end + 1;
       continue;
     }
@@ -329,7 +399,18 @@ function parseColumn(table: string, part: Token[]): Omit<ColumnDef, "comment"> {
       j += 2;
     } else if (word === "REFERENCES") {
       let end = j + 1;
-      while (end < part.length && !(part[end]?.kind === "ident" && ["CHECK", "DEFAULT", "NOT", "UNIQUE", "COLLATE", "CONSTRAINT"].includes((part[end] as Token).value.toUpperCase()) && !isWord(part[end - 1], "SET") && !isWord(part[end - 1], "ON"))) end += 1;
+      while (
+        end < part.length &&
+        !(
+          part[end]?.kind === "ident" &&
+          ["CHECK", "DEFAULT", "NOT", "UNIQUE", "COLLATE", "CONSTRAINT"].includes(
+            (part[end] as Token).value.toUpperCase(),
+          ) &&
+          !isWord(part[end - 1], "SET") &&
+          !isWord(part[end - 1], "ON")
+        )
+      )
+        end += 1;
       column.references = part.slice(j + 1, end);
       j = end;
     } else if (word === "ON" && isWord(part[j + 1], "CONFLICT")) {

@@ -27,8 +27,22 @@ import { fileURLToPath } from "node:url";
 import { splitSqlStatements } from "../../src/sql-split.ts";
 import { inferColumn, isPlaced, PG_TYPES, type PgType } from "./infer.ts";
 import { readKyselyTables } from "./kysely.ts";
-import { isWord, lex, parseCreateTable, render, splitTop, type TableDef, type Token } from "./sql.ts";
-import { ident, isAlwaysTrue, translateDefault, translateExpression, Untranslatable } from "./translate.ts";
+import {
+  isWord,
+  lex,
+  parseCreateTable,
+  render,
+  splitTop,
+  type TableDef,
+  type Token,
+} from "./sql.ts";
+import {
+  ident,
+  isAlwaysTrue,
+  translateDefault,
+  translateExpression,
+  Untranslatable,
+} from "./translate.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkg = join(here, "../..");
@@ -64,9 +78,13 @@ function alterComments(): Map<string, string> {
       const tokens = lex(statement, { comments: true });
       const first = tokens.findIndex((t) => t.kind !== "comment");
       const words = tokens.slice(first).filter((t) => t.kind !== "comment");
-      if (!(isWord(words[0], "ALTER") && isWord(words[1], "TABLE") && isWord(words[3], "ADD"))) continue;
+      if (!(isWord(words[0], "ALTER") && isWord(words[1], "TABLE") && isWord(words[3], "ADD")))
+        continue;
       const column = isWord(words[4], "COLUMN") ? words[5] : words[4];
-      const comment = tokens.slice(0, first).map((t) => t.value).join(" ");
+      const comment = tokens
+        .slice(0, first)
+        .map((t) => t.value)
+        .join(" ");
       if (column && comment) out.set(`${words[2]?.value}.${column.value}`, comment);
     }
   }
@@ -111,16 +129,29 @@ function readJudgments(): Map<string, MapRow> {
     if (!line || line.startsWith("#") || line.startsWith("table\t")) continue;
     const [table, column, sqlite, type, rule, note = ""] = line.split("\t");
     if (rule !== "judgment") continue;
-    if (!table || !column || !PG_TYPES.includes(type as PgType)) throw new Error(`types.tsv: cannot read ${line}`);
-    if (!note.trim()) throw new Error(`types.tsv: the judgment for ${table}.${column} gives no reason`);
-    out.set(`${table}.${column}`, { table, column, sqlite: sqlite ?? "", type: type as PgType, rule, note });
+    if (!table || !column || !PG_TYPES.includes(type as PgType))
+      throw new Error(`types.tsv: cannot read ${line}`);
+    if (!note.trim())
+      throw new Error(`types.tsv: the judgment for ${table}.${column} gives no reason`);
+    out.set(`${table}.${column}`, {
+      table,
+      column,
+      sqlite: sqlite ?? "",
+      type: type as PgType,
+      rule,
+      note,
+    });
   }
   return out;
 }
 
 function renderMap(rows: MapRow[]): string {
-  const lines = [...MAP_HEADER, ["table", "column", "sqlite", "postgres", "rule", "note"].join("\t")];
-  for (const r of rows) lines.push([r.table, r.column, r.sqlite, r.type, r.rule, r.note].join("\t"));
+  const lines = [
+    ...MAP_HEADER,
+    ["table", "column", "sqlite", "postgres", "rule", "note"].join("\t"),
+  ];
+  for (const r of rows)
+    lines.push([r.table, r.column, r.sqlite, r.type, r.rule, r.note].join("\t"));
   return `${lines.join("\n")}\n`;
 }
 
@@ -159,7 +190,11 @@ function tidy(sql: string): string {
   }
 }
 
-function checkSql(tokens: Token[], types: ReadonlyMap<string, PgType>, where: string): string | null {
+function checkSql(
+  tokens: Token[],
+  types: ReadonlyMap<string, PgType>,
+  where: string,
+): string | null {
   const sql = translateExpression(tokens, types, where);
   return isAlwaysTrue(sql) ? null : tidy(sql);
 }
@@ -173,7 +208,10 @@ function referencesSql(tokens: Token[], where: string): string {
   while (tokens[close]?.kind !== ")") close += 1;
   const columns = splitTop(tokens.slice(open + 1, close)).map((p) => ident(p[0]?.value ?? ""));
   const rest = render(tokens.slice(close + 1));
-  if (rest && !/^(ON (DELETE|UPDATE) (CASCADE|SET NULL|SET DEFAULT|RESTRICT|NO ACTION)\s*)+$/i.test(rest)) {
+  if (
+    rest &&
+    !/^(ON (DELETE|UPDATE) (CASCADE|SET NULL|SET DEFAULT|RESTRICT|NO ACTION)\s*)+$/i.test(rest)
+  ) {
     throw new Untranslatable(`${where}: a reference's ${rest}`);
   }
   return `REFERENCES ${ident(table)} (${columns.join(", ")})${rest ? ` ${rest}` : ""}`;
@@ -187,14 +225,17 @@ function tableSql(table: TableDef, types: ReadonlyMap<string, PgType>, baseline:
     const type = types.get(column.name) as PgType;
     const where = `${name}.${column.name}`;
     let line = `  ${ident(column.name)} ${SQL_TYPE[type]}`;
-    if (column.primaryKey && !table.constraints.some((c) => c.kind === "primary")) line += " PRIMARY KEY";
+    if (column.primaryKey && !table.constraints.some((c) => c.kind === "primary"))
+      line += " PRIMARY KEY";
     if (column.notNull && !column.primaryKey) line += " NOT NULL";
     if (column.default) line += ` DEFAULT ${translateDefault(column.default, type, where)}`;
     if (column.collate && column.collate.toUpperCase() === "NOCASE") {
       // Postgres has no NOCASE: the column compares by bytes, and its uniqueness (when it has one)
       // is kept blind to case by an index on lower().
       if (column.unique) {
-        baseline.indexes.push(`CREATE UNIQUE INDEX ${ident(`${name}_${column.name}_nocase`)} ON ${ident(name)} (lower(${ident(column.name)}));`);
+        baseline.indexes.push(
+          `CREATE UNIQUE INDEX ${ident(`${name}_${column.name}_nocase`)} ON ${ident(name)} (lower(${ident(column.name)}));`,
+        );
       }
     } else if (column.collate && column.collate.toUpperCase() !== "BINARY") {
       throw new Untranslatable(`${where}: COLLATE ${column.collate}`);
@@ -219,10 +260,14 @@ function tableSql(table: TableDef, types: ReadonlyMap<string, PgType>, baseline:
       const sql = checkSql(c.tokens, types, where);
       if (sql) constraints.push(`  CHECK (${sql})`);
     } else {
-      baseline.foreignKeys.push(`ALTER TABLE ${ident(name)} ADD FOREIGN KEY (${columns}) ${referencesSql(c.tokens, where)};`);
+      baseline.foreignKeys.push(
+        `ALTER TABLE ${ident(name)} ADD FOREIGN KEY (${columns}) ${referencesSql(c.tokens, where)};`,
+      );
     }
   }
-  baseline.tables.push(`CREATE TABLE ${ident(name)} (\n${[...lines, ...constraints].join(",\n")}\n);`);
+  baseline.tables.push(
+    `CREATE TABLE ${ident(name)} (\n${[...lines, ...constraints].join(",\n")}\n);`,
+  );
 }
 
 function indexSql(sql: string, types: ReadonlyMap<string, PgType>, where: string): string {
@@ -252,7 +297,8 @@ function indexSql(sql: string, types: ReadonlyMap<string, PgType>, where: string
       const collation = part[collate + 1]?.value.toUpperCase();
       suffix = render(part.slice(collate + 2));
       expr = part.slice(0, collate);
-      if (collation === "NOCASE") return `lower(${translateExpression(expr, types, where)})${suffix ? ` ${suffix}` : ""}`;
+      if (collation === "NOCASE")
+        return `lower(${translateExpression(expr, types, where)})${suffix ? ` ${suffix}` : ""}`;
       if (collation !== "BINARY") throw new Untranslatable(`${where}: COLLATE ${collation}`);
     }
     const last = expr.at(-1);
@@ -283,7 +329,12 @@ function pascal(name: string): string {
     .join("");
 }
 
-function kyselyType(row: MapRow, notNull: boolean, optional: boolean, words: string | undefined): string {
+function kyselyType(
+  row: MapRow,
+  notNull: boolean,
+  optional: boolean,
+  words: string | undefined,
+): string {
   const n = notNull ? "" : " | null";
   let select: string;
   let insert: string;
@@ -321,7 +372,12 @@ function kyselyType(row: MapRow, notNull: boolean, optional: boolean, words: str
   return `ColumnType<${select}${n}, ${insert}${n}${optional ? " | undefined" : ""}, ${insert}${n}>`;
 }
 
-function renderTypes(tables: TableDef[], rows: Map<string, MapRow>, sqliteKysely: ReturnType<typeof readKyselyTables>, exported: Set<string>): string {
+function renderTypes(
+  tables: TableDef[],
+  rows: Map<string, MapRow>,
+  sqliteKysely: ReturnType<typeof readKyselyTables>,
+  exported: Set<string>,
+): string {
   const used = new Set<string>();
   const out: string[] = [];
   for (const table of tables) {
@@ -330,8 +386,12 @@ function renderTypes(tables: TableDef[], rows: Map<string, MapRow>, sqliteKysely
       const row = rows.get(`${table.name}.${column.name}`) as MapRow;
       let words: string | undefined;
       if (row.type === "text") {
-        const select = sqliteKysely.get(table.name)?.get(column.name)?.select.replace(/ \| null$/, "");
-        if (select && /^(\| )?"[^"]*"( \| "[^"]*")*$/.test(select)) words = select.replace(/^\| /, "");
+        const select = sqliteKysely
+          .get(table.name)
+          ?.get(column.name)
+          ?.select.replace(/ \| null$/, "");
+        if (select && /^(\| )?"[^"]*"( \| "[^"]*")*$/.test(select))
+          words = select.replace(/^\| /, "");
         else if (select && exported.has(select)) {
           words = select;
           used.add(select);
@@ -379,10 +439,23 @@ function renderTypes(tables: TableDef[], rows: Map<string, MapRow>, sqliteKysely
 
 function main(): void {
   const sqlite = migratedSqlite();
-  const objects = sqlite.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY name").all() as unknown as SqliteObject[];
-  const virtual = objects.filter((o) => o.type === "table" && /^CREATE VIRTUAL TABLE/i.test(o.sql ?? "")).map((o) => o.name);
-  const isShadow = (name: string) => virtual.some((v) => name.startsWith(`${v}_`) && /_(data|idx|content|docsize|config)$/.test(name));
-  const tableObjects = objects.filter((o) => o.type === "table" && !o.name.startsWith("sqlite_") && !virtual.includes(o.name) && !isShadow(o.name));
+  const objects = sqlite
+    .prepare("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY name")
+    .all() as unknown as SqliteObject[];
+  const virtual = objects
+    .filter((o) => o.type === "table" && /^CREATE VIRTUAL TABLE/i.test(o.sql ?? ""))
+    .map((o) => o.name);
+  const isShadow = (name: string) =>
+    virtual.some(
+      (v) => name.startsWith(`${v}_`) && /_(data|idx|content|docsize|config)$/.test(name),
+    );
+  const tableObjects = objects.filter(
+    (o) =>
+      o.type === "table" &&
+      !o.name.startsWith("sqlite_") &&
+      !virtual.includes(o.name) &&
+      !isShadow(o.name),
+  );
   const comments = alterComments();
   const kysely = readKyselyTables(SCHEMA_FILE);
   const judgments = readJudgments();
@@ -409,26 +482,43 @@ function main(): void {
         rows.set(key, { ...judged, sqlite: sqliteType });
         judgments.delete(key);
       } else if (isPlaced(result)) {
-        rows.set(key, { table: table.name, column: column.name, sqlite: sqliteType, type: result.type, rule: result.rule, note: result.note ?? "" });
+        rows.set(key, {
+          table: table.name,
+          column: column.name,
+          sqlite: sqliteType,
+          type: result.type,
+          rule: result.rule,
+          note: result.note ?? "",
+        });
         if (result.note) notes.push(`${key}: ${result.type} by ${result.rule}; ${result.note}`);
       } else {
-        unplaced.push(`${key} (${sqliteType}): ${result.problem}${result.evidence.length ? ` [${result.evidence.map((e) => `${e.source} ${e.type}: ${e.why}`).join("; ")}]` : ""}`);
+        unplaced.push(
+          `${key} (${sqliteType}): ${result.problem}${result.evidence.length ? ` [${result.evidence.map((e) => `${e.source} ${e.type}: ${e.why}`).join("; ")}]` : ""}`,
+        );
         continue;
       }
       const rule = rows.get(key)?.rule as string;
       counts.set(rule, (counts.get(rule) ?? 0) + 1);
     }
   }
-  for (const stale of judgments.keys()) unplaced.push(`${stale}: a judgment in types.tsv for a column that no longer exists`);
+  for (const stale of judgments.keys())
+    unplaced.push(`${stale}: a judgment in types.tsv for a column that no longer exists`);
 
   const report = [
     `${rows.size} columns in ${tables.length} tables (${virtual.length} full-text tables left to step 6).`,
     "Placed by rule:",
     ...[...counts].sort((a, b) => b[1] - a[1]).map(([rule, n]) => `  ${rule.padEnd(22)} ${n}`),
   ];
-  if (notes.length) report.push(`Placed, with a weaker source that said otherwise (${notes.length}):`, ...notes.map((n) => `  ${n}`));
+  if (notes.length)
+    report.push(
+      `Placed, with a weaker source that said otherwise (${notes.length}):`,
+      ...notes.map((n) => `  ${n}`),
+    );
   if (unplaced.length) {
-    report.push(`NOT PLACED (${unplaced.length}): write a judgment row in packages/db/postgres/types.tsv for each.`, ...unplaced.map((u) => `  ${u}`));
+    report.push(
+      `NOT PLACED (${unplaced.length}): write a judgment row in packages/db/postgres/types.tsv for each.`,
+      ...unplaced.map((u) => `  ${u}`),
+    );
   }
   console.log(report.join("\n"));
   if (unplaced.length) {
@@ -439,7 +529,12 @@ function main(): void {
 
   const baseline: Baseline = { tables: [], indexes: [], foreignKeys: [] };
   const problems: string[] = [];
-  const typesOf = (table: string) => new Map(tables.find((t) => t.name === table)?.columns.map((c) => [c.name, rows.get(`${table}.${c.name}`)?.type as PgType]) ?? []);
+  const typesOf = (table: string) =>
+    new Map(
+      tables
+        .find((t) => t.name === table)
+        ?.columns.map((c) => [c.name, rows.get(`${table}.${c.name}`)?.type as PgType]) ?? [],
+    );
   for (const table of tables) {
     try {
       tableSql(table, typesOf(table.name), baseline);
@@ -449,7 +544,9 @@ function main(): void {
     }
   }
   const tableNames = new Set(tables.map((t) => t.name));
-  for (const index of objects.filter((o) => o.type === "index" && o.sql && tableNames.has(o.tbl_name))) {
+  for (const index of objects.filter(
+    (o) => o.type === "index" && o.sql && tableNames.has(o.tbl_name),
+  )) {
     try {
       baseline.indexes.push(indexSql(index.sql as string, typesOf(index.tbl_name), index.name));
     } catch (error) {
@@ -463,7 +560,8 @@ function main(): void {
   }
   const lastMigration = migrationFiles().at(-1) ?? "";
   const version = Number.parseInt(lastMigration, 10);
-  const counted = (kind: string) => objects.filter((o) => o.type === kind && tableNames.has(o.tbl_name)).length;
+  const counted = (kind: string) =>
+    objects.filter((o) => o.type === kind && tableNames.has(o.tbl_name)).length;
   const baselineSql = [
     "-- GENERATED by packages/db/scripts/postgres-baseline/generate.ts: do not edit. The Postgres",
     `-- baseline's tables (stage 67 step 3), equal to the SQLite migrations up to ${lastMigration}`,
@@ -483,7 +581,11 @@ function main(): void {
     baseline.foreignKeys.join("\n"),
     "",
   ].join("\n");
-  const exported = new Set([...readFileSync(SCHEMA_FILE, "utf8").matchAll(/^export type (\w+) =/gm)].map((m) => m[1] as string));
+  const exported = new Set(
+    [...readFileSync(SCHEMA_FILE, "utf8").matchAll(/^export type (\w+) =/gm)].map(
+      (m) => m[1] as string,
+    ),
+  );
   const typesTs = renderTypes(tables, rows, kysely, exported);
   const mapText = renderMap([...rows.values()]);
 
