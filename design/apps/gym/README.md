@@ -62,7 +62,11 @@ Each file's pictures are in the folder beside it, one for each frame.
 | Screen | Picture |
 | --- | --- |
 | Timetable | [desktop](member/website/timetable.png), [phone](member/website/timetable-phone.png) |
+| A class opened, to book | [desktop](member/website/a-class-opened.png) |
 | Class booked, with undo | [desktop](member/website/class-booked-with-undo.png), [phone](member/website/class-booked-with-undo-phone.png) |
+| My bookings | [desktop](member/website/my-bookings.png), [phone](member/website/my-bookings-phone.png) |
+| Cancel a booking, late | [desktop](member/website/cancel-a-booking-late.png) |
+| A full class, join the waitlist | [desktop](member/website/a-full-class-join-the-waitlist.png) |
 
 The top of the website is the library's `SiteHeader`, in the client's brand.
 
@@ -71,8 +75,8 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 - Staff: a class opened on a phone, giving a class back after a late cancel, and the toast after a
   check-in. In "Move someone to another class" the class is drawn in a text field; it should be a
   picker (U27).
-- The website: a class opened, my bookings, cancelling, the waitlist and signing in. Only the
-  timetable and a booked class are drawn.
+- The website: signing in, cancelling in time, leaving a waitlist, and the questions at phone width.
+  The member's own classes do not stand out in the website's list yet, as they do in the app.
 - The tab bar of the member app has no picture of its own. Its 320 wide frame is in `member/_shell`.
 
 ## The themes

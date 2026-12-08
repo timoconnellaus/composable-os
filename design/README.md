@@ -95,6 +95,10 @@ its own theme uses. The Foundations page shows each mode's colours.
 - **A client's brand** is a pair of modes too, named for the client: `Ghetto Movement Light` and
   `Ghetto Movement Dark` are the first gym's, used by its member app and website. The staff app
   never takes a client's brand. The gym themes are described in `apps/gym/README.md`.
+- **A theme is more than colours.** It also sets the face, weight and case of a title and the corner
+  of a button: `heading-family`, `heading-weight`, `heading-case` and `button-radius` in `Theme`;
+  `headingFamily`, `headingWeight`, `headingCase` and `buttonRadius` in `Native theme`. `buttonBorder`
+  is the outline of a quiet phone button and `primaryText` is the brand's colour for words.
 - **The Tradies theme** is hi-vis yellow (`#ddf924`, words on it `#171613`) on a charcoal sidebar,
   top bar and tab bar (`#171613`, in dark `#070604`), with warm greys. Its `attention` is its brand
   yellow, so red is left to the row.
