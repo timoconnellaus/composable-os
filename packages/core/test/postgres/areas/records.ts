@@ -67,32 +67,5 @@ export const area: PostgresArea = {
         until: U.meter,
       },
     ],
-    // update.* reads core_migrations, which buildSchema does not make (createClientSchema records the baseline there).
-    "test/update.test.ts": [
-      {
-        name: "turns the kill switch on during the update and off after, even after a rollback",
-        until: "the foundation: buildSchema recording core_migrations as createClientSchema does",
-      },
-      {
-        name: "leaves the kill switch on when an admin had turned it on before",
-        until: "the foundation: buildSchema recording core_migrations as createClientSchema does",
-      },
-      {
-        name: "preflight blocks an update that would break a runtime extension, and says why (AC5)",
-        until: "the foundation: buildSchema recording core_migrations as createClientSchema does",
-      },
-      {
-        name: "applies an update for a human admin, records the run and audits it",
-        until: "the foundation: buildSchema recording core_migrations as createClientSchema does",
-      },
-      {
-        name: "rolls back only the latest successful update",
-        until: "the foundation: buildSchema recording core_migrations as createClientSchema does",
-      },
-      {
-        name: "is queued, not run, under a floor that reviews a person's destructive actions",
-        until: "the foundation: buildSchema recording core_migrations as createClientSchema does",
-      },
-    ],
   },
 };
