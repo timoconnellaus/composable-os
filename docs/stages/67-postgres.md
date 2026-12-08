@@ -693,6 +693,19 @@ here (CONTRIBUTING.md, Working in parallel).
   judge-job-change (messaging), judge-widget (`operations/query.ts` reads `sqlite_master`),
   ai-rows-read (`seedDatabase`'s SQL is SQLite's, `packages/db/src/seed.ts`).
 
+  **Commerce** (PR #843): orders' settings and the plan row read as `jsonb` (`jsonColumnOf`,
+  `jsonColumn`); stock's moves, counters, sold movements and low-stock notices without
+  `json_extract`, `json_each`, `randomblob`, `json_object` or `INSERT OR IGNORE` (`jsonRows`,
+  `jsonList`, `typed` times; `soldStatement` and `stockCounterInsertMany` take the handle,
+  `backfillStockCounters` an optional one); the moved-lines guard compares count and latest
+  change apart (`IS DISTINCT FROM`), not as text; flags as booleans; `instr` forked; a boolean's
+  `sum` as `count(*) FILTER`. 3 of 23 files on Postgres (entitlements with 1 known failure; its `rows_read` case on
+  `meterDatabase`).
+  The rest wait on records (`transitions.ts`' `IS ?`), outside (`customers/accounts.ts`' email
+  fold and sign-up setting), platform (approvals), or step 7; the cost tests of `stock`,
+  `stock-moves`, `goods`, `account-orders` and the cooling off still build their D1 meter (on
+  first use now), to move onto `meterDatabase` with those files.
+
   **Messaging** (PR #837): 21 of its 23 test files run on Postgres (5 before), 7 whole, 14 with known
   failures listed in `areas/messaging.ts` (the D1 meter cases until the foundation's statement
   meter; the rest until the `records`, `ai`, `outside`, `bookings` and `platform` areas, each
