@@ -1,8 +1,6 @@
 // Rows read and statements written by the policy adjudicator (cost audit, ADR 0204) with many
 // pending actions and verdicts on file: off costs one settings row and no writes; a judgement, the
 // sweep, the agreement view and the inbox's verdicts walk indexes, never whole tables.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -14,53 +12,24 @@ import {
   PendingApprovalError,
   runAdjudicatorSweep,
 } from "../src/index.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 const PENDING = 400;
-let rowsRead = 0;
-let writes = 0;
 
-/** env.DB, counting meta.rows_read for every statement, and the statements that write. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const writing = /^\s*(insert|update|delete|replace)/i.test(query);
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  if (writing) writes += 1;
-                  const fn = s[p] as (...a: unknown[]) => Promise<unknown>;
-                  if (p !== "all" && p !== "run") return fn.apply(s, args);
-                  const result = (await fn.apply(s, args)) as D1Result;
-                  rowsRead += result.meta.rows_read;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        writes += statements.length;
-        const results = await target.batch(statements);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+/** What each path runs, measured on both databases (statements, not rows: ADR 0204's cost audit). */
+const STATEMENTS = { off: 1, judgement: 6, sweepOfFive: 27, agreement: 4, inbox: 7 };
+
+/** The handle the adjudicator is given, counting its statements (and D1's rows read). */
+const meter = meterDatabase();
+const db = meter.db;
+/** Statements that wrote since the meter's reset. */
+const writes = () =>
+  meter.log.filter((s) => /^\s*(insert|update|delete|replace)/i.test(s.sql)).length;
+/** D1's rows read since the reset; the budget holds on D1 only, until the switch. */
+const rowsReadBelow = (n: number) => {
+  if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(n);
+};
 
 const reviewer: ModelRunner = {
   run: async () => ({
@@ -148,53 +117,58 @@ beforeAll(async () => {
 describe("rows read by the policy adjudicator", () => {
   it("off: one settings row, no writes, no model call", async () => {
     await setMode("off");
-    rowsRead = 0;
-    writes = 0;
+    meter.reset();
     expect(await adjudicatePendingAction(deps, fresh.actionId)).toMatchObject({ why: "off" });
-    expect(rowsRead).toBeLessThanOrEqual(1);
-    expect(writes).toBe(0);
-    rowsRead = 0;
+    expect(meter.statements).toBe(STATEMENTS.off);
+    rowsReadBelow(2);
+    expect(writes()).toBe(0);
+    meter.reset();
     expect((await runAdjudicatorSweep(deps)).judged).toBe(0);
-    expect(rowsRead).toBeLessThanOrEqual(1);
+    expect(meter.statements).toBe(STATEMENTS.off);
+    rowsReadBelow(2);
   });
 
   it("a judgement reads the action, its set and verdict by key", async () => {
     await setMode("shadow");
-    rowsRead = 0;
-    writes = 0;
+    meter.reset();
     expect(await adjudicatePendingAction(deps, fresh.actionId)).toMatchObject({
       status: "judged",
     });
-    expect(rowsRead).toBeGreaterThan(0);
-    expect(rowsRead).toBeLessThan(40);
+    expect(meter.statements).toBeLessThanOrEqual(STATEMENTS.judgement);
+    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeGreaterThan(0);
+    rowsReadBelow(40);
     // One batch: the verdict and its audit row.
-    expect(writes).toBe(2);
+    expect(writes()).toBe(2);
   });
 
   it("the sweep walks pending actions by index, bounded by its limit", async () => {
     await setMode("shadow");
-    rowsRead = 0;
+    meter.reset();
     const out = await runAdjudicatorSweep(deps, { limit: 5 });
     expect(out.judged).toBe(5);
+    // Its own reads and five judgements, not one statement per pending action.
+    expect(meter.statements).toBeLessThanOrEqual(STATEMENTS.sweepOfFive);
     // The candidate query reads at most the pending rows and their verdict index entries.
-    expect(rowsRead).toBeLessThan(PENDING * 2 + 5 * 40);
+    rowsReadBelow(PENDING * 2 + 5 * 40);
   });
 
   it("the agreement view reads the period's verdicts by index", async () => {
-    rowsRead = 0;
+    meter.reset();
     await invoke("adjudicator.agreement", { days: 7 }, { ...context(admin), db });
+    expect(meter.statements).toBeLessThanOrEqual(STATEMENTS.agreement);
     // Recent verdicts only (about PENDING / 8 seeded plus the ones judged above), not the table.
-    expect(rowsRead).toBeLessThan((PENDING / 8) * 2 + 100);
+    rowsReadBelow((PENDING / 8) * 2 + 100);
   });
 
   it("the inbox reads verdicts by action id", async () => {
-    rowsRead = 0;
+    meter.reset();
     const out = await invoke(
       "approval.get",
       { changeSetId: fresh.changeSetId },
       { ...context(member), db },
     );
     expect(out.actions[0]?.adjudication).not.toBeNull();
-    expect(rowsRead).toBeLessThan(50);
+    expect(meter.statements).toBeLessThanOrEqual(STATEMENTS.inbox);
+    rowsReadBelow(50);
   });
 });

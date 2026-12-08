@@ -6,8 +6,6 @@
 // named here one by one): judge-outbound (messaging: integrations/outbound.ts writes
 // max(boolean, boolean)), judge-job-change (messaging: sync/ingest.ts writes max() of two
 // timestamptz), judge-widget (stage 67 step 8: operations/query.ts reads sqlite_master).
-// adjudicator-rows-read and ai-rows-read meter env.DB's rows_read: they wait for the foundation's
-// statement meter.
 import type { PostgresArea } from "./area.ts";
 
 export const area: PostgresArea = {
@@ -15,6 +13,7 @@ export const area: PostgresArea = {
     "test/a2ui.test.ts",
     "test/adjudicator-jev.test.ts",
     "test/adjudicator-reviewers.test.ts",
+    "test/adjudicator-rows-read.test.ts",
     "test/adjudicator.test.ts",
     "test/ai-deepseek.test.ts",
     "test/ai-embeddings.test.ts",
@@ -24,6 +23,7 @@ export const area: PostgresArea = {
     "test/ai-registry.test.ts",
     "test/ai-relevance.test.ts",
     "test/ai-roles-assistant.test.ts",
+    "test/ai-rows-read.test.ts",
     "test/ai-summaries.test.ts",
     "test/ai-workers-deepseek.test.ts",
     "test/ai-workers-rest.test.ts",
