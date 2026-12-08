@@ -463,7 +463,7 @@ describe("person.erase reaches every store", () => {
     const coachRef = unique("bscoach");
     await rawSql.batch([
       rawSql.statement(
-        "INSERT INTO core_outside_person (ref, list_id, address, address_folded, given_name, family_name, member_status, active, why_kept, person_id, link_how, linked_at) VALUES (?, 'ol_x', ?, ?, ?, ?, 'member', 1, 'member', ?, 'address', ?)",
+        "INSERT INTO core_outside_person (ref, list_id, address, address_folded, given_name, family_name, member_status, active, why_kept, person_id, link_how, linked_at) VALUES (?, 'ol_x', ?, ?, ?, ?, 'member', true, 'member', ?, 'address', ?)",
         outsideRef,
         email,
         email,
@@ -473,7 +473,7 @@ describe("person.erase reaches every store", () => {
         now,
       ),
       rawSql.statement(
-        "INSERT INTO core_outside_membership (ref, list_id, person_ref, type_ref, name, kind, status, renews) VALUES (?, 'ol_x', ?, 't', 'Unlimited', 'membership', 'live', 1)",
+        "INSERT INTO core_outside_membership (ref, list_id, person_ref, type_ref, name, kind, status, renews) VALUES (?, 'ol_x', ?, 't', 'Unlimited', 'membership', 'live', true)",
         `${outsideRef}-m`,
         outsideRef,
       ),
@@ -483,7 +483,7 @@ describe("person.erase reaches every store", () => {
         outsideRef,
       ),
       rawSql.statement(
-        "INSERT INTO core_outside_staff (ref, list_id, display_name, address, active) VALUES (?, 'ol_y', ?, ?, 1)",
+        "INSERT INTO core_outside_staff (ref, list_id, display_name, address, active) VALUES (?, 'ol_y', ?, ?, true)",
         coachRef,
         display,
         email,

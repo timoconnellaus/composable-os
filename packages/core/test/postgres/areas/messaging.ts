@@ -137,9 +137,11 @@ export const area: PostgresArea = {
         name: "person.setBirthday carries the guard: a batch planned from a stale read is refused",
         until: "the foundation's statement meter",
       },
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "erase removes the birthday and its mark",
-        until: "the records area (records/erase.ts: instr over jsonb)",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
       {
         name: "a merge keeps the survivor's birthday, or takes the duplicate's with its mark",
@@ -155,13 +157,17 @@ export const area: PostgresArea = {
       },
     ],
     "test/journey-signals.test.ts": [
+      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
       {
         name: "merge moves the duplicate's signals to the survivor, keeping the later of each",
-        until: "the records area (records/transitions.ts: `IS ?`)",
+        until:
+          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "erase deletes the Person's signals",
-        until: "the records area (records/erase.ts: instr over jsonb)",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     "test/journeys.test.ts": [
@@ -169,9 +175,11 @@ export const area: PostgresArea = {
         name: "runs a handful of statements, each with few bound variables",
         until: "the foundation's statement meter",
       },
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "erase removes a Person's entries and step log",
-        until: "the records area (records/erase.ts: instr over jsonb)",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
       {
         name: "purging a Person from the Trash removes their entries and step log (finding 3)",
@@ -226,15 +234,19 @@ export const area: PostgresArea = {
       },
     ],
     "test/routine-mail-review.test.ts": [
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "a Person's erase deletes the rows about them, those sent to a guardian included",
-        until: "the records area (records/erase.ts: instr over jsonb)",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     "test/routines.test.ts": [
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "takes the subject out of the routine, and pauses it",
-        until: "the records area (records/erase.ts: instr over jsonb)",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     "test/sync.test.ts": [

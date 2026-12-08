@@ -5,24 +5,13 @@ import type { PostgresArea } from "./area.ts";
 
 /** What each known failure waits on: the first statement it fails on is another area's or step's. */
 const U = {
-  outsideMatch: "the outside area: outside/erase.ts's json_each(m.candidates)",
   buildErase:
     "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
-  folded: "the outside area: customers/accounts.ts's folded address (instr)",
-  suggested: "the messaging area: sync/ingest.ts's max() of two instants",
-  threadRefs:
-    "the ai area: operations/assistant.ts's json_each insert into core_assistant_thread_refs",
-  aiSummary: "the ai area: ai/summaries.ts's json_each over core_ai_summary.sources",
-  notesScope: "the outside area: visibility/notes.ts's (SELECT NULL WHERE 0)",
   meter: "the foundation's statement meter on Postgres",
   related: "the extensions area: extensions/schema.ts's json_each(r2.<column>) related filter",
   extHelpers: "the extensions area: test/extension-helpers.ts's columns() (pragma_table_info)",
-  visRecords: "the outside area: visibility/records.ts's json_each in withAuthorValues",
-  querySql: "stage 67 step 8: query.sql on Postgres",
   bookings: "the bookings area: agreements/people.ts's json_each and json_group_array",
   staffing: "the staffing area: staffing/rosterers.ts's json_extract on the manifest",
-  step7: "stage 67 step 7: the reconciler",
-  approvals: "the platform area: operations/approval.ts's parse() of a jsonb input",
   minors: "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
   keyOrder: "the foundation, part 3: an extension's definitions as json (key order kept)",
   queryCatalogue: "the foundation, part 3: operations/query.ts on sqlite_master",
@@ -159,42 +148,37 @@ export const area: PostgresArea = {
       },
     ],
     "test/duplicates.test.ts": [
-      // person.merge reads the outside list's matches.
-      { name: "person.create, person.update and person.merge", until: U.outsideMatch },
-      // person.merge reads the outside list's matches.
-      { name: "trashed and merged records close their pairs", until: U.outsideMatch },
-      // erase scans builder changes.
+      { name: "person.create, person.update and person.merge", until: U.minors },
+      { name: "trashed and merged records close their pairs", until: U.minors },
       {
         name: "erasing or purging a record removes its pairs, dismissed ones too",
         until: U.buildErase,
       },
-      // erase scans builder changes.
       {
         name: "an erased organisation leaves no reason naming it on other pairs",
         until: U.buildErase,
       },
-      // every merge fails on the outside list's matches.
       {
         name: "merges 50 groups through person.merge, each audited, and lists failures",
-        until: U.outsideMatch,
+        until: U.minors,
       },
     ],
     "test/erase-assistant.test.ts": [
       {
         name: "scrubs every thread that referenced the person, and only those",
-        until: U.threadRefs,
+        until: U.buildErase,
       },
       {
         name: "refuses to erase where threads that mention the person cannot be reached",
-        until: U.threadRefs,
+        until: U.buildErase,
       },
-      { name: "an organisation erase scrubs its id and name", until: U.threadRefs },
+      { name: "an organisation erase scrubs its id and name", until: U.buildErase },
     ],
     "test/erase-stores.test.ts": [
-      { name: "leaves nothing identifying the person anywhere", until: U.suggested },
+      { name: "leaves nothing identifying the person anywhere", until: U.buildErase },
       {
         name: "re-ingested mail drops an erased address: no links, payload entry, suggestion or body",
-        until: U.folded,
+        until: U.buildErase,
       },
       {
         name: "matches domains, website, street lines and former values, and clears relations",
@@ -202,23 +186,23 @@ export const area: PostgresArea = {
       },
       {
         name: "keeps a body a person is still on, rewritten without the organisation's terms",
-        until: U.suggested,
+        until: U.buildErase,
       },
       {
         name: "a person erase still drops the body of an email the organisation is still on",
-        until: U.suggested,
+        until: U.buildErase,
       },
-      { name: "keeps the snippet only when the body cannot be rewritten", until: U.suggested },
+      { name: "keeps the snippet only when the body cannot be rewritten", until: U.buildErase },
       {
         name: "without blob storage, drops the reference (it cannot rewrite) and keeps the snippet",
-        until: U.suggested,
+        until: U.buildErase,
       },
-      { name: "re-applies an erasure after a restore brings the record back", until: U.folded },
+      { name: "re-applies an erasure after a restore brings the record back", until: U.buildErase },
     ],
     "test/erase.test.ts": [
       {
         name: "hard-deletes the person and redacts their personal data in the audit log",
-        until: U.folded,
+        until: U.buildErase,
       },
       {
         name: "still refuses ordinary updates and deletes of audit rows afterwards",
@@ -226,16 +210,16 @@ export const area: PostgresArea = {
       },
       {
         name: "erases records that were merged into the person, and works from Trash",
-        until: U.outsideMatch,
+        until: U.minors,
       },
       {
         name: "is admin-only and hard-deletes the organisation with its domains and affiliations",
         until: U.buildErase,
       },
-      { name: "leaves no personal data in audit content or the search index", until: U.folded },
+      { name: "leaves no personal data in audit content or the search index", until: U.buildErase },
       {
         name: "redacts pending actions that touch or mention the person and rejects waiting ones",
-        until: U.folded,
+        until: U.buildErase,
       },
     ],
     "test/folded-address.test.ts": [
@@ -248,20 +232,23 @@ export const area: PostgresArea = {
     "test/merge.test.ts": [
       {
         name: "moves emails, phones, affiliations, activities, tasks and tags onto the survivor",
-        until: U.outsideMatch,
+        until: U.minors,
       },
       {
         name: "gives the survivor the merged person's primary job when it has none",
-        until: U.outsideMatch,
+        until: U.minors,
       },
     ],
     "test/note-kinds.test.ts": [
-      { name: "an erase scrubs a surviving note's sections as well as its body", until: U.folded },
+      {
+        name: "an erase scrubs a surviving note's sections as well as its body",
+        until: U.buildErase,
+      },
     ],
     "test/parties.test.ts": [
       {
         name: "merge moves the merged person's parties to the one kept, once per role",
-        until: U.outsideMatch,
+        until: U.minors,
       },
       {
         name: "erase takes the erased person's parties, and clears another party's note naming them",
@@ -271,11 +258,11 @@ export const area: PostgresArea = {
     "test/person-codes.test.ts": [
       {
         name: "erase removes the Person's codes, cards, PIN and the dependants' codes on their app",
-        until: U.folded,
+        until: U.buildErase,
       },
       {
         name: "merge moves cards to the survivor and keeps the survivor's PIN",
-        until: U.notesScope,
+        until: U.minors,
       },
       {
         name: "one identification runs a bounded handful of statements, each with few bound values",
@@ -289,7 +276,7 @@ export const area: PostgresArea = {
       },
       {
         name: "a merge takes a note's files to the survivor: they follow their note",
-        until: U.notesScope,
+        until: U.minors,
       },
     ],
     "test/record.test.ts": [{ name: "stores every type and reads it back", until: U.related }],
@@ -300,23 +287,22 @@ export const area: PostgresArea = {
       },
       {
         name: "record reads, writes, lists, query.sql, search, export and the audit hold none of it",
-        until: U.querySql,
+        until: U.queryCatalogue,
       },
       {
         name: "erasing the author deletes their values; another's words naming them lose the terms",
-        until: U.folded,
+        until: U.buildErase,
       },
       // the Trash purge.
       { name: "purging a Person from the Trash deletes the values they wrote", until: U.bookings },
-      // the author's read.
       {
         name: "1: an object's rename takes its restricted values with it, and erase still reaches them",
-        until: U.visRecords,
+        until: U.buildErase,
       },
       // follows from the case before it (its object renamed).
       {
         name: "2: a record erase deletes through a required relation loses its values, whoever wrote them",
-        until: U.visRecords,
+        until: U.buildErase,
       },
     ],
     "test/restricted-permissions.test.ts": [

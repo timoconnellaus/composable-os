@@ -3,7 +3,6 @@
 // and ./README.md says how a file joins.
 import type { PostgresArea } from "./area.ts";
 
-const RECORDS = "the records area";
 const COMMERCE = "the commerce area";
 // Wraps env.DB in a Proxy to land a write between a read and a batch: D1 only until the foundation
 // gives a hook over the handle for both databases.
@@ -37,18 +36,20 @@ export const area: PostgresArea = {
     "test/accounting-settings.test.ts": [
       { name: "keeps the count the runner made between the read and the write", until: METER },
     ],
-    // The erase reaches the pending actions through records/erase.ts's instr().
     "test/finance-day-summaries.test.ts": [
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "a person's name leaves every closed version's refunds; figures and entries stay",
-        until: RECORDS,
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
-    // The erase folds customer emails with instr() (records' erase).
     "test/finance-order.test.ts": [
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "a reopen's reason is erased with the person it names; nothing else of the version changes",
-        until: RECORDS,
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     "test/finance-payouts-outage.test.ts": [
@@ -67,19 +68,23 @@ export const area: PostgresArea = {
       },
     ],
     "test/finance-review.test.ts": [
-      // The erase reaches the pending actions through records/erase.ts's instr().
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "a guest's address is not kept in a closed Refunds row, which the erase reaches by Person only",
-        until: RECORDS,
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "an erase between the close's read and its batch fails the close; retried, the name is gone",
-        until: RECORDS,
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
       // Reads April's entries, which the case before closes after its erase.
       {
         name: "a member granted finance:read reads over a read-scope MCP connection, never the file",
-        until: RECORDS,
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     // Wraps env.DB in a Proxy to land the first close between the settings' read and batch.

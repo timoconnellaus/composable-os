@@ -41,44 +41,50 @@ export const area: PostgresArea = {
   ],
   knownFailures: {
     "test/account-delete.test.ts": [
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
+      // The test expects a flag as 1; Postgres returns true.
       {
         name: "ends the subscription at the period's end, cancels the order, disables and tells admins",
-        until: "the records area",
+        until: "the outside area: the test compares a flag to 1 (read it with flag())",
       },
     ],
     "test/claimants.test.ts": [
-      // a transition: records/transitions.ts `IS ?`, or the erase in records/erase.ts.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "erasing a Person gives back the places their bookings held, kept or deleted",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     "test/contact.test.ts": [
-      // person.erase: records/erase.ts instr and jsonb ||.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "erase deletes a Person's choices; a number's STOP stays as a hash",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
-      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts).
+      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
       {
         name: "a stop on the duplicate stays a stop the survivor's later choices do not undo (B1)",
-        until: "the records area",
+        until:
+          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
-      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts).
+      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
       {
         name: "a stop on one side and a later member's off on the other is still a stop (B1)",
-        until: "the records area",
+        until:
+          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
-      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts).
+      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
       {
         name: "a stop link of the merged-away Person stops the survivor; one of a Person in the Trash does nothing (B2)",
-        until: "the records area",
+        until:
+          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
-      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts).
+      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
       {
         name: "a merge keeps the later choice, and a stop on either side",
-        until: "the records area",
+        until:
+          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
     ],
     "test/customer-email-change.test.ts": [
@@ -87,62 +93,73 @@ export const area: PostgresArea = {
         name: "a Person with twenty addresses changes theirs with every statement under 100 variables",
         until: "the foundation's statement meter",
       },
-      // records/erase.ts reads core_pending_action with instr.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "A moves away from an address, B signs up with it, erasing A leaves B's account",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
-      // records/erase.ts reads core_pending_action with instr.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "the same holds for an address staff moved by editing A's emails",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
-      // records/erase.ts reads core_pending_action with instr.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "an account signed up with A's old address and not linked yet is not A's either",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
-      // records/erase.ts reads core_pending_action with instr.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "an address A moved away from that nobody took is erased with A",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     "test/customer-erase.test.ts": [
-      // records/erase.ts reads core_pending_action with instr.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "erasing the person closes the request (audited) and deletes it",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
-      // records/erase.ts reads core_pending_action with instr.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "leaves no customer row, session, code, invite or request, and lists the address as erased",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
-      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts, records/erase-stores.ts).
+      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
       {
         name: "moves the duplicate's account to the survivor",
-        until: "the records area",
+        until:
+          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
-      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts, records/erase-stores.ts).
+      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
       {
         name: "once staff disable one, deletes the disabled account and keeps the other on the survivor",
-        until: "the records area",
+        until:
+          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
-      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts, records/erase-stores.ts).
+      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
       {
         name: "links an account waiting for the merge to the survivor",
-        until: "the records area",
+        until:
+          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
-      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts, records/erase-stores.ts).
+      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
       {
         name: "leaves a waiting account waiting when the survivor already has one",
-        until: "the records area",
+        until:
+          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
-      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts, records/erase-stores.ts).
+      // The merge moves a minor's mark with INSERT OR IGNORE (agreements/people.ts).
       {
         name: "moves the duplicate's erase request to the survivor",
-        until: "the records area",
+        until:
+          "the bookings area: agreements/people.ts's INSERT OR IGNORE into core_agreement_minor",
       },
     ],
     "test/customer-pipeline.test.ts": [
@@ -153,29 +170,32 @@ export const area: PostgresArea = {
       },
     ],
     "test/intake-forms-pack.test.ts": [
-      // records/transitions.ts writes `state IS ?` (a transition on Postgres).
+      // The test expects a flag as 1; Postgres returns true.
       {
         name: "is titled after its form, keeps the rating and marks a ticked 'keep me updated'",
-        until: "the records area",
+        until: "the outside area: the test compares a flag to 1 (read it with flag())",
       },
     ],
     "test/intake-links.test.ts": [
-      // person.erase: records/erase.ts.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "deletes a Person's links and their tokens",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     "test/outside-file-review.test.ts": [
-      // person.erase: records/erase.ts concatenates jsonb with ||.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "keeps nothing of them: hidden characters, compatibility forms, case, quotes, brackets, a new id",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
-      // person.erase: records/erase.ts concatenates jsonb with ||.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "drops a booking whose row gives a new id and an erased person's address",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
       // builds a Proxy over env.DB.
       {
@@ -189,15 +209,17 @@ export const area: PostgresArea = {
       },
     ],
     "test/outside-file.test.ts": [
-      // person.erase: records/erase.ts concatenates jsonb columns of core_pending_action with ||.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "keeps nothing of them by the same ref, a new ref on their address, or their ref on a new address, and says how many",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
-      // person.erase: records/erase.ts concatenates jsonb with ||.
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "drops an erased member's bookings and an erased coach from a timetable, and scrubs the coach's name from titles",
-        until: "the records area",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     "test/outside.test.ts": [

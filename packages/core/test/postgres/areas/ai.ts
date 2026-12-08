@@ -38,11 +38,12 @@ export const area: PostgresArea = {
     "test/memory.test.ts",
   ],
   knownFailures: {
-    // person.erase: records/erase-stores.ts folds emails with instr().
     "test/ai-embeddings.test.ts": [
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "removes the person's vectors, their activities' vectors and summaries about them",
-        until: "the records area (records/erase-stores.ts)",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
     // The plan in the tenant tag: entitlements.ts parseEntitlements JSON.parses the jsonb row.
@@ -74,11 +75,12 @@ export const area: PostgresArea = {
         until: "the extensions area (extensions/intent.ts)",
       },
     ],
-    // person.erase: records/erase-stores.ts folds emails with instr().
     "test/memory.test.ts": [
+      // The erase scans builder changes (build/erase.ts): jsonb joined with || as text.
       {
         name: "deletes lines that name the erased person, by ref, by term and in a team line's history",
-        until: "the records area (records/erase-stores.ts)",
+        until:
+          "the extensions area: build/erase.ts's core_build_change scan (jsonb in a text concatenation)",
       },
     ],
   },
