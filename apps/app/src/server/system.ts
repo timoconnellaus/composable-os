@@ -23,9 +23,15 @@ export const startHelloWorkflow = createServerFn({ method: "POST" })
       ? await resolveActingUser(createCrmDb(requestEnv().DB), principal)
       : null;
     if (user?.role !== "admin") throw new ForbiddenError("Only an admin starts the hello workflow");
-    return runner(requestEnv()).startHelloWorkflow(data.name);
+    // A plain copy of the RPC result: the stub's own `Disposable` is not serializable (it shows in
+    // the types once a module that imports `pg`, and so Node's types, is in the program).
+    const { id } = await runner(requestEnv()).startHelloWorkflow(data.name);
+    return { id };
   });
 
 export const getHelloWorkflowStatus = createServerFn({ method: "GET" })
   .validator((input: { id: string }) => ({ id: String(input.id) }))
-  .handler(async ({ data }) => runner(requestEnv()).helloWorkflowStatus(data.id));
+  .handler(async ({ data }) => {
+    const { id, status, output, error } = await runner(requestEnv()).helloWorkflowStatus(data.id);
+    return { id, status, output, error };
+  });
