@@ -162,7 +162,9 @@ const STAGING_IDS = { ios: "com.example.gym.staging", android: "com.example.gym.
 /** A gym's client repo with the app ready for the stores. */
 async function gym() {
   const files = Object.fromEntries(
-    [...collectClientKit(root, repositoryPackIds(root), { products: releasedProducts() })].map(([p, b]) => [p, decode(b)]),
+    [...collectClientKit(root, repositoryPackIds(root), { products: releasedProducts() })].map(
+      ([p, b]) => [p, decode(b)],
+    ),
   );
   await world.github.publish(await buildFixtureRelease({ version: "1.0.0", client: files }));
   dir = join(mkdtempSync(join(scratchRoot, "app-")), "gym");

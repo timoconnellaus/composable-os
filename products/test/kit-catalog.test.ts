@@ -27,7 +27,8 @@ beforeAll(async () => {
   kit = JSON.parse(JSON.stringify(kitCatalog(carried))) as KitCatalog;
   const out = process.env.COS_CATALOG_JSON;
   if (out) writeFileSync(out, `${JSON.stringify(kitCatalog(carried), null, 2)}\n`);
-});
+  // Loading every pack and core's registry takes seconds; more on a busy CI runner.
+}, 60_000);
 
 /** The repository's own demos and scenarios, which catalog.json leaves out. */
 const own = (catalog: Catalog) => ({

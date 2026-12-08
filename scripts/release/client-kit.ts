@@ -105,10 +105,7 @@ export function collectClientKit(
   kit.set("packs.json", new TextEncoder().encode(`${JSON.stringify([...packs].sort())}\n`));
   // The products it carries (ADR 1002): an upgrade to a release that lacks a client's product, or
   // one of its additions, is refused before anything changes.
-  kit.set(
-    "products.json",
-    new TextEncoder().encode(`${JSON.stringify(products, null, 2)}\n`),
-  );
+  kit.set("products.json", new TextEncoder().encode(`${JSON.stringify(products, null, 2)}\n`));
   if (catalog) {
     kit.set("catalog.json", new TextEncoder().encode(`${JSON.stringify(catalog, null, 2)}\n`));
   }

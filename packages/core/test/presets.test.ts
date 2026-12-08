@@ -5,11 +5,7 @@
 import { env } from "cloudflare:workers";
 import { hosts } from "@composable-os/hosts";
 import { host } from "@composable-os/hosts/active";
-import {
-  CORE_ROLE_KEYS,
-  CORE_SCREEN_KEYS,
-  CORE_SCREEN_PACK,
-} from "@composable-os/products";
+import { CORE_ROLE_KEYS, CORE_SCREEN_KEYS, CORE_SCREEN_PACK } from "@composable-os/products";
 import { PRODUCT_IDS } from "@composable-os/products/built";
 import { afterEach, describe, expect, it } from "vitest";
 import { sha256Hex } from "../src/digest.ts";

@@ -31,8 +31,8 @@ import {
 } from "@composable-os/product";
 import {
   checkBespokeProduct,
-  type Menu,
   type KitProduct,
+  type Menu,
   type PackFacts,
   type ProductIssue,
   packFacts,
@@ -1723,12 +1723,6 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
   }
   const root = resolve(str(flags, "dir") ?? process.cwd());
   const product = await loadClientProduct(root);
-  if (product.menu) {
-    io.err(
-      "product.ts has a menu already: it is this product's own, so change it there. Nothing was changed.",
-    );
-    return 1;
-  }
   // The products of the release this repo is on (its client kit's products.json, stage 92 Part
   // B): what the platform ships at that version, never a catalogue compiled into cos.
   const { kit, version } = await fetchKit(
@@ -1756,6 +1750,12 @@ export async function productCopy(positional: string[], flags: Flags, deps: Deps
     return 1;
   }
   const menu = source.menu;
+  if (product.menu) {
+    io.err(
+      "product.ts has a menu already: it is this product's own, so change it there. Nothing was changed.",
+    );
+    return 1;
+  }
   const file = join(root, "product.ts");
   const before = readFileSync(file, "utf8");
   const packs = [...source.packs, ...product.packs.filter((p) => !source.packs.includes(p))];

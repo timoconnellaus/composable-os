@@ -53,8 +53,8 @@ import {
   loadHost,
   PRODUCTS_ENV,
 } from "@composable-os/product/node";
-import { type KitCatalog, kitProducts, type Product } from "@composable-os/products";
 import { repositoryPackIds } from "@composable-os/product/packs";
+import { type KitCatalog, kitProducts, type Product } from "@composable-os/products";
 import {
   assertUnresolved,
   assetHash,
@@ -249,12 +249,10 @@ function kitCatalogOf(productEnv: Record<string, string>): KitCatalog {
   const dir = mkdtempSync(join(tmpdir(), "cos-catalog-"));
   try {
     const file = join(dir, "catalog.json");
-    run(
-      join(ROOT, "products"),
-      "pnpm",
-      ["exec", "vitest", "run", "test/kit-catalog.test.ts"],
-      { ...productEnv, COS_CATALOG_JSON: file },
-    );
+    run(join(ROOT, "products"), "pnpm", ["exec", "vitest", "run", "test/kit-catalog.test.ts"], {
+      ...productEnv,
+      COS_CATALOG_JSON: file,
+    });
     return JSON.parse(readFileSync(file, "utf8")) as KitCatalog;
   } finally {
     rmSync(dir, { recursive: true, force: true });

@@ -16,7 +16,9 @@ const dataset: DemoDataset = {
 
 describe("demo datasets", () => {
   it("name the setup keys their steps use, each once, by product", () => {
-    expect(setupKeys(dataset.steps({ anchor: "2026-12-01", timeZone: "UTC", currency: "AUD", seed: 1 }))).toEqual(["kind", "place"]);
+    expect(
+      setupKeys(dataset.steps({ anchor: "2026-12-01", timeZone: "UTC", currency: "AUD", seed: 1 })),
+    ).toEqual(["kind", "place"]);
     expect(demoSetupKeys({ fixture: dataset })).toEqual({ fixture: ["kind", "place"] });
     expect(demoSetupKeys({})).toEqual({});
   });

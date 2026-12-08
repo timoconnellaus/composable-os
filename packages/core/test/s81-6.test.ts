@@ -7,7 +7,7 @@
 // The bucket here answers for any key that names the hash, so the test fixes the object's shape
 // (the product as JSON, its bytes hashing to the var) and not where in BLOBS it is kept.
 import { env } from "cloudflare:workers";
-import { type Product } from "@composable-os/products";
+import type { Product } from "@composable-os/products";
 import { PRODUCTS } from "@composable-os/products/built";
 import { screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";

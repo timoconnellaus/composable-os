@@ -5,7 +5,14 @@
 // events then make the membership, the shipment and the tickets, as for a real payment. Run only
 // when the demo's payments are the pretend provider (`PAYMENTS_STEP`); with a real provider
 // connected they are skipped and the result says so.
-import { type DemoStep, FAIL_CHARGE_STEP, type Find, PAYMENTS_STEP, type Random, ref } from "@composable-os/demo-data";
+import {
+  type DemoStep,
+  FAIL_CHARGE_STEP,
+  type Find,
+  PAYMENTS_STEP,
+  type Random,
+  ref,
+} from "@composable-os/demo-data";
 import type { Member } from "./members.ts";
 import { PLANS } from "./members.ts";
 

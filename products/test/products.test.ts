@@ -3,6 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { iconNames } from "lucide-react/dynamic";
 import { beforeAll, describe, expect, it } from "vitest";
+import { PRODUCT_IDS, PRODUCTS, productById, releasedProducts } from "../src/built.ts";
 import {
   type Catalog,
   checkHistory,
@@ -13,7 +14,6 @@ import {
   type Released,
   SCENARIOS_PENDING,
 } from "../src/index.ts";
-import { PRODUCT_IDS, PRODUCTS, productById, releasedProducts } from "../src/built.ts";
 import { carriedCatalog } from "./carried.ts";
 
 const gym = PRODUCTS.gym as Product;

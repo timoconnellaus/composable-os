@@ -2798,6 +2798,8 @@ describe("a client's product and additions, checked and carried (stage 81 step 3
       ]),
     ],
     requires: { courses: ["programs", "content"], offers: ["memberships"] },
+    // Its products.json (stage 92 Part B): what a client's product is checked against.
+    products: releasedProducts(),
   };
   const settingOf = async (client: string, name: string) =>
     (

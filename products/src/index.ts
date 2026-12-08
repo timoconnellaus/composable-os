@@ -39,6 +39,15 @@ export {
   coreRecordSections,
 } from "./core-pages.ts";
 export {
+  catalogFromKit,
+  catalogueProblems,
+  type KitCatalog,
+  type KitProduct,
+  kitCatalog,
+  kitProductLookup,
+  kitProducts,
+} from "./kit.ts";
+export {
   defineProduct,
   itemRef,
   type Menu,
@@ -77,13 +86,4 @@ export {
   setupReferences,
   setupRefusal,
 } from "./setup.ts";
-export {
-  catalogFromKit,
-  catalogueProblems,
-  type KitCatalog,
-  type KitProduct,
-  kitCatalog,
-  kitProductLookup,
-  kitProducts,
-} from "./kit.ts";
 export { checkSetup } from "./setup-check.ts";

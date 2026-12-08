@@ -239,11 +239,15 @@ interface Seen {
 }
 
 /** What the client sees now: its product's, or (before one) its own packs and preset rows. */
-function seenNow(own: Readonly<Record<string, string>>, catalogue: PackCatalogue | null | undefined): Seen {
+function seenNow(
+  own: Readonly<Record<string, string>>,
+  catalogue: PackCatalogue | null | undefined,
+): Seen {
   const name = own.COS_CLIENT_NAME ?? null;
   if (own.COS_PRODUCT) {
     return {
-      packs: clientPacksOf(own.COS_PRODUCT, own.COS_ADDITIONS, releaseProductLookup(catalogue)) ?? [],
+      packs:
+        clientPacksOf(own.COS_PRODUCT, own.COS_ADDITIONS, releaseProductLookup(catalogue)) ?? [],
       menu: own.COS_PRODUCT,
       name,
     };
@@ -323,7 +327,13 @@ export async function productCommand(
     return 0;
   }
   await confirmFor(ctx, id, `This will ${what}`);
-  await setClientProduct(ctx.registry, id, product, moved.additions, releaseProductContext(ctx.packs));
+  await setClientProduct(
+    ctx.registry,
+    id,
+    product,
+    moved.additions,
+    releaseProductContext(ctx.packs),
+  );
   ctx.io.out(`${id} runs ${product}. ${REFRESH_NOTE}`);
   return 0;
 }

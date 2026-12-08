@@ -7,8 +7,8 @@
 //     the business's own and skips), and nothing else changes or fails.
 // The products' scenarios (`products/<id>/scenarios/`) walk the business's days on the same host.
 import { describe, expect, it } from "vitest";
-import { DEMO_PENDING } from "../check.ts";
 import { productById } from "../built.ts";
+import { DEMO_PENDING } from "../check.ts";
 import type { Product } from "../product.ts";
 import { editEverySetUpRecord, type ProductHost, productHost } from "./index.ts";
 

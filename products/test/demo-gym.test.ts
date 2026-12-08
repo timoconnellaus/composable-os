@@ -1,7 +1,8 @@
 // The demo gym's dataset as data: the same steps for the same anchor and seed, unique keys, every
 // ref naming an earlier step, dates relative to the anchor, and no set-up record of its own.
-import { describe, expect, it } from "vitest";
+
 import { DEMO_SEED, demoSetupKeys, isFind, isRef } from "@composable-os/demo-data";
+import { describe, expect, it } from "vitest";
 import { DEMO_DATASETS, demoDataset } from "../src/built.ts";
 
 const options = {

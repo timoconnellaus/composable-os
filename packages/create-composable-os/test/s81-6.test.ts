@@ -10,10 +10,11 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repositoryPackIds } from "@composable-os/product/packs";
-import type { Product } from "@composable-os/products";
+import type { KitProduct, Product } from "@composable-os/products";
 import { PRODUCTS, releasedProducts } from "@composable-os/products/built";
 
 const gym = PRODUCTS.gym as Product;
+
 import { buildFixtureRelease } from "@composable-os/release/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { collectClientKit } from "../../../scripts/release/client-kit.ts";
@@ -39,9 +40,13 @@ beforeEach(async () => {
 });
 afterEach(() => world.server.close());
 
-async function publish(version: string) {
+/** A release whose kit's products.json carries `products` (the build's catalogue unless given). */
+async function publish(version: string, products: Record<string, KitProduct> = releasedProducts()) {
   const client = Object.fromEntries(
-    [...collectClientKit(root, repositoryPackIds(root), { products: releasedProducts() })].map(([p, b]) => [p, decode(b)]),
+    [...collectClientKit(root, repositoryPackIds(root), { products })].map(([p, b]) => [
+      p,
+      decode(b),
+    ]),
   );
   await world.github.publish(await buildFixtureRelease({ version, client }));
 }
@@ -151,6 +156,36 @@ describe("cos product copy", () => {
     const copied = await cos("product", "copy", "salon");
     expect(copied.code).not.toBe(0);
     expect(copied.output).toContain("salon");
+    expect(read(dir, "product.ts")).toBe(before);
+  });
+
+  it("copies from the products of the release the repo is on, never from cos's own (stage 92 Part B)", async () => {
+    // A release that carries a product this cos was not built with, and not the gym.
+    const { gym: carried } = releasedProducts();
+    await publish("1.0.0", { salon: { ...(carried as KitProduct), label: "Salon" } });
+    const dir = await created();
+    const refused = await cos("product", "copy", "gym");
+    expect(refused.code).not.toBe(0);
+    expect(refused.output).toContain('ships no product "gym" at 1.0.0 (it ships salon)');
+    const copied = await cos("product", "copy", "salon");
+    expect(copied.code, copied.output).toBe(0);
+    expect(copied.output).toContain("Copied the Salon product's menu");
+    const product = (await loadClientProduct(dir)) as { menu?: unknown };
+    expect(product.menu).toEqual(JSON.parse(JSON.stringify(gym.menu)));
+  });
+
+  it("says a release whose kit carries no menus is too old to copy from, and changes nothing", async () => {
+    // products.json as a kit from before stage 92 wrote it: packs, retired packs and parts only.
+    const { gym: carried } = releasedProducts();
+    const { packs, retired, features } = carried as KitProduct;
+    await publish("1.0.0", {
+      gym: { packs, ...(retired ? { retired } : {}), ...(features ? { features } : {}) },
+    });
+    const dir = await created();
+    const before = read(dir, "product.ts");
+    const copied = await cos("product", "copy", "gym");
+    expect(copied.code).not.toBe(0);
+    expect(copied.output).toContain("too old to copy a product from");
     expect(read(dir, "product.ts")).toBe(before);
   });
 });

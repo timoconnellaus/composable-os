@@ -5,6 +5,7 @@
 // needs, never listed).
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { PRODUCTS, releasedProducts } from "../src/built.ts";
 import {
   type Catalog,
   checkHistory,
@@ -12,7 +13,6 @@ import {
   type Product,
   type Released,
 } from "../src/index.ts";
-import { PRODUCTS, releasedProducts } from "../src/built.ts";
 import { carriedCatalog } from "./carried.ts";
 
 const gym = PRODUCTS.gym as Product;

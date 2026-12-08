@@ -19,6 +19,7 @@ import {
   readClientSettings,
   setClientSetting,
 } from "@composable-os/db/registry-writes";
+import type { KitProduct } from "@composable-os/products";
 import { productById, releasedProducts } from "@composable-os/products/built";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -401,6 +402,33 @@ describe("a client's product, COS_PRODUCT (stage 81 step 3)", () => {
     const settings = (await readRegistry(registry)).settings;
     expect(settings.get("gym-a" as ClientId)?.COS_PRODUCT).toBe("crm");
     expect(settings.get("gym-b" as ClientId)?.COS_PRODUCT).toBe("gym");
+  });
+
+  it("is checked against the release's products.json, never against cos's own (stage 92 Part B)", async () => {
+    // A release that carries a product this cos was not built with, and not the gym.
+    const { gym: carried } = releasedProducts();
+    const salon: PackCatalogue = {
+      ...release,
+      carried: [...release.carried, ...(carried?.packs ?? [])],
+      products: { salon: { ...(carried as KitProduct), label: "Salon" } },
+    };
+    expect(addSettingsProblems({ COS_PRODUCT: "salon" }, salon)).toEqual([]);
+    expect(addSettingsProblems({ COS_PRODUCT: "gym" }, salon)[0]).toMatch(
+      /COS_PRODUCT: one of the release's products \(salon\)/,
+    );
+    expect(addSettingsProblems({ COS_PRODUCT: "salon", COS_ADDITIONS: "ofers" }, salon)[0]).toMatch(
+      /COS_ADDITIONS names ofers, which this release does not carry/,
+    );
+    await addClient(ctx({ packs: salon }), { id: "gym-b", settings: { COS_PRODUCT: "salon" } });
+    expect((await own("gym-b")).COS_PRODUCT).toBe("salon");
+    // A release whose kit names no products: none may be named.
+    const none: PackCatalogue = { carried: release.carried, requires: release.requires };
+    expect(addSettingsProblems({ COS_PRODUCT: "crm" }, none)[0]).toMatch(
+      /one of the release's products, and it names none/,
+    );
+    await expect(
+      addClient(ctx({ packs: none }), { id: "gym-c", settings: { COS_PRODUCT: "crm" } }),
+    ).rejects.toThrow(/names no products/);
   });
 });
 

@@ -1661,7 +1661,11 @@ async function exportedPacks(
     const additions = (await clientSetting(registry, id, "COS_ADDITIONS")) ?? "";
     // With the packs its environment derives from them, for a reader of the export (an import
     // reads the product and additions).
-    return { product, additions, packs: (clientPacksOf(product, additions, releaseProductLookup(catalogue)) ?? []).join(",") };
+    return {
+      product,
+      additions,
+      packs: (clientPacksOf(product, additions, releaseProductLookup(catalogue)) ?? []).join(","),
+    };
   }
   return { packs: (await clientSetting(registry, id, "COS_PACKS")) ?? "" };
 }

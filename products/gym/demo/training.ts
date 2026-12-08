@@ -2,7 +2,15 @@
 // class program and client programs, written in the shorthand coaches type and published;
 // assigned weeks ago, with sessions done and sets logged on their days; and two courses, one a
 // beginners' course given to members.
-import { addDays, type DemoOptions, type DemoStep, imports, localInstant, type Random, ref } from "@composable-os/demo-data";
+import {
+  addDays,
+  type DemoOptions,
+  type DemoStep,
+  imports,
+  localInstant,
+  type Random,
+  ref,
+} from "@composable-os/demo-data";
 import type { Member } from "./members.ts";
 
 type Measure = "reps" | "time" | "hold" | "weight_reps";

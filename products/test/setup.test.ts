@@ -2,6 +2,7 @@
 // packs and core really offer, and `checkHistory` holds it to what releases shipped.
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { PRODUCTS } from "../src/built.ts";
 import {
   type Catalog,
   CORE_SETTINGS_NOT_SETUP,
@@ -18,7 +19,6 @@ import {
   setupReferences,
   setupRefusal,
 } from "../src/index.ts";
-import { PRODUCTS } from "../src/built.ts";
 import { carriedCatalog, carriedOperations } from "./carried.ts";
 import { fixtureProduct, fixtureReleased, fixtureSetup } from "./fixtures/fixture-product.ts";
 

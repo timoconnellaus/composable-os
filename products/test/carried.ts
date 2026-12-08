@@ -5,9 +5,9 @@
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { demoSetupKeys } from "@composable-os/demo-data";
 import { repositoryPackIds } from "@composable-os/product/packs";
 import { type Extension, toManifest } from "@composable-os/sdk";
-import { demoSetupKeys } from "@composable-os/demo-data";
 import { DEMO_DATASETS } from "../src/built.ts";
 import { type CarriedOperation, type Catalog, catalogOf } from "../src/index.ts";
 

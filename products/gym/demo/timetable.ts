@@ -1,7 +1,17 @@
 // The demo gym's timetable: rooms, class types, coaches (with no account: they never sign in), the
 // weekly classes, and the classes the host itself generates from them, as its timetable does,
 // from nine weeks back (so eight weeks of history) to eight weeks ahead.
-import { addDays, type DemoOptions, type DemoStep, type Find, imports, localInstant, ref, weekday, WEEKDAY_KEYS } from "@composable-os/demo-data";
+import {
+  addDays,
+  type DemoOptions,
+  type DemoStep,
+  type Find,
+  imports,
+  localInstant,
+  ref,
+  WEEKDAY_KEYS,
+  weekday,
+} from "@composable-os/demo-data";
 import { COACHES } from "./names.ts";
 
 export const ROOMS = [

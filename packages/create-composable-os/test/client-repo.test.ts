@@ -47,7 +47,9 @@ const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 /** The real client kit, as a release builds it (every pack carried), with `change` applied. */
 function kit(change: (files: Record<string, string>) => void = () => {}) {
   const files = Object.fromEntries(
-    [...collectClientKit(root, repositoryPackIds(root), { products: releasedProducts() })].map(([p, b]) => [p, decode(b)]),
+    [...collectClientKit(root, repositoryPackIds(root), { products: releasedProducts() })].map(
+      ([p, b]) => [p, decode(b)],
+    ),
   );
   // A block, so cos add and cos diff have one to work on in every fixture release.
   files["blocks/greeting/block.json"] = JSON.stringify({
