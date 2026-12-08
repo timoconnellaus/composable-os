@@ -81,14 +81,17 @@ its own theme uses. The Foundations page shows each mode's colours.
   `chromeMuted`, `chromeBorder` and `chromeCurrent` for the tab bar. In the default theme they
   point at `background`, `foreground` and the rest. A phone app's shell binds its
   `HomeIndicator` to `chrome` and `chromeText`.
-- **What marks "needs you"** is `attention`; the warning box takes `warning-bg`, `warning-border`
-  and `warning-foreground`. A theme keeps them apart from its brand colour. A screen has one warning
-  colour (U49), so a theme whose `attention` is not the `destructive` red changes both.
+- **The dot beside a slice** is `attention`: the slice has something waiting. The warning box takes
+  `warning-bg`, `warning-border` and `warning-foreground`. A screen has one warning colour (U49),
+  the `destructive` red, and it marks one fact once: the row that needs the person. The dot is a
+  different fact from the row's mark, so a theme with one warning colour does not draw it in that
+  colour.
 - **A theme changes only what is bound to a variable.** Corner sizes and font weights are fixed
   numbers in the components. A theme that needs to change one first binds it to a variable in
   the library, with the default theme's value unchanged.
 - **The Tradies theme** is hi-vis yellow (`#ddf924`, words on it `#171613`) on a charcoal sidebar,
-  top bar and tab bar (`#171613`, in dark `#070604`), with warm greys. Its `attention` is the `destructive` red.
+  top bar and tab bar (`#171613`, in dark `#070604`), with warm greys. Its `attention` is its brand
+  yellow, so red is left to the row.
 
 ## Working on a file
 
