@@ -47,16 +47,33 @@ import { fileURLToPath } from "node:url";
  * `group` names a package split across several shards; `after` runs once the tests pass.
  * `concurrency` caps how many packages run at once (as `pnpm test --concurrency=2` did).
  */
-// The shards that run a Postgres suite (every core shard, packages/core/scripts/test.mjs; and "the
-// rest", @composable-os/db) get the Postgres service container in .github/workflows/ci.yml, by name.
+// The shards that run a Postgres suite (core's Postgres shards, packages/core/scripts/test.mjs; and
+// "the rest", @composable-os/db) get the Postgres service container in .github/workflows/ci.yml, by
+// name.
+//
+// Core's suite runs twice until the switch (stage 67): on D1 in thirds, and its Postgres run (the
+// files step 5's areas list, packages/core/test/postgres/areas/) in shards of its own, so the
+// Postgres files, each building its own schema (a few seconds a file), never lengthen the D1 thirds
+// and grow by adding a shard. A package split into two runs names each run's `suite` (`--db=…`,
+// which core's test script reads); `--check` accepts a package in two groups only so.
+/** Core's Postgres shards: one more as the areas' lists fill (all 331 files: about 25 minutes). */
+export const CORE_POSTGRES_SHARDS = 2;
 const NAMED = [
   ...[1, 2, 3].map((i) => ({
     name: `core ${i}/3`,
     group: "core",
+    suite: "d1",
     filter: ["@composable-os/core"],
-    args: [`--shard=${i}/3`],
+    args: ["--db=d1", `--shard=${i}/3`],
     // Core's second third holds its slowest file (http-isolation).
     critical: i === 2,
+  })),
+  ...Array.from({ length: CORE_POSTGRES_SHARDS }, (_, k) => ({
+    name: `core postgres ${k + 1}/${CORE_POSTGRES_SHARDS}`,
+    group: "core postgres",
+    suite: "postgres",
+    filter: ["@composable-os/core"],
+    args: ["--db=postgres", `--shard=${k + 1}/${CORE_POSTGRES_SHARDS}`],
   })),
   // The runner in three (apps/runner/scripts/test.mjs): its main suite split by file, the products
   // suite in the second, the two-client suite and the bundle budget in the third. Whole, it took
@@ -198,7 +215,11 @@ export function coverageProblems(all, runs) {
   for (const { shard, packages } of runs) {
     if (packages.length === 0) problems.push(`shard "${shard.name}" runs no tests`);
     const key = shard.group ?? shard.name;
-    const group = groups.get(key) ?? { shards: [], packages: new Set(packages) };
+    const group = groups.get(key) ?? {
+      shards: [],
+      packages: new Set(packages),
+      suite: shard.suite,
+    };
     group.shards.push(shard);
     if ([...group.packages].sort().join() !== [...packages].sort().join()) {
       problems.push(`the shards of "${key}" do not all run the same packages`);
@@ -207,7 +228,9 @@ export function coverageProblems(all, runs) {
   }
   for (const [key, { shards }] of groups) {
     if (shards.length === 1 && !shards[0].group) continue;
-    const parts = shards.map((s) => /^--shard=(\d+)\/(\d+)$/.exec(s.args?.join(" ") ?? ""));
+    const parts = shards.map((s) =>
+      (s.args ?? []).map((arg) => /^--shard=(\d+)\/(\d+)$/.exec(arg)).find(Boolean),
+    );
     const count = shards.length;
     const seen = parts.map((m) => (m && Number(m[2]) === count ? Number(m[1]) : 0));
     if (
@@ -225,7 +248,12 @@ export function coverageProblems(all, runs) {
   for (const pkg of all) {
     const keys = owners.get(pkg) ?? [];
     if (keys.length === 0) problems.push(`${pkg} has a test script but is in no shard`);
-    if (keys.length > 1) problems.push(`${pkg} is in more than one shard: ${keys.join(", ")}`);
+    // A package in two groups is one suite in each (core's D1 and Postgres runs), never the same.
+    const suites = keys.map((key) => groups.get(key)?.suite);
+    const bySuite = suites.every(Boolean) && new Set(suites).size === suites.length;
+    if (keys.length > 1 && !bySuite) {
+      problems.push(`${pkg} is in more than one shard: ${keys.join(", ")}`);
+    }
   }
   for (const pkg of owners.keys()) {
     if (!all.includes(pkg)) problems.push(`${pkg} is in a shard but \`pnpm test\` does not run it`);
