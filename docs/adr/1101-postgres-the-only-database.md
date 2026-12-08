@@ -54,7 +54,11 @@ to put at risk.
 7. **The stage 10 control plane is parked.** Deploying a host into a dispatch namespace is removed
    from the deploy engine. Sign-up and billing in front of the shared host is the shape to build
    if the hosted product is ever sold by sign-up (ADR 0465 leaves that open).
-8. **AWS goes to the front of the platform's work:** the move to Postgres (stage 67), then the
+8. **Postgres's own types.** Booleans, instants, dates, times and JSON become `boolean`,
+   `timestamptz`, `date`, `time` and `jsonb`; money stays whole minor units. Keeping SQLite's
+   shapes for the move was recommended as the smaller port and not chosen.
+9. **The Cloudflare fleet's Postgres is Neon.**
+10. **AWS goes to the front of the platform's work:** the move to Postgres (stage 67), then the
    host on Node (stage 68) and the stages after it.
 
 ## What stays Cloudflare's on the Cloudflare target
@@ -88,6 +92,6 @@ to put at risk.
   workflows is used on Cloudflare too.
 - **COS-69 becomes the removal of namespace host deploys,** not a fix for Workflows in a
   namespace.
-- **Not decided here:** which Postgres provider the Cloudflare fleet uses; whether dates,
-  booleans, money and JSON keep the shapes they have on SQLite; how the switch is made. Stage 67
-  asks all three.
+- **The move is a port of the code as well as the data.** With Postgres's own types, every query
+  and type that treats a boolean as 0 or 1, a date as text or JSON as a string changes.
+- **Not decided here:** how the switch is made. Stage 67 asks.

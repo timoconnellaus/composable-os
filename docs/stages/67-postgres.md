@@ -126,6 +126,8 @@ land every day until the switch.
 | 5 | **A client's writes run one at a time:** a unit of work is one transaction holding one lock for its client | 2026-11-26 |
 | 6 | **Search by words is Postgres full-text search** behind the same search operations | 2026-11-26 |
 | 7 | **One fleet for every product** | 2026-12-08 |
+| 8 | **The Cloudflare fleet's Postgres is Neon** | 2026-12-08, this spec's interview |
+| 9 | **Postgres's own types:** "properly move to postgres types". Booleans, dates, times and JSON stop being SQLite's integers and text. Keeping the SQLite shapes for the move was recommended and not chosen | 2026-12-08, this spec's interview |
 
 Withdrawn with ADR 1101: two databases behind one query layer, a twin migration set, a portable
 SQL subset for dashboards, core's suite on both databases, and "the build starts after stage 66
@@ -152,9 +154,9 @@ lands".
 - **Read, plan, one batch.** The shape core is written in does not change, and interactive
   transactions stay refused.
 - **A client is a schema.** The handle is made for one schema. No query names a schema.
-- **The same logical types, for the move** (question 2): a date is ISO text and a boolean is 0 or
-  1 on Postgres too, so application code, TypeScript types and the `rec_*` views move without
-  being rewritten.
+- **Postgres's own types** (decision 9): `boolean`, `timestamptz`, `date`, `time` and `jsonb`.
+  Every query, TypeScript type, `rec_*` view, formula and dashboard that treats a boolean as 0 or
+  1, a date as text or JSON as a string changes with it. This is the largest part of the stage.
 
 ## The model
 
@@ -182,11 +184,18 @@ What replaces the D1 result fields:
 | `rows_read` | Nothing. The 24 tests that hold a query to a cost are rewritten to hold it to a number of statements, or dropped with the reason |
 | SQLite's `changes()` inside a batch | A data-modifying `WITH … RETURNING` whose count the guard insert reads |
 
-Two conversions happen in the handle, each with tests:
+What the handle gives the code, each with tests:
 
-- **Values in.** A JavaScript boolean is sent as 0 or 1, as D1 does today.
-- **Values out.** `bigint` and `numeric` come back as JavaScript numbers, and a value past 2^53
-  throws instead of losing digits.
+- **Booleans** are `true` and `false`, in and out.
+- **Times and dates come back as strings, never JavaScript `Date`s:** a `timestamptz` as the
+  ISO-8601 UTC string the code holds today (`2026-12-08T00:00:00.000Z`), a `date` as
+  `YYYY-MM-DD`, a `time` as `HH:MM`. A `Date` would shift a calendar date by the machine's time
+  zone, and the strings are what the HTTP contract (ADR 0417), the SDK and the screens already
+  carry, so nothing above the database changes shape for dates.
+- **`jsonb` comes back parsed** and is sent as a value; the `JSON.parse` and `JSON.stringify`
+  around columns go.
+- **`bigint` and `numeric` come back as JavaScript numbers,** and a value past 2^53 throws
+  instead of losing digits.
 
 Raw statements are rewritten to `$1…` placeholders where they are touched; the handle does not
 translate `?`.
@@ -248,24 +257,34 @@ raises the same codes and returns `NULL` where SQLite says `RAISE(IGNORE)`, so n
   adding SQLite migrations until then (see The switch).
 - **One runner.** `applyMigrations(db: CrmDb, migrations)`, one batch per file. Postgres runs DDL
   inside the transaction, so a failed migration leaves the schema as it was.
-- **Type mapping.** The logical types stay the same (question 2):
+- **Type mapping** (decision 9):
 
-  | SQLite | Postgres | Why kept |
+  | SQLite | Postgres | Note |
   | --- | --- | --- |
-  | `TEXT` | `text`, compared by bytes (`COLLATE "C"`) | Ids, cursors and ISO dates sort as they do today |
-  | `INTEGER` (numbers, money) | `bigint` | SQLite's integers are 64-bit |
-  | `INTEGER` 0 or 1 (booleans) | `smallint` with the same check | `WHERE flag = 1` is unchanged |
-  | `TEXT` dates and times | `text` | Comparisons, `substr` and the formula types are unchanged |
-  | `TEXT` JSON | `text`, `CHECK (x IS JSON)` for `json_valid` | The value read back is the string written |
+  | `TEXT` (ids, names, codes) | `text`, compared by bytes (`COLLATE "C"`) | Ids and cursors sort as they do today. Ids stay text: they are not UUIDs |
+  | `INTEGER` (numbers) | `bigint` | SQLite's integers are 64-bit |
+  | `INTEGER` money in minor units | `bigint` | Whole minor units are already the right form for money; `numeric` and `money` add nothing |
+  | `INTEGER` 0 or 1 | `boolean` | |
+  | `TEXT` instant (ISO-8601 with a time) | `timestamptz` | |
+  | `TEXT` calendar date | `date` | A date with no zone stays one |
+  | `TEXT` time of day | `time` | |
+  | `TEXT` JSON | `jsonb` | `json_valid` checks go; key order and spacing of a stored value are not kept |
   | `REAL` | `double precision` | |
   | `INTEGER PRIMARY KEY AUTOINCREMENT` | `bigint` identity | |
   | `WITHOUT ROWID` | A plain table | |
   | Partial and expression indexes | The same | |
   | `GLOB` checks | A regular expression check | |
 
-  Postgres holds a column to its type, where SQLite stores whatever it is given, so the port will
+- **Which column is which is not in the SQLite schema.** SQLite says `INTEGER` for a count and a
+  flag alike, and `TEXT` for a name, an instant, a date and JSON. The generator works a type out
+  for each of the roughly 280 tables' columns from its checks (`IN (0, 1)`, `json_valid`), its
+  defaults, the Kysely table types and its name, writes the result to one checked-in map, and a
+  person reviews the map once. A column the generator cannot place fails the run.
+- **A column that holds two kinds of value** (a date or an instant; text or JSON) is found by the
+  map's review and by the suite, and is split or settled in core.
+- Postgres holds a column to its type, where SQLite stores whatever it is given, so the port will
   find places that wrote text into a number column. Those are fixed in core.
-- **Postgres 16 or later** (`IS JSON`).
+- **Postgres 16 or later.**
 
 ### Triggers and rule codes
 
@@ -298,8 +317,10 @@ Core's SQL is written as Postgres SQL. There is no dialect module and no second 
 
 | Today | Becomes |
 | --- | --- |
-| `json_extract`, `json_each`, `json_group_array`, `json_object` | Postgres's JSON functions over the text column cast where it is read |
-| `strftime`, `julianday`, `date()`, `datetime()` | A small set of SQL functions the baseline creates in the shared schema (`add_days`, `add_months`, `days_between`, `day_of`, `week_start`, `month_start`, `weekday`, `hour_of`), working on ISO text |
+| `json_extract`, `json_each`, `json_group_array`, `json_object` | `jsonb`'s operators and functions (`->>`, `jsonb_array_elements`, `jsonb_agg`, `jsonb_build_object`) |
+| `strftime`, `julianday`, `date()`, `datetime()` | Postgres's own date arithmetic: intervals, `date_trunc`, `extract`, `at time zone` |
+| `flag = 1`, `flag = 0`, `sum(flag)` | `flag`, `NOT flag`, `count(*) FILTER (WHERE flag)` |
+| A date compared or cut as text (`substr(at, 1, 10)`, `at >= '2026-…'`) | A typed comparison, a cast to `date` in the business's time zone |
 | `INSERT OR IGNORE`, `INSERT OR REPLACE` | `ON CONFLICT DO NOTHING`, an upsert on a named conflict target |
 | `COLLATE NOCASE`, `GLOB`, case-blind `LIKE` | `lower()`, a regular expression, `ILIKE` |
 | Scalar `min(a, b)`, `max(a, b)` | `least`, `greatest` |
@@ -311,15 +332,17 @@ the switch is made.
 
 ### The reconciler, the `rec_*` views and formulas
 
-- The reconciler's three column types map as in the table above, and it reads the schema through
-  the catalogue helper.
+- The reconciler's column types map as in the table above: an extension's boolean, date,
+  date-and-time and document fields become `boolean`, `date`, `timestamptz` and `jsonb` columns.
+  It reads the schema through the catalogue helper.
 - **Views are bound early on Postgres.** A column under a view cannot be dropped, and `SELECT b.*`
   does not grow when the table does. So the reconciler drops the generated views it will touch,
   changes tables, then makes the views again in dependency order, all in one batch. Whether any
   generated view has two columns of one name, which SQLite allows and Postgres refuses, is checked
   in step 7.
-- The formula compiler emits the date functions above in place of `julianday`, `strftime`,
-  `date(x, modifier)` and `printf`. Each formula in the SDK's tests keeps its value.
+- The formula compiler emits Postgres's date arithmetic in place of `julianday`, `strftime`,
+  `date(x, modifier)` and `printf`, and typed booleans. Each formula in the SDK's tests keeps its
+  value.
 - `cos ext check` and `cos ext test` run an extension against Postgres. In a client's repository
   they use an in-process Postgres (PGlite) so that a pack author needs no database server; if
   PGlite cannot carry the reconciler and the triggers, they need a local server and say so.
@@ -328,7 +351,8 @@ the switch is made.
 
 - The validator (`operations/query.ts`, ADR 0020) is rewritten to lex as Postgres does: one
   `SELECT` or `WITH` over the client's `rec_*` views and its own CTEs. Functions are an
-  allow-list, where today they are a deny-list, and it includes the date functions above.
+  allow-list, where today they are a deny-list, and it includes Postgres's date functions
+  (`date_trunc`, `extract`, `age`, interval arithmetic, `to_char`).
   `::` casts, dollar strings and `E'…'` strings are refused.
 - **The database enforces it too.** The checked SQL runs in a read-only transaction with a
   statement timeout, which cancels the query (D1 could only stop waiting), as a role that may
@@ -338,7 +362,7 @@ the switch is made.
   skill (`skills/add-automations-tools-dashboards`) teach the new functions.
 - **Saved SQL.** A dashboard a person or the assistant saved with SQLite functions fails
   validation after the switch and says which function to change. No host holds saved SQL that
-  must be kept (question 4).
+  must be kept (question 2).
 
 ### Search
 
@@ -413,8 +437,9 @@ the two-database layer ADR 1101 removed.
 - The host on Node, the Lambda sandbox, RDS and the AWS deploy: stages 68 to 70.
 - Vectors (pgvector): stage [71](71-models-vectors-mail-on-aws.md). Vectorize stays until then.
 - Moving the state of Durable Objects into Postgres: stages 72 and 73.
-- Changing any column to a native Postgres type (question 2).
-- Carrying data from a SQLite database to Postgres (question 4).
+- Native types beyond decision 9's: ids as `uuid`, enumerated text as `enum` types, arrays,
+  ranges. Each can come later, table by table.
+- Carrying data from a SQLite database to Postgres (question 2).
 - The parked control plane (`hosts/crm/apps/control`); removing it and the namespace placement
   is COS-69.
 - Timing pages against today's numbers, as a gate or a step (the owner, 2026-12-08).
@@ -436,7 +461,9 @@ the two-database layer ADR 1101 removed.
    any `CrmDb` method, and a statement with no path set finds no table. The two-client suites of
    stage 66 pass.
 7. Every operation error raised from a database failure has the code and message it has today for
-   the same input (the error tests pass unchanged except for their fixtures).
+   the same input (the error tests pass unchanged except for their fixtures). The HTTP contract's
+   and the MCP surface's tests pass with no change to what goes over the wire: an instant is the
+   same ISO string, a date the same `YYYY-MM-DD`, and a boolean what it is today.
 8. An extension reconciled twice (add a field, rename one, remove one, add an index) is reported
    unchanged the second time. `cos ext check` and `cos ext test` pass for every shipped pack.
 9. Each formula in the SDK's tests gives the value it gives today.
@@ -446,7 +473,7 @@ the two-database layer ADR 1101 removed.
     test, by the database.
 11. Search returns the same set of records as today for the search tests' queries, including a
     part of an email address and a word with an accent.
-12. On a fleet installed on Cloudflare with a Postgres of the chosen provider: `cos client add`,
+12. On a fleet installed on Cloudflare with a Neon database: `cos client add`,
     a sign-in, a record written by one client that fires only that client's automations,
     `cos fleet upgrade` across two clients with one migration made to fail for one of them (it is
     left as it was; the other is upgraded), export, import and remove.
@@ -459,7 +486,7 @@ the two-database layer ADR 1101 removed.
 
 ## Dependencies
 
-- A Postgres of the chosen provider that the fleet's Cloudflare account can reach (question 1),
+- A Neon database that the fleet's Cloudflare account can reach (decision 8),
   for criteria 12 and 13. Everything before them runs locally and in CI.
 - Stage 66's steps 3 to 8, which are built.
 
@@ -477,12 +504,15 @@ On the `postgres` branch:
    container script and CI's service; one of core's test files running on it, in workerd or in a
    Node project, whichever works; the read path's mechanism through Hyperdrive.
 2. **Errors:** the normal form, the decoder, and `errors.ts` on a table.
-3. **The baseline:** the generator, the hand-ported triggers, views, checks and guards, the date
-   functions, and the rule-code check.
+3. **The baseline:** the generator and its type map (reviewed), the Kysely table types
+   regenerated from it, the hand-ported triggers, views, checks and guards, and the rule-code
+   check.
 4. **Fixtures:** one test helper (`run`, `first`, `all`) and the codemod over the 219 files that
    call `env.DB.prepare(…)`.
-5. **Core's SQL** moved to Postgres: JSON, dates, upserts, the catalogue helper, raw statements'
-   placeholders; the lint check, reporting only.
+5. **Core's SQL and types** moved to Postgres: booleans, dates and JSON as their own types
+   through every query and every type that names them; upserts, the catalogue helper, raw
+   statements' placeholders; the lint check, reporting only. The largest step: split by area of
+   `packages/core/src` and worked side by side.
 6. **Search.**
 7. **The reconciler, the `rec_*` views and the formula compiler;** `cos ext check` and
    `cos ext test`.
@@ -509,8 +539,10 @@ once 3 and 5 are in. Steps 10 to 12 can start once the handle and the baseline e
   `public`.
 - **The registry is a schema in the same database.**
 - **One baseline, cut by a script that is re-run until the switch.**
-- **Date arithmetic is a small set of SQL functions the baseline creates,** used by core, the
-  formula compiler and dashboards alike.
+- **Money stays whole minor units in `bigint`,** and ids stay text.
+- **The driver returns instants and dates as strings, never `Date`,** in the forms the code and
+  the wire carry today.
+- **One reviewed map says each column's type;** the baseline is generated from it.
 - **Text compared by bytes,** as on SQLite.
 - **Query SQL is also enforced by the database:** read-only, a timeout, a role limited to the
   client's views.
@@ -524,21 +556,10 @@ once 3 and 5 are in. Steps 10 to 12 can start once the handle and the baseline e
 
 ## Questions for the owner
 
-1. **Which Postgres does the Cloudflare fleet use?** Recommended: Neon, in the region nearest the
-   fleet's clients. It is reached by Hyperdrive with nothing else to set up, and a copy of the
-   whole database before an upgrade is a branch made in seconds. The other choice is RDS from the
-   start, so that Cloudflare and AWS deployments use one supplier and one engine version; a
-   Worker then reaches it through a public endpoint or a Cloudflare Tunnel, which is more to run.
-   The code is the same for both, so this can change later by moving the data.
-2. **Do dates, money, booleans and JSON keep their SQLite shapes on Postgres for now?**
-   Recommended: yes. It is what lets the application code, its types and the `rec_*` views move
-   without being rewritten, and it is most of what makes this a move and not a rewrite. The cost:
-   no native date arithmetic or JSON indexes, and an outside reporting tool sees text. With one
-   database a later change to native types is a migration table by table, not a fork.
-3. **Is the switch one merge after a short freeze, as described in "The switch"?** Recommended:
+1. **Is the switch one merge after a short freeze, as described in "The switch"?** Recommended:
    yes. The other way is to stop every stage that touches the database now until the move is
    done, which is simpler to run and stops most of the platform's work for its length.
-4. **Does any deployed host hold data or saved dashboards that must be carried over?**
+3. **Does any deployed host hold data or saved dashboards that must be carried over?**
    Recommended answer if true: no; the staging and demo hosts are installed again on Postgres.
    If one does, carrying it (an export from SQLite read into a schema) is added as a step.
 
@@ -571,7 +592,7 @@ here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 12** — not built — needs: step 10 — The deploy engine, `cos install`, local development, the end-to-end suite
 
-- **Step 13** — not built — needs: step 9, step 11, step 12, a Postgres of the chosen provider — On Cloudflare: a real fleet and a real single install
+- **Step 13** — not built — needs: step 9, step 11, step 12, a Neon database — On Cloudflare: a real fleet and a real single install
 
 - **Step 14** — not built — needs: step 13 — The switch
 
