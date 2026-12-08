@@ -12,6 +12,7 @@
 // voids it and the use spent stays spent; the intro offer is refused to a guest, held from the
 // order's start, used when paid, released when it expires, refused a second time, one of two
 // orders at once, and followed through a merge; a bad declaration is refused by the contract.
+import { flag } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -491,8 +492,8 @@ describe("a subscription's grant follows it (recurring.grants, ADR 0510)", () =>
       object_type: MEMBERSHIP,
       record_id: (await grantOf(id))?.record_id,
       standing: "host",
-      bulk: 0,
     });
+    expect(flag(signals.joined?.bulk)).toBe(false);
   });
 
   it("is a holder its member spends from while it runs, and not once it has ended", async () => {
@@ -842,8 +843,8 @@ describe("an intro offer: one per Person (onePerPerson, ADR 0512)", () => {
         PASSTYPE,
         intro,
         winner.order_id,
-        "t",
-        "t",
+        new Date().toISOString(),
+        new Date().toISOString(),
       ),
     ).rejects.toThrow(/core_sellable_once_folded/);
   });

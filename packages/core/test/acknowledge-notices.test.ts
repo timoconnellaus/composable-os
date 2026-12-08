@@ -359,7 +359,7 @@ describe("the day's notices", () => {
       ((await invoke("notification.unreadCount", {}, ctx)) as { unread: number }).unread;
     expect(await counts(assistant(manager))).toBeLessThan(await counts(context(manager)));
     const rows = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, 4) = 'ack.' AND human_only = 0",
+      "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, 4) = 'ack.' AND human_only = false",
     );
     expect(rows?.n).toBe(0);
   });

@@ -753,11 +753,11 @@ here (CONTRIBUTING.md, Working in parallel).
   booleans, JSON through `jsonColumn`/`jsonRows`/`jsonList`/`->>`, `lower()` for NOCASE,
   `IS NOT DISTINCT FROM`, instants bound in a SELECT list named `timestamptz`, julianday and
   strftime forked); the allowance's `total` period starts in year 1 (Postgres has no year 0).
-  All 31 files on Postgres (4 before), 9 with no failure; 181 cases known to fail, every one
-  another's cause with its `until`: records 105 (`state IS ?` in transitions.ts above all,
-  publish.ts, windows.ts, erase.ts, list's `COLLATE NOCASE`), outside 52 (the folded address's
-  `instr()` in customers/accounts.ts, visibility/notes.ts, outside/erase.ts), messaging 8,
-  platform 6 (approval.ts's `parse()`), extensions 4, staffing 3, step 10's migrations 3. The cost
+  All 31 files on Postgres (4 before), 17 with no failure; 60 cases known to fail, every one
+  another's cause with its `until`: extensions 44 (build/erase.ts reads jsonb as text, so
+  person.erase fails; query.sql), messaging 8 (automations/moments.ts, routine-mail/marks.ts),
+  staffing 4 (rosterers.ts's `json_extract`), step 10's migrations 3, records 1
+  (acknowledge.ts compares who must read by `JSON.stringify`). The cost
   tests count with `meterDatabase()`; occupies' tests read triggers from either catalogue and
   leave SQLite's REPLACE shapes to the D1 run.
 

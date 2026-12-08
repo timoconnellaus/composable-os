@@ -7,7 +7,7 @@
 // batch leaving nothing; weeks and months across a change of clocks; conditions on kind and time
 // of day; spending on a move into a state and giving back; moving a use to another spender; a
 // holder not live at the spender's time; unlimited; which holder is spent first; merge and erase.
-import { jsonColumnOf } from "@composable-os/db";
+import { flag, jsonColumnOf } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -953,7 +953,8 @@ describe("review 1: a lowered limit is the real limit", () => {
         (e: unknown) => String(e),
       );
     expect(raw).toContain("no_uses_left");
-    expect(raw).toContain('"uses":2');
+    // The refusal's details as JSON (Postgres writes it with spaces).
+    expect(raw).toMatch(/"uses"\s*:\s*2/);
   });
 });
 
@@ -1127,7 +1128,7 @@ describe("review 4: the terms row cannot drift from the record", () => {
       "SELECT live, uses FROM core_allowance WHERE record_id = ?",
       card,
     );
-    expect(row).toEqual({ live: 1, uses: 2 });
+    expect({ ...row, live: flag(row?.live) }).toEqual({ live: true, uses: 2 });
   });
 
   it("a holder keeps the organisation's zone it was given when the setting changes", async () => {

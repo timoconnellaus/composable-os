@@ -462,7 +462,7 @@ describe("review findings (PR #248)", () => {
     expect((await values(w)).state).toBe("booked");
     expect(await counter(k)).toEqual({ places: 1, held: 0, taken: 1 });
     const queued = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_pending_action WHERE operation LIKE 'waitlist.%' AND json_extract(input, '$.on') = ?",
+      "SELECT count(*) AS n FROM core_pending_action WHERE operation LIKE 'waitlist.%' AND input ->> 'on' = ?",
       k,
     );
     expect(queued?.n).toBe(0);

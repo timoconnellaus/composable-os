@@ -325,7 +325,12 @@ describe("confirming (criterion 4)", () => {
     await confirm(admin, id, version);
     const where = "WHERE object_type = ? AND record_id = ? AND account_id = ?";
     await expect(
-      rawSql.run(`UPDATE core_publish_ack SET confirmed_at = 'x' ${where}`, PROC, id, admin.id),
+      rawSql.run(
+        `UPDATE core_publish_ack SET confirmed_at = '2031-01-01T00:00:00.000Z' ${where}`,
+        PROC,
+        id,
+        admin.id,
+      ),
     ).rejects.toThrow(/core_publish_ack_immutable/);
     await expect(
       rawSql.run(`DELETE FROM core_publish_ack ${where}`, PROC, id, admin.id),
@@ -333,7 +338,7 @@ describe("confirming (criterion 4)", () => {
     // Not for a version that is not current, nor for someone else's dead account.
     await expect(
       rawSql.run(
-        "INSERT INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, 'x')",
+        "INSERT INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '2031-01-01T00:00:00.000Z')",
         PROC,
         id,
         version + 5,
