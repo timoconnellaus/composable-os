@@ -1010,6 +1010,18 @@ here (CONTRIBUTING.md, Working in parallel).
   `deals`, `rows-read` and `visibility-staff-unchanged` (D1 proxies and rows budgets to rewrite as
   statement budgets, the last a D1 golden of rows read), and `record-views` (`rebuildRecordViews`
   takes a D1 binding: a Postgres import carries no views, step 7).
+  **The full run's timeouts:** the full local run (`pnpm --filter @composable-os/core test:postgres`,
+  326 files) ran 9 files at once (vitest's default on 10 cores), each building a whole schema
+  (about 13,000 objects) on one container, which ran at nearly all its 10 cores; cases that take
+  0.3-2 s alone took 5-20 times as long (`subscription-sweep-hourly` 1.9 s alone, 20 s in the run;
+  `occupies-cost`'s reconcile 0.4 s, 12.8 s). Before: 1,672 s, 50 failed, every one a timeout or
+  a timed race (load 30, beside a second full core run). `vitest.postgres.config.ts` now runs 4
+  files at once (`COS_POSTGRES_WORKERS` changes it): 705 s, 7,629 passed, none failed (load 5-11).
+  `occupies-cost`'s reconcile case counts statements (two clash passes, six statements) in place of
+  a 1.5 s wall clock; `inbox.test.ts`'s stale known failure is gone. `http-isolation`'s slow case
+  still took 223 s in the run (72 s alone) against its 300 s limit. A schema copied from a template
+  was not built: Postgres has no schema copy (only `CREATE DATABASE … TEMPLATE`, a database a file),
+  and the build is a few seconds of a file's time, not what timed out.
 
 - **Step 10** — in progress — branch `postgres-step-10-host` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
   **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1

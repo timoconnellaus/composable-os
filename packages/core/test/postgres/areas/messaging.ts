@@ -64,12 +64,6 @@ export const area: PostgresArea = {
         until: "the foundation's statement meter",
       },
     ],
-    "test/inbox.test.ts": [
-      {
-        name: "is absent for a member who does not have it in every read path",
-        until: "the ai area (ai/summaries.ts: json_each over core_ai_summary.sources)",
-      },
-    ],
     "test/journeys.test.ts": [
       {
         name: "runs a handful of statements, each with few bound variables",
