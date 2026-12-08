@@ -337,7 +337,14 @@ export const automationGet = defineOperation({
         .selectFrom("core_automation_runs")
         .select("report")
         .where("automation_id", "=", row.id)
-        .where(sql<boolean>`test`)
+        // D1's partial index (core_automation_runs_test_idx) is `WHERE test = 1`: SQLite uses it
+        // only for that literal form, which Postgres refuses on a boolean.
+        .where(
+          dialectSql(ctx.db, {
+            postgres: () => sql<boolean>`test`,
+            sqlite: () => sql<boolean>`test = 1`,
+          }),
+        )
         .orderBy("started_at", "desc")
         .limit(1)
         .executeTakeFirst(),

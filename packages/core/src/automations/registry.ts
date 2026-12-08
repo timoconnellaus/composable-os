@@ -1,7 +1,7 @@
 // The automation registry (ADR 0130): core_automations mirrors the `automations` of every
 // installed extension. extension.install syncs it in the install's own batch; the queue consumer,
 // the cron and the automation.* operations read it.
-import { type CoreDatabase, jsonColumn, jsonColumnOf } from "@composable-os/db";
+import { type CoreDatabase, dialectSql, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { type AutomationManifest, automationManifestSchema } from "@composable-os/sdk";
 import { type Compilable, type Kysely, sql } from "kysely";
 import { jsonList } from "../records/common.ts";
@@ -138,7 +138,16 @@ export async function loadEnabledAutomations(
       "a.removed_at",
       "a.owner_user_id",
     ])
-    .where(sql<boolean>`a.enabled AND a.paused_reason IS NULL AND a.removed_at IS NULL`)
+    // D1's partial index (core_automations_trigger_idx) is `WHERE enabled = 1 AND …`: SQLite uses
+    // it only for that literal form, which Postgres refuses on a boolean.
+    .where(
+      dialectSql(db, {
+        postgres: () =>
+          sql<boolean>`a.enabled AND a.paused_reason IS NULL AND a.removed_at IS NULL`,
+        sqlite: () =>
+          sql<boolean>`a.enabled = 1 AND a.paused_reason IS NULL AND a.removed_at IS NULL`,
+      }),
+    )
     .where("a.trigger_type", "in", jsonList([...triggerTypes]))
     // A routine has no extension (ADR 0343).
     .where(sql<boolean>`(e.status = 'active' OR a.scope = 'personal')`);
