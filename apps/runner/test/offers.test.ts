@@ -756,11 +756,14 @@ describe("approving two requests together (second review, S2)", () => {
       const updateId = String(update.details?.actionId);
       const activateId = String(activate.details?.actionId);
       // Its words say another request names the same discount.
-      const row = await rawSql.first<{ simulated: string }>(
-        "SELECT CAST(simulated AS text) AS simulated FROM core_pending_action WHERE id = ?",
+      const row = await rawSql.first<{ simulated: unknown }>(
+        "SELECT simulated FROM core_pending_action WHERE id = ?",
         activateId,
       );
-      expect(row?.simulated).toContain(updateId);
+      // Text on D1, a jsonb value read as an object on Postgres.
+      const simulated =
+        typeof row?.simulated === "string" ? row.simulated : JSON.stringify(row?.simulated);
+      expect(simulated).toContain(updateId);
       const approve = (confirm?: string) =>
         run<{ results: { actionId: string; status: string; error: unknown }[] }>(
           "approval.approve",

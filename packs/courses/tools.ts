@@ -768,6 +768,7 @@ export const stats = defineTool({
   }),
   risk: "read",
   async handler(input, ctx) {
+    // query.sql binds `?` placeholders from an array; it refuses named parameters.
     const only = input.courseId ? "WHERE c.id = ?" : "";
     const params = input.courseId ? [input.courseId] : [];
     const rows = await ctx.ops.call<{ rows: Record<string, unknown>[] }>("query.sql", {

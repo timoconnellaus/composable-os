@@ -269,7 +269,7 @@ Query SQL (a dashboard widget's, a saved query's, the assistant's) runs on Postg
   `CREATEROLE`.
 - **A unit.** The query runs in two read-only units of the handle (one Sync each): first Parse and
   Describe as the reader (`set_config('role', reader, true)`; nothing executes) to learn the
-  columns and their types; then `SET TRANSACTION … READ ONLY`, the path, then
+  columns and their types; then its level and `READ ONLY` (`set_config`), the path, then
   `SELECT … FROM <schema>.cos_query($1) AS q(c1 <type>, …)` with `statement_timeout` set
   transaction-local, and `RESET ALL`. The SQL is wrapped (`SELECT * FROM (…) AS q LIMIT n + 1`), its
   parameters inlined as literals.
@@ -315,15 +315,15 @@ each needs (none named needs nothing but `$n`):
 - bookings: `by-hour` (`printf` → `lpad`/`to_char`), `misses-by-month` (`substr` of an
   instant → `to_char(x, 'YYYY-MM')`); `full` (`round` of a `double precision` with digits would
   need `::numeric`; as written it rounds to an integer and is fine); 8 others as written.
-- courses: `done-by-week` (`strftime`/`date(x, …)` → `date_trunc('week', x)`), `quiet`
-  (`date(:today, '-14 days')` → `CAST(:today AS date) - 14`), `completed` (`= 1` if the column
-  becomes `boolean`); 3 others as written.
+- courses: ported in step 7 (`PACK_POSTGRES_SQL`): `done-by-week` (`date_trunc('week', x)`),
+  `quiet` (`CAST(:today AS date) - 14`, grouped by every column it reads, nulls first as SQLite
+  orders them); `completed` compares to `TRUE` in the pack, which both run; 3 others as written.
 - deals: ported in step 9 (`DEALS_POSTGRES_SQL`, beside `PACK_POSTGRES_SQL`): `win-rate`
   (`count(*) FILTER (WHERE …)`), `average-deal` (`round(CAST(… AS numeric), 2)`),
   `weighted-forecast` and `won-by-month` (`date_trunc('month', x)`, `+ interval '1 month'`),
   `stalled` (`CAST(:now AS timestamptz) - interval '14 days'`); 8 others as written.
-- leads: `converted-this-month` (`strftime`), `per-week` (`date(x, '-6 days', 'weekday 1')` →
-  `date_trunc('week', x)`); 5 others as written.
+- leads: ported in step 7 (`PACK_POSTGRES_SQL`): `converted-this-month` (`date_trunc('month',
+  CAST(:today AS date))`), `per-week` (`date_trunc('week', x)`); 5 others as written.
 - memberships: `active`, `trialing`, `paused`, `failing`, `failing-members` as written (they read
   `rec_x_memberships_*`).
 - offers: all 6 as written.

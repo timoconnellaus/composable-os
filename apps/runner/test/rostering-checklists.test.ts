@@ -20,13 +20,22 @@ import {
   refreshSchemaRegistry,
   runChecklistDue,
 } from "@composable-os/core";
-import { catalogue, flag, jsonColumn } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { dialect, rawSql } from "./database.ts";
 import { createAdmin, db, host, queriesOf, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
+
+/**
+ * The statement shapes a guard's test runs, without SQLite's own (INSERT OR REPLACE, UPDATE OR
+ * REPLACE) on Postgres, which has neither: there the upserts and plain updates beside them stand
+ * for them (stage 67).
+ */
+function shapes<T extends readonly [string, readonly unknown[]]>(statements: readonly T[]): T[] {
+  return statements.filter((s) => dialect !== "postgres" || !/\bOR REPLACE\b/.test(s[0]));
+}
 
 const files: Record<string, Record<string, string>> = {
   rostering: packFiles("rostering"),
@@ -399,8 +408,9 @@ describe("who ticks", () => {
     await tick(person, s, 0, { note: "Two floats short" });
     // The note is the person's and the rosterers': never in the audit log, a tool run or a notice.
     for (const query of [
-      "SELECT CAST(input AS text) || coalesce(CAST(result AS text), '') || coalesce(CAST(error AS text), '') AS t FROM core_audit",
-      "SELECT coalesce(CAST(error AS text), '') || CAST(logs AS text) || CAST(operations AS text) AS t FROM core_extension_runs",
+      // jsonb on Postgres, text on D1: each read as text.
+      "SELECT CAST(input AS TEXT) || coalesce(CAST(result AS TEXT), '') || coalesce(CAST(error AS TEXT), '') AS t FROM core_audit",
+      "SELECT coalesce(CAST(error AS TEXT), '') || CAST(logs AS TEXT) || CAST(operations AS TEXT) AS t FROM core_extension_runs",
       "SELECT title || coalesce(body, '') AS t FROM core_notifications",
     ]) {
       const results = await rawSql.all<{ t: string }>(query);
@@ -443,7 +453,7 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
     const otherPerson = await account(unique("Other Ot"));
     const other = await shiftOf(duty, -14 * MINUTE, otherPerson.id);
     await tick(otherPerson, other, 0);
-    for (const statement of [
+    for (const statement of shapes([
       ["UPDATE core_checklist_tick SET note = 'changed' WHERE run_id = ?", [id]],
       [
         "UPDATE OR REPLACE core_checklist_tick SET position = 1 WHERE run_id = ? AND position = 0",
@@ -482,9 +492,7 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
         "INSERT OR REPLACE INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name, steps, opens, closes, state, made_at) VALUES ('ckr_other', ?, ?, 'c', 1, 'n', '[{}]', 0, 0, 'open', ?)",
         [SHIFT, s, now],
       ],
-    ] as const) {
-      // SQLite's OR REPLACE shapes: Postgres has no such statement to refuse.
-      if (dialect !== "d1" && statement[0].includes(" OR REPLACE ")) continue;
+    ] as const)) {
       const error = await rawSql.run(statement[0], ...statement[1]).then(
         () => null,
         (e: Error) => e.message,
@@ -502,7 +510,7 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
     const noteId = (
       await rawSql.first<{ id: string }>("SELECT id FROM core_checklist_note WHERE run_id = ?", id)
     )?.id as string;
-    for (const statement of [
+    for (const statement of shapes([
       [
         "INSERT OR REPLACE INTO core_checklist_note (id, run_id, text, written_by, written_at) VALUES (?, ?, 'rewritten', 'x', ?)",
         [noteId, id, now],
@@ -514,9 +522,7 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
       ["UPDATE OR REPLACE core_checklist_note SET text = 'x' WHERE id = ?", [noteId]],
       ["UPDATE core_checklist_note SET text = 'x' WHERE id = ?", [noteId]],
       ["DELETE FROM core_checklist_note WHERE id = ?", [noteId]],
-    ] as const) {
-      // SQLite's OR REPLACE shapes: Postgres has no such statement to refuse.
-      if (dialect !== "d1" && statement[0].includes(" OR REPLACE ")) continue;
+    ] as const)) {
       const error = await rawSql.run(statement[0], ...statement[1]).then(
         () => null,
         (e: Error) => e.message,
@@ -552,7 +558,7 @@ describe("a run not done by its close and grace is missed", () => {
     expect(jsonColumn(r?.missed_steps ?? "[]")).toEqual([1]);
     const v = await view(person, s);
     expect(v.run?.steps.map((x) => x.missed)).toEqual([false, true]);
-    const told = await rawSql.all<{ user_id: string; body: string; human_only: unknown }>(
+    const told = await rawSql.all<{ user_id: string; body: string; human_only: number | boolean }>(
       "SELECT user_id, title, body, human_only FROM core_notifications WHERE title LIKE ?",
       `%${name}%`,
     );
@@ -560,7 +566,7 @@ describe("a run not done by its close and grace is missed", () => {
     expect(told.every((n) => n.body.includes("Heating on") && !n.body.includes("Unlock"))).toBe(
       true,
     );
-    expect(told.every((n) => flag(n.human_only))).toBe(true);
+    expect(told.every((n) => Number(n.human_only) === 1)).toBe(true);
     // Missed is closed too.
     expect(await rule(tick(person, s, 1))).toMatch(/checklist_(closed|window)/);
   });
@@ -913,7 +919,7 @@ describe("reassigned mid-run, and every tick kept (items 3 and 4)", () => {
       s,
     );
     const now = new Date().toISOString();
-    for (const statement of [
+    for (const statement of shapes([
       ["UPDATE core_checklist_tick SET note = 'x' WHERE id = ?", [t?.id]],
       ["UPDATE OR REPLACE core_checklist_tick SET position = 0 WHERE id = ?", [t?.id]],
       ["DELETE FROM core_checklist_tick WHERE id = ?", [t?.id]],
@@ -925,9 +931,7 @@ describe("reassigned mid-run, and every tick kept (items 3 and 4)", () => {
         "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'cleared', 'x', 'x', FALSE, ?) ON CONFLICT (id) DO UPDATE SET state = 'cleared'",
         [t?.id, t?.run_id, now],
       ],
-    ] as const) {
-      // SQLite's OR REPLACE shapes: Postgres has no such statement to refuse.
-      if (dialect !== "d1" && statement[0].includes(" OR REPLACE ")) continue;
+    ] as const)) {
       const error = await rawSql.run(statement[0], ...statement[1]).then(
         () => null,
         (e: Error) => e.message,
@@ -1026,17 +1030,13 @@ describe("the largest checklist (item 8) and required steps only (item 9)", () =
     }
     const at = new Date(Date.now() + 50 * DAY - HOUR);
     await runChecklistDue(db, { clock: () => at });
-    // In parts of 100: D1 binds at most 100 values a statement.
-    let made = 0;
-    for (let i = 0; i < ids.length; i += 100) {
-      const part = ids.slice(i, i + 100);
-      const row = await rawSql.first<{ n: number }>(
-        `SELECT count(*) AS n FROM core_checklist_run WHERE record_id IN (${part.map(() => "?").join(", ")})`,
-        ...part,
-      );
-      made += Number(row?.n ?? 0);
-    }
-    expect(made).toBe(200);
+    const made = await rawSql.first<{ n: number }>(
+      dialect === "postgres"
+        ? "SELECT count(*) AS n FROM core_checklist_run WHERE record_id IN (SELECT jsonb_array_elements_text(CAST(? AS jsonb)))"
+        : "SELECT count(*) AS n FROM core_checklist_run WHERE record_id IN (SELECT value FROM json_each(?))",
+      JSON.stringify(ids),
+    );
+    expect(made?.n).toBe(200);
     // Missed: only the required steps nobody ticked.
     const late = new Date(Date.now() + 50 * DAY + 8 * HOUR + 3 * HOUR);
     await runChecklistDue(db, { clock: () => late });

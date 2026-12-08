@@ -4,7 +4,7 @@
 // `COS_POSTGRES_FILES=test/x.test.ts pnpm exec vitest run -c vitest.postgres.config.ts`.
 //
 // From CI's survey (2026-12-08) of the 86 files in two of its three shards, then every file not
-// listed run alone locally (2026-12-09): 113 of 129 pass whole but offers' one known failure. The rest
+// listed run alone locally (2026-12-09): 121 of 129 pass whole but their known failures. The rest
 // fail on a pack's SQL that Postgres refuses or reads otherwise (round of a double, instr, printf,
 // julianday, strftime, date(), substr of a timestamptz, a column not grouped), the packs sessions'
 // work; docs/stages/67-postgres.md, step 10.
@@ -52,11 +52,13 @@ export const list: PostgresList = {
     "test/customer-tool.test.ts",
     "test/deals-automations.test.ts",
     "test/deals-parties.test.ts",
+    "test/deals.test.ts",
     "test/deferred-runs.test.ts",
     "test/demo.test.ts",
     "test/device-tool.test.ts",
     "test/draft-scope.test.ts",
     "test/equipment-members.test.ts",
+    "test/equipment.test.ts",
     "test/executor.test.ts",
     "test/fake-pages.test.ts",
     "test/finance-payouts-real-path.test.ts",
@@ -68,8 +70,12 @@ export const list: PostgresList = {
     "test/gatekeeper-backpressure.test.ts",
     "test/idle-minute-cost.test.ts",
     "test/integrations.test.ts",
+    "test/jobs-acceptance.test.ts",
+    "test/jobs-billable.test.ts",
     "test/jobs-rostering.test.ts",
+    "test/jobs.test.ts",
     "test/knowledge.test.ts",
+    "test/leads.test.ts",
     "test/listed-packs.test.ts",
     "test/live.test.ts",
     "test/minute-tick.test.ts",
@@ -105,6 +111,7 @@ export const list: PostgresList = {
     "test/runner.test.ts",
     "test/runtime.test.ts",
     "test/s39-4.test.ts",
+    "test/s39-8.test.ts",
     "test/s58-5.test.ts",
     "test/s59-2.test.ts",
     "test/s59-5.test.ts",
@@ -115,6 +122,7 @@ export const list: PostgresList = {
     "test/shipped-list.test.ts",
     "test/shipped-stamp.test.ts",
     "test/sign-in-mail.test.ts",
+    "test/stage-history-parity.test.ts",
     "test/stage6b-rows-read.test.ts",
     "test/states.test.ts",
     "test/subscriptions.test.ts",
@@ -127,21 +135,30 @@ export const list: PostgresList = {
     "test/typecheck.test.ts",
   ],
   knownFailures: {
-    // The stats tool's second query groups by the week (packs/courses/dashboards.ts's WEEK), SQLite's
-    // date() and strftime, which Postgres's query SQL refuses. Its first query (the camelCase
-    // columns, quoted) passes.
+    // A pack's tool SQL with no form both databases run: Courses' stats groups by the week
+    // (packs/courses/dashboards.ts's WEEK, SQLite's date() and strftime); Deals' stageMetrics counts
+    // days from a deal's first stage to won (julianday). It waits on how a pack carries a Postgres
+    // form of its tool SQL (stage 67 step 7).
     "test/courses.test.ts": [
       {
         name: "staff's numbers name each course and count its lessons done",
-        until: "stage 67: the packs' query SQL (WEEK)",
+        until: "stage 67 step 7: a pack's Postgres form of its tool SQL",
+      },
+      {
+        name: "runs every widget over the rec_* views, and stats counts by course and week",
+        until: "stage 67 step 7: a pack's Postgres form of its tool SQL",
       },
     ],
-    // x.offers.codeBatches counts working codes with `c.active = 1`, a boolean compared with an
-    // integer on Postgres (packs/offers/tools.ts, the packs sessions' SQL).
-    "test/offers.test.ts": [
+    "test/deals.test.ts": [
       {
-        name: "a person makes a batch; each code works once; no code is in a record or the audit log",
-        until: "stage 67: packs/offers' SQL in the common form",
+        name: "computes time in stage and velocity through the deals tool, in the executor",
+        until: "stage 67 step 7: a pack's Postgres form of its tool SQL",
+      },
+    ],
+    "test/stage-history-parity.test.ts": [
+      {
+        name: "x.deals.stageMetrics gives the numbers it gave before the engine",
+        until: "stage 67 step 7: a pack's Postgres form of its tool SQL",
       },
     ],
   },

@@ -176,6 +176,10 @@ compiler and `pg` (node-postgres).
   Hyperdrive forwards it as one group (pg's pipeline mode, which ends every statement with a Sync
   of its own, cost one forwarded trip per statement). The connection is idle after every unit; one
   that is not (a statement's own `BEGIN`), or that the server ended, is discarded.
+  *Amended 2026-12-08 (step 9):* the first statement is `SELECT set_config('transaction_isolation',
+  'read committed', true)` (and `set_config('transaction_read_only', 'on', true)` for a read), not
+  `SET TRANSACTION`, which applied but warned on every unit; a session at another level refuses
+  the unit (`25001`) rather than running it at that level.
 
 - **`batch(statements)`** is one transaction at `READ COMMITTED`: set the level, take the client's
   lock, set the schema path, run the statements in order, all as one group. Any error rolls all of
@@ -997,6 +1001,29 @@ here (CONTRIBUTING.md, Working in parallel).
   reads `json_each` (records' area); `marginsOf` in staffing/index.ts still uses SQLite's scalar
   `MAX`/`MIN` at run time (staffing's area).
 
+  **The packs' SQL, second half** (branch `postgres-7-packs-b`: deals, leads, jobs, equipment,
+  offers, courses, content, dailychecks, forms, knowledge, lifecycle, rostering). One form both
+  databases run where there is one: Equipment's register search is `lower(x) LIKE '%' || lower(?) ||
+  '%' ESCAPE '\'` with the search's wildcards escaped (no `instr`); Jobs' unbilled amount is
+  `CAST(round(round(CAST(… AS NUMERIC), 6)) AS BIGINT)` (Postgres has no `round` of a double with
+  digits); Offers and Courses compare booleans to `TRUE`/`FALSE`; Courses' stats binds `?` (with the
+  sweep's quoted columns), since query.sql refuses named parameters on either database (it failed
+  on D1 too). Dashboards as the first half carries them:
+  Leads' `converted-this-month` and `per-week` and Courses' `done-by-week` and `quiet` in
+  `PACK_POSTGRES_SQL`; db's `dashboards.test.ts` validates a form over a pack's own views and runs
+  those over core's. `cos ext check --postgres` loads again (the CLI's bundle gives pg, CommonJS, a
+  `require`). The runner's list gains deals, equipment, jobs, jobs-acceptance, jobs-billable, leads,
+  offers, s39-8 and stage-history-parity (tests read a boolean or `jsonb` column as either database
+  gives it; rostering-checklists runs SQLite's REPLACE shapes on D1 only). Every one of the twelve
+  packs passes `cos ext check` and `cos ext test`, plain and `--postgres`. **Left:** tool SQL with
+  no form both run, three known failures until a pack has a way to carry a Postgres form of a
+  tool's SQL: Deals' `stageMetrics` velocity (`julianday`) in deals and stage-history-parity, and
+  Courses' `stats` weeks (`date`/`strftime`); rostering-checklists passes on D1 and its SQL is
+  in both forms, but its Postgres run loses connections ("Connection terminated unexpectedly",
+  client-side; the server logs nothing) in a different case each run, also on the recreated
+  server (300 connections), so it is not listed yet: the handle's connections in workerd under its
+  largest cases (400 shifts, 200 runs of 50 steps) are the lead.
+
 - **Step 8** — built — PR #829 — Query SQL: validator, reader role, timeout, dashboards rewritten
   `@composable-os/db/query-sql` (`packages/db/postgres/README.md`, Query SQL): a validator on
   Postgres's lexical rules (one `SELECT` over the client's `rec_*` views, allow-listed functions
@@ -1072,6 +1099,28 @@ here (CONTRIBUTING.md, Working in parallel).
   still took 223 s in the run (72 s alone) against its 300 s limit. A schema copied from a template
   was not built: Postgres has no schema copy (only `CREATE DATABASE … TEMPLATE`, a database a file),
   and the build is a few seconds of a file's time, not what timed out.
+  **The handle's two problems (2026-12-08):** "Connection terminated unexpectedly" at connect, with
+  nothing in the server's log, is Docker Desktop's port forwarder running out of ports: it opens
+  each forwarded connection from the VM's ports 55000-65535 (10,536), and a connection the client
+  closes first leaves that port in TIME_WAIT for 60 s, so past about 175 new connections a second
+  across the machine every new one is dropped. Since step 10, `env.DB` in the apps' and packs'
+  suites opens a connection a unit (`hyperdriveConnection`), and pg ends a client by closing its
+  side straight after Terminate. Measured from one file, 38,400 units over 32 connections: the VM's
+  TIME_WAIT rose from 871 to 7,962 in 10 s, and 9,491 units failed; with `hyperdriveConnection`
+  now sending Terminate and letting the server close first (`endServerFirst`), the VM's count
+  stayed at 6,293 (the TIME_WAIT is the server's, on port 5432) and none failed. The sweep merge
+  changed nothing in packages/db (`git diff c272ae78 a7168013 -- packages/db` is empty). Through
+  Hyperdrive the Worker's connections end at Cloudflare and the server's stay pooled, so the order
+  changes nothing there. The core run after it: 641 s, 7,731 passed, 8 failed in 4 files (and 4
+  files at suite level), every one "Connection terminated unexpectedly" at connect, while other
+  sessions' runs without the change (47,088 SET TRANSACTION warnings from them in those 11
+  minutes) kept the forwarder's ports full; core's own pool opens few connections. **SET
+  TRANSACTION** applied (a session at REPEATABLE READ still ran units at READ COMMITTED, and a
+  write in a read was refused, 25006) but the server warned on every unit; the first statement is
+  now `set_config` of `transaction_isolation` (and `transaction_read_only` for a read), silent,
+  and a session at another level refuses the unit (25001). Tests in `one-sync.test.ts` (the
+  refusal, the level, no notice) and `fleet.test.ts` (the server closes first); round trips and
+  statements unchanged, a unit 0.32-0.41 ms before and after.
   **The known failures (branch `postgres-4-known`):** the area lists' known failures went from 59
   to 8, every one of those the other step-9 session's (`update.test.ts` 6, `today.test.ts` 2);
   bookings, ai, commerce, messaging, outside and staffing list none. **Source:**
@@ -1255,8 +1304,8 @@ here (CONTRIBUTING.md, Working in parallel).
   28), core's `agreement-copy` index check reads the index's definition on Postgres (the planner
   scans a table of a handful of rows), and `products.test.ts` counts each client's statements by
   the schema each unit runs in (`meterSchemas`, through a binding whose connection is the meter's:
-  `useHyperdriveConnection`, tests only). Known failure: offers' code batch (`c.active = 1` in
-  `packs/offers/tools.ts`, the packs sessions' SQL).
+  `useHyperdriveConnection`, tests only). Offers' code batch passes with the packs sessions'
+  `c.active = TRUE`.
   **Left of step 10:** 16 of the runner's files, not listed: they fail on a pack's own
   SQL that Postgres refuses or reads otherwise (`round` of a double, `instr`, `printf`,
   `julianday`, `strftime`, `date()`, `substr` of a `timestamptz`, a column not grouped; in

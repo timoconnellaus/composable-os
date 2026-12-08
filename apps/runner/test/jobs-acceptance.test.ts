@@ -363,12 +363,14 @@ describe("starting the hand-over (AC 1, 2, 10, 11)", () => {
     const row = await rawSql.first<{
       token_hash: string;
       started_by: string;
-      customer_present: number;
+      customer_present: number | boolean;
     }>(
       "SELECT token_hash, started_by, customer_present FROM core_record_handover WHERE record_id = ?",
       variationId,
     );
-    expect(row).toMatchObject({ started_by: crew.id, customer_present: 1 });
+    expect(row?.started_by).toBe(crew.id);
+    // A boolean on Postgres, 1 on D1.
+    expect(Number(row?.customer_present)).toBe(1);
     expect(row?.token_hash).not.toContain(tokenOf(started.url));
   });
 

@@ -1,6 +1,6 @@
 // What a unit costs in round trips (stage 67, "The Postgres handle"). A unit goes out as one message
-// group with one Sync, so a read (SET TRANSACTION, the path, the statement) and a batch (SET
-// TRANSACTION, the lock, the path, the statements) each cost one round trip, whatever their size. Measured
+// group with one Sync, so a read (its level, the path, the statement) and a batch (its level, the
+// lock, the path, the statements) each cost one round trip, whatever their size. Measured
 // through a proxy (testing/postgres-global-setup.ts) that holds every message to the server for
 // PROXY_DELAY_MS: a unit that waited for each statement in turn would take a delay per statement.
 import { type Kysely, sql } from "kysely";
