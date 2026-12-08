@@ -343,7 +343,7 @@ async function stateOf(object: string, id: string): Promise<unknown> {
 /** Who has been told a variant is low, by account, and how many times each. */
 async function toldOf(variant: string): Promise<Record<string, number>> {
   const results = await rawSql.all<{ user_id: string; n: number }>(
-    "SELECT user_id, count(*) AS n FROM core_notifications WHERE dedupe_key LIKE 'stock_low:%' AND json_extract(link, '$.id') = ? GROUP BY user_id",
+    "SELECT user_id, count(*) AS n FROM core_notifications WHERE dedupe_key LIKE 'stock_low:%' AND link LIKE '%\"id\":\"' || ? || '\"%' GROUP BY user_id",
     variant,
   );
   return Object.fromEntries(results.map((r) => [r.user_id, Number(r.n)]));
@@ -591,6 +591,7 @@ describe("a count applied", () => {
   it("works out the difference when the batch commits, not when the lines were read", async () => {
     const variant = await variantWith(10);
     const statements = stockMoveStatements({
+      db: db.query,
       object: VARIANT,
       source: LINE,
       move: "set",
@@ -661,7 +662,7 @@ describe("low stock", () => {
     expect((await stockOf(variant)).onHand).toBe(5);
     expect(Object.keys(await told()).sort()).toEqual(keepers);
     const [notice] = await rawSql.all<{ title: string; body: string; type: string }>(
-      "SELECT title, body, type FROM core_notifications WHERE user_id = ? AND json_extract(link, '$.id') = ?",
+      "SELECT title, body, type FROM core_notifications WHERE user_id = ? AND link LIKE '%\"id\":\"' || ? || '\"%'",
       member.id,
       variant,
     );
@@ -889,7 +890,7 @@ describe("a crossing is told once, however long it lasts", () => {
     expect(Object.keys(await toldOf(variant))).toHaveLength(3);
     // As notifications/purge.ts does after 90 days.
     await rawSql.run(
-      "DELETE FROM core_notifications WHERE dedupe_key LIKE 'stock_low:%' AND json_extract(link, '$.id') = ?",
+      "DELETE FROM core_notifications WHERE dedupe_key LIKE 'stock_low:%' AND link LIKE '%\"id\":\"' || ? || '\"%'",
       variant,
     );
     await pay(await startAsGuest([{ object: VARIANT, id: variant, quantity: 1 }]));
@@ -906,38 +907,41 @@ describe("a crossing is told once, however long it lasts", () => {
 
 describe("what a count's apply costs", () => {
   let queries = 0;
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                  return async (...args: unknown[]) => {
-                    queries += 1;
-                    return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  };
-                }
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      if (prop === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          queries += statements.length;
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const meteredDb = createCrmDb(metered);
+  // Built on first use: the Postgres run has no D1 binding to meter (the foundation's statement
+  // meter replaces it, stage 67 step 5).
+  const metered = () =>
+    new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === "prepare") {
+          return (query: string) => {
+            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
+              new Proxy(stmt, {
+                get(s, p) {
+                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
+                  if (p === "all" || p === "run" || p === "first" || p === "raw") {
+                    return async (...args: unknown[]) => {
+                      queries += 1;
+                      return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
+                    };
+                  }
+                  const value = Reflect.get(s, p);
+                  return typeof value === "function" ? value.bind(s) : value;
+                },
+              });
+            return wrap(target.prepare(query));
+          };
+        }
+        if (prop === "batch") {
+          return async (statements: D1PreparedStatement[]) => {
+            queries += statements.length;
+            return target.batch(statements);
+          };
+        }
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  const meteredDb = () => createCrmDb(metered());
   const { invokeByName } = createInvoker(orderRegistry);
 
   async function applyCost(lines: number): Promise<number> {
@@ -972,7 +976,7 @@ describe("what a count's apply costs", () => {
     await invokeByName(
       "record.update",
       { object: COUNT, id: count, values: { state: "applied" } },
-      asTool("applyCount", { db: meteredDb }),
+      asTool("applyCount", { db: meteredDb() }),
     );
     for (const id of [variants[0], variants.at(-1)]) {
       expect((await stockOf(id as string)).onHand).toBe(1);

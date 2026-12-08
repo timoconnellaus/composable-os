@@ -4,6 +4,8 @@
 // 6 (expiry and late payment), 7 (the confirmation email's link), 8 (refunds through approval),
 // 11 (no card data anywhere a full checkout wrote), 12 (`order.paid` reaches an automation once),
 // 12a (deposits through real events) and stage 26's criterion 5 (an order's holds).
+
+import { catalogue } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -619,10 +621,9 @@ describe("no card data (criterion 11)", () => {
     } finally {
       Object.assign(console, original);
     }
-    const results = await rawSql.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'core_%' AND name NOT LIKE '%_fts%'",
-    );
-    const tables = results.map((r) => r.name);
+    const tables = (await catalogue(db.query, ["table"]))
+      .map((r) => r.name)
+      .filter((name) => name.startsWith("core_") && !name.includes("_fts"));
     expect(tables).toEqual(
       expect.arrayContaining(["core_order", "core_payment_event", "core_audit"]),
     );

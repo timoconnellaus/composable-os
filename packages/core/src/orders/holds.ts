@@ -76,6 +76,7 @@ function confirmOrder(
   lines: readonly { object_type: string }[],
 ): void {
   const sold = soldStatement(
+    ctx.db,
     orderId,
     lines.map((l) => l.object_type),
     ctx.now,

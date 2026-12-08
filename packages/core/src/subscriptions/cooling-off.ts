@@ -38,7 +38,9 @@ import {
   type CoreDatabase,
   type CoreSubscriptionCoolOffTable,
   type CrmDb,
+  dialectSql,
   flag,
+  typed,
 } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type Selectable, sql } from "kysely";
 import { DEFAULT_APPROVAL_EXPIRY_DAYS } from "../approvals/queue.ts";
@@ -1021,7 +1023,7 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
   const inWindow = sql<boolean>`${PAID_AT} <= ${bounds.windowEndsAt}`;
   const after =
     bounds.from === null || bounds.to === null
-      ? sql<boolean>`0`
+      ? sql<boolean>`false`
       : sql<boolean>`(${PAID_AT} > ${bounds.from} AND ${PAID_AT} <= ${bounds.to})`;
   return db
     .insertInto("core_sellable_refund_due")
@@ -1045,7 +1047,10 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
         .where(sql<boolean>`o.paid > o.refunded`)
         .where(sql<boolean>`(${inWindow} OR ${after})`)
         .select([
-          sql<string>`'rdu_' || substr(o.id, instr(o.id, '_') + 1)`.as("id"),
+          dialectSql(db, {
+            postgres: () => sql<string>`'rdu_' || substr(o.id, strpos(o.id, '_') + 1)`,
+            sqlite: () => sql<string>`'rdu_' || substr(o.id, instr(o.id, '_') + 1)`,
+          }).as("id"),
           "o.id as order_id",
           sql<string>`'subscription'`.as("object_type"),
           sql<string>`${subscriptionId}`.as("record_id"),
@@ -1053,8 +1058,8 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
           sql<string>`${reason}`.as("reason"),
           sql<string>`'due'`.as("state"),
           sql<number>`0`.as("attempt"),
-          sql<string>`${now}`.as("created_at"),
-          sql<string>`${now}`.as("updated_at"),
+          sql<string>`${typed(db, now, "timestamptz")}`.as("created_at"),
+          sql<string>`${typed(db, now, "timestamptz")}`.as("updated_at"),
         ]),
     );
 }
@@ -1745,7 +1750,13 @@ async function anythingDue(db: Db, now: string): Promise<boolean> {
   const [open, finishing, release, mail] = await Promise.all([
     dueOpen(db, now),
     dueFinish(db, now),
-    followUp(sql<boolean>`release_left = 1`),
+    // The partial index's own predicate on each database (SQLite matches it as written).
+    followUp(
+      dialectSql(db, {
+        postgres: () => sql<boolean>`release_left`,
+        sqlite: () => sql<boolean>`release_left = 1`,
+      }),
+    ),
     followUp(sql<boolean>`mail_state IN ('due', 'sending')`),
   ]);
   return open.length > 0 || finishing.length > 0 || release.length > 0 || mail.length > 0;
@@ -1825,7 +1836,7 @@ async function sendSummaries(
         continue;
       }
       const count = Number(own.released_count);
-      const stopped = Number(own.release_stopped) === 1;
+      const stopped = flag(own.release_stopped);
       const result = await sendHostEmail(ctx.integrations, resolved.target, {
         to: row.email,
         subject: "Your membership has ended in its cooling-off period",

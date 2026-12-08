@@ -228,7 +228,7 @@ describe("a staff discount within the limit (criterion 8)", () => {
     ]);
     // The views report it.
     const view = (await rawSql.first(
-      "SELECT o.discount, sum(l.line_net) AS net FROM rec_order o JOIN rec_order_line l ON l.order_id = o.id WHERE o.id = ?",
+      "SELECT o.discount, sum(l.line_net) AS net FROM rec_order o JOIN rec_order_line l ON l.order_id = o.id WHERE o.id = ? GROUP BY o.id, o.discount",
       order.id,
     )) as { discount: number; net: number };
     expect(view).toEqual({ discount: 2_855, net: 25_695 });
@@ -651,7 +651,7 @@ describe("the review of PR #380", () => {
     await run("order.unadjust", { id: order.id, adjustmentId: id }, staff(desk));
     const row = await loadOrderRow(db.query, order.id);
     const audits = await rawSql.all<{ id: string }>(
-      "SELECT id FROM core_audit WHERE operation IN ('order.adjust', 'order.unadjust') AND json_extract(input, '$.id') = ?",
+      "SELECT id FROM core_audit WHERE operation IN ('order.adjust', 'order.unadjust') AND input ->> 'id' = ?",
       order.id,
     );
     expect(audits).toHaveLength(2);

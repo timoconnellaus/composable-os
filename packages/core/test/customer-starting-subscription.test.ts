@@ -62,7 +62,7 @@ async function signIn(email: string) {
   const id = newId("customer");
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, 1, ?, ?)",
+    "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, true, ?, ?)",
     id,
     email,
     now,
