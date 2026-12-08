@@ -33,8 +33,6 @@ import type { ClientDbSnapshot } from "./client-db.ts";
 import type { ClientDbTarget } from "./client-db-service.ts";
 import { ENV_NAME_PATTERNS, ENV_NAMES } from "./client-env-names.ts";
 import { type CrmDb, createCrmDb } from "./handle.ts";
-import { createPostgresCrmDb, type PostgresConnection, postgresPlaceOf } from "./postgres.ts";
-import { copySchema, dropSchemaCopy, singleClientDraftSchema } from "./postgres-draft.ts";
 import { type ClientId, validateClientId } from "./registry.ts";
 import {
   type ExportHold,
@@ -256,10 +254,10 @@ export const DRAFT_DB_NAME = "DRAFT_DB";
 const singleClientCopies = new WeakMap<object, PreviewCopy>();
 
 /**
- * The preview copy of `env`'s client: the one its environment holds on a host of many clients,
- * a single-client deployment's (the `DRAFT_DB` on D1; on Postgres a schema beside its own,
- * `singleClientDraftSchema`), or null (no copy can be made here, or `env` is itself a draft
- * scope: a draft never fills or throws away its own copy).
+ * The preview copy of `env`'s client: the one its environment holds (on a host of many clients,
+ * and on a single-client deployment on Postgres, `singleClientEnv`: a schema beside its own), a
+ * single-client deployment's `DRAFT_DB` on D1, or null (no copy can be made here, or `env` is
+ * itself a draft scope: a draft never fills or throws away its own copy).
  */
 export function previewCopyOf(env: object): PreviewCopy | null {
   if (isDraftScope(env)) return null;
@@ -267,70 +265,22 @@ export function previewCopyOf(env: object): PreviewCopy | null {
   if (own && typeof own === "object") return own as PreviewCopy;
   // A client's environment on a host of many clients holds its copy, or has none.
   if ((env as { COS_CLIENT_ID?: unknown }).COS_CLIENT_ID !== undefined) return null;
-  const bindings = env as { DB?: D1Database | CrmDb; DRAFT_DB?: D1Database };
-  if (!bindings.DB) return null;
-  const place = postgresPlaceOf(bindings.DB);
-  if (!place && !bindings.DRAFT_DB) return null;
+  const bindings = env as { DB?: D1Database; DRAFT_DB?: D1Database };
+  if (!bindings.DB || !bindings.DRAFT_DB) return null;
   let copy = singleClientCopies.get(env);
   if (!copy) {
-    copy = place
-      ? previewCopyOverSchema(
-          {
-            connection: place.connection,
-            source: place.schema,
-            draft: singleClientDraftSchema(place.schema),
-          },
-          (database) => buildDraftEnvironment(env, { database, client: null }),
-        )
-      : singleClientCopy(env, bindings.DB as D1Database, bindings.DRAFT_DB as D1Database);
+    copy = singleClientCopy(env, bindings.DB, bindings.DRAFT_DB);
     singleClientCopies.set(env, copy);
   }
   return copy;
 }
 
-/** A preview copy on Postgres: the schema it is made in, beside the schema it copies. */
-export interface SchemaCopyPart {
-  connection: PostgresConnection;
-  /** The client's own schema (a single-client deployment's, or `c_<client id>` on a fleet). */
-  source: string;
-  /** The copy's schema (`d_<client id>`, `draftSchemaName`; `singleClientDraftSchema`). */
-  draft: string;
-}
-
 /**
- * A client's preview copy on Postgres (stage 67 step 11's `copySchema`): filled by copying the
- * client's schema inside the database in one unit holding the client's lock (an old copy is
- * replaced in the same unit), thrown away by dropping it, never restored to a bookmark (there is
- * none per schema: the caller fills a new copy). `scope` makes the draft scope over the copy's
- * handle, the first time it is asked for.
+ * How a client's environment on Postgres makes its preview copy (`previewCopyOverSchema`,
+ * postgres-preview.ts): given how to make the draft scope over the copy's handle. Only a type here,
+ * so this module (bundled by cos-client-db) never reaches Postgres's driver.
  */
-export function previewCopyOverSchema(
-  part: SchemaCopyPart,
-  scope: (database: CrmDb) => object,
-): PreviewCopy {
-  const { connection, source, draft } = part;
-  let made: object | null = null;
-  return Object.freeze({
-    async fill(): Promise<CopyFilled> {
-      const copied = await copySchema(connection, source, draft);
-      return {
-        filledAt: copied.filledAt,
-        heldMs: copied.heldMs,
-        tookMs: copied.tookMs,
-        parts: 1,
-        attempts: copied.attempts,
-        method: "schema",
-        bookmark: null,
-      };
-    },
-    discard: () => dropSchemaCopy(connection, draft),
-    restore: async () => false,
-    environment<E extends object>(): E {
-      made ??= scope(createPostgresCrmDb({ connection, schema: draft }));
-      return made as E;
-    },
-  });
-}
+export type SchemaPreviewCopy = (scope: (database: CrmDb) => object) => PreviewCopy;
 
 /** A single-client deployment's copy: `DRAFT_DB`, filled unheld, with no bookmarks. */
 function singleClientCopy(env: object, live: D1Database, draft: D1Database): PreviewCopy {

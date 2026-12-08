@@ -73,7 +73,10 @@ async function seqScansOf(text: string, params: readonly unknown[]): Promise<str
       if (whole) found.push(String(node["Relation Name"]));
       for (const child of (node.Plans as Record<string, unknown>[] | undefined) ?? []) walk(child);
     };
-    walk((rows[0] as { "QUERY PLAN": { Plan: Record<string, unknown> }[] })["QUERY PLAN"][0]?.Plan ?? {});
+    walk(
+      (rows[0] as { "QUERY PLAN": { Plan: Record<string, unknown> }[] })["QUERY PLAN"][0]?.Plan ??
+        {},
+    );
     return found.filter((name) => name.startsWith("pg_"));
   } finally {
     client.release();

@@ -23,9 +23,8 @@ import {
   type DraftRunnerEntry,
   liveEnvironmentOf,
   PREVIEW_COPY_NAME,
-  previewCopyOverSchema,
   previewCopyOverService,
-  type SchemaCopyPart,
+  type SchemaPreviewCopy,
 } from "./client-draft.ts";
 import { hostPropsKey, PROOF, PROPS_KEY, propsProof } from "./client-proofs.ts";
 import type { CrmDb } from "./handle.ts";
@@ -302,10 +301,11 @@ export interface ClientPart {
    */
   database?: CrmDb;
   /**
-   * Its preview copy's schema on a fleet on Postgres (`d_<client id>`, beside its own), named by
-   * the directory with `database`. Absent on D1, where the copy is cos-client-db's.
+   * Its preview copy on a fleet on Postgres: a schema beside its own (`d_<client id>`), made by
+   * the directory with `database` (postgres-preview.ts), given how to make the draft scope. Absent
+   * on D1, where the copy is cos-client-db's.
    */
-  copy?: SchemaCopyPart;
+  copy?: SchemaPreviewCopy;
 }
 
 /** The value of an address name for a client, or undefined when it has no such address. */
@@ -382,14 +382,14 @@ function openPreviewCopy(env: HostBindings, client: ClientRecord, live: object) 
 }
 
 /** The client's preview copy on a fleet on Postgres: its schema's copy, the draft scope over it. */
-function schemaPreviewCopy(
+function openSchemaCopy(
   env: HostBindings,
   client: ClientRecord,
   live: object,
-  part: SchemaCopyPart,
+  copy: SchemaPreviewCopy,
 ) {
   const raw = env as unknown as { VECTORIZE?: VectorizeIndex; RUNNER?: DraftRunnerEntry };
-  return previewCopyOverSchema(part, (database) =>
+  return copy((database) =>
     buildDraftEnvironment(live, {
       database: frozen(database),
       client: client.id,
@@ -554,7 +554,7 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
   // through the fleet's connection, which only the directory names.
   const copy = part.database
     ? part.copy
-      ? schemaPreviewCopy(env, client, out, part.copy)
+      ? openSchemaCopy(env, client, out, part.copy)
       : null
     : openPreviewCopy(env, client, out);
   if (copy) out[PREVIEW_COPY_NAME] = copy;

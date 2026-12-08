@@ -40,5 +40,7 @@ export const rawSql: RawSql = {
 
 /** A handle over the file's schema that counts statements and round trips (database-meter.ts). */
 export function meterDatabase(): DatabaseMeter {
-  return meterPostgres(connection, (metered) => createPostgresCrmDb({ connection: metered, schema }));
+  return meterPostgres(connection, (metered) =>
+    createPostgresCrmDb({ connection: metered, schema }),
+  );
 }
