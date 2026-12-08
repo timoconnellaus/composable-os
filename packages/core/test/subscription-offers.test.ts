@@ -155,7 +155,7 @@ const confirm = (started: Started) =>
   );
 
 /** An offer's row, its flag read as a boolean on either database. */
-async function offer(id: string) {
+async function offer(id: string): Promise<Record<string, unknown> | null> {
   const row = await rawSql.first<Record<string, unknown>>(
     "SELECT * FROM core_subscription_offer WHERE id = ?",
     id,

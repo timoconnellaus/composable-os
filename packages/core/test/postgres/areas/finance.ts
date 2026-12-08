@@ -4,7 +4,6 @@
 import type { PostgresArea } from "./area.ts";
 
 const RECORDS = "the records area";
-const COMMERCE = "the commerce area";
 // Wraps env.DB in a Proxy to land a write between a read and a batch: D1 only until the foundation
 // gives a hook over the handle for both databases.
 const METER = "the foundation: a race hook over the handle";
@@ -19,6 +18,7 @@ export const area: PostgresArea = {
     "test/finance-close-batch.test.ts",
     "test/finance-day-summaries.test.ts",
     "test/finance-first-month.test.ts",
+    "test/finance-invoices.test.ts",
     "test/finance-order.test.ts",
     "test/finance-payouts-backlog.test.ts",
     "test/finance-payouts-failures.test.ts",
@@ -57,15 +57,6 @@ export const area: PostgresArea = {
         until: SINCE,
       },
     ],
-    // The preview reads the currency setting through orders/settings.ts (JSON.parse of a jsonb
-    // value: null on Postgres), the closed version names it; the second reads the first's file.
-    "test/finance-payouts.test.ts": [
-      { name: "writes payout entries from the same lines as the report", until: COMMERCE },
-      {
-        name: "a payout arriving in closed April, read in May, is May's, late, and April stays as it was",
-        until: COMMERCE,
-      },
-    ],
     "test/finance-review.test.ts": [
       // The erase reaches the pending actions through records/erase.ts's instr().
       {
@@ -87,13 +78,6 @@ export const area: PostgresArea = {
       {
         name: "fails the settings change whole, and the first month stays the closed one",
         until: METER,
-      },
-    ],
-    // The order's checkout reads the currency setting (orders/settings.ts JSON.parse).
-    "test/finance-through-orders.test.ts": [
-      {
-        name: "each line's share of the money and of the provider's tax lands on its category and code",
-        until: COMMERCE,
       },
     ],
   },

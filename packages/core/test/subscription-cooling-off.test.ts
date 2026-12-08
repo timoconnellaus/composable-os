@@ -431,7 +431,7 @@ const renew = (id: string, n: number, amount = 3000) =>
   );
 
 /** A cooling off's row, its flags read as booleans on either database. */
-async function coolOffRow(id: string) {
+async function coolOffRow(id: string): Promise<Record<string, unknown> | null> {
   const row = await rawSql.first<Record<string, unknown>>(
     "SELECT * FROM core_subscription_cool_off WHERE subscription_id = ?",
     id,

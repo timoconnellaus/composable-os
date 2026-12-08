@@ -81,7 +81,7 @@ function deliver(
 }
 
 /** A subscription's row, its flag read as a boolean on either database. */
-async function subscriptionRow(id: string) {
+async function subscriptionRow(id: string): Promise<Record<string, unknown> | null> {
   const row = await rawSql.first<Record<string, unknown>>(
     "SELECT * FROM core_subscription WHERE id = ?",
     id,
