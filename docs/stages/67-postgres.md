@@ -661,7 +661,25 @@ here (CONTRIBUTING.md, Working in parallel).
   tasks proven on both; 61 of 331 files pass whole on Postgres. The work list
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
-  `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  `core_task.due_at` stays `text`.
+  **Foundation, part 2** (PR #830): `meterDatabase()` (`packages/core/test/database-meter.ts`,
+  exported by `test/database.ts` on both runs) counts statements and round trips, the same on D1
+  and Postgres (a read one in one, a batch of n in one; creating a person 16 in 9 on both), with
+  catalogue scans apart and D1's `rows_read` kept on D1 only for the overlap: the cost tests hold a
+  path to statements. `meterStatements()` is a view of it, so its four files load on Postgres.
+  `secondDatabase(name)` (`test/second-database.ts`): `DB_OTHER_CLIENT` or `DRAFT_COPY` on D1, a
+  second schema built from the baseline on Postgres, dropped with the file's (`{ empty: true }`
+  for a copy's target). How a file converts: `packages/db/postgres/README.md`, "Core during the
+  overlap". The lint check, reporting only (`scripts/check-postgres-forms.mjs`, in `pnpm lint`;
+  `--fail` at step 14): the SQLite-only forms in core's source and the apps by form, area and
+  file, a fork's SQLite half apart; at d5b3883, 518 in 131 files (13 in forks), `json_each` 168,
+  `json_extract` 162, `JSON.parse` of a `jsonb` column 50, `strftime` 33, `instr` 28, a flag as
+  0/1 28; the foundation's files none. CI: core's Postgres run in shards of its own (`core
+  postgres 1/2`, `2/2`, `--db=postgres`; `CORE_POSTGRES_SHARDS`), the D1 thirds D1 only and
+  without the Postgres service; schemas are not dropped in CI. First run: the Postgres shards 1 m
+  53 s and 2 m 40 s for 63 files (vitest 69 s and 113 s); the D1 thirds 8 m 16 s, 7 m 51 s (fast
+  lane) and 6 m 51 s, against 9 m 38 s, 5 m 19 s and 11 m 15 s with the Postgres files in them.
+  No cross-area blocker sits in a foundation file. Left: the areas.
   **`extensions`** — built — PR #833 — build, content, dashboards, extensions, the HTTP surface,
   screen versions and the pack roles in forms both databases run (JSON columns through
   `jsonColumn`, flags as booleans, `json_each` lists as `jsonList`/`jsonRows`, `INSERT OR IGNORE` as
