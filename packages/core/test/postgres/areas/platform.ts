@@ -106,19 +106,6 @@ export const area: PostgresArea = {
         until: "the records area: current = 0/1 in records/publish.ts",
       },
     ],
-    "test/pipeline.test.ts": [
-      // src/pipeline.ts counts a read with `max(last_at, excluded.last_at)` (scalar max of two
-      // timestamptz has no Postgres form: `greatest`).
-      {
-        name: "lets AI reads through and counts them per hour instead of auditing each (ADR 0090)",
-        until: "the foundation: src/pipeline.ts's read count (greatest)",
-      },
-      // person.list orders by `display_name COLLATE NOCASE` (src/list.ts).
-      {
-        name: "does not audit human reads",
-        until: "the records area: COLLATE NOCASE in src/list.ts",
-      },
-    ],
     // search.global reads core_search with FTS5's MATCH (step 6's `searchDocs` is not yet its reader).
     "test/retention.test.ts": [
       {

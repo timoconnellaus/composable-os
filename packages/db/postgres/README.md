@@ -339,7 +339,7 @@ The helpers, all in `@composable-os/db` (`src/overlap.ts`, `src/catalogue.ts`), 
 
 | Where | Write | Not |
 | --- | --- | --- |
-| A flag in SQL | `WHERE live`, `NOT live`, `live = true`, `count(*) FILTER (WHERE live)` (SQLite takes all four) | `live = 1`, `sum(live)` |
+| A flag in SQL | `WHERE live`, `NOT live`, `live = true`, `count(*) FILTER (WHERE live)` (SQLite takes all four); but where D1 has a partial index written `WHERE live = 1`, see below | `live = 1`, `sum(live)` |
 | A flag read in code | `flag(row.live)` | `row.live === 1`, `=== true` |
 | A flag written | a JavaScript boolean, or `true`/`false` in the SQL | `1`/`0` written in the SQL text (a bound `1` happens to work) |
 | A JSON column read | `jsonColumn(row.x)`; `jsonColumnOf(db, row.value)` where the column can hold a bare string (`core_settings.value`) | `JSON.parse(row.x)` |
@@ -353,6 +353,15 @@ The helpers, all in `@composable-os/db` (`src/overlap.ts`, `src/catalogue.ts`), 
 | Times and dates | compare a typed column with an ISO string parameter (both); work dates out in TypeScript and bind them | `substr(at, 1, 10)`, `at >= date('now')` |
 | What the schema holds | `catalogue(db, kinds)`, `tableColumns(db, table)` | `sqlite_master`, `PRAGMA`, `pragma_table_info` |
 | No form runs on both | `dialectSql(db, { postgres, sqlite })`, each arm a function returning Kysely's `sql`; `dialectValue`; `onPostgres(db)` | two code paths without the marker |
+
+**A bare flag misses D1's partial indexes.** SQLite uses a partial index only when the query
+repeats its predicate literally, and many of D1's partial indexes say `WHERE x = 1`. A read
+written `WHERE enabled` (the common form) is right on both but scans the table on D1 where it
+scanned the index. Where the read sits on such an index (look for the index in the SQLite
+migrations), keep D1's literal form in a fork:
+``dialectSql(db, { postgres: () => sql`a.enabled`, sqlite: () => sql`a.enabled = 1` })``
+(`automations/registry.ts` does). The Postgres baseline's
+partial indexes say `WHERE (x)`, which Postgres's planner matches with `WHERE x`.
 
 What has no common form and is forked with `dialectSql`: `json_each`/`json_group_array`/
 `json_object` (Postgres's `jsonb_array_elements`, `jsonb_agg`, `jsonb_build_object`), `strftime`,
