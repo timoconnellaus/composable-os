@@ -209,11 +209,12 @@ which.
 16. **Programs are imported first.** The first gym's programs are loaded into the Programs pack
     with `cos programs import` (stage 41) before the move; from moving day coaches write programs
     on the platform. A prerequisite of step 14, not a build step.
-17. **Classes come from the old booking system,** through the booking-system connection (stage 65,
-    `packages/gatekeeper-booking-system`, and core's copy of its timetable), not from Bookings.
-    *Open with the owner:* whether that is a timetable file loaded first (stage 65's file source,
-    built) or a live connector. The classes view is designed to read the connection's timetable
-    either way. This changes step 5's `bookings.classes` view (decision recorded there).
+17. **Classes come from the old booking system as a timetable file,** never a live connection
+    (the owner, 2026-12-09: there will be no live connection to that system). Staff export the
+    timetable from it and load it through the booking-system connection's file source (stage 65,
+    `packages/gatekeeper-booking-system`, core's copy of the timetable), and load it again when
+    the timetable changes. The classes view reads that copy, not Bookings. This changes step 5's
+    `bookings.classes` view (recorded there).
 
 ## The design in one page
 
@@ -407,9 +408,8 @@ which.
      (home, message, timer, slides, idle, `programs.class` and the classes view), each but the
      person views `selfSelect`, and the TV page answers the remote: choosing a view, paging through
      a class program's blocks and running the timer (each a `screen.select`). The classes view
-     reads the booking-system connection's timetable (stage 65's copy, from a loaded file or a
-     live connector, the owner's open choice), not Bookings; which pack declares it is settled
-     here. `programs.client` and `programs.semiPrivate` move to step 15.
+     reads the booking-system connection's timetable (stage 65's copy, from a timetable file
+     staff load and reload, decision 17), not Bookings; which pack declares it is settled here. `programs.client` and `programs.semiPrivate` move to step 15.
    - Staff control: a web block in the staff admin (the Screens place) and operations reachable by
      MCP: which screen shows what, and a button for each view. Every operation the old staff tools
      had has one here (show program, next and previous block, timer, message, slides, home).
@@ -656,7 +656,8 @@ The owner's answer: "All at once, when coaching has moved" (decision 11).
 *Amended 2026-12-09 (decisions 13 to 17):* "when the gym's coaching has moved" is replaced by
 "once steps 4 to 6 are built and its programs are imported". The move carries slides, timer, the
 class program, classes, home, message and idle; the client and semi-private views come later
-(step 15). The classes come from its booking system through the booking-system connection.
+(step 15). The classes come from a timetable file exported from its booking system and loaded
+through the booking-system connection's file source.
 Coaches keep running the TV from its remote; the old staff tools retire with the old TV.
 
 ### One app
@@ -767,7 +768,7 @@ Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONT
 
 - **Step 3** — not built — needs: step 1 — The semi-private class
 
-- **Step 4** — in progress — branch `stage-83-step-4` — Screens in core
+- **Step 4** — built — PR #849 — Screens in core: the `screen` use and `showing` on `core_device` and the pairing rows (migration 1630); pairing by a 6-character code at the desk's `/screen` (`screen.pairStart`, `screen.pairPoll`, `screen.pair`); `screenViews` with `selfSelect` and their contract check; `screen.show`, `screen.list` (`screens:control`), `screen.current`, `screen.select`; the device check for a screen. ADR 1032. Left for step 5: Settings → Screens, the view blocks, the TV's live socket and remote; the `screens` pack id is a reserved core namespace.
 
 - **Step 5** — not built — needs: step 4 — The Screens pack and the views
 
@@ -787,13 +788,12 @@ Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONT
 
 - **Step 13** — not built — needs: step 5, step 7 — Docs and the notes
 
-- **Step 14** — not built — needs: step 5, step 6, the first gym's programs imported, the owner's choice of how classes arrive — The first gym's TV moves, all at once
+- **Step 14** — not built — needs: step 5, step 6, the first gym's programs imported, the first gym's timetable file loaded — The first gym's TV moves, all at once
 
 - **Step 15** — not built — needs: step 3, step 5 — The client view and the semi-private carousel
 
 ## Questions for the owner
 
-Open (2026-12-09, decision 17): whether the first gym's classes arrive as a loaded timetable
-file first or through a live connector. Otherwise none open. His answers are decisions 8 to 12 under "Decided by the owner"; question 4 (the test
+None open. His answers are decisions 8 to 17 under "Decided by the owner"; question 4 (the test
 app) is under "Decided by this spec". Chat's questions are [stage 85](85-chat-between-people.md)'s.
 The coordinator's assumption that an old coach chat closes to new messages is void (decision 10).

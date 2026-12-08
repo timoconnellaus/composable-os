@@ -142,7 +142,8 @@ The owner's interview of 2026-12-09 (stage 83, decisions 13 to 17):
   so a screen may put on itself a view about no one person (`selfSelect`, `screen.select`).
   The spec's "the TV never chooses" holds for any view about one person. The exact rule is ADR
   0781's note of this date; as built, ADR 1032.
-- **Decision 8:** the classes view reads the first gym's booking system through the
-  booking-system connection (stage 65), not Bookings; whether from a loaded timetable file or a
-  live connector is still the owner's to say.
+- **Decision 8:** the classes view reads the first gym's classes from a timetable file exported
+  from its booking system and loaded by staff through the booking-system connection's file source
+  (stage 65), reloaded when the timetable changes; not from Bookings. There will be no live
+  connection to that system.
 
