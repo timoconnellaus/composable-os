@@ -8,6 +8,7 @@
 // queues claimStatements; in the approval queue's dry run, whose writes are discarded, it reports
 // against the counter as it is and claims nothing. The approved action claims when it runs and
 // may be refused then.
+import type { Dialect } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { ValidationError } from "../errors.ts";
 import type { CapacityDefinition, ObjectDefinition } from "../fields/types.ts";
@@ -237,8 +238,16 @@ export function backfillCounters(input: {
   placesColumn: string;
   pool?: { column: string; object: string } | undefined;
   now: string;
+  /** The database the statement is for (SQLite until the switch). */
+  dialect?: Dialect;
 }): CompiledQuery {
-  const places = `CASE WHEN typeof(t.${input.placesColumn}) IN ('integer', 'real') AND t.${input.placesColumn} >= 0 THEN CAST(t.${input.placesColumn} AS INTEGER) END`;
+  const pg = input.dialect === "postgres";
+  // A number field's column: SQLite's holds any value; Postgres's is a number (the cast is a
+  // no-op on a typed column), cut to a whole number as SQLite's CAST does.
+  const number = `CAST(t.${input.placesColumn} AS double precision)`;
+  const places = pg
+    ? `CASE WHEN ${number} >= 0 THEN CAST(trunc(${number}) AS bigint) END`
+    : `CASE WHEN typeof(t.${input.placesColumn}) IN ('integer', 'real') AND t.${input.placesColumn} >= 0 THEN CAST(t.${input.placesColumn} AS INTEGER) END`;
   const poolRecord = input.pool
     ? `(SELECT p.record_id FROM core_capacity p WHERE p.object_type = ? AND p.record_id = t.${input.pool.column})`
     : "NULL";
@@ -247,7 +256,7 @@ export function backfillCounters(input: {
     ? [input.object, input.pool.object, input.pool.object, input.pool.object, input.now]
     : [input.object, input.now];
   return CompiledQuery.raw(
-    `INSERT INTO core_capacity (object_type, record_id, places, pool_object_type, pool_record_id, updated_at) SELECT ?, t.id, ${places}, ${poolObject}, ${poolRecord}, ? FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
+    `INSERT INTO core_capacity (object_type, record_id, places, pool_object_type, pool_record_id, updated_at) SELECT ?, t.id, ${places}, ${poolObject}, ${poolRecord}, ${pg ? "CAST(? AS timestamptz)" : "?"} FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
     params,
   );
 }
