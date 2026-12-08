@@ -199,10 +199,11 @@ async function openTaskFacts(
 ): Promise<{ facts: string[]; ids: string[] }> {
   if (!refs.length) return { facts: [], ids: [] };
   const rows = await sql<{ id: string; title: string; due_at: string | null }>`
-    SELECT t.id, t.title, t.due_at FROM rec_task t
-    WHERE t.status = 'open'
-      AND EXISTS (SELECT 1 FROM rec_task_link l WHERE l.task_id = t.id AND ${linkedTo(refs)})
-    ORDER BY t.due_at IS NULL, t.due_at, t.id LIMIT 5`.execute(db);
+    SELECT o.id, o.title, o.due_at FROM (
+      SELECT DISTINCT t.id, t.title, t.due_at FROM rec_task_link l JOIN rec_task t ON t.id = l.task_id
+      WHERE t.status = 'open' AND ${linkedTo(refs)}
+    ) o
+    ORDER BY o.due_at IS NULL, o.due_at, o.id LIMIT 5`.execute(db);
   return {
     facts: rows.rows.map((t) =>
       fact(`Open task: ${t.title}${t.due_at ? ` (due ${day(t.due_at)})` : ""}`),

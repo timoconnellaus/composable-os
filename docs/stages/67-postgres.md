@@ -662,6 +662,16 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **The `ai` area** (PR #832): 23 of its 28 test files run on Postgres (10 before), 9 cases
+  known failures: 8 waiting on other areas (records: `operations/audit.ts`, `erase-stores.ts`,
+  `search.global`; commerce: `entitlements.ts`; extensions: `extensions/intent.ts`), one on
+  step 10 (a test that runs SQLite's migration 0351). Settings read with `jsonColumnOf`, the area's
+  JSON readers take parsed `jsonb`, embedding's `json_each`/`json_extract` onto `jsonRows` and
+  `->>`, hybrid search's lexical lists and `customersNamedIn` onto `searchDocs` (FTS5 kept as
+  the SQLite arm), summaries' sources through a fork; an installed manifest's automations and a
+  memory condition are compared by content (`src/ai/sorted-json.ts`), as `jsonb` reorders keys.
+  Left out until another area: judge-outbound and judge-job-change (messaging), judge-widget
+  (step 8), adjudicator-rows-read and ai-rows-read (the statement meter).
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`

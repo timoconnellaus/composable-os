@@ -764,13 +764,10 @@ export async function queueEraseMemory(
           : []),
         ...(terms.length
           ? [
-              eb(
-                mentionsSql(
-                  terms,
-                  sql`text || ' ' || coalesce(condition, '') || ' ' || coalesce(history, '')`,
-                ),
-                "=",
-                sql<boolean>`1`,
+              // The JSON columns as text (jsonb on Postgres).
+              mentionsSql(
+                terms,
+                sql`text || ' ' || coalesce(CAST(condition AS text), '') || ' ' || coalesce(CAST(history AS text), '')`,
               ),
             ]
           : []),
