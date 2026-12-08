@@ -106,7 +106,7 @@ installing a product with no repository.
                                          switch all Workers, smoke check; rolls back on failure)
   cos rollback                           redeploy the previous release and restore its bookmark
   cos status                             installed version, channel, URL and available releases
-  cos uninstall                          delete the Workers, database, bucket and namespace (asks)
+  cos uninstall                          delete the Workers, Workflows, database, bucket and namespace (asks)
   cos ext check <dir> | test <dir>       in a checkout of the repository: check an extension with
                                          the checks the host runs, and run its tests
   cos client generate --out <dir>        in a checkout: write a product's typed client (customer.ts

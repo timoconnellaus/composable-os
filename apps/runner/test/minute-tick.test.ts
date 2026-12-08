@@ -52,6 +52,7 @@ describe("the minute cron and the kill switch", () => {
     const paused = await minuteTick(env, at);
     expect(paused).toEqual({
       paused: true,
+      firstWorkflows: null,
       schedules: null,
       outbox: null,
       integrationEvents: null,

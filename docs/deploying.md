@@ -759,6 +759,23 @@ hours. **Every dashboard's figures shift on the day you upgrade** if the busines
 nothing in the data changes, only which day each record is counted on. A deployment with no time
 zone set keeps UTC.
 
+### The first upgrade with Workflows (PR #550, COS-18)
+
+Before PR #550 the installer never created a host's Workflows (uploading a Worker does not create
+them), so no automation ran on a host installed with `cos`. The release note is
+[`docs/upgrade-notes/cos-18-first-workflows.md`](upgrade-notes/cos-18-first-workflows.md). The
+first install re-run or upgrade that creates them, on a host already deployed, writes the time to
+the host's database just before; cos-runner's next minute tick, before the deferred runs drain,
+expires every run still `queued` from before then (reason "host had no Workflows"), and starts one
+full search re-index (the published-text index and every record's embedding). A re-run with the
+Workflows in place does nothing. `cos uninstall` deletes the Workflows the installation's Workers
+run; a host whose Workflows were never created uninstalls as before. A host of many clients is not
+covered: its clients' databases are not reached by the deploy.
+
+Release notes: a note an owner must read before upgrading is a file in
+[`docs/upgrade-notes/`](upgrade-notes/README.md); the release that first carries it shows it under
+"Before you upgrade".
+
 ## Rollback
 
 Settings → Updates → History → **Roll back** on the latest successful update, or:

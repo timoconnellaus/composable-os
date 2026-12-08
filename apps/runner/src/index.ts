@@ -77,6 +77,7 @@ import {
 import { envNameUse, refuseFakeGatekeeper } from "@composable-os/db/client-environment";
 import { clientNameOf, setProductLabel } from "@composable-os/product";
 import { dispatchAutomationMessages, runDeferredDue } from "./automations/dispatch.ts";
+import { expireRunsBeforeWorkflows } from "./automations/first-workflows.ts";
 import { automationHost } from "./automations/host.ts";
 import { pollIntegrationEvents } from "./automations/integration-events.ts";
 import { runAutomationCron } from "./automations/schedule.ts";
@@ -691,6 +692,7 @@ export async function minuteTick(env: Env, at: Date) {
   if (!settings || settings.killSwitch) {
     return {
       paused: true,
+      firstWorkflows: null,
       schedules: null,
       outbox: null,
       integrationEvents: null,
@@ -713,6 +715,11 @@ export async function minuteTick(env: Env, at: Date) {
       accounting: null,
     };
   }
+  // The first upgrade with Workflows (COS-18): runs queued before the host had them are expired
+  // before anything can start them, and search is re-indexed once.
+  const firstWorkflows = await minuteStep("first Workflows", () =>
+    expireRunsBeforeWorkflows(env, at),
+  );
   const schedules = await minuteStep("schedules", () => runAutomationCron(env, at));
   // Runs held back by the runs-per-minute rail start as it allows (ADR 0573): shaped, not lost.
   const deferredRuns = await minuteStep("deferred runs", () => runDeferredDue(env, at));
@@ -871,6 +878,7 @@ export async function minuteTick(env: Env, at: Date) {
   );
   return {
     paused: false,
+    firstWorkflows,
     schedules,
     outbox,
     integrationEvents,

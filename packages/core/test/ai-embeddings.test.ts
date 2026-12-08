@@ -403,6 +403,36 @@ describe("post-commit hook and backfill", () => {
   });
 });
 
+describe("a full re-index (the first upgrade with Workflows, COS-18)", () => {
+  it("queues embedded records too, and re-embeds only those whose text moved on", async () => {
+    const person = await invoke(
+      "person.create",
+      { displayName: `Kept ${unique()}` },
+      context(member),
+    );
+    await drainAllEmbeddings(deps());
+    // Its text changes, and the record event that would re-embed it is lost (dead-lettered).
+    await env.DB.prepare("UPDATE core_person SET display_name = ? WHERE id = ?")
+      .bind(`Renamed ${unique()}`, person.id)
+      .run();
+    await env.DB.prepare("DELETE FROM core_embedding_queue").run();
+    // The ordinary backfill, finished, queues nothing; started full, it walks everything again.
+    const value = JSON.stringify({ after: 0, done: false, full: true });
+    await env.DB.prepare(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+    )
+      .bind(EMBEDDING_BACKFILL_SETTING, value, new Date().toISOString())
+      .run();
+    for (let i = 0; i < 50; i++) {
+      if ((await backfillEmbeddingQueue(db, new Date().toISOString())).done) break;
+    }
+    embedCalls = [];
+    await drainAllEmbeddings(deps());
+    expect(embedCalls.some((text) => text.includes("Renamed"))).toBe(true);
+    expect(embedCalls.some((text) => text.includes("Kept"))).toBe(false);
+  });
+});
+
 describe("similar records", () => {
   it("finds records close in meaning, not the record itself", async () => {
     const tag = unique();
