@@ -5,7 +5,7 @@
 // until they choose another. Widgets run through the query.sql guards with bound named params,
 // row and time limits, and a 60 s Cache API result cache; nothing here writes on read.
 
-import { type CoreDatabase, dialectValue, flag, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, dialectValue, flag, jsonColumn, onPostgres } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import { type Kysely, type SqlBool, sql } from "kysely";
@@ -13,7 +13,10 @@ import { z } from "zod";
 import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
 import { describePrompt, extractJson } from "../dashboards/describe.ts";
 import { OVERVIEW_DASHBOARD, OVERVIEW_DASHBOARD_ID } from "../dashboards/overview.ts";
-import { OVERVIEW_DASHBOARD_ON_POSTGRES } from "../dashboards/overview-postgres.ts";
+import {
+  OVERVIEW_DASHBOARD_ON_POSTGRES,
+  packWidgetSqlOnPostgres,
+} from "../dashboards/overview-postgres.ts";
 import { runWidget, validateDashboardSpec } from "../dashboards/run.ts";
 import {
   type DashboardSpec,
@@ -103,6 +106,7 @@ export async function shippedDashboards(db: Kysely<CoreDatabase>): Promise<Shipp
     sqlite: OVERVIEW_DASHBOARD,
   });
   const out: ShippedDashboard[] = [{ ...overview, home: false }];
+  const postgres = onPostgres(db);
   for (const row of rows) {
     const manifest = jsonColumn(row.manifest) as {
       dashboards?: Record<string, { title: string; description?: string; home?: boolean }>;
@@ -110,11 +114,17 @@ export async function shippedDashboards(db: Kysely<CoreDatabase>): Promise<Shipp
     for (const [name, declared] of Object.entries(manifest.dashboards ?? {})) {
       const spec = dashboardSpecSchema.safeParse(declared);
       if (!spec.success) continue;
+      // On Postgres, a pack's widgets whose SQLite SQL does not run there (stage 67 step 9).
+      const widgets = postgres
+        ? spec.data.widgets.map((w) =>
+            w.sql ? { ...w, sql: packWidgetSqlOnPostgres(row.id, name, w.id, w.sql) } : w,
+          )
+        : spec.data.widgets;
       out.push({
         id: extensionDashboardId(row.id, name),
         title: declared.title,
         description: declared.description ?? "",
-        spec: spec.data,
+        spec: { ...spec.data, widgets },
         home: declared.home === true,
       });
     }

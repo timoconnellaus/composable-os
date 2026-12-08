@@ -87,3 +87,80 @@ FROM rec_allowance_use u
 WHERE u.object_type IN ('memberships.membership', 'memberships.pass') AND u.returned_at IS NULL
 AND u.at >= :dates_from AND u.at < :dates_to GROUP BY week ORDER BY week`,
 };
+
+
+const DEALS_OWNER = "(:owner IS NULL OR d.owner = :owner)";
+const DEALS_CLOSED_IN_RANGE = "d.closed_at >= :date_from AND d.closed_at < :date_to";
+const FORTNIGHT_AGO = "CAST(:now AS timestamptz) - interval '14 days'";
+
+/**
+ * The Deals pack's widgets whose SQL is not SQLite's on Postgres (stage 67 step 9), by
+ * `<pack>/<dashboard>/<widget>`, over its extension view `rec_x_deals_deal` (step 7's types:
+ * `value` and `probability` `double precision`, `expected_close` a `date`, `closed_at` and
+ * `created_at` `timestamptz`). The pack takes these at the switch (packs/deals/dashboards.ts):
+ *
+ * - a share is `count(*) FILTER (WHERE …)`, not the sum of a comparison;
+ * - `round` with digits takes a `numeric`, so an average of a `double precision` is cast;
+ * - a month is `date_trunc('month', …)` and the next one `+ interval '1 month'`, SQLite's
+ *   `substr`, `|| '-01'` and `date(x, '+1 month')`; a date before every other is `IS NOT NULL`
+ *   (Postgres has no year 0);
+ * - fourteen days before `:now` is `CAST(:now AS timestamptz) - interval '14 days'`.
+ */
+export const DEALS_POSTGRES_SQL: Record<string, string> = {
+  "deals/salesOverview/win-rate": `SELECT CASE WHEN count(*) = 0 THEN NULL ELSE round(100.0 * count(*) FILTER (WHERE d.status = 'won') / count(*), 1) END AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status IN ('won', 'lost') AND ${DEALS_CLOSED_IN_RANGE} AND ${DEALS_OWNER}`,
+  "deals/salesOverview/average-deal": `SELECT round(CAST(avg(d.value) AS numeric), 2) AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status = 'won' AND ${DEALS_CLOSED_IN_RANGE} AND ${DEALS_OWNER}`,
+  "deals/salesOverview/weighted-forecast": [
+    "SELECT to_char(bucket, 'YYYY-MM') AS month, round(CAST(sum(weighted) AS numeric), 2) AS weighted,",
+    "  count(*) AS deals, to_char(bucket, 'YYYY-MM-DD') AS month_start,",
+    "  to_char(bucket + interval '1 month', 'YYYY-MM-DD') AS month_end",
+    "FROM (",
+    "  SELECT date_trunc('month', d.expected_close) AS bucket,",
+    "    coalesce(d.value, 0) * coalesce(d.probability, 0) / 100.0 AS weighted",
+    "  FROM rec_x_deals_deal d",
+    `  WHERE d.status = 'open' AND d.expected_close IS NOT NULL AND ${DEALS_OWNER}`,
+    ") AS forecast",
+    "GROUP BY bucket ORDER BY bucket",
+  ].join("\n"),
+  "deals/salesOverview/won-by-month": [
+    "SELECT to_char(bucket, 'YYYY-MM') AS month, coalesce(sum(value), 0) AS value, count(*) AS deals,",
+    "  bucket AS month_start, bucket + interval '1 month' AS month_end",
+    "FROM (",
+    "  SELECT date_trunc('month', d.closed_at) AS bucket, d.value AS value",
+    "  FROM rec_x_deals_deal d",
+    `  WHERE d.status = 'won' AND ${DEALS_CLOSED_IN_RANGE} AND ${DEALS_OWNER}`,
+    ") AS won",
+    "GROUP BY bucket ORDER BY bucket",
+  ].join("\n"),
+  "deals/pipelineHealth/stalled": [
+    "SELECT d.id AS id, d.name AS deal, s.name AS stage, d.value AS value,",
+    "  d.expected_close AS expected_close, u.name AS owner",
+    "FROM rec_x_deals_deal d",
+    "JOIN rec_x_deals_stage s ON s.id = d.stage",
+    "LEFT JOIN rec_user u ON u.id = d.owner",
+    `WHERE d.status = 'open' AND ${DEALS_OWNER}`,
+    `  AND d.created_at < ${FORTNIGHT_AGO}`,
+    "  AND NOT EXISTS (",
+    "    SELECT 1 FROM rec_activity_link l JOIN rec_activity a ON a.id = l.activity_id",
+    "    WHERE l.object_type = 'deals.deal' AND l.record_id = d.id",
+    `      AND a.occurred_at >= ${FORTNIGHT_AGO})`,
+    "  AND NOT EXISTS (",
+    "    SELECT 1 FROM rec_stage_history h",
+    "    WHERE h.object_type = 'deals.deal' AND h.record_id = d.id",
+    `      AND h.entered_at >= ${FORTNIGHT_AGO})`,
+    "ORDER BY d.updated_at, d.id",
+  ].join("\n"),
+};
+
+/**
+ * A shipped widget's SQL on Postgres: the form above where its pack's SQLite form does not run
+ * there, else as its pack wrote it. Called by `shippedDashboards` on Postgres only.
+ */
+export function packWidgetSqlOnPostgres(
+  pack: string,
+  dashboard: string,
+  widget: string,
+  sql: string,
+): string {
+  const key = `${pack}/${dashboard}/${widget}`;
+  return PACK_POSTGRES_SQL[key] ?? DEALS_POSTGRES_SQL[key] ?? sql;
+}

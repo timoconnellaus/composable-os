@@ -512,11 +512,21 @@ function loadQuerySql(): Promise<QuerySqlModule> {
   return import("@composable-os/db/query-sql");
 }
 
-/** The Postgres validator's refusal as query.sql's own (the same reason, a ValidationError). */
+/**
+ * The Postgres validator's refusal as query.sql's own (the same reason, a ValidationError). A table
+ * named under the old view contract is told its new name, as validateReadOnlySql tells it.
+ */
 function asRejected(module: QuerySqlModule, error: unknown): unknown {
-  return error instanceof module.QuerySqlRefused
-    ? new SqlRejectedError(error.reason, error.details)
-    : error;
+  if (!(error instanceof module.QuerySqlRefused)) return error;
+  const name = error.details.name;
+  const renamed =
+    typeof name === "string" && name.toLowerCase().startsWith(OLD_VIEW_PREFIX)
+      ? renamedMessage(name.toLowerCase())
+      : null;
+  if (renamed) {
+    return new SqlRejectedError(renamed, { name, renamedTo: renamedView(name.toLowerCase()) });
+  }
+  return new SqlRejectedError(error.reason, error.details);
 }
 
 /**

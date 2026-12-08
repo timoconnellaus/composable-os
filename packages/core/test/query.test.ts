@@ -12,7 +12,7 @@ import {
   ValidationError,
   validateReadOnlySql,
 } from "../src/index.ts";
-import { db, rawSql } from "./database.ts";
+import { db, dialect, rawSql } from "./database.ts";
 import { context, createUser, seed } from "./helpers.ts";
 
 let viewer: ActingUser;
@@ -54,9 +54,9 @@ describe("query.sql: allowed queries", () => {
     const grouped = await run(`
       SELECT o.name, COUNT(*) AS n
       FROM rec_person p
-      JOIN rec_affiliation a ON a.person_id = p.id AND a.is_primary = 1
+      JOIN rec_affiliation a ON a.person_id = p.id AND a.is_primary
       JOIN rec_organisation o ON o.id = a.organisation_id
-      GROUP BY o.id ORDER BY n DESC, o.name LIMIT 3`);
+      GROUP BY o.id, o.name ORDER BY n DESC, o.name LIMIT 3`);
     expect(grouped.rowCount).toBe(3);
     expect(grouped.views).toEqual(["rec_affiliation", "rec_organisation", "rec_person"]);
 
@@ -66,8 +66,11 @@ describe("query.sql: allowed queries", () => {
       SELECT * FROM counts ORDER BY n DESC NULLS LAST`);
     expect(cte.rowCount).toBeGreaterThan(0);
 
+    // A JSON list read as rows: SQLite's json_each, Postgres's jsonb_array_elements_text.
     const emails = await run(
-      "SELECT p.id, e.value AS email FROM rec_person p, json_each(p.emails) e WHERE e.value LIKE ? LIMIT 3",
+      dialect === "postgres"
+        ? "SELECT p.id, e.value AS email FROM rec_person p, jsonb_array_elements_text(p.emails) AS e(value) WHERE e.value LIKE ? LIMIT 3"
+        : "SELECT p.id, e.value AS email FROM rec_person p, json_each(p.emails) e WHERE e.value LIKE ? LIMIT 3",
       { params: ["%@%"] },
     );
     expect(emails.rows[0]?.email).toMatch(/@/);
@@ -121,19 +124,25 @@ describe("query.sql: allowed queries", () => {
   });
 });
 
+/** Both validators' words for a statement that is not a query. */
+const ONLY_SELECT = /only (a )?SELECT or WITH/;
+
+/** What the run's validator says, where SQLite's and Postgres's word it differently. */
+const said = (sqlite: RegExp, postgres: RegExp): RegExp => (dialect === "postgres" ? postgres : sqlite);
+
 describe("query.sql: rejections", () => {
   it.each([
-    ["INSERT INTO core_person (id) VALUES ('x')", /only SELECT or WITH/],
-    ["UPDATE core_person SET display_name = 'x'", /only SELECT or WITH/],
-    ["DELETE FROM core_audit", /only SELECT or WITH/],
-    ["REPLACE INTO core_tags (id, name) VALUES ('a', 'b')", /only SELECT or WITH/],
-    ["CREATE TABLE rec_evil (x)", /only SELECT or WITH/],
-    ["DROP VIEW rec_person", /only SELECT or WITH/],
-    ["ALTER TABLE core_person ADD COLUMN x", /only SELECT or WITH/],
-    ["VACUUM", /only SELECT or WITH/],
+    ["INSERT INTO core_person (id) VALUES ('x')", ONLY_SELECT],
+    ["UPDATE core_person SET display_name = 'x'", ONLY_SELECT],
+    ["DELETE FROM core_audit", ONLY_SELECT],
+    ["REPLACE INTO core_tags (id, name) VALUES ('a', 'b')", ONLY_SELECT],
+    ["CREATE TABLE rec_evil (x)", ONLY_SELECT],
+    ["DROP VIEW rec_person", ONLY_SELECT],
+    ["ALTER TABLE core_person ADD COLUMN x", ONLY_SELECT],
+    ["VACUUM", ONLY_SELECT],
     ["BEGIN; SELECT 1", /only one statement|only SELECT/],
-    ["VALUES (1)", /only SELECT or WITH/],
-    ["EXPLAIN SELECT * FROM rec_person", /only SELECT or WITH/],
+    ["VALUES (1)", ONLY_SELECT],
+    ["EXPLAIN SELECT * FROM rec_person", ONLY_SELECT],
   ])("rejects non-SELECT statements: %s", async (sql, reason) => {
     await expectRejected(sql, reason);
   });
@@ -191,7 +200,8 @@ describe("query.sql: rejections", () => {
     ["SELECT * FROM somewhere_else"],
     ["SELECT core_person.id FROM rec_person"],
   ])("rejects anything but rec_* views: %s", async (sql) => {
-    await expectRejected(sql, /not readable|no view|schema-qualified/);
+    // Postgres lexes a backquote as an operator it does not allow.
+    await expectRejected(sql, /not readable|no view|schema-qualified|operator ` is not allowed/);
   });
 
   // Stage 20: the views were renamed. A query naming an old one is told the new name.
@@ -203,6 +213,7 @@ describe("query.sql: rejections", () => {
       "rec_activity_link",
     ],
     [`SELECT * FROM ${OLD_VIEW_PREFIX}x_deals_deal`, "rec_x_deals_deal"],
+    // A column's table, not a FROM item: Postgres's validator leaves it to the database (below).
     [`SELECT ${OLD_VIEW_PREFIX}tasks.id FROM rec_task`, "rec_task"],
     [`SELECT * FROM ${OLD_VIEW_PREFIX.toUpperCase()}USERS`, "rec_user"],
   ])(
@@ -212,6 +223,12 @@ describe("query.sql: rejections", () => {
         () => null,
         (e: unknown) => e,
       );
+      if (dialect === "postgres" && sql.includes(`${OLD_VIEW_PREFIX}tasks.id`)) {
+        // Read nowhere, so the database refuses it as it runs: no rename to tell.
+        expect(error, sql).toBeInstanceOf(ValidationError);
+        expect((error as Error).message).toMatch(/missing FROM-clause entry/);
+        return;
+      }
       expect(error, sql).toBeInstanceOf(SqlRejectedError);
       expect((error as Error).message).toContain(`was renamed ${renamed}`);
       expect((error as SqlRejectedError).details).toMatchObject({ renamedTo: renamed });
@@ -226,16 +243,21 @@ describe("query.sql: rejections", () => {
       "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT * FROM c",
       /RECURSIVE/,
     ],
-    ["WITH c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT COUNT(*) FROM c", /recursive/],
+    // Postgres's validator leaves a CTE naming itself to the database, which finds no such table.
+    [
+      "WITH c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT COUNT(*) FROM c",
+      said(/recursive/, /relation "c" does not exist/),
+    ],
     ["SELECT load_extension('evil')", /load_extension/],
     ["SELECT readfile('/etc/passwd')", /readfile/],
-    ["SELECT * FROM rec_person WHERE id = :id", /named/],
-    ["SELECT * FROM rec_person WHERE id = @id", /named/],
-    ["SELECT * FROM rec_person WHERE id = $id", /named/],
-    ["SELECT ? , ?1", /mix/],
+    ["SELECT * FROM rec_person WHERE id = :id", said(/named/, /operator : is not allowed/)],
+    ["SELECT * FROM rec_person WHERE id = @id", said(/named/, /operator @ is not allowed/)],
+    ["SELECT * FROM rec_person WHERE id = $id", said(/named/, /dollar-quoted/)],
+    // Postgres numbers both `?` and `?1` as $1 (until the switch writes `$n`): one parameter.
+    ["SELECT ? , ?1", said(/mix/, /1 parameter\(s\) but 0/)],
     ["SELECT 1 /* unterminated", /unterminated comment/],
-    ["SELECT 'unterminated", /unterminated quote/],
-    ["SELECT 1 # mysql comment", /unexpected character/],
+    ["SELECT 'unterminated", said(/unterminated quote/, /unterminated string/)],
+    ["SELECT 1 # mysql comment", said(/unexpected character/, /operator # is not allowed/)],
     ["SELECT 1)) UNION SELECT * FROM core_person --", /unbalanced|not readable/],
     ["SELECT * FROM (SELECT 1", /unbalanced/],
     ["", /empty|Invalid/],
