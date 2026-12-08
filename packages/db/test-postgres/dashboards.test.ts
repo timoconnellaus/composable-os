@@ -11,6 +11,7 @@ import { OVERVIEW_DASHBOARD } from "../../core/src/dashboards/overview.ts";
 import {
   OVERVIEW_DASHBOARD_ON_POSTGRES,
   OVERVIEW_POSTGRES_SQL,
+  PACK_POSTGRES_SQL,
 } from "../../core/src/dashboards/overview-postgres.ts";
 import type { CrmDb } from "../src/handle.ts";
 import { applyMigrations } from "../src/migrate.ts";
@@ -239,5 +240,27 @@ describe("the Overview dashboard on Postgres", () => {
         expect(result.rows).toEqual(expected);
       });
     }
+  }
+});
+
+describe("the packs' widgets over core's views on Postgres", () => {
+  const values = {
+    paid_from: "2026-09-09T00:00:00.000Z",
+    paid_to: "2026-12-09T00:00:00.000Z",
+    dates_from: "2026-09-09T00:00:00.000Z",
+    dates_to: "2026-12-09T00:00:00.000Z",
+    now: "2026-12-08T07:00:00.000Z",
+  };
+  const views = new Set(["rec_order", "rec_order_line", "rec_subscription", "rec_allowance_use"]);
+  for (const [id, sql] of Object.entries(PACK_POSTGRES_SQL)) {
+    it(`${id} validates and runs as the query reader`, async () => {
+      const { text, params } = positional(sql, (n) => `$${n}`, values);
+      expect(() => validateQuerySql(text, views)).not.toThrow();
+      const result = await runQuerySql(pg, text, params as (string | null)[], {
+        maxRows: 100,
+        timeoutMs: 5000,
+      });
+      expect(result.columns.length).toBeGreaterThan(1);
+    });
   }
 });

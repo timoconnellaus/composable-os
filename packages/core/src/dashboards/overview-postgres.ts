@@ -58,3 +58,32 @@ export const OVERVIEW_DASHBOARD_ON_POSTGRES: DashboardSpec = {
     return sql === undefined ? widget : { ...widget, sql };
   }),
 };
+
+/**
+ * The packs' widgets that read only core's views (stage 67 step 8), as they are on Postgres: the
+ * ones whose SQL changes, by `<pack>/<dashboard>/<widget>`. The rest of these run as written
+ * (courses revenue; memberships trials-ended, trials-paid, revenue, uses). Their packs' other
+ * widgets read extension views, made on Postgres by step 7; the packs take these at the switch.
+ */
+export const PACK_POSTGRES_SQL: Record<string, string> = {
+  "courses/courses/revenue-by-month": `SELECT to_char(o.paid_at, 'YYYY-MM') AS month, l.title AS item,
+  sum(l.line_total) / 100.0 AS revenue FROM rec_order_line l JOIN rec_order o ON o.id = l.order_id
+  WHERE l.object_type IN ('courses.course', 'courses.bundle') AND o.state IN ('paid', 'part_paid')
+  AND o.paid_at >= :paid_from AND o.paid_at < :paid_to
+GROUP BY month, l.title ORDER BY month, item`,
+  "memberships/memberships/revenue-by-month": `SELECT to_char(o.paid_at, 'YYYY-MM') AS month, sum(o.net) / 100.0 AS revenue
+FROM rec_order o JOIN rec_subscription s ON s.id = o.subscription_id
+WHERE s.plan_object = 'memberships.plan' AND o.state IN ('paid', 'part_paid', 'refunded')
+  AND o.paid_at >= :dates_from AND o.paid_at < :dates_to
+GROUP BY month ORDER BY month`,
+  "memberships/memberships/cancellations-by-month": `SELECT to_char(s.canceled_at, 'YYYY-MM') AS month,
+  CASE coalesce(s.end_reason, '') WHEN 'payment_failed' THEN 'Payments failed'
+    WHEN 'cancellation_requested' THEN 'Asked for' ELSE 'Other' END AS reason,
+  count(*) AS cancelled
+FROM rec_subscription s WHERE s.plan_object = 'memberships.plan' AND s.canceled_at IS NOT NULL
+AND s.canceled_at >= :dates_from AND s.canceled_at < :dates_to GROUP BY month, reason ORDER BY month, reason`,
+  "memberships/memberships/uses-by-week": `SELECT to_char(date_trunc('week', u.at), 'YYYY-MM-DD') AS week, count(*) AS uses
+FROM rec_allowance_use u
+WHERE u.object_type IN ('memberships.membership', 'memberships.pass') AND u.returned_at IS NULL
+AND u.at >= :dates_from AND u.at < :dates_to GROUP BY week ORDER BY week`,
+};

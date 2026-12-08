@@ -244,6 +244,81 @@ How it differs from SQLite's FTS5:
 - **A one- or two-letter prefix** scans more of the GIN index than FTS5's prefix indexes
   (`prefix = '2 3'`) did; `content.search` already ignores one-letter words.
 
+## Query SQL (step 8)
+
+Query SQL (a dashboard widget's, a saved query's, the assistant's) runs on Postgres through
+`@composable-os/db/query-sql`: `runQuerySql(handle, sql, params, {maxRows, timeoutMs})`.
+
+- **The validator** (`validateQuerySql`) reads the text with Postgres's own lexical rules (nested
+  comments, `$n`, no dollar quotes, no `E''`/`U&''`/`B''`/`X''` strings) and allows one
+  `SELECT` or `WITH … SELECT` over the client's `rec_*` views and its own CTEs, functions from an
+  allow-list, casts to a list of types, and no name with a reserved prefix (`pg_`, `core_`, `x_`,
+  `cos_`, `registry`, `information_schema`). SQLite's functions are refused with what to write
+  instead (`strftime` → `to_char`/`date_trunc`, `date(x, '-14 days')` → `x - interval '14 days'`,
+  `printf` → `format`/`lpad`, `json_extract` → `->>`, …). It is the first fence, not the
+  boundary.
+- **The reader.** `createClientSchema` makes one role per client schema, `cos_q_<24 hex>` (NOLOGIN,
+  no inheritance), with `USAGE` on the schema and `SELECT` on its `rec_*` views only
+  (`queryReaderGrants`; the reconciler of step 7 re-runs it after it remakes views), and a
+  function `<schema>.cos_query(text)`, `SECURITY DEFINER`, owned by the reader, `EXECUTE` for the
+  host's role only. `dropClientSchema` drops the role with the schema. The host's role needs
+  `CREATEROLE`.
+- **A unit.** The query runs in two read-only units of the handle (one Sync each): first Parse and
+  Describe as the reader (`set_config('role', reader, true)`; nothing executes) to learn the
+  columns and their types; then `SET TRANSACTION … READ ONLY`, the path, then
+  `SELECT … FROM <schema>.cos_query($1) AS q(c1 <type>, …)` with `statement_timeout` set
+  transaction-local, and `RESET ALL`. The SQL is wrapped (`SELECT * FROM (…) AS q LIMIT n + 1`), its
+  parameters inlined as literals.
+- **Why it cannot escape.** Inside a `SECURITY DEFINER` function Postgres refuses `SET ROLE`,
+  `set_config('role', …)` and `SET SESSION AUTHORIZATION`, so the SQL runs as the reader whatever
+  it says; the reader has no privilege on another schema, the registry, a `core_*` table or the
+  catalogue's protected tables; the transaction is `READ ONLY`; one statement only (the wrapper
+  is a subquery). A statement timeout ends it with 57014, which the decoder reads as `timeout`.
+  The function's handler releases advisory locks and `RESET ALL` ends the unit, so nothing
+  stays on a pooled connection. Residual: `pg_notify` works in a read-only transaction (the
+  validator refuses it), and the catalogue's names (schemas, which are client ids, tables,
+  columns) are visible to the reader; their rows are not.
+
+`test-postgres/query-sql.test.ts` holds the boundary with the validator bypassed;
+`query-sql-validator.test.ts` the validator; `dashboards.test.ts` the dashboards below.
+
+### The dashboards
+
+Every widget's named parameters become `$n` (`dashboards/params.ts` numbers `?NNN` today), and
+`ALL_TIME`'s `'0000-01-01…'` is not a Postgres instant (year 0): it must become `'0001-01-01…'`
+where it is compared with a `timestamptz`. Ported, and run against Postgres:
+
+- **Core's Overview** (9 widgets): `added-over-time` and `tasks-due` rewritten
+  (`packages/core/src/dashboards/overview-postgres.ts`); the other 7 run as written. Every widget
+  returns SQLite's rows on the same records, for anyone and one owner.
+- **The packs' widgets over core's views only**: courses `revenue`, memberships `trials-ended`,
+  `trials-paid`, `revenue`, `uses` run as written; courses `revenue-by-month`, memberships
+  `revenue-by-month`, `cancellations-by-month`, `uses-by-week` rewritten
+  (`PACK_POSTGRES_SQL`, same file); each validates and runs as the reader.
+
+Left for step 7, which makes the extension views (`rec_x_*`) and moves the packs' SQL, with what
+each needs (none named needs nothing but `$n`):
+
+- bookings: `by-hour` (`printf` → `lpad`/`to_char`), `misses-by-month` (`substr` of an
+  instant → `to_char(x, 'YYYY-MM')`); `full` (`round` of a `double precision` with digits would
+  need `::numeric`; as written it rounds to an integer and is fine); 8 others as written.
+- courses: `done-by-week` (`strftime`/`date(x, …)` → `date_trunc('week', x)`), `quiet`
+  (`date(:today, '-14 days')` → `CAST(:today AS date) - 14`), `completed` (`= 1` if the column
+  becomes `boolean`); 3 others as written.
+- deals: `stalled` (`strftime`), `weighted-forecast` and `won-by-month` (`date(x, …)`, `substr`,
+  `|| '-01'` → `date_trunc('month', x)`), `win-rate` (`sum` of a comparison →
+  `count(*) FILTER (WHERE …)`); `time-in-stage`, `average-deal` (`round`, as `full`); 6 others as
+  written.
+- leads: `converted-this-month` (`strftime`), `per-week` (`date(x, '-6 days', 'weekday 1')` →
+  `date_trunc('week', x)`); 5 others as written.
+- memberships: `active`, `trialing`, `paused`, `failing`, `failing-members` as written (they read
+  `rec_x_memberships_*`).
+- offers: all 6 as written.
+- programs: `quiet-count`, `quiet` (`date(:today, '-14 days')`), `planned-done`, `sets-by-week`
+  (`strftime`, `date(x, …)`); 4 others as written.
+- shop: all 6 as written.
+- ticketing: `by-day` (`substr` of an instant → `to_char(x, 'YYYY-MM-DD')`); 5 others as written.
+
 ## Ported, and left (schema version 1870)
 
 | Part | At the SQLite schema | Ported | Left |
