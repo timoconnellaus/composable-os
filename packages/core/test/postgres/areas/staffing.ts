@@ -35,6 +35,7 @@ export const area: PostgresArea = {
     "test/staffing-time-summary.test.ts",
     "test/staffing-time.test.ts",
     "test/time-local.test.ts",
+    "test/whole-day-windows.test.ts",
   ],
   knownFailures: {
     "test/s58-5.test.ts": [
@@ -603,6 +604,33 @@ export const area: PostgresArea = {
         name: "every statement shape: insert, replace, upsert, update and update or replace",
         until:
           "stage 67 step 14, the switch: the case runs SQLite's INSERT/UPDATE OR REPLACE statement shapes, which Postgres has no form of; rewritten to Postgres's shapes (upserts) then",
+      },
+    ],
+    "test/whole-day-windows.test.ts": [
+      // The order's place is read from a list ordered COLLATE NOCASE (operations/location.ts).
+      {
+        name: "Sydney, until 2026-12-10: 23:30 local on the 10th buys, midnight is refused (ex. 1, 5)",
+        until: "the bookings area (PR #838: operations/location.ts orders by name COLLATE NOCASE)",
+      },
+      {
+        name: "Sydney, from 2026-12-10: 23:59 local on the 9th is refused, midnight buys (ex. 2)",
+        until: "the bookings area (PR #838: operations/location.ts orders by name COLLATE NOCASE)",
+      },
+      {
+        name: "Los Angeles, until 2026-12-10: 23:30 local on the 10th buys, midnight is refused (ex. 3)",
+        until: "the bookings area (PR #838: operations/location.ts orders by name COLLATE NOCASE)",
+      },
+      {
+        name: "follows a later change to the business's zone: nothing is stored (ex. 10)",
+        until: "the bookings area (PR #838: operations/location.ts orders by name COLLATE NOCASE)",
+      },
+      {
+        name: "Sydney, balance due 2026-12-10: the order stores 2026-12-10T12:59:59.999Z (ex. 8)",
+        until: "the bookings area (PR #838: operations/location.ts orders by name COLLATE NOCASE)",
+      },
+      {
+        name: "an order already stored keeps its balance_due_at (ex. 9)",
+        until: "the bookings area (PR #838: operations/location.ts orders by name COLLATE NOCASE)",
       },
     ],
   },

@@ -662,18 +662,25 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
-  **Area `staffing`** (PR #840, branch `postgres-step-5-staffing`): 4 of 35 files on Postgres
-  (from 1): `carried-clock`, `staff-invites`, `staffing-time-summary`, `time-local`. The source
-  moved throughout, though most files cannot run yet: a pack's time as unix seconds through
-  `epochSeconds`/`epochNow` (`staffing/sql.ts`, a cast to `timestamptz` that reads text or step 7's
-  typed column); the claim's SQL (`selectClaims`, `clashQuery`, `resyncClaims`, `marginSeconds`)
-  takes the dialect (`greatest`/`least`); `core_staff_guard`'s `changes()` is a `WITH … RETURNING`
-  on Postgres (`guarded`, `staffing/time.ts`); pay and leave lines inserted from JSON rows
-  (`jsonRows`, `->>`, casts); flags through `flag` and booleans; `IS NOT DISTINCT FROM` in the
-  feed's guards; tie-breaks on id. Waiting: 20 files on step 7 (they install a pack; the staffed
-  triggers `createStaffedTriggers` and its siblings are still SQLite's, and the reconciler must pass
-  `dialectOf(db)` to `clashQuery`/`resyncClaims`), 11 on the foundation's statement meter (the
-  `*-cost` files, `s58-7-without-rostering`, `staffing-free`, `staffing-time-jobs`).
+  **Area `staffing`** (PR #840, branch `postgres-step-5-staffing`): 31 of 35 files on Postgres
+  (from 4 after the first pass, 1 before), 12 with every case passing; 106 known failures in 19
+  files, each naming what it waits for. The source: a pack's time as unix seconds through
+  `epochSeconds` (`staffing/sql.ts`, beside step 7's `createTrigger`/`unixSeconds`); the claim's
+  SQL takes `t.pg`; `core_staff_guard`'s `changes()` is a `WITH … RETURNING` on Postgres
+  (`guarded`, `staffing/time.ts`); pay and leave lines inserted from JSON rows; flags through
+  `flag`; `IS NOT DISTINCT FROM` in the feed's guards and a time entry's `unchanged`
+  (`operations/staffing-time.ts`); a pay period's `start_date` matched as text; tie-breaks on id.
+  The cost files read `meterDatabase()` (rows read on D1 only; SQLite's `EXPLAIN QUERY PLAN`
+  checks on D1 only); test SQL reads Postgres's catalogue beside `sqlite_master`, writes booleans,
+  holds a batch on the handle and races the pay lock through a Kysely plugin rather than a D1 proxy.
+  Known failures wait on: the records area (#839: `records/windows.ts` reads settings with
+  `JSON.parse`, 64 cases; `records/transitions.ts` writes `IS ?`, 12; `list.ts` orders `COLLATE
+  NOCASE`, 4; `records/publish.ts` compares a boolean with 1, 6), bookings (#838:
+  `operations/location.ts` `NOCASE`, 6), platform (#836: an approval's `jsonb` input, 1),
+  extensions (#833: `content/cache.ts` `randomblob`, 2), and step 14 (cases that write SQLite's
+  `INSERT/UPDATE OR REPLACE` shapes themselves, 11). Not listed, their `beforeAll` failing:
+  `s58-3` (settings, records), `staffing-feed` and `staffing-pay` (transitions, records),
+  `practitioner-principal` (`randomblob`, extensions).
 
   `core_task.due_at` stays `text`.
   **Foundation, part 2** (PR #830): `meterDatabase()` (`packages/core/test/database-meter.ts`,
