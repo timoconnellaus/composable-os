@@ -32,6 +32,7 @@ Each file's pictures are in the folder beside it, one for each frame.
 | A place came free and went to the first on the waitlist | [desktop](staff/timetable/a-place-came-free-with-undo.png) |
 | Book someone into a full class | [desktop](staff/timetable/book-someone-into-a-full-class.png) |
 | Cancel a class | [desktop](staff/timetable/cancel-a-class.png) |
+| Today, the first screen: the classes still to run and the ones done | [desktop](staff/timetable/today-front-desk.png) |
 | A week with no classes | [desktop](staff/timetable/no-classes-this-week.png), [phone](staff/timetable/no-classes-this-week-phone.png) |
 
 **Member's phone app, `member/book-class`**
@@ -48,6 +49,7 @@ Each file's pictures are in the folder beside it, one for each frame.
 | On the waitlist, leave it | [phone](member/book-class/on-the-waitlist-leave-it.png) |
 | A class the membership does not cover | [phone](member/book-class/a-class-the-membership-does-not-cover.png) |
 | A class cancelled by the gym | [phone](member/book-class/a-class-cancelled-by-the-gym.png) |
+| A place came free from the waitlist | [phone](member/book-class/a-place-came-free.png) |
 | Nothing booked | [phone](member/book-class/nothing-booked.png) |
 | No signal | [phone](member/book-class/no-signal.png) |
 
@@ -63,8 +65,8 @@ The top of the website is the library's `SiteHeader`, in the client's brand.
 ## Not drawn yet
 
 - Staff: a class opened on a phone, moving a member to another class, giving a class back after a
-  late cancel, taking the register, and each role's first screen (owner, front desk, coach).
-- Member: a place coming free for someone on the waitlist.
+  late cancel and taking the register. One first screen is drawn (Today, for the front
+  desk); the owner's and the coach's own first screens are not.
 - The website: a class opened, my bookings, cancelling, the waitlist and signing in. Only the
   timetable and a booked class are drawn.
 - The tab bar of the member app has no picture of its own. Its 320 wide frame is in `member/_shell`.
