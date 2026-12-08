@@ -8,7 +8,7 @@ A frame the owner has agreed is the design its screen must match (U33 in
 | Here | What it holds |
 | --- | --- |
 | `library.figcraft` | The theme, every shared part of [`packages/ui`](../packages/ui/README.md) and the staff app's own frame and pattern parts as components, published as a FigCraft library. Pages: Foundations, Components, App shell, Patterns, Components · Dark |
-| `library-native.figcraft` | The phone apps' library ("Composable OS native library"): the theme, the native base parts (`packages/blocks/native-base`: Text, Button, Row, List, Field, DatePickerField, EmptyState, Tab, TabBar, Screen, Sheet) and, on Patterns, the Tradies phone app's designed-not-built parts. Pages: Foundations, Components, Patterns, Device, Dark |
+| `library-native.figcraft` | The phone apps' library ("Composable OS native library"): the theme, the native base parts (`packages/blocks/native-base`: Text, Button, Row, List, Field, DatePickerField, EmptyState, Tab, TabBar, Screen, Sheet) and, on Patterns, the Tradies phone app's designed-not-built parts. Map and run holds the map and the run's parts (`MapBase`, `VanMarker`, `StopPin`, `DepotMarker`, `PullUpSheet`, `MessageDraft`, `RunStop`, `DriveLeg`, `StripCard`), coloured by the collection `Map`, whose route follows the theme's `primary`. Pages: Foundations, Components, Patterns, Device, Dark, Map and run |
 | `figcraft.connect.json`, `figcraft.native.connect.json` | Each component's link to its code (code connect), exported from `library.figcraft` and from `library-native.figcraft` |
 | `apps/<product>/<app>/_shell.figcraft` | A product's own frame, filled once and published as a library: `apps/trade/staff/_shell` ("Trade shell", the slices) and `apps/trade/mobile/_shell` ("Trade mobile shell", the phone app's tabs by role) |
 | `check.mjs` | Fails when two top-level layers on a page overlap |
@@ -43,8 +43,10 @@ A frame the owner has agreed is the design its screen must match (U33 in
   everything the button will do** ("Mark sent" on a packed order). Anything that says something to
   a person, or needs what happened earlier to judge, is done from the opened item: it shows what
   has been said and done, with the next step prepared (`MessageDraft`) and sent in one press (the
-  owner, 2026-12-08). `WorkRow` has no action unless `hasAction` is set. On a desktop the opened
-  item sits beside its list (`ListAndItem`); on a phone it is its own page.
+  owner, 2026-12-08). `WorkRow` has no action unless `hasAction` is set. Its `name` is the field that
+  names the row and never shortens; its `line` shortens first (U48). On a desktop the opened
+  item sits beside its list (`ListAndItem`); on a phone it is its own page. A flow that uses
+  `ListAndItem` has a frame with nothing open (`listWidth=full`) and a frame for an empty list (U47).
 - **A text layer that is a label is named by its message key** (`trade.<screen>.<what>`), so its
   words are checked alone before the screen is built (U38).
 - **A product's designs share one cast and one model,** written in the product's README
@@ -80,13 +82,13 @@ its own theme uses. The Foundations page shows each mode's colours.
   point at `background`, `foreground` and the rest. A phone app's shell binds its
   `HomeIndicator` to `chrome` and `chromeText`.
 - **What marks "needs you"** is `attention`; the warning box takes `warning-bg`, `warning-border`
-  and `warning-foreground`. A theme keeps them apart from its brand colour and from the error red.
+  and `warning-foreground`. A theme keeps them apart from its brand colour. A screen has one warning
+  colour (U49), so a theme whose `attention` is not the `destructive` red changes both.
 - **A theme changes only what is bound to a variable.** Corner sizes and font weights are fixed
   numbers in the components. A theme that needs to change one first binds it to a variable in
   the library, with the default theme's value unchanged.
 - **The Tradies theme** is hi-vis yellow (`#ddf924`, words on it `#171613`) on a charcoal sidebar,
-  top bar and tab bar (`#171613`, in dark `#070604`), with warm greys and `#e2470f` for "needs
-  you" (`#ff6b3d` in dark).
+  top bar and tab bar (`#171613`, in dark `#070604`), with warm greys. Its `attention` is the `destructive` red.
 
 ## Working on a file
 
@@ -141,7 +143,8 @@ A staff screen starts from the shell (page App shell), then fills its slots:
   schedule's parts (`VisitChip` for a week's cell, `VisitBlock`, `DriveSegment`, `DayNote`,
   `HourRow` and `NowLine` for a day by the clock, `RunHead`, `PersonBand`, `DayHead`, `ToldCard`
   for who a change tells and in what words, `OptionCard` for a choice with its reason),
-  `ListAndItem` (a list with one item open beside it: slots `list` and `item`), `PaneHeading`
+  `ListAndItem` (a list with one item open beside it: slots `list` and `item`; `listWidth=full`
+  is the list alone, for nothing open and for an empty list), `PaneHeading`
   and `DataTableNumberCell`.
 - **A phone app's screen** starts from its product's shell (`Trade app` of "Trade mobile shell",
   with `role` and `tab`), and takes its parts from the native library. A phone frame is 390 wide,
