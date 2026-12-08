@@ -2,6 +2,7 @@
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import type { CoreInput, CoreOutput, Person } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import type { callOp } from "../src/lib/operations.ts";
 import { parseOperationCall, runOperation } from "../src/server/operations.ts";
@@ -47,7 +48,11 @@ describe("runOperation", () => {
     const audit = await rawSql.first<{ actor: string; origin: string; user_id: string }>(
       "SELECT actor, origin, user_id FROM core_audit WHERE operation = 'person.create'",
     );
-    expect(audit).toEqual({ actor: "human", origin: '{"surface":"ui"}', user_id: member.userId });
+    expect({ ...audit, origin: jsonColumn(audit?.origin) }).toEqual({
+      actor: "human",
+      origin: { surface: "ui" },
+      user_id: member.userId,
+    });
   });
 
   it("returns typed errors instead of throwing", async () => {

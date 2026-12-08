@@ -6,7 +6,7 @@ import { env } from "cloudflare:workers";
 import { replayCacheReport } from "@composable-os/agent-core";
 import type { Principal } from "@composable-os/auth";
 import { fakeStandIn, invokeByName, resolveActingUser } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, flag, jsonColumn } from "@composable-os/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AssistantHttpEnv, threadStub } from "../src/server/assistant/http.ts";
 import { runScheduledMaintenance } from "../src/server/purge.ts";
@@ -276,7 +276,7 @@ describe("compaction in the live thread", () => {
     expect(note).toContain("marker0x");
     const [idle] = await decisions();
     expect(idle).toMatchObject({ decision: "compact", rule: "cost" });
-    expect(JSON.parse(idle?.input ?? "{}")).toMatchObject({ moment: "idle" });
+    expect(jsonColumn(idle?.input ?? "{}")).toMatchObject({ moment: "idle" });
     expect(await alarms(m)).toEqual([]);
   });
 
@@ -377,8 +377,8 @@ describe("compaction in the live thread", () => {
       provider: "fake",
       model: "fake",
       role: "assistant.core",
-      prefix_unchanged: 1,
     });
+    expect(flag(results[0]?.prefix_unchanged)).toBe(true);
     expect(Number(results[0]?.cached_tokens)).toBeGreaterThan(1_000);
     expect(Number(results[0]?.prompt_tokens)).toBeGreaterThan(Number(results[0]?.cached_tokens));
 
@@ -387,7 +387,7 @@ describe("compaction in the live thread", () => {
     );
     expect(estimate?.version).toBe(3);
     expect(estimate?.sample_size).toBeGreaterThan(2);
-    expect((JSON.parse(estimate?.state ?? "{}") as { counted: number }).counted).toBe(3);
+    expect(jsonColumn<{ counted: number }>(estimate?.state ?? "{}").counted).toBe(3);
 
     // Sizes and times only: nothing anyone typed reached the review tables.
     for (const table of ["core_ai_cache_observation", "core_ai_compaction_decision"]) {
@@ -503,7 +503,7 @@ describe("compaction in the live thread", () => {
     const recent = new Date(Date.now() - 179 * 86_400_000).toISOString();
     for (const at of [old, recent]) {
       await rawSql.run(
-        "INSERT INTO core_ai_cache_observation (at, provider, model, role, gap_seconds, prefix_unchanged, cached_tokens, prompt_tokens) VALUES (?, 'p', 'm', 'r', 1, 1, 1, 1)",
+        "INSERT INTO core_ai_cache_observation (at, provider, model, role, gap_seconds, prefix_unchanged, cached_tokens, prompt_tokens) VALUES (?, 'p', 'm', 'r', 1, TRUE, 1, 1)",
         at,
       );
       await rawSql.run(

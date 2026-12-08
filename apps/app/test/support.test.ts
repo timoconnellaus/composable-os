@@ -339,7 +339,7 @@ describe("the support cookie on a many-client host (stage 66 step 6, ADR 0616)",
 describe("plan limits through the UI adapter", () => {
   async function setPlan(value: Record<string, unknown>) {
     await rawSql.run(
-      "INSERT OR REPLACE INTO core_entitlements (key, value, updated_at) VALUES ('plan', ?, ?)",
+      "INSERT INTO core_entitlements (key, value, updated_at) VALUES ('plan', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
       JSON.stringify({
         plan: "free",
         maxUsers: null,
