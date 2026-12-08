@@ -636,7 +636,11 @@ export const recordRestoreVersion = defineOperation({
     const row = await readVersion(ctx, object.name, input.id, input.version);
     const stored = jsonColumn(row.content ?? "{}") as Record<string, unknown>;
     const content = new Set(object.publishable.content);
-    const values = Object.fromEntries(Object.entries(stored).filter(([f]) => content.has(f)));
+    // In the object's content order, not the stored JSON's (Postgres's jsonb keeps no key order):
+    // the first field a write refuses is the one named, the same on both databases.
+    const values = Object.fromEntries(
+      object.publishable.content.filter((f) => f in stored).map((f) => [f, stored[f]]),
+    );
     const skipped = Object.keys(stored).filter((f) => !content.has(f));
     await updateRecord(ctx, object, input.id, values);
     return ctx.afterCommit(async () => ({
