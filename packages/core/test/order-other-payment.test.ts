@@ -624,7 +624,7 @@ describe("erase", () => {
     const paid = await record({ id: order.id, amount: 5_000, reference: "Payer ref 7731" });
     const person = (await loadOrderRow(db.query, order.id)).person_id;
     const logged = await rawSql.first<{ id: string }>(
-      "SELECT id FROM core_audit WHERE operation = 'order.recordPayment' AND json_extract(input, '$.id') = ?",
+      "SELECT id FROM core_audit WHERE operation = 'order.recordPayment' AND input ->> 'id' = ?",
       order.id,
     );
     await run("person.erase", { id: person }, context(admin));
