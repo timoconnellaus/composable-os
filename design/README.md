@@ -7,11 +7,11 @@ A frame the owner has agreed is the design its screen must match (U33 in
 
 | Here | What it holds |
 | --- | --- |
-| `library.figcraft` | The theme, every shared part of [`packages/ui`](../packages/ui/README.md) and the staff app's own frame and pattern parts as components, published as a FigCraft library. Pages: Foundations, Components, App shell, Patterns, Components · Dark |
-| `library-native.figcraft` | The phone apps' library ("Composable OS native library"): the theme, the native base parts (`packages/blocks/native-base`: Text, Button, Row, List, Field, DatePickerField, EmptyState, Tab, TabBar, Screen, Sheet) and, on Patterns, the Tradies phone app's designed-not-built parts. Map and run holds the map and the run's parts (`MapBase`, `VanMarker`, `StopPin`, `DepotMarker`, `PullUpSheet`, `MessageDraft`, `RunStop`, `DriveLeg`, `StripCard`), coloured by the collection `Map`, whose route follows the theme's `primary`. Pages: Foundations, Components, Patterns, Device, Dark, Map and run |
-| `figcraft.connect.json`, `figcraft.native.connect.json` | Each component's link to its code (code connect), exported from `library.figcraft` and from `library-native.figcraft` |
+| `library.figcraft` | The one library ("Composable OS library"): the variables, the text styles, every shared part of [`packages/ui`](../packages/ui/README.md), the staff app's own frame and pattern parts, and the phone apps' parts. Web pages: Foundations, Components, App shell, Patterns, Components · Dark. Phone pages, each named `Native · …`: Foundations, Components (`packages/blocks/native-base`: Text, Button, Row, List, Field, DatePickerField, EmptyState, Tab, TabBar, Screen, Sheet), Patterns (the Tradies phone app's designed-not-built parts), Device, Dark, and Map and run (`MapBase`, `VanMarker`, `StopPin`, `DepotMarker`, `PullUpSheet`, `MessageDraft`, `RunStop`, `DriveLeg`, `StripCard`, coloured by the `map/*` roles). A phone component is named `Native / <name>`, since five names are in both (Button, Field, EmptyState, Sheet, MessageDraft) |
+| `library-native.figcraft` | The phone apps' old library, merged into `library.figcraft`. Kept until the owner has looked; nothing new goes in it |
+| `figcraft.connect.json`, `figcraft.native.connect.json` | Each component's link to its code (code connect), both exported from `library.figcraft`: the web parts in the first, the `Native / …` parts in the second |
 | `apps/<product>/<app>/_shell.figcraft` | A product's own frame, filled once and published as a library: `apps/trade/staff/_shell` ("Trade shell", the slices) and `apps/trade/mobile/_shell` ("Trade mobile shell", the phone app's tabs by role) |
-| `check.mjs` | Fails when two top-level layers on a page overlap |
+| `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, and when a file has a broken library link or an update it has not accepted |
 | `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/trade/mobile/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
 
 ## Rules
@@ -73,6 +73,12 @@ The library's variables are in tiers. Only Base holds raw values.
   (`background`, `primary`, `border`, `sidebar`, `topbar`). Each points at Brand, or at Base when
   every brand agrees. A see-through role such as `muted-50` is its role at that opacity.
 - **Radius:** `radius-sm` to `radius-xl`, each pointing at a Base corner size.
+- **The phone apps' roles** are in Theme under `native/`, with the names `blocks/native-base/theme.ts`
+  uses (`native/text`, `native/surface`, `native/onPrimary`, `native/chrome`), and the map's under
+  `map/`. They are separate roles because the phone apps' default greys differ from the web's in the
+  code (zinc against neutral): `native/background` and `background` are not the same colour in the
+  Composable OS brand. The phone apps share `heading-family`, `heading-weight`, `heading-case` and
+  `button-radius` with the web.
 
 A frame's look is two modes: its brand in Brand and light or dark in Theme. `tokens/modes.md` shows
 that each of the eight modes Theme had before resolves to the same values now.
@@ -93,9 +99,9 @@ Applying a text style clears a layer's OpenType features. Set tabular figures ag
 
 ## A product's theme
 
-The web library's part of this section is being rebuilt: a product's theme there is now a Brand
-mode with Theme's Light or Dark, not a pair of modes in Theme. The product files and the native
-library still use the pairs until they are moved over.
+The library's part of this section is rebuilt: a product's theme is a Brand mode with Theme's Light
+or Dark, not a pair of modes in Theme, and the old `Native theme` collection is gone (its roles are
+`native/*` in Theme). The product files still use the pairs until they are moved over.
 
 A product's theme is a pair of modes in each library's theme collection, named for the product:
 `Tradies Light` and `Tradies Dark` in `Theme` (`library.figcraft`) and in `Native theme`
@@ -185,9 +191,10 @@ not at all; each step prints its result (a created layer's id) as a line of JSON
   `library.place` or `library.import` for each component, and `library.setVariableMode` for dark.
 - After a change to the library: `codeConnect.export {path: "design/figcraft.connect.json"}` and
   `library.publish`. App files take the change with `library.acceptUpdates`. A product's shell
-  file takes it first and is published again, then every flow file. The native library exports
-  to `design/figcraft.native.connect.json`; other files use its component, property and slot
-  names, so those stay as they are.
+  file takes it first and is published again, then every flow file. `codeConnect.export` writes every
+  link in the file: the `Native / …` ones go to `design/figcraft.native.connect.json` and the rest
+  to `design/figcraft.connect.json`. Other files use the component, property and slot names, so
+  those stay as they are.
 - A library is found by its path from the file that uses it: work on a design file where it is,
   never on a copy in another folder.
 - A frame's picture: `file.export {ids, format: "png", scale: 2, path}`.

@@ -1,7 +1,7 @@
 {
   "links": [
     {
-      "component": "BackHeader",
+      "component": "Native / BackHeader",
       "importPath": "./native-base/back-header.tsx",
       "language": "react",
       "name": "BackHeader",
@@ -10,7 +10,7 @@
       "template": "<BackHeader back={back} onBack={…} title={title}{hasLine ? \" line=…\" : \"\"} />"
     },
     {
-      "component": "Button",
+      "component": "Native / Button",
       "importPath": "./native-base/button.tsx",
       "language": "react",
       "name": "Button",
@@ -24,7 +24,7 @@
       }
     },
     {
-      "component": "DatePickerField",
+      "component": "Native / DatePickerField",
       "importPath": "./native-base/date-picker.tsx",
       "language": "react",
       "name": "DatePickerField",
@@ -32,7 +32,7 @@
       "template": "<DatePickerField mode=\"date\" label=… caption={caption} value=… onSave={…} />"
     },
     {
-      "component": "EmptyState",
+      "component": "Native / EmptyState",
       "importPath": "./native-base/empty-state.tsx",
       "language": "react",
       "name": "EmptyState",
@@ -40,7 +40,7 @@
       "template": "<EmptyState{hasIcon ? \" icon=…\" : \"\"} title={title}{hasLine ? \" line=…\" : \"\"}{hasAction ? \" action=…\" : \"\"} />"
     },
     {
-      "component": "Field",
+      "component": "Native / Field",
       "importPath": "./native-base/field.tsx",
       "language": "react",
       "name": "Field",
@@ -48,7 +48,7 @@
       "template": "<Field label={label} value={value}{state ? \" error=…\" : \"\"} />"
     },
     {
-      "component": "Icon / arrow-down",
+      "component": "Native / Icon / arrow-down",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
       "name": "Icon",
@@ -62,7 +62,7 @@
       }
     },
     {
-      "component": "Icon / arrow-right",
+      "component": "Native / Icon / arrow-right",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
       "name": "Icon",
@@ -76,7 +76,7 @@
       }
     },
     {
-      "component": "Icon / check",
+      "component": "Native / Icon / check",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
       "name": "Icon",
@@ -90,7 +90,7 @@
       }
     },
     {
-      "component": "Icon / chevron-left",
+      "component": "Native / Icon / chevron-left",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
       "name": "Icon",
@@ -104,7 +104,7 @@
       }
     },
     {
-      "component": "Icon / chevron-right",
+      "component": "Native / Icon / chevron-right",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
       "name": "Icon",
@@ -118,7 +118,7 @@
       }
     },
     {
-      "component": "Icon / close",
+      "component": "Native / Icon / close",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
       "name": "Icon",
@@ -132,7 +132,7 @@
       }
     },
     {
-      "component": "Icon / delete",
+      "component": "Native / Icon / delete",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
       "name": "Icon",
@@ -146,7 +146,7 @@
       }
     },
     {
-      "component": "Icon / minus",
+      "component": "Native / Icon / minus",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
       "name": "Icon",
@@ -160,7 +160,7 @@
       }
     },
     {
-      "component": "Icon / plus",
+      "component": "Native / Icon / plus",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
       "name": "Icon",
@@ -174,7 +174,7 @@
       }
     },
     {
-      "component": "Icon / search",
+      "component": "Native / Icon / search",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
       "name": "Icon",
@@ -188,7 +188,7 @@
       }
     },
     {
-      "component": "List",
+      "component": "Native / List",
       "importPath": "./native-base/list.tsx",
       "language": "react",
       "name": "List",
@@ -196,7 +196,7 @@
       "template": "<List empty={empty}>…</List>"
     },
     {
-      "component": "Row",
+      "component": "Native / Row",
       "importPath": "./native-base/row.tsx",
       "language": "react",
       "name": "Row",
@@ -204,7 +204,7 @@
       "template": "<Row title={title}{hasDetail ? \" detail=…\" : \"\"} />"
     },
     {
-      "component": "Screen",
+      "component": "Native / Screen",
       "importPath": "./native-base/screen.tsx",
       "language": "react",
       "name": "Screen",
@@ -212,7 +212,7 @@
       "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>…</Screen>"
     },
     {
-      "component": "Scrim",
+      "component": "Native / Scrim",
       "importPath": "./native-base/sheet.tsx",
       "language": "react",
       "name": "Sheet",
@@ -221,7 +221,7 @@
       "template": "<Sheet open … />"
     },
     {
-      "component": "SearchField",
+      "component": "Native / SearchField",
       "importPath": "./native-base/search-field.tsx",
       "language": "react",
       "name": "SearchField",
@@ -230,7 +230,7 @@
       "template": "<SearchField label=… value={value} onChangeText={…} />"
     },
     {
-      "component": "Sheet",
+      "component": "Native / Sheet",
       "importPath": "./native-base/sheet.tsx",
       "language": "react",
       "name": "Sheet",
@@ -238,7 +238,7 @@
       "template": "<Sheet open title={title} onClose={…}>…</Sheet>"
     },
     {
-      "component": "Stepper",
+      "component": "Native / Stepper",
       "importPath": "./native-base/stepper.tsx",
       "language": "react",
       "name": "Stepper",
@@ -247,7 +247,7 @@
       "template": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"}{hasCaption ? \" caption=…\" : \"\"} onChange={…} />"
     },
     {
-      "component": "Tab",
+      "component": "Native / Tab",
       "importPath": "./native-base/tab-bar.tsx",
       "language": "react",
       "name": "TabBar",
@@ -256,7 +256,7 @@
       "template": "{ key: …, label: {label} }"
     },
     {
-      "component": "TabBar",
+      "component": "Native / TabBar",
       "importPath": "./native-base/tab-bar.tsx",
       "language": "react",
       "name": "TabBar",
@@ -265,7 +265,7 @@
       "template": "<TabBar tabs={…} current={…} onChange={…} />"
     },
     {
-      "component": "Text",
+      "component": "Native / Text",
       "importPath": "./native-base/text.tsx",
       "language": "react",
       "name": "Text",
