@@ -215,11 +215,15 @@ describe("plan changes through the fake provider (decision 12)", () => {
       { timeout: 20_000 },
     );
     expect(await subscription(ann.id)).toMatchObject({ plan_id: unlimited, amount: 7000 });
-    const orders = await rawSql.all<{ total: number; period_flag: string | null; title: string }>(
-      "SELECT o.total, o.period_flag, l.title FROM core_order o JOIN core_order_line l ON l.order_id = o.id WHERE o.subscription_id = ? ORDER BY o.created_at",
-      ann.id,
-    );
-    // The first period, then the rest of it at the difference: nearly a whole month was left.
+    const ordered = () =>
+      rawSql.all<{ total: number; period_flag: string | null; title: string }>(
+        "SELECT o.total, o.period_flag, l.title FROM core_order o JOIN core_order_line l ON l.order_id = o.id WHERE o.subscription_id = ? ORDER BY o.created_at",
+        ann.id,
+      );
+    // The first period, then the rest of it at the difference: nearly a whole month was left. The
+    // proration's order comes from the provider's own event, which may land after the plan's.
+    await vi.waitFor(async () => expect(await ordered()).toHaveLength(2), { timeout: 20_000 });
+    const orders = await ordered();
     expect(orders).toHaveLength(2);
     expect(orders[0]).toMatchObject({ total: 3000, period_flag: null });
     proration = orders[1]?.total ?? 0;

@@ -10,6 +10,7 @@
 // expiry and spent; the intro offer is one per person through the pack's own tool (a second
 // refused, a guest refused); giving a pass by hand is a person's (the assistant is refused);
 // voiding one staff gave.
+import { flag } from "@composable-os/db";
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -224,12 +225,14 @@ describe("a membership, through the fake provider", () => {
     expect(membership.period?.left).toBe(3);
     // The membership starting is the member's journey signal, written by the host in the batch
     // that granted it (stage 53, ADR 0802): a trial is a start, not a trial ended.
-    const signals = await rawSql.all(
-      "SELECT signal, record_id, standing, bulk FROM core_person_signal WHERE person_id = ?",
-      member.personId,
-    );
+    const signals = (
+      await rawSql.all<{ signal: string; record_id: string; standing: string; bulk: unknown }>(
+        "SELECT signal, record_id, standing, bulk FROM core_person_signal WHERE person_id = ?",
+        member.personId,
+      )
+    ).map((s) => ({ ...s, bulk: flag(s.bulk) }));
     expect(signals).toEqual([
-      { signal: "memberships.started", record_id: membership.id, standing: "host", bulk: 0 },
+      { signal: "memberships.started", record_id: membership.id, standing: "host", bulk: false },
     ]);
 
     // A yoga class next week spends one of next week's three; a spin class is not covered.

@@ -60,12 +60,20 @@ export const OVERVIEW_DASHBOARD_ON_POSTGRES: DashboardSpec = {
 };
 
 /**
- * The packs' widgets that read only core's views (stage 67 step 8), as they are on Postgres: the
- * ones whose SQL changes, by `<pack>/<dashboard>/<widget>`. The rest of these run as written
- * (courses revenue; memberships trials-ended, trials-paid, revenue, uses). Their packs' other
- * widgets read extension views, made on Postgres by step 7; the packs take these at the switch.
+ * The packs' widgets whose SQLite SQL does not run on Postgres, as they are there, by
+ * `<pack>/<dashboard>/<widget>`: those over core's views only (stage 67 step 8; the rest of those
+ * run as written: courses revenue; memberships trials-ended, trials-paid, revenue, uses), and
+ * those over extension views (step 7's `rec_x_*`): bookings, programs and ticketing. A widget with
+ * a form both databases run is written once, in its pack, in that form (bookings `by-hour`), and
+ * is not here. The packs take these at the switch (step 14), which deletes this file.
  */
 export const PACK_POSTGRES_SQL: Record<string, string> = {
+  "bookings/bookings/misses-by-month": `SELECT to_char(c.starts_at, 'YYYY-MM') AS month,
+  sum(CASE WHEN b.state = 'late_cancelled' THEN 1 ELSE 0 END) AS late_cancels,
+  sum(CASE WHEN b.state = 'no_show' THEN 1 ELSE 0 END) AS no_shows
+FROM rec_x_bookings_booking b JOIN rec_x_bookings_class c ON c.id = b.class
+WHERE c.starts_at >= :dates_from AND c.starts_at < :dates_to AND c.state != 'cancelled'
+GROUP BY month ORDER BY month`,
   "courses/courses/revenue-by-month": `SELECT to_char(o.paid_at, 'YYYY-MM') AS month, l.title AS item,
   sum(l.line_total) / 100.0 AS revenue FROM rec_order_line l JOIN rec_order o ON o.id = l.order_id
   WHERE l.object_type IN ('courses.course', 'courses.bundle') AND o.state IN ('paid', 'part_paid')
@@ -86,6 +94,29 @@ AND s.canceled_at >= :dates_from AND s.canceled_at < :dates_to GROUP BY month, r
 FROM rec_allowance_use u
 WHERE u.object_type IN ('memberships.membership', 'memberships.pass') AND u.returned_at IS NULL
 AND u.at >= :dates_from AND u.at < :dates_to GROUP BY week ORDER BY week`,
+  "programs/training/quiet-count": `SELECT count(DISTINCT a.person) AS value FROM rec_x_programs_assignment a
+WHERE a.kind = 'personal' AND a.state = 'active' AND NOT EXISTS (
+  SELECT 1 FROM rec_x_programs_log l WHERE l.person = a.person AND l.date >= CAST(:today AS date) - 14)`,
+  "programs/training/planned-done": `SELECT to_char(date_trunc('week', s.date), 'YYYY-MM-DD') AS week, count(*) AS planned,
+  sum(CASE WHEN s.state = 'done' THEN 1 ELSE 0 END) AS done,
+  sum(CASE WHEN s.state = 'skipped' THEN 1 ELSE 0 END) AS skipped
+FROM rec_x_programs_session s WHERE s.kind = 'personal' AND s.date >= :date_from AND s.date < :date_to
+GROUP BY date_trunc('week', s.date) ORDER BY week`,
+  "programs/training/sets-by-week": `SELECT to_char(date_trunc('week', l.date), 'YYYY-MM-DD') AS week, count(*) AS sets
+FROM rec_x_programs_log l WHERE l.date >= :date_from AND l.date < :date_to
+GROUP BY date_trunc('week', l.date) ORDER BY week`,
+  "programs/training/quiet": `SELECT p.id AS id, p.display_name AS client, a.title AS program,
+  (SELECT max(l.date) FROM rec_x_programs_log l WHERE l.person = a.person) AS last_logged
+FROM rec_x_programs_assignment a JOIN rec_person p ON p.id = a.person
+WHERE a.kind = 'personal' AND a.state = 'active' AND NOT EXISTS (
+  SELECT 1 FROM rec_x_programs_log l WHERE l.person = a.person AND l.date >= CAST(:today AS date) - 14)
+ORDER BY last_logged, client LIMIT 50`,
+  "ticketing/ticketSales/by-day": `SELECT to_char(o.paid_at, 'YYYY-MM-DD') AS day, sum(l.quantity) AS tickets
+FROM rec_order_line l JOIN rec_order o ON o.id = l.order_id
+  JOIN rec_x_ticketing_tickettype tt ON tt.id = l.record_id
+  JOIN rec_x_ticketing_event e ON e.id = tt.event
+  WHERE l.object_type = 'ticketing.tickettype' AND o.state IN ('paid', 'part_paid') AND o.paid_at >= :paid_from AND o.paid_at < :paid_to
+GROUP BY day ORDER BY day`,
 };
 
 const DEALS_OWNER = "(:owner IS NULL OR d.owner = :owner)";
