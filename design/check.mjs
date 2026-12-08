@@ -113,28 +113,33 @@ function unboundValues(file) {
   const walk = (id, page) => {
     const node = nodes[id];
     if (!node) return;
-    if (!node.mirror && !node.source) {
-      const bound = Object.keys(node.bound ?? {});
-      const has = (start) => bound.some((key) => key.startsWith(start));
+    // A component set's outline, corners and spacing are how FigCraft lays its variants out on
+    // the canvas, not part of any design.
+    const isSet = node.type === "componentSet";
+    if (!node.mirror && !node.source && !isSet) {
+      const bound = node.bound ?? {};
+      const has = (start) => Object.keys(bound).some((key) => key.startsWith(start));
       const kinds = [];
       if (painted(node.fills) && !has("fill"))
         kinds.push(node.type === "text" ? "text colour" : "fill");
       if (painted(node.strokes) && !has("stroke")) kinds.push("stroke");
-      if (
-        (node.corners?.radii ?? []).some((radius) => radius > 0) &&
-        !has("cornerRadius") &&
-        !has("topLeftRadius")
-      )
+      const corners = ["topLeftRadius", "topRightRadius", "bottomRightRadius", "bottomLeftRadius"];
+      const radii = node.corners?.radii ?? [];
+      if (!bound.cornerRadius && radii.some((radius, i) => radius > 0 && !bound[corners[i]]))
         kinds.push("corner radius");
       if (node.layout?.mode && node.layout.mode !== "none") {
-        if (node.layout.gap > 0 && !has("gap") && !has("itemSpacing")) kinds.push("gap");
-        if ((node.layout.padding ?? []).some((side) => side > 0) && !has("padding"))
+        if (node.layout.gap > 0 && !bound.gap) kinds.push("gap");
+        const sides = ["paddingTop", "paddingRight", "paddingBottom", "paddingLeft"];
+        const both = ["paddingVertical", "paddingHorizontal"];
+        const padding = node.layout.padding ?? [];
+        if (padding.some((side, i) => side > 0 && !bound[sides[i]] && !bound[both[i % 2]]))
           kinds.push("padding");
       }
-      if (node.type === "text") {
-        if (!has("fontFamily")) kinds.push("font family");
-        if (!has("fontWeight") && !has("fontStyle")) kinds.push("font weight");
-        if (!has("fontSize")) kinds.push("font size");
+      // A text style binds the three itself.
+      if (node.type === "text" && !node.styles?.text) {
+        if (!bound.fontFamily) kinds.push("font family");
+        if (!bound.fontWeight && !bound.fontStyle) kinds.push("font weight");
+        if (!bound.fontSize) kinds.push("font size");
       }
       if (kinds.length > 0) found.push({ page, layer: node.name ?? node.type, kinds });
     }

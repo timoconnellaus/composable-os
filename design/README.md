@@ -19,8 +19,9 @@ A frame the owner has agreed is the design its screen must match (U33 in
 - **A screen is drawn from the library's components,** as instances, never from shapes that look
   like them. A part the library lacks is added to `packages/ui` and to the library in the same
   PR; it is not drawn once in a screen.
-- **Colours are the theme's variables** (collection Theme, in the modes of the product's theme),
-  never a hex value. Text is Inter, the font every app screen ships.
+- **No raw values.** A colour is a Theme role, never a hex value. A corner is a Radius role or a
+  Base corner size, a gap or padding a Base spacing step, and text takes a text style. Text is
+  Inter, the font every app screen ships.
 - **A part in `packages/ui` and its component here change together.** A PR that adds or changes a
   shared part (a variant, a size, a state, a new export) changes its component, its code link and
   `figcraft.connect.json`, and publishes the library again.
@@ -76,9 +77,19 @@ The library's variables are in tiers. Only Base holds raw values.
 A frame's look is two modes: its brand in Brand and light or dark in Theme. `tokens/modes.md` shows
 that each of the eight modes Theme had before resolves to the same values now.
 
-Text styles (Display, Heading 1 to 3, Lead, Body, Small, Label, Caption, Micro, Tiny, Code, with
-strong and bold weights) bind their family, weight, size and line height to Base. Display takes the
-brand's heading family and weight.
+Text styles (Heading 1 to 4, Subtitle, Lead, Body, Small, Label, Caption, Micro, Tiny, Code, with
+strong and bold weights) bind their family, weight, size and line height to Base. A text layer
+takes the style that matches it. A layer whose line height, tracking, underline or strike differs
+from every style binds its family, weight and size to the variables itself: it follows the code's
+class (`leading-snug`, `tracking-tight`), which a style would flatten.
+
+A page title takes the brand's heading family, weight and case, so it binds `heading-family`,
+`heading-weight` and `heading-case` on the layer. The Display styles hold the same choices, but
+FigCraft resolves a style's variable once, so a style does not follow the brand inside an instance:
+do not use Display on a layer inside a component.
+
+Applying a text style clears a layer's OpenType features. Set tabular figures again afterwards
+(`text.setFeatures {features: {tnum: true}}`).
 
 ## A product's theme
 
