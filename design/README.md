@@ -1,0 +1,71 @@
+# design/
+
+The screens of every app, drawn in [FigCraft](https://storyteller.ai) before they are built
+(the owner, 2026-12-08; the plan is `.kim/plans/2026-12-07-design-up-front-in-figcraft.md`).
+A frame the owner has agreed is the design its screen must match (U33 in
+[`docs/ui-rules.md`](../docs/ui-rules.md), ADR 1120).
+
+| Here | What it holds |
+| --- | --- |
+| `library.figcraft` | The theme and every shared part of [`packages/ui`](../packages/ui/README.md) as a component, published as a FigCraft library. Pages: Foundations, Components, Components · Dark |
+| `figcraft.connect.json` | Each component's link to its code (code connect), exported from the library |
+| `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
+
+## Rules
+
+- **A screen is drawn from the library's components,** as instances, never from shapes that look
+  like them. A part the library lacks is added to `packages/ui` and to the library in the same
+  PR; it is not drawn once in a screen.
+- **Colours are the theme's variables** (collection Theme, modes Light and Dark), never a hex
+  value. Text is Inter, the font every app screen ships.
+- **A part in `packages/ui` and its component here change together.** A PR that adds or changes a
+  shared part (a variant, a size, a state, a new export) changes its component, its code link and
+  `figcraft.connect.json`, and publishes the library again.
+- **Inside the library** a part that holds another part holds an instance of it. A component's
+  `state` is hover, focus and the like; what the code takes as a prop (`disabled`, `invalid`,
+  `checked`, `pressed`) is its own true/false property, so the linked code follows it.
+- **A frame is drawn at the widths its screen is used at** (1280 and 390 for a staff screen, 390
+  for a phone app), with real, plain words from the product, and no text that explains the screen.
+- **One file per screen or flow,** named for it. A `.figcraft` file is a zip that git cannot merge, so two
+  pieces of work never share a file. Its agreed frames are exported beside it as
+  `<flow>/<frame>.png`.
+- **The owner agrees a frame before its screen is built.** One issue per screen or flow links the
+  frame and its picture, and a screen's issue waits for that. He passes the built screen in a
+  `kim review`, checked against the frame.
+
+## Working on a file
+
+Agents work headless with FigCraft's CLI (`/Applications/FigCraft.app/Contents/MacOS/figcraft-cli`)
+or its MCP server; the owner watches by keeping the file open in FigCraft, which reloads it on
+each save. Do not save over a file while he has unsaved changes in it.
+
+```sh
+figcraft-cli commands                               # every command and its parameters
+figcraft-cli info design/library.figcraft           # pages, frames, counts
+figcraft-cli run script.json --in f.figcraft --out f.figcraft --in-place
+figcraft-cli render f.figcraft -o page.png --page Components
+figcraft-cli mcp --automation-read-root . --automation-write-root design
+```
+
+A script is a JSON array of `{"command", "params"}`, run as one step that either all happens or
+not at all; each step prints its result (a created layer's id) as a line of JSON.
+
+- A new app file adds the library first: `library.add {path: "design/library.figcraft"}`, then
+  `library.place` or `library.import` for each component, and `library.setVariableMode` for dark.
+- After a change to the library: `codeConnect.export {path: "design/figcraft.connect.json"}` and
+  `library.publish`. App files take the change with `library.acceptUpdates`.
+- A frame's picture: `file.export {ids, format: "png", scale: 2, path}`.
+
+Things the CLI does that are easy to trip on:
+
+- A frame or component is made with a white fill and clipping; pass `fill: null` and
+  `clip: false` where it should have neither.
+- `fill` and `stroke` take `{"$var": "primary"}`. A see-through colour is its own variable
+  (`ring-50`, `destructive-20`), because a bound colour takes no opacity.
+- An effect's `offset` is `[x, y]`. A shadow or ring shows only on a layer that clips and has a
+  fill (bind it to `transparent`).
+- `instance.create` needs `x` and `y`. An instance cannot change an icon's shape: swap the icon
+  component instead.
+- In a code link's template, `attr={prop}` writes `attr="value"`, and `{prop ? "a" : "b"}` writes
+  one of two pieces of text (no double quotes inside them, no comparisons; `false` is false).
+- FigCraft's dark theme draws a section dark whatever its fill, so the pages use frames.

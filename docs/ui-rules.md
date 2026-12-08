@@ -579,6 +579,13 @@ built screen in a `kim review`.
 running, once. A binding to an agreed pattern (U37) is approved by the owner in the component
 workbench, drawn from sample rows at its four widths, many in one sitting.
 
+**Amended 2026-12-08 (owner):** the design a screen is built from is its frame in FigCraft, drawn
+from the shared parts' components ([`design/README.md`](../design/README.md)). The frame takes the
+place of the mockup for a hand-written block and of the workbench approval for a binding; the
+component workbench is dropped. The PR links the agreed frame and its exported picture in place of
+a mockup. A pattern is still agreed running, once, and the owner still passes every built screen
+in a `kim review`, checked against its frame.
+
 **Example:** "orders to send" drawn as a queue with each order's picture, buyer, what to pack and
 "Mark sent", agreed, then built. A list that appears because the shipment object exists breaks it.
 
@@ -668,7 +675,8 @@ declaration. It stays tailored only while each slot is a decision somebody made:
 the fields is the generic screen again.
 
 **Check:** the object's binding fills every required slot and passes `cos ext check`, which prints
-its table of the nine tests (U34). The owner approved it in the workbench. A slot or option is added to a pattern
+its table of the nine tests (U34). The owner approved it in the workbench (amended 2026-12-08: he
+agrees its FigCraft frame instead, U33; the workbench is dropped). A slot or option is added to a pattern
 only by a dated line in `screen-patterns.md` the owner agreed.
 
 **Example:** faults to fix as a queue binding: the item's name and photo, what is wrong, how bad,

@@ -73,5 +73,7 @@ Agreed with the owner in an interview that day
 - **The board joins the list** of patterns.
 - **A binding to an agreed pattern is approved in the component workbench, in batches,** drawn
   from sample rows. A pattern is still agreed running, and a hand-written block still starts from
-  a mockup.
+  a mockup. (Amended 2026-12-08, the owner: the workbench is dropped. A binding and a
+  hand-written block are each agreed as a frame in FigCraft before the build, which takes the
+  place of the mockup of decision 3; see ADR 1120's note of that day.)
 - **The nine tests apply to bindings,** seven of them by a check.

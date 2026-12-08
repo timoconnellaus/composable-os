@@ -10,6 +10,10 @@ points the generated imports at `@composable-os/ui/*`. Check the generated impor
 
 Import components as `@composable-os/ui/components/<name>` and the theme as `@composable-os/ui/globals.css`.
 
+Every component here is also a FigCraft component in [`design/library.figcraft`](../../design/README.md),
+linked to its code, and screens are designed from those. A PR that adds or changes a component
+(a variant, a size, a state, a new export) changes its FigCraft component in the same PR.
+
 Every app screen is drawn in Inter, bundled with the app (`@fontsource-variable/inter`, nothing
 fetched from another origin), so it looks the same on every platform and matches the designs; the
 client template's web and mobile apps start in Inter too (`native-base/theme.ts`'s `font.family`),
