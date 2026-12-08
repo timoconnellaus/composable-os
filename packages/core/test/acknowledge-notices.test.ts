@@ -5,6 +5,8 @@
 // manages), and welcomes a new account once. More fields are guarded as who must read is
 // (`managed`). A formula of a publishable object reads when its version went live, and a
 // date-relative trigger may name a date formula.
+
+import { dialectValue } from "@composable-os/db";
 import {
   defineAutomation,
   defineExtension,
@@ -357,7 +359,7 @@ describe("the day's notices", () => {
       ((await invoke("notification.unreadCount", {}, ctx)) as { unread: number }).unread;
     expect(await counts(assistant(manager))).toBeLessThan(await counts(context(manager)));
     const rows = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, 4) = 'ack.' AND human_only = 0",
+      "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, 4) = 'ack.' AND human_only = false",
     );
     expect(rows?.n).toBe(0);
   });
@@ -404,13 +406,16 @@ describe("the day's notices", () => {
     // Done for the day: a further tick runs nothing.
     expect((await runAckDue(db, { clock: () => at })).more).toBe(false);
     // Every person who must read each new procedure is reminded of it exactly once.
+    // A JSON list of text as one parameter, as each database reads one.
+    const list = dialectValue(db, {
+      postgres: "(SELECT v FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS v)",
+      sqlite: "(SELECT value FROM json_each(?))",
+    });
     const reminded = await rawSql.all<{ n: number }>(
       `SELECT dedupe_key, count(*) AS n FROM core_notifications
-       WHERE dedupe_key IN (SELECT 'ack.reminder:' || ? || ':' || value || ':1' FROM json_each(?))
-         AND user_id IN (SELECT value FROM json_each(?))
+       WHERE dedupe_key IN ${list} AND user_id IN ${list}
        GROUP BY dedupe_key, user_id`,
-      PROC,
-      JSON.stringify(ids),
+      JSON.stringify(ids.map((id) => `ack.reminder:${PROC}:${id}:1`)),
       JSON.stringify(extra.map((u) => u.id)),
     );
     expect(reminded).toHaveLength(ids.length * extra.length);

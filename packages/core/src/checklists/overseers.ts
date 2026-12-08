@@ -39,8 +39,9 @@ async function stillGrantable(
   }
   const out = new Set<string>();
   if (!byExtension.size) return out;
-  const rows = await sql<{ id: string; grantable: string | null }>`
-    SELECT id, json_extract(manifest, '$.grantable') AS grantable FROM core_extensions
+  // `->`: the list as JSON (SQLite's text, Postgres's `jsonb`), which parseGrants reads either way.
+  const rows = await sql<{ id: string; grantable: unknown }>`
+    SELECT id, (manifest -> 'grantable') AS grantable FROM core_extensions
     WHERE status = 'active' AND id IN ${jsonList([...byExtension.keys()])}
   `.execute(db);
   for (const row of rows.rows) {

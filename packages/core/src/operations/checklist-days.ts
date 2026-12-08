@@ -35,7 +35,7 @@ import {
   scheduledTemplates,
   today,
 } from "../checklists/days.ts";
-import { MAX_STEPS, stepsOf } from "../checklists/index.ts";
+import { flagValue, MAX_STEPS, runStepRows, stepsOf } from "../checklists/index.ts";
 import {
   latestTicks,
   type RunRow,
@@ -173,7 +173,7 @@ const localTime = (at: number, zone: string) =>
  * any other's, so a read by the opening index two days either side finds them all.
  */
 const ZONES_APART = 2 * 86_400;
-const dayOfRecord = sql<string>`substr(record_id, -10)`;
+const dayOfRecord = sql<string>`substr(record_id, length(record_id) - 9)`;
 
 /** The runs of `date` (one read, by the opening index). */
 async function runsOn(ctx: HandlerContext, date: string, zone: string): Promise<RunRow[]> {
@@ -186,6 +186,7 @@ async function runsOn(ctx: HandlerContext, date: string, zone: string): Promise<
     .where("opens", "<", w.closes + ZONES_APART)
     .where(dayOfRecord, "=", date)
     .orderBy("name")
+    .orderBy("id")
     .limit(500)
     .execute();
   return (rows as RunRow[]).filter((r) => parseDayRecord(r.record_id)?.date === date);
@@ -431,7 +432,9 @@ async function prepareDayTick(
   if (!s.run) {
     const scheduled = s.scheduled as Scheduled;
     runId = newId("checklistRun");
-    make = makeDayRunsStatements([newDayRunValues(runId, scheduled, s.date, s.zone, ctx.now)]);
+    make = makeDayRunsStatements(ctx.db, [
+      newDayRunValues(runId, scheduled, s.date, s.zone, ctx.now),
+    ]);
     steps = scheduled.template.steps;
   }
   return {
@@ -451,11 +454,13 @@ const runOfDay = (template: string, date: string) =>
   sql<string>`(SELECT id FROM core_checklist_run WHERE object_type = ${DAY_OBJECT} AND record_id = ${dayRecord(template, date)})`;
 
 /** The SQL that every step of the run `core_checklist_run` has a latest tick that is not a clear. */
-const everyStepTicked = (requiredOnly: boolean) =>
-  sql<boolean>`NOT EXISTS (SELECT 1 FROM json_each(core_checklist_run.steps) s
-    WHERE ${requiredOnly ? sql`json_extract(s.value, '$.required') = 1 AND ` : sql``}coalesce((SELECT k.state FROM core_checklist_tick k
-      WHERE k.run_id = core_checklist_run.id AND k.position = s.key
+const everyStepTicked = (ctx: HandlerContext, requiredOnly: boolean) => {
+  const s = runStepRows(ctx.db);
+  return sql<boolean>`NOT EXISTS (SELECT 1 FROM ${s.from}
+    WHERE ${requiredOnly ? sql`${s.required} AND ` : sql``}coalesce((SELECT k.state FROM core_checklist_tick k
+      WHERE k.run_id = core_checklist_run.id AND k.position = ${s.position}
       ORDER BY k.ticked_at DESC, k.id DESC LIMIT 1), 'cleared') = 'cleared')`;
+};
 
 const forInput = {
   for: z
@@ -574,7 +579,7 @@ export const checklistDayTick = defineOperation({
         note: input.state === "clear" ? null : note,
         ticked_by: p.account,
         ticked_for: p.forAccount,
-        on_behalf: p.onBehalf ? 1 : 0,
+        on_behalf: flagValue(p.onBehalf),
         on_behalf_why: p.forWhy,
         ticked_at: ctx.now,
       }),
@@ -591,7 +596,7 @@ export const checklistDayTick = defineOperation({
         })
         .where("id", "=", runId)
         .where("state", "=", "open")
-        .where(everyStepTicked(false)),
+        .where(everyStepTicked(ctx, false)),
     );
     // Read back what was committed: the run may be the one the minute cron made meanwhile, and
     // someone else's tick in the same moment may have been the last.
@@ -653,7 +658,7 @@ export const checklistDayDone = defineOperation({
     if (p.make) ctx.write(...p.make);
     ctx.write(
       // Still open, and every required step still ticked (a clear meanwhile fails it whole).
-      sql`INSERT INTO core_staff_guard (expected, actual) SELECT 1, count(*) FROM core_checklist_run WHERE object_type = ${DAY_OBJECT} AND record_id = ${dayRecord(input.template, p.standing.date)} AND state = 'open' AND ${everyStepTicked(true)}`.compile(
+      sql`INSERT INTO core_staff_guard (expected, actual) SELECT 1, count(*) FROM core_checklist_run WHERE object_type = ${DAY_OBJECT} AND record_id = ${dayRecord(input.template, p.standing.date)} AND state = 'open' AND ${everyStepTicked(ctx, true)}`.compile(
         ctx.db,
       ),
       ctx.db
@@ -754,17 +759,18 @@ export const checklistDays = defineOperation({
       .selectFrom("core_checklist_run as r")
       .selectAll("r")
       .select(
-        sql<number>`(SELECT count(*) FROM core_checklist_tick t WHERE t.run_id = r.id AND t.on_behalf = 1)`.as(
+        sql<number>`(SELECT count(*) FROM core_checklist_tick t WHERE t.run_id = r.id AND t.on_behalf)`.as(
           "behalf",
         ),
       )
       .where("r.object_type", "=", DAY_OBJECT)
       .where("r.opens", ">=", start)
       .where("r.opens", "<", end)
-      .where(sql<string>`substr(r.record_id, -10)`, ">=", input.from)
-      .where(sql<string>`substr(r.record_id, -10)`, "<=", input.to)
-      .orderBy(sql`substr(r.record_id, -10)`, "desc")
+      .where(sql<string>`substr(r.record_id, length(r.record_id) - 9)`, ">=", input.from)
+      .where(sql<string>`substr(r.record_id, length(r.record_id) - 9)`, "<=", input.to)
+      .orderBy(sql`substr(r.record_id, length(r.record_id) - 9)`, "desc")
       .orderBy("r.name")
+      .orderBy("r.id")
       .limit(DAYS_RUNS_MAX + 1);
     if (input.template) q = q.where("r.checklist_id", "=", input.template);
     const rows = await q.execute();

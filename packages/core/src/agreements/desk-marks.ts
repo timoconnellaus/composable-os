@@ -93,7 +93,7 @@ export async function deskMarks(
         LEFT JOIN core_user u ON u.id = a.user_id
         WHERE c.object_type = 'person' AND c.action != 'create'
           AND c.record_id IN ${ids}
-          AND c.at >= ${from} AND c.at <= ${to} AND c.diff LIKE '%"emails"%')
+          AND c.at >= ${from} AND c.at <= ${to} AND CAST(c.diff AS text) LIKE '%"emails"%')
       WHERE n <= ${CHANGES_PER_PERSON}`
       .execute(db)
       .then((r) => r.rows),

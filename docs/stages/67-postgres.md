@@ -781,6 +781,18 @@ here (CONTRIBUTING.md, Working in parallel).
   `invoices`, `quotes`, `finance-invoices` (commerce's currency setting and `order-fixtures.ts`'s
   `email_verified`, `staff-discounts.ts`, `agreement.ts`, `records/transitions.ts`), the cost
   tests (to move onto `meterDatabase`), `invoice-orders` (step 7).
+  **Area `bookings`** (PR #838): agreements, checklists, allowance, capacity and the waitlist,
+  locations, occupies and timed moves in the form both databases run (flags bare and written as
+  booleans, JSON through `jsonColumn`/`jsonRows`/`jsonList`/`->>`, `lower()` for NOCASE,
+  `IS NOT DISTINCT FROM`, instants bound in a SELECT list named `timestamptz`, julianday and
+  strftime forked); the allowance's `total` period starts in year 1 (Postgres has no year 0).
+  All 31 files on Postgres (4 before), 14 with no failure; 60 cases known to fail, every one
+  another's cause with its `until`: extensions 44 (build/erase.ts reads jsonb as text, so
+  person.erase fails; query.sql), messaging 8 (automations/moments.ts, routine-mail/marks.ts),
+  staffing 4 (rosterers.ts's `json_extract`), step 10's migrations 3, records 1
+  (acknowledge.ts compares who must read by `JSON.stringify`). The cost
+  tests count with `meterDatabase()`; occupies' tests read triggers from either catalogue and
+  leave SQLite's REPLACE shapes to the D1 run.
 
   **Records** (PR #839): the records area's source on one path for both databases. Text filters
   and sorts are `lower()` off D1 (D1 keeps `COLLATE NOCASE` and its indexes; a LIKE is lowered

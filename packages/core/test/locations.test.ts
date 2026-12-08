@@ -30,8 +30,10 @@ const MIGRATION = () => {
   return found;
 };
 
-async function rerunMigration() {
-  await rawSql.batch(MIGRATION().queries.map((query) => rawSql.statement(query)));
+// Read before a case changes anything: where there is no migration to run again (Postgres's
+// schema is the baseline, stage 67), the case stops before it deletes the main location.
+async function rerunMigration(migration = MIGRATION()) {
+  await rawSql.batch(migration.queries.map((query) => rawSql.statement(query)));
 }
 
 async function rows() {
@@ -115,18 +117,20 @@ describe("the main location (migration 1390)", () => {
   });
 
   it("runs again without change", async () => {
+    const migration = MIGRATION();
     const before = await rows();
-    await rerunMigration();
-    await rerunMigration();
+    await rerunMigration(migration);
+    await rerunMigration(migration);
     expect(await rows()).toEqual(before);
   });
 
   it("is named after the organisation, in its zone, when the host already has them", async () => {
+    const migration = MIGRATION();
     const before = await rows();
     await rawSql.run("DELETE FROM core_location");
     await setSetting("org_name", "Harbour Fitness");
     await setSetting("org_timezone", "Australia/Sydney");
-    await rerunMigration();
+    await rerunMigration(migration);
     expect(await rows()).toMatchObject([
       { id: MAIN_LOCATION_ID, name: "Harbour Fitness", timezone: "Australia/Sydney", main: 1 },
     ]);
@@ -143,10 +147,11 @@ describe("the main location (migration 1390)", () => {
   });
 
   it("is named the fallback on a host with no name yet, or a blank one", async () => {
+    const migration = MIGRATION();
     const before = await rows();
     await rawSql.run("DELETE FROM core_location");
     await setSetting("org_name", "  ");
-    await rerunMigration();
+    await rerunMigration(migration);
     expect(await rows()).toMatchObject([{ name: MAIN_LOCATION_FALLBACK, main: 1 }]);
     await rawSql.run("DELETE FROM core_location");
     await rawSql.run("DELETE FROM core_settings WHERE key = 'org_name'");
@@ -180,7 +185,7 @@ describe("the main location (migration 1390)", () => {
   });
 
   it("is the main location for good", async () => {
-    await expect(rawSql.run("UPDATE core_location SET main = 0 WHERE main = 1")).rejects.toThrow(
+    await expect(rawSql.run("UPDATE core_location SET main = false WHERE main")).rejects.toThrow(
       /core_location_main_kept/,
     );
   });
@@ -215,7 +220,7 @@ describe("location.create, location.update", () => {
         "INSERT INTO core_location (id, name, timezone, created_at, updated_at) VALUES ('loc_x', ?, 'UTC', 'now', 'now')",
         name.toLowerCase(),
       ),
-    ).rejects.toThrow(/UNIQUE constraint failed: core_location.name/);
+    ).rejects.toThrow(/UNIQUE constraint failed: core_location.name|"core_location_name_idx"/);
   });
 
   it("refuses an unknown zone and a staff member without settings:manage", async () => {
@@ -273,7 +278,7 @@ describe("location.close, location.reopen", () => {
     expect(refused).toMatchObject({ code: "conflict", details: { rule: "last_open_location" } });
     // The database refuses it for a path that does not check first.
     await expect(
-      rawSql.run("UPDATE core_location SET state = 'closed' WHERE main = 1"),
+      rawSql.run("UPDATE core_location SET state = 'closed' WHERE main"),
     ).rejects.toThrow(/core_location_last_open/);
 
     const other = await create({ name: unique("West ") });

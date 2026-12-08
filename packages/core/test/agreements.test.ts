@@ -4,6 +4,7 @@
 // refused, not queued); the assistant may write the working copy, through the gate; every change
 // to what is due bumps the counter step 2's guard reads; nothing reaches query.sql or the views.
 // The document text here is fixture text, not wording anyone should use.
+import { catalogue, dialectValue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -20,6 +21,8 @@ import { auditRows, context, createUser, db, setPreset, unique } from "./helpers
 let admin: ActingUser;
 let member: ActingUser;
 const POINT = `pt${Date.now().toString(36)}`;
+/** A made-up hash a raw writer gives a forged version (64 hex digits, as the check wants). */
+const FORGED_HASH = "0".repeat(64);
 
 const body = (text: string) => ({
   blocks: [{ type: "paragraph", content: [{ type: "text", text }] }],
@@ -160,7 +163,7 @@ describe("a published version is never changed or deleted", () => {
         `INSERT INTO core_agreement_version (id, document_id, number, title, body, tick_label, how,
            who, for_whom, change, effective_from, published_at, published_by, draft_rev, hash)
          SELECT 'agv_x', id, 3, 't', '{}', 'l', 'typed', 'participant', 'everyone', 'small',
-           'now', 'now', 'usr', draft_rev, printf('%064d', 0) FROM core_agreement_document WHERE id = ?`,
+           'now', 'now', 'usr', draft_rev, '${FORGED_HASH}' FROM core_agreement_document WHERE id = ?`,
         id,
       ),
     ).rejects.toThrow(/core_agreement_draft_changed/);
@@ -169,7 +172,7 @@ describe("a published version is never changed or deleted", () => {
         `INSERT INTO core_agreement_version (id, document_id, number, title, body, tick_label, how,
            who, for_whom, change, effective_from, published_at, published_by, draft_rev, hash)
          SELECT 'agv_y', id, 2, 't', '{}', 'l', 'typed', 'participant', 'everyone', 'small',
-           'now', 'now', 'usr', draft_rev + 1, printf('%064d', 0) FROM core_agreement_document WHERE id = ?`,
+           'now', 'now', 'usr', draft_rev + 1, '${FORGED_HASH}' FROM core_agreement_document WHERE id = ?`,
         id,
       ),
     ).rejects.toThrow(/core_agreement_draft_changed/);
@@ -515,7 +518,7 @@ describe("effective dates, attaching and the counter", () => {
     const rows = await auditRows("agreement.publish", admin.id);
     const row = rows.at(-1) as Record<string, unknown>;
     expect(row).toMatchObject({ actor: "human", outcome: "ok" });
-    expect(JSON.parse(String(row.result))).toMatchObject({
+    expect(jsonColumn(row.result)).toMatchObject({
       documentId: id,
       number: 1,
       change: "first",
@@ -535,9 +538,7 @@ describe("what reaches bulk paths", () => {
         await refusal(invoke("query.sql", { sql: `SELECT * FROM ${table}` }, context(admin))),
       ).toMatchObject({ code: "invalid_input" });
     }
-    const views = await rawSql.all(
-      "SELECT name FROM sqlite_master WHERE type = 'view' AND sql LIKE '%core_agreement%'",
-    );
+    const views = (await catalogue(db, ["view"])).filter((v) => v.sql?.includes("core_agreement"));
     expect(views).toEqual([]);
     const { id } = await draftDocument();
     const found = await invoke("search.global", { query: "Fixture text" }, context(admin));
@@ -744,24 +745,47 @@ describe("raw SQL cannot forge or rewind (review A2)", () => {
     const { version } = await publish(id, hash);
     await expect(
       rawSql.run(
-        `INSERT OR REPLACE INTO core_agreement_version (id, document_id, number, title, body,
+        dialectValue(db, {
+          // Postgres has no REPLACE: the same overwrite is an upsert.
+          postgres: `INSERT INTO core_agreement_version (id, document_id, number, title, body,
+           tick_label, how, who, for_whom, change, effective_from, published_at, published_by,
+           draft_rev, hash)
+         SELECT id, document_id, number, 'forged', body, tick_label, how, who, for_whom, change,
+           effective_from, published_at, published_by, draft_rev, hash
+         FROM core_agreement_version WHERE id = ?
+         ON CONFLICT (id) DO UPDATE SET title = excluded.title`,
+          sqlite: `INSERT OR REPLACE INTO core_agreement_version (id, document_id, number, title, body,
            tick_label, how, who, for_whom, change, effective_from, published_at, published_by,
            draft_rev, hash)
          SELECT id, document_id, number, 'forged', body, tick_label, how, who, for_whom, change,
            effective_from, published_at, published_by, draft_rev, hash
          FROM core_agreement_version WHERE id = ?`,
+        }),
         version.id,
       ),
     ).rejects.toThrow(/immutable/);
     await expect(
-      rawSql.run("INSERT OR REPLACE INTO core_agreement_rev (id, rev) VALUES (1, 0)"),
+      rawSql.run(
+        dialectValue(db, {
+          postgres:
+            "INSERT INTO core_agreement_rev (id, rev) VALUES (1, 0) ON CONFLICT (id) DO UPDATE SET rev = excluded.rev",
+          sqlite: "INSERT OR REPLACE INTO core_agreement_rev (id, rev) VALUES (1, 0)",
+        }),
+      ),
     ).rejects.toThrow(/rev_back/);
     await invoke("agreement.retire", { documentId: id }, context(admin));
     await expect(
       rawSql.run(
-        `INSERT OR REPLACE INTO core_agreement_document (id, kind, state, draft_title,
+        dialectValue(db, {
+          postgres: `INSERT INTO core_agreement_document (id, kind, state, draft_title,
+           draft_updated_at, draft_updated_by, created_at, created_by, agree_from)
+         VALUES (?, 'waiver', 'live', 'revived', 'now', 'usr', 'now', 'usr', 0)
+         ON CONFLICT (id) DO UPDATE SET state = excluded.state, draft_title = excluded.draft_title,
+           agree_from = excluded.agree_from`,
+          sqlite: `INSERT OR REPLACE INTO core_agreement_document (id, kind, state, draft_title,
            draft_updated_at, draft_updated_by, created_at, created_by, agree_from)
          VALUES (?, 'waiver', 'live', 'revived', 'now', 'usr', 'now', 'usr', 0)`,
+        }),
         id,
       ),
     ).rejects.toThrow(/immutable/);
@@ -786,7 +810,7 @@ describe("raw SQL cannot forge or rewind (review A2)", () => {
         `INSERT INTO core_agreement_version (id, document_id, number, title, body, tick_label, how,
            who, for_whom, change, effective_from, published_at, published_by, draft_rev, hash)
          SELECT 'agv_forged', id, 3, 'Made up', '{"blocks":[]}', draft_tick_label, draft_how,
-           draft_who, draft_for, 'small', 'now', 'now', 'usr', draft_rev, printf('%064d', 0)
+           draft_who, draft_for, 'small', 'now', 'now', 'usr', draft_rev, '${FORGED_HASH}'
          FROM core_agreement_document WHERE id = ?`,
         id,
       ),
@@ -821,7 +845,7 @@ describe("raw SQL cannot forge or rewind (review A2)", () => {
          published_by, draft_rev, hash)
        SELECT 'agv_badhash', id, 1, draft_title, draft_body, draft_tick_label, draft_questions,
          draft_how, draft_who, draft_for, draft_ask_again_months, 'first', 'now', 'now', 'usr',
-         draft_rev, printf('%064d', 0) FROM core_agreement_document WHERE id = ?`,
+         draft_rev, '${FORGED_HASH}' FROM core_agreement_document WHERE id = ?`,
       id,
     );
     expect(
@@ -1056,7 +1080,7 @@ describe("each term is pinned on its own (review: tests the rev check masked)", 
              questions, how, who, for_whom, ask_again_months, change, effective_from, published_at,
              published_by, draft_rev, hash)
            SELECT 'agv_f_${column}', id, 1, ${select}, 'first', 'now', 'now', 'usr', draft_rev,
-             printf('%064d', 0) FROM core_agreement_document WHERE id = ?`,
+             '${FORGED_HASH}' FROM core_agreement_document WHERE id = ?`,
           id,
         ),
         column,
@@ -1072,7 +1096,10 @@ describe("raw SQL gaps (review B2)", () => {
     const draft = await draftDocument();
     await expect(
       rawSql.run(
-        "UPDATE OR REPLACE core_agreement_document SET id = ? WHERE id = ?",
+        dialectValue(db, {
+          postgres: "UPDATE core_agreement_document SET id = ? WHERE id = ?",
+          sqlite: "UPDATE OR REPLACE core_agreement_document SET id = ? WHERE id = ?",
+        }),
         live.id,
         draft.id,
       ),

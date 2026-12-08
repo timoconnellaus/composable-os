@@ -26,6 +26,7 @@ import { z } from "zod";
 import { DAY_OBJECT, scheduleOf } from "../checklists/days.ts";
 import {
   declaredOf,
+  flagValue,
   GRACE_SECONDS,
   inWindow,
   MAX_STEPS,
@@ -195,8 +196,11 @@ export const checklistList = defineOperation({
       ])
       .orderBy("c.active", "desc")
       .orderBy("c.name")
+      .orderBy("c.id")
       .limit(500);
-    if (input.active !== undefined) q = q.where("c.active", "=", input.active ? 1 : 0);
+    if (input.active !== undefined) {
+      q = q.where(input.active ? sql<boolean>`c.active` : sql<boolean>`NOT c.active`);
+    }
     const rows = await q.execute();
     return {
       items: rows.map((r) => ({
@@ -314,7 +318,7 @@ export const checklistSave = defineOperation({
           id,
           name: input.name,
           purpose,
-          active: input.active ? 1 : 0,
+          active: flagValue(input.active),
           version: 1,
           ...(schedule ?? {}),
           created_by: ctx.user.id,
@@ -347,7 +351,8 @@ export const checklistSave = defineOperation({
     const old = (await templateCopies(ctx.db, [before.id])).get(before.id)?.steps ?? [];
     const stepsChanged = JSON.stringify(old) !== JSON.stringify(steps);
     const beforeSchedule = {
-      days: before.days,
+      // As scheduleColumns writes it (Postgres reads the `jsonb` back as the array).
+      days: before.days === null ? null : JSON.stringify(jsonColumn(before.days)),
       due_by: before.due_by,
       doers_kind: before.doers_kind,
       doers_value: before.doers_value,
@@ -374,7 +379,7 @@ export const checklistSave = defineOperation({
         .set({
           name: input.name,
           purpose,
-          active: input.active ? 1 : 0,
+          active: flagValue(input.active),
           version,
           ...(scheduleChanged ? schedule : {}),
           updated_by: ctx.user.id,
@@ -465,8 +470,8 @@ function stepWrites(
       checklist_id: id,
       position,
       text: s.text,
-      required: s.required ? 1 : 0,
-      asks_note: s.note ? 1 : 0,
+      required: flagValue(s.required),
+      asks_note: flagValue(s.note),
     }),
   );
 }
@@ -785,7 +790,7 @@ async function prepareTick(
       : undefined;
     if (!usable(template)) throw notThere(input.object, input.id);
     runId = newId("checklistRun");
-    make = makeRunStatement(runId, facts, template, ctx.now);
+    make = makeRunStatement(ctx.db, runId, facts, template, ctx.now);
     steps = template.steps;
   }
   return {
@@ -912,7 +917,7 @@ export const checklistTick = defineOperation({
         note: input.state === "clear" ? null : note,
         ticked_by: p.account,
         ticked_for: p.facts.account,
-        on_behalf: p.onBehalf ? 1 : 0,
+        on_behalf: flagValue(p.onBehalf),
         on_behalf_why: p.onBehalf ? (input.forWhy?.trim() ?? null) : null,
         ticked_at: ctx.now,
       }),
@@ -1122,7 +1127,7 @@ export const checklistRuns = defineOperation({
       .selectFrom("core_checklist_run as r")
       .selectAll("r")
       .select([
-        sql<number>`(SELECT count(*) FROM core_checklist_tick t WHERE t.run_id = r.id AND t.on_behalf = 1)`.as(
+        sql<number>`(SELECT count(*) FROM core_checklist_tick t WHERE t.run_id = r.id AND t.on_behalf)`.as(
           "behalf",
         ),
         sql<number>`(SELECT count(*) FROM core_checklist_note n WHERE n.run_id = r.id)`.as("notes"),
@@ -1134,6 +1139,7 @@ export const checklistRuns = defineOperation({
       .where("r.object_type", "!=", DAY_OBJECT)
       .where("r.object_type", "in", jsonList([...objects]))
       .orderBy("r.opens")
+      .orderBy("r.id")
       .limit(RUNS_MAX + 1);
     if (input.template) q = q.where("r.checklist_id", "=", input.template);
     const rows = await q.execute();

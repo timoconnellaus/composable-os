@@ -10,8 +10,10 @@
 //
 // The triggers read the database's clock (a claim that has ended is history), so the records
 // here are years ahead ("to come") or years back ("past") of any real clock.
+import { dialectValue, onPostgres } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
+import { databaseName } from "../src/extensions/triggers.ts";
 import {
   type ActingUser,
   getObject,
@@ -22,6 +24,14 @@ import {
 import { rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
+
+/** The triggers whose names match one bound LIKE pattern, as `name`, from either catalogue. */
+const triggersLike = () =>
+  dialectValue(db, {
+    postgres:
+      "SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND NOT t.tgisinternal AND t.tgname LIKE ?",
+    sqlite: "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE ?",
+  });
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
   value,
@@ -285,7 +295,7 @@ describe("the declaration", () => {
 
   it("builds the triggers on the object's, the thing's and the margins' tables", async () => {
     const results = await rawSql.all<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE ? ORDER BY name",
+      `${triggersLike()} ORDER BY name`,
       `%${table(SESSION)}%`,
     );
     const S = table(SESSION);
@@ -301,7 +311,10 @@ describe("the declaration", () => {
         `${S}__occupies_del`,
         `${S}__occupies_ins`,
         `${S}__occupies_upd`,
-      ].sort(),
+      ]
+        // As the database keeps each name (Postgres cuts one past 63 bytes and adds a hash).
+        .map((name) => databaseName(name, onPostgres(db)).replaceAll('"', ""))
+        .sort(),
     );
   });
 });
@@ -609,6 +622,11 @@ describe("every statement shape", () => {
   }
   const run = (sql: string, ...binds: unknown[]) => rawSql.run(sql, ...binds);
   const fails = (p: Promise<unknown>) => expect(p).rejects.toThrow(/core_thing_double_booked/);
+  // SQLite's REPLACE shapes have no Postgres statement: there the upserts and plain updates
+  // beside them are the same attack.
+  const onSqlite = async (attack: () => Promise<unknown>) => {
+    if (!onPostgres(db)) await attack();
+  };
 
   it("refuses an overlap written to the occupant's own table, whatever the statement", async () => {
     const { studio, a, b } = await fixture();
@@ -629,9 +647,13 @@ describe("every statement shape", () => {
       );
     // A plain update, and UPDATE OR REPLACE.
     await fails(run(`UPDATE ${T} SET ${starts} = ? WHERE id = ?`, at("12", "09:30"), b));
-    await fails(run(`UPDATE OR REPLACE ${T} SET ${starts} = ? WHERE id = ?`, at("12", "09:30"), b));
+    await onSqlite(() =>
+      fails(run(`UPDATE OR REPLACE ${T} SET ${starts} = ? WHERE id = ?`, at("12", "09:30"), b)),
+    );
     // INSERT OR REPLACE over an existing row, an upsert, and a new row.
-    await fails(insert("INSERT OR REPLACE", b, at("12", "09:30"), at("12", "10:30")));
+    await onSqlite(() =>
+      fails(insert("INSERT OR REPLACE", b, at("12", "09:30"), at("12", "10:30"))),
+    );
     await fails(
       insert(
         "INSERT",
@@ -676,20 +698,22 @@ describe("every statement shape", () => {
         e,
       ),
     );
-    await fails(
-      run(
-        `INSERT OR REPLACE INTO core_thing_time ${cols} VALUES (?, ?, ?, ?, ?, ?)`,
-        KLASS,
-        b,
-        ROOM,
-        studio,
-        s,
-        e,
+    await onSqlite(() =>
+      fails(
+        run(
+          `INSERT OR REPLACE INTO core_thing_time ${cols} VALUES (?, ?, ?, ?, ?, ?)`,
+          KLASS,
+          b,
+          ROOM,
+          studio,
+          s,
+          e,
+        ),
       ),
     );
     await fails(
       run(
-        `INSERT INTO core_thing_time ${cols} VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET starts = excluded.starts`,
+        `INSERT INTO core_thing_time ${cols} VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (object_type, record_id, thing_object, thing_record) DO UPDATE SET starts = excluded.starts`,
         KLASS,
         b,
         ROOM,
@@ -706,12 +730,14 @@ describe("every statement shape", () => {
         b,
       ),
     );
-    await fails(
-      run(
-        "UPDATE OR REPLACE core_thing_time SET record_id = 'y1', starts = ? WHERE object_type = ? AND record_id = ?",
-        s,
-        KLASS,
-        b,
+    await onSqlite(() =>
+      fails(
+        run(
+          "UPDATE OR REPLACE core_thing_time SET record_id = 'y1', starts = ? WHERE object_type = ? AND record_id = ?",
+          s,
+          KLASS,
+          b,
+        ),
       ),
     );
     // Its own row, rewritten in place, is never its own clash; another thing is free.
@@ -732,13 +758,16 @@ describe("every statement shape", () => {
     const { studio, a, b } = await fixture();
     const R = table(ROOM);
     const flag = column(ROOM, "exclusive");
-    await run(`UPDATE ${R} SET ${flag} = 0 WHERE id = ?`, studio);
+    await run(`UPDATE ${R} SET ${flag} = false WHERE id = ?`, studio);
     expect(await claims(studio)).toEqual([]);
-    await run(`UPDATE ${R} SET ${flag} = 1 WHERE id = ?`, studio);
+    await run(`UPDATE ${R} SET ${flag} = true WHERE id = ?`, studio);
     expect((await claims(studio)).map((c) => c.record_id)).toEqual([a, b]);
-    // A REPLACE of the room row (an insert) derives its claims again.
+    // A REPLACE of the room row (an insert) derives its claims again; Postgres's upsert is an update.
     await run(
-      `INSERT OR REPLACE INTO ${R} (id, created_at, updated_at, ${column(ROOM, "name")}, ${flag}) VALUES (?, ?, ?, 'Shapes', 1)`,
+      dialectValue(db, {
+        postgres: `INSERT INTO ${R} (id, created_at, updated_at, ${column(ROOM, "name")}, ${flag}) VALUES (?, ?, ?, 'Shapes', true) ON CONFLICT (id) DO UPDATE SET ${flag} = excluded.${flag}`,
+        sqlite: `INSERT OR REPLACE INTO ${R} (id, created_at, updated_at, ${column(ROOM, "name")}, ${flag}) VALUES (?, ?, ?, 'Shapes', 1)`,
+      }),
       studio,
       NOW,
       NOW,
@@ -842,15 +871,16 @@ describe("a time that is not a real time", () => {
         at("18", "09:10"),
         ends,
       );
-    await expect(insert("unread1", "2031-06-18T99:00:00Z")).rejects.toThrow(
-      /core_thing_time_unreadable/,
-    );
-    await expect(insert("unread2", "")).rejects.toThrow(/core_thing_time_unreadable/);
+    // Postgres's timestamptz column refuses such a time itself, before any trigger.
+    const unreadable =
+      /core_thing_time_unreadable|date\/time field value out of range|invalid input syntax for type timestamp/;
+    await expect(insert("unread1", "2031-06-18T99:00:00Z")).rejects.toThrow(unreadable);
+    await expect(insert("unread2", "")).rejects.toThrow(unreadable);
     expect(await claims(studio)).toHaveLength(1);
     // In a shared room nothing is claimed, so nothing is refused there.
     const floor = await room("Clock floor", false);
     await rawSql.run(
-      `INSERT INTO ${T} (id, created_at, updated_at, ${column(KLASS, "room")}, ${column(KLASS, "startsAt")}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES ('unread3', ?, ?, ?, ?, '', 'scheduled')`,
+      `INSERT INTO ${T} (id, created_at, updated_at, ${column(KLASS, "room")}, ${column(KLASS, "startsAt")}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES ('unread3', ?, ?, ?, ?, ${dialectValue(db, { postgres: "NULL", sqlite: "''" })}, 'scheduled')`,
       NOW,
       NOW,
       floor,
@@ -1003,10 +1033,7 @@ describe("installing over records that already clash", () => {
       `${id}.klass`,
     );
     expect(results).toEqual([]);
-    const triggers = await rawSql.all(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE ?",
-      `%x_${id}_klass__occupies%`,
-    );
+    const triggers = await rawSql.all(triggersLike(), `%x_${id}_klass__occupies%`);
     expect(triggers).toEqual([]);
   });
 });

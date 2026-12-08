@@ -209,7 +209,7 @@ beforeAll(async () => {
       JSON.stringify(SYDNEY),
       NOW,
     ),
-    rawSql.statement("UPDATE core_location SET timezone = ? WHERE main = 1", SYDNEY),
+    rawSql.statement("UPDATE core_location SET timezone = ? WHERE main", SYDNEY),
   ]);
   await reconcile(fixture(ext));
 }, 60_000);

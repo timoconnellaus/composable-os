@@ -7,6 +7,7 @@
 // batch leaving nothing; weeks and months across a change of clocks; conditions on kind and time
 // of day; spending on a move into a state and giving back; moving a use to another spender; a
 // holder not live at the spender's time; unlimited; which holder is spent first; merge and erase.
+import { flag, jsonColumnOf } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -681,10 +682,10 @@ describe("holders not live at the spender's time", () => {
   it("the database refuses a use the holder cannot pay, whatever the host read", async () => {
     const p = await person();
     const holder = await pass(p, { uses: 5, per: "total" });
-    await rawSql.run("UPDATE core_allowance SET live = 0 WHERE record_id = ?", holder);
+    await rawSql.run("UPDATE core_allowance SET live = false WHERE record_id = ?", holder);
     // Past the host: a use written straight to the table is refused by its trigger.
     await rawSql.run(
-      "INSERT INTO core_allowance_period (object_type, record_id, period, per, zone, starts_at, ends_at, uses, used, updated_at) VALUES (?, ?, 'total', 'total', ?, '0000', '9999', 5, 0, 'now')",
+      "INSERT INTO core_allowance_period (object_type, record_id, period, per, zone, starts_at, ends_at, uses, used, updated_at) VALUES (?, ?, 'total', 'total', ?, '0001-01-01T00:00:00.000Z', '9999-12-31T23:59:59.999Z', 5, 0, 'now')",
       PASS,
       holder,
       SYDNEY,
@@ -952,7 +953,8 @@ describe("review 1: a lowered limit is the real limit", () => {
         (e: unknown) => String(e),
       );
     expect(raw).toContain("no_uses_left");
-    expect(raw).toContain('"uses":2');
+    // The refusal's details as JSON (Postgres writes it with spaces).
+    expect(raw).toMatch(/"uses"\s*:\s*2/);
   });
 });
 
@@ -1126,7 +1128,7 @@ describe("review 4: the terms row cannot drift from the record", () => {
       "SELECT live, uses FROM core_allowance WHERE record_id = ?",
       card,
     );
-    expect(row).toEqual({ live: 1, uses: 2 });
+    expect({ ...row, live: flag(row?.live) }).toEqual({ live: true, uses: 2 });
   });
 
   it("a holder keeps the organisation's zone it was given when the setting changes", async () => {
@@ -1150,7 +1152,7 @@ describe("review 4: the terms row cannot drift from the record", () => {
       );
       expect(row).toEqual({ zone: "Europe/London", uses: 3 });
     } finally {
-      if (before) await set(JSON.parse(before.value) as string);
+      if (before) await set(jsonColumnOf<string>(db, before.value));
       else await rawSql.run("DELETE FROM core_settings WHERE key = 'org_timezone'");
     }
   });
