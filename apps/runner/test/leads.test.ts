@@ -2,7 +2,6 @@
 // extension.install, reconciled, and their tools run in the sandbox. Leads is refused without
 // Deals; `leads.convert` links without copying, finishes after a failure between its calls and
 // refuses a converted lead; lifecycle is opt-in; the views, tabs, panel and navigation are there.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   extensionDashboardId,
@@ -10,6 +9,7 @@ import {
   seedRecordId,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { call, createAdmin, db, extensionRow, host, unique } from "./helpers.ts";
 
 const NB = seedRecordId("deals", "pipeline", "newBusiness");
@@ -82,14 +82,14 @@ beforeAll(async () => {
 describe("install", () => {
   it("adds its table, view, indexes, the deal field and shipped automations turned off", async () => {
     expect(await extensionRow("leads")).toMatchObject({ source: "shipped", status: "active" });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE name IN ('x_leads_lead', 'rec_x_leads_lead') ORDER BY name",
-    ).all<{ name: string }>();
+    );
     expect(results.map((r) => r.name)).toEqual(["rec_x_leads_lead", "x_leads_lead"]);
-    const indexes = await env.DB.prepare(
+    const indexes = await rawSql.all<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'x_leads_lead' AND sql IS NOT NULL",
-    ).all<{ name: string }>();
-    expect(indexes.results.map((r) => r.name)).toEqual(
+    );
+    expect(indexes.map((r) => r.name)).toEqual(
       expect.arrayContaining([
         "x_leads_lead__owner__status",
         "x_leads_lead__person",
@@ -113,10 +113,10 @@ describe("install", () => {
     expect(deal?.place?.key).toBe("sales");
     expect(lead?.place?.order).toBeLessThan(deal?.place?.order ?? 0);
     expect(deal?.fields.find((f) => f.name === "leads.lead")?.readOnly).toBe(true);
-    const automations = await env.DB.prepare(
+    const automations = await rawSql.all<{ enabled: number }>(
       "SELECT enabled FROM core_automations WHERE extension_id = 'leads' AND removed_at IS NULL",
-    ).all<{ enabled: number }>();
-    expect(automations.results.map((a) => a.enabled)).toEqual([0, 0]);
+    );
+    expect(automations.map((a) => a.enabled)).toEqual([0, 0]);
   });
 
   it("ships its views, tabs, panel and record actions", async () => {
@@ -282,17 +282,17 @@ describe("leads.convert", () => {
       values: { name: "Partial", organisation: links.organisation },
     });
     // The `lead` field is another extension's, so it lives in a side table keyed by the deal.
-    const side = await env.DB.prepare(
+    const side = await rawSql.first<{ tbl: string; col: string }>(
       "SELECT m.name AS tbl, p.name AS col FROM sqlite_master m, pragma_table_info(m.name) p WHERE m.type = 'table' AND m.name LIKE 'x\\_%' ESCAPE '\\' AND m.name LIKE '%deal%' AND p.name LIKE '%lead%'",
-    ).first<{ tbl: string; col: string }>();
-    const keys = await env.DB.prepare(`SELECT name FROM pragma_table_info('${side?.tbl}')`).all<{
+    );
+    const keys = await rawSql.all<{
       name: string;
-    }>();
-    await env.DB.prepare(
-      `INSERT INTO ${side?.tbl} (${keys.results[0]?.name}, ${side?.col}) VALUES (?, ?)`,
-    )
-      .bind(dealId, lead.id)
-      .run();
+    }>(`SELECT name FROM pragma_table_info('${side?.tbl}')`);
+    await rawSql.run(
+      `INSERT INTO ${side?.tbl} (${keys[0]?.name}, ${side?.col}) VALUES (?, ?)`,
+      dealId,
+      lead.id,
+    );
     expect((await getLead(lead.id)).values.status).toBe("new");
 
     const out = await convert({ leadId: lead.id });

@@ -24,6 +24,7 @@
 // serves the client's published version (under Worker Loader or by a namespace Worker, as stage
 // 75's spike decides): it implements `WebTarget`, and nothing else here changes.
 import { beingUpdatedResponse, unknownHostResponse } from "./client-entries.ts";
+import { readPostgresWebHostname, type WebHostnameRow } from "./postgres-fleet.ts";
 import {
   type ClientEnvironmentName,
   type ClientId,
@@ -32,11 +33,18 @@ import {
   isUnder,
   registrableDomain,
 } from "./registry.ts";
+import { postgresRegistryOf, registryKind } from "./registry-kind.ts";
 
 /** What cos-front is bound to on a fleet deployment (and nothing else). */
 export interface FrontEnv {
   /** The host's registry (ADR 0613): hostnames and clients, no client's records. */
-  REGISTRY: D1Database;
+  REGISTRY?: D1Database;
+  /**
+   * The fleet's Postgres database, whose `registry` schema is the registry when `COS_REGISTRY` is
+   * `"postgres"` (stage 67 step 10); then REGISTRY is not bound (`registryKind` fails closed).
+   */
+  HYPERDRIVE?: Hyperdrive;
+  COS_REGISTRY?: string;
   /** The environment this deployment holds: `live` or `staging`. */
   COS_HOST_ENVIRONMENT: string;
   /** The fleet's own domain: nothing under its registrable domain is served here. */
@@ -109,17 +117,17 @@ export type FrontLookup =
  * The client a request's hostname is a verified web hostname of, in this deployment's
  * environment: one exact lookup of the registry. Nothing is derived from the hostname's text.
  */
-export async function lookUpWebHostname(env: FrontEnv, host: string): Promise<FrontLookup> {
+export async function lookUpWebHostname(
+  env: FrontEnv,
+  host: string,
+  options: { registrySchema?: string } = {},
+): Promise<FrontLookup> {
   const hostname = canonicalHostname(host);
   const fleet = canonicalHostname(env.COS_FLEET_DOMAIN);
   // Fail closed on a deployment with no fleet domain: it would know nothing to keep off.
   if (!hostname || !fleet) return { refused: "unknown" };
   if (isUnder(hostname, registrableDomain(fleet))) return { refused: "unknown" };
-  const row = await env.REGISTRY.prepare(
-    "SELECT h.client AS client, c.environment AS environment, c.status AS status FROM registry_hostnames h JOIN registry_clients c ON c.id = h.client WHERE h.hostname = ? AND h.surface = 'web' AND h.verified = 1",
-  )
-    .bind(hostname)
-    .first<{ client: string; environment: string; status: string }>();
+  const row = await webHostnameRow(env, hostname, options);
   if (!row || !isClientId(row.client) || row.environment !== env.COS_HOST_ENVIRONMENT) {
     return { refused: "unknown" };
   }
@@ -131,6 +139,27 @@ export async function lookUpWebHostname(env: FrontEnv, host: string): Promise<Fr
       hostname,
     },
   };
+}
+
+/**
+ * The registry's row for a verified web hostname: on D1 (REGISTRY) or Postgres (`COS_REGISTRY`).
+ * A deployment with neither, or with both, throws: `frontFetch` answers "being updated".
+ */
+async function webHostnameRow(
+  env: FrontEnv,
+  hostname: string,
+  options: { registrySchema?: string },
+): Promise<WebHostnameRow | null> {
+  const kind = registryKind(env);
+  if (kind === "postgres") {
+    return readPostgresWebHostname(postgresRegistryOf(env, options), hostname);
+  }
+  if (!env.REGISTRY) throw new Error("no registry bound");
+  return env.REGISTRY.prepare(
+    "SELECT h.client AS client, c.environment AS environment, c.status AS status FROM registry_hostnames h JOIN registry_clients c ON c.id = h.client WHERE h.hostname = ? AND h.surface = 'web' AND h.verified = 1",
+  )
+    .bind(hostname)
+    .first<WebHostnameRow>();
 }
 
 // --- The holding page (this step's only target) ---------------------------------------------

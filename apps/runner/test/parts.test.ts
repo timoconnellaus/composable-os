@@ -5,10 +5,10 @@
 // pack installed after the one it needs has the part at once; a switchable part is on only while
 // the product turns it on. Real D1 and Worker Loader, through extension.install, extension.disable
 // and extension.enable.
-import { env } from "cloudflare:workers";
 import type { ActingUser, ExtensionHost } from "@composable-os/core";
 import { invokeByName } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { call, context, createAdmin, extensionRow, host, install, refusal } from "./helpers.ts";
 
 /** The pack the part needs (as Programs is for Courses' session lessons). */
@@ -104,12 +104,13 @@ async function noteValues(object: string, id: string): Promise<Record<string, un
 }
 
 async function column(table: string, id: string, name: string): Promise<unknown> {
-  const columns = await env.DB.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
-  const found = columns.results.find((c) => c.name === name || c.name.endsWith(name));
+  const columns = await rawSql.all<{ name: string }>(`PRAGMA table_info(${table})`);
+  const found = columns.find((c) => c.name === name || c.name.endsWith(name));
   if (!found) return undefined;
-  const row = await env.DB.prepare(`SELECT "${found.name}" AS v FROM ${table} WHERE id = ?`)
-    .bind(id)
-    .first<{ v: unknown }>();
+  const row = await rawSql.first<{ v: unknown }>(
+    `SELECT "${found.name}" AS v FROM ${table} WHERE id = ?`,
+    id,
+  );
   return row?.v;
 }
 
@@ -220,9 +221,7 @@ describe("a part that needs another pack (stage 78 step 5)", () => {
     expect(refused.message).toContain("ptuserbad's part visits turns on with ptbasebad");
     expect(refused.message).toContain("ptbasebad.vist");
     // Nothing of the refused install was made.
-    expect(
-      await env.DB.prepare("SELECT id FROM core_extensions WHERE id = 'ptbasebad'").first(),
-    ).toBeNull();
+    expect(await rawSql.first("SELECT id FROM core_extensions WHERE id = 'ptbasebad'")).toBeNull();
     expect((await live("ptuserbad")).partsOn).toEqual([]);
   });
 

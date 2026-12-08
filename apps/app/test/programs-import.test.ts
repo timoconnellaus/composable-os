@@ -42,6 +42,7 @@ import bookings from "../../../packs/bookings/index.ts";
 import programs from "../../../packs/programs/index.ts";
 import { handleApi } from "../src/server/http/api.ts";
 import { boundTestEnv } from "./bound-env.ts";
+import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
@@ -133,29 +134,27 @@ const run = (plan = readProgramsFolder(folder()), dryRun = false) =>
 
 const rows = async (object: string) => {
   const table = `x_${object.replace(".", "_")}`;
-  return (
-    await env.DB.prepare(
-      `SELECT t.* FROM ${table} t JOIN core_import_key k ON k.record_id = t.id WHERE k.object_type = ? AND k.import_key LIKE ?`,
-    )
-      .bind(object, `%${tag}%`)
-      .all<Record<string, unknown>>()
-  ).results;
+  return await rawSql.all<Record<string, unknown>>(
+    `SELECT t.* FROM ${table} t JOIN core_import_key k ON k.record_id = t.id WHERE k.object_type = ? AND k.import_key LIKE ?`,
+    object,
+    `%${tag}%`,
+  );
 };
 const keyed = async (object: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_import_key WHERE object_type = ? AND import_key LIKE ?",
+      object,
+      `%${tag}%`,
     )
-      .bind(object, `%${tag}%`)
-      .first<{ n: number }>()
   )?.n ?? 0;
 const personKeys = async (object: string, person: string) =>
   (
-    await env.DB.prepare(
+    await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_import_key WHERE object_type = ? AND import_key LIKE ?",
+      object,
+      `${person}|%`,
     )
-      .bind(object, `${person}|%`)
-      .first<{ n: number }>()
   )?.n ?? 0;
 
 beforeAll(async () => {
@@ -518,11 +517,10 @@ describe("cos programs import against the real host", () => {
     const ana = people.ana?.personId as string;
     const mentions = async () =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_import_key WHERE instr(lower(import_key), lower(?1)) > 0 OR instr(lower(written), lower(?1)) > 0",
+          ana,
         )
-          .bind(ana)
-          .first<{ n: number }>()
       )?.n ?? 0;
     expect(await mentions()).toBeGreaterThan(0);
     await invoke("person.erase", { id: ana }, staff());

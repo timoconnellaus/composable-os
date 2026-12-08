@@ -4,6 +4,7 @@
 // `cos upgrade` (@composable-os/release). Downloads are verified (SHA256SUMS + build attestation) before
 // anything is deployed, so a tampered bundle is refused here exactly as in the CLI.
 import type { UpdaterRuntime } from "@composable-os/core";
+import type { CrmDb } from "@composable-os/db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import type { HostDefinition } from "@composable-os/product";
 import {
@@ -24,7 +25,7 @@ import {
 import { runner } from "./runner.ts";
 
 export interface UpdaterEnv {
-  DB: D1Database;
+  DB: D1Database | CrmDb;
   RUNNER?: Fetcher;
   COS_RELEASE_VERSION?: string;
   COS_RELEASE_REPO?: string;

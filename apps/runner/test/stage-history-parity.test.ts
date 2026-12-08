@@ -11,6 +11,7 @@ import { env } from "cloudflare:workers";
 import { type ActingUser, installShippedExtensions, seedRecordId } from "@composable-os/core";
 import { seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { call, createAdmin, db, host } from "./helpers.ts";
 
 const NB = seedRecordId("deals", "pipeline", "newBusiness");
@@ -46,11 +47,10 @@ async function sha256(text: string): Promise<string> {
 async function historyRows(): Promise<HistoryRow[]> {
   const rows: HistoryRow[] = [];
   for (let offset = 0; ; offset += 2000) {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<HistoryRow>(
       "SELECT * FROM rec_stage_history ORDER BY id LIMIT 2000 OFFSET ?",
-    )
-      .bind(offset)
-      .all<HistoryRow>();
+      offset,
+    );
     rows.push(...results);
     if (results.length < 2000) break;
   }
