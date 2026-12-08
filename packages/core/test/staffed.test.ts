@@ -28,6 +28,7 @@ import {
 import { rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { auditRows, context, createUser, db, setPreset } from "./helpers.ts";
+import { insertOrReplace, updateOrReplace } from "./replace-shapes.ts";
 
 /** The triggers on two tables by name, in code-unit order: SQLite's catalogue, or Postgres's. */
 const triggersOn = (a: string, b: string) =>
@@ -558,12 +559,17 @@ describe("every statement shape", () => {
     );
     // UPDATE OR REPLACE.
     await failsDoubleBooked(
-      run(`UPDATE OR REPLACE ${T} SET ${starts} = ? WHERE id = ?`, at("08", "06:30"), b),
+      run(updateOrReplace(`${T} SET ${starts} = ? WHERE id = ?`), at("08", "06:30"), b),
     );
     // INSERT OR REPLACE over an existing row.
     await failsDoubleBooked(
       run(
-        `INSERT OR REPLACE INTO ${T} (id, created_at, updated_at, ${staff}, ${starts}, ${ends}, ${state}) VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
+        insertOrReplace(
+          T,
+          ["id", "created_at", "updated_at", staff, starts, ends, state],
+          ["id"],
+          "VALUES (?, ?, ?, ?, ?, ?, 'scheduled')",
+        ),
         b,
         NOW,
         NOW,
@@ -625,7 +631,12 @@ describe("every statement shape", () => {
     );
     await failsDoubleBooked(
       run(
-        "INSERT OR REPLACE INTO core_staff_time (object_type, record_id, account_id, starts, ends) VALUES (?, ?, ?, ?, ?)",
+        insertOrReplace(
+          "core_staff_time",
+          ["object_type", "record_id", "account_id", "starts", "ends"],
+          ["object_type", "record_id"],
+          "VALUES (?, ?, ?, ?, ?)",
+        ),
         DUTY,
         b,
         user.id,
@@ -645,7 +656,7 @@ describe("every statement shape", () => {
     );
     await failsDoubleBooked(
       run(
-        "UPDATE OR REPLACE core_staff_time SET starts = ? WHERE object_type = ? AND record_id = ?",
+        updateOrReplace("core_staff_time SET starts = ? WHERE object_type = ? AND record_id = ?"),
         s,
         DUTY,
         b,
@@ -691,7 +702,12 @@ describe("every statement shape", () => {
     );
     await failsDoubleBooked(
       run(
-        `INSERT OR REPLACE INTO ${C} (id, created_at, updated_at, name, ${userColumn}) VALUES (?, ?, ?, 'Mo', ?)`,
+        insertOrReplace(
+          C,
+          ["id", "created_at", "updated_at", "name", userColumn],
+          ["id"],
+          "VALUES (?, ?, ?, 'Mo', ?)",
+        ),
         profile,
         NOW,
         NOW,

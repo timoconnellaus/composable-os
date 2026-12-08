@@ -55,6 +55,9 @@ const asNumber = (value: unknown): number | null => {
 
 const clampMinutes = (n: number) => Math.min(Math.max(0, n), MAX_MOMENT_MINUTES);
 
+/** A bound number of minutes, typed: Postgres cannot type a bare parameter (`$1 IS NOT NULL`). */
+const boundMinutes = (n: number | null) => sql<number | null>`CAST(${n} AS double precision)`;
+
 /**
  * Where a record's minutes come from, as SQL over the record (`r`) and, one relation away, the
  * record it points to (`t`): its number, else the setting. The largest any record can have
@@ -101,7 +104,7 @@ async function minutesPlan(
 ): Promise<MinutesPlan | null> {
   if (typeof minutes === "number") {
     const n = clampMinutes(minutes);
-    return { expr: sql<number>`${n}`, join: null, max: n };
+    return { expr: boundMinutes(n), join: null, max: n };
   }
   const ext = def.extension;
   const settings = minutes.setting && ext ? await extensionSettingValues(db, ext) : {};
@@ -109,8 +112,7 @@ async function minutesPlan(
   const setting = settingValue === null ? null : clampMinutes(settingValue);
   const orSetting = (own: RawBuilder<unknown>) =>
     sql<number | null>`coalesce(${clamp(db, own)}, ${setting})`;
-  if (!minutes.field)
-    return { expr: sql<number | null>`${setting}`, join: null, max: setting ?? 0 };
+  if (!minutes.field) return { expr: boundMinutes(setting), join: null, max: setting ?? 0 };
   const parts = minutes.field.split(".");
   if (parts.length === 1) {
     const field = def.fields.find((f) => f.name === parts[0]);

@@ -34,13 +34,5 @@ export const area: PostgresArea = {
     "test/judge.test.ts",
     "test/memory.test.ts",
   ],
-  knownFailures: {
-    "test/ai-embeddings.test.ts": [
-      // The test's check reads core_ai_summary.sources (jsonb) with LIKE: CAST(sources AS text).
-      {
-        name: "removes the person's vectors, their activities' vectors and summaries about them",
-        until: "the ai area: ai-embeddings.test.ts's LIKE on a jsonb column",
-      },
-    ],
-  },
+  knownFailures: {},
 };

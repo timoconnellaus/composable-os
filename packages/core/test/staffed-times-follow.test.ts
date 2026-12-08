@@ -14,6 +14,7 @@ import { TIMES_FOLLOWERS_MAX } from "../src/staffing/index.ts";
 import { db, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
+import { insertOrReplace } from "./replace-shapes.ts";
 
 const VISIT_STATES = [
   { value: "booked", label: "Booked" },
@@ -467,7 +468,7 @@ describe("every statement shape", () => {
       n === cols[0] ? at("08", "15:00") : n === cols[1] ? at("08", "16:00") : row?.[n],
     );
     await rawSql.run(
-      `INSERT OR REPLACE INTO ${vt} (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
+      insertOrReplace(vt, names, ["id"], `VALUES (${names.map(() => "?").join(", ")})`),
       ...values,
     );
     expect(await get(PLACE, id)).toMatchObject({ startsAt: at("08", "15:00") });

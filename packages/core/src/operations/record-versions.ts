@@ -636,7 +636,11 @@ export const recordRestoreVersion = defineOperation({
     const row = await readVersion(ctx, object.name, input.id, input.version);
     const stored = jsonColumn(row.content ?? "{}") as Record<string, unknown>;
     const content = new Set(object.publishable.content);
-    const values = Object.fromEntries(Object.entries(stored).filter(([f]) => content.has(f)));
+    // In the object's order, not the stored one: Postgres's jsonb keeps keys in its own order, and
+    // the first field refused names the refusal.
+    const values = Object.fromEntries(
+      object.publishable.content.filter((f) => Object.hasOwn(stored, f)).map((f) => [f, stored[f]]),
+    );
     const skipped = Object.keys(stored).filter((f) => !content.has(f));
     await updateRecord(ctx, object, input.id, values);
     return ctx.afterCommit(async () => ({
