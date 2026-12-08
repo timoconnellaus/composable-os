@@ -680,6 +680,36 @@ here (CONTRIBUTING.md, Working in parallel).
   53 s and 2 m 40 s for 63 files (vitest 69 s and 113 s); the D1 thirds 8 m 16 s, 7 m 51 s (fast
   lane) and 6 m 51 s, against 9 m 38 s, 5 m 19 s and 11 m 15 s with the Postgres files in them.
   No cross-area blocker sits in a foundation file. Left: the areas.
+  **Foundation, part 3** (branch `postgres-foundation-3`, merged locally, no PR): the shared fixes
+  the areas asked for. Read counts' `last_at` with `greatest` on Postgres (`pipeline.ts`); the
+  README warns that a bare flag misses D1's partial indexes written `WHERE x = 1`.
+  `core_extension_fields`/`objects`.`definition` are `json` by judgment (the generator gained the
+  type: key order kept, which the reconciler's text comparison and document fields read) and
+  `core_payout_sync.since` is `date` by judgment; the baseline regenerated. A multi-valued
+  field's filter reads `jsonb_array_elements_text` on Postgres where the caller names the database
+  (`RelatedSource.values`); `marginsOf` and `backfillStockCounters` told the database by the
+  reconciler. `racingDatabase` (`test/racing-database.ts`): a write landed before a call's first
+  batch or after a matching read, on both runs (accounting-settings, finance-settings-guard,
+  journey-birthday, stock-moves); commerce's cost tests (stock, stock-moves, goods,
+  account-orders, the cooling off) on `meterDatabase`. `seed.ts` writes `ON CONFLICT DO NOTHING`
+  and `TRUE`/`FALSE` (`dialect: "postgres"` casts people's instants). Step 8's query SQL wired into
+  core: `runReadOnlySql` (query.sql, widgets, Today) runs `runQuerySql` on Postgres with `?NNN`
+  numbered `$N`; a dashboard's save is checked by Postgres's validator there (`checkQuerySql`);
+  `schemaObjectNames` reads the catalogue; the Overview's Postgres widgets; `ALL_TIME` from year
+  1; the reconciler gives the reader its grants back (`queryReaderGrantsHere`); a test file's
+  schema has a reader. The tests of SQLite's data migrations 0600 and 0351 run on D1 only. Files
+  that now pass joined their areas (ai: ai-rows-read, judge-job-change, judge-outbound,
+  judge-widget; commerce: account-orders, stock, stock-moves; extensions: dashboards,
+  dashboards-business-day; platform: today-items; records: document-field) and stale known
+  failures went (pipeline, customer-pipeline, record, client-scope, the race and meter cases,
+  the payouts). Left: staffing's items wait on its branch (`periodFingerprint`'s dialect in
+  staffing-pay's test, its flags and meters); flag columns written `1`/`0` through Kysely's
+  SQLite types (a bound `1` works on Postgres) change with `CoreDatabase` at the switch;
+  `rows-read.test.ts` (D1's rows budgets, seeds through `env.DB`), `query.test.ts` (seeds through
+  `env.DB`; its SQL is SQLite's) and `today.test.ts`' D1 meters; a filter compiled without the
+  database (automations, memory, routines, views) still writes `json_each` for a multi-valued
+  extension field; packs' Today items are checked by SQLite's validator; `/api/health`'s schema
+  version on Postgres; the runner's second shard survey; step 12's redactor and version checks.
   **The `ai` area** (PR #832): 24 of its 28 test files run on Postgres (10 before), 9 cases
   known failures: 8 waiting on other areas (records: `operations/audit.ts`, `erase-stores.ts`,
   `search.global`; commerce: `entitlements.ts`; extensions: `extensions/intent.ts`), one on
