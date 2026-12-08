@@ -5,7 +5,7 @@
 // digest, channel route matching, and that every query keeps to its index.
 
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn, onPostgres } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -260,7 +260,7 @@ describe("preferences and admin settings (operations)", () => {
     const state = await rawSql.first<{ value: string }>(
       "SELECT value FROM core_settings WHERE key = 'notification_delivery_state'",
     );
-    expect(JSON.parse(state?.value ?? "{}").notify.at).toBe(now().toISOString());
+    expect(jsonColumn(state?.value ?? "{}").notify.at).toBe(now().toISOString());
     expect((await invoke("notification.preferences", {}, ctx(member))).available).toEqual({
       email: true,
       slack: true,
@@ -664,40 +664,54 @@ describe("channel routes", () => {
 
 let rowsRead = 0;
 let recorded: { sql: string; params: unknown[] }[] = [];
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  recorded.push({ sql: query, params });
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  if (p === "first") {
-                    const row = result.results[0] as Record<string, unknown> | undefined;
-                    const col = args[0] as string | undefined;
-                    return col ? (row?.[col] ?? null) : (row ?? null);
+let metered: ReturnType<typeof createCrmDb> | undefined;
+/**
+ * D1's rows_read meter over `env.DB`, built when first used: the Postgres run has no `env.DB`, so
+ * its cases fail there (known failures until the foundation's statement meter), and the file loads.
+ */
+function meteredDb(): ReturnType<typeof createCrmDb> {
+  if (onPostgres(db)) {
+    throw new Error(
+      "D1's rows_read meter has no Postgres form (until the foundation's statement meter)",
+    );
+  }
+  metered ??= createCrmDb(
+    new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === "prepare") {
+          return (query: string) => {
+            const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement =>
+              new Proxy(stmt, {
+                get(s, p) {
+                  if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
+                  if (p === "all" || p === "run" || p === "first" || p === "raw") {
+                    return async (...args: unknown[]) => {
+                      recorded.push({ sql: query, params });
+                      const result = await s.all();
+                      rowsRead += result.meta.rows_read;
+                      if (p === "first") {
+                        const row = result.results[0] as Record<string, unknown> | undefined;
+                        const col = args[0] as string | undefined;
+                        return col ? (row?.[col] ?? null) : (row ?? null);
+                      }
+                      if (p === "raw") return result.results.map((r) => Object.values(r as object));
+                      return result;
+                    };
                   }
-                  if (p === "raw") return result.results.map((r) => Object.values(r as object));
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query), []);
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const meteredDb = createCrmDb(metered);
+                  const value = Reflect.get(s, p);
+                  return typeof value === "function" ? value.bind(s) : value;
+                },
+              });
+            return wrap(target.prepare(query), []);
+          };
+        }
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    }),
+  );
+  return metered;
+}
 
 /** Full scans of the delivery tables in the recorded statements' plans. */
 async function scans(extra: string[] = []): Promise<string[]> {
@@ -724,22 +738,39 @@ async function scans(extra: string[] = []): Promise<string[]> {
   return found;
 }
 
+/**
+ * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, D1's cap), in one
+ * batch: the same SQL on both databases, every value computed here.
+ */
+async function insertRows(head: string, tuple: string, rows: unknown[][]): Promise<void> {
+  const per = Math.max(1, Math.floor(99 / Math.max(1, rows[0]?.length ?? 1)));
+  const statements = [];
+  for (let i = 0; i < rows.length; i += per) {
+    const chunk = rows.slice(i, i + per);
+    statements.push(
+      rawSql.statement(`${head} VALUES ${chunk.map(() => tuple).join(", ")}`, ...chunk.flat()),
+    );
+  }
+  await rawSql.batch(statements);
+}
+
 describe("cost", () => {
   beforeAll(async () => {
     // 3,000 old notices (behind every cursor) and 3,000 old ledger rows.
-    await rawSql.run(
-      `INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 3000)
-       SELECT printf('ntf_old%06d', i), ?, 'approval.pending', 'x',
-         strftime('%Y-%m-%dT%H:%M:%fZ', '2030-01-01', '+' || i || ' minutes'), NULL FROM k`,
-      member.id,
+    const ids = Array.from({ length: 3000 }, (_, k) => `ntf_old${String(k + 1).padStart(6, "0")}`);
+    await insertRows(
+      "INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)",
+      "(?, ?, 'approval.pending', 'x', ?, NULL)",
+      ids.map((id, k) => [
+        id,
+        member.id,
+        new Date(Date.parse("2030-01-01T00:00:00.000Z") + (k + 1) * 60_000).toISOString(),
+      ]),
     );
-    await rawSql.run(
-      `INSERT INTO core_notification_delivery (key, kind, channel, user_id, status, created_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 3000)
-       SELECT printf('n:ntf_old%06d:email', i), 'notification', 'email', ?, 'sent',
-         '2030-01-02T00:00:00.000Z' FROM k`,
-      member.id,
+    await insertRows(
+      "INSERT INTO core_notification_delivery (key, kind, channel, user_id, status, created_at)",
+      "(?, 'notification', 'email', ?, 'sent', '2030-01-02T00:00:00.000Z')",
+      ids.map((id) => [`n:${id}:email`, member.id]),
     );
   });
 
@@ -753,7 +784,7 @@ describe("cost", () => {
     rowsRead = 0;
     recorded = [];
     const report = await runNotificationDelivery({
-      db: meteredDb.query,
+      db: meteredDb().query,
       now: advance(31 * SECOND),
       appOrigin: "https://crm.test",
       callIntegration: fakeCall,
@@ -767,7 +798,7 @@ describe("cost", () => {
     rowsRead = 0;
     recorded = [];
     await runNotificationDelivery({
-      db: meteredDb.query,
+      db: meteredDb().query,
       now: advance(MINUTE),
       appOrigin: null,
       callIntegration: fakeCall,
@@ -786,7 +817,7 @@ describe("cost", () => {
     rowsRead = 0;
     recorded = [];
     const report = await runNotificationDelivery({
-      db: meteredDb.query,
+      db: meteredDb().query,
       now: now(),
       appOrigin: null,
       callIntegration: fakeCall,
@@ -823,7 +854,7 @@ describe("cost", () => {
     rowsRead = 0;
     recorded = [];
     const results = await deliverRouteMatches({
-      db: meteredDb.query,
+      db: meteredDb().query,
       matches,
       target: { connectionId: slackConnection, resource: "k1" },
       callIntegration: fakeCall,
@@ -841,9 +872,13 @@ describe("cost", () => {
     );
     rowsRead = 0;
     recorded = [];
-    const result = await purgeNotificationDeliveries(meteredDb.query, "2030-06-01T00:00:00.000Z", {
-      chunk: 1000,
-    });
+    const result = await purgeNotificationDeliveries(
+      meteredDb().query,
+      "2030-06-01T00:00:00.000Z",
+      {
+        chunk: 1000,
+      },
+    );
     expect(result).toEqual({ deleted: 3000, more: false });
     expect(rowsRead).toBeLessThan(3000 * 8);
     expect(await scans()).toEqual([]);
