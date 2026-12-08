@@ -1024,6 +1024,33 @@ here (CONTRIBUTING.md, Working in parallel).
   server (300 connections), so it is not listed yet: the handle's connections in workerd under its
   largest cases (400 shifts, 200 runs of 50 steps) are the lead.
 
+  Packs, first half (branch `postgres-7-packs-a`, 2026-12-09): Bookings, Memberships, Programs,
+  Shop and Ticketing. A dashboard widget with a form both databases run is written once in its
+  pack in that form (Bookings `by-hour`: `CASE … || CAST(CAST(b.minute AS integer) / 60 AS text)`;
+  `misses-by-member` orders by `count(*)`; Shop `best-sellers` groups by the expression, since
+  Postgres resolves a GROUP BY name to an input column first, `v.item`); one with none is in
+  `PACK_POSTGRES_SQL` (`packages/core/src/dashboards/overview-postgres.ts`, the shape Deals and
+  step 8 use, read by `shippedDashboards` on Postgres only): Bookings `misses-by-month`,
+  Programs `quiet-count`, `quiet`, `planned-done`, `sets-by-week` (grouped by
+  `date_trunc('week', …)`, as Programs' session has a `week` column), Ticketing `by-day`. No
+  contract change was needed: the packs take these forms at the switch. Ticketing's balance
+  reminders read each day as two instants (`>= ?1 AND < ?2`), a form both databases compare.
+  Core: `person.find` reads `lower(CAST(emails AS text))` (jsonb). Tests: flags read with
+  `flag` (`bulk`, `routine`, `ordinary`; `mailFlags` in routine-mail-fixture.ts), `NOT test`
+  for `test = 0`, Programs' layout compared as JSON (jsonb keeps no key order), the plan
+  change's proration order awaited (it comes from the provider's own event), the drop-in race
+  takes the expiry sweep's conflict as an outcome (the sweep is one batch whose version check
+  refuses it whole; the next minute's sweep takes the rest), a held reminder first turns down an
+  earlier test's waiting action (D1's storage is reset per test, the Postgres schema is the
+  file's), and Ticketing's 500-guest rush runs at most 20 at once on Postgres (all 500 on D1).
+  Bookings was not quarantined by its own SQL: the routine mail files failed on the 0/1 flags and
+  `test = 0`, and the dropped connections of the shared Postgres failed runs (three in a row
+  quarantine a pack). The runner's list gains 14 files (bookings-attendance, -dashboard,
+  -drop-in, -messages, memberships, memberships-changes, programs, programs-coach,
+  programs-dashboard, routine-mail, routine-mail-reads, routine-messages, shop, ticketing), each
+  run whole on Postgres and on D1; `pnpm cos ext check` and `ext test` pass for the five packs,
+  plain and `--postgres`.
+
 - **Step 8** — built — PR #829 — Query SQL: validator, reader role, timeout, dashboards rewritten
   `@composable-os/db/query-sql` (`packages/db/postgres/README.md`, Query SQL): a validator on
   Postgres's lexical rules (one `SELECT` over the client's `rec_*` views, allow-listed functions

@@ -38,6 +38,7 @@ import {
   HOUR,
   klass,
   mailConnection,
+  mailFlags,
   mailTo,
   mcp,
   member,
@@ -47,7 +48,6 @@ import {
   SITE,
   staff,
   useRoutineMail,
-  mailFlags,
 } from "./routine-mail-fixture.ts";
 
 async function pendingOf(actionId: string) {
@@ -828,8 +828,8 @@ describe("the pack switch when a row is claimed (the second review)", { timeout:
       expect(outcome.status).toBe("waiting");
       const stored = mailFlags(
         await rawSql.first<{ routine: unknown; ordinary: unknown; pending_action_id: string }>(
-        "SELECT routine, ordinary, pending_action_id FROM core_routine_mail WHERE id = ?",
-        prepared.toSend[0]?.id,
+          "SELECT routine, ordinary, pending_action_id FROM core_routine_mail WHERE id = ?",
+          prepared.toSend[0]?.id,
         ),
       );
       expect(stored).toMatchObject({ routine: false, ordinary: true });

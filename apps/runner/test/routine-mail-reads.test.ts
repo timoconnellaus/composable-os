@@ -22,6 +22,7 @@ import {
   givePass,
   klass,
   mailConnection,
+  mailFlags,
   mailTo,
   mcp,
   member,
@@ -31,7 +32,6 @@ import {
   rowsFor,
   staff,
   useRoutineMail,
-  mailFlags,
 } from "./routine-mail-fixture.ts";
 
 useRoutineMail();
@@ -165,10 +165,12 @@ describe("every relation on the way is shown (the third review, B1)", { timeout:
     let reminder: Row | undefined;
     await vi.waitFor(
       async () => {
-        const rows = (await rawSql.all<Row>(
-          "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.reminder'",
-          bookingId,
-        )).map(mailFlags);
+        const rows = (
+          await rawSql.all<Row>(
+            "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.reminder'",
+            bookingId,
+          )
+        ).map(mailFlags);
         reminder = rows.find((r) => r.status !== "ready" && r.status !== "sending");
         expect(reminder).toBeTruthy();
       },
@@ -316,15 +318,20 @@ describe("an approval clears only its own email (the third review, E1)", {
     let all: Row[] = [];
     await vi.waitFor(
       async () => {
-        all = (await rawSql.all<Row>(
-          "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.change'",
-          out.bookingId,
-        )).map(mailFlags);
+        all = (
+          await rawSql.all<Row>(
+            "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.change'",
+            out.bookingId,
+          )
+        ).map(mailFlags);
         expect(all.filter((r) => r.status !== "ready" && r.status !== "sending").length).toBe(2);
       },
       { timeout: 30_000, interval: 200 },
     );
-    expect(all.find((r) => r.recipient === kidEmail)).toMatchObject({ status: "sent", routine: true });
+    expect(all.find((r) => r.recipient === kidEmail)).toMatchObject({
+      status: "sent",
+      routine: true,
+    });
     expect(all.find((r) => r.recipient === attacker)).toMatchObject({
       status: "waiting",
       routine: false,

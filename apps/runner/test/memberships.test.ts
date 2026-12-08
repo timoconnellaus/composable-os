@@ -10,7 +10,7 @@
 // expiry and spent; the intro offer is one per person through the pack's own tool (a second
 // refused, a guest refused); giving a pass by hand is a person's (the assistant is refused);
 // voiding one staff gave.
-import { flag } from "@composable-os/db";
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -21,6 +21,7 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";

@@ -29,7 +29,7 @@ import {
   recordsOnLocalDate,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { catalogue, jsonColumn, tableColumns } from "@composable-os/db";
+import { catalogue, flag, jsonColumn, tableColumns } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eventTimeText, ticketingAutomations } from "../../../packs/ticketing/automations.ts";
 import {
@@ -917,19 +917,21 @@ describe("never oversold (criterion 4)", () => {
     const { event, types } = await eventWith([{ places: 400 }], 100);
     const outcomes = await atMostAtOnce(
       RUSH_AT_ONCE,
-      Array.from({ length: 500 }, (_, i) => () =>
-        run<Order>(
-          "x.ticketing.orderStart",
-          { lines: [{ ticketTypeId: types[0] }], email: `rush${i}.${unique("r")}@buyers.test` },
-          guest,
-        ).then(
-          (order) => ({ ok: true as const, order }),
-          (error: { details?: { code?: string; details?: { rule?: string } } }) => ({
-            ok: false as const,
-            code: error.details?.code,
-            rule: error.details?.details?.rule,
-          }),
-        ),
+      Array.from(
+        { length: 500 },
+        (_, i) => () =>
+          run<Order>(
+            "x.ticketing.orderStart",
+            { lines: [{ ticketTypeId: types[0] }], email: `rush${i}.${unique("r")}@buyers.test` },
+            guest,
+          ).then(
+            (order) => ({ ok: true as const, order }),
+            (error: { details?: { code?: string; details?: { rule?: string } } }) => ({
+              ok: false as const,
+              code: error.details?.code,
+              rule: error.details?.details?.rule,
+            }),
+          ),
       ),
     );
     const won = outcomes.filter((o) => o.ok);
@@ -1906,11 +1908,13 @@ describe("the event reminder (issue #257)", () => {
     expect(to).toBeTruthy();
     await vi.waitFor(
       async () => {
-        const sent = await rawSql.all<{ status: string; routine: number; recipient_rule: string }>(
-          "SELECT status, routine, recipient_rule FROM core_routine_mail WHERE kind = 'ticketing.eventReminder' AND recipient = ?",
-          to.toLowerCase(),
-        );
-        expect(sent).toEqual([{ status: "sent", routine: 1, recipient_rule: "person" }]);
+        const sent = (
+          await rawSql.all<{ status: string; routine: unknown; recipient_rule: string }>(
+            "SELECT status, routine, recipient_rule FROM core_routine_mail WHERE kind = 'ticketing.eventReminder' AND recipient = ?",
+            to.toLowerCase(),
+          )
+        ).map((r) => ({ ...r, routine: flag(r.routine) }));
+        expect(sent).toEqual([{ status: "sent", routine: true, recipient_rule: "person" }]);
       },
       { timeout: 30_000, interval: 250 },
     );
@@ -2020,18 +2024,20 @@ describe("a ticket re-pointed at another buyer's order (the fourth review, R4-T)
     );
     await checkoutAndPay(aOrder, guest);
     await waitForState(aOrder.id, "paid");
-    let rows: { status: string; routine: number; held_reason: string | null }[] = [];
+    let rows: { status: string; routine: boolean; held_reason: string | null }[] = [];
     await vi.waitFor(
       async () => {
-        rows = await rawSql.all<(typeof rows)[number]>(
-          "SELECT status, routine, held_reason FROM core_routine_mail WHERE record_id = ?",
-          aOrder.id,
-        );
+        rows = (
+          await rawSql.all<{ status: string; routine: unknown; held_reason: string | null }>(
+            "SELECT status, routine, held_reason FROM core_routine_mail WHERE record_id = ?",
+            aOrder.id,
+          )
+        ).map((r) => ({ ...r, routine: flag(r.routine) }));
         expect(rows.filter((r) => r.status !== "ready" && r.status !== "sending").length).toBe(1);
       },
       { timeout: 30_000, interval: 200 },
     );
-    expect(rows[0]).toMatchObject({ status: "waiting", routine: 0 });
+    expect(rows[0]).toMatchObject({ status: "waiting", routine: false });
     expect(rows[0]?.held_reason).toContain(`${TICKET} ${victimTicket?.id}'s order (ai)`);
     const all = (await env.TEST_EMAIL_OUTBOX.list()) as { to: string[]; text?: string }[];
     expect(all.filter((m) => m.to.includes(attacker)).some((m) => m.text?.includes(code))).toBe(
