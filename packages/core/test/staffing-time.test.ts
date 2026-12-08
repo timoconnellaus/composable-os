@@ -12,6 +12,7 @@ import { type ActingUser, checkManifest, invokeByName, runStaffingDue } from "..
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal } from "./helpers.ts";
+import { insertOrReplace, updateOrReplace } from "./replace-shapes.ts";
 
 const ext = extId("sttime");
 const KIND = `${ext}.kind`;
@@ -734,9 +735,22 @@ describe("the review's sequences (PR #364)", () => {
 });
 
 describe("overlaps, refused by the database", () => {
-  const insert = (verb: string, id: string, account: string, starts: number, ends: number | null) =>
+  const COLUMNS = [
+    ...["id", "account_id", "starts", "ends", "zone", "local_date", "how", "state", "made_by"],
+    ...["created_at", "updated_at"],
+  ];
+  const VALUES = "VALUES (?, ?, ?, ?, 'UTC', '2026-05-04', 'entered', ?, ?, ?, ?)";
+  const insert = (
+    verb: "INSERT" | "INSERT OR REPLACE",
+    id: string,
+    account: string,
+    starts: number,
+    ends: number | null,
+  ) =>
     rawSql.run(
-      `${verb} INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, made_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'UTC', '2026-05-04', 'entered', ?, ?, ?, ?)`,
+      verb === "INSERT"
+        ? `INSERT INTO core_time_entry (${COLUMNS.join(", ")}) ${VALUES}`
+        : insertOrReplace("core_time_entry", COLUMNS, ["id"], VALUES),
       id,
       account,
       starts,
@@ -786,7 +800,7 @@ describe("overlaps, refused by the database", () => {
     await overlap(rawSql.run("UPDATE core_time_entry SET starts = ? WHERE id = 'tme_b'", T0 + H));
     await overlap(
       rawSql.run(
-        "UPDATE OR REPLACE core_time_entry SET id = 'tme_c', starts = ? WHERE id = 'tme_b'",
+        updateOrReplace("core_time_entry SET id = 'tme_c', starts = ? WHERE id = 'tme_b'"),
         T0 + H,
       ),
     );

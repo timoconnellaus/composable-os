@@ -17,6 +17,7 @@ import { type ActingUser, invokeByName } from "../src/index.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
+import { insertOrReplace, updateOrReplace } from "./replace-shapes.ts";
 
 const ext = extId("stprec");
 const KIND = `${ext}.kind`;
@@ -652,7 +653,12 @@ describe("the lock (criterion 8)", () => {
       o1,
     );
     await refusedByLock(
-      `INSERT OR REPLACE INTO core_time_entry (${cols}) SELECT ${cols} FROM core_time_entry WHERE id = ?`,
+      insertOrReplace(
+        "core_time_entry",
+        cols.split(", "),
+        ["id"],
+        `SELECT ${cols} FROM core_time_entry WHERE id = ?`,
+      ),
       o1,
     );
     await refusedByLock(
@@ -660,7 +666,7 @@ describe("the lock (criterion 8)", () => {
       o1,
     );
     await refusedByLock("UPDATE core_time_entry SET note = 'changed' WHERE id = ?", o1);
-    await refusedByLock("UPDATE OR REPLACE core_time_entry SET break_minutes = 5 WHERE id = ?", o1);
+    await refusedByLock(updateOrReplace("core_time_entry SET break_minutes = 5 WHERE id = ?"), o1);
     await refusedByLock("DELETE FROM core_time_entry WHERE id = ?", o1);
     const still = await rawSql.first(
       "SELECT state, note, break_minutes FROM core_time_entry WHERE id = ?",

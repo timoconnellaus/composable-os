@@ -17,6 +17,7 @@ import {
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
+import { insertOrReplace } from "./replace-shapes.ts";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
   value,
@@ -748,14 +749,20 @@ describe("the take", () => {
     ).rejects.toThrow(/core_staff_offer_closed/);
     await expect(
       rawSql.run(
-        "INSERT OR REPLACE INTO core_staff_offer (id, object_type, record_id, made_by, state, made_at) VALUES (?, ?, ?, ?, 'open', ?)",
+        insertOrReplace(
+          "core_staff_offer",
+          ["id", "object_type", "record_id", "made_by", "state", "made_at"],
+          ["id"],
+          "VALUES (?, ?, ?, ?, 'open', ?)",
+        ),
         offer.id,
         DUTY,
         shift,
         giver.id,
         NOW,
       ),
-    ).rejects.toThrow(/core_staff_offer_replaced/);
+      // SQLite's REPLACE deletes the row (replaced); Postgres's upsert updates it (closed).
+    ).rejects.toThrow(/core_staff_offer_(replaced|closed)/);
   });
 
   it("a rosterer offers an uncovered shift to everyone; withdrawing tells the offerer", async () => {

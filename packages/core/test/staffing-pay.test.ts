@@ -28,6 +28,7 @@ import {
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
+import { insertOrReplace, replaceItself, updateOrReplace } from "./replace-shapes.ts";
 
 const ext = extId("stpay");
 const COACH = `${ext}.coach`;
@@ -1193,6 +1194,8 @@ describe("the lock (criterion 10)", () => {
     const coach = column(KLASS, "coach");
     const k1 = shifts.K1 as string;
     const k8 = shifts.K8 as string;
+    // A time as filler (Postgres's timestamptz takes no 'x').
+    const X = "'2026-01-01T00:00:00.000Z'";
     const raw = (q: string, ...binds: unknown[]) => rawSql.run(q, ...binds);
     const blocked = async (q: string, ...binds: unknown[]) => {
       await expect(raw(q, ...binds)).rejects.toThrow(/core_pay_period_locked/);
@@ -1200,18 +1203,18 @@ describe("the lock (criterion 10)", () => {
     await blocked(`UPDATE ${table} SET ${starts} = ? WHERE id = ?`, sydney("2026-03-30T05:00"), k1);
     await blocked(`DELETE FROM ${table} WHERE id = ?`, k1);
     await blocked(
-      `INSERT OR REPLACE INTO ${table} (id, created_at, updated_at) VALUES (?, 'x', 'x')`,
+      insertOrReplace(table, ["id", "created_at", "updated_at"], ["id"], `VALUES (?, ${X}, ${X})`),
       k1,
     );
     await blocked(
-      `INSERT INTO ${table} (id, created_at, updated_at) VALUES (?, 'x', 'x') ON CONFLICT (id) DO UPDATE SET ${coach} = NULL`,
+      `INSERT INTO ${table} (id, created_at, updated_at) VALUES (?, ${X}, ${X}) ON CONFLICT (id) DO UPDATE SET ${coach} = NULL`,
       k1,
     );
     // Another row given K1's id, replacing it.
-    await blocked(`UPDATE OR REPLACE ${table} SET id = ? WHERE id = ?`, k1, k8);
+    await blocked(updateOrReplace(`${table} SET id = ? WHERE id = ?`), k1, k8);
     // A new live shift dated inside the locked period.
     await blocked(
-      `INSERT INTO ${table} (id, created_at, updated_at, ${starts}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES ('kx', 'x', 'x', ?, ?, 'scheduled')`,
+      `INSERT INTO ${table} (id, created_at, updated_at, ${starts}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES ('kx', ${X}, ${X}, ?, ?, 'scheduled')`,
       sydney("2026-04-03T10:00"),
       sydney("2026-04-03T11:00"),
     );
@@ -1220,19 +1223,34 @@ describe("the lock (criterion 10)", () => {
     const user = column(COACH, "user");
     await blocked(`UPDATE ${holder} SET ${user} = NULL WHERE id = ?`, profile.Ari);
     await blocked(
-      `INSERT OR REPLACE INTO ${holder} (id, created_at, updated_at, ${user}) VALUES (?, 'x', 'x', NULL)`,
+      insertOrReplace(
+        holder,
+        ["id", "created_at", "updated_at", user],
+        ["id"],
+        `VALUES (?, ${X}, ${X}, NULL)`,
+      ),
       profile.Ari,
     );
     await blocked(`DELETE FROM ${holder} WHERE id = ?`, profile.Ari);
     // The marks and who is counted.
     await blocked("DELETE FROM core_staff_not_worked WHERE record_id = ?", shifts.K3);
     await blocked(
-      "INSERT OR REPLACE INTO core_staff_not_worked (object_type, record_id, starts, reason, marked_by, marked_at) VALUES (?, ?, 0, 'x', 'x', 'x')",
+      insertOrReplace(
+        "core_staff_not_worked",
+        ["object_type", "record_id", "starts", "reason", "marked_by", "marked_at"],
+        ["object_type", "record_id"],
+        `VALUES (?, ?, 0, 'x', 'x', ${X})`,
+      ),
       KLASS,
       shifts.K3,
     );
     await blocked(
-      "INSERT OR REPLACE INTO core_staff_pay_basis (account_id, from_date, basis, set_by, set_at) VALUES (?, '2026-01-01', 'by_time', 'x', 'x')",
+      insertOrReplace(
+        "core_staff_pay_basis",
+        ["account_id", "from_date", "basis", "set_by", "set_at"],
+        ["account_id", "from_date"],
+        `VALUES (?, '2026-01-01', 'by_time', 'x', ${X})`,
+      ),
       people.Bo?.id,
     );
     await blocked("DELETE FROM core_staff_pay_basis WHERE account_id = ?", people.Bo?.id);
@@ -1246,7 +1264,7 @@ describe("the lock (criterion 10)", () => {
     ).rejects.toThrow(fixed);
     await expect(
       raw(
-        "INSERT OR REPLACE INTO core_pay_line SELECT * FROM core_pay_line WHERE period_id = ? AND n = 1",
+        await replaceItself("core_pay_line", ["period_id", "n"], "period_id = ? AND n = 1"),
         periodId,
       ),
     ).rejects.toThrow(fixed);
@@ -1256,7 +1274,7 @@ describe("the lock (criterion 10)", () => {
     await expect(raw("DELETE FROM core_pay_period WHERE id = ?", periodId)).rejects.toThrow(fixed);
     await expect(
       raw(
-        "INSERT OR REPLACE INTO core_pay_period SELECT * FROM core_pay_period WHERE id = ?",
+        await replaceItself("core_pay_period", ["id"], "id = ?"),
         periodId,
       ),
     ).rejects.toThrow(fixed);
