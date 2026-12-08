@@ -1,13 +1,27 @@
 {
   "links": [
     {
+      "component": "BackHeader",
+      "importPath": "./native-base/back-header.tsx",
+      "language": "react",
+      "name": "BackHeader",
+      "notes": "action (one press across from the way back) is not drawn.",
+      "source": "blocks/native-base/back-header.tsx",
+      "template": "<BackHeader back={back} onBack={…} title={title}{hasLine ? \" line=…\" : \"\"} />"
+    },
+    {
       "component": "Button",
       "importPath": "./native-base/button.tsx",
       "language": "react",
       "name": "Button",
-      "notes": "variant=quiet is the quiet prop; state=busy is busy; state=disabled is disabled. size=large is not built.",
+      "notes": "variant=quiet is the quiet prop; state=busy is busy; state=disabled is disabled; size=large is size=\"large\".",
       "source": "blocks/native-base/button.tsx",
-      "template": "<Button label={label}{variant ? \" quiet\" : \"\"} onPress={…} />"
+      "template": "<Button label={label}{variant ? \" quiet\" : \"\"}{size ? \" size=…\" : \"\"} onPress={…} />",
+      "values": {
+        "size": {
+          "large": "large"
+        }
+      }
     },
     {
       "component": "DatePickerField",
@@ -32,6 +46,146 @@
       "name": "Field",
       "source": "blocks/native-base/field.tsx",
       "template": "<Field label={label} value={value}{state ? \" error=…\" : \"\"} />"
+    },
+    {
+      "component": "Icon / arrow-down",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "ArrowDown from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={ArrowDown} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Icon / arrow-right",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "ArrowRight from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={ArrowRight} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Icon / check",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "Check from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={Check} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Icon / chevron-left",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "ChevronLeft from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={ChevronLeft} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Icon / chevron-right",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "ChevronRight from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={ChevronRight} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Icon / close",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "X from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={X} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Icon / delete",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "Delete from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={Delete} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Icon / minus",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "Minus from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={Minus} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Icon / plus",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "Plus from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={Plus} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
+    },
+    {
+      "component": "Icon / search",
+      "importPath": "./native-base/icon.tsx",
+      "language": "react",
+      "name": "Icon",
+      "notes": "Search from lucide-react-native. tone=dangerText is tone=\"danger\".",
+      "source": "blocks/native-base/icon.tsx",
+      "template": "<Icon icon={Search} tone=… />",
+      "values": {
+        "tone": {
+          "dangerText": "danger"
+        }
+      }
     },
     {
       "component": "List",
@@ -67,6 +221,15 @@
       "template": "<Sheet open … />"
     },
     {
+      "component": "SearchField",
+      "importPath": "./native-base/search-field.tsx",
+      "language": "react",
+      "name": "SearchField",
+      "notes": "state=empty shows the label in value; state=typed shows what was typed.",
+      "source": "blocks/native-base/search-field.tsx",
+      "template": "<SearchField label=… value={value} onChangeText={…} />"
+    },
+    {
       "component": "Sheet",
       "importPath": "./native-base/sheet.tsx",
       "language": "react",
@@ -75,11 +238,20 @@
       "template": "<Sheet open title={title} onClose={…}>…</Sheet>"
     },
     {
+      "component": "Stepper",
+      "importPath": "./native-base/stepper.tsx",
+      "language": "react",
+      "name": "Stepper",
+      "notes": "size=large is size=\"large\"; size=row leaves size out. least=true is the value at min.",
+      "source": "blocks/native-base/stepper.tsx",
+      "template": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"}{hasCaption ? \" caption=…\" : \"\"} onChange={…} />"
+    },
+    {
       "component": "Tab",
       "importPath": "./native-base/tab-bar.tsx",
       "language": "react",
       "name": "TabBar",
-      "notes": "One entry of TabBar's tabs.",
+      "notes": "One entry of TabBar's tabs. icon (lucide) is optional and is not drawn in the designs.",
       "source": "blocks/native-base/tab-bar.tsx",
       "template": "{ key: …, label: {label} }"
     },
@@ -88,6 +260,7 @@
       "importPath": "./native-base/tab-bar.tsx",
       "language": "react",
       "name": "TabBar",
+      "notes": "Each tab is at least 48 high. A tab with an icon draws it above its label.",
       "source": "blocks/native-base/tab-bar.tsx",
       "template": "<TabBar tabs={…} current={…} onChange={…} />"
     },
