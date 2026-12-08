@@ -661,7 +661,46 @@ here (CONTRIBUTING.md, Working in parallel).
   tasks proven on both; 61 of 331 files pass whole on Postgres. The work list
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
-  `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  `core_task.due_at` stays `text`.
+  **Foundation, part 2** (PR #830): `meterDatabase()` (`packages/core/test/database-meter.ts`,
+  exported by `test/database.ts` on both runs) counts statements and round trips, the same on D1
+  and Postgres (a read one in one, a batch of n in one; creating a person 16 in 9 on both), with
+  catalogue scans apart and D1's `rows_read` kept on D1 only for the overlap: the cost tests hold a
+  path to statements. `meterStatements()` is a view of it, so its four files load on Postgres.
+  `secondDatabase(name)` (`test/second-database.ts`): `DB_OTHER_CLIENT` or `DRAFT_COPY` on D1, a
+  second schema built from the baseline on Postgres, dropped with the file's (`{ empty: true }`
+  for a copy's target). How a file converts: `packages/db/postgres/README.md`, "Core during the
+  overlap". The lint check, reporting only (`scripts/check-postgres-forms.mjs`, in `pnpm lint`;
+  `--fail` at step 14): the SQLite-only forms in core's source and the apps by form, area and
+  file, a fork's SQLite half apart; at d5b3883, 518 in 131 files (13 in forks), `json_each` 168,
+  `json_extract` 162, `JSON.parse` of a `jsonb` column 50, `strftime` 33, `instr` 28, a flag as
+  0/1 28; the foundation's files none. CI: core's Postgres run in shards of its own (`core
+  postgres 1/2`, `2/2`, `--db=postgres`; `CORE_POSTGRES_SHARDS`), the D1 thirds D1 only and
+  without the Postgres service; schemas are not dropped in CI. First run: the Postgres shards 1 m
+  53 s and 2 m 40 s for 63 files (vitest 69 s and 113 s); the D1 thirds 8 m 16 s, 7 m 51 s (fast
+  lane) and 6 m 51 s, against 9 m 38 s, 5 m 19 s and 11 m 15 s with the Postgres files in them.
+  No cross-area blocker sits in a foundation file. Left: the areas.
+  **Commerce** (PR #843): orders' settings and the plan row read as `jsonb` (`jsonColumnOf`,
+  `jsonColumn`); stock's moves, counters, sold movements and low-stock notices without
+  `json_extract`, `json_each`, `randomblob`, `json_object` or `INSERT OR IGNORE` (`jsonRows`,
+  `jsonList`, `typed` times; `soldStatement` and `stockCounterInsertMany` take the handle,
+  `backfillStockCounters` an optional one); the moved-lines guard compares count and latest
+  change apart (`IS DISTINCT FROM`), not as text; flags as booleans; `instr` forked; a boolean's
+  `sum` as `count(*) FILTER`. 3 of 23 files on Postgres (entitlements with 1 known failure; its `rows_read` case on
+  `meterDatabase`).
+  The rest wait on records (`transitions.ts`' `IS ?`), outside (`customers/accounts.ts`' email
+  fold and sign-up setting), platform (approvals), or step 7; the cost tests of `stock`,
+  `stock-moves`, `goods`, `account-orders` and the cooling off still build their D1 meter (on
+  first use now), to move onto `meterDatabase` with those files.
+
+  **Messaging** (PR #837): 21 of its 23 test files run on Postgres (5 before), 7 whole, 14 with known
+  failures listed in `areas/messaging.ts` (the D1 meter cases until the foundation's statement
+  meter; the rest until the `records`, `ai`, `outside`, `bookings` and `platform` areas, each
+  naming the form); `archetype-scheduled` and `http-client` wait for step 7 (a pack's install in
+  `beforeAll`). The outbound kind's `max(boolean, boolean)` that stopped other areas' files is
+  `(a OR b)`. A flag compared bare misses D1's partial indexes written `WHERE x = 1`: such reads
+  keep a bound `1` or `= 1` on D1 (`dialectSql`).
+
   **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 24 of its 47 test files run on
   Postgres (4 before), 45 cases in them known failures (`areas/outside.ts`: the records area's
   `list.ts` NOCASE, `records/erase.ts` and the merge's `sqlite_master`; messaging's routine-mail
@@ -699,9 +738,60 @@ here (CONTRIBUTING.md, Working in parallel).
   `every: false`, people and organisations, limit 50), each passing `terms.join(" ")`; `ftsQuery`
   goes; `records/erase.ts` drops the FTS5 `optimize` statement.
 
-- **Step 7** — not built — needs: step 3, step 5 — The reconciler, the `rec_*` views, the formula compiler, `cos ext check` and `cos ext test`
+- **Step 7** — in progress — branch `postgres-step-7-reconciler` — The reconciler, the `rec_*` views, the formula compiler, `cos ext check` and `cos ext test`
+  PR #831. Built, one code path for both databases (`onPostgres(db)` where the two differ): the reconciler
+  writes an `x_*` table's columns in the mapped types (`boolean`, `jsonb` for json, multi-select
+  and many-relations, `timestamptz`, `date`, `double precision`, `bigint`, `text COLLATE "C"`),
+  its indexes and uniques (a case-folded unique on `lower()`), names over 63 bytes cut and ended with
+  a hash, and a date field turned date-and-time by `ALTER … TYPE timestamptz USING`; the reserved
+  column words are SQLite's and Postgres's (`pg_get_keywords()` R and T, `sql-keywords.test.ts`
+  probes both). The `rec_*` views read JSON with `#>`/`#>>` and booleans as booleans. The
+  generated triggers (time claims, thing claims, pay lock, times that follow, margins, required
+  accounts, `agree`, the acceptance hold) are written once (`extensions/triggers.ts`) as SQLite's
+  `CREATE TRIGGER … BEGIN … END` or a PL/pgSQL function and trigger raising the same rule code;
+  the capacity and allowance backfills too. A reconcile is one batch (one unit, one Sync); its
+  statements count against Postgres's lock table per relation, not per statement, so a pack's
+  install stays within it. Formulas compile to Postgres (`compileFormula(…, { dialect })`);
+  `packages/db/test-postgres/formulas.test.ts` runs each formula of a list over the same rows on D1 and
+  Postgres and compares them; the differences that remain are `POSTGRES_DIFFERENCES` (5, each
+  tested). Core files now past a pack's install and green, added to their areas: `leads-install`
+  (extensions), `record-tabs` (records), `sellable-finance` (commerce); about 35 more now install
+  and fail later in other areas' SQL (`json_extract` in staffing/rosterers.ts, `COLLATE NOCASE`
+  in list sorting, `randomblob`, `current = 0`, fixtures' `INSERT OR IGNORE`). `cos ext check
+  --postgres` (and `cos ext test --postgres`, which checks the install first) builds the core
+  schema from the Postgres baseline in PGlite (0.6.2, in memory, through `pglite-socket` and the
+  host's own handle) and installs the extension in it; a client repository installs
+  `@electric-sql/pglite` and `@electric-sql/pglite-socket`. PGlite as found (its docs are silent
+  on most of it; probed): PL/pgSQL triggers, stored generated columns, `COLLATE "C"` (the database
+  is UTF8 with the C locale) and ICU collations work; contrib extensions are only those built into
+  PGlite (`btree_gist`, `unaccent`, `pg_trgm`, `citext`, `pgcrypto`…, loaded by option),
+  pgvector and PostGIS are separate packages, no other C extension can be added; it is one
+  connection (the socket server multiplexes, "not all cases" covered), so the check's pool holds
+  one and nothing concurrent (the client's lock, two writers at once) is tested there.
+  Left: `core_extension_fields`/`objects` `definition` as `jsonb` loses key order (a type-map
+  judgment for the owner; `document-field.test.ts` reads it); the registry's `related.from` still
+  reads `json_each` (records' area); `marginsOf` in staffing/index.ts still uses SQLite's scalar
+  `MAX`/`MIN` at run time (staffing's area).
 
-- **Step 8** — not built — needs: step 3, step 5 — Query SQL: validator, reader role, timeout, dashboards rewritten
+- **Step 8** — built — PR #829 — Query SQL: validator, reader role, timeout, dashboards rewritten
+  `@composable-os/db/query-sql` (`packages/db/postgres/README.md`, Query SQL): a validator on
+  Postgres's lexical rules (one `SELECT` over the client's `rec_*` views, allow-listed functions
+  and types, reserved prefixes refused, SQLite's functions refused with what to write instead);
+  a reader role per client schema made by `createClientSchema` (`SELECT` on `rec_*` only) and
+  dropped with it, and a `SECURITY DEFINER` `cos_query` owned by it, so the SQL runs as the reader
+  and cannot set a role; each run is a read-only unit with a transaction-local
+  `statement_timeout`, decoded as the new `timeout` kind (57014), `RESET ALL` at its end. The
+  handle gained a Describe-only statement and `runReadOnlyUnit`. `test-postgres/query-sql.test.ts`
+  proves, with the validator bypassed, that client A reads neither B's schema nor B's function,
+  the registry, base tables nor the catalogue's protected rows, that the escapes are refused, the
+  timeout ends a query and nothing stays on the connection; `query-sql-validator.test.ts` (123
+  cases). Dashboards: core's Overview ported (`packages/core/src/dashboards/overview-postgres.ts`,
+  equal to D1's rows in `dashboards.test.ts`) and the packs' 9 widgets over core's views; the 77
+  widgets over extension views are listed for step 7 with what each needs. Left: core's callers
+  (`query.ts`, `dashboards/run.ts`, `params.ts`'s `?NNN` → `$n` and `ALL_TIME`'s year 0) move with
+  step 5 or the switch; the reconciler must re-run `queryReaderGrants` after it remakes views;
+  core's per-file test schemas have no reader. Residual: `pg_notify` (refused by the validator
+  only) and the catalogue's names are visible to the reader.
 
 - **Step 9** — not built — needs: step 2, step 4, step 6, step 7, step 8 — Core's suite green
 

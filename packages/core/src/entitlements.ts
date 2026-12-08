@@ -6,7 +6,7 @@
 // Reads are cached per isolate for 60 s, so a hot path pays at most one PK read a minute. Under
 // Workers for Platforms every customer is its own script, so an isolate only ever serves one
 // deployment's D1 and one module-level cache is enough. Counts run only when a limit is set.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -54,9 +54,9 @@ export function clearEntitlementsCache(): void {
  * customer out of their own CRM (no new users, no records, no AI) is a worse outcome than
  * briefly not enforcing a limit. The control plane re-writes the row on every plan change.
  */
-export function parseEntitlements(value: string): Entitlements | null {
+export function parseEntitlements(value: unknown): Entitlements | null {
   try {
-    const parsed = entitlementsSchema.safeParse(JSON.parse(value));
+    const parsed = entitlementsSchema.safeParse(jsonColumn(value));
     if (parsed.success) return parsed.data;
     console.error("core_entitlements: invalid plan row, enforcing no limits", parsed.error.issues);
   } catch (error) {
