@@ -6,6 +6,7 @@
 // shown in the editor and refused at publish. The words follow routine mail's rules (ADR 0590):
 // no address, phone number, link or markup in what the business typed; links only to its own site
 // through `{site:<path>}`; the host's unsubscribe link in every message.
+import { jsonColumn } from "@composable-os/db";
 import { unroutineText, unroutineWords } from "@composable-os/sdk";
 import { z } from "zod";
 import { canonicalJson } from "../agreements/documents.ts";
@@ -182,10 +183,13 @@ export function signalsNamed(definition: JourneyDefinition): string[] {
   return [...out].sort();
 }
 
-/** Parses a stored working copy or version. A row that does not parse is never run. */
-export function parseDefinition(json: string): JourneyDefinition | null {
+/**
+ * Parses a stored working copy or version (SQLite's text, or Postgres's jsonb as read). A row that
+ * does not parse is never run.
+ */
+export function parseDefinition(json: unknown): JourneyDefinition | null {
   try {
-    const parsed = definitionSchema.safeParse(JSON.parse(json));
+    const parsed = definitionSchema.safeParse(jsonColumn(json));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -491,10 +495,10 @@ export function journeySummary(
 }
 
 /** SHA-256 (hex) of the canonical JSON of the kind and the stored definition. */
-export async function journeyHash(kind: JourneyKind, definitionJson: string): Promise<string> {
+export async function journeyHash(kind: JourneyKind, definitionJson: unknown): Promise<string> {
   let definition: unknown;
   try {
-    definition = JSON.parse(definitionJson);
+    definition = jsonColumn(definitionJson);
   } catch {
     definition = definitionJson;
   }
