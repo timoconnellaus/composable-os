@@ -10,7 +10,10 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repositoryPackIds } from "@composable-os/product/packs";
-import { gym, type Product } from "@composable-os/products";
+import type { Product } from "@composable-os/products";
+import { PRODUCTS, releasedProducts } from "@composable-os/products/built";
+
+const gym = PRODUCTS.gym as Product;
 import { buildFixtureRelease } from "@composable-os/release/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { collectClientKit } from "../../../scripts/release/client-kit.ts";
@@ -38,7 +41,7 @@ afterEach(() => world.server.close());
 
 async function publish(version: string) {
   const client = Object.fromEntries(
-    [...collectClientKit(root, repositoryPackIds(root))].map(([p, b]) => [p, decode(b)]),
+    [...collectClientKit(root, repositoryPackIds(root), { products: releasedProducts() })].map(([p, b]) => [p, decode(b)]),
   );
   await world.github.publish(await buildFixtureRelease({ version, client }));
 }

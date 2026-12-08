@@ -67,7 +67,7 @@ import {
   transferSizeProblem,
   type WorkspaceFlags,
 } from "@composable-os/db/workspace-transfer";
-import { PRODUCT_IDS, productById } from "@composable-os/products";
+import { type KitProduct, kitProductLookup } from "@composable-os/products";
 import { type FleetState, fleetClientTarget, isSaasNotEnabled } from "@composable-os/release";
 import type { Io } from "../io.ts";
 import {
@@ -284,6 +284,34 @@ export interface PackCatalogue {
    * an addition's `<pack>:<part>` (stage 91 Part E). Absent: a kit from before them.
    */
   switchable?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * The products the release carries, by id (its kit's `products.json`, stage 92 Part B): what a
+   * client may name, read from the release and never from a catalogue compiled into `cos`.
+   * Absent: a kit from before stage 81 step 4, which names none.
+   */
+  products?: Readonly<Record<string, KitProduct>>;
+}
+
+/** The ids of the products a release carries, sorted: none when its kit names none. */
+export function releaseProductIds(catalogue: PackCatalogue | null | undefined): string[] {
+  return Object.keys(catalogue?.products ?? {}).sort();
+}
+
+/** A product lookup (the registry's `ProductLookup`) over the products a release carries. */
+export function releaseProductLookup(
+  catalogue: PackCatalogue | null | undefined,
+): (id: string | null | undefined) => KitProduct | null {
+  return kitProductLookup(catalogue?.products);
+}
+
+/**
+ * The registry's setting context for the products a release carries: its ids, so the registry
+ * checks `COS_PRODUCT` against the release, never against what `cos` was built with.
+ */
+export function releaseProductContext(catalogue: PackCatalogue | null | undefined): {
+  products: string[];
+} {
+  return { products: releaseProductIds(catalogue) };
 }
 
 /** A release's catalogue from its client kit, or null when the kit has no `packs.json`. */
@@ -292,6 +320,7 @@ export function packCatalogue(kit: ReadonlyMap<string, Uint8Array>): PackCatalog
   if (!listed) return null;
   const roles = kit.get("contract/roles.json");
   const parse = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes));
+  const products = kit.get("products.json");
   const contract = roles
     ? (parse(roles) as {
         requires?: PackCatalogue["requires"];
@@ -301,6 +330,7 @@ export function packCatalogue(kit: ReadonlyMap<string, Uint8Array>): PackCatalog
   return {
     carried: parse(listed) as string[],
     requires: contract.requires ?? {},
+    ...(products ? { products: parse(products) as Record<string, KitProduct> } : {}),
     ...(roles
       ? {
           switchable: Object.fromEntries(
@@ -468,13 +498,18 @@ export function productProblems(
   catalogue?: PackCatalogue | null,
 ): string[] {
   const id = client.settings?.COS_PRODUCT;
+  const ids = releaseProductIds(catalogue).join(", ") || "it names none";
   if (id === undefined) {
+    return [`--product <id> is required: a client runs one of the release's products (${ids})`];
+  }
+  // The release's products (stage 92 Part B): its kit's products.json, never cos's own.
+  if (!catalogue?.products) {
     return [
-      `--product <id> is required: a client runs one of the release's products (${PRODUCT_IDS.join(", ")})`,
+      `the installed release names no products (its client kit has no products.json): upgrade the fleet to a release that does`,
     ];
   }
-  const product = productById(id);
-  if (!product) return [`no product ${id} (${PRODUCT_IDS.join(", ")})`];
+  const product = releaseProductLookup(catalogue)(id);
+  if (!product) return [`no product ${id} (${ids})`];
   const uncarried = catalogue ? product.packs.filter((p) => !catalogue.carried.includes(p)) : [];
   if (uncarried.length) {
     return [`the product ${id} needs ${uncarried.join(", ")}, which this release does not carry`];
@@ -496,8 +531,9 @@ export function productProblems(
 export function additionsFrom(
   packs: string,
   product: string,
+  catalogue: PackCatalogue | null | undefined,
 ): { additions: string[]; lacking: string[] } | null {
-  const definition = productById(product);
+  const definition = releaseProductLookup(catalogue)(product);
   if (!definition) return null;
   const had = listedPackIds(packs);
   return {
@@ -719,7 +755,10 @@ export async function addClient(ctx: FleetContext, input: AddInput): Promise<num
   if (!ctx.dryRun) await ctx.operator.claim?.();
   const client = plannedClient(ctx, { ...input, id });
   const problems = [
-    ...newClientProblems(client, { callbackHostname: ctx.fleet.callbackHostname }),
+    ...newClientProblems(client, {
+      callbackHostname: ctx.fleet.callbackHostname,
+      ...releaseProductContext(ctx.packs),
+    }),
     ...fleetHostnameProblems(ctx, client),
     ...productProblems(client, ctx.packs),
   ];
@@ -761,7 +800,10 @@ export async function addClient(ctx: FleetContext, input: AddInput): Promise<num
     }));
   if (unfinished) ctx.io.out(`Carrying on the add of ${id} started ${unfinished.startedAt}.`);
   if (!(await readClient(ctx.registry, id))) {
-    await addClientRows(ctx.registry, client, { fleetDomain: registrableDomain(ctx.fleet.domain) });
+    await addClientRows(ctx.registry, client, {
+      fleetDomain: registrableDomain(ctx.fleet.domain),
+      ...releaseProductContext(ctx.packs),
+    });
     ctx.io.out(`  registry: ${id} added, paused until its database is ready`);
   }
   await saveOperation(ctx.registry, op.id, { ...op.state, step: "database" });
@@ -1502,7 +1544,7 @@ export async function exportClient(ctx: FleetContext, input: ExportInput): Promi
     files: [...state.files].sort((a, b) => a.key.localeCompare(b.key)),
     videos: "not exported",
     senderDomains: (await listSenderDomains(ctx.registry, id)).map((d) => d.domain),
-    ...(await exportedPacks(ctx.registry, id)),
+    ...(await exportedPacks(ctx.registry, id, ctx.packs)),
     ...(state.workspace
       ? {
           workspace: {
@@ -1612,13 +1654,14 @@ async function clientSetting(
 async function exportedPacks(
   registry: FleetContext["registry"],
   id: ClientId,
+  catalogue: PackCatalogue | null | undefined,
 ): Promise<Pick<ExportManifest, "product" | "additions" | "packs">> {
   const product = await clientSetting(registry, id, "COS_PRODUCT");
   if (product !== undefined) {
     const additions = (await clientSetting(registry, id, "COS_ADDITIONS")) ?? "";
     // With the packs its environment derives from them, for a reader of the export (an import
     // reads the product and additions).
-    return { product, additions, packs: (clientPacksOf(product, additions) ?? []).join(",") };
+    return { product, additions, packs: (clientPacksOf(product, additions, releaseProductLookup(catalogue)) ?? []).join(",") };
   }
   return { packs: (await clientSetting(registry, id, "COS_PACKS")) ?? "" };
 }
@@ -1782,7 +1825,7 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
   };
   const conversion: string[] = [];
   if (manifest.product === undefined && manifest.packs !== undefined && settings.COS_PRODUCT) {
-    const from = additionsFrom(manifest.packs, settings.COS_PRODUCT);
+    const from = additionsFrom(manifest.packs, settings.COS_PRODUCT, ctx.packs);
     if (from?.lacking.length) {
       conversion.push(
         `the product ${settings.COS_PRODUCT} has ${from.lacking.join(", ")}, which the exported client did not: importing it would add them`,
@@ -1793,7 +1836,10 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
   }
   const client = plannedClient(ctx, { ...input, id, imported: true, settings });
   const problems = [
-    ...newClientProblems(client, { callbackHostname: ctx.fleet.callbackHostname }),
+    ...newClientProblems(client, {
+      callbackHostname: ctx.fleet.callbackHostname,
+      ...releaseProductContext(ctx.packs),
+    }),
     ...fleetHostnameProblems(ctx, client),
     ...conversion,
     ...productProblems(client, ctx.packs).map((p) =>
@@ -1851,7 +1897,10 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
   }
   const state = op.state;
   if (!(await readClient(ctx.registry, id))) {
-    await addClientRows(ctx.registry, client, { fleetDomain: registrableDomain(ctx.fleet.domain) });
+    await addClientRows(ctx.registry, client, {
+      fleetDomain: registrableDomain(ctx.fleet.domain),
+      ...releaseProductContext(ctx.packs),
+    });
   }
   const record = await readClient(ctx.registry, id);
   if (!record?.imported) throw new FleetError(`${id} is not a client added as imported`);

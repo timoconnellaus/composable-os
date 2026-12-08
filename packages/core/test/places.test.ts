@@ -329,7 +329,7 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     try {
       const answer = await placesOf(await account("admin"));
       // The gym's places are the gym's, in its order: the addition adds and moves nothing.
-      const owner = gym.menu.menus.admin.map(
+      const owner = (gym.menu.menus.admin ?? []).map(
         (key) => gym.menu.places.find((p) => p.key === key)?.label,
       );
       expect(labels(answer)).toEqual(owner);

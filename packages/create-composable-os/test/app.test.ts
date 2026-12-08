@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import { repositoryPackIds } from "@composable-os/product/packs";
+import { releasedProducts } from "@composable-os/products/built";
 import { CloudflareClient } from "@composable-os/release";
 import {
   buildFixtureRelease,
@@ -161,7 +162,7 @@ const STAGING_IDS = { ios: "com.example.gym.staging", android: "com.example.gym.
 /** A gym's client repo with the app ready for the stores. */
 async function gym() {
   const files = Object.fromEntries(
-    [...collectClientKit(root, repositoryPackIds(root))].map(([p, b]) => [p, decode(b)]),
+    [...collectClientKit(root, repositoryPackIds(root), { products: releasedProducts() })].map(([p, b]) => [p, decode(b)]),
   );
   await world.github.publish(await buildFixtureRelease({ version: "1.0.0", client: files }));
   dir = join(mkdtempSync(join(scratchRoot, "app-")), "gym");

@@ -5,12 +5,14 @@
 import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { applyMigrations, type Migration, type MigrationLevel } from "@composable-os/db";
 import { type ClientId, REGISTRY_MIGRATIONS_TABLE, readRegistry } from "@composable-os/db/registry";
 import { newHostKeys } from "@composable-os/db/registry-sealing";
 import { listSenderDomains } from "@composable-os/db/registry-senders";
 import { readClient, unfinishedOperation, wasRemoved } from "@composable-os/db/registry-writes";
-import { productById } from "@composable-os/products";
+import { repositoryPackIds } from "@composable-os/product/packs";
+import { productById, releasedProducts } from "@composable-os/products/built";
 import { CloudflareClient } from "@composable-os/release";
 import { FakeCloudflare } from "@composable-os/release/testing";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -309,12 +311,16 @@ const ctx = (over: Partial<FleetContext> = {}): FleetContext => ({
     secretsPublicKey: keys.secretsPublicKey,
   },
   migrations: migrations(3),
+  // The installed release: every pack here, and the products its kit's products.json names
+  // (stage 92 Part B), which a client's product is checked against.
+  packs: { carried: repositoryPackIds(REPO_ROOT), requires: {}, products: releasedProducts() },
   io: out.io,
   yes: false,
   dryRun: false,
   ...over,
 });
 const id = (s: string) => s as ClientId;
+const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 beforeEach(async () => {
   registry = nodeD1();

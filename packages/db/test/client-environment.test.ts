@@ -3,7 +3,7 @@
 // database and settings, is frozen, and has no data property or getter that leads to the
 // registry, to every client's databases or to the real `env`.
 import { env } from "cloudflare:workers";
-import { productById } from "@composable-os/products";
+import { productById } from "@composable-os/products/built";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ClientDb } from "../src/client-db.ts";
 import type { ClientDbQueryService } from "../src/client-db-service.ts";

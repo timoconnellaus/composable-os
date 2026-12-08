@@ -43,7 +43,17 @@ import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
-import { chosenHost, HOST_ENV, hostFile, loadHost } from "@composable-os/product/node";
+import {
+  chosenCatalogueFile,
+  chosenHost,
+  defaultProductProblem,
+  HOST_ENV,
+  hostFile,
+  loadCatalogue,
+  loadHost,
+  PRODUCTS_ENV,
+} from "@composable-os/product/node";
+import { type KitCatalog, kitProducts, type Product } from "@composable-os/products";
 import { repositoryPackIds } from "@composable-os/product/packs";
 import {
   assertUnresolved,
@@ -230,6 +240,27 @@ async function main() {
   await buildOne(args, version, out, chosen || undefined);
 }
 
+/**
+ * The kit's catalog.json (stage 92 Part B): every carried pack's facts and core's, read where the
+ * product check reads them (products/test/kit-catalog.test.ts, under vitest, since the packs and
+ * core's registry are TypeScript a plain Node import does not load whole), written to a file.
+ */
+function kitCatalogOf(productEnv: Record<string, string>): KitCatalog {
+  const dir = mkdtempSync(join(tmpdir(), "cos-catalog-"));
+  try {
+    const file = join(dir, "catalog.json");
+    run(
+      join(ROOT, "products"),
+      "pnpm",
+      ["exec", "vitest", "run", "test/kit-catalog.test.ts"],
+      { ...productEnv, COS_CATALOG_JSON: file },
+    );
+    return JSON.parse(readFileSync(file, "utf8")) as KitCatalog;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** Builds one product's release into `out`: `chosen` as --host takes it, else the default. */
 async function buildOne(
   args: Record<string, string | boolean>,
@@ -238,8 +269,18 @@ async function buildOne(
   chosen: string | undefined,
 ) {
   const product = await loadHost(chosen || DEFAULT_HOST);
-  // Every build step below bundles the chosen product's definition (packages/product/src/node.ts).
-  const productEnv: Record<string, string> = chosen ? { [HOST_ENV]: hostFile(chosen) } : {};
+  // The catalogue the host is built with (stage 92 Part A): COS_PRODUCTS, else the platform's own.
+  // A host whose default product is not in it is refused before anything is built.
+  const catalogue = await loadCatalogue();
+  const refused = defaultProductProblem(product, catalogue);
+  if (refused) throw new Error(refused);
+  const products = chosenCatalogueFile();
+  // Every build step below bundles the chosen host's definition and the chosen catalogue
+  // (packages/product/src/node.ts), each given as an absolute file.
+  const productEnv: Record<string, string> = {
+    ...(chosen ? { [HOST_ENV]: hostFile(chosen) } : {}),
+    ...(products ? { [PRODUCTS_ENV]: products } : {}),
+  };
   const repository = String(
     args.repository ?? process.env.GITHUB_REPOSITORY ?? product.updateRepository,
   );
@@ -314,7 +355,13 @@ async function buildOne(
   assertUnresolved(manifest);
   // The client kit (stage 24): template, skills, blocks and the API contract. Its packs.json is
   // every pack the release carries, as the runner's bundle does (ADR 0420 as amended).
-  const kit = collectClientKit(ROOT, repositoryPackIds(ROOT));
+  // Its products.json is the catalogue's products, whole, and its catalog.json what a product may
+  // name (stage 92 Part B), so the CLI and a product repository read products from the release.
+  const kit = collectClientKit(ROOT, repositoryPackIds(ROOT), {
+    // The catalogue is loaded by plain import: its `products` are the build's `Product`s.
+    products: kitProducts(catalogue.products as Readonly<Record<string, Product>>),
+    catalog: kitCatalogOf(productEnv),
+  });
   manifest.client = await clientKitEntry(kit);
 
   const manifestText = `${stableStringify(manifest)}\n`;

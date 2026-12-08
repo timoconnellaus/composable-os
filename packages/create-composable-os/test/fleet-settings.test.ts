@@ -19,7 +19,7 @@ import {
   readClientSettings,
   setClientSetting,
 } from "@composable-os/db/registry-writes";
-import { productById } from "@composable-os/products";
+import { productById, releasedProducts } from "@composable-os/products/built";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   addClient,
@@ -63,6 +63,8 @@ const operator = {
 const release: PackCatalogue = {
   carried: ["deals", "leads", "lifecycle", "ticketing", "content", "memberships", "offers"],
   requires: { offers: ["memberships"] },
+  // The products it carries, as its kit's products.json says (stage 92 Part B).
+  products: releasedProducts(),
 };
 
 let registry: D1Database;

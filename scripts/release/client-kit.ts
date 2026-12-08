@@ -6,15 +6,21 @@
 //   skills/<name>/SKILL.md  skills/, as a client repo reads them (clientSkill below)
 //   blocks/<name>/**        every folder with a block.json: packs/*/blocks/* and blocks/*
 //   packs.json              the ids of every pack the release carries
-//   products.json           each product the release carries: its packs and retired packs, by id
-//                           (stage 81 step 4: what `cos fleet upgrade` checks every client against)
+//   products.json           each product the release carries, whole, by id: its label, packs,
+//                           retired packs, parts, menu and setup keys (stage 81 step 4: what `cos
+//                           fleet upgrade` checks every client against; stage 92 Part B: what
+//                           `cos client add --product`, the setting checks and `cos product copy`
+//                           read, so the published CLI holds no product)
+//   catalog.json            what a product may name: every carried pack's facts and core's
+//                           operations and pages (stage 92 Part B), which `checkProduct` takes in a
+//                           product repository without the platform's source
 //   contract/roles.json     the carried packs' roles and the operations each may call
 //   contract/<audience>.json  packages/core/api/v1: the union of what a host of this release can
 //                           serve: core operations, and every carried pack's tools, each named
 //                           with its `pack` (a deployment serves those of the packs it installs)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { releasedProducts } from "@composable-os/products";
+import type { KitCatalog, KitProduct } from "@composable-os/products";
 
 /**
  * Never part of the kit: build output, dependencies, local state, and the template mobile app's
@@ -78,7 +84,21 @@ export function blockDirs(root: string): { name: string; dir: string }[] {
   return found.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function collectClientKit(root: string, packs: readonly string[]): Map<string, Uint8Array> {
+/**
+ * What a release says of its products: `products`, the build's catalogue as `products.json`
+ * carries it (`kitProducts`), and `catalog`, what a product may name (`catalog.json`; the
+ * release build always gives it, a test of other parts of the kit may leave it out).
+ */
+export interface KitProducts {
+  products: Readonly<Record<string, KitProduct>>;
+  catalog?: KitCatalog;
+}
+
+export function collectClientKit(
+  root: string,
+  packs: readonly string[],
+  { products, catalog }: KitProducts,
+): Map<string, Uint8Array> {
   const kit = new Map<string, Uint8Array>();
   // The packs this release carries (every packs/<id>/, which the runner bundles): a client repo's
   // product may list any of them, and `cos deploy` trusts only this list (ADR 0422 as amended).
@@ -87,8 +107,11 @@ export function collectClientKit(root: string, packs: readonly string[]): Map<st
   // one of its additions, is refused before anything changes.
   kit.set(
     "products.json",
-    new TextEncoder().encode(`${JSON.stringify(releasedProducts(), null, 2)}\n`),
+    new TextEncoder().encode(`${JSON.stringify(products, null, 2)}\n`),
   );
+  if (catalog) {
+    kit.set("catalog.json", new TextEncoder().encode(`${JSON.stringify(catalog, null, 2)}\n`));
+  }
   walk(join(root, "templates", "client"), join(root, "templates", "client"), kit, "template/");
   const skills = join(root, "skills");
   for (const name of readdirSync(skills)) {
