@@ -712,3 +712,55 @@ describe("cos upgrade, rollback and status", () => {
     expect(output).toContain("nothing newer");
   });
 });
+
+describe("the first install or upgrade with Workflows (COS-18)", () => {
+  const MARKER = "automation_workflows_created_at";
+  const marker = async () =>
+    (await sql(`SELECT value FROM core_settings WHERE key = '${MARKER}'`))[0]?.value;
+
+  it("marks the host when its Workflows are first created, and a re-run marks nothing", async () => {
+    await world.github.publish(await buildFixtureRelease({ version: "1.0.0" }));
+    const first = await cli("install", "--yes");
+    expect(first.code, first.output).toBe(0);
+    // A first install has no runs to expire, so it is not marked.
+    expect(first.output).not.toContain("first Workflows on this host");
+    expect(await marker()).toBeUndefined();
+    // A host installed before PR #550: its Workers, and no Workflow ever created.
+    world.cf.workflows.clear();
+    await sql(`DELETE FROM core_settings WHERE key = '${MARKER}'`);
+    const before = new Date().toISOString();
+    const upgrade = await cli("install", "--yes");
+    expect(upgrade.code, upgrade.output).toBe(0);
+    expect(upgrade.output).toContain("first Workflows on this host");
+    expect(world.cf.workflows.has("demo-automation")).toBe(true);
+    expect(JSON.parse(String(await marker())) >= before).toBe(true);
+
+    // The runner's tick reads and removes it; the same upgrade again writes none.
+    await sql(`DELETE FROM core_settings WHERE key = '${MARKER}'`);
+    const again = await cli("install", "--yes");
+    expect(again.code, again.output).toBe(0);
+    expect(again.output).not.toContain("first Workflows on this host");
+    expect(await marker()).toBeUndefined();
+  });
+
+  it("uninstall deletes every Workflow the installation created, and no other", async () => {
+    await world.github.publish(await buildFixtureRelease({ version: "1.0.0" }));
+    expect((await cli("install", "--yes")).code).toBe(0);
+    expect(world.cf.workflows.has("demo-automation")).toBe(true);
+    world.cf.workflows.set("someone-elses-flow", { className: "Flow", script: "someone-else" });
+    const gone = await cli("uninstall", "--yes");
+    expect(gone.code, gone.output).toBe(0);
+    expect(gone.output).toContain("deleted Workflow demo-automation");
+    expect([...world.cf.workflows.keys()]).toEqual(["someone-elses-flow"]);
+  });
+
+  it("uninstall succeeds on a host whose Workflows were never created (before PR #550)", async () => {
+    await world.github.publish(await buildFixtureRelease({ version: "1.0.0" }));
+    expect((await cli("install", "--yes")).code).toBe(0);
+    world.cf.workflows.clear();
+    const gone = await cli("uninstall", "--yes");
+    expect(gone.code, gone.output).toBe(0);
+    expect(gone.output).not.toContain("could not delete");
+    expect(world.cf.scripts.size).toBe(0);
+  });
+});

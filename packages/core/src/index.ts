@@ -139,6 +139,7 @@ export {
   contentCacheStore,
   setContentCacheStore,
 } from "./content/cache.ts";
+export { PUBLISHED_TEXT_SETTING } from "./content/published-text.ts";
 export { type PublishDueOptions, runPublishDue, runReindexDue } from "./content/schedule.ts";
 // A customer's private calendar feed (stage 62 step 1, ADR 0890), and what both feeds share.
 export {

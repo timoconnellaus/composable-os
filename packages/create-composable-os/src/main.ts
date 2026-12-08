@@ -173,7 +173,7 @@ Installing a product with no client repo
                                          switch all Workers, smoke check; rolls back on failure)
   cos rollback                           redeploy the previous release and restore its bookmark
   cos status                             installed version, channel, URL and available releases
-  cos uninstall                          delete the Workers, database, bucket and namespace (asks)
+  cos uninstall                          delete the Workers, Workflows, database, bucket and namespace (asks)
   cos ext check <dir> | test <dir>       in a checkout of the repository: check an extension with
                                          the checks the host runs, and run its tests
   cos client generate --out <dir>        in a checkout: write a product's typed client (customer.ts
@@ -1648,6 +1648,18 @@ async function uninstall(flags: Flags, deps: Deps): Promise<number> {
   await attempt(`the consumers of ${queues.length} queues`, () =>
     s.api.unconsumeQueues(s.accountId, queues),
   );
+  // The Workflows its Workers run (created by the deploy since PR #550, COS-18): none on a host
+  // installed before then, which is not a failure.
+  try {
+    const flows = (await s.api.listWorkflows(s.accountId)).filter(
+      (flow) => flow.script_name !== undefined && names.includes(flow.script_name),
+    );
+    for (const flow of flows) {
+      await attempt(`Workflow ${flow.name}`, () => s.api.deleteWorkflow(s.accountId, flow.name));
+    }
+  } catch (error) {
+    failures.push(`the Workflows: ${(error as Error).message}`);
+  }
   for (const name of names)
     await attempt(`Worker ${name}`, () => s.api.deleteScript(s.accountId, name));
   const seen = new Set<string>();

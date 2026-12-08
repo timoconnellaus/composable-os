@@ -43,8 +43,15 @@ export function releaseNotes(input: {
   previous: string | null;
   prs: { number: number; title: string }[];
   repository: string;
+  /** The upgrade notes added since the previous release (docs/upgrade-notes), as Markdown. */
+  upgradeNotes?: string[];
 }): string {
-  const lines = ["## What's changed", ""];
+  const lines: string[] = [];
+  if (input.upgradeNotes?.length) {
+    lines.push("## Before you upgrade", "");
+    for (const note of input.upgradeNotes) lines.push(note.trim(), "");
+  }
+  lines.push("## What's changed", "");
   if (input.prs.length === 0) lines.push("- No pull requests since the previous release.");
   for (const pr of input.prs) {
     lines.push(`- ${pr.title} (https://github.com/${input.repository}/pull/${pr.number})`);
@@ -96,6 +103,26 @@ function commitsBetween(from: string | null, to: string): Commit[] {
     });
 }
 
+/** Where upgrade notes are kept: one Markdown file each, its README aside. */
+export const UPGRADE_NOTES_DIR = "docs/upgrade-notes";
+
+/** The upgrade note files of `paths` (a listing of the notes folder), in name order. */
+export function upgradeNoteFiles(paths: string[]): string[] {
+  return paths
+    .map((p) => p.trim())
+    .filter((p) => p.startsWith(`${UPGRADE_NOTES_DIR}/`) && p.endsWith(".md"))
+    .filter((p) => !p.endsWith("/README.md"))
+    .sort();
+}
+
+/** The upgrade notes added between two revisions (all of them up to `to` for a first release). */
+function upgradeNotesBetween(from: string | null, to: string): string[] {
+  const listing = from
+    ? git(["diff", "--name-only", "--diff-filter=A", `${from}..${to}`, "--", UPGRADE_NOTES_DIR])
+    : git(["ls-tree", "-r", "--name-only", to, "--", UPGRADE_NOTES_DIR]);
+  return upgradeNoteFiles(listing.split("\n")).map((path) => git(["show", `${to}:${path}`]));
+}
+
 function main() {
   const { values } = parseArgs({
     options: { repo: { type: "string" }, tag: { type: "string" }, all: { type: "boolean" } },
@@ -115,7 +142,13 @@ function main() {
       sections.push(
         `# ${tag}`,
         "",
-        releaseNotes({ tag, previous, prs: prTitles(commitsBetween(previous, tag)), repository }),
+        releaseNotes({
+          tag,
+          previous,
+          prs: prTitles(commitsBetween(previous, tag)),
+          repository,
+          upgradeNotes: upgradeNotesBetween(previous, tag),
+        }),
       );
     }
     process.stdout.write(sections.join("\n"));
@@ -126,7 +159,13 @@ function main() {
   const previous = previousTag(tag, tags);
   const target = tags.includes(tag) ? tag : "HEAD";
   process.stdout.write(
-    releaseNotes({ tag, previous, prs: prTitles(commitsBetween(previous, target)), repository }),
+    releaseNotes({
+      tag,
+      previous,
+      prs: prTitles(commitsBetween(previous, target)),
+      repository,
+      upgradeNotes: upgradeNotesBetween(previous, target),
+    }),
   );
 }
 

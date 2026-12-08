@@ -879,11 +879,15 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
     manifest.resources.some((r) => r.type === "queue") || state.fleet
       ? await api.listQueues(state.accountId)
       : [];
+  if (!namespaced) await markFirstWorkflows(api, manifest, state, staged, scripts, log);
   for (const { worker, deployedName, metadata } of staged) {
     // A namespaced deployment's crons are run by the platform's dispatch Worker (ADR 0210).
     if (!namespaced) await api.putSchedules(state.accountId, deployedName, worker.crons);
     // Each Workflow whose class this Worker exports: uploading the Worker does not create it
     // (the Workflows API reference; wrangler's deploy makes this call too, `triggersDeploy`).
+    // WORKERS.DEV SUBDOMAIN (COS-18, example 10): whether this PUT needs the account to have a
+    // workers.dev subdomain is not yet checked on an account without one
+    // (`scripts/release/probe-workflow-subdomain.ts` checks it); a custom-domain install creates none.
     if (!namespaced) {
       for (const flow of ownWorkflows(metadata.bindings as ManifestBinding[], deployedName)) {
         await api.putWorkflow(state.accountId, flow.name, {
@@ -930,6 +934,46 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
     }
   }
   return { url: `https://${state.hostname}`, workers: result };
+}
+
+/** core_settings key read by cos-runner's minute tick (`apps/runner/src/automations/first-workflows.ts`). */
+export const WORKFLOWS_CREATED_SETTING = "automation_workflows_created_at";
+
+/**
+ * The first deploy that creates a host's Workflows (COS-18): before PR #550 none was ever
+ * created, so runs were queued with no Workflow instance behind them. On a host whose Workers
+ * were already deployed, just before the first is created, the time is written to the host's database; cos-runner's next minute tick expires the
+ * runs queued before it (none fires late) and re-indexes search once. A host that has any of its
+ * Workflows already is left alone, so a re-run changes nothing. A fleet's clients each have their
+ * own database, which this does not reach: no fleet has run automations on real data.
+ */
+async function markFirstWorkflows(
+  api: CloudflareClient,
+  manifest: ReleaseManifest,
+  state: DeploymentState,
+  staged: readonly { deployedName: string; metadata: Record<string, unknown> }[],
+  before: ReadonlyMap<string, unknown>,
+  log: Log,
+): Promise<void> {
+  if (state.fleet) return;
+  const owners = staged.filter(
+    (s) => ownWorkflows(s.metadata.bindings as ManifestBinding[], s.deployedName).length,
+  );
+  // A first install has no runs to expire: only a Worker that was already deployed has any.
+  if (!owners.length || !owners.every((s) => before.has(s.deployedName))) return;
+  const own = owners.flatMap((s) =>
+    ownWorkflows(s.metadata.bindings as ManifestBinding[], s.deployedName).map((f) => f.name),
+  );
+  const existing = new Set((await api.listWorkflows(state.accountId)).map((w) => w.name));
+  if (own.some((name) => existing.has(name))) return;
+  await api.queryD1(
+    state.accountId,
+    databaseIdOf(manifest, state.resources),
+    "INSERT INTO core_settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, NULL) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
+    // A JSON string: core_settings holds JSON values.
+    [WORKFLOWS_CREATED_SETTING, JSON.stringify(new Date().toISOString()), new Date().toISOString()],
+  );
+  log("  first Workflows on this host: runs queued before now are expired, and search re-indexed");
 }
 
 /** Where a release's container image is pulled from: the account's own Cloudflare registry. */

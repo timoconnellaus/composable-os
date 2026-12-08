@@ -557,10 +557,19 @@ export async function drainAllEmbeddings(
 export const EMBEDDING_BACKFILL_SETTING = "embedding_backfill";
 const BACKFILL_PAGE = 500;
 
+/** The backfill's cursor. `full`: every record is queued, embedded or not (a re-index). */
+export interface EmbeddingBackfillState {
+  after: number;
+  done: boolean;
+  full?: boolean;
+}
+
 /**
  * Queues records that have never been embedded (existing data at upgrade time), one page of
  * core_search_docs per call, by rowid cursor, until it reaches the end. Later changes arrive
- * through the queue, so this is a one-time walk, not a recurring scan.
+ * through the queue, so this is a one-time walk, not a recurring scan. A walk started `full`
+ * (the first upgrade with Workflows, COS-18) queues embedded records too: the drain's hash check
+ * re-embeds only those whose text moved on while their record events were lost.
  */
 export async function backfillEmbeddingQueue(
   db: CrmDb,
@@ -571,8 +580,8 @@ export async function backfillEmbeddingQueue(
     .select("value")
     .where("key", "=", EMBEDDING_BACKFILL_SETTING)
     .executeTakeFirst();
-  const state = setting
-    ? (JSON.parse(setting.value) as { after: number; done: boolean })
+  const state: EmbeddingBackfillState = setting
+    ? (JSON.parse(setting.value) as EmbeddingBackfillState)
     : { after: 0, done: false };
   if (state.done) return { queued: 0, done: true };
   const objects = listObjects()
@@ -589,11 +598,12 @@ export async function backfillEmbeddingQueue(
     .limit(BACKFILL_PAGE)
     .execute();
   const refs = docs
-    .filter((d) => d.embedded === null && objects.includes(d.object_type))
+    .filter((d) => (state.full || d.embedded === null) && objects.includes(d.object_type))
     .map((d) => ({ object: d.object_type, id: d.record_id }));
-  const next = {
+  const next: EmbeddingBackfillState = {
     after: docs.at(-1)?.id ?? state.after,
     done: docs.length < BACKFILL_PAGE,
+    ...(state.full ? { full: true } : {}),
   };
   const value = JSON.stringify(next);
   const statements: Statement[] = [
