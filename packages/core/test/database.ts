@@ -10,6 +10,8 @@
 // second client's database (./second-database.ts).
 import { env } from "cloudflare:workers";
 import { applyMigrations, createCrmDb, databaseOf, type Migration } from "@composable-os/db";
+import { fillCopy } from "@composable-os/db/client-draft";
+import { emptyDatabase } from "@composable-os/db/sql-export";
 import { type DatabaseMeter, meterD1 } from "./database-meter.ts";
 import type { RawSql, RawStatement } from "./raw-sql.ts";
 import type {
@@ -101,6 +103,11 @@ export function secondDatabase(
         : applyMigrations(binding, bindings.TEST_MIGRATIONS).then(() => undefined);
       return made;
     },
+    async copyOfRun() {
+      const filled = await fillCopy(env.DB, binding, { hold: "unheld" });
+      return { filledAt: filled.filledAt, method: filled.method };
+    },
+    throwAway: () => emptyDatabase(binding),
   };
   seconds.set(name, second);
   return second;

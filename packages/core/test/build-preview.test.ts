@@ -1,6 +1,5 @@
 // The builder's preview (stage 87 step 2, ADR 1091): a preview ticket is good only for its client,
 // its key and 15 minutes; the copy's sample viewers are made once, and are plainly samples.
-import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import {
   makePreviewViewers,
@@ -13,7 +12,7 @@ import {
   signPreviewTicket,
   verifyPreviewTicket,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 
 describe("preview tickets", () => {
   it("are good for their client, under their key, until they lapse", async () => {
@@ -46,10 +45,10 @@ describe("preview tickets", () => {
 
 describe("the copy's sample viewers", () => {
   it("are a sample staff member and a sample customer, made once", async () => {
-    expect(await previewViewersOf(env.DB)).toBeNull();
-    const viewers = await makePreviewViewers(env.DB);
-    expect(await makePreviewViewers(env.DB)).toEqual(viewers);
-    expect(await previewViewersOf(env.DB)).toEqual(viewers);
+    expect(await previewViewersOf(db)).toBeNull();
+    const viewers = await makePreviewViewers(db);
+    expect(await makePreviewViewers(db)).toEqual(viewers);
+    expect(await previewViewersOf(db)).toEqual(viewers);
     const staff = await rawSql.first(
       "SELECT name, email, role FROM core_user WHERE id = ?",
       viewers.staff,
