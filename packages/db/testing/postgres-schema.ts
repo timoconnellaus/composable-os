@@ -6,6 +6,7 @@ import { env } from "cloudflare:workers";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { hyperdriveConnection } from "../src/postgres-fleet.ts";
 import { meterPostgres } from "./database-meter.ts";
+import { retryingConnect } from "./postgres-connect-retry.ts";
 
 const hyperdrive = (env as unknown as { HYPERDRIVE?: Hyperdrive }).HYPERDRIVE;
 if (!hyperdrive) {
@@ -18,9 +19,10 @@ export const connectionString = hyperdrive.connectionString;
 /**
  * A connection of its own for each unit of work, as a deployment's Hyperdrive connection is
  * (hyperdriveConnection), not a pool: a socket is bound to the I/O context that opened it, and the
- * Durable Objects under test (an outbox, a gatekeeper) reach the same `env.DB` from their own.
+ * Durable Objects under test (an outbox, a gatekeeper) reach the same `env.DB` from their own. A
+ * connect refused while the server is busy is taken again (postgres-connect-retry.ts).
  */
-export const connection = hyperdriveConnection(hyperdrive);
+export const connection = retryingConnect(hyperdriveConnection(hyperdrive));
 
 export const schema = `t_${crypto.getRandomValues(new Uint32Array(2)).join("")}`;
 
