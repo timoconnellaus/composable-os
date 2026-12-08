@@ -64,7 +64,8 @@ CREATE TRIGGER core_pay_period_delete BEFORE DELETE ON core_pay_period
 CREATE FUNCTION core_pay_line_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM core_pay_period p WHERE p.id = NEW.period_id
-      AND p.state = 'locking') OR EXISTS (SELECT 1 FROM core_pay_line l WHERE l.period_id = NEW.period_id AND l.n = NEW.n) THEN
+      AND p.state = 'locking') OR EXISTS (SELECT 1 FROM core_pay_line l
+      WHERE l.period_id = NEW.period_id AND l.n = NEW.n) THEN
     RAISE EXCEPTION 'core_pay_period_fixed';
   END IF;
   RETURN NEW;
@@ -161,7 +162,9 @@ CREATE FUNCTION core_staff_not_worked_update() RETURNS trigger LANGUAGE plpgsql 
 BEGIN
   IF EXISTS (SELECT 1 FROM core_pay_period p WHERE p.state IN ('locking', 'locked')
       AND ((p.ends > NEW.starts AND p.starts <= NEW.starts) OR (p.ends > OLD.starts
-      AND p.starts <= OLD.starts) OR EXISTS (SELECT 1 FROM core_staff_not_worked m WHERE m.object_type = NEW.object_type AND m.record_id = NEW.record_id AND p.ends > m.starts AND p.starts <= m.starts))) THEN
+      AND p.starts <= OLD.starts) OR EXISTS (SELECT 1 FROM core_staff_not_worked m
+      WHERE m.object_type = NEW.object_type AND m.record_id = NEW.record_id AND p.ends > m.starts
+      AND p.starts <= m.starts))) THEN
     RAISE EXCEPTION 'core_pay_period_locked';
   END IF;
   RETURN NEW;
@@ -192,7 +195,8 @@ CREATE FUNCTION core_time_entry_overlap_insert() RETURNS trigger LANGUAGE plpgsq
 BEGIN
   -- A second open entry (of twenty starts at once, all but one): said as such, before the overlap
   -- it also is.
-  IF NEW.ends IS NULL AND EXISTS (SELECT 1 FROM core_time_entry e WHERE e.account_id = NEW.account_id AND e.id IS DISTINCT FROM NEW.id AND e.ends IS NULL) THEN
+  IF NEW.ends IS NULL AND EXISTS (SELECT 1 FROM core_time_entry e
+      WHERE e.account_id = NEW.account_id AND e.id IS DISTINCT FROM NEW.id AND e.ends IS NULL) THEN
     RAISE EXCEPTION 'core_time_open';
   END IF;
   IF EXISTS (SELECT 1 FROM core_time_entry e WHERE e.account_id = NEW.account_id
@@ -212,7 +216,9 @@ CREATE FUNCTION core_time_entry_overlap_update() RETURNS trigger LANGUAGE plpgsq
 BEGIN
   -- A second open entry (of twenty starts at once, all but one): said as such, before the overlap
   -- it also is.
-  IF NEW.ends IS NULL AND EXISTS (SELECT 1 FROM core_time_entry e WHERE e.account_id = NEW.account_id AND e.id IS DISTINCT FROM OLD.id AND e.id IS DISTINCT FROM NEW.id AND e.ends IS NULL) THEN
+  IF NEW.ends IS NULL AND EXISTS (SELECT 1 FROM core_time_entry e
+      WHERE e.account_id = NEW.account_id AND e.id IS DISTINCT FROM OLD.id
+      AND e.id IS DISTINCT FROM NEW.id AND e.ends IS NULL) THEN
     RAISE EXCEPTION 'core_time_open';
   END IF;
   IF EXISTS (SELECT 1 FROM core_time_entry e WHERE e.account_id = NEW.account_id
@@ -233,7 +239,9 @@ CREATE FUNCTION core_time_entry_paylock_insert() RETURNS trigger LANGUAGE plpgsq
 BEGIN
   IF EXISTS (SELECT 1 FROM core_pay_period p WHERE p.state IN ('locking', 'locked')
       AND p.ends > NEW.starts AND p.starts <= NEW.starts)
-      OR EXISTS (SELECT 1 FROM core_time_entry e JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.ends > e.starts AND p.starts <= e.starts WHERE e.id = NEW.id) THEN
+      OR EXISTS (SELECT 1 FROM core_time_entry e
+      JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.ends > e.starts
+      AND p.starts <= e.starts WHERE e.id = NEW.id) THEN
     RAISE EXCEPTION 'core_pay_period_locked';
   END IF;
   RETURN NEW;
@@ -248,7 +256,9 @@ CREATE FUNCTION core_time_entry_paylock_update() RETURNS trigger LANGUAGE plpgsq
 BEGIN
   IF EXISTS (SELECT 1 FROM core_pay_period p WHERE p.state IN ('locking', 'locked')
       AND ((p.ends > NEW.starts AND p.starts <= NEW.starts) OR (p.ends > OLD.starts
-      AND p.starts <= OLD.starts))) OR EXISTS (SELECT 1 FROM core_time_entry e JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.ends > e.starts AND p.starts <= e.starts WHERE e.id = NEW.id AND e.id IS DISTINCT FROM OLD.id) THEN
+      AND p.starts <= OLD.starts))) OR EXISTS (SELECT 1 FROM core_time_entry e
+      JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.ends > e.starts
+      AND p.starts <= e.starts WHERE e.id = NEW.id AND e.id IS DISTINCT FROM OLD.id) THEN
     RAISE EXCEPTION 'core_pay_period_locked';
   END IF;
   RETURN NEW;
@@ -296,7 +306,8 @@ BEGIN
   IF OLD.state = 'approved' AND NEW.state = 'cancelled'
       AND (EXISTS (SELECT 1 FROM core_staff_away WHERE leave_request = OLD.id)
       OR (EXISTS (SELECT 1 FROM core_leave_balance_entry WHERE request_id = OLD.id
-      AND why = 'approved') AND NOT EXISTS (SELECT 1 FROM core_leave_balance_entry WHERE request_id = OLD.id AND why = 'cancelled'))) THEN
+      AND why = 'approved') AND NOT EXISTS (SELECT 1 FROM core_leave_balance_entry
+      WHERE request_id = OLD.id AND why = 'cancelled'))) THEN
     RAISE EXCEPTION 'core_leave_request_held';
   END IF;
   IF NOT ((OLD.state = 'requested' AND NEW.state IN ('approved', 'declined', 'cancelled'))
@@ -338,7 +349,9 @@ CREATE FUNCTION core_leave_request_paylock_insert() RETURNS trigger LANGUAGE plp
 BEGIN
   IF EXISTS (SELECT 1 FROM core_pay_period p WHERE p.state IN ('locking', 'locked')
       AND p.start_date <= NEW.end_date AND p.end_date >= NEW.start_date)
-      OR EXISTS (SELECT 1 FROM core_leave_request r JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.start_date <= r.end_date AND p.end_date >= r.start_date WHERE r.id = NEW.id) THEN
+      OR EXISTS (SELECT 1 FROM core_leave_request r
+      JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.start_date <= r.end_date
+      AND p.end_date >= r.start_date WHERE r.id = NEW.id) THEN
     RAISE EXCEPTION 'core_pay_period_locked';
   END IF;
   RETURN NEW;
@@ -354,7 +367,9 @@ BEGIN
   IF EXISTS (SELECT 1 FROM core_pay_period p WHERE p.state IN ('locking', 'locked')
       AND ((p.start_date <= NEW.end_date AND p.end_date >= NEW.start_date)
       OR (p.start_date <= OLD.end_date AND p.end_date >= OLD.start_date)))
-      OR EXISTS (SELECT 1 FROM core_leave_request r JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.start_date <= r.end_date AND p.end_date >= r.start_date WHERE r.id = NEW.id AND r.id IS DISTINCT FROM OLD.id) THEN
+      OR EXISTS (SELECT 1 FROM core_leave_request r
+      JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.start_date <= r.end_date
+      AND p.end_date >= r.start_date WHERE r.id = NEW.id AND r.id IS DISTINCT FROM OLD.id) THEN
     RAISE EXCEPTION 'core_pay_period_locked';
   END IF;
   RETURN NEW;
@@ -477,7 +492,8 @@ BEGIN
     RAISE EXCEPTION 'core_leave_balance_fixed';
   END IF;
   IF NEW.why = 'approved' AND EXISTS (SELECT 1 FROM core_leave_type t WHERE t.id = NEW.type_id
-      AND t.below_zero = 'refuse') AND NEW.amount + coalesce((SELECT sum(e.amount) FROM core_leave_balance_entry e WHERE e.account_id = NEW.account_id AND e.type_id = NEW.type_id), 0) < 0 THEN
+      AND t.below_zero = 'refuse') AND NEW.amount + coalesce((SELECT sum(e.amount) FROM core_leave_balance_entry e
+      WHERE e.account_id = NEW.account_id AND e.type_id = NEW.type_id), 0) < 0 THEN
     RAISE EXCEPTION 'core_leave_below_zero';
   END IF;
   RETURN NEW;
@@ -510,7 +526,9 @@ CREATE TRIGGER core_leave_balance_entry_11_delete BEFORE DELETE ON core_leave_ba
 -- core_leave_balance_entry_paylock_insert (1272)
 CREATE FUNCTION core_leave_balance_entry_paylock_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.request_id IS NOT NULL AND EXISTS (SELECT 1 FROM core_leave_request r JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.start_date <= r.end_date AND p.end_date >= r.start_date WHERE r.id = NEW.request_id) THEN
+  IF NEW.request_id IS NOT NULL AND EXISTS (SELECT 1 FROM core_leave_request r
+      JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.start_date <= r.end_date
+      AND p.end_date >= r.start_date WHERE r.id = NEW.request_id) THEN
     RAISE EXCEPTION 'core_pay_period_locked';
   END IF;
   RETURN NEW;
@@ -523,7 +541,9 @@ CREATE TRIGGER core_leave_balance_entry_10_paylock_insert BEFORE INSERT ON core_
 -- core_leave_balance_entry_paylock_update (1272)
 CREATE FUNCTION core_leave_balance_entry_paylock_update() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM core_leave_request r JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.start_date <= r.end_date AND p.end_date >= r.start_date WHERE r.id = OLD.request_id OR r.id = NEW.request_id) THEN
+  IF EXISTS (SELECT 1 FROM core_leave_request r
+      JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.start_date <= r.end_date
+      AND p.end_date >= r.start_date WHERE r.id = OLD.request_id OR r.id = NEW.request_id) THEN
     RAISE EXCEPTION 'core_pay_period_locked';
   END IF;
   RETURN NEW;
@@ -536,7 +556,9 @@ CREATE TRIGGER core_leave_balance_entry_10_paylock_update BEFORE UPDATE ON core_
 -- core_leave_balance_entry_paylock_delete (1272)
 CREATE FUNCTION core_leave_balance_entry_paylock_delete() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM core_leave_request r JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.start_date <= r.end_date AND p.end_date >= r.start_date WHERE r.id = OLD.request_id) THEN
+  IF EXISTS (SELECT 1 FROM core_leave_request r
+      JOIN core_pay_period p ON p.state IN ('locking', 'locked') AND p.start_date <= r.end_date
+      AND p.end_date >= r.start_date WHERE r.id = OLD.request_id) THEN
     RAISE EXCEPTION 'core_pay_period_locked';
   END IF;
   RETURN OLD;
@@ -551,9 +573,9 @@ CREATE TRIGGER core_leave_balance_entry_10_paylock_delete BEFORE DELETE ON core_
 -- core_leave_type_update (1271)
 CREATE FUNCTION core_leave_type_update() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF (NEW.unit != OLD.unit OR NEW.id != OLD.id)
-      AND (EXISTS (SELECT 1 FROM core_leave_request WHERE type_id = OLD.id)
-      OR EXISTS (SELECT 1 FROM core_leave_balance_entry WHERE type_id = OLD.id)) THEN
+  IF (NEW.unit != OLD.unit OR NEW.id != OLD.id) AND (EXISTS (SELECT 1 FROM core_leave_request
+      WHERE type_id = OLD.id) OR EXISTS (SELECT 1 FROM core_leave_balance_entry
+      WHERE type_id = OLD.id)) THEN
     RAISE EXCEPTION 'core_leave_type_used';
   END IF;
   RETURN NEW;
@@ -583,7 +605,8 @@ CREATE TRIGGER core_leave_type_delete BEFORE DELETE ON core_leave_type
 CREATE FUNCTION core_pay_leave_line_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM core_pay_period p WHERE p.id = NEW.period_id
-      AND p.state = 'locking') OR EXISTS (SELECT 1 FROM core_pay_leave_line l WHERE l.period_id = NEW.period_id AND l.n = NEW.n) THEN
+      AND p.state = 'locking') OR EXISTS (SELECT 1 FROM core_pay_leave_line l
+      WHERE l.period_id = NEW.period_id AND l.n = NEW.n) THEN
     RAISE EXCEPTION 'core_pay_period_fixed';
   END IF;
   RETURN NEW;

@@ -42,8 +42,12 @@ BEGIN
   -- before is closed, unless this is the first month. The first month is the earliest month with
   -- a version, fixed by the first close: a month before it never gets one.
   IF EXISTS (SELECT 1 FROM core_finance_period p WHERE p.month > NEW.month
-      AND p.state IN ('closing', 'closed'))
-      OR NOT (EXISTS (SELECT 1 FROM core_finance_period p WHERE p.month = to_char(CAST(NEW.month || '-01' AS date) - interval '1 month', 'YYYY-MM') AND p.state = 'closed') OR (NOT EXISTS (SELECT 1 FROM core_finance_period p WHERE p.month < NEW.month) AND (EXISTS (SELECT 1 FROM core_finance_period p WHERE p.month = NEW.month) OR NOT EXISTS (SELECT 1 FROM core_finance_period p WHERE p.month > NEW.month)))) THEN
+      AND p.state IN ('closing', 'closed')) OR NOT (EXISTS (SELECT 1 FROM core_finance_period p
+      WHERE p.month = to_char(CAST(NEW.month || '-01' AS date) - interval '1 month', 'YYYY-MM')
+      AND p.state = 'closed') OR (NOT EXISTS (SELECT 1 FROM core_finance_period p
+      WHERE p.month < NEW.month) AND (EXISTS (SELECT 1 FROM core_finance_period p
+      WHERE p.month = NEW.month) OR NOT EXISTS (SELECT 1 FROM core_finance_period p
+      WHERE p.month > NEW.month)))) THEN
     RAISE EXCEPTION 'core_finance_period_order';
   END IF;
   RETURN NEW;
@@ -80,7 +84,10 @@ BEGIN
     RAISE EXCEPTION 'core_finance_period_order';
   END IF;
   -- Closed with exactly what was written into it.
-  IF OLD.state = 'closing' AND (NEW.entry_count != (SELECT count(*) FROM core_finance_entry e WHERE e.period_id = NEW.id) OR NEW.line_count != (SELECT count(*) FROM core_finance_entry_line l WHERE l.period_id = NEW.id) OR NEW.row_count != (SELECT count(*) FROM core_finance_row r WHERE r.period_id = NEW.id)) THEN
+  IF OLD.state = 'closing' AND (NEW.entry_count != (SELECT count(*) FROM core_finance_entry e
+      WHERE e.period_id = NEW.id) OR NEW.line_count != (SELECT count(*) FROM core_finance_entry_line l
+      WHERE l.period_id = NEW.id) OR NEW.row_count != (SELECT count(*) FROM core_finance_row r
+      WHERE r.period_id = NEW.id)) THEN
     RAISE EXCEPTION 'core_finance_period_fixed';
   END IF;
   RETURN NEW;
@@ -106,7 +113,8 @@ CREATE TRIGGER core_finance_period_delete BEFORE DELETE ON core_finance_period
 CREATE FUNCTION core_finance_entry_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM core_finance_period p WHERE p.id = NEW.period_id
-      AND p.state = 'closing') OR EXISTS (SELECT 1 FROM core_finance_entry e WHERE e.period_id = NEW.period_id AND (e.entry_key = NEW.entry_key OR e.n = NEW.n)) THEN
+      AND p.state = 'closing') OR EXISTS (SELECT 1 FROM core_finance_entry e
+      WHERE e.period_id = NEW.period_id AND (e.entry_key = NEW.entry_key OR e.n = NEW.n)) THEN
     RAISE EXCEPTION 'core_finance_period_fixed';
   END IF;
   RETURN NEW;
@@ -142,7 +150,10 @@ CREATE TRIGGER core_finance_entry_delete BEFORE DELETE ON core_finance_entry
 CREATE FUNCTION core_finance_entry_line_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM core_finance_period p WHERE p.id = NEW.period_id
-      AND p.state = 'closing') OR NOT EXISTS (SELECT 1 FROM core_finance_entry e WHERE e.period_id = NEW.period_id AND e.entry_key = NEW.entry_key) OR EXISTS (SELECT 1 FROM core_finance_entry_line l WHERE l.period_id = NEW.period_id AND l.entry_key = NEW.entry_key AND l.n = NEW.n) THEN
+      AND p.state = 'closing') OR NOT EXISTS (SELECT 1 FROM core_finance_entry e
+      WHERE e.period_id = NEW.period_id AND e.entry_key = NEW.entry_key)
+      OR EXISTS (SELECT 1 FROM core_finance_entry_line l WHERE l.period_id = NEW.period_id
+      AND l.entry_key = NEW.entry_key AND l.n = NEW.n) THEN
     RAISE EXCEPTION 'core_finance_period_fixed';
   END IF;
   RETURN NEW;
@@ -178,7 +189,8 @@ CREATE TRIGGER core_finance_entry_line_delete BEFORE DELETE ON core_finance_entr
 CREATE FUNCTION core_finance_row_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM core_finance_period p WHERE p.id = NEW.period_id
-      AND p.state = 'closing') OR EXISTS (SELECT 1 FROM core_finance_row r WHERE r.period_id = NEW.period_id AND r.report = NEW.report AND r.n = NEW.n) THEN
+      AND p.state = 'closing') OR EXISTS (SELECT 1 FROM core_finance_row r
+      WHERE r.period_id = NEW.period_id AND r.report = NEW.report AND r.n = NEW.n) THEN
     RAISE EXCEPTION 'core_finance_period_fixed';
   END IF;
   RETURN NEW;
@@ -226,7 +238,9 @@ BEGIN
     RAISE EXCEPTION 'core_finance_period_fixed';
   END IF;
   -- Counted once: never in two months' closed versions.
-  IF EXISTS (SELECT 1 FROM core_finance_counted c JOIN core_finance_period p ON p.id = c.period_id WHERE c.source_kind = NEW.source_kind AND c.source_id = NEW.source_id AND c.month != NEW.month AND p.state = 'closed') THEN
+  IF EXISTS (SELECT 1 FROM core_finance_counted c
+      JOIN core_finance_period p ON p.id = c.period_id WHERE c.source_kind = NEW.source_kind
+      AND c.source_id = NEW.source_id AND c.month != NEW.month AND p.state = 'closed') THEN
     RAISE EXCEPTION 'core_finance_counted_twice';
   END IF;
   RETURN NEW;
@@ -261,8 +275,12 @@ CREATE TRIGGER core_finance_counted_delete BEFORE DELETE ON core_finance_counted
 -- core_payout_insert (1151)
 CREATE FUNCTION core_payout_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM core_payout p WHERE p.provider = NEW.provider
-      AND p.ref = NEW.ref) OR NEW.line_count != (SELECT count(*) FROM core_payout_line l WHERE l.provider = NEW.provider AND l.payout_ref = NEW.ref) OR NEW.lines_net != (SELECT coalesce(sum(l.amount - l.fee), 0) FROM core_payout_line l WHERE l.provider = NEW.provider AND l.payout_ref = NEW.ref) OR ((NOT NEW.itemised) AND NEW.line_count != 0) THEN
+  IF EXISTS (SELECT 1 FROM core_payout p WHERE p.provider = NEW.provider AND p.ref = NEW.ref)
+      OR NEW.line_count != (SELECT count(*) FROM core_payout_line l
+      WHERE l.provider = NEW.provider AND l.payout_ref = NEW.ref)
+      OR NEW.lines_net != (SELECT coalesce(sum(l.amount - l.fee), 0) FROM core_payout_line l
+      WHERE l.provider = NEW.provider AND l.payout_ref = NEW.ref) OR ((NOT NEW.itemised)
+      AND NEW.line_count != 0) THEN
     RAISE EXCEPTION 'core_payout_fixed';
   END IF;
   RETURN NEW;
@@ -335,7 +353,8 @@ CREATE TRIGGER core_payout_line_delete BEFORE DELETE ON core_payout_line
 CREATE FUNCTION core_payout_failure_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF EXISTS (SELECT 1 FROM core_payout_failure f WHERE f.provider = NEW.provider
-      AND f.payout_ref = NEW.payout_ref) OR NOT EXISTS (SELECT 1 FROM core_payout p WHERE p.provider = NEW.provider AND p.ref = NEW.payout_ref) THEN
+      AND f.payout_ref = NEW.payout_ref) OR NOT EXISTS (SELECT 1 FROM core_payout p
+      WHERE p.provider = NEW.provider AND p.ref = NEW.payout_ref) THEN
     RAISE EXCEPTION 'core_payout_fixed';
   END IF;
   RETURN NEW;
@@ -391,8 +410,8 @@ BEGIN
       OR NEW.belongs_date IS DISTINCT FROM OLD.belongs_date
       OR NEW.amount IS DISTINCT FROM OLD.amount OR NEW.lines IS DISTINCT FROM OLD.lines
       OR NEW.body IS DISTINCT FROM OLD.body OR NEW.request IS DISTINCT FROM OLD.request
-      OR (NEW.detail IS DISTINCT FROM OLD.detail
-      AND NEW.detail IS NOT NULL) OR NEW.depends_on IS DISTINCT FROM OLD.depends_on
+      OR (NEW.detail IS DISTINCT FROM OLD.detail AND NEW.detail IS NOT NULL)
+      OR NEW.depends_on IS DISTINCT FROM OLD.depends_on
       OR NEW.attempts IS DISTINCT FROM OLD.attempts
       OR NEW.next_attempt_at IS DISTINCT FROM OLD.next_attempt_at
       OR NEW.error_code IS DISTINCT FROM OLD.error_code
@@ -464,7 +483,8 @@ BEGIN
 END
 $$;
 CREATE TRIGGER core_accounting_post_delete BEFORE DELETE ON core_accounting_post
-  FOR EACH ROW WHEN (OLD.state IN ('sending', 'sent', 'unknown', 'skipped') OR OLD.applied_at IS NOT NULL)
+  FOR EACH ROW WHEN (OLD.state IN ('sending', 'sent', 'unknown', 'skipped')
+      OR OLD.applied_at IS NOT NULL)
   EXECUTE FUNCTION core_accounting_post_delete();
 
 -- core_accounting_post_insert (1332)

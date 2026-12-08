@@ -576,15 +576,18 @@ here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 2** — not built — needs: step 1 — Errors: the normal form, the decoder, `errors.ts` on a table
 
-- **Step 3** — in progress — branch `postgres-step-3-baseline` — The baseline: generator, ported triggers, views, checks, guards, date functions, the rule-code check
-  First part built: the generator (`packages/db/scripts/postgres-baseline/generate.ts`, re-run with
+- **Step 3** — built — PR #817 — The baseline: generator, ported triggers, views, checks, guards, date functions, the rule-code check
+  The generator (`packages/db/scripts/postgres-baseline/generate.ts`, re-run with
   `pnpm --filter @composable-os/db postgres:baseline`, `--check` for stale files) writes the
-  reviewed type map (`packages/db/postgres/types.tsv`, 2,882 columns of 286 tables, 45 by judgment),
+  reviewed type map (`packages/db/postgres/types.tsv`, 2,882 columns of 286 tables, 51 by judgment),
   `baseline.sql` (tables, defaults, keys, uniques, checks, 418 indexes, foreign keys) and the
-  Kysely types `src/schema-postgres.ts`; four triggers ported by hand as worked examples
-  (`triggers.sql`), the conventions in `packages/db/postgres/README.md`; `baseline.test.ts` applies
-  both to a fresh schema. Left: 365 triggers (12 write guards), 36 views, 2 full-text tables
-  (step 6), the rule-code check (168 of 174 codes unported).
+  Kysely types `src/schema-postgres.ts`. Ported by hand (conventions and differences in
+  `packages/db/postgres/README.md`): 363 of 369 triggers in `triggers/<area>.sql` (all 13 write
+  guards, all 174 rule codes), all 36 views in `views.sql`. `test-postgres/baseline.test.ts` and
+  `triggers.test.ts` apply them to a fresh schema in one batch, hold every trigger, view and rule
+  code to the SQLite migrations at 1870, and test every guard and a sample of each area. Left: the
+  6 search sync triggers and 2 full-text tables (step 6); the migrations' seed rows (`core_agreement_rev`'s,
+  `core_document_counter`'s and others), not in the baseline.
 
 - **Step 4** — not built — needs: step 1 — Fixtures: the test helper and the codemod
 

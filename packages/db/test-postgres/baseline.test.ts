@@ -1,29 +1,14 @@
 // The Postgres baseline (stage 67 step 3): the generated tables (packages/db/postgres/baseline.sql),
-// the hand-ported views (views.sql) and triggers (triggers/*.sql) apply to a fresh schema, every table and column of the
-// reviewed type map (types.tsv) is there with its mapped type and nothing else is, and the ported
-// triggers raise the SQLite rule codes, or store nothing where SQLite said RAISE(IGNORE).
+// the hand-ported views (views.sql) and triggers (triggers/*.sql) apply to a fresh schema in one
+// batch, every table and column of the reviewed type map (types.tsv) is there with its mapped type
+// and nothing else is, and the first ported triggers raise the SQLite rule codes, or store nothing
+// where SQLite said RAISE(IGNORE). The rest of the triggers' tests are in triggers.test.ts.
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
-import { freshSchema, splitPostgresStatements, testPool } from "../testing/postgres.ts";
-
-const files = import.meta.glob<string>("../postgres/**/*.{sql,tsv}", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
-/** The trigger files, in name order (each area's triggers; README.md beside them). */
-const triggerFiles = Object.keys(files)
-  .filter((path) => path.startsWith("../postgres/triggers/"))
-  .map((path) => path.slice("../postgres/".length))
-  .sort();
-
-const read = (name: string): string => {
-  const text = files[`../postgres/${name}`];
-  if (text === undefined) throw new Error(`packages/db/postgres/${name} is missing`);
-  return text;
-};
+import { freshSchema, testPool } from "../testing/postgres.ts";
+import { baselineStatements, read } from "./baseline-files.ts";
 
 /** The map's Postgres types as information_schema names them. */
 const DATA_TYPE: Record<string, string> = {
@@ -64,14 +49,7 @@ beforeAll(async () => {
   drop = fresh.drop;
   db = createPostgresCrmDb({ connection: pool, schema: fresh.schema });
   q = db.query as unknown as typeof q;
-  const statements = [
-    ...splitPostgresStatements(read("baseline.sql")),
-    ...(files["../postgres/views.sql"] === undefined
-      ? []
-      : splitPostgresStatements(read("views.sql"))),
-    ...triggerFiles.flatMap((name) => splitPostgresStatements(read(name))),
-  ];
-  await db.batch(statements.map((statement) => CompiledQuery.raw(statement)));
+  await db.batch(baselineStatements().map((statement) => CompiledQuery.raw(statement)));
 });
 
 afterAll(async () => {
@@ -92,7 +70,9 @@ describe("the generated tables", () => {
       collation_name: string | null;
       is_identity: string;
     }>`SELECT table_name, column_name, data_type, collation_name, is_identity
-      FROM information_schema.columns WHERE table_schema = current_schema()`.execute(q);
+      FROM information_schema.columns c WHERE table_schema = current_schema()
+        AND EXISTS (SELECT 1 FROM information_schema.tables t WHERE t.table_schema = c.table_schema
+          AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE')`.execute(q);
     const found = new Map(rows.map((r) => [`${r.table_name}.${r.column_name}`, r]));
     const wrong: string[] = [];
     for (const row of map) {
@@ -190,9 +170,10 @@ describe("the hand-ported triggers", () => {
       [sql`UPDATE core_agreement_document SET draft_rev = 3 WHERE id = 'd1'`.compile(q)],
       "core_agreement_draft_changed",
     );
-    // An update that does not name draft_rev does not fire it.
+    // A change to the draft that moves its revision one step is allowed.
     await db.batch([
-      sql`UPDATE core_agreement_document SET draft_title = 'T' WHERE id = 'd1'`.compile(q),
+      sql`UPDATE core_agreement_document SET draft_title = 'T', draft_rev = draft_rev + 1
+        WHERE id = 'd1'`.compile(q),
     ]);
   });
 });

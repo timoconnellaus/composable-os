@@ -87,7 +87,8 @@ BEGIN
         AND (NEW.drafted_by = 'assistant') = j.draft_ai) THEN
     RAISE EXCEPTION 'core_journey_draft_changed';
   ELSIF NEW.number <> 1 + coalesce(
-      (SELECT max(v.number) FROM core_journey_version v WHERE v.journey_id = NEW.journey_id), 0) THEN
+      (SELECT max(v.number) FROM core_journey_version v
+          WHERE v.journey_id = NEW.journey_id), 0) THEN
     RAISE EXCEPTION 'core_journey_draft_changed';
   ELSIF NOT EXISTS (SELECT 1 FROM core_user u WHERE u.id = NEW.published_by) THEN
     RAISE EXCEPTION 'core_journey_publisher';
@@ -133,7 +134,12 @@ BEGIN
 END
 $$;
 CREATE TRIGGER core_journey_14_draft_changes BEFORE UPDATE OF draft, draft_updated_at, draft_updated_by, draft_updated_via, draft_ai ON core_journey
-  FOR EACH ROW WHEN ((NEW.draft IS DISTINCT FROM OLD.draft OR NEW.draft_updated_at IS DISTINCT FROM OLD.draft_updated_at OR NEW.draft_updated_by IS DISTINCT FROM OLD.draft_updated_by OR NEW.draft_updated_via IS DISTINCT FROM OLD.draft_updated_via OR NEW.draft_ai IS DISTINCT FROM OLD.draft_ai) AND NEW.draft_rev IS DISTINCT FROM OLD.draft_rev + 1)
+  FOR EACH ROW WHEN ((NEW.draft IS DISTINCT FROM OLD.draft
+      OR NEW.draft_updated_at IS DISTINCT FROM OLD.draft_updated_at
+      OR NEW.draft_updated_by IS DISTINCT FROM OLD.draft_updated_by
+      OR NEW.draft_updated_via IS DISTINCT FROM OLD.draft_updated_via
+      OR NEW.draft_ai IS DISTINCT FROM OLD.draft_ai)
+      AND NEW.draft_rev IS DISTINCT FROM OLD.draft_rev + 1)
   EXECUTE FUNCTION core_journey_draft_changes();
 
 -- core_journey_fixed (1170)
@@ -164,7 +170,10 @@ CREATE TRIGGER core_journey_12_status BEFORE UPDATE OF status ON core_journey
 -- core_journey_current (1170)
 CREATE FUNCTION core_journey_current() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.current_version_id IS NULL OR NOT EXISTS (SELECT 1 FROM core_journey_version v WHERE v.id = NEW.current_version_id AND v.journey_id = NEW.id AND v.number > COALESCE((SELECT o.number FROM core_journey_version o WHERE o.id = OLD.current_version_id), 0)) THEN
+  IF NEW.current_version_id IS NULL OR NOT EXISTS (SELECT 1 FROM core_journey_version v
+      WHERE v.id = NEW.current_version_id AND v.journey_id = NEW.id
+      AND v.number > COALESCE((SELECT o.number FROM core_journey_version o
+      WHERE o.id = OLD.current_version_id), 0)) THEN
     RAISE EXCEPTION 'core_journey_current';
   END IF;
   RETURN NEW;
@@ -201,8 +210,9 @@ CREATE FUNCTION core_journey_entry_new() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF EXISTS (SELECT 1 FROM core_journey_entry e WHERE e.id = NEW.id) THEN
     RAISE EXCEPTION 'core_journey_entry_fixed';
-  ELSIF NEW.state IN ('finished', 'stopped')
-      OR NOT EXISTS (SELECT 1 FROM core_journey j JOIN core_journey_version v ON v.journey_id = j.id WHERE j.id = NEW.journey_id AND v.id = NEW.version_id AND j.status = 'live') THEN
+  ELSIF NEW.state IN ('finished', 'stopped') OR NOT EXISTS (SELECT 1 FROM core_journey j
+      JOIN core_journey_version v ON v.journey_id = j.id WHERE j.id = NEW.journey_id
+      AND v.id = NEW.version_id AND j.status = 'live') THEN
     RAISE EXCEPTION 'core_journey_not_live';
   END IF;
   RETURN NEW;
@@ -224,7 +234,8 @@ BEGIN
       OR NEW.cause_record IS DISTINCT FROM OLD.cause_record
       OR OLD.state IN ('finished', 'stopped') OR (NEW.version_id IS DISTINCT FROM OLD.version_id
       AND NOT EXISTS (SELECT 1 FROM core_journey_version v WHERE v.id = NEW.version_id
-      AND v.journey_id = OLD.journey_id AND v.number > (SELECT o.number FROM core_journey_version o WHERE o.id = OLD.version_id))) THEN
+      AND v.journey_id = OLD.journey_id AND v.number > (SELECT o.number FROM core_journey_version o
+      WHERE o.id = OLD.version_id))) THEN
     RAISE EXCEPTION 'core_journey_entry_fixed';
   END IF;
   RETURN NEW;
@@ -271,7 +282,8 @@ BEGIN
       AND v.expires_at > NEW.created_at) >= 3 THEN
     RAISE EXCEPTION 'core_screen_version_too_many_open';
   END IF;
-  IF coalesce((SELECT d.versions FROM core_screen_day d WHERE d.day = CAST(NEW.created_at AT TIME ZONE 'UTC' AS date)), 0) >= 50 THEN
+  IF coalesce((SELECT d.versions FROM core_screen_day d
+      WHERE d.day = CAST(NEW.created_at AT TIME ZONE 'UTC' AS date)), 0) >= 50 THEN
     RAISE EXCEPTION 'core_screen_version_day_full';
   END IF;
   RETURN NEW;
@@ -306,7 +318,10 @@ CREATE TRIGGER core_screen_version_11_sealed_fixed BEFORE UPDATE ON core_screen_
 -- core_screen_version_seal (1490)
 CREATE FUNCTION core_screen_version_seal() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NEW.file_count != (SELECT count(*) FROM core_screen_version_file f WHERE f.version_id = NEW.id) OR NEW.total_bytes != (SELECT coalesce(sum(f.size), 0) FROM core_screen_version_file f WHERE f.version_id = NEW.id) OR NOT EXISTS (SELECT 1 FROM core_screen_version_file f WHERE f.version_id = NEW.id AND f.path = NEW.entry) THEN
+  IF NEW.file_count != (SELECT count(*) FROM core_screen_version_file f
+      WHERE f.version_id = NEW.id) OR NEW.total_bytes != (SELECT coalesce(sum(f.size), 0) FROM core_screen_version_file f
+      WHERE f.version_id = NEW.id) OR NOT EXISTS (SELECT 1 FROM core_screen_version_file f
+      WHERE f.version_id = NEW.id AND f.path = NEW.entry) THEN
     RAISE EXCEPTION 'core_screen_version_seal_mismatch';
   END IF;
   RETURN NEW;
@@ -338,7 +353,8 @@ CREATE TRIGGER core_screen_version_delete BEFORE DELETE ON core_screen_version
 CREATE FUNCTION core_screen_version_file_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM core_screen_version v WHERE v.id = NEW.version_id
-      AND v.state = 'open') OR NOT EXISTS (SELECT 1 FROM core_screen_blob b WHERE b.sha256 = NEW.sha256 AND b.size = NEW.size) THEN
+      AND v.state = 'open') OR NOT EXISTS (SELECT 1 FROM core_screen_blob b
+      WHERE b.sha256 = NEW.sha256 AND b.size = NEW.size) THEN
     RAISE EXCEPTION 'core_screen_version_file_refused';
   END IF;
   RETURN NEW;
@@ -380,7 +396,8 @@ BEGIN
       OR b.object_key = NEW.object_key) THEN
     RETURN NULL;
   END IF;
-  IF coalesce((SELECT d.bytes FROM core_screen_day d WHERE d.day = CAST(NEW.stored_at AT TIME ZONE 'UTC' AS date)), 0) + NEW.size > 262144000 THEN
+  IF coalesce((SELECT d.bytes FROM core_screen_day d
+      WHERE d.day = CAST(NEW.stored_at AT TIME ZONE 'UTC' AS date)), 0) + NEW.size > 262144000 THEN
     RAISE EXCEPTION 'core_screen_day_full';
   END IF;
   RETURN NEW;
@@ -409,7 +426,8 @@ BEGIN
 END
 $$;
 CREATE TRIGGER core_screen_blob_update BEFORE UPDATE ON core_screen_blob
-  FOR EACH ROW WHEN (NEW.sha256 != OLD.sha256 OR NEW.size != OLD.size OR NEW.object_key != OLD.object_key)
+  FOR EACH ROW WHEN (NEW.sha256 != OLD.sha256 OR NEW.size != OLD.size
+      OR NEW.object_key != OLD.object_key)
   EXECUTE FUNCTION core_screen_blob_update();
 
 -- core_screen_blob_delete (1490): its WHEN reads a table, so it is in the function
@@ -436,10 +454,12 @@ BEGIN
         AND v.state = 'open') THEN
       RAISE EXCEPTION 'core_screen_version_not_open';
     END IF;
-    IF (SELECT count(*) FROM core_screen_version_upload u WHERE u.version_id = NEW.version_id) >= 1000 THEN
+    IF (SELECT count(*) FROM core_screen_version_upload u
+        WHERE u.version_id = NEW.version_id) >= 1000 THEN
       RAISE EXCEPTION 'core_screen_version_too_many_files';
     END IF;
-    IF (SELECT coalesce(sum(u.size), 0) FROM core_screen_version_upload u WHERE u.version_id = NEW.version_id) + NEW.size > 52428800 THEN
+    IF (SELECT coalesce(sum(u.size), 0) FROM core_screen_version_upload u
+        WHERE u.version_id = NEW.version_id) + NEW.size > 52428800 THEN
       RAISE EXCEPTION 'core_screen_version_too_large';
     END IF;
   END IF;

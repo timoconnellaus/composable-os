@@ -203,7 +203,8 @@ CREATE TRIGGER core_write_guard_check BEFORE INSERT ON core_write_guard
 -- core_billable_claim_insert (1070): its WHEN reads a table, so it is in the function
 CREATE FUNCTION core_billable_claim_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM core_invoice_line l JOIN core_invoice i ON i.id = l.invoice_id WHERE l.id = NEW.invoice_line_id AND l.invoice_id = NEW.invoice_id AND i.state = 'draft') THEN
+  IF NOT EXISTS (SELECT 1 FROM core_invoice_line l JOIN core_invoice i ON i.id = l.invoice_id
+      WHERE l.id = NEW.invoice_line_id AND l.invoice_id = NEW.invoice_id AND i.state = 'draft') THEN
     RAISE EXCEPTION 'core_billable_claim_not_draft';
   END IF;
   RETURN NEW;

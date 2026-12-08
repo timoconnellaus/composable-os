@@ -11,7 +11,8 @@
 CREATE FUNCTION core_checklist_run_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW.state != 'open' OR NEW.closed_at IS NOT NULL OR NEW.closed_by IS NOT NULL
-      OR NEW.missed_steps IS NOT NULL OR EXISTS (SELECT 1 FROM core_checklist_run r WHERE r.id = NEW.id OR (r.object_type = NEW.object_type AND r.record_id = NEW.record_id)) THEN
+      OR NEW.missed_steps IS NOT NULL OR EXISTS (SELECT 1 FROM core_checklist_run r
+      WHERE r.id = NEW.id OR (r.object_type = NEW.object_type AND r.record_id = NEW.record_id)) THEN
     RAISE EXCEPTION 'core_checklist_fixed';
   END IF;
   RETURN NEW;
@@ -55,7 +56,8 @@ CREATE TRIGGER core_checklist_run_12_update BEFORE UPDATE ON core_checklist_run
 -- core_checklist_run_delete (0815)
 CREATE FUNCTION core_checklist_run_delete() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF OLD.state != 'open' OR EXISTS (SELECT 1 FROM core_checklist_tick t WHERE t.run_id = OLD.id) THEN
+  IF OLD.state != 'open' OR EXISTS (SELECT 1 FROM core_checklist_tick t
+      WHERE t.run_id = OLD.id) THEN
     RAISE EXCEPTION 'core_checklist_closed';
   END IF;
   RETURN OLD;
@@ -70,10 +72,9 @@ CREATE FUNCTION core_checklist_day_run_insert() RETURNS trigger LANGUAGE plpgsql
 BEGIN
   IF (NEW.object_type = 'checklist.day') != (NEW.doers_kind IS NOT NULL)
       OR (NEW.doers_kind = 'staff' AND NEW.doers_value IS NOT NULL)
-      OR (NEW.doers_kind IN ('role', 'grant')
-      AND NEW.doers_value IS NULL) OR (NEW.object_type != 'checklist.day'
-      AND NEW.due_at IS NOT NULL) OR (NEW.object_type = 'checklist.day'
-      AND NEW.account_id IS NOT NULL) THEN
+      OR (NEW.doers_kind IN ('role', 'grant') AND NEW.doers_value IS NULL)
+      OR (NEW.object_type != 'checklist.day' AND NEW.due_at IS NOT NULL)
+      OR (NEW.object_type = 'checklist.day' AND NEW.account_id IS NOT NULL) THEN
     RAISE EXCEPTION 'core_checklist_fixed';
   END IF;
   RETURN NEW;
@@ -95,7 +96,8 @@ BEGIN
 END
 $$;
 CREATE TRIGGER core_checklist_run_11_checklist_day_run_missed BEFORE UPDATE ON core_checklist_run
-  FOR EACH ROW WHEN (OLD.object_type = 'checklist.day' AND OLD.state = 'open' AND NEW.state = 'missed')
+  FOR EACH ROW WHEN (OLD.object_type = 'checklist.day' AND OLD.state = 'open'
+      AND NEW.state = 'missed')
   EXECUTE FUNCTION core_checklist_day_run_missed();
 
 -- core_checklist_day_run_update (1550): granted_permissions is a JSON array of permission names; ? is SQLite's json_each … value =

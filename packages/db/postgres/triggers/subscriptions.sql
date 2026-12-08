@@ -22,7 +22,9 @@ CREATE TRIGGER core_subscription_stale BEFORE UPDATE OF state, cancel_at_period_
 -- core_subscription_trial_one (0531): its WHEN reads a table, so it is in the function
 CREATE FUNCTION core_subscription_trial_one() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM core_subscription_trial t WHERE t.holder_person_id = NEW.holder_person_id AND t.plan_object = NEW.plan_object AND (t.used_at IS NOT NULL OR t.released_at IS NULL)) THEN
+  IF EXISTS (SELECT 1 FROM core_subscription_trial t
+      WHERE t.holder_person_id = NEW.holder_person_id AND t.plan_object = NEW.plan_object
+      AND (t.used_at IS NOT NULL OR t.released_at IS NULL)) THEN
     RAISE EXCEPTION 'core_subscription_trial_taken';
   END IF;
   RETURN NEW;
@@ -74,7 +76,8 @@ BEGIN
 END
 $$;
 CREATE TRIGGER core_subscription_offer_11_one_page BEFORE UPDATE OF checkout_id ON core_subscription_offer
-  FOR EACH ROW WHEN (NEW.checkout_id IS NOT NULL AND (OLD.checkout_id IS NOT NULL OR OLD.subscription_id IS NOT NULL OR OLD.withdrawn_at IS NOT NULL))
+  FOR EACH ROW WHEN (NEW.checkout_id IS NOT NULL AND (OLD.checkout_id IS NOT NULL
+      OR OLD.subscription_id IS NOT NULL OR OLD.withdrawn_at IS NOT NULL))
   EXECUTE FUNCTION core_subscription_offer_one_page();
 
 -- core_subscription_offer_stale (0532)
@@ -105,7 +108,8 @@ BEGIN
 END
 $$;
 CREATE TRIGGER core_allowance_refuse_spend BEFORE UPDATE OF used ON core_allowance_period
-  FOR EACH ROW WHEN (NEW.uses IS NOT NULL AND NEW.used > NEW.uses AND NEW.used > OLD.used AND NEW.rekeyed = OLD.rekeyed)
+  FOR EACH ROW WHEN (NEW.uses IS NOT NULL AND NEW.used > NEW.uses AND NEW.used > OLD.used
+      AND NEW.rekeyed = OLD.rekeyed)
   EXECUTE FUNCTION core_allowance_refuse_spend();
 
 -- core_allowance_use ------------------------------------------------------------------------------
@@ -156,7 +160,8 @@ CREATE TRIGGER core_allowance_refuse_use BEFORE INSERT ON core_allowance_use
 -- core_subscription_cool_off_one (0856): its WHEN reads a table, so it is in the function
 CREATE FUNCTION core_subscription_cool_off_one() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM core_subscription_cool_off WHERE subscription_id = NEW.subscription_id) THEN
+  IF EXISTS (SELECT 1 FROM core_subscription_cool_off
+      WHERE subscription_id = NEW.subscription_id) THEN
     RAISE EXCEPTION 'core_cool_off_exists';
   END IF;
   RETURN NEW;
@@ -169,14 +174,17 @@ CREATE TRIGGER core_subscription_cool_off_one BEFORE INSERT ON core_subscription
 -- core_subscription_cool_off_once (0856)
 CREATE FUNCTION core_subscription_cool_off_once() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM core_subscription_cool_off WHERE holder_person_id = NEW.holder_person_id AND state = 'ended' AND subscription_id != NEW.subscription_id) THEN
+  IF EXISTS (SELECT 1 FROM core_subscription_cool_off
+      WHERE holder_person_id = NEW.holder_person_id AND state = 'ended'
+      AND subscription_id != NEW.subscription_id) THEN
     RAISE EXCEPTION 'core_cool_off_used';
   END IF;
   RETURN NEW;
 END
 $$;
 CREATE TRIGGER core_subscription_cool_off_11_once BEFORE UPDATE OF state ON core_subscription_cool_off
-  FOR EACH ROW WHEN (NEW.holder_person_id IS NOT NULL AND NEW.state = 'ended' AND OLD.state != 'ended')
+  FOR EACH ROW WHEN (NEW.holder_person_id IS NOT NULL AND NEW.state = 'ended'
+      AND OLD.state != 'ended')
   EXECUTE FUNCTION core_subscription_cool_off_once();
 
 -- core_subscription_cool_off_final (0856)
@@ -186,7 +194,8 @@ BEGIN
 END
 $$;
 CREATE TRIGGER core_subscription_cool_off_10_final BEFORE UPDATE OF state ON core_subscription_cool_off
-  FOR EACH ROW WHEN ((OLD.state = 'ended' AND NEW.state != 'ended') OR (OLD.state = 'lapsed' AND NEW.state NOT IN ('lapsed', 'ended')))
+  FOR EACH ROW WHEN ((OLD.state = 'ended' AND NEW.state != 'ended') OR (OLD.state = 'lapsed'
+      AND NEW.state NOT IN ('lapsed', 'ended')))
   EXECUTE FUNCTION core_subscription_cool_off_final();
 
 -- core_subscription_checkout ----------------------------------------------------------------------
