@@ -100,9 +100,7 @@ export interface DeployablePackage {
 /**
  * Workers with a wrangler.jsonc that are not part of a deployment: the landing page
  * (the Composable OS site, ADR 0191) is deployed on its own by .github/workflows/marketing.yml, the
- * docs site (ADR 0930) by .github/workflows/docs.yml, and
- * the hosted control plane (hosts/crm/apps/control: crm-control and crm-dispatch, ADR 0210) is our own
- * service, deployed by docs/saas-go-live.md, never part of a customer's deployment. The proof Worker
+ * docs site (ADR 0930) by .github/workflows/docs.yml. The proof Worker
  * of a client's database (apps/client-db-proof, stage 66 step 1, ADR 0612) is a measurement,
  * deployed only by hand by .github/workflows/client-db-proof.yml. The Worker that holds clients'
  * databases (apps/client-db, stage 66 step 2, ADR 0614), the operator's Worker (apps/operator,

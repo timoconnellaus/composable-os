@@ -657,7 +657,8 @@ Working in parallel).
 
 - **Step 7** — not built — needs: step 6 — Docs, the docs site, the site, skills and ADR notes
 
-- **Step 8** — not built — The stage 10 control plane deleted, with the namespace path and the control channel (supersedes COS-69)
+- **Step 8** — in progress — branch `feat/s92-8-delete-control-plane` — The stage 10 control plane deleted, with the namespace path and the control channel (supersedes COS-69): `hosts/crm/apps/control`, its CI job and `docs/saas-go-live.md` gone; `DeploymentState` without `dispatchNamespace`, `tags` or `hostnameMode: "dispatch"`, `CloudflareClient` and the fake without a namespace; `channel.ts`, `hosted-admin.ts`, `COS_CONTROL_URL` and `COS_CONTROL_KEY` gone, Settings → AI always the Cloudflare API; no migration, no ADR (ADR 0250 amended).
+  `COS_TENANT_ID` kept: the code a fleet runs reads it (`platformConfig` in `packages/core/src/ai/platform.ts`, Platform AI's tenant tag, and `aiEnvView`), and Platform AI's other vars are the fleet's shared ones (`client-env-names.ts`); but nothing sets it on the fleet's path (the deploy engine, `cos fleet`, `cos client`), and a fleet's client environment leaves it out as the host's, so Platform AI cannot be on for a fleet's client as built. Deleting it would be deleting Platform AI's tag (ADR 0213), not the control plane's.
 
 ## Questions for the owner
 

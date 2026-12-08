@@ -1,8 +1,6 @@
 // AI Gateway provisioning (ADR 0180): with the `ai` feature on, every self-hosted deployment gets
 // its own AI Gateway, and every model call goes through it (Workers AI over REST with payload
-// logging off, ADR 0330, else the binding; other providers through its unified endpoint). Hosted
-// deployments have `aiGateway: false` and use the control plane's shared Platform AI gateway
-// instead (ADR 0213 amendment). Used by
+// logging off, ADR 0330, else the binding; other providers through its unified endpoint). Used by
 // `create-composable-os` (install and repair) and by runUpdate (`cos upgrade` and the self-updater), so an
 // upgrade creates whatever is missing.
 //
@@ -20,7 +18,7 @@
 // AI Gateway permissions): the deployment keeps working, with Workers AI called directly.
 // Provider keys (BYOK) are stored by CloudflareClient.setGatewayProviderKey.
 import { CloudflareApiError, type CloudflareClient, gatewaySettingsOf } from "./cloudflare.ts";
-import { type DeploymentState, featureOn, type Log, scriptsApi } from "./deploy.ts";
+import { type DeploymentState, featureOn, type Log } from "./deploy.ts";
 import type { ReleaseManifest } from "./manifest.ts";
 
 export const GATEWAY_ID_VAR = "AI_GATEWAY_ID";
@@ -323,8 +321,7 @@ export async function provisionAiGateway(
       );
     }
   } else {
-    const scriptApi = scriptsApi(api, state);
-    const scripts = new Set((await scriptApi.listScripts(accountId)).map((s) => s.id));
+    const scripts = new Set((await api.listScripts(accountId)).map((s) => s.id));
     let missing = false;
     for (const worker of workers) {
       const deployed = workerName(state, worker);
@@ -332,7 +329,7 @@ export async function provisionAiGateway(
         missing = true;
         break;
       }
-      if (!(await scriptApi.listSecrets(accountId, deployed)).includes(GATEWAY_TOKEN_SECRET)) {
+      if (!(await api.listSecrets(accountId, deployed)).includes(GATEWAY_TOKEN_SECRET)) {
         missing = true;
         break;
       }

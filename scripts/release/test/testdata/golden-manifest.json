@@ -757,11 +757,6 @@
           "type": "plain_text"
         },
         {
-          "name": "COS_CONTROL_URL",
-          "text": "",
-          "type": "plain_text"
-        },
-        {
           "name": "COS_RELEASE_REPO",
           "text": "",
           "type": "plain_text"
@@ -1052,7 +1047,7 @@
           "source": "user"
         }
       ],
-      "sha256": "3668e5766d479ffabc66f34f49ad98423beca55976d2267947f6218fb4c60678"
+      "sha256": "742ede9fc20348e9495055d53fd7d67628d5cedca71f5727ec287ca0354053ae"
     },
     {
       "bindings": [

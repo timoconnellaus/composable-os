@@ -6,7 +6,6 @@ packages:
   - blocks
   - hosts
   - products
-  - hosts/*/apps/*
   - evals/*
   - scripts/release
 
