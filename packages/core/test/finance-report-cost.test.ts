@@ -3,71 +3,33 @@
 // 1153) and nothing of the months either side, in a handful of statements with a few bound
 // parameters each (D1: 100 a statement; the local runtime enforces none); the close of that month
 // is one batch well under D1's 1,000 statements.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { closePlan, MAX_CLOSE_STATEMENTS, periodBook, readGuards } from "../src/finance/close.ts";
 import { monthRange } from "../src/finance/day.ts";
 import { type ActingUser, invokeByName, newId } from "../src/index.ts";
 import type { HandlerContext } from "../src/operation.ts";
-import { rawSql } from "./database.ts";
+import { dialect, meterDatabase, rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
-import { meterRowsRead } from "./rows-read-meter.ts";
 
 const ZONE = "Europe/London";
 const ORDERS = 50_000;
 const NOW = "2026-04-02T12:00:00.000Z";
 
-let statements = 0;
-let maxParams = 0;
-/** env.DB, counting statements and the most parameters any one binds. */
-function counting(binding: D1Database): D1Database {
-  return new Proxy(binding, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") {
-                  return (...args: unknown[]) => {
-                    maxParams = Math.max(maxParams, args.length);
-                    return wrap(s.bind(...args));
-                  };
-                }
-                if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                  return async (...args: unknown[]) => {
-                    statements += 1;
-                    return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  };
-                }
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      if (prop === "batch") {
-        return async (list: D1PreparedStatement[]) => {
-          statements += list.length;
-          return target.batch(list);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-}
-
-const meter = meterRowsRead(env.DB);
-const metered = createCrmDb(counting(meter.db));
+/** The meter (test/database.ts): statements, the values each binds and, on D1, rows read. */
+const meter = meterDatabase();
+const metered = meter.db;
+const maxParams = () => Math.max(0, ...meter.bound);
 
 /** `n` paid orders of one line each, paid in [from, from + span) seconds, ids `ord_<prefix>…`. */
 async function seed(prefix: string, n: number, from: string, span: number) {
   const start = Date.parse(from) / 1000;
   const series = `WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < ${n})`;
-  const at = `strftime('%Y-%m-%dT%H:%M:%fZ', ${start} + ((i - 1) * ${span}) / ${n}, 'unixepoch')`;
+  // A bigint product: 50,000 rows by a month of seconds is past a 32-bit integer on Postgres.
+  const seconds = `${start} + ((i - 1) * CAST(${span} AS bigint)) / ${n}`;
+  const at =
+    dialect === "postgres"
+      ? `to_timestamp(${seconds})`
+      : `strftime('%Y-%m-%dT%H:%M:%fZ', ${seconds}, 'unixepoch')`;
   await rawSql.batch([
     rawSql.statement(`INSERT INTO core_order (id, currency, total, paid, state, placed_as, tax_amount, tax_country,
          created_at, updated_at)
@@ -104,14 +66,12 @@ beforeAll(async () => {
 
 async function readMarch() {
   meter.reset();
-  statements = 0;
-  maxParams = 0;
   const out = (await invokeByName(
     "finance.report",
     { report: "sales", month: "2026-03" },
     context(admin, { db: metered, clock: () => new Date(NOW) }),
   )) as { totals: Record<string, number> };
-  return { out, rows: meter.rows, statements, maxParams };
+  return { out, rows: meter.rowsRead, statements: meter.statements, maxParams: maxParams() };
 }
 
 describe("the cost of a month of 50,000 orders", () => {
@@ -119,8 +79,9 @@ describe("the cost of a month of 50,000 orders", () => {
     const first = await readMarch();
     expect(first.out.totals).toMatchObject({ sold: ORDERS * 1200, tax: ORDERS * 200 });
     // The payments, then each order (its person, its first payment) and its lines by id from one
-    // JSON parameter: about eleven rows read an order, all of them the month's.
-    expect(first.rows).toBeLessThan(ORDERS * 12);
+    // JSON parameter: about eleven rows read an order, all of them the month's (D1's rows_read;
+    // Postgres reports none, so there the statements and the totals hold it).
+    if (first.rows !== null) expect(first.rows).toBeLessThan(ORDERS * 12);
     expect(first.statements).toBeLessThanOrEqual(30);
     expect(first.maxParams).toBeLessThanOrEqual(20);
     // February and April gain 20,000 orders each: March's report reads no more than it did.
@@ -128,7 +89,11 @@ describe("the cost of a month of 50,000 orders", () => {
     await seed("a", 20_000, "2026-04-01T00:00:00.000Z", 86_400);
     const again = await readMarch();
     expect(again.out.totals).toEqual(first.out.totals);
-    expect(Math.abs(again.rows - first.rows)).toBeLessThan(200);
+    // No more statements than the first (a cold call's reads of the schema included).
+    expect(again.statements).toBeLessThanOrEqual(first.statements);
+    if (again.rows !== null && first.rows !== null) {
+      expect(Math.abs(again.rows - first.rows)).toBeLessThan(200);
+    }
   }, 120_000);
 
   it("its close is one batch of a few hundred statements", async () => {
@@ -146,13 +111,13 @@ describe("the cost of a month of 50,000 orders", () => {
       guardValues: await readGuards(ctx.db, book.guards),
     });
     expect(plan.statements.length).toBeLessThan(MAX_CLOSE_STATEMENTS / 2);
-    statements = 0;
+    meter.reset();
     await invokeByName(
       "finance.close",
       { month: "2026-03" },
       context(admin, { db: metered, clock: () => new Date(NOW) }),
     );
-    expect(statements).toBeLessThan(1000);
+    expect(meter.statements).toBeLessThan(1000);
   }, 120_000);
 
   it("a month's refunds are looked up through their own orders, not every payment (the review of PR #423)", async () => {
@@ -167,11 +132,11 @@ describe("the cost of a month of 50,000 orders", () => {
         { report: "refunds", month: "2026-05" },
         context(admin, { db: metered, clock: june }),
       );
-      const preview = meter.rows;
+      const preview = meter.rowsRead;
       const book = await periodBook(ctx, range);
       meter.reset();
       await readGuards(ctx.db, book.guards);
-      return { preview, guards: meter.rows };
+      return { preview, guards: meter.rowsRead };
     };
     const before = await cost();
     // Fifty refunds in May of March's orders: each is checked against its own order's payments.
@@ -188,6 +153,9 @@ describe("the cost of a month of 50,000 orders", () => {
       );
     }
     const after = await cost();
+    // D1's rows_read only: Postgres reports no rows read (the case still runs both reads there).
+    if (after.preview === null || before.preview === null) return;
+    if (after.guards === null || before.guards === null) return;
     // Without the order index each refund read every one of the 90,000 payments (4.5 million).
     expect(after.preview - before.preview).toBeLessThan(5_000);
     expect(after.guards - before.guards).toBeLessThan(5_000);

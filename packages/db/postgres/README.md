@@ -406,6 +406,7 @@ path to a number of statements, or drops its rows case with the reason (the spec
 | `db` | the handle to give the code: `context(user, { db: meter.db })` |
 | `reset()` | zeroes the counts before the call measured |
 | `statements`, `roundTrips` | since the reset: what a test asserts, the same number on both runs |
+| `largestRoundTrip` | the most statements one round trip ran (the largest batch) |
 | `log`, `bound` | each statement's SQL and bound values (D1's 100 a statement) |
 | `schemaScans` | statements reading the catalogue (`sqlite_master`, `pg_catalog`); a cold call may read it once |
 | `rowsRead` | D1's `rows_read` without the catalogue's scans; `null` on Postgres; goes at the switch |

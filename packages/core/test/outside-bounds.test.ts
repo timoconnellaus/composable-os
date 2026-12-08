@@ -3,67 +3,26 @@
 // 5 terms a compound SELECT; the local runtime enforces none of them, so this counts statements
 // and parameters at two sizes of copy: an erase costs the same whatever the copy holds, and a
 // removal stays within its bound, in passes that resume when a copy is bigger than one call's.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
 import { finishOutsideRemoval, planRemoval, REMOVE_MAX_STATEMENTS } from "../src/outside/remove.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
-let queries = 0;
-let maxParams = 0;
-let compound = 0;
-
-/** env.DB, counting statements, the most parameters any one binds, and compound SELECT terms. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        // UNION / INTERSECT / EXCEPT terms in one statement (a recursive CTE's own is one).
-        compound = Math.max(
-          compound,
-          (query.match(/\b(UNION|INTERSECT|EXCEPT)\b/gi) ?? []).length + 1,
-        );
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") {
-                return (...args: unknown[]) => {
-                  maxParams = Math.max(maxParams, args.length);
-                  return wrap(s.bind(...args));
-                };
-              }
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        return target.batch(statements);
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+/** The meter (test/database.ts): statements and the values each binds, the same on both runs. */
+const meter = meterDatabase();
+const db = meter.db;
+const maxParams = () => Math.max(0, ...meter.bound);
+/** The most UNION / INTERSECT / EXCEPT terms in one statement (a recursive CTE's own is one). */
+const compound = () =>
+  Math.max(
+    0,
+    ...meter.log.map((s) => (s.sql.match(/\b(UNION|INTERSECT|EXCEPT)\b/gi) ?? []).length + 1),
+  );
 const NOW = "2026-11-24T09:00:00.000Z";
 
 function reset() {
-  queries = 0;
-  maxParams = 0;
-  compound = 0;
+  meter.reset();
 }
 
 const ctx = (user: ActingUser) => ({ ...context(user), db, clock: () => new Date(NOW) });
@@ -120,17 +79,17 @@ async function seed(size: number, tag: string, personId: string, address: string
     `${tag}-p0`,
   );
   await run(
-    "INSERT INTO core_outside_membership_type (ref, list_id, name, kind, active) VALUES ('t-unlimited', ?, 'Unlimited', 'membership', 1)",
+    "INSERT INTO core_outside_membership_type (ref, list_id, name, kind, active) VALUES ('t-unlimited', ?, 'Unlimited', 'membership', true)",
     members,
   );
   await run(
     `${series(size)} INSERT INTO core_outside_membership (ref, list_id, person_ref, type_ref, name, kind, status, renews)
-     SELECT ?1 || '-m' || i, ?2, ?1 || '-p' || i, 't-unlimited', 'Unlimited', 'membership', 'live', 1 FROM s`,
+     SELECT ?1 || '-m' || i, ?2, ?1 || '-p' || i, 't-unlimited', 'Unlimited', 'membership', 'live', true FROM s`,
     tag,
     members,
   );
   await run(
-    "INSERT INTO core_outside_staff (ref, list_id, display_name, active) VALUES (?, ?, 'Coach', 1)",
+    "INSERT INTO core_outside_staff (ref, list_id, display_name, active) VALUES (?, ?, 'Coach', true)",
     `${tag}-coach`,
     timetable,
   );
@@ -186,9 +145,9 @@ describe("an erase over a large copy", () => {
         bookingSystem?: { deletedLinked: number };
       };
       expect(out.bookingSystem?.deletedLinked).toBe(1);
-      cost.push(queries);
-      expect(maxParams).toBeLessThanOrEqual(100);
-      expect(compound).toBeLessThanOrEqual(5);
+      cost.push(meter.statements);
+      expect(maxParams()).toBeLessThanOrEqual(100);
+      expect(compound()).toBeLessThanOrEqual(5);
       // Theirs is gone; everyone else's stays.
       expect(
         await rawSql.first<{ n: number }>(
@@ -199,7 +158,7 @@ describe("an erase over a large copy", () => {
       expect(await rows("core_outside_person")).toBe(size - 1);
       expect(await rows("core_outside_booking")).toBe(size * 2 - 2);
       const left = await rawSql.first<{ n: number }>(
-        "SELECT count(*) AS n FROM core_outside_match WHERE candidates LIKE ?",
+        "SELECT count(*) AS n FROM core_outside_match WHERE CAST(candidates AS text) LIKE ?",
         `%${person}%`,
       );
       expect(left?.n).toBe(0);
@@ -224,9 +183,9 @@ describe("removing a large copy", () => {
         rows: number;
       };
       expect(out.done).toBe(true);
-      cost.push(queries);
-      expect(maxParams).toBeLessThanOrEqual(100);
-      expect(compound).toBeLessThanOrEqual(5);
+      cost.push(meter.statements);
+      expect(maxParams()).toBeLessThanOrEqual(100);
+      expect(compound()).toBeLessThanOrEqual(5);
       for (const table of [
         "core_outside_person",
         "core_outside_membership",
@@ -259,7 +218,7 @@ describe("removing a large copy", () => {
         expect(deletes).toBeLessThanOrEqual(passes.maxStatements);
         reset();
         await db.batch(plan.statements);
-        expect(queries).toBeLessThanOrEqual(passes.maxStatements + 1);
+        expect(meter.statements).toBeLessThanOrEqual(passes.maxStatements + 1);
         made += 1;
         if (plan.remaining === 0) break;
         // Between passes the list is removed: what is left is no copy to any read.
@@ -371,6 +330,6 @@ describe("removing a large copy", () => {
     // Nothing to do: two reads.
     reset();
     expect(await finishOutsideRemoval(db, NOW)).toEqual({ rows: 0, remaining: 0 });
-    expect(queries).toBe(2);
+    expect(meter.statements).toBe(2);
   });
 });

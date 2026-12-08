@@ -427,6 +427,18 @@ class OneSyncUnit {
     // The client's own listener runs first, so the transaction status is read after it is set.
     wire.on("readyForQuery", this.#ready);
     wire.on("noData", this.#noData);
+    // pg-cloudflare's socket has no cork: each message would be a write of its own. The group is
+    // written as one buffer instead (submit is synchronous, so nothing else writes meanwhile).
+    const stream = wire.stream as Wire["stream"] & { write?: (data: Uint8Array) => boolean };
+    const gather = !stream.cork && typeof stream.write === "function";
+    const write = stream.write;
+    const chunks: Uint8Array[] = [];
+    if (gather) {
+      stream.write = (data: Uint8Array) => {
+        chunks.push(data);
+        return true;
+      };
+    }
     wire.stream.cork?.();
     try {
       for (const statement of this.#statements) {
@@ -445,6 +457,11 @@ class OneSyncUnit {
       wire.sync();
     } finally {
       wire.stream.uncork?.();
+      if (gather) {
+        delete stream.write;
+        if (stream.write !== write) stream.write = write;
+        if (chunks.length > 0) write?.call(stream, Buffer.concat(chunks));
+      }
     }
     return null;
   }

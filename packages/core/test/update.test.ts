@@ -2,7 +2,7 @@
 // runtime extension (AC5), channels (AC7), human-admin-only apply and rollback with history and
 // audit, the release cache, and the CLI fallback without a token. The real runtime (download,
 // verification, Cloudflare API) is tested in cos-app and packages/release.
-import { jsonColumn } from "@composable-os/db";
+import { jsonColumn, tableColumns } from "@composable-os/db";
 import type {
   Channel,
   DeploymentState,
@@ -20,7 +20,7 @@ import {
   type UpdaterRuntime,
 } from "../src/index.ts";
 import { rawSql } from "./database.ts";
-import { auditRows, context, createUser } from "./helpers.ts";
+import { auditRows, context, createUser, db } from "./helpers.ts";
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -95,9 +95,11 @@ async function resetRuns() {
 beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
-  const applied = await rawSql.all<{
-    name: string;
-  }>("SELECT name FROM core_migrations ORDER BY id");
+  // A Postgres test schema made from the baseline may record no migration (migrate.ts).
+  const recorded = (await tableColumns(db, "core_migrations")).length > 0;
+  const applied = recorded
+    ? await rawSql.all<{ name: string }>("SELECT name FROM core_migrations ORDER BY id")
+    : [];
   for (const [version, contract] of [
     ["1.0.0", { version: 1, supported: [1] }],
     ["1.1.0", { version: 1, supported: [1] }],

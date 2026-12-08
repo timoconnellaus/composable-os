@@ -12,13 +12,12 @@
 // It also counts what one call runs on D1 (the local runtime enforces neither 1,000 statements
 // per invocation nor 100 bound variables per statement): a fixed number, the same after another
 // pack with holders and an agreement point is installed.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import type { createCrmDb } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ActingUser, AttentionItem, CustomerPrincipal } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
-import { rawSql } from "./database.ts";
+import { dialect, meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, run } from "./order-fixtures.ts";
@@ -459,45 +458,14 @@ describe("me.attention lists the eight kinds (stage 48 criterion 3)", () => {
 });
 
 describe("me.attention is bounded (stage 48 criterion 4)", () => {
-  /** What one call ran on D1: each statement's bound variables. */
-  let ran: number[] = [];
-  // Made in the case: the Postgres run has no env.DB.
-  const counted = () =>
-    new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            const statement = target.prepare(query);
-            return new Proxy(statement, {
-              get(inner, name) {
-                if (name === "bind") {
-                  return (...values: unknown[]) => {
-                    ran.push(values.length);
-                    return inner.bind(...values);
-                  };
-                }
-                const value = Reflect.get(inner, name);
-                if (typeof value === "function") {
-                  if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                    ran.push(0);
-                  }
-                  return value.bind(inner);
-                }
-                return value;
-              },
-            });
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-  const countedDb = () => createCrmDb(counted());
+  /** The meter (test/database.ts): what one call ran, each statement's bound variables. */
+  const meter = meterDatabase();
+  const countedDb = () => meter.db;
 
   async function measure(buyer: Buyer = member): Promise<number[]> {
-    ran = [];
+    meter.reset();
     await attention(buyer, countedDb());
-    return ran;
+    return [...meter.bound];
   }
 
   it("reads a fixed number of statements, each well under 100 bound variables, whatever the packs", async () => {
@@ -663,7 +631,13 @@ describe("a document is listed as me.agreements.due answers it", () => {
     const doc = await liveDocument("Fixture tampered");
     const before = await attention(buyer);
     expect(before.items.some((i) => i.kind === "agree" && i.record.id === doc)).toBe(true);
-    await rawSql.run("DROP TRIGGER core_agreement_version_no_update");
+    // Postgres's trigger calls a function of its own (packages/db/postgres/triggers): it is turned
+    // off and on again rather than dropped and made again.
+    await rawSql.run(
+      dialect === "postgres"
+        ? "ALTER TABLE core_agreement_version DISABLE TRIGGER core_agreement_version_no_update"
+        : "DROP TRIGGER core_agreement_version_no_update",
+    );
     try {
       await rawSql.run(
         "UPDATE core_agreement_version SET body = ? WHERE document_id = ?",
@@ -671,11 +645,15 @@ describe("a document is listed as me.agreements.due answers it", () => {
         doc,
       );
     } finally {
-      await rawSql.run(`CREATE TRIGGER core_agreement_version_no_update
+      await rawSql.run(
+        dialect === "postgres"
+          ? "ALTER TABLE core_agreement_version ENABLE TRIGGER core_agreement_version_no_update"
+          : `CREATE TRIGGER core_agreement_version_no_update
          BEFORE UPDATE ON core_agreement_version
          BEGIN
            SELECT RAISE(ABORT, 'core_agreement_version_immutable');
-         END`);
+         END`,
+      );
     }
     const due = await run<{ people: { due: { documentId: string }[] }[] }>(
       "me.agreements.due",

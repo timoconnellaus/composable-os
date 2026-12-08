@@ -2,8 +2,7 @@
 // to one of its published forms through `intake.submit`; the host checks the form, the spam check,
 // the caps and the answers, and keeps one submission with the submitter's Person, as its own
 // change, in one batch. Real D1, real bindings; Cloudflare's Turnstile is a stand-in fetch.
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { catalogue, jsonColumn, tableColumns } from "@composable-os/db";
 import {
   ANSWERS_SCHEMA,
   QUESTIONS_MAX_BYTES,
@@ -27,7 +26,7 @@ import {
 } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
 import { call, outside } from "./customer-fixtures.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -836,11 +835,9 @@ describe("the honeypot, the fill time and the caps (criterion 9)", () => {
 
 describe("what is stored (criterion 10)", () => {
   it("no table written holds a client address, user agent or fingerprint", async () => {
-    const tables = (
-      await rawSql.all<{ name: string }>(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
-      )
-    ).map((r) => r.name);
+    const tables = (await catalogue(db, ["table"]))
+      .map((entry) => entry.name)
+      .filter((name) => !name.startsWith("sqlite_") && !name.startsWith("_cf_"));
     const counts = async () => {
       const out = new Map<string, number>();
       for (const t of tables) {
@@ -856,11 +853,7 @@ describe("what is stored (criterion 10)", () => {
     const written = tables.filter((t) => after.get(t) !== before.get(t));
     expect(written).toEqual(expect.arrayContaining([`x_${EXT}_submission`, "core_person"]));
     for (const table of written) {
-      const columns = (
-        await rawSql.all<{
-          name: string;
-        }>("SELECT name FROM pragma_table_info(?)", table)
-      ).map((c) => c.name);
+      const columns = await tableColumns(db, table);
       for (const column of columns) {
         expect(column, `${table}.${column}`).not.toMatch(
           /(^|_)ip($|_)|ip_address|remote_addr|user_agent|useragent|fingerprint|device/i,
@@ -992,47 +985,8 @@ describe("what one submission costs (D1: 1,000 statements a call, 100 bound valu
     );
     await rawSql.batch(earlier);
 
-    let statements = 0;
-    let batched = 0;
-    let maxBound = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(st, p) {
-                  if (p === "bind") {
-                    return (...args: unknown[]) => {
-                      maxBound = Math.max(maxBound, args.length);
-                      return wrap(st.bind(...args));
-                    };
-                  }
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                    return (...args: unknown[]) => {
-                      statements += 1;
-                      return (st[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                    };
-                  }
-                  const value = Reflect.get(st, p);
-                  return typeof value === "function" ? value.bind(st) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        if (prop === "batch") {
-          return (list: D1PreparedStatement[]) => {
-            statements += list.length;
-            batched = Math.max(batched, list.length);
-            return target.batch(list);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const meteredDb = createCrmDb(metered);
+    const meter = meterDatabase();
+    const meteredDb = meter.db;
     const opened = await call(
       "intake.open",
       { object: FORM, id: form },
@@ -1057,9 +1011,9 @@ describe("what one submission costs (D1: 1,000 statements a call, 100 bound valu
     );
     expect(sent).toEqual({ ok: true, value: { received: true } });
     // A new Person, the submission, a destination and a notice, in one batch.
-    expect(batched).toBeLessThan(40);
-    expect(statements).toBeLessThan(100);
-    expect(maxBound).toBeLessThan(100);
+    expect(meter.largestRoundTrip).toBeLessThan(40);
+    expect(meter.statements).toBeLessThan(100);
+    expect(Math.max(...meter.bound)).toBeLessThan(100);
   });
 });
 
@@ -1233,14 +1187,14 @@ describe("the review of PR #376", () => {
     );
     expect(bad).toMatchObject({ ok: false, error: { details: { rule: "answers" } } });
     const results = await rawSql.all<{ user_id: string | null; origin: string }>(
-      "SELECT user_id, origin FROM core_audit WHERE operation = 'intake.submit' AND outcome = 'error' AND (input LIKE ? OR input LIKE ?)",
+      "SELECT user_id, origin FROM core_audit WHERE operation = 'intake.submit' AND outcome = 'error' AND (CAST(input AS text) LIKE ? OR CAST(input AS text) LIKE ?)",
       `%${form}%`,
       `%${form2}%`,
     );
     expect(results).toHaveLength(2);
     for (const row of results) {
       expect(row.user_id).toBeNull();
-      expect(row.origin).not.toContain("ses_refused");
+      expect(JSON.stringify(row.origin)).not.toContain("ses_refused");
     }
   });
 
@@ -1384,26 +1338,17 @@ describe("personal links", () => {
 
   it("Needs your attention reads the same statements with six links as with one", async () => {
     const form = await makeForm({ answeredBy: "links", title: unique("Survey") });
-    let ran = 0;
-    const counted = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            ran += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const countedDb = createCrmDb(counted);
+    const meter = meterDatabase();
+    const countedDb = meter.db;
     const measure = async () => {
-      ran = 0;
+      meter.reset();
       const out = await call("me.attention", {}, outside(member, { db: countedDb }));
       expect(out.ok).toBe(true);
       const items = (out as { value: { items: { kind: string }[] } }).value.items;
-      return { ran, links: items.filter((i) => i.kind === "form_to_fill").length };
+      return {
+        ran: meter.statements,
+        links: items.filter((i) => i.kind === "form_to_fill").length,
+      };
     };
     await linkFor(member.personId, form, member.personId);
     const one = await measure();

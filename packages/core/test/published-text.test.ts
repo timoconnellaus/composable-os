@@ -5,8 +5,6 @@
 // not read. The minute cron fills the index for what was published before it and catches it up
 // when the declaration changes. A document of a thousand headings costs one publish the same few
 // statements as a short one.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { type ExtensionManifest, headingAnchors } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -19,7 +17,7 @@ import {
 import { SNIPPET_CLOSE, SNIPPET_OPEN } from "../src/operations/search.ts";
 import { publishWrites } from "../src/records/publish.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -304,25 +302,9 @@ describe("what one publish costs", () => {
 
   it("publishes and finds the last of 500 sections, in a bounded number of statements", async () => {
     const id = await create({ title: "Every step", body: long });
-    let prepared = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            prepared += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    await invoke(
-      "record.publish",
-      { object: PAGE, id },
-      context(admin, { db: createCrmDb(metered) }),
-    );
-    expect(prepared).toBeLessThan(100);
+    const meter = meterDatabase();
+    await invoke("record.publish", { object: PAGE, id }, context(admin, { db: meter.db }));
+    expect(meter.statements).toBeLessThan(100);
     const answer = await search("capybara");
     expect(answer.ok && answer.value.items[0]?.section.anchor).toBe(headingAnchors(long).at(-1));
     expect(answer.ok && answer.value.items[0]?.section.anchor).toBe("step-499");

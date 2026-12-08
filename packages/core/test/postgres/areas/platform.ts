@@ -28,10 +28,12 @@ export const area: PostgresArea = {
     "test/redact-env-names.test.ts",
     "test/redact.test.ts",
     "test/retention.test.ts",
+    "test/s35-6.test.ts",
     "test/setup.test.ts",
     "test/support.test.ts",
     "test/today-items.test.ts",
     "test/today-reach.test.ts",
+    "test/today.test.ts",
   ],
   knownFailures: {
     "test/support.test.ts": [
@@ -39,6 +41,17 @@ export const area: PostgresArea = {
       {
         name: "approve creates a separate support user until the grant expires; revoke ends it",
         until: "the platform area: the test reads core_audit.input with String() (jsonColumn)",
+      },
+    ],
+    // host.takings (Finance's salesTotal) is left out on Postgres, and so counts four statements more; cause not traced in step 9's first part.
+    "test/today.test.ts": [
+      {
+        name: "is Sales' net for the local day, a refund today of an older sale taken off",
+        until: "the finance area: salesTotal under Today's host.takings",
+      },
+      {
+        name: "an item that fails when read costs one failed statement, is left out, and is shown to admins",
+        until: "the finance area: salesTotal under Today's host.takings",
       },
     ],
   },

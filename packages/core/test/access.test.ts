@@ -6,8 +6,7 @@
 // (criterion 6). The stage 22 isolation suite covers the same callers directly and over HTTP
 // (isolation-suite.ts).
 
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import {
   type DocumentSchema,
   documentMediaReach,
@@ -39,7 +38,7 @@ import {
   readyVideo,
 } from "./access-fixtures.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -379,33 +378,12 @@ describe("holders read the holders' parts; no one else does (criteria 4, 5 and 7
     const course = getObject(COURSE);
     if (!course) throw new Error("no course");
     // The local runtime does not enforce D1's limit, so each statement's bound variables are counted.
-    const bound: number[] = [];
-    const counted = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            const statement = target.prepare(query);
-            const bind = statement.bind.bind(statement);
-            statement.bind = (...values: unknown[]) => {
-              bound.push(values.length);
-              return bind(...values);
-            };
-            return statement;
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    const meter = meterDatabase();
     const ids = [world.course, ...Array.from({ length: 199 }, (_, i) => `missing_${i}`)];
-    const held = await holdsAccess(
-      { db: createCrmDb(counted).query, principal: world.holder },
-      course,
-      ids,
-    );
+    const held = await holdsAccess({ db: meter.db.query, principal: world.holder }, course, ids);
     expect([...held]).toEqual([world.course]);
-    expect(bound.length).toBeGreaterThan(0);
-    expect(Math.max(...bound)).toBeLessThan(20);
+    expect(meter.statements).toBeGreaterThan(0);
+    expect(Math.max(...meter.bound)).toBeLessThan(20);
   });
 });
 
@@ -508,7 +486,7 @@ describe("the seam takes a third kind of source (criterion 6)", () => {
         }>`SELECT value FROM core_settings WHERE key = ${String(optionsOf(source).setting)}`.execute(
           query.db,
         );
-        const passes = JSON.parse(row.rows[0]?.value ?? "{}") as Record<string, string[]>;
+        const passes = jsonColumn(row.rows[0]?.value ?? "{}") as Record<string, string[]>;
         return new Set((passes[query.personId] ?? []).filter((id) => query.ids.includes(id)));
       },
     });

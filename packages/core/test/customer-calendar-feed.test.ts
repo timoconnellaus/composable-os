@@ -9,8 +9,6 @@
 // into another pack's field the customer cannot read. And what one fetch runs on D1.
 // The route (headers, the one 404, limits, the staff and customer tokens apart) is tested in
 // apps/app/test/customer-feed.test.ts. All names are fixture names.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -19,7 +17,7 @@ import {
   customerFeedEvents,
   readCustomerFeed,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 import {
@@ -650,48 +648,17 @@ describe("calendarEntry at the host's check (criterion 6)", () => {
 });
 
 describe("one fetch is bounded (D1's limits)", () => {
-  /** What one fetch ran on D1: each statement's bound variables. */
-  let ran: number[] = [];
-  // Made in the case: the Postgres run has no env.DB.
-  const counted = () =>
-    new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            const statement = target.prepare(query);
-            return new Proxy(statement, {
-              get(inner, name) {
-                if (name === "bind") {
-                  return (...values: unknown[]) => {
-                    ran.push(values.length);
-                    return inner.bind(...values);
-                  };
-                }
-                const value = Reflect.get(inner, name);
-                if (typeof value === "function") {
-                  if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                    ran.push(0);
-                  }
-                  return value.bind(inner);
-                }
-                return value;
-              },
-            });
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-  const countedDb = () => createCrmDb(counted());
+  /** The meter (test/database.ts): what one fetch ran, each statement's bound variables. */
+  const meter = meterDatabase();
+  const countedDb = () => meter.db;
 
   async function measure(token: string): Promise<number[]> {
     // Warm the schema cache first: a cold call's scan of sqlite_master is the schema's, not the
     // feed's (CONTRIBUTING.md, Working in parallel).
     await readCustomerFeed(db.query, token, NOW);
-    ran = [];
+    meter.reset();
     expect(await readCustomerFeed(countedDb().query, token, NOW)).not.toBe(null);
-    return ran;
+    return [...meter.bound];
   }
 
   it("the same statements, each well under 100 bound variables, for a long history and many children", async () => {
