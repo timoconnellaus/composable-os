@@ -54,7 +54,7 @@ const newLead = (values: Record<string, unknown>) =>
 
 async function auditDiff(recordId: string) {
   const row = await rawSql.first<{ diff: string; action: string }>(
-    "SELECT diff, action FROM core_audit_changes WHERE record_id = ? ORDER BY rowid LIMIT 1",
+    "SELECT diff, action FROM core_audit_changes WHERE record_id = ? ORDER BY id LIMIT 1",
     recordId,
   );
   return row ? { action: row.action, diff: jsonColumn(row.diff) } : null;
@@ -543,7 +543,7 @@ describe("assignment.apply", () => {
     ]);
     expect((await call<{ ownerId: string }>("person.get", { id: b.id })).ownerId).toBe(kim.id);
     const results = await rawSql.all<{ diff: string }>(
-      "SELECT diff FROM core_audit_changes WHERE record_id = ? ORDER BY rowid DESC LIMIT 1",
+      "SELECT diff FROM core_audit_changes WHERE record_id = ? ORDER BY id DESC LIMIT 1",
       a.id,
     );
     expect(jsonColumn(results[0]?.diff ?? "{}").ownerId).toMatchObject({

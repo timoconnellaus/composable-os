@@ -8,6 +8,7 @@ export const area: PostgresArea = {
     "test/any-staff-tools.test.ts",
     "test/api-contract.test.ts",
     "test/approval-names.test.ts",
+    "test/batch.test.ts",
     "test/by-hand.test.ts",
     "test/dry-run.test.ts",
     "test/gate.test.ts",
@@ -17,8 +18,21 @@ export const area: PostgresArea = {
     "test/pipeline.test.ts",
     "test/redact-env-names.test.ts",
     "test/redact.test.ts",
+    "test/support.test.ts",
   ],
   knownFailures: {
+    // Tagging a record: `ON CONFLICT ("name")` in src/records/tags.ts, where Postgres's unique key
+    // is on `lower(name)`.
+    "test/batch.test.ts": [
+      {
+        name: "sets fields and tags on every person, with a diff and timeline post each",
+        until: "the records area: ON CONFLICT in src/records/tags.ts",
+      },
+      {
+        name: "sets owner, industry, parent and tags, posting timeline changes for owner and parent",
+        until: "the records area: ON CONFLICT in src/records/tags.ts",
+      },
+    ],
     // Runs migration 0600, a data migration written in SQLite's SQL (json_set, json_extract) for
     // actions queued before the dry-run fix; Postgres's schema starts from the baseline.
     "test/dry-run.test.ts": [
@@ -37,6 +51,13 @@ export const area: PostgresArea = {
       // person.list orders by `display_name COLLATE NOCASE` (src/list.ts).
       {
         name: "does not audit human reads",
+        until: "the records area: COLLATE NOCASE in src/list.ts",
+      },
+    ],
+    // user.list orders by `name COLLATE NOCASE` (src/list.ts).
+    "test/support.test.ts": [
+      {
+        name: "approve creates a separate support user until the grant expires; revoke ends it",
         until: "the records area: COLLATE NOCASE in src/list.ts",
       },
     ],

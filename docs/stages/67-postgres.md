@@ -662,6 +662,23 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **Platform** (PR #836, branch `postgres-step-5-platform`): an approval's JSON columns read on
+  both (`operations/approval.ts` and `today/host.ts` parsed with a fallback, which on Postgres
+  silently gave the fallback: empty previews, no dependencies, wrong statuses); Today's pack items
+  as `jsonb_build_array` on Postgres and their pair read with `jsonColumn`; the retention setting
+  read with `jsonColumnOf`; the pending actions' compaction forked (`jsonb_agg`,
+  `jsonb_build_object`, `jsonb_array_elements`; its sizes on Postgres are of the `jsonb`'s text);
+  a support user's `email_verified` written `false`; tests' reads of `jsonb` columns with
+  `jsonColumn`, `retention.test.ts`'s fixtures in forms both run. 15 of 30 files on Postgres
+  (9 before), five cases known to fail until the records area, the foundation (`pipeline.ts`'s
+  read count) and step 10 (migration 0600). Left, waiting on others: the cost meters (#830:
+  `acting-user-cost`, `assignment`, `retention`, `rows-read`), the second client's database
+  (`client-scope`), the reconciler (step 7: `approval-names-visibility`, `permission-grants`),
+  `integrations/outbound.ts` (messaging: `approval-high-risk`, `reader-approval`),
+  `search.global` (records: `approvals`), `query.ts`'s `sqlite_master`, `notification.ts`'s
+  `INDEXED BY` and `finance/book.ts` (the three `today` files), `location.ts`'s NOCASE and
+  `customers/accounts.ts`'s `instr` (`setup`), `operations/import.ts` (`cross-flow`),
+  `orders/settings.ts` and `operations/agreement.ts` (`s35-6`).
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
