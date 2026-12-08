@@ -16,6 +16,8 @@ declare global {
     interface Env {
       DB: D1Database;
       TEST_MIGRATIONS: Migration[];
+      /** The local Postgres, in the Postgres run (vitest.postgres.config.ts, stage 67). */
+      HYPERDRIVE: Hyperdrive;
     }
   }
 }

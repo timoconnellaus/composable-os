@@ -47,6 +47,8 @@ import { fileURLToPath } from "node:url";
  * `group` names a package split across several shards; `after` runs once the tests pass.
  * `concurrency` caps how many packages run at once (as `pnpm test --concurrency=2` did).
  */
+// The shards that run a Postgres suite ("core 1/3", packages/core/scripts/test.mjs; and "the rest",
+// @composable-os/db) get the Postgres service container in .github/workflows/ci.yml, by name.
 const NAMED = [
   ...[1, 2, 3].map((i) => ({
     name: `core ${i}/3`,

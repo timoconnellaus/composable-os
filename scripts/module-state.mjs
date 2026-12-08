@@ -268,6 +268,10 @@ export const MODULE_STATE = {
     "the directory per host env; it keys every client's environment by client",
   ],
   "packages/db/src/handle.ts#databases": ["client", "the database each handle reaches, by handle"],
+  "packages/db/src/postgres.ts#identities": [
+    "client",
+    "one identity object per Postgres connection and client schema, what databaseOf gives a handle",
+  ],
   "packages/db/src/registry-hpke.ts#SEALING_SUITE": [
     "independent",
     "the HPKE suite: algorithms, no key",
