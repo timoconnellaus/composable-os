@@ -102,6 +102,8 @@ export const exportCsv = defineOperation({
     const text = (value: unknown, f: (typeof fields)[number]): string => {
       if (value === null || value === undefined) return "";
       if (f.multi) return jsonColumn<unknown[]>(value).map(String).join("; ");
+      // A flag as D1 reads it (1 or 0) on Postgres too, which the import reads back.
+      if (typeof value === "boolean") return value ? "1" : "0";
       // A time or a weekday as a person reads it (U14); the import reads it back.
       return formattedCell(f.format, value) ?? String(value);
     };

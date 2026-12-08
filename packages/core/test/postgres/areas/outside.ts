@@ -51,6 +51,7 @@ export const area: PostgresArea = {
     "test/user-email.test.ts",
     "test/user.test.ts",
     "test/visibility-one-seam.test.ts",
+    "test/visibility-staff-unchanged.test.ts",
   ],
   knownFailures: {
     "test/account-delete.test.ts": [
