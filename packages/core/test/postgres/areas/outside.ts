@@ -6,6 +6,8 @@ import type { PostgresArea } from "./area.ts";
 export const area: PostgresArea = {
   files: [
     "test/audiences.test.ts",
+    "test/contact-senders.test.ts",
+    "test/contact.test.ts",
     "test/customer-accounts.test.ts",
     "test/customer-email-change.test.ts",
     "test/customer-erase.test.ts",
@@ -13,14 +15,19 @@ export const area: PostgresArea = {
     "test/customer-staff.test.ts",
     "test/customer-tool-fields.test.ts",
     "test/customer-via.test.ts",
+    "test/device-caller.test.ts",
     "test/form-questions.test.ts",
+    "test/intake-links.test.ts",
     "test/native-redirects.test.ts",
     "test/outside-file-review.test.ts",
     "test/outside-file.test.ts",
     "test/outside.test.ts",
     "test/owner-client-approval.test.ts",
+    "test/public-limits.test.ts",
     "test/public-scope.test.ts",
     "test/signed-in-scope.test.ts",
+    "test/user-email.test.ts",
+    "test/user.test.ts",
     "test/visibility-one-seam.test.ts",
   ],
   knownFailures: {
@@ -28,6 +35,50 @@ export const area: PostgresArea = {
       // person.list sorts with COLLATE NOCASE (src/list.ts).
       {
         name: "existing operations are unaffected",
+        until: "the records area",
+      },
+    ],
+    "test/contact-senders.test.ts": [
+      // routine-mail/index.ts JSON.parse of a jsonb setting: no site is set.
+      {
+        name: "each Person's own link, naming them, email and the purpose; taken back when it did not go",
+        until: "the messaging area",
+      },
+      // meterStatements over env.DB.
+      {
+        name: "a send to many reads the same few statements as a send to one",
+        until: "the foundation's statement meter",
+      },
+    ],
+    "test/contact.test.ts": [
+      // routine-mail/index.ts JSON.parse of a jsonb setting falls back to the defaults.
+      {
+        name: "lists each kind on its channels, the essential email fixed, and a child's without news and offers",
+        until: "the messaging area",
+      },
+      // person.erase: records/erase.ts instr and jsonb ||.
+      {
+        name: "erase deletes a Person's choices; a number's STOP stays as a hash",
+        until: "the records area",
+      },
+      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts).
+      {
+        name: "a stop on the duplicate stays a stop the survivor's later choices do not undo (B1)",
+        until: "the records area",
+      },
+      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts).
+      {
+        name: "a stop on one side and a later member's off on the other is still a stop (B1)",
+        until: "the records area",
+      },
+      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts).
+      {
+        name: "a stop link of the merged-away Person stops the survivor; one of a Person in the Trash does nothing (B2)",
+        until: "the records area",
+      },
+      // a merge reads sqlite_master GLOB 'x_*' (records/relations.ts).
+      {
+        name: "a merge keeps the later choice, and a stop on either side",
         until: "the records area",
       },
     ],
@@ -126,6 +177,13 @@ export const area: PostgresArea = {
         until: "the bookings area",
       },
     ],
+    "test/intake-links.test.ts": [
+      // person.erase: records/erase.ts.
+      {
+        name: "deletes a Person's links and their tokens",
+        until: "the records area",
+      },
+    ],
     "test/outside-file-review.test.ts": [
       // person.erase: records/erase.ts concatenates jsonb with ||.
       {
@@ -179,6 +237,38 @@ export const area: PostgresArea = {
         until: "the platform area",
       },
     ],
+    "test/public-limits.test.ts": [
+      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
+      {
+        name: "after 20 wrong, that account is refused codes, right or wrong; another account is not",
+        until: "the ai area",
+      },
+      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
+      {
+        name: "a guest by their order; a guest naming none by address, at 50; a shared bucket never",
+        until: "the ai area",
+      },
+      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
+      {
+        name: "a right code gives its reservation back",
+        until: "the ai area",
+      },
+      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
+      {
+        name: "parallel guesses cannot overshoot: a guess is reserved before the lookup (F1)",
+        until: "the ai area",
+      },
+      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
+      {
+        name: "past the host-wide ceiling, code checks pass a short host-wide rate; admins are told",
+        until: "the ai area",
+      },
+      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
+      {
+        name: "keeps no address or account, only hashes; the purge removes every ended row",
+        until: "the ai area",
+      },
+    ],
     "test/signed-in-scope.test.ts": [
       // my.list: list.ts NOCASE.
       {
@@ -193,6 +283,13 @@ export const area: PostgresArea = {
       // my.list: list.ts NOCASE.
       {
         name: "a relation a customer sets points only at what they can see",
+        until: "the records area",
+      },
+    ],
+    "test/user.test.ts": [
+      // list.ts orders with COLLATE NOCASE.
+      {
+        name: "lists users with roles, filterable by role, for any signed-in user",
         until: "the records area",
       },
     ],

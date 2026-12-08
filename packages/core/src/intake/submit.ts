@@ -18,6 +18,7 @@
 // Then, in the call's one batch, as the host's change: the submitter's Person (made, or its empty
 // fields filled), the submission, any destination record, and the notice to staff. No client
 // address, user agent or device fingerprint is read or stored: the door is never given one.
+import { dialectSql } from "@composable-os/db";
 import {
   type Answers,
   checkAnswers,
@@ -257,6 +258,15 @@ async function assertUnderCaps(ctx: HandlerContext, form: OpenForm) {
   }
 }
 
+/** The answers of a submission's answers column, one row `j` each, its object in `j.value`. */
+const answerRows = (ctx: HandlerContext, answersColumn: string) => {
+  const column = sql.ref(`t.${answersColumn}`);
+  return dialectSql(ctx.db, {
+    postgres: () => sql`jsonb_array_elements(CAST(${column} AS jsonb) -> 'answers') AS j(value)`,
+    sqlite: () => sql`json_each(${column}, '$.answers') AS j`,
+  });
+};
+
 /** Whether `email`'s mailbox sent this form `MAILBOX_DAILY_LIMIT` submissions in 24 hours. */
 async function mailboxOverLimit(ctx: HandlerContext, form: OpenForm, email: string) {
   const { submission } = form;
@@ -266,10 +276,10 @@ async function mailboxOverLimit(ctx: HandlerContext, form: OpenForm, email: stri
   if (!table || !formColumn || !answersColumn) return false;
   const since = new Date(Date.parse(ctx.now) - DAY_MS).toISOString();
   const rows = await sql<{ email: string | null }>`
-    SELECT json_extract(j.value, '$.value') AS email
-    FROM ${sql.table(table)} AS t, json_each(t.${sql.ref(answersColumn)}, '$.answers') AS j
+    SELECT j.value ->> 'value' AS email
+    FROM ${sql.table(table)} AS t, ${answerRows(ctx, answersColumn)}
     WHERE t.deleted_at IS NULL AND t.${sql.ref(formColumn)} = ${form.id} AND t.created_at > ${since}
-      AND json_extract(j.value, '$.kind') = 'email'
+      AND j.value ->> 'kind' = 'email'
     LIMIT 5000
   `.execute(ctx.db);
   const mine = mailboxKey(email.toLowerCase());
