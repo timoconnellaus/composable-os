@@ -22,7 +22,9 @@ function busy(error: unknown): boolean {
     return BUSY.has(code) || /^E(CONNRESET|CONNREFUSED|PIPE)$/.test(code);
   return (
     error instanceof Error &&
-    /Connection terminated|connection attempt failed|connection timeout|ECONNRESET/i.test(error.message)
+    /Connection terminated|connection attempt failed|connection timeout|ECONNRESET/i.test(
+      error.message,
+    )
   );
 }
 

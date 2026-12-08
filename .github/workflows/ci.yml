@@ -261,6 +261,10 @@ jobs:
           # schema of about 13,000 objects in the one Postgres beside the workers on the runner's
           # 4 vCPU (the standard lane), so fewer than the 4 a 10-core machine runs.
           COS_POSTGRES_WORKERS: "3"
+      # When a shard on Postgres fails, what the server said: a backend killed, a restart, refused
+      # connections (stage 67: "Connection terminated unexpectedly" reaches the tests with none of it).
+      - if: failure() && (startsWith(matrix.shard, 'core postgres ') || startsWith(matrix.shard, 'app ') || startsWith(matrix.shard, 'runner ') || matrix.shard == 'the rest')
+        run: docker logs cos-postgres 2>&1 | grep -E "FATAL|PANIC|terminated by signal|recovery|too many clients|out of memory|No space" | sort | uniq -c | sort -rn | head -40 || true
 
   # The npm packages a client repo installs (ADR 0423), as the release's build job makes them:
   # the release bundle, every package's tarball from this commit (`npm-packages.ts`: a pack's
