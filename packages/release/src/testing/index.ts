@@ -3,3 +3,4 @@
 export * from "./fake-cloudflare.ts";
 export * from "./fake-github.ts";
 export * from "./fixture-release.ts";
+export * from "./memory-deployment.ts";
