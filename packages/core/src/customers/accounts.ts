@@ -5,7 +5,13 @@
 // Linking reads people only through the existing same-email rule (`checkPerson`, ADR 0247), and
 // creates a Person only through `person.create`, so uniqueness, search, assignment and audit hold
 // as for any Person.
-import { type CoreDatabase, type CrmDb, type CustomerLinkState, flag } from "@composable-os/db";
+import {
+  type CoreDatabase,
+  type CrmDb,
+  type CustomerLinkState,
+  flag,
+  onPostgres,
+} from "@composable-os/db";
 import { type Compilable, type Kysely, type RawBuilder, sql } from "kysely";
 import { z } from "zod";
 import { checkPerson } from "../duplicates/check.ts";
@@ -40,11 +46,14 @@ export function foldAddress(email: string): string | null {
 /**
  * The folded form of a stored address column (`core_person_emails.email`, already lower-cased
  * and trimmed), as migration 0955 indexes it: it must stay the same expression as the index's,
- * or the index does not serve it. Literals only, nothing bound.
+ * or the index does not serve it. Literals only, nothing bound. `db` says which database's form:
+ * SQLite's `instr` is Postgres's `strpos` (the baseline's index is written with it); with no
+ * `db`, SQLite's (until the switch, when `db` goes and the form is `strpos`).
  */
-export function foldedSql(column: string): RawBuilder<string> {
+export function foldedSql(column: string, db?: CrmDb | Kysely<CoreDatabase>): RawBuilder<string> {
   const e = sql.ref(column);
-  return sql<string>`(CASE WHEN instr(${e}, '+') > 1 AND instr(${e}, '+') < instr(${e}, '@') THEN substr(${e}, 1, instr(${e}, '+') - 1) || substr(${e}, instr(${e}, '@')) ELSE ${e} END)`;
+  const instr = sql.raw(db && onPostgres(db) ? "strpos" : "instr");
+  return sql<string>`(CASE WHEN ${instr}(${e}, '+') > 1 AND ${instr}(${e}, '+') < ${instr}(${e}, '@') THEN substr(${e}, 1, ${instr}(${e}, '+') - 1) || substr(${e}, ${instr}(${e}, '@')) ELSE ${e} END)`;
 }
 
 /**
@@ -57,7 +66,7 @@ export function samePeople(db: Kysely<CoreDatabase>, personId: string) {
   return db
     .selectFrom("core_person_emails as mine")
     .innerJoin("core_person_emails as theirs", (join) =>
-      join.on(sql<boolean>`${foldedSql("theirs.email")} = ${foldedSql("mine.email")}`),
+      join.on(sql<boolean>`${foldedSql("theirs.email", db)} = ${foldedSql("mine.email", db)}`),
     )
     .select("theirs.person_id")
     .where("mine.person_id", "=", personId)

@@ -205,7 +205,7 @@ export async function outsideOf(
       ? db
           .selectFrom("core_customer")
           .select(["email", "person_id"])
-          .where(foldedSql("email"), "in", jsonList(candidateFolded))
+          .where(foldedSql("email", db), "in", jsonList(candidateFolded))
           .execute()
       : [],
   ]);

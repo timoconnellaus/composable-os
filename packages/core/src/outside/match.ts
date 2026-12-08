@@ -78,9 +78,9 @@ export async function personsByFolded(
       boundedChunks([...new Set(folded)]).map((part) =>
         db
           .selectFrom("core_person_emails as e")
-          .select([foldedSql("e.email").as("folded"), "e.person_id"])
+          .select([foldedSql("e.email", db).as("folded"), "e.person_id"])
           .where("e.live", "=", 1)
-          .where(foldedSql("e.email"), "in", jsonList(part))
+          .where(foldedSql("e.email", db), "in", jsonList(part))
           .execute(),
       ),
     )

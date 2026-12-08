@@ -376,7 +376,7 @@ export async function giveOrders(admin: ActingUser, customer: Customer): Promise
   const tag = customer.principal.customerId.slice("cus_".length).toLowerCase();
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT OR IGNORE INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?) ON CONFLICT DO NOTHING",
     customer.principal.customerId,
     customer.principal.personId,
     `${tag}@orders.example`,
