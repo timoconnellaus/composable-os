@@ -105,9 +105,10 @@ export function noticeWrites(
 ): CompiledQuery[] {
   // One JSON parameter of rows: json_each on D1 (and without a handle), jsonb_array_elements on
   // Postgres.
-  const insert = ctx.db && onPostgres(ctx.db)
-    ? "INSERT INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT j ->> 'id', j ->> 'to', 'system.message', j ->> 'title', j ->> 'body', j ->> 'link', CAST(? AS jsonb), j ->> 'key', true, NULL, CAST(? AS timestamptz) FROM jsonb_array_elements(CAST(? AS jsonb)) AS t(j) ON CONFLICT DO NOTHING"
-    : "INSERT OR IGNORE INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT json_extract(value, '$.id'), json_extract(value, '$.to'), 'system.message', json_extract(value, '$.title'), json_extract(value, '$.body'), json_extract(value, '$.link'), ?, json_extract(value, '$.key'), 1, NULL, ? FROM json_each(?)";
+  const insert =
+    ctx.db && onPostgres(ctx.db)
+      ? "INSERT INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT j ->> 'id', j ->> 'to', 'system.message', j ->> 'title', j ->> 'body', j ->> 'link', CAST(? AS jsonb), j ->> 'key', true, NULL, CAST(? AS timestamptz) FROM jsonb_array_elements(CAST(? AS jsonb)) AS t(j) ON CONFLICT DO NOTHING"
+      : "INSERT OR IGNORE INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT json_extract(value, '$.id'), json_extract(value, '$.to'), 'system.message', json_extract(value, '$.title'), json_extract(value, '$.body'), json_extract(value, '$.link'), ?, json_extract(value, '$.key'), 1, NULL, ? FROM json_each(?)";
   const source = JSON.stringify({ actor: ctx.actor, userId: ctx.user.id });
   const out: CompiledQuery[] = [];
   for (let i = 0; i < notices.length; i += PER_STATEMENT) {
