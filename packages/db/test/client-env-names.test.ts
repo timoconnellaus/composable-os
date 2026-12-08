@@ -61,6 +61,9 @@ describe("the names of the host's environment", () => {
       "COS_ADDITIONS",
       // Set by the builder alone, read through `previewCopyOf` (stage 87 step 2, ADR 1091).
       "COS_PREVIEW_COPY",
+      // Stage 67 step 10: a fleet on Postgres, bound by the deploy engine from step 12.
+      "HYPERDRIVE",
+      "COS_REGISTRY",
     ]);
     const stale = [...Object.keys(ENV_NAMES), ...Object.keys(CLIENT_SETTINGS)].filter(
       (name) => !declared.has(name) && !toCome.has(name),

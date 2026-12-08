@@ -676,7 +676,46 @@ here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 9** — not built — needs: step 2, step 4, step 6, step 7, step 8 — Core's suite green
 
-- **Step 10** — not built — needs: step 3 — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
+- **Step 10** — in progress — branch `postgres-step-10-registry` — The Cloudflare host: Hyperdrive, the client's environment, the registry, sign-in, the apps' statements
+  **Part 1, built (PR #827):** the registry as a schema and a schema per client, beside the D1
+  path and chosen by `COS_REGISTRY = "postgres"` with a `HYPERDRIVE` binding (`hostMode` fails
+  closed on one without the other, or with `REGISTRY` bound too). `packages/db/postgres/registry.sql`:
+  the registry's tables in Postgres types (flags `boolean`, instants `timestamptz`, sealed bytes
+  `bytea`, the operator's state `jsonb`), every SQLite trigger of `registry-migrations/` to 1738
+  ported or replaced (one statement-level stamp trigger a table; the generation and first service
+  written in a `BEFORE INSERT`/`UPDATE` trigger). `@composable-os/db/postgres-fleet`:
+  `clientSchemaName` (`c_<id>`, from a valid client id only), `prepareFleetDatabase`
+  (`prepareDatabase`, then the registry in one batch if absent), `createClientSchema` (schema,
+  baseline, seeds, search, views, triggers and `core_meta.schema_version` in one batch under the
+  client's lock: all or nothing, refused if there), `dropClientSchema`, `clientDatabase`,
+  `hyperdriveConnection` (a pg client per unit over the binding: nothing held between units, so
+  one handle serves every request of a client in an isolate), and the registry's readers (the
+  snapshot as one statement, so one snapshot). `@composable-os/db/postgres-files`:
+  `splitPostgresStatements` and `baselineFrom` (the order, now in one place). The directory reads
+  the registry through a reader (D1 or Postgres; `registrySnapshotOf` and `openClientSecrets` are
+  shared) and on Postgres builds `DB` as the client's schema's handle; `createCrmDb` returns a
+  CrmDb it is given, so the entries' `createCrmDb(env.DB)` stand. Tests against the local Postgres
+  in workerd: `test-postgres/registry-schema.test.ts` (made once, every trigger accounted for, the
+  stamp, the rules, the checks, sealed bytes, the snapshot as D1's) and `fleet.test.ts` (24
+  interleaved concurrent requests of two clients by id and by hostname each see only their own
+  rows; an unknown, malformed, paused, moving or behind client gets no environment; an active
+  client with no schema finds no table; create fails whole at its last statement, refuses a second
+  time, and drop leaves the other client). Deviations: the stamp moves once a statement, not once
+  a row (a host compares stamps, never counts them); until the switch the baseline's version
+  (1870) is not `CORE_SCHEMA_VERSION` (from the SQLite files), so the operator's step 11 must
+  record a Postgres client's version from the baseline it was made with; schemas are kept apart by
+  the path, not by privilege (one role reaches every schema by a qualified name; step 8's reader
+  role limits query SQL); a client on Postgres has no builder's preview copy until step 11.
+  **Left for step 10's later parts:** sign-in (`packages/auth` handed the client's handle or
+  connection and schema in place of the D1 binding); the app's and runner's raw statements (5 and 9
+  `.prepare(` outside tests, on `env.DB`, which is a CrmDb on Postgres) and the other readers of
+  `env.REGISTRY` on a request's path (`front.ts`, `workspace-transfer.ts`, `apps/app/src/server/health.ts`)
+  and the operator's (`operator.ts`, `registry-writes.ts`, `registry-senders.ts`: step 11);
+  the app's and runner's suites on Postgres (the fixtures codemod over their 34 and 102 files, the
+  two-client suites with a fleet on Postgres); `HostBindings.DB`'s type (a `D1Database` until the
+  switch); the Workers' `HYPERDRIVE` binding and `COS_REGISTRY` in their wrangler configuration and
+  the deploy engine (step 12); bundling `registry.sql` and the baseline for the operator's Worker
+  (step 11); a single-client deployment on Postgres (`DB` as one schema's handle, step 12).
 
 - **Step 11** — not built — needs: step 10 — The operator's commands and the builder's preview copy
 

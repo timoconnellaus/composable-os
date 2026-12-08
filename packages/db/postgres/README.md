@@ -11,6 +11,7 @@ switch (stage 67 step 14, ADR 1101). Nothing on SQLite or D1 reads these files.
 | `seeds.sql` | The rows the SQLite migrations leave in an empty database (the agreements' revision row, the document counters' series, the starter journeys, the note kinds, the default settings …), in the map's types | The generator (`seeds.ts`), from a migrated SQLite database; its decisions by a person |
 | `views.sql` | The 36 views in their final form, in the map's types | A person |
 | `triggers/<area>.sql` | The triggers, ported by hand, one file per area (records, audit, capacity, subscriptions, rostering, checklists, agreements, commerce, finance, content), each table's triggers together | A person, by the conventions below |
+| `registry.sql` | The registry's own tables, checks and triggers, the `registry` schema of a fleet's database (stage 67 step 10), equal to `registry-migrations/` up to 1738 | A person, by the conventions below |
 | `../src/schema-postgres.ts` | The Kysely table types for Postgres, beside the SQLite ones in `schema.ts` | The generator, from the map |
 
 ## Running the generator
@@ -40,6 +41,31 @@ One batch, in this order (`test-postgres/baseline-files.ts`, `baselineStatements
 3. `search.sql`.
 4. `views.sql`.
 5. `triggers/<area>.sql`, in name order.
+
+## A fleet: the registry and a schema per client (stage 67 step 10)
+
+One database holds a fleet: the registry as the schema `registry` (`registry.sql`) and each
+client as the schema `c_<client id>`, its hyphens as underscores (`clientSchemaName` in
+`src/postgres-fleet.ts`; a name comes only from a client id `validateClientId` accepts).
+
+- `prepareFleetDatabase(connection, registrySql)` runs before the database takes traffic:
+  `prepareDatabase` (the extensions schema, the role's empty default path), then the registry's
+  schema in one batch if it is not there.
+- `createClientSchema(connection, client, baseline)` makes the schema, applies the baseline in the
+  order above and writes `core_meta`'s `schema_version`, all in one batch holding the client's
+  lock: a failure anywhere leaves no schema, and a schema that is there is refused.
+  `baselineFrom(files)` (`src/postgres-files.ts`) gives the baseline from these files.
+- `dropClientSchema` drops it whole. `clientDatabase` is the client's handle.
+- A host reaches the fleet through one Hyperdrive binding (`hyperdriveConnection`: a pg client per
+  unit, nothing held between units). With `COS_REGISTRY = "postgres"` the directory
+  (`client-environment.ts`) reads the registry here and gives each client's environment its
+  schema's handle as `DB`.
+
+The registry's port keeps every SQLite trigger's name and order where it raises (the `nn`
+prefix), except: one statement-level `<table>_stamp` trigger for SQLite's three row triggers a
+table, and `registry_clients_90_filled`/`_90_first_served`, which write the new row's generation
+and first service in a `BEFORE` trigger where SQLite's `AFTER` triggers updated the row again.
+`test-postgres/registry-schema.test.ts` holds the list.
 
 ## The seed rows
 
