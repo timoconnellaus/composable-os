@@ -19,8 +19,8 @@ A frame the owner has agreed is the design its screen must match (U33 in
 - **A screen is drawn from the library's components,** as instances, never from shapes that look
   like them. A part the library lacks is added to `packages/ui` and to the library in the same
   PR; it is not drawn once in a screen.
-- **Colours are the theme's variables** (collection Theme, modes Light and Dark), never a hex
-  value. Text is Inter, the font every app screen ships.
+- **Colours are the theme's variables** (collection Theme, in the modes of the product's theme),
+  never a hex value. Text is Inter, the font every app screen ships.
 - **A part in `packages/ui` and its component here change together.** A PR that adds or changes a
   shared part (a variant, a size, a state, a new export) changes its component, its code link and
   `figcraft.connect.json`, and publishes the library again.
@@ -53,6 +53,40 @@ A frame the owner has agreed is the design its screen must match (U33 in
 - **The owner agrees a frame before its screen is built.** One issue per screen or flow links the
   frame and its picture, and a screen's issue waits for that. He passes the built screen in a
   `kim review`, checked against the frame.
+
+## A product's theme
+
+A product's theme is a pair of modes in each library's theme collection, named for the product:
+`Tradies Light` and `Tradies Dark` in `Theme` (`library.figcraft`) and in `Native theme`
+(`library-native.figcraft`). `Light` and `Dark` are the default theme, which a product without
+its own theme uses. The Foundations page shows each mode's colours.
+
+- **A new product's theme:** `variable.addMode {collection: "Theme", name: "<Product> Light", from: "Light"}`
+  and the same for Dark, then `variable.set` with `mode` for each value the theme changes. A
+  variable the theme does not set keeps the default theme's value. Do the same in `Native theme`,
+  then publish both libraries.
+- **A file takes its product's theme on each page:** `page.select`, then
+  `library.setVariableMode {library, collection: "Theme", mode: "Tradies Light"}` (a phone app's
+  file: `Native theme`). Every component on the page follows. A dark frame is set to
+  `Tradies Dark` by its id. No layer is coloured by hand for a theme.
+- **Text on the brand colour** is `primary-foreground` (`onPrimary` in the phone apps) and must
+  reach 4.5 to 1 on `primary`. A brand colour too light for words on white (the Tradies yellow is
+  1.2 to 1) is a fill or a mark only: links, the radio dot and a ticked box's edge take
+  `primary-ink`, which such a theme sets to its ink.
+- **The frame of the app** has its own variables, so a theme can darken it and leave the page
+  light: `sidebar-*` and `sidebar-current` (the bar beside the open place), `topbar-*` and
+  `slice-current` (the line under the open slice), and in the phone apps `chrome`, `chromeText`,
+  `chromeMuted`, `chromeBorder` and `chromeCurrent` for the tab bar. In the default theme they
+  point at `background`, `foreground` and the rest. A phone app's shell binds its
+  `HomeIndicator` to `chrome` and `chromeText`.
+- **What marks "needs you"** is `attention`; the warning box takes `warning-bg`, `warning-border`
+  and `warning-foreground`. A theme keeps them apart from its brand colour and from the error red.
+- **A theme changes only what is bound to a variable.** Corner sizes and font weights are fixed
+  numbers in the components. A theme that needs to change one first binds it to a variable in
+  the library, with the default theme's value unchanged.
+- **The Tradies theme** is hi-vis yellow (`#ddf924`, words on it `#171613`) on a charcoal sidebar,
+  top bar and tab bar (`#171613`, in dark `#070604`), with warm greys and `#e2470f` for "needs
+  you" (`#ff6b3d` in dark).
 
 ## Working on a file
 
