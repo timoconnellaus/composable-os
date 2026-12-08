@@ -2,7 +2,7 @@
 // runtime extension (AC5), channels (AC7), human-admin-only apply and rollback with history and
 // audit, the release cache, and the CLI fallback without a token. The real runtime (download,
 // verification, Cloudflare API) is tested in cos-app and packages/release.
-import { jsonColumn, tableColumns } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import type {
   Channel,
   DeploymentState,
@@ -20,7 +20,7 @@ import {
   type UpdaterRuntime,
 } from "../src/index.ts";
 import { rawSql } from "./database.ts";
-import { auditRows, context, createUser, db } from "./helpers.ts";
+import { auditRows, context, createUser } from "./helpers.ts";
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -95,11 +95,9 @@ async function resetRuns() {
 beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
-  // A Postgres test schema made from the baseline may record no migration (migrate.ts).
-  const recorded = (await tableColumns(db, "core_migrations")).length > 0;
-  const applied = recorded
-    ? await rawSql.all<{ name: string }>("SELECT name FROM core_migrations ORDER BY id")
-    : [];
+  const applied = await rawSql.all<{ name: string }>(
+    "SELECT name FROM core_migrations ORDER BY id",
+  );
   for (const [version, contract] of [
     ["1.0.0", { version: 1, supported: [1] }],
     ["1.1.0", { version: 1, supported: [1] }],
@@ -337,6 +335,85 @@ describe("preflight and apply", () => {
     await expect(invokeByName("update.rollback", { runId }, ctx)).rejects.toMatchObject({
       code: "conflict",
     });
+  });
+
+  // Stage 67: a deployment on Postgres takes no bookmark. The admin's confirmations go to the
+  // updater as they were given (its Postgres path refuses without them, apps/app's updater.ts).
+  it("passes the admin's backup and restore confirmations to the updater", async () => {
+    const given: unknown[] = [];
+    const updater = runtime({
+      async apply({ version, run, record, backupTaken }): Promise<UpdateOutcome> {
+        given.push({ backupTaken });
+        await record({
+          ...run,
+          status: "succeeded",
+          step: "done",
+          bookmark: "bm-2",
+          finished_at: new Date().toISOString(),
+        });
+        return { status: "succeeded", from: "1.0.0", to: version, bookmark: "bm-2", migrations: [] };
+      },
+      async rollback({ databaseRestored }) {
+        given.push({ databaseRestored });
+      },
+    });
+    const ctx = context(admin, { updater });
+    await invokeByName("update.apply", { version: "1.1.0" }, ctx);
+    await resetRuns();
+    const { runId } = (await invokeByName(
+      "update.apply",
+      { version: "1.1.0", backupTaken: true },
+      ctx,
+    )) as { runId: string };
+    await invokeByName("update.rollback", { runId, databaseRestored: true }, ctx);
+    await resetRuns();
+    const again = (await invokeByName("update.apply", { version: "1.1.0" }, ctx)) as {
+      runId: string;
+    };
+    await invokeByName("update.rollback", { runId: again.runId }, ctx);
+    expect(given).toEqual([
+      { backupTaken: false },
+      { backupTaken: true },
+      { databaseRestored: true },
+      { backupTaken: false },
+      { databaseRestored: false },
+    ]);
+    await resetRuns();
+  });
+
+  it("offers a rollback on Postgres, where an update keeps no bookmark", async () => {
+    const onPostgres = { ...STATE, postgres: { hyperdrive: { id: "hd", name: "cos" } } };
+    await rawSql.run(
+      "UPDATE core_install SET value = ? WHERE key = 'deployment'",
+      JSON.stringify(onPostgres),
+    );
+    try {
+      const updater = runtime({
+        async apply({ version, run, record }): Promise<UpdateOutcome> {
+          await record({
+            ...run,
+            status: "succeeded",
+            step: "done",
+            finished_at: new Date().toISOString(),
+          });
+          return { status: "succeeded", from: "1.0.0", to: version, bookmark: null, migrations: [] };
+        },
+      });
+      const ctx = context(admin, { updater });
+      const { runId } = (await invokeByName("update.apply", { version: "1.1.0" }, ctx)) as {
+        runId: string;
+      };
+      const status = (await invokeByName("update.status", {}, ctx)) as {
+        runs: { id: string; canRollBack: boolean }[];
+      };
+      expect(status.runs.find((r) => r.id === runId)?.canRollBack).toBe(true);
+    } finally {
+      await rawSql.run(
+        "UPDATE core_install SET value = ? WHERE key = 'deployment'",
+        JSON.stringify(STATE),
+      );
+      await resetRuns();
+    }
   });
 
   // ADR 0022 amendment (2026-11-22): under a floor that reviews a person's destructive actions,
