@@ -4,8 +4,6 @@
 // names (`staffAuthority`); for anyone but a person it is empty, and a customer is told no such
 // operation exists. Pack roles reach this one core read and nothing more (a registry walk). It
 // reads two statements whatever is installed.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -27,7 +25,7 @@ import {
   setBuiltScreens,
 } from "../src/index.ts";
 import { screensMine } from "../src/operations/screens.ts";
-import { rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions, releasePackTools } from "./release-packs.ts";
 
@@ -273,32 +271,20 @@ describe("screens.mine (ADR 0660)", () => {
   });
 
   it("reads two statements, whatever is installed (criterion 13)", async () => {
-    let statements = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            statements += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const counted = createCrmDb(metered);
+    const meter = meterDatabase();
     const coach = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
     const ctx = {
       actor: "human",
       user: coach,
       principal: { kind: "staff", userId: coach.id, role: coach.role },
-      db: counted.query,
+      db: meter.db.query,
     };
+    meter.reset();
     const out = (await screensMine.handler({}, ctx as never)) as { screens: { key: string }[] };
     expect(out.screens.map((s) => s.key).sort()).toEqual(
       COACH.map((ref) => ref.split("/")[1]).sort(),
     );
-    expect(statements).toBe(2);
+    expect(meter.statements).toBe(2);
   });
 });
 

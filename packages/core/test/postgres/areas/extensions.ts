@@ -29,34 +29,34 @@ export const area: PostgresArea = {
     "test/stage-unnamed.test.ts",
   ],
   knownFailures: {
-    // The preview copy is a second D1 (env.DRAFT_COPY, fillCopy, emptyDatabase).
+    // The preview copy is a D1 database (env.DRAFT_COPY; fillCopy, emptyDatabase are D1's).
     "test/build-preview-copy.test.ts": [
       {
         name: "fills the copy when opened, with its sample viewers, and answers a ticket for each viewer",
-        until: "the foundation's second client's schema",
+        until: "stage 67 step 11: the builder's preview copy",
       },
       {
         name: "applies each change to the copy as it is made, and Undo rebuilds the copy without it",
-        until: "the foundation's second client's schema",
+        until: "stage 67 step 11: the builder's preview copy",
       },
       {
         name: "Refresh fills a new copy from live and replays the draft and its sample rows",
-        until: "the foundation's second client's schema",
+        until: "stage 67 step 11: the builder's preview copy",
       },
       {
         name: "makes sample rows on the copy only; Publish replays on a fresh copy before live and never publishes them",
-        until: "the foundation's second client's schema",
+        until: "stage 67 step 11: the builder's preview copy",
       },
       {
         name: "Discard throws the copy away with the draft",
-        until: "the foundation's second client's schema",
+        until: "stage 67 step 11: the builder's preview copy",
       },
     ],
-    // Passes env.DB to the preview viewers; the Postgres run has no D1 binding.
+    // The preview viewers are written to the copy's D1 binding (build/preview.ts takes a D1Database).
     "test/build-preview.test.ts": [
       {
         name: "are a sample staff member and a sample customer, made once",
-        until: "the foundation's second client's schema",
+        until: "stage 67 step 11: the builder's preview copy",
       },
     ],
     // Erase's search of pending actions (records/erase-subject.ts mentionsSql) is SQLite's: instr, a jsonb joined as text.
@@ -154,13 +154,6 @@ export const area: PostgresArea = {
       {
         name: "regenerates rec_* views with every extension's columns and formulas",
         until: "the records area",
-      },
-    ],
-    // Meters env.DB with a Proxy.
-    "test/screens.test.ts": [
-      {
-        name: "reads two statements, whatever is installed (criterion 13)",
-        until: "the foundation's statement meter",
       },
     ],
     // operations/import-records.ts writes json_each lists by hand; records/transitions.ts writes `column IS ?`.
