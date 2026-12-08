@@ -732,3 +732,24 @@ be true, and no word it needs is missing.
 see" breaks it twice; so does "software that works the way you do".
 
 **Source:** the owner's review of the Tradies landing page's reasons, 2026-12-08; U6.
+
+### U40. Say what it does, not how or when it was built
+
+**Rule:** words a customer reads say what the product does for them. They do not mention
+versions, phases or a roadmap ("the first version", "phase two", "coming soon"), the architecture
+or what it is built on, or how the work was done. This holds on a site, in a screen and in a
+message.
+
+**Why:** the Tradies landing page said "A mobile app for crews is part of the first version". The
+owner (2026-12-08): "don't mention versions, architecture, etc." A version is the maker's way of
+seeing the product. The reader only wants to know whether there is a mobile app for crews.
+
+**Check:** search the words for version, phase, release, roadmap, first, soon, built on, powered
+by, under the hood, and the names of the platform's own parts. Each either goes, or is rewritten
+as what the reader gets. Whether something can be used today is a fact the reader needs: say it
+once, plainly, where they decide ("Join the waitlist"), not as a label on each feature.
+
+**Example:** "A mobile app for crews" passes. "A mobile app for crews is part of the first
+version", "Also in the first version" and "Built on Composable OS" break it.
+
+**Source:** the owner's review of the Tradies landing page, 2026-12-08; U14.

@@ -39,3 +39,6 @@ changed, and their reason in their own words. A reason that comes up twice becom
   and clear pricing." The rule from it is U39, name a thing by the name people already use. The
   three reasons as agreed: no lock-in contract and clear pricing; route planning for the whole
   team, included; built for real estate agency work.
+- 2026-12-08, the Tradies landing page: "A mobile app for crews is part of the first version" was
+  rejected. "Don't mention versions, architecture, etc." The rule from it is U40, say what it does,
+  not how or when it was built.
