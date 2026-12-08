@@ -245,9 +245,9 @@ The helpers, all in `@composable-os/db` (`src/overlap.ts`, `src/catalogue.ts`), 
 | A JSON column written | `JSON.stringify(value)` (Postgres reads the text into `jsonb`; D1 takes no object) | an object |
 | A key of JSON in SQL | `x ->> 'key'`, `x -> 'a' ->> 'b'` (both; on Postgres the column must be `jsonb`, and `->>` gives text: `CAST(x ->> 'n' AS bigint)`) | `json_extract(x, '$.key')` |
 | A list as one parameter | `IN ${jsonList(ids)}`, as core writes it already (SQLite's form; the Postgres handle's one overlap plugin rewrites exactly it, to the array's elements as `text`, or `bigint` for numbers) | `IN (SELECT value FROM json_each(?))` written out |
-| A raw statement | Kysely's `sql` tag, or `rawQuery(db, text, params)` with `?` | `CompiledQuery.raw` with `?` (Postgres needs `$N`) |
+| A raw statement | Kysely's `sql` tag, or `CompiledQuery.raw` with `?` as core writes it: the Postgres handle numbers a raw statement's `?` (`overlapStatement`; text with a `$N` or a `$` body is left alone, so Postgres's `jsonb ?` operator is written `jsonb_exists(…)`) | a raw statement mixing `?` and `$N` |
 | A type Postgres cannot infer | `CAST(? AS text)`, `CAST(? AS bigint)` (both). A cast to `timestamptz`, `date`, `jsonb` or `boolean` is Postgres's alone: SQLite gives such a name NUMERIC affinity and turns `'2026-12-08T…'` into `2026`, so it goes in a `dialectSql` or `dialectValue` | `?::text` (SQLite has no `::`) |
-| Upserts | `ON CONFLICT (cols) DO UPDATE SET … = excluded.…`, `ON CONFLICT DO NOTHING` (both; SQLite needs `WHERE true` after an `INSERT … SELECT`) | `INSERT OR REPLACE`, `INSERT OR IGNORE` |
+| Upserts | `ON CONFLICT (cols) DO UPDATE SET … = excluded.…`, `ON CONFLICT DO NOTHING` (both; SQLite needs `WHERE true` after an `INSERT … SELECT`); Kysely's `.orIgnore()` (the overlap plugin writes it `ON CONFLICT DO NOTHING` on Postgres, which ignores a unique key's conflict only) | `INSERT OR REPLACE`, `INSERT OR IGNORE` written as text |
 | Null and text | `coalesce`, `lower(x) LIKE lower(?)`, `IS NOT DISTINCT FROM` (both) | `ifnull`, case-blind `LIKE`, `COLLATE NOCASE`, `a IS b` on Postgres |
 | Times and dates | compare a typed column with an ISO string parameter (both); work dates out in TypeScript and bind them | `substr(at, 1, 10)`, `at >= date('now')` |
 | What the schema holds | `catalogue(db, kinds)`, `tableColumns(db, table)` | `sqlite_master`, `PRAGMA`, `pragma_table_info` |
@@ -262,7 +262,7 @@ difference: a fragment, not the whole statement, where that reads clearly.
 
 **At the switch** (step 14), mechanically: every `dialectSql`/`dialectValue` keeps its
 `postgres` arm; `onPostgres(db)` is `true`; `flag(x)` and `jsonColumn(x)` become `x`;
-`rawQuery` becomes `CompiledQuery.raw` with `numberPlaceholders` applied to the text once; the
+the raw statements' `?` are numbered `$N` in the source once (`numberPlaceholders`), and `overlapStatement` and the overlap plugin go; the
 catalogue helper loses its SQLite half; `JSON.stringify` before a `jsonb` write may go. `pnpm lint`
 then refuses the helpers.
 
