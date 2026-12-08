@@ -662,6 +662,15 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **Commerce** (PR #843): orders' settings and the plan row read as `jsonb` (`jsonColumnOf`,
+  `jsonColumn`); stock's moves, counters, sold movements and low-stock notices without
+  `json_extract`, `json_each`, `randomblob`, `json_object` or `INSERT OR IGNORE` (`jsonRows`,
+  `jsonList`, `typed` times; `soldStatement` and `stockCounterInsertMany` take the handle,
+  `backfillStockCounters` an optional one); the moved-lines guard compares count and latest
+  change apart (`IS DISTINCT FROM`), not as text; flags as booleans; `instr` forked; a boolean's
+  `sum` as `count(*) FILTER`. 3 of 23 files on Postgres (entitlements with 2 known failures).
+  The rest wait on records (`transitions.ts`' `IS ?`), outside (`customers/accounts.ts`' email
+  fold and sign-up setting), platform (approvals), the statement meter, or step 7.
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
