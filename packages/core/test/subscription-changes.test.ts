@@ -1102,7 +1102,7 @@ describe("the second review of 32b", () => {
     );
     expect(pause?.state).toBe("lapsed");
     const notices = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, length(?1)) = ?1",
+      "SELECT count(*) AS n FROM core_notifications WHERE substr(dedupe_key, 1, length(CAST(?1 AS text))) = ?1",
       `subscription.paused_at_provider:fake:${id}:`,
     );
     expect(notices?.n).toBe(1);

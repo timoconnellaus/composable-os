@@ -8,6 +8,7 @@ export const area: PostgresArea = {
     "test/build-monthly-limit.test.ts",
     "test/extension-requires.test.ts",
     "test/extension-unnamed.test.ts",
+    "test/leads-install.test.ts",
     "test/pack-roles-by-key.test.ts",
     "test/pack-tiers.test.ts",
     "test/presets.test.ts",

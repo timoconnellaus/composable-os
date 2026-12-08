@@ -100,7 +100,7 @@ describe("sign-up `buyers`", () => {
     await order(email, "paid", 5000, person.id);
     const id = newId("customer");
     await rawSql.run(
-      "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, 1, ?, ?)",
+      "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, true, ?, ?)",
       id,
       email,
       now,

@@ -27,6 +27,7 @@ const U = {
 
 export const area: PostgresArea = {
   files: [
+    "test/record-tabs.test.ts",
     "test/affiliation.test.ts",
     "test/count.test.ts",
     "test/create-many.test.ts",

@@ -488,7 +488,7 @@ describe("deposits and refunds (criteria 12b and 12c, host side)", () => {
     // More than this payment's tax still held (3913 - 65), though less than the order's: not believed.
     await refunded(3900, 5000);
     const rows = await rawSql.all(
-      "SELECT amount, tax_amount FROM core_order_refund WHERE order_id = ? AND status = 'confirmed' ORDER BY confirmed_at, rowid",
+      "SELECT amount, tax_amount FROM core_order_refund WHERE order_id = ? AND status = 'confirmed' ORDER BY confirmed_at, id",
       placed.id,
     );
     expect(rows).toEqual([
