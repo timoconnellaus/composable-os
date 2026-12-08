@@ -23,7 +23,7 @@ import {
   waitingFor,
   zonedTime,
 } from "@composable-os/core";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { createCrmDb, flag, jsonColumn } from "@composable-os/db";
 import type {
   AutomationEvent,
   AutomationJournalEntry,
@@ -69,7 +69,7 @@ async function loadDefinition(
       commit: row.commit_oid,
       spec,
     },
-    enabled: row.enabled === 1 && !row.paused_reason && !row.removed_at && !waiting.length,
+    enabled: flag(row.enabled) && !row.paused_reason && !row.removed_at && !waiting.length,
     waitingFor: waiting,
   };
 }

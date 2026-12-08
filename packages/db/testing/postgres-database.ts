@@ -62,4 +62,3 @@ export const rawSql: RawSql = {
     await db.batch(statements.map(compile));
   },
 };
-
