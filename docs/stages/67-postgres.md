@@ -680,6 +680,13 @@ here (CONTRIBUTING.md, Working in parallel).
   53 s and 2 m 40 s for 63 files (vitest 69 s and 113 s); the D1 thirds 8 m 16 s, 7 m 51 s (fast
   lane) and 6 m 51 s, against 9 m 38 s, 5 m 19 s and 11 m 15 s with the Postgres files in them.
   No cross-area blocker sits in a foundation file. Left: the areas.
+  **Messaging** (PR #837): 21 of its 23 test files run on Postgres (5 before), 7 whole, 14 with known
+  failures listed in `areas/messaging.ts` (the D1 meter cases until the foundation's statement
+  meter; the rest until the `records`, `ai`, `outside`, `bookings` and `platform` areas, each
+  naming the form); `archetype-scheduled` and `http-client` wait for step 7 (a pack's install in
+  `beforeAll`). The outbound kind's `max(boolean, boolean)` that stopped other areas' files is
+  `(a OR b)`. A flag compared bare misses D1's partial indexes written `WHERE x = 1`: such reads
+  keep a bound `1` or `= 1` on D1 (`dialectSql`).
   **Platform** (PR #836, branch `postgres-step-5-platform`): an approval's JSON columns read on
   both (`operations/approval.ts` and `today/host.ts` parsed with a fallback, which on Postgres
   silently gave the fallback: empty previews, no dependencies, wrong statuses); Today's pack items
