@@ -11,6 +11,8 @@
 //   not_null       a NOT NULL column given nothing (23502)
 //   serialization  a serialization failure or a deadlock (40001, 40P01): nothing was kept, and the
 //                  same unit may be run again
+//   timeout        the statement was cancelled (57014): by its statement timeout (query SQL's,
+//                  stage 67 step 8), or by a cancel request; nothing was kept
 //   connection     the connection failed or the server went away: the unit may or may not have
 //                  been applied if it was a COMMIT that was lost
 //   unknown        anything else
@@ -29,6 +31,7 @@ export type DatabaseFailureKind =
   | "check"
   | "not_null"
   | "serialization"
+  | "timeout"
   | "connection"
   | "unknown";
 
@@ -47,6 +50,7 @@ export type DatabaseFailure = FailureBase &
     | { kind: "check"; table?: string; constraint?: string }
     | { kind: "not_null"; table?: string; column?: string }
     | { kind: "serialization" }
+    | { kind: "timeout" }
     | { kind: "connection" }
     | { kind: "unknown" }
   );
@@ -126,6 +130,8 @@ export function decodePostgresError(
     case "40001":
     case "40P01":
       return { ...base, kind: "serialization" };
+    case "57014":
+      return { ...base, kind: "timeout" };
   }
   // Class 08 (connection exception), an administrator's or a crash's shutdown, the server not yet
   // taking connections, too many of them.

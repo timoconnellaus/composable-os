@@ -24,12 +24,12 @@ import { flag } from "./overlap.ts";
 import {
   assertSchemaName,
   createPostgresCrmDb,
-  dropSchema,
   type PostgresConnection,
   prepareDatabase,
 } from "./postgres.ts";
 import type { PostgresBaseline } from "./postgres-files.ts";
 import { splitPostgresStatements } from "./postgres-files.ts";
+import { dropQueryReaderStatements, queryReaderStatements } from "./query-sql.ts";
 import {
   type ClientEnvironmentName,
   type ClientId,
@@ -157,9 +157,11 @@ function sqlStateOf(error: unknown): string | undefined {
 
 /**
  * Makes a client's schema: the schema, the baseline (tables, seed rows, search, views, triggers;
- * README.md, "The order a schema is built in") and its schema version in `core_meta`, all in one
- * batch holding the client's lock. All or nothing: a failure anywhere leaves no schema, and a
- * schema that is there already is refused, never added to. Returns the schema's name.
+ * README.md, "The order a schema is built in"), its schema version in `core_meta`, and its query
+ * reader (query-sql.ts: the role query SQL runs as, which may read only this schema's rec_* views),
+ * all in one batch holding the client's lock. All or nothing: a failure anywhere leaves no schema
+ * and no reader, and a schema that is there already is refused, never added to. Returns the
+ * schema's name. The connecting role needs CREATEROLE, for the reader.
  */
 export async function createClientSchema(
   connection: PostgresConnection,
@@ -174,17 +176,27 @@ export async function createClientSchema(
     raw("INSERT INTO core_meta (key, value) VALUES ('schema_version', $1)", [
       String(baseline.version),
     ]),
+    ...queryReaderStatements(schema).map((statement) => raw(statement)),
   ]);
   return schema;
 }
 
-/** Drops a client's schema and everything in it, holding its lock; nothing when it is not there. */
+/**
+ * Drops a client's schema, everything in it and its query reader, as one batch holding its lock;
+ * nothing when it is not there.
+ */
 export async function dropClientSchema(
   connection: PostgresConnection,
   client: ClientId | string,
   options: { prefix?: string } = {},
 ): Promise<void> {
-  await dropSchema(connection, clientSchemaName(client, options.prefix));
+  const schema = clientSchemaName(client, options.prefix);
+  const reader = dropQueryReaderStatements(schema);
+  await createPostgresCrmDb({ connection, schema }).batch([
+    raw(reader.before),
+    raw(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`),
+    raw(reader.after),
+  ]);
 }
 
 /** The handle for a client's schema: what its environment's `DB` is on a fleet on Postgres. */

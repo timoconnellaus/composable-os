@@ -92,6 +92,23 @@ export async function buildSchema(
   }
 }
 
+/**
+ * Makes `schema` (it must not exist) with no tables: what a test copies a database into (the
+ * builder's preview copy, stage 67 step 5's `secondDatabase("draft-copy", { empty: true })`).
+ * `dropBuiltSchema` drops it.
+ */
+export async function createEmptySchema(connectionString: string, schema: string): Promise<void> {
+  const name = assertSchemaName(schema);
+  const client = new pg.Client({ connectionString });
+  client.on("error", () => {});
+  await client.connect();
+  try {
+    await client.query(`CREATE SCHEMA "${name}"`);
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
 /** How many tables one transaction of `dropBuiltSchema` drops (each with its indexes and triggers). */
 export const TABLES_PER_DROP = 20;
 
