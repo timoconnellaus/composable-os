@@ -11,6 +11,7 @@ import {
   queueEventSink,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { afterAll, beforeAll, expect, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -73,7 +74,7 @@ export interface Row {
   id: string;
   kind: string;
   status: string;
-  routine: number;
+  routine: boolean;
   held_reason: string | null;
   recipient: string;
   recipient_rule: string;
@@ -81,15 +82,31 @@ export interface Row {
   run_id: string;
   trigger_type: string;
 }
+/**
+ * A routine mail row with its flags as booleans: `routine` and `ordinary` are 0/1 on SQLite and
+ * `boolean` on Postgres.
+ */
+export function mailFlags<T>(row: T): T {
+  if (row === null || row === undefined) return row;
+  const r = row as Record<string, unknown>;
+  return {
+    ...r,
+    ...("routine" in r ? { routine: flag(r.routine) } : {}),
+    ...("ordinary" in r ? { ordinary: flag(r.ordinary) } : {}),
+  } as T;
+}
+
 /** The routine mail rows about a record, once there are `count` decided ones. */
 export async function rowsFor(recordId: string, count = 1): Promise<Row[]> {
   let rows: Row[] = [];
   await vi.waitFor(
     async () => {
-      rows = await rawSql.all<Row>(
-        "SELECT * FROM core_routine_mail WHERE record_id = ? ORDER BY created_at, id",
-        recordId,
-      );
+      rows = (
+        await rawSql.all<Row>(
+          "SELECT * FROM core_routine_mail WHERE record_id = ? ORDER BY created_at, id",
+          recordId,
+        )
+      ).map(mailFlags);
       expect(rows.filter((r) => r.status !== "ready" && r.status !== "sending")).toHaveLength(
         count,
       );

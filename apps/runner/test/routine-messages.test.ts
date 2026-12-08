@@ -145,7 +145,7 @@ interface Row {
   kind: string;
   channel: string;
   status: string;
-  routine: number;
+  routine: boolean;
   held_reason: string | null;
   recipient: string;
   recipient_person_id: string | null;
@@ -157,10 +157,12 @@ interface Row {
   error: string | null;
 }
 const rowsOf = async (recordId: string, runId?: string): Promise<Row[]> =>
-  await rawSql.all<Row>(
-    `SELECT * FROM core_routine_mail WHERE record_id = ?${runId ? " AND run_id = ?" : ""} ORDER BY channel, created_at`,
-    ...(runId ? [recordId, runId] : [recordId]),
-  );
+  (
+    await rawSql.all<Row & { routine: unknown }>(
+      `SELECT * FROM core_routine_mail WHERE record_id = ?${runId ? " AND run_id = ?" : ""} ORDER BY channel, created_at`,
+      ...(runId ? [recordId, runId] : [recordId]),
+    )
+  ).map((r) => ({ ...r, routine: flag(r.routine) }));
 
 async function member(label: string): Promise<CustomerPrincipal & { email: string }> {
   const tag = unique(label).toLowerCase();
@@ -363,7 +365,7 @@ describe("a row per channel", { timeout: 60_000 }, () => {
     ]);
     // Nothing of the number or device, and no words, on a row that cannot go.
     for (const row of rows.filter((r) => r.channel !== "email")) {
-      expect(row).toMatchObject({ recipient: "", subject: null, body: null, routine: 1 });
+      expect(row).toMatchObject({ recipient: "", subject: null, body: null, routine: true });
       expect(row.recipient_person_id).toBe(who.personId);
     }
     const log = await run<{ items: { id: string; channel: string; status: string }[] }>(
@@ -680,7 +682,7 @@ describe("a host kind's email, from host code (ADR 0670)", { timeout: 60_000 }, 
       expect.objectContaining({ subject: "Thank you", text: "We received $25.00." }),
     ]);
     expect(await rowsOf(order)).toEqual([
-      expect.objectContaining({ channel: "email", status: "sent", routine: 1, body: null }),
+      expect.objectContaining({ channel: "email", status: "sent", routine: true, body: null }),
     ]);
     // Asked again for the same occasion: nothing is sent twice.
     await sendHostRoutineMessage(
@@ -937,7 +939,7 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
       { now: middayNow() },
     );
     const email = (await rowsOf(b.bookingId, runId)).find((r) => r.channel === "email");
-    expect(email).toMatchObject({ status: "ready", routine: 0 });
+    expect(email).toMatchObject({ status: "ready", routine: false });
     const queued = await integrations.sendRoutineMessage?.({
       connectionId: mailConnection,
       resource: await sender(),

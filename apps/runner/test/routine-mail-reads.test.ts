@@ -31,6 +31,7 @@ import {
   rowsFor,
   staff,
   useRoutineMail,
+  mailFlags,
 } from "./routine-mail-fixture.ts";
 
 useRoutineMail();
@@ -81,7 +82,7 @@ describe("an address is its own (the third review, A1 and A2)", { timeout: 90_00
     );
     const out = await bookFor(personId);
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ recipient: attacker, status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ recipient: attacker, status: "waiting", routine: false });
     expect(row?.held_reason).toContain(`${attacker} (ai)`);
     expect(await mailTo(attacker)).toEqual([]);
   });
@@ -108,7 +109,7 @@ describe("an address is its own (the third review, A1 and A2)", { timeout: 90_00
     );
     const out = await bookFor(personId);
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ recipient: attacker, status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ recipient: attacker, status: "waiting", routine: false });
     expect(row?.held_reason).toContain(`${attacker} (ai)`);
   });
 
@@ -131,7 +132,7 @@ describe("an address is its own (the third review, A1 and A2)", { timeout: 90_00
     expect(await markOf("person", person.id, `emails:${b}`)).toEqual({ standing: "person" });
     const out = await bookFor(person.id);
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ recipient: b, status: "waiting", routine: 0 });
+    expect(row).toMatchObject({ recipient: b, status: "waiting", routine: false });
     expect(row?.held_reason).toContain("which of their addresses is primary (ai)");
     // A person choosing it again makes it routine.
     await run(
@@ -146,7 +147,7 @@ describe("an address is its own (the third review, A1 and A2)", { timeout: 90_00
     );
     const again = await bookFor(person.id);
     const [sent] = await rowsFor(again.bookingId as string);
-    expect(sent).toMatchObject({ recipient: a, status: "sent", routine: 1 });
+    expect(sent).toMatchObject({ recipient: a, status: "sent", routine: true });
   });
 });
 
@@ -164,16 +165,16 @@ describe("every relation on the way is shown (the third review, B1)", { timeout:
     let reminder: Row | undefined;
     await vi.waitFor(
       async () => {
-        const rows = await rawSql.all<Row>(
+        const rows = (await rawSql.all<Row>(
           "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.reminder'",
           bookingId,
-        );
+        )).map(mailFlags);
         reminder = rows.find((r) => r.status !== "ready" && r.status !== "sending");
         expect(reminder).toBeTruthy();
       },
       { timeout: 30_000, interval: 200 },
     );
-    expect(reminder).toMatchObject({ status: "waiting", routine: 0 });
+    expect(reminder).toMatchObject({ status: "waiting", routine: false });
     expect(reminder?.held_reason).toContain(`${CLASS} ${k}'s room (ai)`);
     expect((await mailTo(who.email)).some((m) => m.text?.includes(two))).toBe(false);
   });
@@ -231,7 +232,7 @@ describe("a name an AI changed (the third review, D1)", { timeout: 120_000 }, ()
     await run("person.update", { id: person.id, familyName: "Leigh" }, staff());
     const out = await bookFor(person.id);
     const [row] = await rowsFor(out.bookingId as string);
-    expect(row).toMatchObject({ status: "sent", routine: 1 });
+    expect(row).toMatchObject({ status: "sent", routine: true });
     const mails = await mailTo(own);
     expect(mails.length).toBeGreaterThan(0);
     expect(mails.some((m) => `${m.subject} ${m.text}`.includes("Free Upgrade"))).toBe(false);
@@ -315,18 +316,18 @@ describe("an approval clears only its own email (the third review, E1)", {
     let all: Row[] = [];
     await vi.waitFor(
       async () => {
-        all = await rawSql.all<Row>(
+        all = (await rawSql.all<Row>(
           "SELECT * FROM core_routine_mail WHERE record_id = ? AND kind = 'bookings.change'",
           out.bookingId,
-        );
+        )).map(mailFlags);
         expect(all.filter((r) => r.status !== "ready" && r.status !== "sending").length).toBe(2);
       },
       { timeout: 30_000, interval: 200 },
     );
-    expect(all.find((r) => r.recipient === kidEmail)).toMatchObject({ status: "sent", routine: 1 });
+    expect(all.find((r) => r.recipient === kidEmail)).toMatchObject({ status: "sent", routine: true });
     expect(all.find((r) => r.recipient === attacker)).toMatchObject({
       status: "waiting",
-      routine: 0,
+      routine: false,
     });
     expect(await mailTo(attacker)).toEqual([]);
   });
@@ -388,7 +389,7 @@ describe("an address the host cannot be sure of (the fourth review, L5)", {
     const out = await bookFor(person.id);
     const [row] = await rowsFor(out.bookingId as string);
     // Kept, failed with the reason, in the log staff read: not sent, not dropped.
-    expect(row).toMatchObject({ recipient: odd, status: "failed", routine: 0 });
+    expect(row).toMatchObject({ recipient: odd, status: "failed", routine: false });
     expect(row?.held_reason).toContain("the address is not one the host sends to on its own");
   });
 });
