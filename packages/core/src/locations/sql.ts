@@ -47,7 +47,7 @@ export const LOCATION_IN_USE = "core_location_in_use";
  * check before a reconcile reads what the rows will hold after it.
  */
 export function sideExpr(side: AgreeSide, present: Presence = () => "exists", table = ""): string {
-  const main = "(SELECT id FROM core_location WHERE main = 1)";
+  const main = "(SELECT id FROM core_location WHERE main)";
   const value = (t: string, column: string, alias: string) => {
     const state = present(t, column);
     if (state === "main") return main;

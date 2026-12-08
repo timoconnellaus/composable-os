@@ -180,7 +180,7 @@ describe("the main location (migration 1390)", () => {
   });
 
   it("is the main location for good", async () => {
-    await expect(rawSql.run("UPDATE core_location SET main = 0 WHERE main = 1")).rejects.toThrow(
+    await expect(rawSql.run("UPDATE core_location SET main = false WHERE main")).rejects.toThrow(
       /core_location_main_kept/,
     );
   });
@@ -273,7 +273,7 @@ describe("location.close, location.reopen", () => {
     expect(refused).toMatchObject({ code: "conflict", details: { rule: "last_open_location" } });
     // The database refuses it for a path that does not check first.
     await expect(
-      rawSql.run("UPDATE core_location SET state = 'closed' WHERE main = 1"),
+      rawSql.run("UPDATE core_location SET state = 'closed' WHERE main"),
     ).rejects.toThrow(/core_location_last_open/);
 
     const other = await create({ name: unique("West ") });
