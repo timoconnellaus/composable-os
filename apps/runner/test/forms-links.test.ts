@@ -113,7 +113,7 @@ async function finished(automation: string, recordId: string, count = 1) {
   await vi.waitFor(
     async () => {
       const rows = await rawSql.all<{ status: string }>(
-        "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND test = 0",
+        "SELECT status FROM core_automation_runs WHERE automation_id = ? AND record_id = ? AND NOT test",
         automation,
         recordId,
       );
@@ -342,8 +342,8 @@ describe("feedback after a class (criteria 13 and 14)", { timeout: 90_000 }, () 
 
     // No token in the audit log, nor in a run's record, nor in the sent email's row.
     const audit = await rawSql.first<{ n: number }>(
-      `SELECT (SELECT count(*) FROM core_audit WHERE input LIKE ?1 OR result LIKE ?1 OR error LIKE ?1)
-         + (SELECT count(*) FROM core_automation_runs WHERE steps LIKE ?1 OR error LIKE ?1)
+      `SELECT (SELECT count(*) FROM core_audit WHERE CAST(input AS text) LIKE ?1 OR CAST(result AS text) LIKE ?1 OR CAST(error AS text) LIKE ?1)
+         + (SELECT count(*) FROM core_automation_runs WHERE CAST(steps AS text) LIKE ?1 OR error LIKE ?1)
          + (SELECT count(*) FROM core_routine_mail WHERE body LIKE ?1) AS n`,
       `%${token}%`,
     );
@@ -724,7 +724,7 @@ describe("a personal link never waits for a person (the review's M1)", { timeout
     const runId = unique("arn_");
     const now = new Date().toISOString();
     await rawSql.run(
-      "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object, record_id, status, test, started_at, updated_at) VALUES (?, 'bookings.feedbackAfterClass', 'bookings', '{\"type\":\"dateRelative\"}', ?, ?, 'running', 0, ?, ?)",
+      "INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object, record_id, status, test, started_at, updated_at) VALUES (?, 'bookings.feedbackAfterClass', 'bookings', '{\"type\":\"dateRelative\"}', ?, ?, 'running', false, ?, ?)",
       runId,
       BOOKING,
       booking.bookingId,

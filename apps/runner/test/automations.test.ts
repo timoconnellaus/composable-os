@@ -1,6 +1,7 @@
 // Stage 5 engine (ADR 0130, ADR 0133): triggers per type (AC1), durability (AC2), rails (AC3),
 // idempotency (AC4), review pause (AC5), test mode (AC6), event batching, and the executor's
 // stable worker ids. Real D1, Queues message batches, Workflows (introspected) and Worker Loader.
+
 import {
   createExecutionContext,
   createMessageBatch,
@@ -21,6 +22,7 @@ import {
   SAMPLE_ACTION_ID,
   sampleApproval,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { z } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -90,7 +92,7 @@ describe("AC1: triggers", () => {
     const run = await runRow(started.runIds[0] as string);
     expect(run.status).toBe("completed");
     expect(run.depth).toBe(1);
-    const steps = JSON.parse(run.steps) as {
+    const steps = jsonColumn(run.steps) as {
       name: string;
       status: string;
       operations: unknown[];
@@ -134,7 +136,7 @@ describe("AC1: triggers", () => {
       const result = await runWorkflows(() => runAutomationCron(env, at));
       expect(result.schedule?.runIds).toHaveLength(1);
       const run = await runRow(result.schedule?.runIds[0] as string);
-      expect(JSON.parse(run.trigger)).toMatchObject({
+      expect(jsonColumn(run.trigger)).toMatchObject({
         type: "schedule",
         period: "2026-11-06T09:30",
       });
@@ -193,7 +195,7 @@ describe("AC1: triggers", () => {
         "SELECT simulated FROM core_pending_action WHERE id = ?",
         actionId,
       );
-      expect(JSON.parse(preview?.simulated ?? "{}").notes?.join(" ")).toContain(
+      expect(jsonColumn(preview?.simulated ?? "{}").notes?.join(" ")).toContain(
         "Runs on approval: it uses automation runs",
       );
       await setPreset("balanced");
@@ -250,7 +252,7 @@ describe("AC2: durability", () => {
     // Each advance replays `run` from the start in the worker; the journal keeps "first" done.
     expect(await tasksOn(item.id)).toEqual(["Before sleep", "After sleep"]);
     const run = (await runsOf(`${FIXTURE_ID}.sleeper`)).at(-1);
-    const steps = JSON.parse(run?.steps ?? "[]") as { name: string; kind: string }[];
+    const steps = jsonColumn(run?.steps ?? "[]") as { name: string; kind: string }[];
     expect(steps.map((s) => `${s.kind}:${s.name}`)).toEqual(["do:first", "sleep:nap", "do:second"]);
     expect(run?.status).toBe("completed");
   });
@@ -759,7 +761,7 @@ describe("executor", () => {
       { name: "first", kind: "do", value: (a.advance as { value: unknown }).value },
     ]);
     expect(b.advance).toMatchObject({ kind: "sleep", name: "nap" });
-    const manifest = JSON.parse(ext.manifest) as { permissions: { modules: string[] } };
+    const manifest = jsonColumn(ext.manifest) as { permissions: { modules: string[] } };
     const id = await toolWorkerId({
       extensionId: FIXTURE_ID,
       commit: ext.commit_oid,

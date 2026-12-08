@@ -10,6 +10,7 @@
 // expired or ended discount gives the one answer an unknown code gets; the assistant's draft is
 // not live, and its "make live" and its writes of codes wait for a person (its "make codes" is
 // refused: codes are shown once, to a person); a discount for drop-ins does not apply to a ticket.
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -20,6 +21,7 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { codeHash } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
@@ -595,7 +597,7 @@ describe("a person approves the terms they were shown (review item 1)", () => {
       "SELECT simulated FROM core_pending_action WHERE id = ?",
       actionId,
     );
-    const notes = (JSON.parse(row?.simulated ?? "{}") as { notes?: string[] }).notes ?? [];
+    const notes = (jsonColumn(row?.simulated ?? "{}") as { notes?: string[] }).notes ?? [];
     expect(notes.join(" ")).toContain('It names the discount "Ten off" as it is now');
     expect(notes.join(" ")).toContain("Percentage off: 10");
     // A draft is anyone's to edit: the assistant raises it to 90% after asking.

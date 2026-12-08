@@ -37,8 +37,8 @@ async function createDeal(values: Record<string, unknown>, at?: string) {
 
 async function notificationsFor(runIds: string[]) {
   const results = await rawSql.all<{ user_id: string; type: string; title: string }>(
-    "SELECT user_id, type, title FROM core_notifications WHERE json_extract(source, '$.runId') IN (SELECT value FROM json_each(?)) ORDER BY created_at, id",
-    JSON.stringify(runIds),
+    `SELECT user_id, type, title FROM core_notifications WHERE source ->> 'runId' IN (${runIds.map(() => "?").join(", ")}) ORDER BY created_at, id`,
+    ...runIds,
   );
   return results;
 }

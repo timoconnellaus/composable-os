@@ -110,7 +110,7 @@ const peopleWith = async (email: string) =>
   Number(
     (
       await rawSql.first<{ n: number }>(
-        "SELECT COUNT(*) AS n FROM core_person_emails e WHERE e.email = ? AND e.live = 1",
+        "SELECT COUNT(*) AS n FROM core_person_emails e WHERE e.email = ? AND e.live",
         email,
       )
     )?.n ?? 0,
@@ -566,7 +566,7 @@ describe("the place and the clock", () => {
       second.id,
     );
     await rawSql.run(
-      "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live = 1",
+      "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live",
     );
   });
 
@@ -1182,7 +1182,7 @@ describe("round two (review)", () => {
         second.id,
       );
       await rawSql.run(
-        "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live = 1",
+        "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live",
       );
     }
   });
@@ -1342,7 +1342,7 @@ describe("round three (review)", () => {
         second.id,
       );
       await rawSql.run(
-        "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live = 1",
+        "CREATE UNIQUE INDEX IF NOT EXISTS core_person_emails_live_email_uq ON core_person_emails (email) WHERE live",
       );
     }
   });

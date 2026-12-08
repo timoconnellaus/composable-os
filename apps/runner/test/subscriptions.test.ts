@@ -4,6 +4,7 @@
 // is refused and changes nothing; a cancel at the period's end goes through the gatekeeper's
 // action and shows only once the provider's event says so. What is subscribed to is the online
 // plan fixture (packages/core/test/fixtures/onlineplan), reconciled as a shipped pack would be.
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -12,6 +13,7 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { flag, jsonColumn } from "@composable-os/db";
 import { manifestSchema, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import planExtension from "../../../packages/core/test/fixtures/onlineplan/index.ts";
@@ -99,7 +101,7 @@ describe("the billing portal through the integration host", () => {
       .select("resources")
       .where("id", "=", connectionId)
       .executeTakeFirstOrThrow();
-    const key = (JSON.parse(bound.resources) as { key: string }[])[0]?.key ?? resource;
+    const key = (jsonColumn(bound.resources) as { key: string }[])[0]?.key ?? resource;
     const args = [{ customerRef: "fcus_someone", returnUrl: RETURN }];
     for (const [actor, origin] of [
       ["mcp", { surface: "mcp" }],
@@ -249,7 +251,7 @@ describe("a subscription through the fake provider", () => {
     );
     await vi.waitFor(
       async () =>
-        expect((await subscription(started.subscriptionId))?.cancel_at_period_end).toBe(1),
+        expect(flag((await subscription(started.subscriptionId))?.cancel_at_period_end)).toBe(true),
       { timeout: 15_000 },
     );
     const orders = await rawSql.first<{ n: number }>(

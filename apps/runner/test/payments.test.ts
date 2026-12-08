@@ -6,6 +6,7 @@
 // (packages/core/test/fixtures/boxoffice): its ticket type declares `sellable` (stage 27, ADR
 // 0435), so the paid order grants a ticket per place, and the refund voids them. As a runtime
 // extension it is refused; it is reconciled as a shipped one would be.
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -14,6 +15,7 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { manifestSchema, toManifest } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import boxOfficeExtension from "../../../packages/core/test/fixtures/boxoffice/index.ts";
@@ -356,7 +358,7 @@ describe("tax at checkout through the fake provider (stage 42 criteria 11 and 12
     const { order, checkout } = await buyCourse();
     expect(order.total).toBe(9900);
     expect(checkout.amount).toBe(9900);
-    expect(JSON.parse((await taxLinesOf(order.id)) ?? "null")).toEqual([
+    expect(jsonColumn((await taxLinesOf(order.id)) ?? "null")).toEqual([
       expect.objectContaining({ amount: 9900, taxCode: "txcd_20060158", name: "Mobility" }),
     ]);
     const page = await (await runner.gatekeeperFetch("payments", new Request(checkout.url))).text();

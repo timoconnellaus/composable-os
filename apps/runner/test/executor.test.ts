@@ -1,6 +1,7 @@
 // The executor (ADR 0043): stable loader ids for repeat code, load() only for Code Mode, no run
 // state left in a reused worker, deadlines, the build/check cache by content hash, and Code Mode's
 // write permission, per-user concurrency and rate limit.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -11,6 +12,7 @@ import {
   PERMISSIONS,
   withCodeModeRateLimit,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { Executor } from "../src/executor/executor.ts";
 import { checkerWorkerId, manifestWorkerId, toolWorkerId } from "../src/executor/worker-code.ts";
@@ -171,7 +173,7 @@ const original = snapshot();`,
       "SELECT logs FROM core_extension_runs WHERE extension_id = ? AND kind = 'tool' ORDER BY started_at, id",
       id,
     );
-    expect(runs.map((r) => JSON.parse(r.logs).map((l: { message: string }) => l.message))).toEqual([
+    expect(runs.map((r) => jsonColumn(r.logs).map((l: { message: string }) => l.message))).toEqual([
       ["run one"],
       ["run two"],
     ]);
@@ -211,7 +213,7 @@ const original = snapshot();`,
       id,
     );
     const logs = runs
-      .map((r) => JSON.parse(r.logs).map((l: { message: string }) => l.message))
+      .map((r) => jsonColumn(r.logs).map((l: { message: string }) => l.message))
       .sort((a: string[], b: string[]) => a[0]?.localeCompare(b[0] ?? "") ?? 0);
     expect(logs).toEqual(tags.map((t) => [`start ${t}`, `end ${t}`]));
   });

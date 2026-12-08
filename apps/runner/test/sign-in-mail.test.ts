@@ -7,6 +7,7 @@
 //   the assistant, MCP, and the system user over the ordinary call) gets the ordinary, reviewed
 //   kind; so does the host itself with a message that is not the template;
 // - a send waiting for review does not hold back a code.
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -21,6 +22,7 @@ import {
   signInMailCall,
   signInMailState,
 } from "@composable-os/core";
+import { flag, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
@@ -114,7 +116,7 @@ describe("the host's sign-in mail", () => {
     const row = await rawSql.first(
       "SELECT auto_approvable, auto_approve FROM core_outbound_kind WHERE tag = 'fake.signin'",
     );
-    expect(row).toEqual({ auto_approvable: 1, auto_approve: 0 });
+    expect([flag(row?.auto_approvable), flag(row?.auto_approve)]).toEqual([true, false]);
     const state = await signInMailState(db.query);
     expect(state).toMatchObject({ ready: false, kind: { tag: "fake.signin" } });
     expect(state.problem).toContain('"Send sign-in codes" (fake.signin)');
@@ -133,11 +135,11 @@ describe("the host's sign-in mail", () => {
     expect((await sentTo(to)).map((m) => m.text)).toEqual([customerCodeEmail("482913").text]);
     // The host's, for customer mail: the system user, no staff member.
     const audit = await rawSql.first<{ actor: string; user_id: string; origin: string }>(
-      "SELECT actor, user_id, origin, input FROM core_audit WHERE operation = 'integration.outbound' AND input LIKE ? ORDER BY at DESC",
+      "SELECT actor, user_id, origin, input FROM core_audit WHERE operation = 'integration.outbound' AND CAST(input AS text) LIKE ? ORDER BY at DESC",
       "%fake.signin%",
     );
     expect(audit).toMatchObject({ actor: "automation", user_id: SYSTEM_USER.id });
-    expect(JSON.parse(audit?.origin ?? "{}")).toEqual(CUSTOMER_MAIL_ORIGIN);
+    expect(jsonColumn(audit?.origin ?? "{}")).toEqual(CUSTOMER_MAIL_ORIGIN);
   });
 
   it("carries a sign-in address change: the code to the new address, the notice to the old (ADR 0712)", async () => {

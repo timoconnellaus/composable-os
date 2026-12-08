@@ -18,6 +18,7 @@ import { runDeferredDue, startRuns } from "../src/automations/dispatch.ts";
 import { automationHost } from "../src/automations/host.ts";
 import { dispatch, runsOf, runWorkflows, tasksOn, withEvents } from "./automation-fixture.ts";
 import { call, createAdmin, db, install } from "./helpers.ts";
+import { meterStatements } from "./statement-meter.ts";
 
 // The extension the automation runs only with (as Bookings is for Reviews).
 const BASE = "owbase";
@@ -297,27 +298,14 @@ describe("onlyWith (ADR 0812)", () => {
   });
 
   it("costs one more read, by primary key, only when a matched automation names onlyWith", async () => {
-    const statements: string[] = [];
-    const metered = createCrmDb(
-      new Proxy(env.DB, {
-        get(target, prop) {
-          if (prop === "prepare") {
-            return (query: string) => {
-              statements.push(query);
-              return target.prepare(query);
-            };
-          }
-          const value = Reflect.get(target, prop);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      }),
-    );
+    const meter = meterStatements(env.DB);
+    const metered = createCrmDb(meter.db);
     await loadEnabledAutomations(metered.query, ["record"], [`${USER}.note`]);
-    expect(statements).toHaveLength(1);
-    statements.length = 0;
+    expect(meter.statements).toHaveLength(1);
+    meter.reset();
     await loadEnabledAutomations(metered.query, ["fieldChanged"], [VISIT]);
-    expect(statements).toHaveLength(2);
-    expect(statements[1]).toMatch(/from "core_extensions" where "id" in/);
+    expect(meter.statements).toHaveLength(2);
+    expect(meter.statements[1]?.sql).toMatch(/from "core_extensions" where "id" in/);
   });
 });
 

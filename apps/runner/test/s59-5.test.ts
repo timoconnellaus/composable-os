@@ -3,6 +3,7 @@
 // reports, in the real host with the Equipment pack installed as shipped, its tools run in the
 // sandbox, real D1. A signed-in member calls the pack's one customer tool (reportFaultAsMember,
 // over my.create) and reads with my.list; nothing is opened to the public.
+
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -12,6 +13,7 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, queriesOf, unique } from "./helpers.ts";
@@ -208,7 +210,7 @@ beforeAll(async () => {
     "SELECT manifest FROM core_extensions WHERE id = ?",
     "equipment",
   );
-  const tool = JSON.parse(row?.manifest ?? "{}").tools?.reportFaultAsMember;
+  const tool = jsonColumn(row?.manifest ?? "{}").tools?.reportFaultAsMember;
   const keys = Object.keys(tool?.inputSchema?.properties ?? {});
   if (!keys.includes("itemId") && keys.includes("item")) itemKey = "item";
 }, 180_000);

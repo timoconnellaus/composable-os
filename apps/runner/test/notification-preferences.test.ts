@@ -18,6 +18,7 @@ import {
   invokeByName,
   PendingApprovalError,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
@@ -89,7 +90,7 @@ async function pendingSends() {
   const results = await rawSql.all<{ change_set_id: string; input: string }>(
     "SELECT change_set_id, input FROM core_pending_action WHERE action_kind IN ('fake.send', 'fake.internal') AND status = 'pending'",
   );
-  return results.map((r) => ({ changeSetId: r.change_set_id, input: JSON.parse(r.input) }));
+  return results.map((r) => ({ changeSetId: r.change_set_id, input: jsonColumn(r.input) }));
 }
 
 /** What notification.setPreferences returns, as far as this test reads it. */

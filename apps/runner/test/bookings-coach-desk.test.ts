@@ -11,6 +11,7 @@
 // Clocks: a tool's own calls read the real clock, so classes are placed from now. The coach's work
 // on a class minutes away runs at its start, so its day is the coach's today even when the run
 // crosses local midnight (#290).
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -22,6 +23,7 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -573,7 +575,7 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
       "SELECT a.user_id, a.actor, c.diff FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? AND a.operation = 'user.setPermissions' ORDER BY c.id",
       jo.id,
     );
-    expect(audit.map((r) => [r.user_id, r.actor, JSON.parse(r.diff)])).toEqual([
+    expect(audit.map((r) => [r.user_id, r.actor, jsonColumn(r.diff)])).toEqual([
       [admin.id, "human", { permissions: { before: [], after: [DESK] } }],
     ]);
     // Taken away: the very next call is refused, whatever the adapter built the account as.

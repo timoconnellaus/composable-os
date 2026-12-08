@@ -17,7 +17,7 @@ import {
   runAccounting,
   STALE_MS,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type Books,
@@ -57,7 +57,7 @@ const HELD_NOTICE = "Entries are held back from the books";
 /** The runner's own audit rows for an entry and an event. */
 async function audited(postId: string, event: string): Promise<number> {
   const row = await rawSql.first<{ n: number }>(
-    "SELECT count(*) AS n FROM core_audit WHERE operation = 'accounting.run' AND json_extract(input, '$.post') = ? AND json_extract(input, '$.event') = ?",
+    "SELECT count(*) AS n FROM core_audit WHERE operation = 'accounting.run' AND input ->> 'post' = ? AND input ->> 'event' = ?",
     postId,
     event,
   );
@@ -287,7 +287,7 @@ describe("a person's details", () => {
     expect(contact.contacts.find((c) => c.reference === q.reference)?.name).toBe("Probe Pty Ltd");
     expect(row.request).not.toContain("Probe Pty");
     expect(row.body).not.toContain("Probe Pty");
-    expect(JSON.parse(row.request ?? "{}")).toMatchObject({ name: { detail: "name" } });
+    expect(jsonColumn(row.request ?? "{}")).toMatchObject({ name: { detail: "name" } });
     await rawSql.run("UPDATE core_accounting_post SET detail = NULL WHERE id = ?", q.id);
     expect((await post(q.id)).detail).toBeNull();
   });
@@ -394,7 +394,7 @@ describe("a raced retry or skip", () => {
     ]);
     expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
     const audits = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_audit WHERE operation = 'accounting.post.skip' AND outcome = 'ok' AND input LIKE ?",
+      "SELECT count(*) AS n FROM core_audit WHERE operation = 'accounting.post.skip' AND outcome = 'ok' AND CAST(input AS text) LIKE ?",
       `%${q.id}%`,
     );
     expect(audits?.n).toBe(1);

@@ -7,64 +7,26 @@ import { liveBinding, loadBindings, retryOutbox, revokeBindingsPlan } from "@com
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { dialect, type RawStatement, rawSql } from "./database.ts";
+import { meterStatements } from "./statement-meter.ts";
 
-let rowsRead = 0;
-let recorded: { sql: string; params: unknown[] }[] = [];
-
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  recorded.push({ sql: query, params });
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  if (p === "first") {
-                    const row = result.results[0] as Record<string, unknown> | undefined;
-                    const col = args[0] as string | undefined;
-                    return col ? (row?.[col] ?? null) : (row ?? null);
-                  }
-                  if (p === "raw") return result.results.map((r) => Object.values(r as object));
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query), []);
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        const results = await target.batch(statements);
-        for (const r of results) rowsRead += r.meta.rows_read;
-        return results;
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+// On Postgres (stage 67) the meter counts statements but no rows and reads no query plans: the
+// budgets below hold on the D1 run, and the reads' results on both.
+const meter = meterStatements(env.DB);
+const metered = meter.db;
 const meteredDb = createCrmDb(metered);
 
-async function measure<T>(fn: () => Promise<T>): Promise<{ result: T; rows: number }> {
-  rowsRead = 0;
-  recorded = [];
+async function measure<T>(fn: () => Promise<T>): Promise<{ result: T; rows: number | null }> {
+  meter.reset();
   const result = await fn();
-  return { result, rows: rowsRead };
+  return { result, rows: meter.rowsRead };
 }
 
 /** Full scans of `tables` in the recorded statements' plans (searches through an index are fine). */
 async function scans(tables: readonly string[]): Promise<string[]> {
   const found: string[] = [];
-  for (const { sql, params } of recorded) {
+  if (dialect === "postgres") return found;
+  for (const { sql, params } of meter.statements) {
     if (!/^\s*(SELECT|DELETE|UPDATE|WITH)/i.test(sql)) continue;
     const plan = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params);
     for (const { detail } of plan) {
@@ -110,7 +72,7 @@ beforeAll(async () => {
   for (let i = 0; i < 100; i++) {
     statements.push(
       rawSql.statement(
-        "INSERT INTO core_automations (id, extension_id, key, label, trigger_type, trigger_object, spec, enabled, created_at, updated_at) VALUES (?, 'ext', ?, 'A', 'manual', NULL, '{}', 1, ?, ?)",
+        "INSERT INTO core_automations (id, extension_id, key, label, trigger_type, trigger_object, spec, enabled, created_at, updated_at) VALUES (?, 'ext', ?, 'A', 'manual', NULL, '{}', true, ?, ?)",
         `ext.a${i}`,
         `a${i}`,
         AT,
@@ -129,16 +91,18 @@ describe("stage 6b rows read and query plans", () => {
       pollIntegrationEvents({ ...env, DB: metered } as typeof env),
     );
     expect(result.consumed).toBe(5);
-    const schema = await rawSql.first<{
-      n: number;
-    }>("SELECT count(*) AS n FROM sqlite_master");
-    // Dispatch reads sqlite_master once, which grows with the schema. The poll itself and
-    // dispatch's settings, schema registry and automation lookups read about 50 rows more.
-    expect(rows).toBeLessThanOrEqual((schema?.n ?? 0) + 60);
+    if (rows !== null) {
+      const schema = await rawSql.first<{
+        n: number;
+      }>("SELECT count(*) AS n FROM sqlite_master");
+      // Dispatch reads sqlite_master once, which grows with the schema. The poll itself and
+      // dispatch's settings, schema registry and automation lookups read about 50 rows more.
+      expect(rows).toBeLessThanOrEqual((schema?.n ?? 0) + 60);
+    }
     expect(await scans(["core_integration_event"])).toEqual([]);
     const idle = await measure(() => pollIntegrationEvents({ ...env, DB: metered } as typeof env));
     expect(idle.result.consumed).toBe(0);
-    expect(idle.rows).toBeLessThanOrEqual(5);
+    if (idle.rows !== null) expect(idle.rows).toBeLessThanOrEqual(5);
   });
 
   it("binding lookups read by key", async () => {
@@ -148,7 +112,7 @@ describe("stage 6b rows read and query plans", () => {
       return { all, one };
     });
     expect(result.all).toHaveLength(20);
-    expect(rows).toBeLessThanOrEqual(30);
+    if (rows !== null) expect(rows).toBeLessThanOrEqual(30);
     expect(await scans(["core_automation_binding"])).toEqual([]);
   });
 
@@ -161,11 +125,11 @@ describe("stage 6b rows read and query plans", () => {
       ),
     );
     expect(result.revoked).toBe(20);
-    expect(rows).toBeLessThanOrEqual(80);
+    if (rows !== null) expect(rows).toBeLessThanOrEqual(80);
     expect(await scans(["core_automation_binding", "core_automations"])).toEqual([]);
     // Applying it pauses only the automations bound to that connection.
     await rawSql.run(
-      "INSERT INTO core_automations (id, extension_id, key, label, trigger_type, spec, enabled, paused_reason, created_at, updated_at) VALUES ('ext.waiting', 'ext', 'waiting', 'W', 'manual', '{}', 1, 'Waiting for connections', ?, ?)",
+      "INSERT INTO core_automations (id, extension_id, key, label, trigger_type, spec, enabled, paused_reason, created_at, updated_at) VALUES ('ext.waiting', 'ext', 'waiting', 'W', 'manual', '{}', true, 'Waiting for connections', ?, ?)",
       AT,
       AT,
     );
@@ -184,7 +148,7 @@ describe("stage 6b rows read and query plans", () => {
   it("the outbox retry reads one page in key order and nothing when empty", async () => {
     const { result, rows } = await measure(() => retryOutbox(meteredDb, async () => {}));
     expect(result.read).toBe(0);
-    expect(rows).toBeLessThanOrEqual(1);
+    if (rows !== null) expect(rows).toBeLessThanOrEqual(1);
     expect(await scans(["core_automation_outbox"])).toEqual([]);
   });
 });

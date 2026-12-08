@@ -2,6 +2,7 @@
 // hand-over tools and the office's record on the customer's word, in the real host with real D1.
 // The page itself (opening the URL, approving, declining, signing off) is the e2e scenario's.
 // All names and text here are fixture text.
+
 import {
   type ActingUser,
   type ExtensionHost,
@@ -9,6 +10,7 @@ import {
   invokeByName,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { catalogue } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
@@ -215,8 +217,8 @@ function handoverOf(answer: Record<string, unknown>) {
 
 /** Every row of the agreement and acceptance tables naming `id`, and the rows naming those. */
 async function acceptanceRows(id: string) {
-  const tables = await rawSql.all<{ name: string }>(
-    "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE 'core_%' AND (name LIKE '%accept%' OR name LIKE '%agreement%' OR name LIKE '%handover%')",
+  const tables = (await catalogue(db, ["table"])).filter(
+    ({ name }) => name.startsWith("core_") && /accept|agreement|handover/.test(name),
   );
   const all: { table: string; row: Record<string, unknown> }[] = [];
   for (const { name } of tables) {
@@ -233,9 +235,7 @@ async function acceptanceRows(id: string) {
 
 /** Rows anywhere in core_* naming `text`, as strings (to see what a step added). */
 async function coreRowsNaming(text: string) {
-  const tables = await rawSql.all<{ name: string }>(
-    "SELECT name FROM sqlite_schema WHERE type = 'table' AND name LIKE 'core_%'",
-  );
+  const tables = (await catalogue(db, ["table"])).filter(({ name }) => name.startsWith("core_"));
   const out = new Set<string>();
   for (const { name } of tables) {
     const results = await rawSql.all<Record<string, unknown>>(`SELECT * FROM "${name}"`);

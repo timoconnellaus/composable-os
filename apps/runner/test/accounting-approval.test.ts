@@ -5,6 +5,7 @@
 // or skips an entry, changes the start date or approval, maps, or reaches the books, under the
 // balanced or the autonomous preset. Through the real integration host, against the fake books.
 import { ACCOUNTING_HOST_ONLY, type ActingUser } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type Books,
@@ -126,10 +127,11 @@ describe("while approval is on", () => {
     }
     expect(await approvedDays()).toBe(0);
     expect((await post(first?.id as string)).state).toBe("awaiting_approval");
-    const settings = await rawSql.first<{ start_date: string; enabled: number }>(
+    const settings = await rawSql.first<{ start_date: string; enabled: unknown }>(
       "SELECT start_date, enabled FROM core_accounting_settings",
     );
-    expect(settings).toMatchObject({ start_date: "2026-11-01", enabled: 1 });
+    expect(settings?.start_date).toBe("2026-11-01");
+    expect(flag(settings?.enabled)).toBe(true);
     await runAt(minutes(NOW, 2));
     expect(await books.writesOf(b.name, first?.reference as string)).toBe(0);
   });

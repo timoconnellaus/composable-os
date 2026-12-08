@@ -4,6 +4,7 @@
 // its paid parts through the pretend provider, one charge failing; a second load changes nothing;
 // Clear removes exactly what it made, never what setup made; a client on another product and a
 // live client refuse it.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -17,19 +18,22 @@ import {
   setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
+import { type CrmDb, createCrmDb, jsonColumn } from "@composable-os/db";
 import { type ClientDb, type ClientDbSnapshot, clientDatabase } from "@composable-os/db/client-db";
 import {
   copyObjectName,
   fillCopy,
   fillCopyFromSnapshot,
+  previewCopyOf,
   type SnapshotSource,
 } from "@composable-os/db/client-draft";
 import { clientDbHold } from "@composable-os/db/sql-export";
 import { productById } from "@composable-os/products/built";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
-import { rawSql } from "./database.ts";
+import { dialect, rawSql } from "./database.ts";
 import { createAdmin, db, host, install, source } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -114,7 +118,7 @@ async function setUpId(key: string): Promise<string> {
     "SELECT made FROM core_product_setup WHERE product = 'fixture' AND key = ?",
     key,
   );
-  return (JSON.parse(row?.made ?? "{}") as { id: string }).id;
+  return (jsonColumn(row?.made ?? "{}") as { id: string }).id;
 }
 
 afterAll(() => {
@@ -178,6 +182,24 @@ describe("the fixture's demo", () => {
   // live writes. On D1 (the suite's default) the copy is unheld and the time is the export and
   // import's; with COS_TEST_DB=client-db it is a ClientDb copied under the live database's hold.
   it("is copied whole for the builder's preview, and says how long live was held", async () => {
+    if (dialect === "postgres") {
+      // On Postgres the copy is a schema beside live's, made in one unit holding live's lock.
+      const copy = previewCopyOf(env);
+      if (!copy) throw new Error("the Postgres run gives env a preview copy (postgres-env-db.ts)");
+      const filled = await copy.fill();
+      const copyDb = createCrmDb(copy.environment<{ DB: CrmDb }>().DB);
+      for (const table of ["core_person", "core_audit", "x_jobs_job"]) {
+        const live = await count(`SELECT count(*) AS n FROM ${table}`);
+        const { rows } = await sql<{
+          n: number;
+        }>`SELECT count(*) AS n FROM ${sql.table(table)}`.execute(copyDb.query);
+        expect(Number(rows[0]?.n), table).toBe(live);
+      }
+      expect(filled.method).toBe("schema");
+      expect(filled.heldMs).toBeGreaterThan(0);
+      await copy.discard();
+      return;
+    }
     const bindings = env as unknown as {
       DB: D1Database;
       DRAFT_DB: D1Database;
@@ -242,7 +264,7 @@ describe("the fixture's demo", () => {
       async () =>
         expect(
           await count(
-            "SELECT count(*) AS n FROM core_subscription WHERE state IN ('active', 'trialing', 'past_due') AND cancel_at_period_end = 0",
+            "SELECT count(*) AS n FROM core_subscription WHERE state IN ('active', 'trialing', 'past_due') AND NOT cancel_at_period_end",
           ),
         ).toBe(0),
       { timeout: 120_000, interval: 1_000 },
@@ -339,7 +361,7 @@ describe("a carried clock from extension code", () => {
     );
     expect(Date.now() - Date.parse(row?.created_at ?? "")).toBeLessThan(60_000);
     const audit = await rawSql.first<{ origin: string }>(
-      "SELECT origin FROM core_audit WHERE operation = 'record.create' ORDER BY rowid DESC LIMIT 1",
+      "SELECT origin FROM core_audit WHERE operation = 'record.create' ORDER BY at DESC, id DESC LIMIT 1",
     );
     expect(audit?.origin).not.toContain("carried");
   });

@@ -1,12 +1,14 @@
 // Stage 41, step 4: the Training dashboard against a fixture worked out by hand (criterion 7's
 // dashboard half), and the views and the Person page's tab and panels the pack ships. Its own file,
 // so the database holds only this fixture and every number is exact.
+
 import {
   type ActingUser,
   type CustomerPrincipal,
   extensionDashboardId,
   memoryWidgetCache,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
@@ -169,7 +171,7 @@ describe("the views and the Person page", () => {
     const row = await rawSql.first<{
       manifest: string;
     }>("SELECT manifest FROM core_extensions WHERE id = 'programs'");
-    const manifest = JSON.parse(row?.manifest ?? "{}") as {
+    const manifest = jsonColumn(row?.manifest ?? "{}") as {
       views: Record<string, unknown>;
       recordTabs: Record<string, { on: string }>;
       recordPanels: Record<string, { on: string }>;

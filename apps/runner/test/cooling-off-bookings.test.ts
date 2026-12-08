@@ -23,6 +23,7 @@ import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, newCustomer, run, unique } from "./helpers.ts";
 import { gymHost as shippedHost } from "./pack-files.ts";
+import { meterStatements } from "./statement-meter.ts";
 
 const integrations = integrationRuntime(env);
 const runner = exports.default as unknown as {
@@ -394,38 +395,12 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
       { timeout: 60_000 },
     );
     // Every statement the scheduled invocation sends, batch statements included.
-    let queries = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(st, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(st.bind(...args));
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") queries += 1;
-                  const value = Reflect.get(st, p);
-                  return typeof value === "function" ? value.bind(st) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        if (prop === "batch") {
-          return (statements: D1PreparedStatement[]) => {
-            queries += statements.length;
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    const meter = meterStatements(env.DB);
     const ticks: number[] = [];
     for (let n = 0; n < 20; n += 1) {
-      queries = 0;
-      const out = await minuteTick({ ...env, DB: metered }, new Date());
-      ticks.push(queries);
+      meter.reset();
+      const out = await minuteTick({ ...env, DB: meter.db }, new Date());
+      ticks.push(meter.statements.length);
       expect(out.orders?.coolingOff?.releases ?? 0).toBeLessThanOrEqual(1);
       const rows = await states();
       if (rows.every((r) => r.release_left === 0 && r.mail_state !== "due")) break;

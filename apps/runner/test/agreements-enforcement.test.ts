@@ -16,6 +16,7 @@
 //     students moving over and are not asked (issue #281).
 // The generic rules (the race, every bump, HTTP, the assistant and MCP) are in
 // packages/core/test/agreement-enforcement.test.ts. All text is fixture text.
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -27,6 +28,7 @@ import {
   refreshSchemaRegistry,
   runWaitlistDue,
 } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -395,7 +397,7 @@ describe("Ticketing and Courses sell as before with nothing attached (criterion 
       expect(rows).toEqual([{ by: "guest", person_id: null }]);
       // What a visitor typed never reaches the audit log, from the tool or the order.
       const audit = await rawSql.all(
-        "SELECT input FROM core_audit WHERE operation IN ('x.ticketing.orderStart', 'order.start') AND input LIKE '%Fixture Visitor%'",
+        "SELECT input FROM core_audit WHERE operation IN ('x.ticketing.orderStart', 'order.start') AND CAST(input AS text) LIKE '%Fixture Visitor%'",
       );
       expect(audit).toEqual([]);
     } finally {
@@ -617,11 +619,11 @@ describe("the review of PR #280 on the shipped packs", () => {
         expect((await get(BOOKING, bought.bookingId)).person).toBe(kid.principal.personId),
       { timeout: 15_000 },
     );
-    const notice = await rawSql.first<{ human_only: number; body: string }>(
+    const notice = await rawSql.first<{ human_only: unknown; body: string }>(
       "SELECT human_only, body FROM core_notifications WHERE dedupe_key = ? LIMIT 1",
       `agreement-guest-minor:${bought.orderId}`,
     );
-    expect(notice?.human_only).toBe(1);
+    expect(flag(notice?.human_only)).toBe(true);
     expect(notice?.body).toContain(bought.orderId);
     // Their own booking is still refused: a guardian or a paper form agrees for them.
     const next = await klass(yoga, 5 * HOUR);

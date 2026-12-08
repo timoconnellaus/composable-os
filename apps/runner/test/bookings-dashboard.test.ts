@@ -11,6 +11,7 @@
 //       waiting and moved in, Cara waiting.
 //   X   Strength, in 4 days, cancelled by the gym with Eve's booking: counts for nothing.
 //   O   Strength, 60 days ago (outside the dates): Ann came, her first class.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -21,6 +22,7 @@ import {
   refreshSchemaRegistry,
   runWaitlistDue,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -244,7 +246,7 @@ describe("the Bookings dashboard (criterion 16)", () => {
     const row = await rawSql.first<{ manifest: string }>(
       "SELECT manifest FROM core_extensions WHERE id = 'bookings'",
     );
-    const manifest = JSON.parse(row?.manifest ?? "{}") as { views: Record<string, unknown> };
+    const manifest = jsonColumn(row?.manifest ?? "{}") as { views: Record<string, unknown> };
     expect(Object.keys(manifest.views)).toEqual(
       expect.arrayContaining(["noShowsThisMonth", "lateCancelsThisMonth"]),
     );

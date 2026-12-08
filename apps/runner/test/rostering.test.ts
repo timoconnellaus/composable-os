@@ -559,7 +559,7 @@ describe("the team role (criterion 7)", () => {
     );
     // The note never reaches the audit log.
     const audit = await rawSql.all<{ operation: string }>(
-      "SELECT operation FROM core_audit WHERE input LIKE '%A private reason%' OR result LIKE '%A private reason%' OR error LIKE '%A private reason%'",
+      "SELECT operation FROM core_audit WHERE CAST(input AS text) LIKE '%A private reason%' OR CAST(result AS text) LIKE '%A private reason%' OR CAST(error AS text) LIKE '%A private reason%'",
     );
     expect(audit).toEqual([]);
     const called = await rawSql.first<{ n: number }>(
@@ -1747,8 +1747,8 @@ describe("the calendar feed on the shipped pack (step 5, criterion 9)", () => {
     expect(row?.tool).toBe("x.rostering.feedRotate");
     // Not in the audit log, a tool run's record or a notice.
     for (const query of [
-      "SELECT input || coalesce(result, '') || coalesce(error, '') AS t FROM core_audit",
-      "SELECT coalesce(error, '') || logs || operations AS t FROM core_extension_runs",
+      "SELECT CAST(input AS text) || coalesce(CAST(result AS text), '') || coalesce(CAST(error AS text), '') AS t FROM core_audit",
+      "SELECT coalesce(CAST(error AS text), '') || CAST(logs AS text) || CAST(operations AS text) AS t FROM core_extension_runs",
       "SELECT title || coalesce(body, '') AS t FROM core_notifications",
     ]) {
       const results = await rawSql.all<{ t: string }>(query);

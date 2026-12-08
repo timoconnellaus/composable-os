@@ -44,7 +44,7 @@ import {
   toOperationError,
   type WritesLimit,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumnOf } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { inClientScope } from "../client-scope.ts";
 import { runModelRole } from "../extensions/ai.ts";
@@ -671,7 +671,8 @@ export class RunHost extends RpcTarget {
           .where("extension_id", "=", ext)
           .where("key", "=", key)
           .executeTakeFirst();
-        return row ? (JSON.parse(row.value) as unknown) : null;
+        // A jsonb on Postgres can hold a bare string, which the driver hands back as it is.
+        return row ? jsonColumnOf(db, row.value) : null;
       }
       case "set": {
         const value = JSON.stringify(args[1] ?? null);
@@ -703,7 +704,7 @@ export class RunHost extends RpcTarget {
           .orderBy("key")
           .limit(1000)
           .execute();
-        return rows.map((r) => ({ key: r.key, value: JSON.parse(r.value) as unknown }));
+        return rows.map((r) => ({ key: r.key, value: jsonColumnOf(db, r.value) }));
       }
     }
   }

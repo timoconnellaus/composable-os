@@ -10,6 +10,7 @@
 //
 // Clocks: a tool's own calls read the real clock, so the shifts that are ticked are placed around
 // now (started a few minutes ago); the minute cron is run with an explicit clock.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -19,6 +20,7 @@ import {
   refreshSchemaRegistry,
   runChecklistDue,
 } from "@composable-os/core";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -543,7 +545,7 @@ describe("a run not done by its close and grace is missed", () => {
     await cron(new Date(Date.now() + 11 * MINUTE));
     const r = await runRow(s);
     expect(r?.state).toBe("missed");
-    expect(JSON.parse(r?.missed_steps ?? "[]")).toEqual([1]);
+    expect(jsonColumn(r?.missed_steps ?? "[]")).toEqual([1]);
     const v = await view(person, s);
     expect(v.run?.steps.map((x) => x.missed)).toEqual([false, true]);
     const told = await rawSql.all<{ user_id: string; body: string; human_only: number }>(
@@ -573,9 +575,7 @@ describe("a run is read by its person and those who roster only", () => {
     expect((await view(admin, s)).run?.steps[0]?.tick?.note).toBe("Plasters low");
     expect(await rule(view(colleague, s))).toBe("not_found");
     // In no rec_* view: no view of the database names a checklist table.
-    const views = await rawSql.all<{ name: string }>(
-      "SELECT name FROM sqlite_schema WHERE type = 'view' AND sql LIKE '%core_checklist%'",
-    );
+    const views = (await catalogue(db, ["view"])).filter((v) => v.sql?.includes("core_checklist"));
     expect(views).toEqual([]);
     // So no SQL a member may run, and no export of any object, reaches it.
     const sql = await refusal(
@@ -1030,7 +1030,7 @@ describe("the largest checklist (item 8) and required steps only (item 9)", () =
     await runChecklistDue(db, { clock: () => late });
     const r = await runRow(ids[0] as string);
     expect(r?.state).toBe("missed");
-    expect(JSON.parse(r?.missed_steps ?? "[]")).toEqual(
+    expect(jsonColumn(r?.missed_steps ?? "[]")).toEqual(
       Array.from({ length: 25 }, (_, i) => i * 2),
     );
   }, 300_000);

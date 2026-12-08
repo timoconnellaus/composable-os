@@ -76,7 +76,7 @@ describe("a sign-in code, sent by the host", () => {
     expect(systemRow).toBeNull();
     // The send is recorded as the system's, from customer mail, and as no staff user's.
     const results = await rawSql.all<{ actor: string; user_id: string; origin: string }>(
-      "SELECT actor, user_id, origin FROM core_audit WHERE origin LIKE ? ORDER BY at",
+      "SELECT actor, user_id, origin FROM core_audit WHERE CAST(origin AS text) LIKE ? ORDER BY at",
       `%${CUSTOMER_MAIL_ORIGIN.automationId}%`,
     );
     expect(results.length).toBeGreaterThan(0);

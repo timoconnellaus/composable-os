@@ -86,7 +86,7 @@ describe("a full approval queue (ADR 0573)", () => {
         assistant,
       );
     }
-    expect(await pendingIds("input LIKE ?", "%Filler %")).toHaveLength(500);
+    expect(await pendingIds("CAST(input AS text) LIKE ?", "%Filler %")).toHaveLength(500);
 
     const type = await run<{ id: string }>("record.create", {
       object: "bookings.classtype",
@@ -134,10 +134,11 @@ describe("a full approval queue (ADR 0573)", () => {
       "SELECT title FROM core_notifications WHERE title LIKE '%is holding what it sends%'",
     );
     expect(notice?.title).toContain("Class cancelled by the gym");
-    for (const email of emails) expect(await pendingIds("input LIKE ?", `%${email}%`)).toEqual([]);
+    for (const email of emails)
+      expect(await pendingIds("CAST(input AS text) LIKE ?", `%${email}%`)).toEqual([]);
 
     // Room again: a person rejects the filler.
-    const filler = await pendingIds("input LIKE ?", "%Filler %");
+    const filler = await pendingIds("CAST(input AS text) LIKE ?", "%Filler %");
     for (let i = 0; i < filler.length; i += 100) {
       await run("approval.reject", { actionIds: filler.slice(i, i + 100) });
     }
@@ -155,6 +156,7 @@ describe("a full approval queue (ADR 0573)", () => {
       },
       { timeout: 120_000, interval: 1_000 },
     );
-    for (const email of emails) expect(await pendingIds("input LIKE ?", `%${email}%`)).toEqual([]);
+    for (const email of emails)
+      expect(await pendingIds("CAST(input AS text) LIKE ?", `%${email}%`)).toEqual([]);
   }, 600_000);
 });

@@ -5,7 +5,7 @@
 // in order, and none lost. One run is bounded whatever the backlog.
 import { env } from "cloudflare:workers";
 import { LOOKUPS_PER_RUN, runAccounting, SENDS_PER_RUN, STALE_MS } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type Books,
@@ -48,7 +48,7 @@ describe("an entry sent", () => {
     const row = await post(q.id);
     expect(row.state).toBe("sent");
     expect(row.books_ref).toMatch(/^fake-summary-/);
-    const request = JSON.parse(row.request ?? "{}");
+    const request = jsonColumn(row.request ?? "{}");
     expect(request).toMatchObject({
       reference: q.reference,
       currency: "AUD",

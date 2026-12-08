@@ -23,7 +23,7 @@ import {
   stopToken,
   suppress,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { HostQueue } from "../src/integrations/queue.ts";
@@ -283,7 +283,7 @@ describe("(c) a follow-up to five, two stopped", () => {
     // The links never reach the caller, the approval's words, or the audit log.
     expect(JSON.stringify(result)).not.toContain(`?${STOP_PARAM}=`);
     const audit = await rawSql.all<{ input: string }>(
-      "SELECT input FROM core_audit WHERE operation = 'integration.outbound' AND input LIKE '%Come back%'",
+      "SELECT input FROM core_audit WHERE operation = 'integration.outbound' AND CAST(input AS text) LIKE '%Come back%'",
     );
     expect(audit.length).toBeGreaterThan(0);
     for (const row of audit) expect(row.input).not.toContain(`?${STOP_PARAM}=`);
@@ -670,7 +670,7 @@ describe("a send queued before the host kept its check", () => {
       "SELECT id, input FROM core_pending_action WHERE id = ?",
       queued.pending[0]?.actionId,
     );
-    const input = JSON.parse(row?.input ?? "{}") as Record<string, unknown>;
+    const input = jsonColumn(row?.input ?? "{}") as Record<string, unknown>;
     delete input.contact;
     await rawSql.run(
       "UPDATE core_pending_action SET input = ? WHERE id = ?",

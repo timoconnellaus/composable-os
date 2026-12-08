@@ -30,12 +30,13 @@ import {
   settleRoutineText,
   textReach,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { createCrmDb, flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
+import { meterStatements } from "./statement-meter.ts";
 
 const packFiles = (glob: Record<string, string>) =>
   Object.fromEntries(
@@ -380,7 +381,8 @@ describe("which number is textable (ADR 0673)", { timeout: 60_000 }, () => {
     const phone = mobile();
     const who = await member("person-added", phone);
     const row = await confirmAndText(await booking(who));
-    expect(row).toMatchObject({ status: "sent", routine: 1, recipient: "", body: null });
+    expect(row).toMatchObject({ status: "sent", recipient: "", body: null });
+    expect(flag(row.routine)).toBe(true);
     expect(row.cost_minor).toBe(PRICE);
     const sent = await sentTo(phone.to);
     expect(sent).toHaveLength(1);
@@ -501,7 +503,8 @@ describe("only the host's routine messages send a text (ADR 0672)", { timeout: 6
     );
     const runId = await confirm(bookingId);
     const text = await textOf(bookingId, runId);
-    expect(text).toMatchObject({ status: "held", routine: 0 });
+    expect(text.status).toBe("held");
+    expect(flag(text.routine)).toBe(false);
     await sendReadyTexts({ db: db.query, integrations }, { ids: [text.id] });
     const waiting = await rowById(text.id);
     expect(waiting.status).toBe("waiting");
@@ -787,40 +790,8 @@ describe("the review of PR #435", { timeout: 60_000 }, () => {
 
 describe("the cost of a text (criterion 21)", { timeout: 60_000 }, () => {
   function counting() {
-    let n = 0;
-    const d1 = new Proxy(env.DB, {
-      get(target, prop, receiver) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const statement = target.prepare(query);
-            const wrap = (s: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(s, {
-                get(t, p) {
-                  if (p === "bind") return (...args: unknown[]) => wrap(t.bind(...args));
-                  const value = Reflect.get(t, p, t);
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                    return (...a: unknown[]) => {
-                      n += 1;
-                      return (value as (...x: unknown[]) => unknown).apply(t, a);
-                    };
-                  }
-                  return typeof value === "function" ? value.bind(t) : value;
-                },
-              });
-            return wrap(statement);
-          };
-        }
-        if (prop === "batch") {
-          return (statements: unknown[]) => {
-            n += statements.length;
-            return target.batch(statements as never);
-          };
-        }
-        const value = Reflect.get(target, prop, receiver);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    return { db: createCrmDb(d1 as D1Database).query, count: () => n };
+    const meter = meterStatements(env.DB);
+    return { db: createCrmDb(meter.db).query, count: () => meter.statements.length };
   }
 
   it("a textable number is six statements, and claiming a text a bounded few", async () => {

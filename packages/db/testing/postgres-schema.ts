@@ -5,6 +5,7 @@
 import { env } from "cloudflare:workers";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { hyperdriveConnection } from "../src/postgres-fleet.ts";
+import { meterPostgres } from "./database-meter.ts";
 
 const hyperdrive = (env as unknown as { HYPERDRIVE?: Hyperdrive }).HYPERDRIVE;
 if (!hyperdrive) {
@@ -23,5 +24,13 @@ export const connection = hyperdriveConnection(hyperdrive);
 
 export const schema = `t_${crypto.getRandomValues(new Uint32Array(2)).join("")}`;
 
+/**
+ * Every statement run through the file's handle, counted (database-meter.ts): what
+ * `statementsDuring` (postgres-database.ts) reads, as the D1 run's counts what `env.DB` prepares.
+ */
+export const fileMeter = meterPostgres(connection, (metered) =>
+  createPostgresCrmDb({ connection: metered, schema }),
+);
+
 /** The handle the code under test is given: the file's schema on Postgres. */
-export const db = createPostgresCrmDb({ connection, schema });
+export const db = fileMeter.db;

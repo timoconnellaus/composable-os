@@ -2,6 +2,7 @@
 // applies an automation's own stricter rail as the start does; one automation's backlog never
 // holds another's back; a retry or a manual run over the rail is reported as waiting its turn
 // (with its id), keeps its journal and the run its chain began with, and is not asked twice.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -10,6 +11,7 @@ import {
   memoryRateLimit,
   type RunCandidate,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { DEFERRED_REASON, runDeferredDue, startRuns } from "../src/automations/dispatch.ts";
 import { automationHost } from "../src/automations/host.ts";
@@ -129,7 +131,7 @@ describe("a retry over the rail (ADR 0573, 0574)", () => {
     );
     expect(row?.status_reason).toBe(DEFERRED_REASON);
     expect(row?.retry_of).toBe(failed);
-    const trigger = JSON.parse(row?.trigger ?? "{}");
+    const trigger = jsonColumn(row?.trigger ?? "{}");
     // The completed step replays rather than runs again; the chain began with the failed run.
     expect(trigger.journal).toEqual([{ name: "first", kind: "do", value: 1 }]);
     expect(trigger.originalRunId).toBe(failed);

@@ -1223,16 +1223,36 @@ here (CONTRIBUTING.md, Working in parallel).
   schema prefix, which the Workers under test could only be given by a setting a deployment could
   be given too.
   Core's `update.apply` and `update.rollback` pass it `backupTaken` and `databaseRestored` (step 9).
-  **Left of step 10:** a client's builder preview copy on a fleet (`preview.test.ts` is not listed, the
-  runner's draft-scope case a known failure); `products.test.ts`'s statement count, which reads
-  `CLIENT_DB_QUERIES` (a meter over the client's handle on Postgres); core's product setup of a stage
-  on Postgres (`shipped-stamp`'s known failure); the files not yet listed, most failing a case or two
-  on core's SQL (a jsonb column parsed as text, `LIKE` on jsonb, SQLite's `round`, `substr` and
-  `instr`) or the test's own D1-only SQL and statement counts; `HostBindings.DB`'s `D1Database` half
-  and the apps' `Env.DB` from `wrangler types` (the switch). Not this step's: the operator's readers
-  and writers and bundling `registry.sql` and the baseline (step 11); the Workers' `HYPERDRIVE`
-  binding and `COS_REGISTRY` in wrangler, the deploy engine, a single-client deployment on Postgres
-  and local development (step 12).
+  The runner's remaining files (2026-12-09): the list grows to 97 of its 129 files, every one also
+  run on D1. The tests' own SQL is in the form both run (`jsonColumn`, `flag`, `CAST(x AS text) LIKE`
+  on a `jsonb` column, `->>`, `catalogue` and `tableColumns` in place of `sqlite_master` and
+  `PRAGMA`, the seed by `generateSeed` with the run's dialect). Their cost meters are the shared
+  meter: core's `database-meter.ts` is `@composable-os/db/testing/database-meter` (core re-exports
+  it); the apps' Postgres `test/database.ts` gives `meterDatabase`, `dialect` and
+  `statementsDuring` (every statement through the file's handle, which is metered from the start,
+  as the D1 run counts what `env.DB` prepares); the runner's `meterStatements` and `queriesOf` are
+  over them, with rows read and written and the query plans checked on D1 only. Sources: the runner
+  read an automation's `enabled` as `=== 1` (a manual run was skipped on Postgres) and parsed the
+  executor's storage values, a `jsonb` that may hold a bare string, with `JSON.parse`; core's
+  `refundSpend` used SQLite's scalar `MAX` (now a `CASE`) and `refund-due.ts` a `LIKE` on
+  `jsonb` (now on its text, by the value's opening quote). `shipped-stamp`'s product setup case
+  passes once `postgres` is merged in (its `it.fails` turned CI red): no known failure is left in
+  the two-client list, and `draft-scope` passes whole.
+  **Left of step 10:** 32 of the runner's files, not listed: most fail on a pack's own
+  SQL that Postgres refuses or reads otherwise (`round` of a double, `instr`, `printf`,
+  `julianday`, `strftime`, `date()`, `substr` of a `timestamptz`, a column not grouped; in
+  `packs/`, step 8's query SQL: bookings, deals, equipment, jobs, leads, memberships, programs, shop,
+  ticketing), a few on the shared local Postgres's connection cap under a 500-way race
+  (`ticketing`, `cooling-off-bookings`), and the rest on a value read otherwise in a case or two
+  (`automations`, `automations-only-with`, `bookings-attendance`, `bookings-messages` and
+  `routine-mail` (Bookings quarantined at install), `build-extension`, `deferred-runs`,
+  `jobs-acceptance`, `offers`, `programs`, `programs-coach`, `rostering-checklists`,
+  `routine-mail-reads`, `routine-messages`, `run-as`, `runtime`, `states`); `products.test.ts`'s
+  statement count over `CLIENT_DB_QUERIES` (a meter over the client's handle on Postgres);
+  `HostBindings.DB`'s `D1Database` half and the apps' `Env.DB` from `wrangler types` (the switch).
+  Not this step's: the operator's readers and writers and bundling `registry.sql` and the baseline
+  (step 11); the Workers' `HYPERDRIVE` binding and `COS_REGISTRY` in wrangler, the deploy engine, a
+  single-client deployment on Postgres and local development (step 12).
 
 - **Step 11** — built — PR #841 — The operator's commands and the builder's preview copy, beside the
   D1 path and switched as step 10's host is (`COS_REGISTRY = "postgres"` with `HYPERDRIVE`; `cos`

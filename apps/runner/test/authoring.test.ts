@@ -2,6 +2,7 @@
 // pending action with the diff and host-computed impact), approve/reject through the approval
 // queue, widening permissions as a review (AC3), shipped extensions extended but not modified,
 // and eject.
+
 import {
   type ActingUser,
   installShippedExtensions,
@@ -9,6 +10,7 @@ import {
   newId,
   PERMISSIONS,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { call, context, createAdmin, db, extensionRow, host, source, unique } from "./helpers.ts";
@@ -252,8 +254,8 @@ describe("propose, approve and reject", () => {
     expect(proposed.status).toBe("check_failed");
     expect(proposed.issues?.[0]).toMatchObject({ stage: "contract" });
     const count = await rawSql.first<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM core_pending_action WHERE input LIKE ?",
-      `%"id":"${id}"%`,
+      "SELECT COUNT(*) AS n FROM core_pending_action WHERE CAST(input AS text) LIKE ?",
+      `%${id}%`,
     );
     expect(count?.n).toBe(0);
   });
@@ -350,7 +352,7 @@ describe("widening permissions is a reviewable change (AC3)", () => {
       await call(admin, "extension.approve", { actionId: proposed.actionId });
       const row = await extensionRow(id);
       expect(row.version).toBe("1.1.0");
-      expect(JSON.parse(row.manifest).permissions.write).toEqual(["person"]);
+      expect(jsonColumn(row.manifest).permissions.write).toEqual(["person"]);
     } finally {
       await setPreset("balanced");
     }

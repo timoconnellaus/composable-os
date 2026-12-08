@@ -16,14 +16,5 @@ export const list: PostgresList = {
     "test-two-clients/shipped-stamp.test.ts",
     "test-two-clients/workspace-transfer.test.ts",
   ],
-  knownFailures: {
-    // The fixture's stage:trades:inspection entry fails with an internal error in core's product
-    // setup on Postgres, so the ledger's $start stays "new".
-    "test-two-clients/shipped-stamp.test.ts": [
-      {
-        name: "runs each client's product's setup in the same install (stage 91), in its own ledger",
-        until: "stage 67 step 5: core's product setup of a stage on Postgres",
-      },
-    ],
-  },
+  knownFailures: {},
 };

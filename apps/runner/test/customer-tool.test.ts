@@ -2,12 +2,14 @@
 // operation calls go through the pipeline's outside path with the same principal, so the tool
 // reaches only the caller's own records, and may set only the object's writable fields plus the
 // ones the tool itself lists. Real D1, the real workspace and the real sandbox.
+
 import {
   type ActingUser,
   type CustomerPrincipal,
   invokeByName,
   type OutsideInvocationContext,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";
 import { call, createAdmin, db, host, install, source, unique } from "./helpers.ts";
@@ -37,7 +39,7 @@ async function ship(shipped: boolean): Promise<void> {
     "SELECT manifest FROM core_extensions WHERE id = ?",
     id,
   );
-  const manifest = JSON.parse(row?.manifest ?? "{}");
+  const manifest = jsonColumn(row?.manifest ?? "{}");
   const customer = { field: "buyer", read: ["title", "status", "note"], write: ["note"] };
   manifest.objects.order.customer = customer;
   for (const name of ["cancel", "setSecret", "peek", "mine", "steal"]) {
@@ -45,6 +47,10 @@ async function ship(shipped: boolean): Promise<void> {
   }
   manifest.tools.cancel.customerFields = { [ORDER]: ["status"] };
   const now = new Date().toISOString();
+  const definition = await rawSql.first<{ definition: string }>(
+    "SELECT definition FROM core_extension_objects WHERE name = ?",
+    ORDER,
+  );
   await rawSql.batch([
     rawSql.statement(
       "UPDATE core_extensions SET source = ?, manifest = ? WHERE id = ?",
@@ -53,8 +59,8 @@ async function ship(shipped: boolean): Promise<void> {
       id,
     ),
     rawSql.statement(
-      "UPDATE core_extension_objects SET definition = json_set(definition, '$.customer', json(?)), updated_at = ? WHERE name = ?",
-      JSON.stringify(customer),
+      "UPDATE core_extension_objects SET definition = ?, updated_at = ? WHERE name = ?",
+      JSON.stringify({ ...jsonColumn(definition?.definition ?? "{}"), customer }),
       now,
       ORDER,
     ),
@@ -158,7 +164,7 @@ describe("a pack's tool called by a customer", () => {
       user_id: a.customerId,
       operation: "my.update",
     });
-    expect(Object.keys(JSON.parse(audit?.diff ?? "{}"))).toEqual(["status"]);
+    expect(Object.keys(jsonColumn(audit?.diff ?? "{}"))).toEqual(["status"]);
   });
 
   it("cannot touch another customer's record: to the tool it is not there", async () => {

@@ -2,9 +2,11 @@
 // OAuth provider: the connect flow end to end (ticket + nonce handoff), facets the host owns and
 // recreates after a restart, outbound items through the approval queue, hooks, and sync with
 // restricted reads that are never written anywhere.
+
 import { abortAllDurableObjects, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { type ActingUser, invokeByName, PendingApprovalError } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { extensionHost } from "../src/index.ts";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
@@ -382,8 +384,8 @@ describe("sync", () => {
       "SELECT count(*) AS n FROM core_activity WHERE subject LIKE '%Restricted plans%' OR body LIKE '%classified%'",
       "SELECT count(*) AS n FROM core_sync_item WHERE provider_id = 'secret' OR external_key LIKE '%secret.%'",
       "SELECT count(*) AS n FROM core_search_docs WHERE title LIKE '%Restricted plans%' OR body LIKE '%classified%'",
-      "SELECT count(*) AS n FROM core_integration_event WHERE payload LIKE '%classified%' OR payload LIKE '%Restricted plans%'",
-      "SELECT count(*) AS n FROM core_audit WHERE input LIKE '%Restricted plans%' OR input LIKE '%classified%'",
+      "SELECT count(*) AS n FROM core_integration_event WHERE CAST(payload AS text) LIKE '%classified%' OR CAST(payload AS text) LIKE '%Restricted plans%'",
+      "SELECT count(*) AS n FROM core_audit WHERE CAST(input AS text) LIKE '%Restricted plans%' OR CAST(input AS text) LIKE '%classified%'",
     ]) {
       expect((await rawSql.first<{ n: number }>(sql))?.n, sql).toBe(0);
     }
@@ -707,7 +709,7 @@ export default () => call(${JSON.stringify(connection.id)}, "OUTBOX", "send", { 
           "SELECT outbound_check FROM core_pending_action WHERE connection_id = ? ORDER BY created_at DESC, id DESC LIMIT 1",
           connection.id,
         );
-        return JSON.parse(row?.outbound_check ?? "null") as {
+        return jsonColumn(row?.outbound_check ?? "null") as {
           recipientsChecked: boolean;
           findings: { kind: string }[];
         } | null;

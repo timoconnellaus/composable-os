@@ -1,7 +1,8 @@
 // AC4: the runtime. No network, only declared host modules, quarantine after 3 consecutive
 // failures, rollback to last-known-good; and extension.check's structured errors.
+import { catalogue } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { call, createAdmin, extensionRow, host, install, source, unique } from "./helpers.ts";
 
 let admin: Awaited<ReturnType<typeof createAdmin>>;
@@ -301,11 +302,8 @@ describe("extension.check", () => {
     expect(ok.ok).toBe(true);
     expect(ok.plan?.ddl).toContain(`ALTER TABLE x_${id}_organisation ADD COLUMN code TEXT`);
     // check changes nothing.
-    const table = await rawSql.first(
-      "SELECT 1 FROM sqlite_master WHERE name = ?",
-      `x_${id}_organisation`,
-    );
-    expect(table).toBeNull();
+    const tables = await catalogue(db, ["table"]);
+    expect(tables.some((t) => t.name === `x_${id}_organisation`)).toBe(false);
 
     await install(
       admin,
