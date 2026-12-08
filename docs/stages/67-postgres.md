@@ -163,15 +163,27 @@ lands".
 
 ### The Postgres handle
 
-`createCrmDb({ connection, schema })` in `packages/db` returns a `CrmDb` over Kysely's own
-`PostgresDialect` and `pg` (node-postgres).
+`createCrmDb({ connection, schema })` in `packages/db` returns a `CrmDb` over Kysely's Postgres
+compiler and `pg` (node-postgres).
 
-- **`batch(statements)`** is one transaction at `READ COMMITTED`: `BEGIN`, take the client's lock,
-  set the schema path, run the statements in order, `COMMIT`. Any error rolls all of it back.
+- **A unit of work goes to the server as one message group with one Sync** (built after the
+  check on a real Hyperdrive, [`docs/research/postgres-through-hyperdrive.md`](../research/postgres-through-hyperdrive.md)):
+  Parse, Bind, Describe and Execute for each statement, then a single Sync, with no `BEGIN` or
+  `COMMIT`. Postgres runs the group as one implicit transaction: it commits at the Sync, and a
+  failed statement anywhere in it rolls the whole group back. The first statement is always
+  `SET TRANSACTION ISOLATION LEVEL READ COMMITTED` (with `READ ONLY` for a read), since it must
+  come before anything takes a snapshot. A unit costs one round trip whatever its size, and
+  Hyperdrive forwards it as one group (pg's pipeline mode, which ends every statement with a Sync
+  of its own, cost one forwarded trip per statement). The connection is idle after every unit; one
+  that is not (a statement's own `BEGIN`), or that the server ended, is discarded.
+
+- **`batch(statements)`** is one transaction at `READ COMMITTED`: set the level, take the client's
+  lock, set the schema path, run the statements in order, all as one group. Any error rolls all of
+  it back.
 - **A single write through `query`** runs as a batch of one, so it holds the lock too. No write
   runs outside the lock.
 - **`query`** (a read) runs with the client's schema path set in the same unit as the statement.
-- **`readOnly()`** runs each statement in a `READ ONLY` transaction; the refusal (SQLSTATE 25006)
+- **`readOnly()`** runs each statement in a `READ ONLY` unit; the refusal (SQLSTATE 25006)
   becomes `ReadOnlyDatabaseError`. The textual check `isReadOnlySql` goes.
 - **`size()`** is the sum of `pg_total_relation_size` over the schema's tables.
 
@@ -208,10 +220,9 @@ translate `?`.
   of its own (`registry`) in the same database, reached only by the code that reads it today.
 - **The path is set with the work, never left on a connection.** Hyperdrive and every production
   pooler hand a connection to another caller between transactions, so a path set for a session
-  would leak one client's schema to the next. In a batch it is `SET LOCAL` after `BEGIN`. A read
-  carries its path in the same round trip. How a read does that at least cost (a pipelined
-  `BEGIN; SET LOCAL; SELECT; COMMIT`, or another way the driver and Hyperdrive both allow) is
-  step 1's to settle by building it; it is not yet known.
+  would leak one client's schema to the next. Every unit, a read or a batch, sets it with
+  `set_config('search_path', …, true)` (transaction-local) in its own message group, before its
+  statements: one round trip, built and measured (see The Postgres handle).
 - **Fail closed.** The path is the client's schema and one shared schema for Postgres extensions,
   never `public`. The role's default path names a schema with no tables, so a statement that
   missed the step finds nothing.
@@ -231,7 +242,7 @@ both commit.
 
 One lock per client per unit of work restores the D1 property exactly:
 
-- The lock is the first statement after `BEGIN`. A second batch for the same client waits there.
+- The lock is the first statement after the unit sets its level. A second batch for the same client waits there.
 - At `READ COMMITTED` every statement takes a fresh snapshot. So when the second batch gets the
   lock, each of its statements, and each trigger they fire, sees everything the first committed.
   The guard compares against the true counter and aborts if it moved.
@@ -567,7 +578,7 @@ Spec agreed (owner, 2026-12-08). No build step is built yet. Each build step cha
 here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — built — PR #808 — The handle, a local server and the test run: `createPostgresCrmDb`
-  in `@composable-os/db/postgres` (pg in pipeline mode, one round trip per read and per batch, the
+  in `@composable-os/db/postgres` (one round trip per read and per batch, the
   schema's advisory lock, the path set transaction-local, the value conversions), `node
   scripts/postgres.mjs` and CI's service container; the suites stay in workerd through a
   Hyperdrive binding's local connection string, a fresh schema per test file. Core's
@@ -581,7 +592,16 @@ here (CONTRIBUTING.md, Working in parallel).
   Hyperdrive forwards each statement's Sync to Postgres in turn (about 2 ms each beside the
   database: a read 11 ms against a bare query's 5, a batch of 20 statements 47); one Sync per unit
   costs one round trip (7 ms) and is what the handle should send. Every closed connection emits an
-  `error` event ("This socket has been closed") that needs a listener.
+  `error` event ("This socket has been closed") that needs a listener. **One Sync per unit** — PR
+  #822 — built: the handle sends each unit as one message group with one Sync (a submittable on a
+  plain pg client, no pipeline mode, no `BEGIN`/`COMMIT`; `SET TRANSACTION ISOLATION LEVEL READ
+  COMMITTED [READ ONLY]` first, then the lock for a batch, the path, the statements), rows read by
+  pg's own `Result` with the handle's type readers; a statement's own `BEGIN` and `COPY … FROM
+  STDIN` fail the unit and discard the connection. `createPostgresPool` listens for `error` on the
+  pool and every client (`onError`). `test-postgres/one-sync.test.ts` holds it (a failure at Parse,
+  Bind and Execute at each place, one transaction per unit, every type as `client.query` reads it,
+  concurrent schemas on a pool of 2); `apps/pg-proof` now measures the handle itself. Still to do:
+  one run of `apps/pg-proof` through the real Hyperdrive to confirm the numbers.
 
 - **Step 2** — built — PR #819 — Errors: the normal form, the decoder, `errors.ts` on a table
   `@composable-os/db/errors` (`database-error.ts`): `rule` (code, detail), `unique` (table, columns

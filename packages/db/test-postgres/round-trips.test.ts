@@ -1,6 +1,6 @@
-// What a unit costs in round trips (stage 67 step 1, the read path). The handle's clients run in
-// pg's pipeline mode, so a read (BEGIN, the path, the statement, COMMIT) and a batch (BEGIN, the
-// lock, the path, the statements, COMMIT) each go out at once and cost one round trip. Measured
+// What a unit costs in round trips (stage 67, "The Postgres handle"). A unit goes out as one message
+// group with one Sync, so a read (SET TRANSACTION, the path, the statement) and a batch (SET
+// TRANSACTION, the lock, the path, the statements) each cost one round trip, whatever their size. Measured
 // through a proxy (testing/postgres-global-setup.ts) that holds every message to the server for
 // PROXY_DELAY_MS: a unit that waited for each statement in turn would take a delay per statement.
 import { type Kysely, sql } from "kysely";
@@ -56,6 +56,22 @@ describe("a unit of work", () => {
   it("a batch of six statements costs one round trip", async () => {
     const took = await timed(() =>
       db.batch(["a", "b", "c", "d", "e", "f"].map((id) => q.insertInto("item").values({ id }))),
+    );
+    expect(took).toBeLessThan(2 * DELAY);
+  });
+
+  it("a batch of sixty statements costs one round trip too", async () => {
+    const took = await timed(() =>
+      db.batch(Array.from({ length: 60 }, () => sql`SELECT 1`.compile(q))),
+    );
+    expect(took).toBeLessThan(2 * DELAY);
+  });
+
+  it("a read through the read-only twin costs one round trip", async () => {
+    const reader = db.readOnly?.();
+    if (!reader) throw new Error("expected a read-only handle");
+    const took = await timed(() =>
+      (reader.query as unknown as Kysely<Tables>).selectFrom("item").selectAll().execute(),
     );
     expect(took).toBeLessThan(2 * DELAY);
   });
