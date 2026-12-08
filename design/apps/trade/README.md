@@ -21,7 +21,7 @@ the nested `PlaceTabs` (`state: active` on its trigger).
 | Across the top | The sidebar (the open slice's menu) | A place's tabs |
 | --- | --- | --- |
 | **Today** (the count of what waits for review) | the places across only | Today, Tasks, Waiting for you |
-| **Jobs** (a dot when a work order needs the office) | Home, Work orders, Schedule, Invoices, Properties, Jobs settings | Work orders: Work orders, Private jobs. Schedule: Week, Day by van, Arrange access. Invoices: To send, Unpaid, Paid |
+| **Jobs** (a dot when a work order needs the office) | Home, Work orders, Schedule, Invoices, Properties, Jobs settings | Work orders: Work orders, Customer jobs. Schedule: Week by person, Day by van, Visits to arrange. Invoices: Invoices to send, Unpaid invoices, Paid invoices |
 | **Stock** | Home, Stock, Transfers, Stock takes, Stock settings | |
 | **Team** | Home, Roster, Time, Time off | |
 | Across the business (under every slice's menu) | People, Payments, Reports, Settings | People: People, Agencies |
@@ -32,8 +32,11 @@ Decided here, for the owner to confirm:
   landlord and past jobs), and the office reaches it from a work order.
 - **Agencies are under People → Agencies.** An agency is an organisation with its property
   managers, and invoices and payments reach it as well as jobs, so it sits across the business.
-- **"Private jobs"** is the tab for work from householders and businesses (not a word the owner
-  has agreed).
+- **"Customer jobs"** is the tab for work from householders and businesses, from the domain's
+  "customer (a householder)"; an agency's work is always a work order. The owner has not agreed it.
+- **Labels follow U38:** each is understood by itself, and a text layer that carries a label is
+  named by its message key (`trade.<screen>.<what>`). The arrange-access screen is titled
+  "Visits to arrange", the same words as its tab.
 - The top bar shows the business's name, as PR #650 does.
 
 ## The cast
@@ -97,7 +100,7 @@ The work order drawn in full is **WO-48177**: Sam visited Mon 7 Dec, 10:30 am to
 the 250 L electric unit rusted through at the base, and quoted $1,840 to replace it. Jo asked
 Marcus Reid to go over the $500 limit at 2:15 pm.
 
-**Private jobs** (the client rang; handled the same way as a tenant)
+**Customer jobs** (the client rang; handled the same way as a tenant)
 
 | Client | Where | What | Where it is up to |
 | --- | --- | --- | --- |

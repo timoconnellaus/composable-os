@@ -29,6 +29,10 @@ A frame the owner has agreed is the design its screen must match (U33 in
 - **One file per screen or flow,** named for it. A `.figcraft` file is a zip that git cannot merge, so two
   pieces of work never share a file. Its agreed frames are exported beside it as
   `<flow>/<frame>.png`.
+- **Nothing on a page overlaps.** A frame or a component set that gains variants grows, and can
+  cover its neighbour (the Tradies shell's phone set sat over its desktop set, 2026-12-08). Run
+  `node design/check.mjs` before committing a design: it fails on any two top-level layers that
+  overlap.
 - **The owner agrees a frame before its screen is built.** One issue per screen or flow links the
   frame and its picture, and a screen's issue waits for that. He passes the built screen in a
   `kim review`, checked against the frame.
