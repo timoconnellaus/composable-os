@@ -123,12 +123,12 @@ beforeAll(async () => {
   const now = new Date().toISOString();
   await rawSql.batch([
     rawSql.statement(
-      "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:ticketing', 'Ticketing', 'ticketing@extensions.crm.invalid', 0, ?, ?, 'extension')",
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:ticketing', 'Ticketing', 'ticketing@extensions.crm.invalid', FALSE, ?, ?, 'extension') ON CONFLICT DO NOTHING",
       now,
       now,
     ),
     rawSql.statement(
-      "INSERT OR IGNORE INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('ticketing', 'shipped', 'active', '0.1.0', 'abc123', ?, 'extension:ticketing', ?, ?)",
+      "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('ticketing', 'shipped', 'active', '0.1.0', 'abc123', ?, 'extension:ticketing', ?, ?) ON CONFLICT DO NOTHING",
       JSON.stringify(ticketing),
       now,
       now,

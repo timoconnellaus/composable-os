@@ -167,7 +167,7 @@ beforeAll(async () => {
   const customerId = `cus_${unique("m")}`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
     customerId,
     person.id,
     memberEmail,
@@ -177,7 +177,7 @@ beforeAll(async () => {
   member = { kind: "customer", customerId, personId: person.id };
   const doorId = `usr_${unique("door")}`;
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach Kim', ?, 1, ?, ?, 'member')",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach Kim', ?, TRUE, ?, ?, 'member')",
     doorId,
     `${unique("door")}@example.com`,
     now,

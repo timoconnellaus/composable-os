@@ -48,7 +48,7 @@ beforeAll(async () => {
   const now = new Date().toISOString();
   await rawSql.batch([
     rawSql.statement(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:stubby', 'Stubby', 'stubby@extensions.crm.invalid', 0, ?, ?, 'extension')",
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:stubby', 'Stubby', 'stubby@extensions.crm.invalid', FALSE, ?, ?, 'extension')",
       now,
       now,
     ),

@@ -28,7 +28,7 @@ export async function createAdmin(): Promise<ActingUser> {
   const email = `${unique("admin")}@example.com`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, 1, ?, ?, 'admin')",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Admin', ?, TRUE, ?, ?, 'admin')",
     id,
     email,
     now,
@@ -56,7 +56,7 @@ export async function newCustomer(
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
     customerId,
     person.id,
     email,

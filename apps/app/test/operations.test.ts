@@ -10,7 +10,7 @@ import { rawSql } from "./database.ts";
 async function insertUser(id: string, email: string, role: string) {
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
     id,
     email,
     email,

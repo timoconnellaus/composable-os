@@ -27,7 +27,7 @@ async function createMember(): Promise<ActingUser> {
   const email = `${unique("member")}@example.com`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Member', ?, 1, ?, ?, 'member')",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Member', ?, TRUE, ?, ?, 'member')",
     id,
     email,
     now,

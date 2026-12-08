@@ -153,7 +153,7 @@ describe("the host's sign-in mail", () => {
     const now = new Date().toISOString();
     await rawSql.batch([
       rawSql.statement(
-        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
         customerId,
         person.id,
         old,

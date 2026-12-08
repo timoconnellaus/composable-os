@@ -114,7 +114,7 @@ export function harnessRuntime(): HarnessRuntime {
       const email = `${unique("staff")}@example.com`;
       const now = new Date().toISOString();
       await rawSql.run(
-        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
         id,
         name,
         email,
@@ -135,7 +135,7 @@ export function harnessRuntime(): HarnessRuntime {
       const customerId = `cus_${tag}`;
       const now = new Date().toISOString();
       await rawSql.run(
-        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
         customerId,
         person.id,
         email,

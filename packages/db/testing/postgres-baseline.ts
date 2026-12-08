@@ -7,6 +7,10 @@
 import pg from "pg";
 import { assertSchemaName, EXTENSIONS_SCHEMA } from "../src/postgres.ts";
 import { baselineFrom, type PostgresBaseline } from "../src/postgres-files.ts";
+import {
+  baselineMigrationName,
+  POSTGRES_MIGRATIONS_TABLE_SQL,
+} from "../src/postgres-migrations.ts";
 import { dropQueryReaderStatements, queryReaderStatements } from "../src/query-sql.ts";
 
 export const files = import.meta.glob<string>("../postgres/**/*.{sql,tsv}", {
@@ -68,7 +72,7 @@ export const STATEMENTS_PER_TRANSACTION = 40;
 export async function buildSchema(
   connectionString: string,
   schema: string,
-  options: { schemaVersion?: number } = {},
+  options: { schemaVersion?: number; recordBaseline?: boolean } = {},
 ): Promise<void> {
   const name = assertSchemaName(schema);
   const client = new pg.Client({ connectionString });
@@ -81,6 +85,14 @@ export async function buildSchema(
     if (options.schemaVersion !== undefined) {
       all.push(
         `INSERT INTO core_meta (key, value) VALUES ('schema_version', '${Math.trunc(options.schemaVersion)}')`,
+      );
+    }
+    // The baseline's own row in core_migrations, as createClientSchema records it (a client's
+    // schema on a fleet; the apps' suites read the migration level as a host does).
+    if (options.recordBaseline) {
+      all.push(
+        POSTGRES_MIGRATIONS_TABLE_SQL,
+        `INSERT INTO core_migrations (name) VALUES ('${baselineMigrationName(baseline().version)}')`,
       );
     }
     const path = `SET LOCAL search_path TO "${name}", ${EXTENSIONS_SCHEMA}`;

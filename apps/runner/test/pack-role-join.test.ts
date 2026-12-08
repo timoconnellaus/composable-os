@@ -21,7 +21,7 @@ describe("a role join is confirmed by the person installing (ADR 0990)", () => {
     const id = newId("user");
     const now = new Date().toISOString();
     await rawSql.run(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, pack_role) VALUES (?, 'Coach Kim', ?, 1, ?, ?, 'viewer', 'bookings.staffmember')",
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, pack_role) VALUES (?, 'Coach Kim', ?, TRUE, ?, ?, 'viewer', 'bookings.staffmember')",
       id,
       `${id}@example.com`,
       now,

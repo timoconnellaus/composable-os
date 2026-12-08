@@ -216,7 +216,7 @@ async function createStaff(role: "member" | "viewer", name: string): Promise<Act
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
   await rawSql.run(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
     id,
     name,
     email,
@@ -402,7 +402,7 @@ describe("a guest buyer signs in later (ADR 0458)", () => {
       const customerId = `cus_${unique("buyer").toLowerCase()}`;
       const now = new Date().toISOString();
       await rawSql.run(
-        "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, 1, ?, ?)",
+        "INSERT INTO core_customer (id, email, email_verified, created_at, updated_at) VALUES (?, ?, TRUE, ?, ?)",
         customerId,
         email,
         now,
