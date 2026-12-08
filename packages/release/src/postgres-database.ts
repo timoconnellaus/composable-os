@@ -4,13 +4,15 @@
 // Node (`cos`) and never from `@composable-os/release`'s index.
 //
 // - **One client:** its schema (`host`) is made from the release's Postgres baseline in one
-//   batch under the schema's lock, with `core_meta.schema_version` and `core_migrations`; the
+//   batch, as step 11's `createClientSchema` makes a fleet client's (the same statements,
+//   `core_migrations` table and `<version>_baseline.sql` record; not that function itself, whose
+//   names are `c_<client id>` and refuse `host`, a reserved id); the
 //   state, the update runs and the kill switch are its `core_install`, `core_update_runs` and
 //   `core_settings`, where the host reads them.
 // - **A fleet:** `prepareFleetDatabase` (the registry schema); the clients' schemas are the
 //   operator's (step 11). The state is in a schema of the deployment's own (`deployment`).
-// - **Migrations after the baseline** are the release's `postgres/migrations/*.sql`, all pending
-//   ones in one batch with their `core_migrations` rows: all or nothing.
+// - **Migrations after the baseline** are the release's `postgres/migrations/*.sql`, applied by
+//   step 11's `migrateClientSchema`: all pending ones in one batch, or none.
 
 import {
   createPostgresCrmDb,
@@ -20,6 +22,13 @@ import {
 } from "@composable-os/db/postgres";
 import { baselineFrom, splitPostgresStatements } from "@composable-os/db/postgres-files";
 import { prepareFleetDatabase } from "@composable-os/db/postgres-fleet";
+import {
+  baselineMigrationName,
+  expectedVersion,
+  migrateClientSchema,
+  POSTGRES_MIGRATIONS_TABLE_SQL,
+  type PostgresMigration,
+} from "@composable-os/db/postgres-operator";
 import { CompiledQuery } from "kysely";
 import type { ReleaseBundle } from "./bundle.ts";
 import type { DeploymentDatabase } from "./database.ts";
@@ -31,16 +40,6 @@ import { KILL_SWITCH_SETTING, type KillSwitchStore } from "./update.ts";
 
 const raw = (text: string, parameters: readonly unknown[] = []) =>
   CompiledQuery.raw(text, [...parameters]);
-
-/** The name a schema's baseline is recorded under in `core_migrations`: its schema version's. */
-export function baselineMigrationName(version: number): string {
-  return `${version}_postgres_baseline.sql`;
-}
-
-const CORE_MIGRATIONS = `CREATE TABLE IF NOT EXISTS core_migrations (
-  name text COLLATE "C" PRIMARY KEY,
-  applied_at timestamptz NOT NULL DEFAULT now()
-)`;
 
 const INSTALL_TABLE = `CREATE TABLE IF NOT EXISTS core_install (
   key text COLLATE "C" PRIMARY KEY,
@@ -137,7 +136,7 @@ export function postgresDeployment(
         raw("INSERT INTO core_meta (key, value) VALUES ('schema_version', $1)", [
           String(baseline.version),
         ]),
-        raw(CORE_MIGRATIONS),
+        raw(POSTGRES_MIGRATIONS_TABLE_SQL),
         raw("INSERT INTO core_migrations (name) VALUES ($1)", [
           baselineMigrationName(baseline.version),
         ]),
@@ -148,17 +147,22 @@ export function postgresDeployment(
     },
     async migrate(bundle, log = () => {}) {
       if (options.fleet) return [];
-      const done = new Set(await applied());
-      const pending = postgresMigrations(bundle).filter((m) => !done.has(m.name));
-      if (!pending.length) return [];
-      for (const m of pending) log(`  migration ${m.name}`);
-      await db.batch([
-        ...pending.flatMap((m) => [
-          ...splitPostgresStatements(m.sql).map((statement) => raw(statement)),
-          raw("INSERT INTO core_migrations (name) VALUES ($1)", [m.name]),
-        ]),
-      ]);
-      return pending.map((m) => m.name);
+      // Step 11's runner, as a fleet's client is migrated: every file not recorded, by name, in
+      // one batch holding the schema's lock, `core_meta.schema_version` the highest recorded.
+      const migrations: PostgresMigration[] = postgresMigrations(bundle).map((m) => ({
+        name: m.name,
+        queries: splitPostgresStatements(m.sql),
+      }));
+      const report = await migrateClientSchema(db, migrations, {
+        expected: expectedVersion(baselineOf(bundle).version, migrations),
+      });
+      if (report.failed) {
+        throw new Error(
+          `migration ${report.failed.name ?? "?"} failed (${report.failed.error}): none was applied, the schema is as it was`,
+        );
+      }
+      for (const name of report.applied) log(`  migration ${name}`);
+      return report.applied;
     },
     appliedMigrations: applied,
     async readState() {

@@ -914,7 +914,10 @@ here (CONTRIBUTING.md, Working in parallel).
   database's region (Neon and RDS hosts, `placement.region`) or by its host (`placement.host`),
   uploaded whole at the switch since a version does not carry placement, and runs
   `DeploymentDatabase.prepare` (one client: `prepareDatabase`, then its schema from the release's
-  baseline with `core_meta.schema_version` and `core_migrations`, one batch; a fleet:
+  baseline with `core_meta.schema_version` and `core_migrations`, one batch, as step 11's
+  `createClientSchema` makes a client's, the baseline recorded as `<version>_baseline.sql`; not
+  that function, whose names are `c_<client id>` and refuse `host`, a reserved id; the migrations
+  after it by step 11's `migrateClientSchema`; a fleet:
   `prepareFleetDatabase` and a `deployment` schema for its state) and the migrations before the
   state and any Worker. **The connection string** is a secret input: `cos` reads
   `COS_DATABASE_URL` or asks hidden, never a flag, hands the string and its password to the

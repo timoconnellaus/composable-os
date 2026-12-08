@@ -255,7 +255,7 @@ export function postgresMigrationPlan(
   const carried = releasePostgresMigrations(bundle);
   const done = new Set(applied);
   const known = new Set(carried);
-  const baseline = (name: string) => name === "baseline" || /_postgres_baseline\.sql$/.test(name);
+  const baseline = (name: string) => name === "baseline" || /^\d+_baseline\.sql$/.test(name);
   return {
     pending: carried.filter((name) => !done.has(name)),
     unknown: applied.filter((name) => !known.has(name) && !baseline(name)),

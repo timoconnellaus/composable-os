@@ -18,6 +18,7 @@ import {
   prepareFleetDatabase,
   registryDb,
 } from "../src/postgres-fleet.ts";
+import { baselineMigrationName } from "../src/postgres-migrations.ts";
 import { type TransferHost, transferClient } from "../src/workspace-transfer.ts";
 import { baseline, read } from "../testing/postgres-baseline.ts";
 
@@ -162,12 +163,13 @@ describe("a workspace transfer's admission on Postgres", () => {
 });
 
 describe("a client's level through its handle", () => {
-  it("is its schema's version, made from the baseline with no migration applied", async () => {
+  it("is its schema's version, made from the baseline with only the baseline recorded", async () => {
     await createClientSchema(connection, "gym-a", baseline(), { prefix });
     const level = await getMigrationLevel(clientDatabase(connection, "gym-a", { prefix }));
+    // createClientSchema (step 11) records the baseline in core_migrations by its own name.
     expect(level).toMatchObject({
-      latest: null,
-      applied: 0,
+      latest: baselineMigrationName(baseline().version),
+      applied: 1,
       schemaVersion: baseline().version,
     });
   }, 180_000);

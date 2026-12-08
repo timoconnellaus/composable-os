@@ -62,7 +62,7 @@ describe.skipIf(!up)("a single client's deployment database on Postgres", () => 
     await db.prepare(bundle); // again: found, not made twice
     const applied = await db.appliedMigrations();
     expect(applied).toHaveLength(1);
-    expect(applied[0]).toMatch(/^\d+_postgres_baseline\.sql$/);
+    expect(applied[0]).toMatch(/^\d{4,}_baseline\.sql$/);
 
     const state = {
       version: "1.0.0",
