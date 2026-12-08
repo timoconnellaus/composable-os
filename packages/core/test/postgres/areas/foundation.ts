@@ -7,6 +7,9 @@ export const area: PostgresArea = {
     "test/integration-events.test.ts",
     "test/raw-sql.test.ts",
     "test/database-errors.test.ts",
+    // The area that proved the approach (activity and notes on a timeline), and tasks.
+    "test/activity.test.ts",
+    "test/task.test.ts",
   ],
   knownFailures: {},
 };
