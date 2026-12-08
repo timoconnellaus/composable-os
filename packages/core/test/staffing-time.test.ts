@@ -5,6 +5,7 @@
 // workedOn record, nothing), the finish-missing cron, and the workedOn declaration. Acceptance
 // criteria 1 to 4. Every operation is called as a shipped pack's tool run would call it (the
 // extension's account as `ctx.user`, the person as the verified caller). Every clock is injected.
+import { flag } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, checkManifest, invokeByName, runStaffingDue } from "../src/index.ts";
@@ -179,9 +180,13 @@ async function duty(staff: ActingUser | null, startsAt: string, endsAt: string, 
   return create(DUTY, { name, kind, staff: staff?.id ?? null, startsAt, endsAt });
 }
 async function rows(account: string) {
-  return await rawSql.all<Record<string, unknown>>(
+  const all = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM core_time_entry WHERE account_id = ? ORDER BY starts",
     account,
+  );
+  // The flag as 0 or 1 on both databases (a boolean on Postgres).
+  return all.map(
+    (r): Record<string, unknown> => ({ ...r, finish_missing: flag(r.finish_missing) ? 1 : 0 }),
   );
 }
 async function setRecording(on: boolean) {

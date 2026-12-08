@@ -8,11 +8,10 @@
 // kind, and a class of a coach profile. Every operation is called as a shipped pack's tool run
 // would call it (the extension's account as `ctx.user`, the person as the verified caller). Every
 // clock is injected.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, flag, onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, invokeByName } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, refusal } from "./helpers.ts";
 
@@ -30,20 +29,15 @@ function heldDb() {
   const waiting = new Promise<void>((r) => {
     reached = r;
   });
-  const held = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          reached();
-          await gate;
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
+  const held: CrmDb = {
+    ...db,
+    async batch(statements) {
+      reached();
+      await gate;
+      return db.batch(statements);
     },
-  });
-  return { db: createCrmDb(held), release, waiting };
+  };
+  return { db: held, release, waiting };
 }
 
 const ext = extId("stlv");
@@ -569,7 +563,7 @@ describe("approving (criterion 10)", () => {
     );
     expect(toManager.length).toBe(1);
     expect(JSON.stringify(toManager)).not.toContain("wedding");
-    expect(toManager[0]?.human_only).toBe(1);
+    expect(flag(toManager[0]?.human_only)).toBe(true);
     // Eve (anyone else on the team) cannot approve it, or read it.
     expect(
       (await refusal(call("staffing.leave.approve", { id: request }, eve))).details?.rule,
@@ -936,7 +930,9 @@ describe("who sees what (criterion 12)", () => {
 
   it("no leave table is in a rec_* view", async () => {
     const results = await rawSql.all<{ name: string; sql: string }>(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name LIKE 'rec_%'",
+      onPostgres(db)
+        ? "SELECT viewname AS name, definition AS sql FROM pg_views WHERE schemaname = current_schema() AND viewname LIKE 'rec_%'"
+        : "SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name LIKE 'rec_%'",
     );
     for (const v of results) expect(v.sql, v.name).not.toMatch(/core_leave|core_staff_away/);
   });
@@ -984,7 +980,8 @@ describe("races the database decides (the review of PR #374)", () => {
     await call("staffing.leave.approve", { id }, manager);
     await expect(
       rawSql.run(
-        "UPDATE core_leave_request SET state = 'cancelled', updated_at = 'x' WHERE id = ?",
+        "UPDATE core_leave_request SET state = 'cancelled', updated_at = ? WHERE id = ?",
+        NOW,
         id,
       ),
     ).rejects.toThrow(/core_leave_request_held/);
@@ -992,7 +989,8 @@ describe("races the database decides (the review of PR #374)", () => {
     // The away row gone, the ledger still not reversed: refused too.
     await expect(
       rawSql.run(
-        "UPDATE core_leave_request SET state = 'cancelled', updated_at = 'x' WHERE id = ?",
+        "UPDATE core_leave_request SET state = 'cancelled', updated_at = ? WHERE id = ?",
+        NOW,
         id,
       ),
     ).rejects.toThrow(/core_leave_request_held/);
@@ -1077,7 +1075,10 @@ describe("leaving", () => {
     const entry = await rawSql.first(
       "SELECT ends, finish_missing FROM core_time_entry WHERE id = 'tme_leaver'",
     );
-    expect(entry).toEqual({ ends: null, finish_missing: 1 });
+    expect({ ...entry, finish_missing: flag(entry?.finish_missing) }).toEqual({
+      ends: null,
+      finish_missing: true,
+    });
     const states = await rawSql.all<{ id: string; state: string; why: string | null }>(
       "SELECT id, state, why FROM core_leave_request WHERE account_id = ? ORDER BY start_date",
       leaver.id,

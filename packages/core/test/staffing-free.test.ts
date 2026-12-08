@@ -8,7 +8,6 @@
 // create or move off a free time is refused by every door; staff are warned and the write is
 // made, never over a clash. The database's own clock decides what has ended, so every time here
 // is years ahead of it (2031); the host's clock is injected.
-import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -25,7 +24,7 @@ import {
 } from "../src/index.ts";
 import { assertCreateRules } from "../src/records/states.ts";
 import { call, declareCustomers, fixtureRegistry, outside } from "./customer-fixtures.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -893,39 +892,9 @@ describe("the customer's check", () => {
 
 // --- What a call costs ---------------------------------------------------------------------------
 
-let queries = 0;
-/** env.DB, counting every statement Kysely runs (as staffed-cost.test.ts). */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(st, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(st.bind(...args));
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  return (st[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                };
-              }
-              const value = Reflect.get(st, p);
-              return typeof value === "function" ? value.bind(st) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        return target.batch(statements);
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+const meter = meterDatabase();
+const metered = meter.db;
 const meteredDb = createCrmDb(metered);
 
 describe("what a call costs", () => {
@@ -1000,14 +969,14 @@ describe("what a call costs", () => {
     for (let i = 0; i < statements.length; i += 100)
       await rawSql.batch(statements.slice(i, i + 100));
     const month = { kind: s, from: MON, to: "2031-07-02T14:00:00.000Z" };
-    queries = 0;
+    meter.reset();
     const busy = await free(month, { ...tool(admin), db: meteredDb });
-    const busyQueries = queries;
+    const busyQueries = meter.statements;
     expect(busy.times.length).toBeGreaterThan(500);
     expect(busy.times[0]?.providers).toHaveLength(20);
-    queries = 0;
+    meter.reset();
     await free({ ...month, providers: [coaches[0]?.id] }, { ...tool(admin), db: meteredDb });
-    expect(queries).toBe(busyQueries);
+    expect(meter.statements).toBe(busyQueries);
     // The handful of reads: the pipeline's own, the kind, the coaches, hours, time off, claims,
     // closures, the rooms and their claims, the settings.
     expect(busyQueries).toBeLessThanOrEqual(20);
