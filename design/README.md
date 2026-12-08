@@ -68,6 +68,16 @@ A staff screen starts from the shell (page App shell), then fills its slots:
 - The page: `instance.slotInsert {id: <the shell>, slot: "page", component: <PageHeader>, replace: true}`,
   then the body as a frame made with `parent` set to the slot's `page` frame.
 - The parts of a list, a record page, Today, tasks and the roster week are on the page Patterns.
+- **A product with slices** (ADR 1080, stage 86; drawn from PR #650, not on main yet) starts from
+  `Shell / desktop · slices` and `Shell / phone · slices` instead: the nested `TopBar` holds the
+  business's name and `SliceLinks` (its `links` slot takes `SliceLink`s), the nested
+  `SliceSidebar` takes the open slice's menu in `menu` and the places across the business in
+  `across`. A product fills them once in its own shell file and publishes it as a library
+  (`apps/trade/staff/_shell.figcraft`, "Trade shell": see [`apps/trade/README.md`](apps/trade/README.md)).
+- The queue, board and record parts designed on 2026-12-08 and not built yet (`Queue`,
+  `QueueGroup`, `WorkRow`, `RowAction`, `ItemSheet`, `PartyCard`, `StatusStep`,
+  `TimelineEntry`, `SpendingLimit`, `BoardColumn`, `BoardCard`, `TextMessage`) are on Patterns too.
+  `Sheet` and `Dialog` take their body in a `content` slot (`Dialog`: with `hasContent`).
 
 Things the CLI does that are easy to trip on:
 
