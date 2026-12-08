@@ -4,7 +4,9 @@
 import type { PostgresArea } from "./area.ts";
 
 const RECORDS = "the records area";
-const METER = "the foundation's statement meter";
+// Wraps env.DB in a Proxy to land a write between a read and a batch: D1 only until the foundation
+// gives a hook over the handle for both databases.
+const METER = "the foundation: a race hook over the handle";
 // core_payout_sync.since holds a date (YYYY-MM-DD, the day a pass reads from) but the type map
 // makes it timestamptz (name-instant), so it reads back as an instant and a payout arriving on
 // that day compares below it and is not read again.
