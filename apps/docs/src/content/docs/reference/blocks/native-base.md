@@ -4,7 +4,7 @@ description: "The native base layer's look, in one place."
 editUrl: false
 ---
 
-The native base layer's look, in one place. Every text, icon and surface a native block draws takes its colour from here (the block lint refuses a colour of a block's own), so a dark theme is these values changed. The brand colours come from `../brand.ts`, which cos writes from product.ts (`mobile.app.colours`); the rest is the base layer's and may be edited.
+The native base layer's look, in one place. Every text, icon and surface a native block draws takes its colour from here (the block lint refuses a colour of a block's own). The brand colours come from `../brand.ts`, which cos writes from product.ts (`mobile.app.colours`); the rest is the base layer's, in a light set and a dark set, and may be edited. A dark brand background takes the dark set, so quiet words, surfaces and the danger colours stay readable on it. Icons are lucide's (`icon.tsx`), the set the web blocks use.
 
 <img class="cos-screen cos-screen-native" src="/screens/native-base.png" alt="native-base, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -15,9 +15,9 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | the base layer |
 | Add it | `cos add native-base` |
-| Files | `theme.ts`, `screen.tsx`, `list.tsx`, `row.tsx`, `sheet.tsx`, `tab-bar.tsx`, `button.tsx`, `field.tsx`, `text.tsx`, `date-picker.tsx`, `empty-state.tsx`, `LICENSE` |
+| Files | `theme.ts`, `screen.tsx`, `list.tsx`, `row.tsx`, `sheet.tsx`, `tab-bar.tsx`, `button.tsx`, `field.tsx`, `text.tsx`, `date-picker.tsx`, `empty-state.tsx`, `icon.tsx`, `back-header.tsx`, `search-field.tsx`, `stepper.tsx`, `LICENSE` |
 | Depends on | nothing |
-| Packages | `@composable-os/client` |
+| Packages | `@composable-os/client`, `lucide-react-native`, `react-native-svg` |
 
 ## Operations it calls
 

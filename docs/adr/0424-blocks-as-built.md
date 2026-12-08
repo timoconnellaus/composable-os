@@ -228,3 +228,25 @@ them, a component outside the base layer refused, a stray `ui-*` folder found), 
 that choose from a block's select (`bookings`, `courses`, `memberships`, `my-account`,
 `agreement-blocks`, `import-export`, the last at phone width with the 44px check).
 
+## Amended 2026-12-08: the native base layer's icons, dark set and parts for work on a job
+
+What a phone app used on a job needs from `native-base` (the trades crew app's designs):
+
+- **Icons are lucide's**, the set the web blocks use (`lucide-react`), from `lucide-react-native`
+  (ISC) drawn by `react-native-svg` (MIT). `native-base` lists both in its `packages`, so
+  `cos add` prints `npx expo install` for them, which picks the version the app's Expo SDK ships.
+  `react-native-svg` is a native module, but one every Expo SDK includes, so no app needs a build
+  of its own for it; the date picker and the signature pad still add none. `icon.tsx` draws an
+  icon in a theme colour and hides it from screen readers unless it is given a label. The
+  screens app draws the same icons with `lucide-react`; the blocks' tests with a stand-in.
+- **A light set and a dark set.** `theme.ts` holds the base layer's own colours twice and takes
+  the dark set when the brand background is dark, so quiet words, surfaces and borders stay
+  readable on it. Words that say what went wrong take `dangerText` (4.5:1 on the background,
+  `surface` and `dangerSurface` in both sets); `danger` stays for borders, icons and fills.
+  `scripts/check-blocks.mjs` refuses `color: theme.color.danger` in a native block.
+- **Parts**: `BackHeader` (the way back, named for where it goes, the title, an optional line and
+  one optional action), `SearchField`, `Stepper` (minus, the number, plus: 44 in a row, 64 with
+  `size="large"`, adjustable for a screen reader), and `Button` `size="large"` (56 high, the web's
+  `size="lg"`). `TabBar` tabs are at least 48 high (`theme.target`: Apple's 44pt and Android's
+  48dp, the larger), take an optional icon above the label, and leave the space under the bar
+  clear (`inset`, or SafeAreaView). Tests: `blocks/test/native-parts.dom.test.tsx`.

@@ -593,7 +593,7 @@ const styles = StyleSheet.create({
     borderColor: theme.color.danger,
   },
   warningText: { color: theme.color.text },
-  error: { color: theme.color.danger, fontSize: theme.font.small },
+  error: { color: theme.color.dangerText, fontSize: theme.font.small },
   timer: {
     flexDirection: "row",
     alignItems: "center",
