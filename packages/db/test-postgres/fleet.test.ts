@@ -303,7 +303,7 @@ describe("a client's schema, made and dropped", () => {
 });
 
 describe("a unit's connection over the binding", () => {
-  it("ends server first: Terminate, the server closes, and the client never closes on it", async () => {
+  it("ends server first: Terminate, the server closes, then the client closes its socket", async () => {
     // The client that closes first holds the connection's TIME_WAIT; at a connection a unit,
     // client-first closes through Docker Desktop's port proxy failed new connections with
     // "Connection terminated unexpectedly" (endServerFirst, postgres-fleet.ts).
@@ -318,13 +318,29 @@ describe("a unit's connection over the binding", () => {
       closedByClient = true;
       return end();
     }) as typeof client.end;
-    const wire = (client as unknown as { connection: { once(event: "end", f: () => void): void } })
-      .connection;
+    const wire = (
+      client as unknown as {
+        connection: {
+          once(event: "end", f: () => void): void;
+          stream: { _cfSocket: { close(): Promise<void> } };
+        };
+      }
+    ).connection;
+    // The runtime's socket: the server's close ends its readable side only, so the client closes
+    // it after, or it stays open and a Durable Object holding it cannot be evicted.
+    const socket = wire.stream._cfSocket;
+    const close = socket.close.bind(socket);
+    let socketClosed = false;
+    socket.close = () => {
+      socketClosed = true;
+      return close();
+    };
     const ended = new Promise<void>((resolve) => wire.once("end", resolve));
     client.release();
     await ended;
     expect(closedByClient).toBe(false);
     expect(heard).toEqual([]);
+    expect(socketClosed).toBe(true);
     const other = await connection.connect();
     try {
       const left = await other.query("SELECT 1 FROM pg_stat_activity WHERE pid = $1", [pid]);
