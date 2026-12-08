@@ -601,9 +601,17 @@ here (CONTRIBUTING.md, Working in parallel).
   `packages/db/postgres/README.md`): 363 of 369 triggers in `triggers/<area>.sql` (all 13 write
   guards, all 174 rule codes), all 36 views in `views.sql`. `test-postgres/baseline.test.ts` and
   `triggers.test.ts` apply them to a fresh schema in one batch, hold every trigger, view and rule
-  code to the SQLite migrations at 1870, and test every guard and a sample of each area. Left: the
-  6 search sync triggers and 2 full-text tables (step 6); the migrations' seed rows (`core_agreement_rev`'s,
-  `core_document_counter`'s and others), not in the baseline.
+  code to the SQLite migrations at 1870, and test every guard and a sample of each area. The 6
+  search sync triggers and 2 full-text tables were left to step 6, which replaces them.
+  **Seeds** — built — PR #820 — `packages/db/postgres/seeds.sql`, generated (`scripts/postgres-baseline/seeds.ts`,
+  covered by `--check`): the 27 rows in 9 tables a freshly migrated SQLite database holds
+  (`core_agreement_rev` 1, `core_document_counter` 3, `core_journey` 4, `core_location` 1,
+  `core_note_kind` 4, `core_outbound_kind` 1, `core_outside_settings` 1, `core_settings` 10,
+  `core_setup` 1), applied after `baseline.sql` and before the views and triggers. An instant
+  the migration took from the clock is `now()`; one decision by hand: `text_number_salt` is
+  random per database. Not seeded: `core_meta`'s `schema_version` (the runner's: the Postgres
+  runner must insert it, as `migrate.ts` only updates it) and `sqlite_sequence`.
+  `test-postgres/seeds.test.ts` holds every seeded table to D1's rows, in normal form.
 
 - **Step 4** — built — PR #814 — Fixtures: `rawSql` (`run`, `first`, `all`, and `statement` and
   `batch` for the tests that batch) in `packages/core/test/database.ts`, over `env.DB` in the D1 run
@@ -618,9 +626,29 @@ here (CONTRIBUTING.md, Working in parallel).
   boolean about 42). The apps' tests are left: the same codemod would move 129 calls in 34 of the
   app's files and 564 in 102 of the runner's (7 by hand), for step 10.
 
-- **Step 5** — not built — needs: step 3 — Core's SQL moved to Postgres, the lint check reporting
+- **Step 5** — not built — needs: step 3 — Core's SQL moved to Postgres, the lint check reporting; with it search's four readers onto `@composable-os/db/search` (step 6 says which and how)
 
-- **Step 6** — not built — needs: step 3, step 5 — Search
+- **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
+  `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
+  and `core_published_text` gain a generated `tsvector` column `words` (title or heading weight
+  A, body B) with a GIN index; the six FTS5 sync triggers are replaced by it (`triggers.test.ts`
+  lists them as replaced and checks the column, so every SQLite trigger is accounted for). A word
+  is reduced by `core_search_words` (NFD, the combining accents dropped, NFC, all but letters and
+  digits a space, then `simple`), on the text and on what is typed; `normalize` in place of the
+  `unaccent` extension (built in and immutable, no `CREATE EXTENSION`). `core_search_query`
+  makes at most 8 words prefix terms, all or any, or whole words in titles only; nothing typed
+  reaches `to_tsquery`'s syntax. The readers' statements are `src/search.ts`
+  (`@composable-os/db/search`: `searchDocs`, `searchPublishedText`; `ts_rank_cd` with the
+  bm25 weights, ties by id; `ts_headline` snippets), tested in `test-postgres/search.test.ts`
+  against the real Postgres. Differences from FTS5 (ranking, snippets, marks other than Latin
+  accents, no `optimize`, the database's `LC_CTYPE` must be UTF-8): `packages/db/postgres/README.md`,
+  Search. Left to step 5, which moves core onto Postgres: `operations/search.ts` (`search.global`:
+  `searchDocs` with `objects`, `limit`, a 10-word snippet), `ai/hybrid.ts` (`lexical`: the
+  same, and its any-word list with `every: false`), `operations/content.ts` (`content.search`:
+  `searchPublishedText` with the object, fields, `SEARCH_SCAN` and `SNIPPET_WORDS`),
+  `assistant/memory.ts` (`customersNamedIn`: `searchDocs` with `titleOnly`, `prefix: false`,
+  `every: false`, people and organisations, limit 50), each passing `terms.join(" ")`; `ftsQuery`
+  goes; `records/erase.ts` drops the FTS5 `optimize` statement.
 
 - **Step 7** — not built — needs: step 3, step 5 — The reconciler, the `rec_*` views, the formula compiler, `cos ext check` and `cos ext test`
 

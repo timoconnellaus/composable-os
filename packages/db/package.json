@@ -8,6 +8,7 @@
     ".": "./src/index.ts",
     "./postgres": "./src/postgres.ts",
     "./errors": "./src/database-error.ts",
+    "./search": "./src/search.ts",
     "./seed": "./src/seed.ts",
     "./client-db": "./src/client-db.ts",
     "./client-db-service": "./src/client-db-service.ts",

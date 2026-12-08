@@ -1,5 +1,6 @@
 // The hand-ported triggers and views (stage 67 step 3): every trigger and view of the SQLite
-// schema at version 1870 is in the Postgres baseline by name, or in EXCEPTIONS with its reason;
+// schema at version 1870 is in the Postgres baseline by name, or is REPLACED by what does its work
+// there, which is checked;
 // every rule code a SQLite trigger raises (RAISE(ABORT, '…')) is raised by a ported one; every write
 // guard stores nothing when what was read still holds and raises its code when it moved; and a
 // sample of each area's rules raise their codes as SQLite did.
@@ -53,14 +54,18 @@ function sqliteSchema(): { triggers: Map<string, string>; views: Set<string> } {
   return { triggers, views };
 }
 
-/** The SQLite triggers not ported, with why. */
-const EXCEPTIONS: Record<string, string> = {
-  core_search_docs_ai: "fills a full-text table, which is step 6's (README.md)",
-  core_search_docs_ad: "fills a full-text table, which is step 6's (README.md)",
-  core_search_docs_au: "fills a full-text table, which is step 6's (README.md)",
-  core_published_text_ai: "fills a full-text table, which is step 6's (README.md)",
-  core_published_text_ad: "fills a full-text table, which is step 6's (README.md)",
-  core_published_text_au: "fills a full-text table, which is step 6's (README.md)",
+/**
+ * The SQLite triggers that are not triggers on Postgres, by the generated column that does their
+ * work: the six that kept an FTS5 table in step with its content table. Postgres keeps a generated
+ * tsvector column in step with its row (search.sql, step 6), so there is no table to fill.
+ */
+const REPLACED: Record<string, string> = {
+  core_search_docs_ai: "core_search_docs.words",
+  core_search_docs_ad: "core_search_docs.words",
+  core_search_docs_au: "core_search_docs.words",
+  core_published_text_ai: "core_published_text.words",
+  core_published_text_ad: "core_published_text.words",
+  core_published_text_au: "core_published_text.words",
 };
 
 const pool = testPool(2);
@@ -98,18 +103,30 @@ describe("the port is whole", () => {
     expect(sqlite.views.size).toBe(36);
   });
 
-  it("has every SQLite trigger by name, its function by the same name, or an exception", async () => {
+  it("has every SQLite trigger by name, its function by the same name, or what replaced it", async () => {
     const found = await rows<{ trigger: string; table: string; fn: string }>(`
       SELECT t.tgname AS trigger, c.relname AS table, p.proname AS fn
       FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_proc p ON p.oid = t.tgfoid
       WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace`);
+    const generated = new Set(
+      (
+        await rows<{ name: string }>(`
+          SELECT c.relname || '.' || a.attname AS name
+          FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+          WHERE c.relnamespace = current_schema()::regnamespace AND a.attgenerated = 's'
+            AND a.atttypid = 'tsvector'::regtype`)
+      ).map((row) => row.name),
+    );
     const byFunction = new Map(found.map((row) => [row.fn, row]));
     const wrong: string[] = [];
     for (const name of sqlite.triggers.keys()) {
       const row = byFunction.get(name);
       byFunction.delete(name);
-      if (name in EXCEPTIONS) {
-        if (row) wrong.push(`${name}: ported, but listed as an exception`);
+      const replaced = REPLACED[name];
+      if (replaced) {
+        if (row) wrong.push(`${name}: ported, but listed as replaced`);
+        if (!generated.has(replaced))
+          wrong.push(`${name}: ${replaced} is not a generated tsvector`);
         continue;
       }
       if (!row) {
@@ -124,7 +141,8 @@ describe("the port is whole", () => {
     }
     expect(wrong).toEqual([]);
     expect([...byFunction.keys()]).toEqual([]);
-    expect(found.length).toBe(sqlite.triggers.size - Object.keys(EXCEPTIONS).length);
+    expect(Object.keys(REPLACED).every((name) => sqlite.triggers.has(name))).toBe(true);
+    expect(found.length).toBe(sqlite.triggers.size - Object.keys(REPLACED).length);
   });
 
   it("has every SQLite view by name, and no other", async () => {
@@ -384,7 +402,9 @@ describe("a sample of each area's rules", () => {
     const [after] = await rows<{ rev: string | null }>(
       "SELECT (SELECT rev FROM core_agreement_rev WHERE id = 1) AS rev",
     );
-    expect(after?.rev).toEqual(before?.rev === null ? null : String(Number(before?.rev) + 1));
+    // The row is a seed (seeds.sql), so the guard has a revision to move.
+    expect(before?.rev).not.toBeNull();
+    expect(Number(after?.rev)).toBe(Number(before?.rev) + 1);
   });
 
   it("audit: entries are append-only but for a redaction's erasing", async () => {
