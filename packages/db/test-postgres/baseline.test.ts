@@ -22,6 +22,7 @@ const DATA_TYPE: Record<string, string> = {
   date: "date",
   time: "time without time zone",
   bytea: "bytea",
+  tsvector: "tsvector",
 };
 
 interface MapRow {
@@ -30,13 +31,19 @@ interface MapRow {
   type: string;
 }
 
-const map: MapRow[] = read("types.tsv")
-  .split("\n")
-  .filter((line) => line && !line.startsWith("#") && !line.startsWith("table\t"))
-  .map((line) => {
-    const [table = "", column = "", , type = ""] = line.split("\t");
-    return { table, column, type };
-  });
+const map: MapRow[] = [
+  ...read("types.tsv")
+    .split("\n")
+    .filter((line) => line && !line.startsWith("#") && !line.startsWith("table\t"))
+    .map((line) => {
+      const [table = "", column = "", , type = ""] = line.split("\t");
+      return { table, column, type };
+    }),
+  // The columns search.sql adds by hand (step 6): no SQLite column is behind them.
+  ...[...read("search.sql").matchAll(/^ALTER TABLE (\w+) ADD COLUMN (\w+) tsvector/gm)].map(
+    ([, table = "", column = ""]) => ({ table, column, type: "tsvector" }),
+  ),
+];
 
 const pool = testPool(2);
 let db: CrmDb;
