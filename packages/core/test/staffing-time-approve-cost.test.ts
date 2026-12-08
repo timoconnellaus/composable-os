@@ -4,53 +4,16 @@
 // any statement (the local runtime enforces neither). The differences over 62 days for 30 people
 // counted by time, each with a year of entries and a year of shifts, read a fixed number of
 // statements, whatever the people or dates, and only the range's rows.
-import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
-let rowsRead = 0;
-let statements = 0;
-let maxBound = 0;
-
-/** env.DB, counting every statement prepared, the variables bound to each, and rows read. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        statements += 1;
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") {
-                return (...args: unknown[]) => {
-                  maxBound = Math.max(maxBound, args.length);
-                  return wrap(s.bind(...args));
-                };
-              }
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-                  rowsRead += meta?.rows_read ?? 0;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") return (list: D1PreparedStatement[]) => target.batch(list);
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+const meter = meterDatabase();
+const metered = meter.db;
 const db = createCrmDb(metered);
 
 const ext = extId("apprcost");
@@ -209,8 +172,7 @@ beforeAll(async () => {
 
 describe("approving and the differences at size", () => {
   it("one approval of a hundred changed entries stays under D1's limits", async () => {
-    statements = 0;
-    maxBound = 0;
+    meter.reset();
     const ids = people.map((_, i) => `tme_wait${i}`);
     const day = dateOf(now - 86_400 - 3600);
     const done = (await invokeByName(
@@ -220,23 +182,26 @@ describe("approving and the differences at size", () => {
     )) as { approved: { state: string; recorded: unknown }[] };
     expect(done.approved).toHaveLength(PEOPLE);
     expect(done.approved.every((e) => e.state === "approved" && e.recorded)).toBe(true);
-    expect(statements).toBeGreaterThan(PEOPLE * 2);
+    expect(meter.statements).toBeGreaterThan(PEOPLE * 2);
     // 614 when written (ADR 0851): pinned near it, so a per-entry read added later shows.
-    expect(statements).toBeLessThanOrEqual(650);
-    expect(maxBound).toBeLessThanOrEqual(100);
+    expect(meter.statements).toBeLessThanOrEqual(650);
+    expect(Math.max(0, ...meter.bound)).toBeLessThanOrEqual(100);
   });
 
   it("the differences over 62 days read a fixed number of statements and the range's rows only", async () => {
     const read = async (from: string, to: string) => {
-      statements = 0;
-      rowsRead = 0;
-      maxBound = 0;
+      meter.reset();
       const answer = (await invokeByName(
         "staffing.time.differences",
         { from, to },
         tool(manager, "staffing.time.differences"),
       )) as { items: { notRecorded: boolean }[] };
-      return { answer, statements, rowsRead, maxBound };
+      return {
+        answer,
+        statements: meter.statements,
+        rowsRead: meter.rowsRead,
+        maxBound: Math.max(0, ...meter.bound),
+      };
     };
     const short = await read(dateOf(now - 10 * 86_400), dateOf(now - 4 * 86_400));
     const long = await read(dateOf(now - 63 * 86_400), dateOf(now - 2 * 86_400));
@@ -251,7 +216,9 @@ describe("approving and the differences at size", () => {
     // A year of shifts and entries is in the tables: a week's read reads far fewer rows than a
     // year holds, and 62 days' grows with the range, never with the history.
     const year = COUNTED * DAYS * 1.5;
-    expect(short.rowsRead).toBeLessThan(year / 4);
-    expect(long.rowsRead / short.rowsRead).toBeLessThan((62 / 7) * 1.5);
+    if (short.rowsRead !== null && long.rowsRead !== null) {
+      expect(short.rowsRead).toBeLessThan(year / 4);
+      expect(long.rowsRead / short.rowsRead).toBeLessThan((62 / 7) * 1.5);
+    }
   });
 });

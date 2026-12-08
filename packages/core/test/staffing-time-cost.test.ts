@@ -4,49 +4,16 @@
 // entries that end after it starts (by account and end), never the history, so the two cost the
 // same. Sixty people left open with no shift: one tick marks at most fifty and stays well under
 // D1's 1,000 statements per invocation (the local runtime does not enforce it).
-import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, runStaffingDue } from "../src/index.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
-let rowsRead = 0;
-let statements = 0;
-
-/** env.DB, counting every statement prepared (read or in a batch) and meta.rows_read. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        statements += 1;
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  const result = await (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  const meta = (result as { meta?: { rows_read?: number } } | null)?.meta;
-                  rowsRead += meta?.rows_read ?? 0;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return (list: D1PreparedStatement[]) => target.batch(list);
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
+/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+const meter = meterDatabase();
+const metered = meter.db;
 const db = createCrmDb(metered);
 
 const ext = extId("timecost");
@@ -124,10 +91,9 @@ beforeAll(async () => {
 }, 240_000);
 
 async function startCost(user: ActingUser) {
-  statements = 0;
-  rowsRead = 0;
+  meter.reset();
   await invokeByName("staffing.time.clockIn", { against: null }, tool(user));
-  return { statements, rowsRead };
+  return { statements: meter.statements, rowsRead: meter.rowsRead };
 }
 
 describe("recording time with years of entries", () => {
@@ -136,20 +102,22 @@ describe("recording time with years of entries", () => {
     const withHistory = await startCost(history);
     expect(withHistory.statements).toBeLessThan(60);
     // Without the account-and-end index the overlap check read the 3,000 past entries.
-    expect(withHistory.rowsRead - without.rowsRead).toBeLessThan(50);
+    if (withHistory.rowsRead !== null && without.rowsRead !== null) {
+      expect(withHistory.rowsRead - without.rowsRead).toBeLessThan(50);
+    }
   });
 
   it("one cron tick marks at most fifty missing finishes, well under D1's statement limit", async () => {
-    statements = 0;
+    meter.reset();
     const first = await runStaffingDue(db, { clock: () => new Date(NOW) });
     expect(first.finishMissing).toBe(50);
     // Fifty guarded updates and their notices are written: counted, and bounded.
-    expect(statements).toBeGreaterThan(50);
-    expect(statements).toBeLessThan(1000);
+    expect(meter.statements).toBeGreaterThan(50);
+    expect(meter.statements).toBeLessThan(1000);
     const second = await runStaffingDue(db, { clock: () => new Date(NOW) });
     expect(second.finishMissing).toBe(LEFT_OPEN - 50);
     const open = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_time_entry WHERE id LIKE 'tme_left%' AND finish_missing = 1",
+      "SELECT count(*) AS n FROM core_time_entry WHERE id LIKE 'tme_left%' AND finish_missing",
     );
     expect(open?.n).toBe(LEFT_OPEN);
   });

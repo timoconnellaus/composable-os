@@ -661,6 +661,26 @@ here (CONTRIBUTING.md, Working in parallel).
   tasks proven on both; 61 of 331 files pass whole on Postgres. The work list
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
+  `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
+  **Area `staffing`** (branch `postgres-step-5-staffing`, merged with the local `postgres` on
+  2026-12-08): 34 of 35 files on Postgres (4 after the first pass, 1 before), 23 with every case
+  passing; 32 known failures in 11 files. The source: a pack's time as unix seconds through
+  `epochSeconds` (`staffing/sql.ts`, beside step 7's `createTrigger`/`unixSeconds`); the claim's
+  SQL takes `t.pg`; `core_staff_guard`'s `changes()` is a `WITH … RETURNING` on Postgres
+  (`guarded`, `staffing/time.ts`); pay and leave lines inserted from JSON rows; flags through
+  `flag`; `IS NOT DISTINCT FROM` in the feed's guards and a time entry's `unchanged`
+  (`operations/staffing-time.ts`); a pay period's `start_date` matched as text; tie-breaks on id.
+  The cost files read `meterDatabase()` (rows read on D1 only; SQLite's `EXPLAIN QUERY PLAN`
+  checks on D1 only); test SQL reads Postgres's catalogue beside `sqlite_master` and
+  `pragma_table_info`, casts `jsonb` audit columns to text, writes booleans and real times,
+  holds a batch on the handle and races the pay locks through a Kysely plugin, not a D1 proxy.
+  Known failures wait on: step 14 (cases that write SQLite's `INSERT/UPDATE OR REPLACE`
+  themselves, 13), extensions (`operations/extension-ui.ts` reads settings with `JSON.parse`, 5;
+  `content/published-text.ts` `json_extract` and `content/cache.ts` `randomblob`, 8), bookings
+  (`operations/location.ts` `COLLATE NOCASE`, 6). Not listed: `practitioner-principal` (its
+  `beforeAll` publishes: `randomblob`, extensions). Every changed file run alone on Postgres and on
+  D1; core typechecked.
+
   `core_task.due_at` stays `text`.
   **Foundation, part 2** (PR #830): `meterDatabase()` (`packages/core/test/database-meter.ts`,
   exported by `test/database.ts` on both runs) counts statements and round trips, the same on D1

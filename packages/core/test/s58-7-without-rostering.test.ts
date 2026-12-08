@@ -5,12 +5,10 @@
 // approve what is recorded against it; `staffing.time.forRecord` totals a job's approved minutes,
 // following the path from each crew place when it reads. Every clock is injected; the organisation
 // is in UTC.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
-import { type RawStatement, rawSql } from "./database.ts";
+import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -915,33 +913,8 @@ describe("forRecord", () => {
 
 describe("forRecord's cost", () => {
   // One statement reads the entries, its bound values the same whatever the number of crew places.
-  const seen: { sql: string; binds: number }[] = [];
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const entry = { sql: query, binds: 0 };
-          seen.push(entry);
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind")
-                  return (...args: unknown[]) => {
-                    entry.binds = args.length;
-                    return wrap(s.bind(...args));
-                  };
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const meteredDb = createCrmDb(metered);
+  const meter = meterDatabase();
+  const meteredDb = meter.db;
 
   async function jobWith(places: number) {
     const who = await named("member", `Cost ${places}`);
@@ -974,10 +947,12 @@ describe("forRecord's cost", () => {
   }
 
   async function cost(j: string) {
-    seen.length = 0;
+    meter.reset();
     const out = await forRecord(JOB, j, cat, { db: meteredDb });
-    const reads = seen.filter((s) => /core_time_entry/.test(s.sql));
-    return { total: totalOf(out), statements: seen.length, reads };
+    const reads = meter.log
+      .filter((s) => /core_time_entry/.test(s.sql))
+      .map((s) => ({ sql: s.sql, binds: s.bound }));
+    return { total: totalOf(out), statements: meter.statements, reads };
   }
 
   it("one read of the entries whatever the number of crew places", async () => {

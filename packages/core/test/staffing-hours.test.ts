@@ -2,6 +2,7 @@
 // tool-only: the tests call them as a shipped pack's tool run would, for the person who called the
 // tool, and as an AI's tool run would. The ranges are read by wall clock, checked against fixtures
 // worked out by hand, across a clock change and overnight. Every clock is injected.
+import { onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
 import { openCovers, openRanges } from "../src/staffing/hours.ts";
@@ -394,7 +395,9 @@ describe("the ranges, by wall clock", () => {
 describe("privacy and leaving", () => {
   it("open hours are in no rec_* view", async () => {
     const results = await rawSql.all(
-      "SELECT name FROM sqlite_master WHERE type = 'view' AND name LIKE 'rec_%' AND sql LIKE '%core_staff_hours%'",
+      onPostgres(db)
+        ? "SELECT viewname AS name FROM pg_views WHERE schemaname = current_schema() AND viewname LIKE 'rec_%' AND definition LIKE '%core_staff_hours%'"
+        : "SELECT name FROM sqlite_master WHERE type = 'view' AND name LIKE 'rec_%' AND sql LIKE '%core_staff_hours%'",
     );
     expect(results).toEqual([]);
   });
