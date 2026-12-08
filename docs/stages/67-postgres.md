@@ -578,7 +578,7 @@ here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 3** — not built — needs: step 1 — The baseline: generator, ported triggers, views, checks, guards, date functions, the rule-code check
 
-- **Step 4** — built — PR #PRNUM — Fixtures: `rawSql` (`run`, `first`, `all`, and `statement` and
+- **Step 4** — built — PR #814 — Fixtures: `rawSql` (`run`, `first`, `all`, and `statement` and
   `batch` for the tests that batch) in `packages/core/test/database.ts`, over `env.DB` in the D1 run
   and swapped for `test/postgres/database.ts` (the file's schema, `?` and `?NNN` numbered `$N`) in
   the Postgres run, both checked by `raw-sql.test.ts`; `helpers.ts` takes `db` from it. The codemod,
