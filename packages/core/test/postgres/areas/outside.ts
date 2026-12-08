@@ -6,6 +6,7 @@ import type { PostgresArea } from "./area.ts";
 export const area: PostgresArea = {
   files: [
     "test/account-delete.test.ts",
+    "test/audiences-isolation.test.ts",
     "test/audiences.test.ts",
     "test/claimants.test.ts",
     "test/contact-senders.test.ts",
@@ -26,6 +27,8 @@ export const area: PostgresArea = {
     "test/me-my.test.ts",
     "test/me-portal.test.ts",
     "test/native-redirects.test.ts",
+    "test/outside-erase-scenarios.test.ts",
+    "test/outside-erase.test.ts",
     "test/outside-file-review.test.ts",
     "test/outside-file.test.ts",
     "test/outside.test.ts",
@@ -71,59 +74,6 @@ export const area: PostgresArea = {
       {
         name: "fails it too for a link or an unlink in between",
         until: "the foundation's statement meter",
-      },
-    ],
-    "test/outside.test.ts": [
-      // query.sql gives internal, not invalid_input, on Postgres (operations/query.ts).
-      {
-        name: "keeps the copy out of query.sql",
-        until: "the extensions area",
-      },
-    ],
-    "test/owner-client-approval.test.ts": [
-      // approving a queued person.create loses its input (A person needs a name or an email).
-      {
-        name: "approves any other action from the phone, and the setup action from a browser",
-        until: "the platform area",
-      },
-    ],
-    "test/public-limits.test.ts": [
-      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
-      {
-        name: "after 20 wrong, that account is refused codes, right or wrong; another account is not",
-        until: "the ai area",
-      },
-      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
-      {
-        name: "a guest by their order; a guest naming none by address, at 50; a shared bucket never",
-        until: "the ai area",
-      },
-      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
-      {
-        name: "a right code gives its reservation back",
-        until: "the ai area",
-      },
-      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
-      {
-        name: "parallel guesses cannot overshoot: a guess is reserved before the lookup (F1)",
-        until: "the ai area",
-      },
-      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
-      {
-        name: "past the host-wide ceiling, code checks pass a short host-wide rate; admins are told",
-        until: "the ai area",
-      },
-      // guesses.ts: window_start and wrong ambiguous in ON CONFLICT DO UPDATE.
-      {
-        name: "keeps no address or account, only hashes; the purge removes every ended row",
-        until: "the ai area",
-      },
-    ],
-    "test/public-when-all.test.ts": [
-      // content/cache.ts writes randomblob.
-      {
-        name: "an active variant of a published item that meets its own when; nothing else",
-        until: "the extensions area",
       },
     ],
   },

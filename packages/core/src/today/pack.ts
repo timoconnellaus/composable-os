@@ -1,7 +1,8 @@
 // A shipped pack's Today items (stage 60 step 3, ADR 0874): which the caller may see, their
 // values, and the rows behind one. The SQL is the pack's, checked at install (ADR 0870) and again
-// here with the widget guards (`validateReadOnlySql`: one SELECT or WITH over rec_* views, writing
-// nothing), and run only through `runReadOnlySql` with its row and time limits.
+// here with the database's guards (`checkReadOnlySql`: one SELECT or WITH over rec_* views, writing
+// nothing; Postgres's validator there), and run only through `runReadOnlySql` with its row and time
+// limits.
 //
 // Cost: every visible item is one column of one statement (`json_array` of its value today and,
 // when it compares, at the same time yesterday or a week ago), so the statement count does not
@@ -30,11 +31,11 @@ import { schemaNames, WIDGET_LIMITS } from "../dashboards/run.ts";
 import { viewOf } from "../extensions/naming.ts";
 import { toolOperation } from "../extensions/tools.ts";
 import {
+  checkReadOnlySql,
   MAX_COMBINED_SQL_LENGTH,
   runReadOnlySql,
   SqlRejectedError,
   tokenize,
-  validateReadOnlySql,
 } from "../operations/query.ts";
 import { mayOpenScreen } from "../operations/screens.ts";
 import { readLimited } from "../pack-role-today.ts";
@@ -210,11 +211,11 @@ function shiftWindow(sql: string, slot: Slot): { sql: string; uses: number } {
 }
 
 /** Whether the caller passes the item's gate, and what its SQL is when they do. */
-export function visiblePackItem(
+export async function visiblePackItem(
   viewer: Viewer,
   item: PackItem,
   names: ReadonlySet<string>,
-): VisiblePackItem | null {
+): Promise<VisiblePackItem | null> {
   const { spec, manifest } = item;
   const opens = spec.opens ?? [];
   if (!opens.length) return null;
@@ -232,9 +233,13 @@ export function visiblePackItem(
   }
   try {
     const today = bindWindow(spec.sql, "today");
-    const checked = validateReadOnlySql(today.sql, names);
+    // The database's own guards: Postgres's validator there, the widget guards on D1.
+    const checked = {
+      ...(await checkReadOnlySql(viewer.ctx.db, today.sql, names)),
+      sql: trimmedSql(today.sql),
+    };
     const rowsChecked = spec.rows
-      ? validateReadOnlySql(bindWindow(spec.rows.sql, "today").sql, names)
+      ? await checkReadOnlySql(viewer.ctx.db, bindWindow(spec.rows.sql, "today").sql, names)
       : null;
     const reach = role
       ? roleReach(role, byRole, {
@@ -285,10 +290,17 @@ export async function visiblePackItems(viewer: Viewer): Promise<VisiblePackItem[
   const items = packItemsOf(viewer);
   if (!items.length) return [];
   const names = await schemaNames(viewer.ctx.db);
-  return items.flatMap((item) => {
-    const visible = visiblePackItem(viewer, item, names);
-    return visible ? [visible] : [];
-  });
+  const visible = await Promise.all(items.map((item) => visiblePackItem(viewer, item, names)));
+  return visible.filter((item): item is VisiblePackItem => item !== null);
+}
+
+/** The SQL without trailing semicolons or comments, as the widget guards give it back. */
+function trimmedSql(source: string): string {
+  const tokens = tokenize(source).filter((token) => token.kind !== "comment");
+  let end = tokens.length;
+  while (end > 0 && tokens[end - 1]?.text === ";") end--;
+  const last = tokens[end - 1];
+  return last ? source.slice(0, last.start + last.text.length) : source;
 }
 
 const scalarOf = (query: string) => `(SELECT value FROM (\n${query}\n) LIMIT 1)`;

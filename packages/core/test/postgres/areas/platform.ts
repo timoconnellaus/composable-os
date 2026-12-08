@@ -11,10 +11,12 @@ export const area: PostgresArea = {
     "test/approval-high-risk.test.ts",
     "test/approval-names-visibility.test.ts",
     "test/approval-names.test.ts",
+    "test/approvals.test.ts",
     "test/assignment.test.ts",
     "test/batch.test.ts",
     "test/by-hand.test.ts",
     "test/client-scope.test.ts",
+    "test/cross-flow.test.ts",
     "test/dry-run.test.ts",
     "test/gate.test.ts",
     "test/grants.test.ts",
@@ -26,21 +28,12 @@ export const area: PostgresArea = {
     "test/redact-env-names.test.ts",
     "test/redact.test.ts",
     "test/retention.test.ts",
+    "test/setup.test.ts",
     "test/support.test.ts",
     "test/today-items.test.ts",
+    "test/today-reach.test.ts",
   ],
   knownFailures: {
-    "test/assignment.test.ts": [
-      // An object's options read with JSON.parse of a jsonb column (extensions/schema.ts).
-      {
-        name: "lets an admin add and relabel options, keeps fixed ones, and goes back to defaults",
-        until: "the extensions area: JSON.parse in extensions/schema.ts",
-      },
-      {
-        name: "adds one option from a picker without undoing another admin's edit (UI rule U4)",
-        until: "the extensions area: JSON.parse in extensions/schema.ts",
-      },
-    ],
     "test/support.test.ts": [
       // The test reads a jsonb input with String(): "[object Object]".
       {

@@ -1,9 +1,10 @@
 // Test helpers: users with each role and invocation contexts over the test run's database
 // (test/database.ts: the D1 binding, or the file's schema on Postgres).
 import { jsonColumn } from "@composable-os/db";
+import { generateSeed, type SeedOptions } from "@composable-os/db/seed";
 import type { ActingUser, Actor, InvocationContext, Role } from "../src/index.ts";
 import { newId } from "../src/index.ts";
-import { db, rawSql } from "./database.ts";
+import { db, dialect, rawSql } from "./database.ts";
 
 export { db };
 
@@ -94,4 +95,20 @@ export async function refusal(promise: Promise<unknown>) {
     return error as { code: string; message: string; details: Record<string, unknown> };
   }
   throw new Error("expected a refusal");
+}
+
+/**
+ * Seeds the run's database (`@composable-os/db/seed`'s statements, in a form D1 and Postgres
+ * both run), 20 statements a batch. Returns the record counts.
+ */
+export async function seed(options: SeedOptions = {}) {
+  const { statements, dealStatements, counts } = generateSeed({
+    ...options,
+    dialect: dialect === "postgres" ? "postgres" : "sqlite",
+  });
+  const all = [...statements, ...dealStatements];
+  for (let i = 0; i < all.length; i += 20) {
+    await rawSql.batch(all.slice(i, i + 20).map((sql) => rawSql.statement(sql)));
+  }
+  return counts;
 }

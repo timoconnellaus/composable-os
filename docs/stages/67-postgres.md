@@ -744,6 +744,30 @@ here (CONTRIBUTING.md, Working in parallel).
   database (automations, memory, routines, views) still writes `json_each` for a multi-valued
   extension field; packs' Today items are checked by SQLite's validator; `/api/health`'s schema
   version on Postgres; the runner's second shard survey; step 12's redactor and version checks.
+  **`extensions`, second pass** (branch `postgres-3-extensions`, merged locally): the builder's
+  preview copy on both databases: `BuildPreview.database()` is the copy's `CrmDb` (its viewers,
+  installed extensions and refused sends read through Kysely; cos-app's port wraps the draft's
+  binding), and `@composable-os/db/postgres-draft` copies and drops a copy by schema name
+  (`copySchema`, `dropSchemaCopy`; `copyClientSchema` and `dropDraftSchema` wrap them); core's
+  `secondDatabase("draft-copy")` fills itself as a copy of the run's database (`copyOfRun`:
+  `fillCopy` on D1, `copySchema` on Postgres, the whole baseline copied inside Postgres, so its
+  cases take up to 120 s under load) and throws itself away (`throwAway`). Wiring the copy into a
+  client's environment on Postgres (`client-draft.ts`'s `PreviewCopy`, the draft scope's
+  `D1Database` paths) is still step 10's. Today's pack items are checked with `checkReadOnlySql`
+  (Postgres's validator there; `visiblePackItem` is async); edited field options read with
+  `jsonColumn`. The rest of the first pass's list (`build/erase.ts`, `extension-ui.ts`, content,
+  `rosterers.ts`, `agreements/people.ts`) had already landed with the area merges. Every file
+  with a known failure (114) was run whole on Postgres: 245 of 341 known failures passed and came
+  off every area's list; twelve files passing whole joined their areas (platform 4, outside 3,
+  records 3, messaging 2); a seed helper over `rawSql` (`generateSeed` in the run's dialect) lets
+  `query` and `deals-dashboards` run on Postgres, 56 of 81 and 19 of 32 cases passing, not listed:
+  their failing cases are generated names (the known-failure list takes only literal names) that
+  compare the SQLite validator's words or run the Deals pack's SQLite dashboard SQL. Left in this
+  area: `http-idempotency`'s and `practitioner-principal`'s erase case (records'
+  `erase-stores.ts` search of an `x_*` table), `pack-role-mine` (records: `operations/record.ts`
+  and `mineWhere`), the cost files on D1's `rows_read` proxies (`deals`, `dashboards-rows-read`).
+  Each changed test file run alone on Postgres and on D1; db, core, cos-app and the runner
+  typechecked; the app's two-client preview test and the runner's build-extension test run.
   **The `ai` area** (PR #832): 24 of its 28 test files run on Postgres (10 before), 9 cases
   known failures: 8 waiting on other areas (records: `operations/audit.ts`, `erase-stores.ts`,
   `search.global`; commerce: `entitlements.ts`; extensions: `extensions/intent.ts`), one on

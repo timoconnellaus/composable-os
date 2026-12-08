@@ -10,11 +10,13 @@ import type { PostgresArea } from "./area.ts";
 export const area: PostgresArea = {
   files: [
     "test/archetype-mark.test.ts",
+    "test/archetype-scheduled.test.ts",
     "test/automation-summary.test.ts",
     "test/automations.test.ts",
     "test/daily-digest.test.ts",
     "test/digest.test.ts",
     "test/host-mail.test.ts",
+    "test/http-client.test.ts",
     "test/inbox-cost.test.ts",
     "test/inbox-saved-replies.test.ts",
     "test/inbox.test.ts",
@@ -38,12 +40,6 @@ export const area: PostgresArea = {
         until: "the foundation's statement meter",
       },
     ],
-    "test/host-mail.test.ts": [
-      {
-        name: "is not asked for while an admin's connection is chosen",
-        until: "the outside area (customers/settings.ts: JSON.parse of a bare-string setting)",
-      },
-    ],
     "test/inbox-cost.test.ts": [
       {
         name: "lists the inbox in the same statements for 2 conversations as for 60",
@@ -64,68 +60,14 @@ export const area: PostgresArea = {
     ],
     "test/inbox-saved-replies.test.ts": [
       {
-        name: "the host fills the slots from the conversation, the caller and the business",
-        until: "the bookings area (operations/location.ts: COLLATE NOCASE)",
-      },
-      {
-        name: "filling one for a private conversation the caller may not read is not found",
-        until: "the ai area (ai/summaries.ts: json_each over core_ai_summary.sources)",
-      },
-      {
-        name: "a private conversation is not found to file for a member who does not have it",
-        until: "the ai area (ai/summaries.ts: json_each over core_ai_summary.sources)",
-      },
-      {
         name: "lists a page in the same statements for 3 saved replies as for 150",
         until: "the foundation's statement meter",
       },
     ],
     "test/inbox.test.ts": [
       {
-        name: "refuses a mention of someone who cannot read the conversation",
-        until: "the ai area (ai/summaries.ts: json_each over core_ai_summary.sources)",
-      },
-      {
         name: "is absent for a member who does not have it in every read path",
         until: "the ai area (ai/summaries.ts: json_each over core_ai_summary.sources)",
-      },
-      {
-        name: "reassigning moves who sees it; unmarking puts it back in search",
-        until: "the ai area (ai/summaries.ts: json_each over core_ai_summary.sources)",
-      },
-      {
-        name: "only a person marks or unmarks it, and every mark is audited",
-        until: "the ai area (ai/summaries.ts: json_each over core_ai_summary.sources)",
-      },
-      {
-        name: "a pack-role account reads nothing of the inbox",
-        until: "the ai area (ai/summaries.ts: json_each over core_ai_summary.sources)",
-      },
-      {
-        name: "6: a failed take says nothing about a conversation the caller may no longer read",
-        until: "the ai area (ai/summaries.ts: json_each over core_ai_summary.sources)",
-      },
-      {
-        name: "1: marking a conversation private deletes the summaries built from its messages",
-        until:
-          "the ai area (ai/summaries.ts: SELECT DISTINCT … ORDER BY an expression not selected)",
-      },
-      {
-        name: "removes a Person's conversations, their messages and notes, and the bodies in R2",
-        until: "the outside area (customers/accounts.ts, visibility/guardians.ts: instr)",
-      },
-      {
-        name: "2: erase deletes an unknown sender's conversation from one of the Person's addresses",
-        until: "the outside area (customers/accounts.ts, visibility/guardians.ts: instr)",
-      },
-      {
-        name: "the Trash purge deletes a purged Person's conversations",
-        until:
-          "the bookings area (agreements/people.ts: json_each, json_group_array on dependant_ids)",
-      },
-      {
-        name: "a merge moves the merged Person's conversations to the survivor",
-        until: "the outside area (visibility/notes.ts: SELECT NULL WHERE 0)",
       },
     ],
     "test/journeys.test.ts": [
@@ -167,25 +109,7 @@ export const area: PostgresArea = {
         until: "the foundation's statement meter",
       },
     ],
-    "test/outbound.test.ts": [
-      {
-        name: "joins the caller's change set next to CRM changes and shows the gatekeeper's description",
-        until: "the outside area (customers/accounts.ts: instr in the folded email)",
-      },
-      {
-        name: "applies in action order per facet and refuses out-of-order approval",
-        until: "the outside area (customers/accounts.ts: instr in the folded email)",
-      },
-      {
-        name: "a failed apply fails the item and skips what depends on it, dropping it on its facet",
-        until: "the outside area (customers/accounts.ts: instr in the folded email)",
-      },
-    ],
     "test/sync.test.ts": [
-      {
-        name: "hides a synced activity from everyone but its owner, including search",
-        until: "the ai area (ai/summaries.ts: json_each written out, and over sources)",
-      },
       {
         name: "a 50-message batch stays on indexes, whatever the table sizes",
         until: "the foundation's statement meter",

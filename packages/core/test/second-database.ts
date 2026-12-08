@@ -30,6 +30,14 @@ export interface SecondDatabase {
    * `beforeAll` or before the first use.
    */
   ready(): Promise<void>;
+  /**
+   * Makes it a copy of the run's own database, as the builder's preview copy is filled (on D1
+   * `fillCopy`, unheld; on Postgres `copySchema`, the schema copied inside Postgres): what
+   * `draft-copy` is for.
+   */
+  copyOfRun(): Promise<{ filledAt: string; method: string }>;
+  /** Throws the copy away, as Discard does: no tables left (on Postgres, no schema). */
+  throwAway(): Promise<void>;
 }
 
 export interface SecondDatabaseOptions {

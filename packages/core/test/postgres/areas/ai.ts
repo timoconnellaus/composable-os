@@ -42,16 +42,5 @@ export const area: PostgresArea = {
         until: "the ai area: ai-embeddings.test.ts's LIKE on a jsonb column",
       },
     ],
-    // extensions/intent.ts parseIntentCheck JSON.parses core_extension_proposals.intent_check.
-    "test/judge-intent.test.ts": [
-      {
-        name: "propose stores the verdicts on the proposal row; reading the proposal asks nothing",
-        until: "the extensions area (extensions/intent.ts)",
-      },
-      {
-        name: "an unchecked proposal is stored and shown as not checked",
-        until: "the extensions area (extensions/intent.ts)",
-      },
-    ],
   },
 };

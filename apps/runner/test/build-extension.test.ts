@@ -40,7 +40,7 @@ const port: BuildPreview = {
   },
   discard: () => copy.discard(),
   restore: async () => false,
-  database: () => copyDb,
+  database: () => createCrmDb(copyDb),
   invoke: (operation, input, as) =>
     invokeByName(operation, input, {
       ...context(as.user),
