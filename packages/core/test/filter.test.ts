@@ -133,7 +133,7 @@ describe("compileFilter on D1", () => {
         now,
       ),
       rawSql.statement(
-        "INSERT INTO core_affiliation (id, person_id, organisation_id, title, is_primary, created_at, updated_at) VALUES ('aff_f1', ?, 'org_f1', 'Mathematician', 1, ?, ?)",
+        "INSERT INTO core_affiliation (id, person_id, organisation_id, title, is_primary, created_at, updated_at) VALUES ('aff_f1', ?, 'org_f1', 'Mathematician', true, ?, ?)",
         ids.alan,
         now,
         now,

@@ -564,7 +564,7 @@ describe("a host move", () => {
     const principal = { ...member, id: `extension:${ext}` };
     const now = new Date().toISOString();
     await rawSql.run(
-      "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, kind, role) VALUES (?, ?, ?, 0, ?, ?, 'extension', 'member')",
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind, role) VALUES (?, ?, ?, false, ?, ?, 'extension', 'member') ON CONFLICT DO NOTHING",
       principal.id,
       ext,
       `${ext}@extensions.crm.invalid`,
@@ -666,7 +666,7 @@ describe("a host move", () => {
 describe("the approval queue's dry run", () => {
   async function counts(id: string) {
     const pending = await rawSql.first<{ n: number }>(
-      "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'record.update' AND input LIKE ?",
+      "SELECT count(*) AS n FROM core_pending_action WHERE operation = 'record.update' AND CAST(input AS text) LIKE ?",
       `%${id}%`,
     );
     return { pending: pending?.n, history: (await history(id)).length, state: await stored(id) };

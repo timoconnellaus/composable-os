@@ -15,6 +15,7 @@ import { FIELD_TYPE_REGISTRY } from "../fields/field-types.ts";
 import { getObject, isCoreObject } from "../fields/index.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import { defineOperation } from "../operation.ts";
+import { jsonList } from "../records/common.ts";
 import type { StageCache } from "../records/stages.ts";
 import { type Reader, visibleSource } from "../visibility/index.ts";
 import { CSV_LIMITS, parseCsv } from "./import.ts";
@@ -96,15 +97,15 @@ async function resolveReferences(
       }
     }
     if (!raw.size) continue;
-    const list = JSON.stringify([...raw]);
-    const lower = JSON.stringify([...raw].map((v) => v.toLowerCase()));
+    const list = [...raw];
+    const lower = [...raw].map((v) => v.toLowerCase());
     const found = new Map<string, string>();
     if (isUser) {
       const users = await sql<{ id: string; email: string; name: string }>`
         SELECT id, email, name FROM core_user WHERE kind = 'human' AND (
-          id IN (SELECT value FROM json_each(${list}))
-          OR lower(email) IN (SELECT value FROM json_each(${lower}))
-          OR lower(name) IN (SELECT value FROM json_each(${lower})))
+          id IN ${jsonList(list)}
+          OR lower(email) IN ${jsonList(lower)}
+          OR lower(name) IN ${jsonList(lower)})
       `.execute(ctx.db);
       for (const u of users.rows) {
         for (const key of [u.id, u.email.toLowerCase(), u.name.toLowerCase()]) found.set(key, u.id);
@@ -122,8 +123,8 @@ async function resolveReferences(
       if (target && titleColumn) {
         const records = await sql<{ id: string; title: string | null }>`
           SELECT id, ${sql.ref(titleColumn)} AS title FROM ${visibleSource(ctx, target)}
-          WHERE id IN (SELECT value FROM json_each(${list}))
-            OR lower(${sql.ref(titleColumn)}) IN (SELECT value FROM json_each(${lower}))
+          WHERE id IN ${jsonList(list)}
+            OR lower(${sql.ref(titleColumn)}) IN ${jsonList(lower)}
         `.execute(ctx.db);
         for (const r of records.rows) {
           found.set(r.id, r.id);

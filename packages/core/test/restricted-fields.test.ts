@@ -4,6 +4,7 @@
 // customer writes it and reads their own; staff read it only through record.readRestricted, from
 // the pack's own humanOnly tool naming the permission, called by a person, every read audited.
 // Erasing or purging the author deletes it; dropping the field drops it.
+import { catalogue } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { planDropHidden } from "../src/extensions/reconciler.ts";
@@ -216,10 +217,7 @@ describe("the contract", () => {
   it("has no column, no view column and no registry field; its object names it apart", async () => {
     const table = `x_${id}_review`;
     expect(await columns(table)).not.toContain("feedback");
-    const view = await rawSql.all<{ sql: string }>(
-      "SELECT sql FROM sqlite_master WHERE type = 'view' AND sql LIKE ?",
-      `%${table}%`,
-    );
+    const view = (await catalogue(db, ["view"])).filter((v) => v.sql?.includes(table));
     expect(view.length).toBeGreaterThan(0);
     expect(JSON.stringify(view)).not.toMatch(/feedback/i);
     const object = getObject(REVIEW);
@@ -306,8 +304,8 @@ describe("no staff path but the restricted read reaches it", () => {
     await expect(
       invoke("query.sql", { sql: "SELECT * FROM core_restricted_value" }, context(admin)),
     ).rejects.toMatchObject({ code: "invalid_input" });
-    const views = await rawSql.all(
-      "SELECT name FROM sqlite_master WHERE type = 'view' AND sql LIKE '%core_restricted_value%'",
+    const views = (await catalogue(db, ["view"])).filter((v) =>
+      v.sql?.includes("core_restricted_value"),
     );
     expect(views).toEqual([]);
     const found = await invoke("search.global", { query: SECRET }, context(admin));
@@ -315,19 +313,19 @@ describe("no staff path but the restricted read reaches it", () => {
     const csv = await invoke("export.csv", { object: REVIEW }, context(admin));
     expect(csv.csv).not.toContain(SECRET);
     const audit = await rawSql.all(
-      "SELECT operation FROM core_audit WHERE input LIKE ? OR result LIKE ? OR error LIKE ?",
+      "SELECT operation FROM core_audit WHERE CAST(input AS text) LIKE ? OR CAST(result AS text) LIKE ? OR CAST(error AS text) LIKE ?",
       `%${SECRET}%`,
       `%${SECRET}%`,
       `%${SECRET}%`,
     );
     expect(audit).toEqual([]);
     const changes = await rawSql.all(
-      "SELECT 1 FROM core_audit_changes WHERE diff LIKE ?",
+      "SELECT 1 FROM core_audit_changes WHERE CAST(diff AS text) LIKE ?",
       `%${SECRET}%`,
     );
     expect(changes).toEqual([]);
     const timeline = await rawSql.all(
-      "SELECT 1 FROM core_activity WHERE coalesce(body, '') || payload LIKE ?",
+      "SELECT 1 FROM core_activity WHERE coalesce(body, '') || CAST(payload AS text) LIKE ?",
       `%${SECRET}%`,
     );
     expect(timeline).toEqual([]);
@@ -380,7 +378,7 @@ describe("no staff path but the restricted read reaches it", () => {
     }
     // The audit of the refusals holds no value either.
     const audit = await rawSql.all(
-      "SELECT 1 FROM core_audit WHERE result LIKE ? OR error LIKE ?",
+      "SELECT 1 FROM core_audit WHERE CAST(result AS text) LIKE ? OR CAST(error AS text) LIKE ?",
       `%${SECRET}%`,
       `%${SECRET}%`,
     );

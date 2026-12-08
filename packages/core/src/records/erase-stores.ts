@@ -8,8 +8,24 @@
 // Matching follows ADR 0019: the subject's ids and identifying terms (6+ characters, any case)
 // anywhere; their names as whole words only where the row is known to be about them.
 
-import { jsonColumn } from "@composable-os/db";
-import { type CompiledQuery as Compiled, CompiledQuery, type SqlBool, sql } from "kysely";
+import {
+  type CoreDatabase,
+  catalogue,
+  dialectSql,
+  flag,
+  jsonColumn,
+  jsonList as jsonListOf,
+  onPostgres,
+  typed,
+} from "@composable-os/db";
+import {
+  type Compilable,
+  CompiledQuery,
+  type Kysely,
+  type RawBuilder,
+  type SqlBool,
+  sql,
+} from "kysely";
 import { mentions } from "../assistant/scrub.ts";
 import { releaseAllClaimsOfStatements } from "../capacity/claimants.ts";
 import { erasedWaiter, handOnAfterRelease } from "../capacity/waitlist.ts";
@@ -51,9 +67,35 @@ export interface StoreCounts {
   notifications: number;
 }
 
-/** Does `text` (an SQL expression) contain one of the terms, case-insensitively? */
-function mentionsSql(termsJson: string, text: ReturnType<typeof sql>) {
-  return termsMentioned(JSON.parse(termsJson) as string[], text);
+/**
+ * Does `text` (an SQL expression) contain one of the terms, case-insensitively? A `jsonb`
+ * column in it is cast to text (`CAST(x AS text)`, which D1 runs too).
+ */
+function mentionsSql(db: Kysely<CoreDatabase>, termsJson: string, text: ReturnType<typeof sql>) {
+  return termsMentioned(JSON.parse(termsJson) as string[], text, db);
+}
+
+/**
+ * A `jsonb` column's value as the JSON text the scrubbers read and write: D1's text as it is,
+ * Postgres's parsed value written out again (stage 67). Only for a `jsonb` column.
+ */
+export function jsonText(db: Kysely<CoreDatabase>, value: unknown): string | null {
+  if (!onPostgres(db)) return value as string | null;
+  return value === null || value === undefined ? null : JSON.stringify(value);
+}
+
+/** Where `needle` starts in `text` (1-based, 0 when absent): SQLite's instr, Postgres's strpos. */
+function positionOf(db: Kysely<CoreDatabase>, text: RawBuilder<unknown>, needle: string) {
+  return dialectSql(db, {
+    postgres: () => sql<number>`strpos(${text}, ${needle})`,
+    sqlite: () => sql<number>`instr(${text}, ${needle})`,
+  });
+}
+
+/** A Kysely `sql` statement compiled for `db` (its overlap plugin applied), for `ctx.write`. */
+function compiledFor(db: Kysely<CoreDatabase>, query: RawBuilder<unknown>): Compilable {
+  const result = query.compile(db);
+  return { compile: () => result };
 }
 
 const DROP = Symbol("drop");
@@ -164,13 +206,18 @@ export async function queueEraseSync(ctx: HandlerContext, s: StoreSubject): Prom
     .selectFrom("core_job_change_suggestion")
     .select(["id", "evidence", "proposal"])
     .where("person_id", "not in", ids)
-    .where(mentionsSql(termsJson, sql`evidence || ' ' || proposal`))
+    .where(
+      mentionsSql(ctx.db, termsJson, sql`CAST(evidence AS text) || ' ' || CAST(proposal AS text)`),
+    )
     .execute();
   for (const row of others) {
     ctx.write(
       ctx.db
         .updateTable("core_job_change_suggestion")
-        .set({ evidence: scrubJsonText(row.evidence, m), proposal: scrubJsonText(row.proposal, m) })
+        .set({
+          evidence: scrubJsonText(jsonText(ctx.db, row.evidence) ?? "null", m),
+          proposal: scrubJsonText(jsonText(ctx.db, row.proposal) ?? "null", m),
+        })
         .where("id", "=", row.id),
     );
   }
@@ -219,13 +266,7 @@ interface FieldRow {
  */
 export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject): Promise<number> {
   const tables = new Set(
-    (
-      await ctx.db
-        .selectFrom("sqlite_master" as never)
-        .select(sql<string>`name`.as("name"))
-        .where(sql<SqlBool>`type = 'table' AND name GLOB 'x_*'`)
-        .execute()
-    ).map((r) => (r as { name: string }).name),
+    (await catalogue(ctx.db, ["table"])).map((r) => r.name).filter((name) => name.startsWith("x_")),
   );
   const fields = (await ctx.db
     .selectFrom("core_extension_fields")
@@ -237,7 +278,6 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     .select(["name", "table_name"])
     .execute();
   const objectOfTable = new Map(objects.map((o) => [o.table_name, o.name]));
-  const idsJson = JSON.stringify(s.recordIds);
   const termsJson = JSON.stringify(s.terms);
   const m = subjectMatcher(s.terms);
   const about = aboutPattern(s.terms, s.names);
@@ -248,7 +288,6 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     live
       .filter((f) => f.table_name === table && f.column_name && TEXT_TYPES.has(f.type))
       .map((f) => ({ column: f.column_name as string, type: f.type }));
-  const exec = (query: Compiled) => ctx.db.executeQuery<Record<string, unknown>>(query);
   const handled = new Set<string>();
 
   // 0. Restricted values (ADR 0811) of the records a Person wrote as their customer: read before
@@ -264,17 +303,17 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     .map((f) => f.table_name)
     .filter((t, i, all) => all.indexOf(t) === i);
   for (const table of sideTables) {
-    const found = await exec(
-      CompiledQuery.raw(
-        `SELECT count(*) AS n FROM ${q(table)} WHERE id IN (SELECT value FROM json_each(?))`,
-        [idsJson],
-      ),
+    const found = await sql<{
+      n: number;
+    }>`SELECT count(*) AS n FROM ${sql.raw(q(table))} WHERE id IN ${jsonListOf(s.recordIds)}`.execute(
+      ctx.db,
     );
     rows += Number(found.rows[0]?.n ?? 0);
     ctx.write(
-      CompiledQuery.raw(`DELETE FROM ${q(table)} WHERE id IN (SELECT value FROM json_each(?))`, [
-        idsJson,
-      ]),
+      compiledFor(
+        ctx.db,
+        sql`DELETE FROM ${sql.raw(q(table))} WHERE id IN ${jsonListOf(s.recordIds)}`,
+      ),
     );
   }
 
@@ -297,17 +336,23 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     const table = field.table_name;
     const column = field.column_name as string;
     const texts = textColumns(table);
-    const found = await exec(
-      CompiledQuery.raw(
-        `SELECT id, ${q(column)} AS rel${texts.map((t) => `, ${q(t.column)}`).join("")}
-         FROM ${q(table)}
-         WHERE ${q(column)} IN (SELECT value FROM json_each(?1))
-            OR (${q(column)} GLOB '[[]*' AND json_valid(${q(column)}) AND EXISTS (
-              SELECT 1 FROM json_each(${q(column)}) j
-              WHERE j.value IN (SELECT value FROM json_each(?1))))`,
-        [idsJson],
-      ),
-    );
+    const col = sql.raw(q(column));
+    // A single relation holds the id; a many-relation, a JSON array of ids (text).
+    const inMany = dialectSql(ctx.db, {
+      postgres: () => sql<SqlBool>`CASE
+          WHEN left(CAST(${col} AS text), 1) = '[' AND pg_input_is_valid(CAST(${col} AS text), 'jsonb')
+          THEN EXISTS (
+            SELECT 1 FROM jsonb_array_elements_text(CAST(${col} AS jsonb)) AS j(value)
+            WHERE j.value IN ${jsonListOf(s.recordIds)})
+          ELSE false
+        END`,
+      sqlite: () => sql<SqlBool>`(${col} GLOB '[[]*' AND json_valid(${col}) AND EXISTS (
+          SELECT 1 FROM json_each(${col}) j WHERE j.value IN ${jsonListOf(s.recordIds)}))`,
+    });
+    const found = await sql<Record<string, unknown>>`
+      SELECT id, ${col} AS rel${sql.raw(texts.map((t) => `, ${q(t.column)}`).join(""))}
+      FROM ${sql.raw(q(table))}
+      WHERE ${col} IN ${jsonListOf(s.recordIds)} OR ${inMany}`.execute(ctx.db);
     const object = objectOfTable.get(table);
     for (const row of found.rows) {
       const id = String(row.id);
@@ -355,9 +400,9 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
         continue;
       }
       let rel: string | null = null;
-      if (def.many && typeof row.rel === "string") {
+      if (def.many && row.rel !== null && row.rel !== undefined) {
         try {
-          const kept = (JSON.parse(row.rel) as string[]).filter((v) => !s.recordIds.includes(v));
+          const kept = jsonColumn<string[]>(row.rel).filter((v) => !s.recordIds.includes(v));
           rel = kept.length ? JSON.stringify(kept) : null;
         } catch {
           rel = null;
@@ -413,10 +458,10 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
   }
   for (const [object, ids] of deletedIds) {
     ctx.write(
-      CompiledQuery.raw(
-        "DELETE FROM core_restricted_value WHERE object_type = ? AND record_id IN (SELECT value FROM json_each(?))",
-        [object, JSON.stringify(ids)],
-      ),
+      ctx.db
+        .deleteFrom("core_restricted_value")
+        .where("object_type", "=", object)
+        .where("record_id", "in", jsonListOf(ids)),
     );
   }
 
@@ -430,15 +475,14 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       if (sideTables.includes(table)) continue;
       const texts = textColumns(table);
       if (!texts.length) continue;
-      const found = await exec(
-        CompiledQuery.raw(
-          `SELECT id${texts.map((t) => `, ${q(t.column)}`).join("")} FROM ${q(table)}
-           WHERE EXISTS (SELECT 1 FROM json_each(?) t WHERE ${texts
-             .map((t) => `instr(lower(coalesce(${q(t.column)}, '')), t.value) > 0`)
-             .join(" OR ")})`,
-          [termsJson],
-        ),
-      );
+      const found = await sql<Record<string, unknown>>`
+        SELECT id${sql.raw(texts.map((t) => `, ${q(t.column)}`).join(""))} FROM ${sql.raw(q(table))}
+        WHERE ${sql.join(
+          texts.map((t) =>
+            mentionsSql(ctx.db, termsJson, sql`coalesce(${sql.raw(q(t.column))}, '')`),
+          ),
+          sql` OR `,
+        )}`.execute(ctx.db);
       for (const row of found.rows) {
         const id = String(row.id);
         if (handled.has(`${table}|${id}`)) continue;
@@ -468,7 +512,7 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     const restricted = await ctx.db
       .selectFrom("core_restricted_value")
       .select(["object_type", "record_id", "field", "value"])
-      .where(mentionsSql(termsJson, sql`value`))
+      .where(mentionsSql(ctx.db, termsJson, sql`value`))
       .execute();
     for (const row of restricted) {
       const next = scrubField(row.value, "text", m, termOnly);
@@ -498,11 +542,12 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     const versions = await ctx.db
       .selectFrom("core_publish_version")
       .select(["object_type", "record_id", "version", "content", "current"])
-      .where(mentionsSql(termsJson, sql`content`))
+      .where(mentionsSql(ctx.db, termsJson, sql`content`))
       .execute();
     for (const version of versions) {
-      const content = scrubDocument(version.content, m, termOnly);
-      if (content === version.content) continue;
+      const stored = jsonText(ctx.db, version.content) ?? "null";
+      const content = scrubDocument(stored, m, termOnly);
+      if (content === stored) continue;
       rows += 1;
       ctx.write(
         ctx.db
@@ -520,7 +565,7 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       const erased = deleted.some(
         (d) => d.object === version.object_type && d.id === version.record_id,
       );
-      if (Number(version.current) === 1 && definition && !erased) {
+      if (flag(version.current) && definition && !erased) {
         ctx.write(
           ...publishedTextWrites(
             definition,
@@ -530,17 +575,18 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
           ),
         );
       }
-      if (Number(version.current) === 1) ctx.write(generationWrite(version.object_type, ctx.now));
+      if (flag(version.current)) ctx.write(generationWrite(version.object_type, ctx.now));
     }
     // A scheduled publish (stage 28, ADR 0441) holds a snapshot too, until the cron takes it.
     const scheduled = await ctx.db
       .selectFrom("core_publish_schedule")
       .select(["object_type", "record_id", "content"])
-      .where(mentionsSql(termsJson, sql`content`))
+      .where(mentionsSql(ctx.db, termsJson, sql`content`))
       .execute();
     for (const row of scheduled) {
-      const content = scrubDocument(row.content, m, termOnly);
-      if (content === row.content) continue;
+      const stored = jsonText(ctx.db, row.content) ?? "null";
+      const content = scrubDocument(stored, m, termOnly);
+      if (content === stored) continue;
       rows += 1;
       ctx.write(
         ctx.db
@@ -557,7 +603,7 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
           .selectFrom("core_search_docs")
           .select(["object_type", "record_id", "title", "body"])
           .where("object_type", "in", jsonList(objects.map((o) => o.name)))
-          .where(mentionsSql(termsJson, sql`title || ' ' || body`))
+          .where(mentionsSql(ctx.db, termsJson, sql`title || ' ' || body`))
           .execute()
       : [];
     for (const doc of docs) {
@@ -574,7 +620,7 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
     const kv = await ctx.db
       .selectFrom("core_extension_kv")
       .select(["extension_id", "key", "value"])
-      .where(mentionsSql(termsJson, sql`key || ' ' || value`))
+      .where(mentionsSql(ctx.db, termsJson, sql`key || ' ' || CAST(value AS text)`))
       .execute();
     for (const entry of kv) {
       const keyed = mentions(entry.key, termOnly);
@@ -586,7 +632,10 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
         ctx.write(
           ctx.db
             .updateTable("core_extension_kv")
-            .set({ value: redactJsonText(entry.value, m, termOnly) ?? "null", updated_at: ctx.now })
+            .set({
+              value: redactJsonText(jsonText(ctx.db, entry.value), m, termOnly) ?? "null",
+              updated_at: ctx.now,
+            })
             .where("extension_id", "=", entry.extension_id)
             .where("key", "=", entry.key),
         );
@@ -599,8 +648,10 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       .select(["id", "logs", "operations", "error"])
       .where(
         mentionsSql(
+          ctx.db,
           termsJson,
-          sql`logs || ' ' || operations || ' ' || coalesce(error, '') || ' ' || coalesce(name, '')`,
+          sql`CAST(logs AS text) || ' ' || CAST(operations AS text) || ' '
+            || coalesce(CAST(error AS text), '') || ' ' || coalesce(name, '')`,
         ),
       )
       .execute();
@@ -609,9 +660,10 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
         ctx.db
           .updateTable("core_extension_runs")
           .set({
-            logs: redactJsonText(run.logs, m, termOnly) ?? "[]",
-            operations: redactJsonText(run.operations, m, termOnly) ?? "[]",
-            error: run.error === null ? null : erasedError(run.error, termOnly),
+            logs: redactJsonText(jsonText(ctx.db, run.logs), m, termOnly) ?? "[]",
+            operations: redactJsonText(jsonText(ctx.db, run.operations), m, termOnly) ?? "[]",
+            error:
+              run.error === null ? null : erasedError(jsonText(ctx.db, run.error) ?? "", termOnly),
           })
           .where("id", "=", run.id),
       );
@@ -724,8 +776,10 @@ export async function queueEraseRuns(
       eb.or([
         eb("id", "in", jsonList(aboutIds.length ? aboutIds : [""])),
         mentionsSql(
+          ctx.db,
           termsJson,
-          sql`trigger || ' ' || steps || ' ' || coalesce(report, '') || ' ' || coalesce(error, '')
+          sql`CAST(trigger AS text) || ' ' || CAST(steps AS text) || ' '
+            || coalesce(CAST(report AS text), '') || ' ' || coalesce(error, '')
             || ' ' || coalesce(status_reason, '')`,
         ),
       ]),
@@ -780,9 +834,9 @@ export async function queueEraseRuns(
         ctx.db
           .updateTable("core_automation_runs")
           .set({
-            trigger: redactJsonText(run.trigger, m, termOnly) ?? "{}",
-            steps: redactJsonText(run.steps, m, termOnly) ?? "[]",
-            report: redactJsonText(run.report, m, termOnly),
+            trigger: redactJsonText(jsonText(ctx.db, run.trigger), m, termOnly) ?? "{}",
+            steps: redactJsonText(jsonText(ctx.db, run.steps), m, termOnly) ?? "[]",
+            report: redactJsonText(jsonText(ctx.db, run.report), m, termOnly),
             error: run.error === null ? null : erasedError(run.error, termOnly),
             status_reason:
               run.status_reason !== null && mentions(run.status_reason, termOnly)
@@ -807,16 +861,12 @@ export async function queueEraseRuns(
     .where((eb) =>
       eb.or([
         mentionsSql(
+          ctx.db,
           termsJson,
-          sql`title || ' ' || coalesce(body, '') || ' ' || coalesce(link, '') || ' ' || source`,
+          sql`title || ' ' || coalesce(body, '') || ' ' || coalesce(link, '') || ' '
+            || CAST(source AS text)`,
         ),
-        ...(aboutIds.length
-          ? [
-              sql<SqlBool>`json_extract(source, '$.runId') IN (SELECT value FROM json_each(${JSON.stringify(
-                aboutIds,
-              )}))`,
-            ]
-          : []),
+        ...(aboutIds.length ? [sql<SqlBool>`source ->> 'runId' IN ${jsonListOf(aboutIds)}`] : []),
       ]),
     )
     .execute();
@@ -826,7 +876,7 @@ export async function queueEraseRuns(
   const deliveries = await ctx.db
     .selectFrom("core_notification_delivery")
     .select("key")
-    .where(mentionsSql(termsJson, sql`coalesce(detail, '') || ' ' || key`))
+    .where(mentionsSql(ctx.db, termsJson, sql`coalesce(detail, '') || ' ' || key`))
     .execute();
   for (const part of chunk(deliveries.map((d) => d.key))) {
     ctx.write(
@@ -841,7 +891,7 @@ export async function queueEraseRuns(
   const events = await ctx.db
     .selectFrom("core_integration_event")
     .select(["id", "payload"])
-    .where(mentionsSql(termsJson, sql`payload`))
+    .where(mentionsSql(ctx.db, termsJson, sql`payload`))
     .execute();
   for (const event of events) {
     ctx.write(
@@ -856,7 +906,7 @@ export async function queueEraseRuns(
   const outbox = await ctx.db
     .selectFrom("core_automation_outbox")
     .select(["id", "messages"])
-    .where(mentionsSql(termsJson, sql`messages`))
+    .where(mentionsSql(ctx.db, termsJson, sql`messages`))
     .execute();
   for (const row of outbox) {
     let messages: unknown[] = [];
@@ -959,20 +1009,23 @@ export async function queueEraseCustomers(ctx: HandlerContext, s: StoreSubject):
     ctx.write(
       ctx.db
         .deleteFrom("core_idempotency_key")
-        .where(mentionsSql(JSON.stringify(s.terms), sql`response`)),
+        .where(mentionsSql(ctx.db, JSON.stringify(s.terms), sql`response`)),
     );
   }
   // Codes are stored as `<type>-otp-<address>` (Better Auth's email OTP plugin).
   const emails = jsonList([...new Set([...s.addresses, ...accounts.map((a) => a.email)])]);
   ctx.write(
-    ctx.db.deleteFrom("core_customer_verification").where(
-      sql<SqlBool>`instr(identifier, '-otp-') > 0
-          AND lower(substr(identifier, instr(identifier, '-otp-') + 5)) IN ${emails}`,
-    ),
+    ctx.db.deleteFrom("core_customer_verification").where(otpFor(ctx.db, emails)),
     ctx.db.deleteFrom("core_customer_invite").where("email", "in", emails),
   );
   await queueErasePractitionerCodes(ctx, s, ids);
   return open.length;
+}
+
+/** A one-time code's row for one of `emails`: `<type>-otp-<address>` (Better Auth's email OTP). */
+function otpFor(db: Kysely<CoreDatabase>, emails: RawBuilder<string>) {
+  const at = positionOf(db, sql`identifier`, "-otp-");
+  return sql<SqlBool>`${at} > 0 AND lower(substr(identifier, ${at} + 5)) IN ${emails}`;
 }
 
 /**
@@ -992,12 +1045,7 @@ async function queueErasePractitionerCodes(
     .where(sql<SqlBool>`person_id IN ${ids}`)
     .execute();
   const emails = jsonList([...new Set([...s.addresses, ...accounts.map((a) => a.email)])]);
-  ctx.write(
-    ctx.db.deleteFrom("core_practitioner_verification").where(
-      sql<SqlBool>`instr(identifier, '-otp-') > 0
-          AND lower(substr(identifier, instr(identifier, '-otp-') + 5)) IN ${emails}`,
-    ),
-  );
+  ctx.write(ctx.db.deleteFrom("core_practitioner_verification").where(otpFor(ctx.db, emails)));
   for (const part of chunk(accounts.map((a) => `practitioner:${a.id}`))) {
     ctx.write(
       ctx.db.deleteFrom("core_idempotency_key").where("scope", "in", part),
@@ -1127,12 +1175,12 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
             .selectFrom("core_audit as a")
             .select([
               "a.id as audit_id",
-              sql<number | null>`NULL`.as("change_id"),
+              sql<number | null>`CAST(NULL AS integer)`.as("change_id"),
               sql<string>`${s.object}`.as("object_type"),
               sql<string>`${s.recordId ?? s.recordIds[0] ?? ""}`.as("record_id"),
               sql<string>`${ctx.operation}`.as("operation"),
               sql<string>`${ctx.user.id}`.as("user_id"),
-              sql<string>`${ctx.now}`.as("at"),
+              typed(ctx.db, ctx.now, "timestamptz").as("at"),
             ])
             .where((eb) =>
               eb.or([
@@ -1143,11 +1191,11 @@ export async function queueEraseOrders(ctx: HandlerContext, s: StoreSubject): Pr
                     "order.recordPayment",
                     "order.recordRefund",
                   ]),
-                  sql<SqlBool>`json_extract(a.input, '$.id') IN ${orderIds}`,
+                  sql<SqlBool>`a.input ->> 'id' IN ${orderIds}`,
                 ]),
                 eb.and([
                   eb("a.operation", "=", "order.reversePayment"),
-                  sql<SqlBool>`json_extract(a.input, '$.paymentId') IN (SELECT event_id FROM core_order_payment WHERE provider = 'host' AND order_id IN ${orderIds})`,
+                  sql<SqlBool>`a.input ->> 'paymentId' IN (SELECT event_id FROM core_order_payment WHERE provider = 'host' AND order_id IN ${orderIds})`,
                 ]),
               ]),
             ),

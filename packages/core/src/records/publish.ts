@@ -341,11 +341,11 @@ export function publishWrites(
     // The media the new current version references (ADR 0444): what the public may be served.
     ...publishedMediaWrites(object, id, mediaUsesOf(definition, values)),
     CompiledQuery.raw(
-      "UPDATE core_publish_version SET current = 0 WHERE object_type = ? AND record_id = ? AND current = 1",
+      "UPDATE core_publish_version SET current = false WHERE object_type = ? AND record_id = ? AND current",
       [object, id],
     ),
     CompiledQuery.raw(
-      "INSERT INTO core_publish_version (object_type, record_id, version, content, bytes, current, published_at, published_by, note, requested_by, requested_via, read_again) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO core_publish_version (object_type, record_id, version, content, bytes, current, published_at, published_by, note, requested_by, requested_via, read_again) VALUES (?, ?, ?, ?, ?, true, ?, ?, ?, ?, ?, ?)",
       [
         object,
         id,
@@ -373,7 +373,7 @@ export function unpublishWrites(object: string, id: string): CompiledQuery[] {
   return [
     ...publishedMediaWrites(object, id, []),
     CompiledQuery.raw(
-      "UPDATE core_publish_version SET current = 0 WHERE object_type = ? AND record_id = ? AND current = 1",
+      "UPDATE core_publish_version SET current = false WHERE object_type = ? AND record_id = ? AND current",
       [object, id],
     ),
     clearPublishedTextWrite(object, id),
@@ -390,7 +390,7 @@ function publishedMediaWrites(object: string, id: string, uses: MediaUse[]): Com
     ]),
     ...uses.map((use) =>
       CompiledQuery.raw(
-        "INSERT OR IGNORE INTO core_published_media (media_id, object_type, record_id, field, reach) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO core_published_media (media_id, object_type, record_id, field, reach) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         [use.media, object, id, use.field, use.reach],
       ),
     ),

@@ -10,7 +10,7 @@
 // Everything that leaves the Worker goes through ctx.updater (src/server/updater.ts in cos-app).
 // No telemetry: the only outbound reads are public GitHub release pages (ADR 0166).
 
-import { jsonColumn } from "@composable-os/db";
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import {
   CHANNELS,
@@ -82,7 +82,7 @@ export async function loadDeploymentState(
     .executeTakeFirst();
   if (!row) return null;
   try {
-    return JSON.parse(row.value) as DeploymentState;
+    return jsonColumn<DeploymentState>(row.value);
   } catch {
     return null;
   }
@@ -95,7 +95,7 @@ async function loadChannel(ctx: Pick<HandlerContext, "db">, state: DeploymentSta
     .where("key", "=", UPDATE_CHANNEL_SETTING)
     .executeTakeFirst();
   try {
-    const value = row ? (JSON.parse(row.value) as unknown) : null;
+    const value = row ? jsonColumnOf(ctx.db, row.value) : null;
     if (value === "stable" || value === "beta") return value;
   } catch {}
   return state?.channel ?? "stable";

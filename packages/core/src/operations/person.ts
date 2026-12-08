@@ -770,7 +770,7 @@ export const personList = defineOperation({
       givenName: row.given_name,
       familyName: row.family_name,
       primaryEmail: row.primary_email,
-      emails: JSON.parse(row.emails) as string[],
+      emails: jsonColumn<string[]>(row.emails),
       primaryPhone: row.primary_phone,
       jobTitle: row.job_title,
       organisationId: row.organisation_id,
@@ -779,7 +779,7 @@ export const personList = defineOperation({
       timezone: row.timezone,
       ownerId: row.owner_id,
       avatarKey: row.avatar_key,
-      tags: JSON.parse(row.tags) as string[],
+      tags: jsonColumn<string[]>(row.tags),
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));

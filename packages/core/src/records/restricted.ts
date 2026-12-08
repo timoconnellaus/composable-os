@@ -8,11 +8,12 @@
 
 import { jsonColumn } from "@composable-os/db";
 import { RESTRICTED_MAX_CHARS } from "@composable-os/sdk";
-import { CompiledQuery } from "kysely";
+import { CompiledQuery, sql } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, RestrictedFieldDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { jsonList } from "./common.ts";
 
 /** The restricted fields of `object` (none for a core object). */
 export function restrictedFieldsOf(
@@ -147,20 +148,16 @@ export async function queueEraseRestricted(
   let count = 0;
   for (const object of await storedRestricted(ctx)) {
     if (!object.customerColumn) continue;
-    const found = await ctx.db.executeQuery<{ id: string }>(
-      CompiledQuery.raw(
-        `SELECT id FROM ${q(object.table)} WHERE ${q(object.customerColumn)} IN (SELECT value FROM json_each(?))`,
-        [JSON.stringify(personIds)],
-      ),
-    );
+    const found = await sql<{ id: string }>`SELECT id FROM ${sql.raw(q(object.table))}
+      WHERE ${sql.raw(q(object.customerColumn))} IN ${jsonList(personIds)}`.execute(ctx.db);
     const ids = found.rows.map((r) => r.id);
     if (!ids.length) continue;
     count += ids.length;
     ctx.write(
-      CompiledQuery.raw(
-        "DELETE FROM core_restricted_value WHERE object_type = ? AND record_id IN (SELECT value FROM json_each(?))",
-        [object.object, JSON.stringify(ids)],
-      ),
+      ctx.db
+        .deleteFrom("core_restricted_value")
+        .where("object_type", "=", object.object)
+        .where("record_id", "in", jsonList(ids)),
     );
   }
   return count;
