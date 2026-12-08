@@ -131,7 +131,12 @@ export default defineConfig({
         // As vitest.config.ts, but for the databases: the media library's bucket, and the contract
         // printer's switch.
         r2Buckets: ["MEDIA_TEST"],
-        bindings: { PRINT_API_CONTRACT: process.env.PRINT_API_CONTRACT ?? "" },
+        bindings: {
+          PRINT_API_CONTRACT: process.env.PRINT_API_CONTRACT ?? "",
+          // CI's Postgres goes with the job: a file's schemas are not dropped after it
+          // (test/postgres/schema-per-file.ts).
+          COS_POSTGRES_KEEP_SCHEMAS: process.env.CI ? "1" : "",
+        },
       },
     }),
   ],
