@@ -663,6 +663,19 @@ here (CONTRIBUTING.md, Working in parallel).
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
 
+  **Records** (PR #839): the records area's source on one path for both databases. Text filters
+  and sorts are `lower()` off D1 (D1 keeps `COLLATE NOCASE` and its indexes; a LIKE is lowered
+  too), a list orders NULLs as SQLite does, tags match `lower(name)`; flags, JSON, IN lists,
+  `INSERT OR` forms, instants and the catalogue as the overlap helpers say; CSV import's bulk
+  inserts and updates read a jsonb array of rows (`jsonb_populate_recordset`); a merge's relation
+  repoint and an erase's x_* scan fork `json_each`; `search.global` reads `searchDocs` on
+  Postgres; erase runs FTS5's `optimize` on D1 only. 36 of the area's 48 files are in its list
+  (9 before), 62 cases known failures waiting on other areas (outside's `json_each` and folded
+  address, extensions' build-change scan, messaging, ai, bookings, staffing, platform's approval
+  input), the statement meter, or steps 7 and 8. Not listed: `update.test.ts` (`core_migrations`,
+  step 10), `record-views.test.ts` (D1's own binding), and the six files that install a pack and
+  the four on the statement meter.
+
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
   and `core_published_text` gain a generated `tsvector` column `words` (title or heading weight
