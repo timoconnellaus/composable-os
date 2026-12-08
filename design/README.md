@@ -7,7 +7,7 @@ A frame the owner has agreed is the design its screen must match (U33 in
 
 | Here | What it holds |
 | --- | --- |
-| `library.figcraft` | The theme and every shared part of [`packages/ui`](../packages/ui/README.md) as a component, published as a FigCraft library. Pages: Foundations, Components, Components · Dark |
+| `library.figcraft` | The theme, every shared part of [`packages/ui`](../packages/ui/README.md) and the staff app's own frame and pattern parts as components, published as a FigCraft library. Pages: Foundations, Components, App shell, Patterns, Components · Dark |
 | `figcraft.connect.json` | Each component's link to its code (code connect), exported from the library |
 | `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/trade/mobile/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
 
@@ -56,7 +56,27 @@ not at all; each step prints its result (a created layer's id) as a line of JSON
   `library.publish`. App files take the change with `library.acceptUpdates`.
 - A frame's picture: `file.export {ids, format: "png", scale: 2, path}`.
 
+A staff screen starts from the shell (page App shell), then fills its slots:
+
+- `library.place {library: "Composable OS library", component: "Shell / desktop"}` (1280) or
+  `Shell / phone` (390): after `library.add`, the library is named by its name, not its path. Its nested `AppSidebar`,
+  `AppHeader` and `PlaceTabs` are exposed: find each by name with `node.get {outline: true}`.
+- The menu: `instance.slotInsert {id: <the AppSidebar instance>, slot: "menu", component: <SidebarMenuButton>, replace: true}`
+  for the first entry, without `replace` for the rest; then `instance.setProperties`
+  (`label`, `isActive`, `badge`), `sizingH: "fill"`, and `instance.swap` on its `content/icon` for
+  the icon (`library.import` gives the local component an insert or a swap takes).
+- The page: `instance.slotInsert {id: <the shell>, slot: "page", component: <PageHeader>, replace: true}`,
+  then the body as a frame made with `parent` set to the slot's `page` frame.
+- The parts of a list, a record page, Today, tasks and the roster week are on the page Patterns.
+
 Things the CLI does that are easy to trip on:
+
+- A text bound to a property is changed with `instance.setProperties`, never `characters`: a
+  `characters` change inside a nested instance is lost in a file that uses the library.
+- A frame with a child that fills its height does not hug: give the child a fixed height, or
+  make it `absolute` with a `scale` constraint, then set `sizingV: "hug"` again.
+- A variant added with `component.addVariant` lands on its source's grid cell: give it a
+  `gridRow` and `gridColumn` of its own.
 
 - A frame or component is made with a white fill and clipping; pass `fill: null` and
   `clip: false` where it should have neither.

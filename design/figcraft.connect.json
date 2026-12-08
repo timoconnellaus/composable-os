@@ -25,6 +25,33 @@
       "template": "<AlertDialogMedia><Trash2Icon /></AlertDialogMedia>"
     },
     {
+      "component": "AppHeader",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "AppHeader",
+      "notes": "Not exported: the header FullLayout draws.",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<AppHeader />"
+    },
+    {
+      "component": "AppSidebar",
+      "importPath": "#/components/app-sidebar",
+      "language": "react",
+      "name": "AppSidebar",
+      "notes": "The menu is the caller's places (places.mine); each entry is a SidebarMenuButton.",
+      "source": "apps/app/src/components/app-sidebar.tsx",
+      "template": "<AppSidebar />"
+    },
+    {
+      "component": "AppSidebar / phone",
+      "importPath": "#/components/app-sidebar",
+      "language": "react",
+      "name": "AppSidebar",
+      "notes": "Under 768px the Sidebar is a Sheet from the left, 18rem wide; entries are 44px.",
+      "source": "apps/app/src/components/app-sidebar.tsx",
+      "template": "<AppSidebar />"
+    },
+    {
       "component": "Avatar",
       "importPath": "@composable-os/ui/components/avatar",
       "language": "react",
@@ -87,6 +114,15 @@
       "name": "Button",
       "source": "packages/ui/src/components/button.tsx",
       "template": "<Button variant={variant} size={size}{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"}>{icon ? \"<PlusIcon />\" : \"\"}{label}{hasDetail ? \"<span className='pl-2 text-muted-foreground'>…</span>\" : \"\"}{iconEnd ? \"<XIcon />\" : \"\"}</Button>"
+    },
+    {
+      "component": "CandidateRow",
+      "importPath": "packs/rostering/blocks/rostering-week/assign",
+      "language": "react",
+      "name": "Assign",
+      "notes": "One person in the assign panel.",
+      "source": "packs/rostering/blocks/rostering-week/assign.tsx",
+      "template": "<Assign rostering={…} shift={shift} … />"
     },
     {
       "component": "Card",
@@ -201,6 +237,58 @@
       "template": "<CountryPicker countries={COUNTRY_CODES} value={country} onValueChange={setCountry} businessCountry={businessCountry} />"
     },
     {
+      "component": "DataTable",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable object={…} label=\"…\" queryKey={…} fetchPage={…} columns={…} sort={…} onSortChange={…} />"
+    },
+    {
+      "component": "DataTableCell",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "notes": "A cell of DataTable (DefaultCell or a renderCell).",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable … />"
+    },
+    {
+      "component": "DataTableHead",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "notes": "A column heading of DataTable.",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable … />"
+    },
+    {
+      "component": "DataTableRow",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "notes": "A row of DataTable.",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable … />"
+    },
+    {
+      "component": "DayColumn",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "notes": "One day of the roster week.",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
+    },
+    {
+      "component": "DetailItem",
+      "importPath": "#/components/record/details-parts",
+      "language": "react",
+      "name": "Item",
+      "source": "apps/app/src/components/record/details-parts.tsx",
+      "template": "<Item label={label}>{value}</Item>"
+    },
+    {
       "component": "Dialog",
       "importPath": "@composable-os/ui/components/dialog",
       "language": "react",
@@ -312,6 +400,14 @@
       "name": "EmptyState",
       "source": "packages/ui/src/components/empty-state.tsx",
       "template": "<EmptyState title={title}{has description ? \" description=…\" : \"\"}{action ? \" action=…\" : \"\"} />"
+    },
+    {
+      "component": "ErrorState",
+      "importPath": "#/components/empty-state",
+      "language": "react",
+      "name": "ErrorState",
+      "source": "apps/app/src/components/empty-state.tsx",
+      "template": "<ErrorState title=\"…\" error={error} onRetry={…} />"
     },
     {
       "component": "Field",
@@ -434,12 +530,46 @@
       "template": "<Label htmlFor=\"…\">{label}</Label>"
     },
     {
+      "component": "ListToolbar",
+      "importPath": "#/components/layout/page-layout",
+      "language": "react",
+      "name": "PageLayout",
+      "notes": "The toolbar row of a list page (PageLayout's toolbar prop).",
+      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "template": "toolbar={\n  <>\n    <FilterBuilder … />\n    <div className=\"flex-1\" />\n    <ViewTypeSwitcher info={info} view={view} />\n    <ColumnPicker … />\n  </>\n}"
+    },
+    {
+      "component": "PageCount",
+      "importPath": "#/components/layout/page-layout",
+      "language": "react",
+      "name": "PageCount",
+      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "template": "<PageCount value={value} />"
+    },
+    {
+      "component": "PageHeader",
+      "importPath": "#/components/layout/page-layout",
+      "language": "react",
+      "name": "PageLayout",
+      "notes": "The header region of PageLayout; tabs and toolbar are its tabs and toolbar props.",
+      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "template": "<PageLayout title={title} description={description} actions={…}>\n  …\n</PageLayout>"
+    },
+    {
       "component": "Picker",
       "importPath": "@composable-os/ui/components/picker",
       "language": "react",
       "name": "Picker",
       "source": "packages/ui/src/components/picker.tsx",
       "template": "<Picker label=\"Easier versions\" options={options} value={value} onValueChange={setValue} />"
+    },
+    {
+      "component": "PlaceTabs",
+      "importPath": "#/components/places/place-tabs",
+      "language": "react",
+      "name": "PlaceTabs",
+      "source": "apps/app/src/components/places/place-tabs.tsx",
+      "template": "<PlaceTabs />"
     },
     {
       "component": "Popover",
@@ -474,12 +604,63 @@
       "template": "<RadioGroupItem value=\"…\"{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"} />"
     },
     {
+      "component": "RecordHeader",
+      "importPath": "#/components/record/record-layout",
+      "language": "react",
+      "name": "RecordLayout",
+      "notes": "The header of RecordLayout.",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "<RecordLayout title={title} subtitle={subtitle} actions={…} tabs={…} tab={…} onTabChange={…} side={…} />"
+    },
+    {
+      "component": "RecordLayout",
+      "importPath": "#/components/record/record-layout",
+      "language": "react",
+      "name": "RecordLayout",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "<RecordLayout title=\"…\" subtitle={…} back={…} actions={…} tabs={…} tab={…} onTabChange={…} side={…} />"
+    },
+    {
+      "component": "RecordSection",
+      "importPath": "#/components/record/record-tabs",
+      "language": "react",
+      "name": "RecordSection",
+      "source": "apps/app/src/components/record/record-tabs.tsx",
+      "template": "<RecordSection id=\"…\" label={label}>…</RecordSection>"
+    },
+    {
+      "component": "RecordTab",
+      "importPath": "#/components/record/record-layout",
+      "language": "react",
+      "name": "RecordLayout",
+      "notes": "One entry of RecordLayout's tabs.",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "{ value: \"…\", label: \"…\", count: … , content: … }"
+    },
+    {
+      "component": "RecordTabsBar",
+      "importPath": "#/components/record/record-layout",
+      "language": "react",
+      "name": "RecordLayout",
+      "notes": "The tab bar of RecordLayout.",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "<RecordLayout tabs={…} tab={…} onTabChange={…} … />"
+    },
+    {
       "component": "RegionInput",
       "importPath": "@composable-os/ui/components/place-inputs",
       "language": "react",
       "name": "RegionInput",
       "source": "packages/ui/src/components/place-inputs.tsx",
       "template": "<RegionInput country={country} regions={regionNamesOf(country)} value={region} onValueChange={setRegion} />"
+    },
+    {
+      "component": "SaveBar",
+      "importPath": "#/components/layout/page-layout",
+      "language": "react",
+      "name": "SaveBar",
+      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "template": "<SaveBar dirty message={message}>…</SaveBar>"
     },
     {
       "component": "ScrollArea",
@@ -570,6 +751,15 @@
       "template": "<Select{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder} />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>"
     },
     {
+      "component": "SelectionBar",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "notes": "The bar DataTable shows over its rows while some are selected.",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable bulkActions={…} … />"
+    },
+    {
       "component": "Separator",
       "importPath": "@composable-os/ui/components/separator",
       "language": "react",
@@ -593,6 +783,39 @@
       "notes": "SheetContent draws this button itself (showCloseButton).",
       "source": "packages/ui/src/components/sheet.tsx",
       "template": "<SheetClose />"
+    },
+    {
+      "component": "Shell / desktop",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "FullLayout",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+    },
+    {
+      "component": "Shell / phone",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "FullLayout",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+    },
+    {
+      "component": "Shell / phone · menu open",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "FullLayout",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+    },
+    {
+      "component": "ShiftCard",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "notes": "One shift of the roster week (ShiftCard). The stripe is the kind of work's colour: variables kind-* of the Rostering collection.",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
     },
     {
       "component": "Sidebar",
@@ -747,6 +970,32 @@
       "template": "<TabsTrigger value=\"…\"{disabled ? \" disabled\" : \"\"}>{label}</TabsTrigger>"
     },
     {
+      "component": "TaskBucket",
+      "importPath": "#/routes/_app/tasks",
+      "language": "react",
+      "name": "MyTasks",
+      "notes": "One due-date group of My tasks.",
+      "source": "apps/app/src/routes/_app/tasks.tsx",
+      "template": "<MyTasks />"
+    },
+    {
+      "component": "TaskList",
+      "importPath": "#/components/record/tasks",
+      "language": "react",
+      "name": "TaskList",
+      "source": "apps/app/src/components/record/tasks.tsx",
+      "template": "<div className=\"rounded-md border p-3\">\n  <TaskList tasks={…} onToggle={…} showLinks{touch ? \" touch\" : \"\"} />\n</div>"
+    },
+    {
+      "component": "TaskRow",
+      "importPath": "#/components/record/tasks",
+      "language": "react",
+      "name": "TaskList",
+      "notes": "One row of TaskList.",
+      "source": "apps/app/src/components/record/tasks.tsx",
+      "template": "<TaskList tasks={…} onToggle={…} showLinks{touch ? \" touch\" : \"\"} />"
+    },
+    {
       "component": "Textarea",
       "importPath": "@composable-os/ui/components/textarea",
       "language": "react",
@@ -785,6 +1034,23 @@
       "template": "toast(\"…\", { action: { label: {label}, onClick: () => {} } })"
     },
     {
+      "component": "TodaySection",
+      "importPath": "#/components/today/today-section",
+      "language": "react",
+      "name": "TodaySection",
+      "source": "apps/app/src/components/today/today-section.tsx",
+      "template": "<TodaySection id=\"…\" title={title}>…</TodaySection>"
+    },
+    {
+      "component": "TodayTile",
+      "importPath": "#/components/today/today-items",
+      "language": "react",
+      "name": "TodayItems",
+      "notes": "One tile of TodayItems (Tile).",
+      "source": "apps/app/src/components/today/today-items.tsx",
+      "template": "<TodayItems items={…} />"
+    },
+    {
       "component": "Toggle",
       "importPath": "@composable-os/ui/components/toggle",
       "language": "react",
@@ -817,11 +1083,127 @@
       "template": "<TooltipContent side={side}>{label}{shortcut ? \"<Kbd>…</Kbd>\" : \"\"}</TooltipContent>"
     },
     {
+      "component": "ViewTypeSwitcher",
+      "importPath": "#/components/views/object-views",
+      "language": "react",
+      "name": "ViewTypeSwitcher",
+      "source": "apps/app/src/components/views/object-views.tsx",
+      "template": "<ViewTypeSwitcher info={info} view={view} />"
+    },
+    {
+      "component": "WeekCalendar",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
+    },
+    {
+      "component": "WeekHeader",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "notes": "The heading and week buttons of the roster week.",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
+    },
+    {
+      "component": "icon/arrow-down",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ArrowDownIcon",
+      "template": "<ArrowDownIcon />"
+    },
+    {
+      "component": "icon/arrow-up",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ArrowUpIcon",
+      "template": "<ArrowUpIcon />"
+    },
+    {
+      "component": "icon/arrow-up-down",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ArrowUpDownIcon",
+      "template": "<ArrowUpDownIcon />"
+    },
+    {
+      "component": "icon/bell",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "BellIcon",
+      "template": "<BellIcon />"
+    },
+    {
+      "component": "icon/book-open",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "BookOpenIcon",
+      "template": "<BookOpenIcon />"
+    },
+    {
+      "component": "icon/bookmark",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "BookmarkIcon",
+      "template": "<BookmarkIcon />"
+    },
+    {
+      "component": "icon/boxes",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "BoxesIcon",
+      "template": "<BoxesIcon />"
+    },
+    {
+      "component": "icon/building",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "BuildingIcon",
+      "template": "<BuildingIcon />"
+    },
+    {
+      "component": "icon/building-2",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "Building2Icon",
+      "template": "<Building2Icon />"
+    },
+    {
       "component": "icon/calendar",
       "importPath": "lucide-react",
       "language": "react",
       "name": "CalendarIcon",
       "template": "<CalendarIcon />"
+    },
+    {
+      "component": "icon/calendar-clock",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CalendarClockIcon",
+      "template": "<CalendarClockIcon />"
+    },
+    {
+      "component": "icon/calendar-days",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CalendarDaysIcon",
+      "template": "<CalendarDaysIcon />"
+    },
+    {
+      "component": "icon/camera",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CameraIcon",
+      "template": "<CameraIcon />"
+    },
+    {
+      "component": "icon/chart-column",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChartColumnIcon",
+      "template": "<ChartColumnIcon />"
     },
     {
       "component": "icon/check",
@@ -831,11 +1213,25 @@
       "template": "<CheckIcon />"
     },
     {
+      "component": "icon/check-check",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CheckCheckIcon",
+      "template": "<CheckCheckIcon />"
+    },
+    {
       "component": "icon/chevron-down",
       "importPath": "lucide-react",
       "language": "react",
       "name": "ChevronDownIcon",
       "template": "<ChevronDownIcon />"
+    },
+    {
+      "component": "icon/chevron-left",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChevronLeftIcon",
+      "template": "<ChevronLeftIcon />"
     },
     {
       "component": "icon/chevron-right",
@@ -880,6 +1276,34 @@
       "template": "<CircleCheckIcon />"
     },
     {
+      "component": "icon/clipboard-list",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ClipboardListIcon",
+      "template": "<ClipboardListIcon />"
+    },
+    {
+      "component": "icon/clock",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ClockIcon",
+      "template": "<ClockIcon />"
+    },
+    {
+      "component": "icon/columns-3",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "Columns3Icon",
+      "template": "<Columns3Icon />"
+    },
+    {
+      "component": "icon/contact",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ContactIcon",
+      "template": "<ContactIcon />"
+    },
+    {
       "component": "icon/credit-card",
       "importPath": "lucide-react",
       "language": "react",
@@ -887,11 +1311,81 @@
       "template": "<CreditCardIcon />"
     },
     {
+      "component": "icon/download",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "DownloadIcon",
+      "template": "<DownloadIcon />"
+    },
+    {
+      "component": "icon/dumbbell",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "DumbbellIcon",
+      "template": "<DumbbellIcon />"
+    },
+    {
       "component": "icon/ellipsis",
       "importPath": "lucide-react",
       "language": "react",
       "name": "EllipsisIcon",
       "template": "<EllipsisIcon />"
+    },
+    {
+      "component": "icon/ellipsis-vertical",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "EllipsisVerticalIcon",
+      "template": "<EllipsisVerticalIcon />"
+    },
+    {
+      "component": "icon/file-text",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "FileTextIcon",
+      "template": "<FileTextIcon />"
+    },
+    {
+      "component": "icon/funnel",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "FunnelIcon",
+      "template": "<FunnelIcon />"
+    },
+    {
+      "component": "icon/globe",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "GlobeIcon",
+      "template": "<GlobeIcon />"
+    },
+    {
+      "component": "icon/graduation-cap",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "GraduationCapIcon",
+      "template": "<GraduationCapIcon />"
+    },
+    {
+      "component": "icon/hammer",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "HammerIcon",
+      "template": "<HammerIcon />"
+    },
+    {
+      "component": "icon/handshake",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "HandshakeIcon",
+      "template": "<HandshakeIcon />"
+    },
+    {
+      "component": "icon/hard-hat",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "HardHatIcon",
+      "template": "<HardHatIcon />"
     },
     {
       "component": "icon/house",
@@ -922,6 +1416,41 @@
       "template": "<ItalicIcon />"
     },
     {
+      "component": "icon/key-round",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "KeyRoundIcon",
+      "template": "<KeyRoundIcon />"
+    },
+    {
+      "component": "icon/layout-grid",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "LayoutGridIcon",
+      "template": "<LayoutGridIcon />"
+    },
+    {
+      "component": "icon/list",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ListIcon",
+      "template": "<ListIcon />"
+    },
+    {
+      "component": "icon/list-filter",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ListFilterIcon",
+      "template": "<ListFilterIcon />"
+    },
+    {
+      "component": "icon/list-plus",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ListPlusIcon",
+      "template": "<ListPlusIcon />"
+    },
+    {
       "component": "icon/loader-circle",
       "importPath": "lucide-react",
       "language": "react",
@@ -936,11 +1465,53 @@
       "template": "<LogOutIcon />"
     },
     {
+      "component": "icon/mail-check",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "MailCheckIcon",
+      "template": "<MailCheckIcon />"
+    },
+    {
+      "component": "icon/map-pin",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "MapPinIcon",
+      "template": "<MapPinIcon />"
+    },
+    {
+      "component": "icon/menu",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "MenuIcon",
+      "template": "<MenuIcon />"
+    },
+    {
+      "component": "icon/merge",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "MergeIcon",
+      "template": "<MergeIcon />"
+    },
+    {
+      "component": "icon/mic",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "MicIcon",
+      "template": "<MicIcon />"
+    },
+    {
       "component": "icon/octagon-x",
       "importPath": "lucide-react",
       "language": "react",
       "name": "OctagonXIcon",
       "template": "<OctagonXIcon />"
+    },
+    {
+      "component": "icon/package",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "PackageIcon",
+      "template": "<PackageIcon />"
     },
     {
       "component": "icon/panel-left",
@@ -950,6 +1521,27 @@
       "template": "<PanelLeftIcon />"
     },
     {
+      "component": "icon/phone",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "PhoneIcon",
+      "template": "<PhoneIcon />"
+    },
+    {
+      "component": "icon/plug",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "PlugIcon",
+      "template": "<PlugIcon />"
+    },
+    {
+      "component": "icon/plug-zap",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "PlugZapIcon",
+      "template": "<PlugZapIcon />"
+    },
+    {
       "component": "icon/plus",
       "importPath": "lucide-react",
       "language": "react",
@@ -957,11 +1549,130 @@
       "template": "<PlusIcon />"
     },
     {
+      "component": "icon/receipt",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ReceiptIcon",
+      "template": "<ReceiptIcon />"
+    },
+    {
+      "component": "icon/repeat",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "RepeatIcon",
+      "template": "<RepeatIcon />"
+    },
+    {
+      "component": "icon/rotate-ccw",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "RotateCcwIcon",
+      "template": "<RotateCcwIcon />"
+    },
+    {
+      "component": "icon/rotate-cw",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "RotateCwIcon",
+      "template": "<RotateCwIcon />"
+    },
+    {
+      "component": "icon/save",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SaveIcon",
+      "template": "<SaveIcon />"
+    },
+    {
       "component": "icon/search",
       "importPath": "lucide-react",
       "language": "react",
       "name": "SearchIcon",
       "template": "<SearchIcon />"
+    },
+    {
+      "component": "icon/settings",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SettingsIcon",
+      "template": "<SettingsIcon />"
+    },
+    {
+      "component": "icon/settings-2",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "Settings2Icon",
+      "template": "<Settings2Icon />"
+    },
+    {
+      "component": "icon/shopping-bag",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ShoppingBagIcon",
+      "template": "<ShoppingBagIcon />"
+    },
+    {
+      "component": "icon/smartphone",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SmartphoneIcon",
+      "template": "<SmartphoneIcon />"
+    },
+    {
+      "component": "icon/sparkles",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SparklesIcon",
+      "template": "<SparklesIcon />"
+    },
+    {
+      "component": "icon/square-check",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SquareCheckIcon",
+      "template": "<SquareCheckIcon />"
+    },
+    {
+      "component": "icon/square-kanban",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SquareKanbanIcon",
+      "template": "<SquareKanbanIcon />"
+    },
+    {
+      "component": "icon/sun",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SunIcon",
+      "template": "<SunIcon />"
+    },
+    {
+      "component": "icon/sun-moon",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SunMoonIcon",
+      "template": "<SunMoonIcon />"
+    },
+    {
+      "component": "icon/table",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "TableIcon",
+      "template": "<TableIcon />"
+    },
+    {
+      "component": "icon/tag",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "TagIcon",
+      "template": "<TagIcon />"
+    },
+    {
+      "component": "icon/ticket",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "TicketIcon",
+      "template": "<TicketIcon />"
     },
     {
       "component": "icon/trash-2",
@@ -978,6 +1689,20 @@
       "template": "<TriangleAlertIcon />"
     },
     {
+      "component": "icon/truck",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "TruckIcon",
+      "template": "<TruckIcon />"
+    },
+    {
+      "component": "icon/upload",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "UploadIcon",
+      "template": "<UploadIcon />"
+    },
+    {
       "component": "icon/user",
       "importPath": "lucide-react",
       "language": "react",
@@ -985,11 +1710,25 @@
       "template": "<UserIcon />"
     },
     {
+      "component": "icon/user-plus",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "UserPlusIcon",
+      "template": "<UserPlusIcon />"
+    },
+    {
       "component": "icon/users",
       "importPath": "lucide-react",
       "language": "react",
       "name": "UsersIcon",
       "template": "<UsersIcon />"
+    },
+    {
+      "component": "icon/wrench",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "WrenchIcon",
+      "template": "<WrenchIcon />"
     },
     {
       "component": "icon/x",
