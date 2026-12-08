@@ -18,6 +18,7 @@ import { carriedCatalog } from "./carried.ts";
 
 const gym = PRODUCTS.gym as Product;
 const crm = PRODUCTS.crm as Product;
+const fixture = PRODUCTS.fixture as Product;
 
 let catalog: Catalog;
 // Loading every pack and core's registry takes seconds; more on a busy CI runner.
@@ -31,9 +32,10 @@ const messages = (product: Product, against = catalog) =>
   checkProduct(product, against).map((i) => `${i.path}: ${i.message}`);
 
 describe("the shipped products", () => {
-  it("are gym and crm", () => {
-    expect(PRODUCT_IDS).toEqual(["crm", "gym"]);
+  it("are the fixture, and gym and crm until their repositories have them (stage 92)", () => {
+    expect(PRODUCT_IDS).toEqual(["crm", "fixture", "gym"]);
     expect(productById("gym")).toBe(gym);
+    expect(productById("fixture")).toBe(fixture);
     expect(productById("salon")).toBeNull();
     expect(productById("toString")).toBeNull();
     expect(productById(undefined)).toBeNull();
@@ -43,11 +45,12 @@ describe("the shipped products", () => {
     expect(Object.keys(catalog.packs).length).toBeGreaterThanOrEqual(16);
     expect(messages(gym)).toEqual([]);
     expect(messages(crm)).toEqual([]);
+    expect(messages(fixture)).toEqual([]);
   });
 
   it("name only lucide icons", () => {
     const names = new Set<string>(iconNames);
-    for (const product of [gym, crm]) {
+    for (const product of [gym, crm, fixture]) {
       for (const place of product.menu.places) expect(names, place.icon).toContain(place.icon);
     }
   });
@@ -309,6 +312,7 @@ describe("a release changing a product (stage 81 step 4)", () => {
     expect(Object.keys(released).sort()).toEqual([...PRODUCT_IDS]);
     expect(history(gym)).toEqual([]);
     expect(history(crm)).toEqual([]);
+    expect(history(fixture)).toEqual([]);
   });
 
   it("refuses a pack that leaves a product without being retired", () => {
@@ -351,7 +355,7 @@ describe("a release changing a product (stage 81 step 4)", () => {
 
   it("says what a release carries of each product, for the operator's checks", () => {
     const carried = releasedProducts();
-    expect(Object.keys(carried)).toEqual(["crm", "gym"]);
+    expect(Object.keys(carried)).toEqual(["crm", "fixture", "gym"]);
     expect(carried.crm).toMatchObject({
       label: "CRM",
       packs: ["deals", "leads", "lifecycle"],
@@ -370,6 +374,8 @@ describe("a release changing a product (stage 81 step 4)", () => {
       menu: JSON.parse(JSON.stringify(gym.menu)),
       setup: (gym.setup ?? []).map((e) => e.key),
     });
+    // A retired pack is carried as the product says it (stage 81 step 4).
+    expect(carried.fixture).toMatchObject({ label: "Fixture", retired: ["offers"] });
     expect(JSON.parse(JSON.stringify(carried))).toEqual(carried);
   });
 });
@@ -378,7 +384,11 @@ describe("a product's demo (stage 91 step 6)", () => {
   const withDemos = (demos: Record<string, readonly string[]>): Catalog => ({ ...catalog, demos });
 
   it("the gym has one, naming its set-up records; the CRM is pending, and the list only shrinks", () => {
-    expect(Object.keys(catalog.demos)).toEqual(["gym"]);
+    expect(Object.keys(catalog.demos)).toEqual(["gym", "fixture"]);
+    expect([...(catalog.demos.fixture ?? [])].sort()).toEqual([
+      "pipeline:small",
+      "stage:small:booked",
+    ]);
     const named = catalog.demos.gym ?? [];
     expect([...named].sort()).toEqual((gym.setup ?? []).map((e) => e.key).sort());
     // A product leaves the list when it gets a demo; none joins it.

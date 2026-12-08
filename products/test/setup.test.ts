@@ -20,10 +20,13 @@ import {
   setupRefusal,
 } from "../src/index.ts";
 import { carriedCatalog, carriedOperations } from "./carried.ts";
-import { fixtureProduct, fixtureReleased, fixtureSetup } from "./fixtures/fixture-product.ts";
 
 const gym = PRODUCTS.gym as Product;
 const crm = PRODUCTS.crm as Product;
+/** The fixture product (products/fixture): its setup uses every kind of entry and reference. */
+const fixtureProduct = PRODUCTS.fixture as Product;
+const fixtureSetup: readonly SetupEntry[] = fixtureProduct.setup ?? [];
+const firstEntry = fixtureSetup[0] as SetupEntry;
 
 let catalog: Catalog;
 // Loading every pack and core's registry takes seconds; more on a busy CI runner.
@@ -48,7 +51,7 @@ const messages = (product: Product) =>
 const setupMessages = (setup: readonly SetupEntry[]) => messages(withSetup(setup));
 
 /** The fixture's first entries (a pipeline), then `entry`. */
-const afterPipeline = (...entries: SetupEntry[]): SetupEntry[] => [fixtureSetup[0], ...entries];
+const afterPipeline = (...entries: SetupEntry[]): SetupEntry[] => [firstEntry, ...entries];
 
 describe("setup in the product (stage 91 step 1)", () => {
   it("lets gym and crm pass (the gym with its set-up records), and the fixture with every kind of entry", () => {
@@ -62,8 +65,8 @@ describe("setup in the product (stage 91 step 1)", () => {
 
   it("refuses a repeated key, a malformed key and an entry of no or two kinds", () => {
     const got = setupMessages([
-      fixtureSetup[0],
-      fixtureSetup[0],
+      firstEntry,
+      firstEntry,
       { key: "Bad Key", settings: { pack: "core", values: { timezone: "Australia/Sydney" } } },
       { key: "nothing" } as unknown as SetupEntry,
       {
@@ -91,7 +94,7 @@ describe("setup in the product (stage 91 step 1)", () => {
     expect(
       setupMessages([
         stage("stage:early", { $ref: "pipeline:small" }),
-        fixtureSetup[0],
+        firstEntry,
         stage("stage:self", { $ref: "stage:self" }),
         { key: "core:tz", settings: { pack: "core", values: { timezone: "UTC" } } },
         stage("stage:settings", { $ref: "core:tz" }),
@@ -111,7 +114,7 @@ describe("setup in the product (stage 91 step 1)", () => {
         afterPipeline(
           { key: "a", record: { object: "jobs.quote", values: { name: "x" } } },
           { key: "b", record: { object: "deals.pipeline", values: { colour: "red", name: "x" } } },
-          { key: "c", record: { object: "bookings.class", values: { name: "x" } } },
+          { key: "c", record: { object: "ticketing.event", values: { name: "x" } } },
           {
             key: "d",
             record: { object: "jobs.pipeline", seed: "law", values: { name: "Matters" } },
@@ -122,7 +125,7 @@ describe("setup in the product (stage 91 step 1)", () => {
     ).toEqual([
       'setup.a: pack jobs has no object "quote"',
       'setup.b: deals.pipeline has no field "colour" (values)',
-      "setup.c: names pack bookings, which the product does not list",
+      "setup.c: names pack ticketing, which the product does not list",
       'setup.d: jobs.pipeline seeds no record "law"',
       'setup.e: "person" is not a pack\'s object (<pack>.<object>)',
     ]);
@@ -194,12 +197,12 @@ describe("setup in the product (stage 91 step 1)", () => {
     expect(
       setupMessages([
         stage("s1", "jobs.pipeline.law"),
-        stage("s2", "bookings.classtype.yoga"),
+        stage("s2", "ticketing.tickettype.general"),
         stage("s3", "jobs.pipeline"),
       ]),
     ).toEqual([
       'setup.s1: $seed "jobs.pipeline.law": jobs.pipeline seeds no record "law"',
-      'setup.s2: $seed "bookings.classtype.yoga" is of pack bookings, which the product does not list',
+      'setup.s2: $seed "ticketing.tickettype.general" is of pack ticketing, which the product does not list',
       'setup.s3: $seed "jobs.pipeline" is not <pack>.<object>.<seedKey>',
     ]);
   });
@@ -243,7 +246,7 @@ describe("setup in the product (stage 91 step 1)", () => {
       setupMessages([
         { key: "s1", settings: { pack: "jobs", values: { colour: "red" } } },
         { key: "s2", settings: { pack: "jobs", values: { defaultPipeline: 3 } } },
-        { key: "s3", settings: { pack: "bookings", values: { x: 1 } } },
+        { key: "s3", settings: { pack: "ticketing", values: { x: 1 } } },
         { key: "s4", settings: { pack: "lifecycle", values: { x: 1 } } },
         { key: "s5", settings: { pack: "core", values: { orgName: "Acme", locale: "en" } } },
         { key: "s6", settings: { pack: "jobs", values: {} } },
@@ -251,7 +254,7 @@ describe("setup in the product (stage 91 step 1)", () => {
     ).toEqual([
       'setup.s1: pack jobs has no setting "colour"',
       "setup.s2: setting defaultPipeline is a text setting",
-      "setup.s3: names pack bookings, which the product does not list",
+      "setup.s3: names pack ticketing, which the product does not list",
       "setup.s4: pack lifecycle has no settings",
       "setup.s5: core setting orgName is the business's own, never a product's",
       'setup.s5: core has no setting "locale" (assistantName, baseCurrency, country, timezone)',
@@ -275,7 +278,7 @@ describe("setup in the product (stage 91 step 1)", () => {
         call("c10", "person.delete"),
         call("c11", "record.create"),
         call("c12", "extensionSettings.update"),
-        call("c13", "x.bookings.bookFor"),
+        call("c13", "x.ticketing.checkIn"),
         call("c14", "x.jobs.noSuchTool"),
         call("c15", "x.jobs.jobSummary"),
         call("c16", "agreement.copy.send"),
@@ -293,7 +296,7 @@ describe("setup in the product (stage 91 step 1)", () => {
       "setup.c10: person.delete removes or ends something: setup only makes and sets things",
       "setup.c11: record.create is written as a record entry, so a later release can tell an untouched copy",
       "setup.c12: extensionSettings.update is written as a settings entry, so a later release can tell an untouched copy",
-      "setup.c13: calls x.bookings.bookFor, a tool of pack bookings, which the product does not list",
+      "setup.c13: calls x.ticketing.checkIn, a tool of pack ticketing, which the product does not list",
       'setup.c14: no operation "x.jobs.noSuchTool" exists',
       "setup.c15: x.jobs.jobSummary is a read: setup only makes and sets things",
       "setup.c16: setup never calls agreement.copy.send (sending)",
@@ -358,7 +361,9 @@ describe("setup in released.json (stage 91 step 1)", () => {
   ) as Released;
   const history = (product: Product, record: Released) =>
     checkHistory(product, record).map((i) => `${i.path}: ${i.message}`);
-  const record = (): Released => ({ fixture: fixtureReleased() });
+  const record = (): Released => ({
+    fixture: structuredClone(released.fixture) as Released[string],
+  });
 
   it("holds each product's packs and setup hashes", () => {
     for (const id of Object.keys(released)) {
@@ -372,7 +377,8 @@ describe("setup in released.json (stage 91 step 1)", () => {
     const setup = { ...r.fixture?.setup };
     delete setup["core:assistant"];
     const entry = fixtureSetup.find((e) => e.key === "core:assistant") as SetupEntry;
-    expect(history(fixtureProduct, { fixture: { packs: fixtureProduct.packs, setup } })).toEqual([
+    const packs = [...fixtureProduct.packs, ...(fixtureProduct.retired ?? [])];
+    expect(history(fixtureProduct, { fixture: { packs, setup } })).toEqual([
       `setup.core:assistant: setup key core:assistant is not in products/released.json under fixture.setup: add "core:assistant": { "kind": "settings", "hash": "${setupEntryHash(entry)}" }`,
     ]);
   });
@@ -445,7 +451,8 @@ describe("productSetupHash (the host's install record, step 2)", () => {
     expect(productSetupHash({ ...base })).toBe(hash);
     expect(productSetupHash({ ...base, id: "other" })).not.toBe(hash);
     expect(productSetupHash({ ...base, setup: fixtureSetup.slice(1) })).not.toBe(hash);
-    const [first, ...rest] = fixtureSetup;
+    const first = firstEntry;
+    const rest = fixtureSetup.slice(1);
     expect(
       productSetupHash({ ...base, setup: [{ ...first, key: "pipeline:other" }, ...rest] }),
     ).not.toBe(hash);

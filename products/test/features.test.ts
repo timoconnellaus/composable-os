@@ -15,8 +15,7 @@ import {
 } from "../src/index.ts";
 import { carriedCatalog } from "./carried.ts";
 
-const gym = PRODUCTS.gym as Product;
-const crm = PRODUCTS.crm as Product;
+const fixture = PRODUCTS.fixture as Product;
 
 let carried: Catalog;
 let catalog: Catalog;
@@ -53,68 +52,67 @@ describe("a product's features (stage 91 step 4)", () => {
         expect(part.switchable, `${pack}.${name}`).toBe(false);
       }
     }
-    expect((gym as Product).features).toBeUndefined();
-    expect((crm as Product).features).toBeUndefined();
-    expect(messages(gym)).toEqual([]);
-    expect(releasedProducts().gym?.features).toEqual({});
+    for (const product of Object.values(PRODUCTS)) expect(product.features).toBeUndefined();
+    expect(messages(fixture)).toEqual([]);
+    expect(releasedProducts().fixture?.features).toEqual({});
   });
 
   it("passes a switchable part of a listed pack", () => {
-    const p = copy(gym);
+    const p = copy(fixture);
     p.features = { bookings: ["waitlist"] };
     expect(messages(p)).toEqual([]);
   });
 
   it("refuses a pack the product does not list, a part that is not declared or not switchable, and one named twice", () => {
-    const p = copy(crm);
-    p.features = { bookings: ["waitlist"] };
+    const p = copy(fixture);
+    p.features = { ticketing: ["waitlist"] };
     expect(messages(p)).toEqual([
-      "features.bookings: names pack bookings, which the product does not list",
+      "features.ticketing: names pack ticketing, which the product does not list",
     ]);
-    const q = copy(gym);
-    q.features = { bookings: ["notes", "queue", "waitlist", "waitlist"], shop: ["giftCards"] };
+    const q = copy(fixture);
+    q.features = { bookings: ["notes", "queue", "waitlist", "waitlist"], deals: ["giftCards"] };
     expect(messages(q)).toEqual([
       "features.bookings: part bookings.notes is not switchable: it turns on beside the packs it needs, and a product never lists it",
       'features.bookings: pack bookings declares no part "queue" (its switchable parts: waitlist)',
       "features.bookings: part waitlist is named twice",
-      'features.shop: pack shop declares no part "giftCards" (its switchable parts: none)',
+      'features.deals: pack deals declares no part "giftCards" (its switchable parts: none)',
     ]);
   });
 
   it("refuses a retired part that is still on or not declared", () => {
-    const p = copy(gym);
+    const p = copy(fixture);
     p.features = { bookings: ["waitlist"] };
-    p.retiredFeatures = { bookings: ["waitlist"], deals: ["x"] };
+    p.retiredFeatures = { bookings: ["waitlist"], ticketing: ["x"] };
     expect(messages(p)).toEqual([
       "retiredFeatures.bookings: part bookings.waitlist is both turned on and retired",
-      "retiredFeatures.deals: names pack deals, which the product does not list",
+      "retiredFeatures.ticketing: names pack ticketing, which the product does not list",
     ]);
   });
 });
 
 describe("features in released.json (stage 91 step 4)", () => {
-  const gymRecord = released.gym ?? { packs: [], setup: {} };
+  const fixtureRecord = released.fixture ?? { packs: [], setup: {} };
   const withParts = (features: Record<string, string[]>): Released => ({
     ...released,
-    gym: { ...gymRecord, features },
+    fixture: { ...fixtureRecord, features },
   });
 
   it("holds each product's parts", () => {
     for (const record of Object.values(released)) expect(record.features).toEqual({});
-    expect(history(gym)).toEqual([]);
+    expect(history(fixture)).toEqual([]);
   });
 
   it("refuses a part the record does not have yet", () => {
-    const p = copy(gym);
+    const p = copy(fixture);
     p.features = { bookings: ["waitlist"] };
     expect(history(p)).toEqual([
-      "features.bookings: part bookings.waitlist is not in products/released.json under gym.features.bookings: add it there (the record is only ever added to)",
+      "features.bookings: part bookings.waitlist is not in products/released.json under fixture.features.bookings: add it there (the record is only ever added to)",
     ]);
     expect(history(p, withParts({ bookings: ["waitlist"] }))).toEqual([]);
   });
 
   it("refuses a released part dropped without retiredFeatures, and keeps one retired", () => {
-    const p = copy(gym);
+    const p = copy(fixture);
     const record = withParts({ bookings: ["waitlist"] });
     expect(history(p, record)).toEqual([
       "features.bookings: part bookings.waitlist left the product without being retired: list it under retiredFeatures, so every business that has it on keeps it",

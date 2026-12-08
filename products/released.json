@@ -42,5 +42,43 @@
         "hash": "dgmkm9pmf4zgphkf"
       }
     }
+  },
+  "fixture": {
+    "packs": ["bookings", "deals", "jobs", "leads", "lifecycle", "memberships", "offers"],
+    "features": {},
+    "setup": {
+      "pipeline:small": {
+        "kind": "record",
+        "hash": "zp4jjkamdawr0ver"
+      },
+      "stage:small:booked": {
+        "kind": "record",
+        "hash": "x7pn00gr7g6na000"
+      },
+      "stage:small:done": {
+        "kind": "record",
+        "hash": "gvrxzsbeehjpdhvd"
+      },
+      "jobs:projects-renamed": {
+        "kind": "record",
+        "hash": "9kbn641j7htkcmq5"
+      },
+      "jobs:settings": {
+        "kind": "settings",
+        "hash": "qp45tm7the6qmh7x"
+      },
+      "core:assistant": {
+        "kind": "settings",
+        "hash": "v5m1p9vgx3618vsp"
+      },
+      "leads:source:site-board": {
+        "kind": "call",
+        "hash": "g98mbrf7yxx690jv"
+      },
+      "stage:trades:inspection": {
+        "kind": "record",
+        "hash": "v6mc0kfkn2em2q44"
+      }
+    }
   }
 }

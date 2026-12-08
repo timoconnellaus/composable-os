@@ -42,7 +42,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
+import { BUILD_HOST, hosts } from "@composable-os/hosts";
 import {
   chosenCatalogueFile,
   chosenHost,
@@ -189,7 +189,7 @@ export function productsToBuild(value: string): (string | undefined)[] {
       throw new Error(`--hosts: no product ${id} (${Object.keys(hosts).join(", ")})`);
     }
   }
-  return ids.map((id) => (id === DEFAULT_HOST ? undefined : id));
+  return ids.map((id) => (id === BUILD_HOST ? undefined : id));
 }
 
 /** The hosts a `--hosts` build makes (`productsToBuild`), after refusing what cannot go with it. */
@@ -222,7 +222,7 @@ async function main() {
     try {
       const parts = [];
       for (const id of ids) {
-        const product = await loadHost(id ?? DEFAULT_HOST);
+        const product = await loadHost(id ?? BUILD_HOST);
         const dir = join(partsDir, product.id);
         await buildOne(args, version, dir, id);
         parts.push({ product: product.id, dir });
@@ -266,7 +266,7 @@ async function buildOne(
   out: string,
   chosen: string | undefined,
 ) {
-  const product = await loadHost(chosen || DEFAULT_HOST);
+  const product = await loadHost(chosen || BUILD_HOST);
   // The catalogue the host is built with (stage 92 Part A): COS_PRODUCTS, else the platform's own.
   // A host whose default product is not in it is refused before anything is built.
   const catalogue = await loadCatalogue();

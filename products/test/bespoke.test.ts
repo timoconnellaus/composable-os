@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { productById } from "../src/built.ts";
 import { checkBespokeProduct, type Menu, type PackFacts, type Product } from "../src/index.ts";
 
-const gym = productById("gym") as Product;
+const fixture = productById("fixture") as Product;
 
-const carried = [...gym.packs, "deals", "leads", "lifecycle", "offers"];
+const carried = [...fixture.packs, "offers", "shop"];
 
 /** An own extension offering one list. */
 const renewals: PackFacts = {
@@ -27,23 +27,27 @@ const messages = (issues: { path: string; message: string }[]) =>
   issues.map((i) => `${i.path}: ${i.message}`);
 
 describe("a bespoke product's menu", () => {
-  it("passes when copied from the gym, with the gym's packs", () => {
-    expect(checkBespokeProduct({ packs: [...gym.packs], menu: gym.menu }, carried)).toEqual([]);
+  it("passes when copied from the fixture, with the fixture's packs", () => {
+    expect(checkBespokeProduct({ packs: [...fixture.packs], menu: fixture.menu }, carried)).toEqual(
+      [],
+    );
   });
 
   it("is refused for a pack product.ts does not list, and for one the release does not carry", () => {
     const menu: Menu = {
-      ...gym.menu,
+      ...fixture.menu,
       places: [
-        ...gym.menu.places,
-        { key: "sales", label: "Sales", icon: "handshake", holds: [{ list: "deals.deal" }] },
+        ...fixture.menu.places,
+        { key: "shop", label: "Shop", icon: "shopping-bag", holds: [{ list: "shop.item" }] },
       ],
     };
-    expect(messages(checkBespokeProduct({ packs: [...gym.packs], menu }, carried))).toEqual([
-      "places.sales.holds[0]: names pack deals, which product.ts does not list and no own extension is",
+    expect(messages(checkBespokeProduct({ packs: [...fixture.packs], menu }, carried))).toEqual([
+      "places.shop.holds[0]: names pack shop, which product.ts does not list and no own extension is",
     ]);
     expect(
-      messages(checkBespokeProduct({ packs: [...gym.packs, "tickets"], menu: gym.menu }, carried)),
+      messages(
+        checkBespokeProduct({ packs: [...fixture.packs, "tickets"], menu: fixture.menu }, carried),
+      ),
     ).toEqual(['packs.tickets: no pack "tickets" is carried']);
   });
 
@@ -81,13 +85,13 @@ describe("a bespoke product's menu", () => {
   });
 
   it("may give a role's menu its own order of places", () => {
-    const admin = [...(gym.menu.menus.admin ?? [])];
-    const classes = admin.indexOf("classes");
-    const events = admin.indexOf("events");
-    expect(classes).toBeLessThan(events);
-    admin.splice(events, 1);
-    admin.splice(classes, 0, "events");
-    const menu: Menu = { ...gym.menu, menus: { ...gym.menu.menus, admin } };
-    expect(checkBespokeProduct({ packs: [...gym.packs], menu }, carried)).toEqual([]);
+    const admin = [...(fixture.menu.menus.admin ?? [])];
+    const jobs = admin.indexOf("jobs");
+    const bookings = admin.indexOf("bookings");
+    expect(jobs).toBeLessThan(bookings);
+    admin.splice(bookings, 1);
+    admin.splice(jobs, 0, "bookings");
+    const menu: Menu = { ...fixture.menu, menus: { ...fixture.menu.menus, admin } };
+    expect(checkBespokeProduct({ packs: [...fixture.packs], menu }, carried)).toEqual([]);
   });
 });

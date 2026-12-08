@@ -8,6 +8,7 @@
 // core's registry are read here and not by plain Node.
 import { writeFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { PRODUCTS } from "../src/built.ts";
 import {
   type Catalog,
   catalogFromKit,
@@ -17,7 +18,8 @@ import {
   type Product,
 } from "../src/index.ts";
 import { carriedCatalog } from "./carried.ts";
-import { fixtureProduct } from "./fixtures/fixture-product.ts";
+
+const fixtureProduct = PRODUCTS.fixture as Product;
 
 let carried: Catalog;
 let kit: KitCatalog;
