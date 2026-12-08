@@ -1076,6 +1076,28 @@ here (CONTRIBUTING.md, Working in parallel).
   still took 223 s in the run (72 s alone) against its 300 s limit. A schema copied from a template
   was not built: Postgres has no schema copy (only `CREATE DATABASE … TEMPLATE`, a database a file),
   and the build is a few seconds of a file's time, not what timed out.
+  **The handle's two problems (2026-12-08):** "Connection terminated unexpectedly" at connect, with
+  nothing in the server's log, is Docker Desktop's port forwarder running out of ports: it opens
+  each forwarded connection from the VM's ports 55000-65535 (10,536), and a connection the client
+  closes first leaves that port in TIME_WAIT for 60 s, so past about 175 new connections a second
+  across the machine every new one is dropped. Since step 10, `env.DB` in the apps' and packs'
+  suites opens a connection a unit (`hyperdriveConnection`), and pg ends a client by closing its
+  side straight after Terminate. Measured from one file, 38,400 units over 32 connections: the VM's
+  TIME_WAIT rose from 871 to 7,962 in 10 s, and 9,491 units failed; with `hyperdriveConnection`
+  now sending Terminate and letting the server close first (`endServerFirst`), the VM's count
+  stayed at 6,293 (the TIME_WAIT is the server's, on port 5432) and none failed. The sweep merge
+  changed nothing in packages/db (`git diff c272ae78 a7168013 -- packages/db` is empty). Through
+  Hyperdrive the Worker's connections end at Cloudflare and the server's stay pooled, so the order
+  changes nothing there. The core run after it: 641 s, 7,731 passed, 8 failed in 4 files (and 4
+  files at suite level), every one "Connection terminated unexpectedly" at connect, while other
+  sessions' runs without the change (47,088 SET TRANSACTION warnings from them in those 11
+  minutes) kept the forwarder's ports full; core's own pool opens few connections. **SET
+  TRANSACTION** applied (a session at REPEATABLE READ still ran units at READ COMMITTED, and a
+  write in a read was refused, 25006) but the server warned on every unit; the first statement is
+  now `set_config` of `transaction_isolation` (and `transaction_read_only` for a read), silent,
+  and a session at another level refuses the unit (25001). Tests in `one-sync.test.ts` (the
+  refusal, the level, no notice) and `fleet.test.ts` (the server closes first); round trips and
+  statements unchanged, a unit 0.32-0.41 ms before and after.
   **The known failures (branch `postgres-4-known`):** the area lists' known failures went from 59
   to 8, every one of those the other step-9 session's (`update.test.ts` 6, `today.test.ts` 2);
   bookings, ai, commerce, messaging, outside and staffing list none. **Source:**
