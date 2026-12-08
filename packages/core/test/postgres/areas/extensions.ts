@@ -11,6 +11,7 @@ export const area: PostgresArea = {
     "test/build.test.ts",
     "test/content.test.ts",
     "test/dashboards-business-day.test.ts",
+    "test/dashboards.test.ts",
     "test/extension-requires.test.ts",
     "test/extension-ui.test.ts",
     "test/extension-unnamed.test.ts",
@@ -77,21 +78,6 @@ export const area: PostgresArea = {
     "test/build.test.ts": [
       { name: "redacts a change that names the erased person", until: "the bookings area" },
     ],
-    // Runs query SQL: the test schema has no query reader role (cos_q_*).
-    "test/dashboards-business-day.test.ts": [
-      {
-        name: "counts from local midnight, and compares with the local yesterday",
-        until: "the foundation's query reader in buildSchema",
-      },
-      {
-        name: "counted the UTC day before the fix (no zone set)",
-        until: "the foundation's query reader in buildSchema",
-      },
-      {
-        name: "never serves a result cached under another zone",
-        until: "the foundation's query reader in buildSchema",
-      },
-    ],
     // staffing/rosterers.ts reads the manifest with json_extract.
     "test/extension-ui.test.ts": [
       { name: "returns defaults, validates types and keeps values", until: "the staffing area" },
@@ -140,13 +126,6 @@ export const area: PostgresArea = {
       {
         name: "a new record naming another's job, or one that does not exist, is not found alike",
         until: "the records area",
-      },
-    ],
-    // Runs query SQL: the test schema has no query reader role (cos_q_*).
-    "test/reconciler.test.ts": [
-      {
-        name: "regenerates rec_* views with every extension's columns and formulas",
-        until: "the foundation's query reader in buildSchema",
       },
     ],
     // staffing/rosterers.ts reads the manifest with json_extract.

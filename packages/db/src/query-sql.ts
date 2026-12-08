@@ -45,12 +45,12 @@ import {
   runReadOnlyUnit,
   type UnitStatement,
 } from "./postgres.ts";
+import { QUERY_FUNCTION, readerOf } from "./query-reader.ts";
 
 /** Every rec_* view's name starts with this (the SDK's VIEW_PREFIX). */
 export const QUERY_VIEW_PREFIX = "rec_";
 
-/** The function in every client's schema that runs query SQL as its reader. */
-export const QUERY_FUNCTION = "cos_query";
+export { QUERY_FUNCTION, queryReaderGrantsHere } from "./query-reader.ts";
 
 /** A query SQL the validator refused: why, for its author. */
 export class QuerySqlRefused extends Error {
@@ -997,12 +997,6 @@ export function inlineParameters(
 /** The reader's name for a schema: `cos_q_` and a hash of the database's and the schema's names. */
 const readerName = (schema: string) =>
   `'cos_q_' || left(md5(current_database() || '/' || '${schema}'), 24)`;
-
-/** The role that owns a schema's query function, its reader (else a name no role has). */
-const readerOf = (schema: string) => `coalesce((SELECT r.rolname FROM pg_catalog.pg_proc p
-  JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-  JOIN pg_catalog.pg_roles r ON r.oid = p.proowner
-  WHERE n.nspname = ${schema} AND p.proname = '${QUERY_FUNCTION}' AND p.prosecdef), 'cos_q_none')`;
 
 /**
  * The statements that give a client's schema its query reader, run in the batch that makes the

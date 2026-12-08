@@ -229,18 +229,6 @@ export const area: PostgresArea = {
         until: "the records area",
       },
     ],
-    "test/customer-pipeline.test.ts": [
-      // pipeline.ts counts reads with max() of two timestamptz into core_audit_read_counts.
-      {
-        name: "reads are counted per account and operation, not audited row by row",
-        until: "the foundation",
-      },
-      // my.list: list.ts COLLATE NOCASE.
-      {
-        name: "a customer is limited per account and per operation, before any work is done",
-        until: "the records area",
-      },
-    ],
     "test/customer-sdk.test.ts": [
       // list.ts NOCASE.
       {

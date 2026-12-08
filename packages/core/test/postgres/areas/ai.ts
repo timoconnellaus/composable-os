@@ -1,13 +1,6 @@
 // The ai area's test files on Postgres (stage 67 step 5). Only this area's session edits
 // this file; its source, failing files and their causes are in docs/stages/67-step-5-worklist.md,
 // and ./README.md says how a file joins.
-//
-// Not listed yet, waiting on another area (their cases are written in loops, so they cannot be
-// named here one by one): judge-outbound (messaging: integrations/outbound.ts writes
-// max(boolean, boolean)), judge-job-change (messaging: sync/ingest.ts writes max() of two
-// timestamptz), judge-widget (operations/query.ts schemaObjectNames still reads sqlite_master).
-// ai-rows-read is on the shared meter but seeds with seedDatabase, whose SQL is SQLite's
-// (INSERT OR IGNORE, packages/db/src/seed.ts): it waits for the foundation.
 import type { PostgresArea } from "./area.ts";
 
 export const area: PostgresArea = {
@@ -25,6 +18,7 @@ export const area: PostgresArea = {
     "test/ai-registry.test.ts",
     "test/ai-relevance.test.ts",
     "test/ai-roles-assistant.test.ts",
+    "test/ai-rows-read.test.ts",
     "test/ai-summaries.test.ts",
     "test/ai-workers-deepseek.test.ts",
     "test/ai-workers-rest.test.ts",
@@ -33,7 +27,10 @@ export const area: PostgresArea = {
     "test/judge-agents-approvals.test.ts",
     "test/judge-calibration.test.ts",
     "test/judge-intent.test.ts",
+    "test/judge-job-change.test.ts",
+    "test/judge-outbound.test.ts",
     "test/judge-summary.test.ts",
+    "test/judge-widget.test.ts",
     "test/judge.test.ts",
     "test/memory.test.ts",
   ],
@@ -57,13 +54,6 @@ export const area: PostgresArea = {
       {
         name: "does worse with full-text search alone (the semantic list earns its place)",
         until: "the records area (operations/search.ts onto searchDocs)",
-      },
-    ],
-    // Runs SQLite's migration 0351 (env.TEST_MIGRATIONS); the Postgres baseline is past it.
-    "test/ai-roles-assistant.test.ts": [
-      {
-        name: "is moved to assistant.core in stored admin settings by migration 0351",
-        until: "stage 67 step 10: the Postgres migration runner",
       },
     ],
     // extensions/intent.ts parseIntentCheck JSON.parses core_extension_proposals.intent_check.

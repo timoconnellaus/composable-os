@@ -7,8 +7,6 @@
 // of the reorder level, whatever the write (a sale, a receipt, a count, a write-off); and a
 // count's apply costing the same statements for 2 lines as for the limit. Acceptance criteria
 // 12 (receipts), 13, 14, 16 (the ledger, by step 1's triggers), 19 (stockMoves) and 20 (a count).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import {
   defineExtension,
   defineTool,
@@ -31,6 +29,7 @@ import { meterDatabase, rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { CURRENCY, orderRegistry, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 const ext = extId("smv");
 const VARIANT = `${ext}.variant`;
@@ -715,23 +714,7 @@ describe("low stock", () => {
 
 /** A database whose first batch (the call's commit) waits for `first` to run and commit. */
 function beforeCommitOf(first: () => Promise<unknown>) {
-  let ran = false;
-  const d1 = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          if (!ran) {
-            ran = true;
-            await first();
-          }
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  return createCrmDb(d1);
+  return racingDatabase(db, { beforeBatch: first }).db;
 }
 
 async function linesOf(count: string): Promise<{ id: string }[]> {

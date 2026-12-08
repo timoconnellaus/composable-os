@@ -994,7 +994,7 @@ core_extension_fields	name	TEXT	text	kysely-text
 core_extension_fields	table_name	TEXT	text	kysely-text	
 core_extension_fields	column_name	TEXT	text	kysely-text	
 core_extension_fields	type	TEXT	text	kysely-text	
-core_extension_fields	definition	TEXT	jsonb	check-json	
+core_extension_fields	definition	TEXT	json	judgment	a field's stored definition: the reconciler compares it with the manifest's as JSON text (JSON.stringify, reconciler.ts) and document fields read its keys in order; jsonb reorders keys (stage 67 step 7)
 core_extension_fields	status	TEXT	text	kysely-text	
 core_extension_fields	hidden_at	TEXT	timestamptz	name-instant	
 core_extension_fields	created_at	TEXT	timestamptz	name-instant	
@@ -1009,7 +1009,7 @@ core_extension_objects	local_name	TEXT	text	kysely-text
 core_extension_objects	table_name	TEXT	text	kysely-text	
 core_extension_objects	status	TEXT	text	kysely-text	
 core_extension_objects	hidden_at	TEXT	timestamptz	name-instant	
-core_extension_objects	definition	TEXT	jsonb	check-json	
+core_extension_objects	definition	TEXT	json	judgment	an object's stored definition: the reconciler compares it with the manifest's as JSON text (JSON.stringify, reconciler.ts); jsonb reorders keys (stage 67 step 7)
 core_extension_objects	created_at	TEXT	timestamptz	name-instant	
 core_extension_objects	updated_at	TEXT	timestamptz	name-instant	
 core_extension_proposals	action_id	TEXT	text	kysely-text	
@@ -1882,7 +1882,7 @@ core_payout_sync	pass_date	TEXT	date	name-date
 core_payout_sync	last_ok_date	TEXT	date	name-date	
 core_payout_sync	pending	TEXT	jsonb	check-json	
 core_payout_sync	done	INTEGER	boolean	check-boolean	
-core_payout_sync	since	TEXT	timestamptz	name-instant	
+core_payout_sync	since	TEXT	date	judgment	the day a pass reads payouts from (YYYY-MM-DD: daysBefore(…) in finance/payout-sync.ts), not an instant; as timestamptz a payout arriving that day compared below it and was not read again (stage 67 step 5, finance)
 core_payout_sync	cursor	TEXT	text	kysely-text	
 core_payout_sync	reading	TEXT	jsonb	check-json	
 core_payout_sync	line_cursor	TEXT	text	kysely-text	
