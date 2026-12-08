@@ -55,6 +55,8 @@ async function historyRows(): Promise<HistoryRow[]> {
   }
   return rows.map((row) => ({
     ...row,
+    // A boolean on Postgres, 0 or 1 on D1: the recorded hash has SQLite's number.
+    is_current: Number(row.is_current),
     days_in_stage: row.left_at === null ? null : row.days_in_stage,
   }));
 }

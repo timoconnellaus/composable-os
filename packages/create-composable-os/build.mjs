@@ -17,7 +17,15 @@ await build({
   platform: "node",
   format: "esm",
   target: "node22",
-  banner: { js: "#!/usr/bin/env node" },
+  // pg is CommonJS and requires Node's own modules (events, net…): ESM output has no `require`,
+  // so the banner gives the bundle one.
+  banner: {
+    js: [
+      "#!/usr/bin/env node",
+      'import { createRequire as __cosCreateRequire } from "node:module";',
+      "const require = __cosCreateRequire(import.meta.url);",
+    ].join("\n"),
+  },
   legalComments: "none",
   // pg is bundled: `cos install --postgres` and the fleet commands reach the database themselves.
   // It requires pg-native only when asked for (`new pg.native.Pool`), which cos never does, and
