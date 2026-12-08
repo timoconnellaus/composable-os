@@ -763,6 +763,23 @@ here (CONTRIBUTING.md, Working in parallel).
   plugin also matches `packs/deals/test/s89-5-parties.test.ts?raw`), and the six files that install
   a pack and the four on the statement meter.
 
+  **Area `outside`** (PR #834, branch `postgres-step-5-outside`): 33 of its 47 test files run on
+  Postgres (4 before), 75 cases in them known failures (`areas/outside.ts`; nearly all the records
+  area's: `list.ts` NOCASE, `records/transitions.ts`' `IS ?`, `records/erase.ts`, `records/publish.ts`,
+  the merge's `sqlite_master`; the rest ai's `guesses.ts` upsert, bookings' locations, extensions'
+  `content/cache.ts` `randomblob` and `query.sql`, platform's approval, the pipeline's read counts,
+  three cases still on a D1 meter). Changed: `foldedSql` and `mailboxSql` take the handle
+  (`strpos` on Postgres, as the baseline's indexes); the outside copy's JSON loads
+  (`jsonb_populate_recordset`), erase lists, mapping edits and notices' date arithmetic; the
+  customers' `json_object`/`json_group_array`/`strftime` forks; flags and settings read and written
+  in both forms; `me-portal` and `account-delete`'s cost cases on `meterDatabase`. Not listed yet:
+  access, audiences-isolation, me-attention, customer-calendar-feed (a `beforeAll` stops on
+  `content/cache.ts` or `records/transitions.ts`); intake, publish-requests, publishable-author,
+  published-text (most cases on those, and publish-requests' cases are named by a template);
+  outside-erase and outside-erase-scenarios (`records/erase.ts`); outside-bounds,
+  outside-file-bounds, outside-ingest-cost, visibility-staff-unchanged (D1 meters over the whole
+  file, to move onto `meterDatabase`).
+
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
   and `core_published_text` gain a generated `tsvector` column `words` (title or heading weight

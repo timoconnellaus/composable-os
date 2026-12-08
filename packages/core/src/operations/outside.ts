@@ -118,6 +118,7 @@ export const outsideSettingsGet = defineOperation({
       .where(onCurrentList("list_id"))
       .orderBy("kind")
       .orderBy("name")
+      .orderBy("ref")
       .execute();
     const { updatedBy: _by, ...rest } = settings;
     return {
@@ -192,7 +193,8 @@ export const outsideSettingsUpdate = defineOperation({
       largestAgeDays: input.largestAgeDays ?? before.largestAgeDays,
     };
     const row = {
-      enabled: next.enabled ? 1 : 0,
+      // A flag as a boolean on both databases (the column's type is SQLite's until the switch).
+      enabled: sql<number>`${sql.lit(next.enabled)}`,
       member_types: next.memberTypes === null ? null : JSON.stringify(next.memberTypes),
       manage_url: next.manageUrl,
       book_url: next.bookUrl,
@@ -206,7 +208,8 @@ export const outsideSettingsUpdate = defineOperation({
         .values({ id: 1, ...row })
         .onConflict((oc) => oc.column("id").doUpdateSet(row)),
     );
-    for (const kind of new Set(input.clearMappings ?? [])) ctx.write(clearMappingStatement(kind));
+    for (const kind of new Set(input.clearMappings ?? []))
+      ctx.write(clearMappingStatement(ctx.db, kind));
     return { source: "file" as const, ...next, updatedAt: ctx.now };
   },
 });
@@ -261,20 +264,22 @@ export const outsideStatus = defineOperation({
       businessToday(ctx.db, ctx.now),
       // Only current lists' rows: a removed list's rows waiting for the removal's next pass are
       // no copy (stage 65 step 10).
-      sql<Record<string, number>>`WITH current AS (
+      sql<Record<string, number>>`WITH current_lists AS (
           SELECT id FROM core_outside_list WHERE state = 'current'
         ) SELECT
-        (SELECT count(*) FROM core_outside_person WHERE list_id IN current) AS people,
-        (SELECT count(*) FROM core_outside_membership WHERE list_id IN current) AS memberships,
-        (SELECT count(*) FROM core_outside_class WHERE list_id IN current) AS classes,
-        (SELECT count(*) FROM core_outside_booking WHERE list_id IN current) AS bookings,
-        (SELECT count(*) FROM core_outside_staff WHERE list_id IN current) AS staff,
+        (SELECT count(*) FROM core_outside_person WHERE list_id IN (SELECT id FROM current_lists)) AS people,
+        (SELECT count(*) FROM core_outside_membership WHERE list_id IN (SELECT id FROM current_lists)) AS memberships,
+        (SELECT count(*) FROM core_outside_class WHERE list_id IN (SELECT id FROM current_lists)) AS classes,
+        (SELECT count(*) FROM core_outside_booking WHERE list_id IN (SELECT id FROM current_lists)) AS bookings,
+        (SELECT count(*) FROM core_outside_staff WHERE list_id IN (SELECT id FROM current_lists)) AS staff,
         (SELECT count(*) FROM core_outside_staff s JOIN core_user u ON u.id = s.user_id
-          AND u.deactivated_at IS NULL WHERE s.list_id IN current) AS staffLinked,
+          AND u.deactivated_at IS NULL WHERE s.list_id IN (SELECT id FROM current_lists)) AS "staffLinked",
         (SELECT count(*) FROM core_outside_match m JOIN core_outside_person o ON o.ref = m.ref
-          WHERE m.kind = 'person' AND o.list_id IN current) AS waitingPeople,
+          WHERE m.kind = 'person' AND o.list_id IN (SELECT id FROM current_lists)) AS "waitingPeople",
         (SELECT count(*) FROM core_outside_match m JOIN core_outside_staff s ON s.ref = m.ref
-          WHERE m.kind = 'staff' AND s.list_id IN current) AS waitingStaff`.execute(ctx.db),
+          WHERE m.kind = 'staff' AND s.list_id IN (SELECT id FROM current_lists)) AS "waitingStaff"`.execute(
+        ctx.db,
+      ),
       // Linked to a live Person: a link to one in the Trash, erased or merged away is no link.
       ctx.db
         .selectFrom("core_outside_person as o")

@@ -23,6 +23,7 @@ import {
   notifyOverdueEraseRequests,
   RateLimitedError,
 } from "../src/index.ts";
+import { failingTrigger } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser, db, unique } from "./helpers.ts";
 
@@ -61,7 +62,7 @@ async function account(
   const now = iso();
   await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, status, created_at, updated_at)
-     VALUES (?, ?, ?, 1, ?, ?, ?)`,
+     VALUES (?, ?, ?, true, ?, ?, ?)`,
     id,
     personId,
     address,
@@ -250,12 +251,11 @@ describe("me.deleteAccount (criterion 12)", () => {
 
   it("is one batch: when one statement fails, nothing changes", async () => {
     const acc = await account();
-    await rawSql.run(`CREATE TRIGGER test_abort_erase_request BEFORE INSERT ON core_erase_request
-       BEGIN SELECT RAISE(ABORT, 'test abort'); END`);
+    const drop = await failingTrigger("test_abort_erase_request", "core_erase_request", "INSERT");
     try {
       await expect(deleteAccount(acc)).rejects.toMatchObject({ code: "internal" });
     } finally {
-      await rawSql.run("DROP TRIGGER test_abort_erase_request");
+      await drop();
     }
     expect(await accountRow(acc.principal.customerId)).toMatchObject({ status: "active" });
     expect(await sessionCount(acc.principal.customerId)).toBe(2);
@@ -443,7 +443,7 @@ describe("person.erase and customer accounts (criterion 13)", () => {
     const now = iso();
     await rawSql.batch([
       rawSql.statement(
-        "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, 1, 'needs_merge', ?, ?)",
+        "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, true, 'needs_merge', ?, ?)",
         waiting,
         second,
         now,
@@ -572,7 +572,7 @@ describe("person.merge and customer accounts (criterion 13)", () => {
     const waiting = newId("customer");
     const now = iso();
     await rawSql.run(
-      "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, 1, 'needs_merge', ?, ?)",
+      "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, true, 'needs_merge', ?, ?)",
       waiting,
       dupAddress,
       now,
@@ -592,7 +592,7 @@ describe("person.merge and customer accounts (criterion 13)", () => {
     const waiting = newId("customer");
     const now = iso();
     await rawSql.run(
-      "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, 1, 'needs_merge', ?, ?)",
+      "INSERT INTO core_customer (id, person_id, email, email_verified, link_state, created_at, updated_at) VALUES (?, NULL, ?, true, 'needs_merge', ?, ?)",
       waiting,
       dupAddress,
       now,

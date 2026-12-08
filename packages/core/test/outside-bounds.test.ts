@@ -107,7 +107,7 @@ async function seed(size: number, tag: string, personId: string, address: string
     `WITH RECURSIVE s(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM s WHERE i < ${n - 1})`;
   await run(
     `${series(size)} INSERT INTO core_outside_person (ref, list_id, address, address_folded, given_name, family_name, member_status, active, why_kept)
-     SELECT ?1 || '-p' || i, ?2, 'big' || i || '@' || ?1 || '.example.com', 'big' || i || '@' || ?1 || '.example.com', 'Given' || i, 'Family' || i, 'member', 1, 'member' FROM s`,
+     SELECT ?1 || '-p' || i, ?2, 'big' || i || '@' || ?1 || '.example.com', 'big' || i || '@' || ?1 || '.example.com', 'Given' || i, 'Family' || i, 'member', true, 'member' FROM s`,
     tag,
     members,
   );
@@ -136,7 +136,7 @@ async function seed(size: number, tag: string, personId: string, address: string
   );
   await run(
     `${series(Math.max(1, size / 10))} INSERT INTO core_outside_class (ref, list_id, class_type_ref, title, starts_at, ends_at, staff_ref, booked, waiting, cancelled)
-     SELECT ?1 || '-c' || i, ?2, 'ct', 'Class', '2026-11-25T07:00:00.000Z', '2026-11-25T08:00:00.000Z', ?1 || '-coach', 20, 0, 0 FROM s`,
+     SELECT ?1 || '-c' || i, ?2, 'ct', 'Class', '2026-11-25T07:00:00.000Z', '2026-11-25T08:00:00.000Z', ?1 || '-coach', 20, 0, false FROM s`,
     tag,
     timetable,
   );
@@ -320,7 +320,7 @@ describe("removing a large copy", () => {
         NOW,
       ),
       rawSql.statement(
-        "INSERT INTO core_outside_person (ref, list_id, member_status, active, why_kept) VALUES (?, ?, 'member', 1, 'member')",
+        "INSERT INTO core_outside_person (ref, list_id, member_status, active, why_kept) VALUES (?, ?, 'member', true, 'member')",
         `${tag}-fresh`,
         fresh,
       ),
@@ -358,7 +358,7 @@ describe("removing a large copy", () => {
         NOW,
       ),
       rawSql.statement(
-        "INSERT INTO core_outside_person (ref, list_id, member_status, active, why_kept) VALUES (?, ?, 'member', 1, 'member')",
+        "INSERT INTO core_outside_person (ref, list_id, member_status, active, why_kept) VALUES (?, ?, 'member', true, 'member')",
         `${tag2}-fresher`,
         fresher,
       ),

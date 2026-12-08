@@ -5,7 +5,7 @@
 // a mapping that copies a person's data into the copy's own text, is refused (M3, M4). Against
 // real D1. Every person here is invented.
 import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn } from "@composable-os/db";
+import { catalogue, createCrmDb, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
 import { planMembers } from "../src/outside/ingest.ts";
@@ -70,8 +70,10 @@ async function count(sqlText: string, ...params: unknown[]) {
 
 /** Every row of every table, as text, that contains one of `needles` (case-insensitive). */
 async function findAnywhere(needles: readonly string[]) {
-  const tables = await rawSql.all<{ name: string }>(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search%' AND name <> 'd1_migrations'",
+  const tables = (await catalogue(db, ["table"])).filter(
+    (t) =>
+      !["sqlite_", "_cf_", "core_search"].some((p) => t.name.startsWith(p)) &&
+      t.name !== "d1_migrations",
   );
   const hits: string[] = [];
   const lower = needles.map((n) => n.toLowerCase());

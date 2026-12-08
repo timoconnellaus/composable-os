@@ -118,7 +118,7 @@ const actual: Record<string, Measured> = {};
 beforeAll(async () => {
   for (const user of [admin, member]) {
     await rawSql.run(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, true, ?, ?)",
       user.id,
       user.name,
       user.email,

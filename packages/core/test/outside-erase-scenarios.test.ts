@@ -1,3 +1,4 @@
+import { catalogue } from "@composable-os/db";
 // Stage 65 step 10 (ADR 0926): the third review's scenarios (S1 to S18), each a real test of
 // what an erase does to the booking system's copy, then at the next loads, and on consent.
 // Against real D1.
@@ -150,9 +151,7 @@ type Fake = ReturnType<typeof freshFake>;
 
 /** Every core_outside_* table (suppressions hold hashes only), any column, any case. */
 async function scanOutside(needles: readonly string[]) {
-  const tables = await rawSql.all<{ name: string }>(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'core_outside_%'",
-  );
+  const tables = (await catalogue(db, ["table"])).filter((t) => t.name.startsWith("core_outside_"));
   const hits: string[] = [];
   for (const { name } of tables) {
     const results = await rawSql.all<Record<string, unknown>>(`SELECT * FROM "${name}"`);
