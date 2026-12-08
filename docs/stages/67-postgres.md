@@ -714,7 +714,7 @@ here (CONTRIBUTING.md, Working in parallel).
   `test/other-client.ts` on `secondDatabase("other-client")` (`otherRawSql`; `otherDatabase`
   kept for the files that still read the D1 binding). Messaging's list updated with the
   coordinator's go-ahead (the approval fix changes its outcomes). 23 of 30 files on Postgres
-  (9 before), with known failures until the records, ai, commerce and extensions areas, the
+  (9 before), with known failures until the records, ai and extensions areas, the
   foundation (`pipeline.ts`'s read count) and step 10 (migration 0600). Left, waiting on others:
   `approvals` (records' `search.global`), `cross-flow` (`operations/import.ts`), the three
   `today` files (`query.ts`'s `sqlite_master`; `finance/book.ts`), `setup` (`location.ts`'s

@@ -85,11 +85,6 @@ export const area: PostgresArea = {
       },
     ],
     "test/client-scope.test.ts": [
-      // The plan row read with JSON.parse of a jsonb column (entitlements.ts).
-      {
-        name: "keeps each client's plan apart",
-        until: "the commerce area: JSON.parse in entitlements.ts",
-      },
       // schemaNames reads sqlite_master (dashboards/run.ts).
       {
         name: "keeps each client's schema names apart (dashboards' and Today's validator)",
