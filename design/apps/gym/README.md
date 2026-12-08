@@ -14,6 +14,7 @@ Area 1, bookings, is drawn. Front desk and the door, memberships, and today's tr
 | Staff | `staff/timetable.figcraft` | The timetable and a class |
 | Member | `member/_shell.figcraft` | The frame of the phone app (component `Gym member app`, property `tab`). Theme: Ghetto Movement Dark |
 | Member | `member/book-class.figcraft` | Booking, cancelling and the waitlist on the phone |
+| Member | `member/website.figcraft` | The timetable and booking on the gym's website. Theme: Ghetto Movement Light |
 
 Each file's pictures are in the folder beside it, one for each frame.
 
@@ -50,12 +51,22 @@ Each file's pictures are in the folder beside it, one for each frame.
 | Nothing booked | [phone](member/book-class/nothing-booked.png) |
 | No signal | [phone](member/book-class/no-signal.png) |
 
+**The gym's website, `member/website`**
+
+| Screen | Picture |
+| --- | --- |
+| Timetable | [desktop](member/website/timetable.png), [phone](member/website/timetable-phone.png) |
+| Class booked, with undo | [desktop](member/website/class-booked-with-undo.png), [phone](member/website/class-booked-with-undo-phone.png) |
+
+The top of the website is the library's `SiteHeader`, in the client's brand.
+
 ## Not drawn yet
 
 - Staff: a class opened on a phone, moving a member to another class, giving a class back after a
   late cancel, taking the register, and each role's first screen (owner, front desk, coach).
-- Member: a place coming free for someone on the waitlist, and booking on the gym's website at
-  desktop and phone width.
+- Member: a place coming free for someone on the waitlist.
+- The website: a class opened, my bookings, cancelling, the waitlist and signing in. Only the
+  timetable and a booked class are drawn.
 - The tab bar of the member app has no picture of its own. Its 320 wide frame is in `member/_shell`.
 
 ## The themes
