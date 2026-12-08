@@ -1856,8 +1856,8 @@ export interface CoreScreenPairingTable {
   id: string;
   code_hash: string;
   secret_hash: string;
-  address: string | null;
-  user_agent: string | null;
+  /** HMAC of the network address it asked from, for the per-address limit: never the address. */
+  address_key: string | null;
   created_at: string;
   expires_at: string;
   device_id: Defaulted<string | null>;

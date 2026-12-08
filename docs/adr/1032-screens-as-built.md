@@ -21,8 +21,9 @@ screen hears that what it shows changed.
 
 1. **Pairing makes an ordinary device row.** `screen.pairStart` (public, desk origin only) keeps
    a pairing (`core_screen_pairing`, migration 1630): the HMACs of a 6-character code the TV shows
-   and of a 256-bit secret the TV keeps in an HttpOnly cookie (`__Host-cos-screen-pairing`), its
-   address, and 10 minutes. `screen.pair { code, name }` (`users:manage`, a person only) makes a
+   and of a 256-bit secret the TV keeps in an HttpOnly cookie (`__Host-cos-screen-pairing`), a
+   keyed hash of its network address (never the address, and no user agent: stage 23 criterion
+   14), and 10 minutes. `screen.pair { code, name }` (`users:manage`, a person only) makes a
    `core_device` row of use `screen` whose enrolment code hash is the pairing secret's own HMAC,
    and marks the pairing. The TV's next `screen.pairPoll` claims that row exactly as `/enrol`'s
    `device.claim` does (the same guard row), so rotation, clones, lapsing, revoking and the notices

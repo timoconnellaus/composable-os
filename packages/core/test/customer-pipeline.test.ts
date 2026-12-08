@@ -81,6 +81,9 @@ describe("default closed (criterion 1)", () => {
       "handover.decline",
       "handover.open",
       "handover.show",
+      // Stage 83 step 4 (ADR 1032): a TV's pairing, on the same origin at its /screen.
+      "screen.pairPoll",
+      "screen.pairStart",
     ]);
     expect([...openTo("customer")].sort()).toEqual([
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked, no Person read.
@@ -585,6 +588,13 @@ describe("the closed handler context (ADR 0413)", () => {
       // invoice written by the host (the bill-to read org-wide).
       "quote.accept",
       "quote.decline",
+      // Stage 83 step 4 (ADR 1032): a pairing and a screen's device row are core tables, read for
+      // the request's own pairing cookie or credential only; a view's read is checked against
+      // the installed packs' declarations.
+      "screen.current",
+      "screen.pairPoll",
+      "screen.pairStart",
+      "screen.select",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room
       // claims, core tables, and answer only when someone is free.
       "staffing.free",

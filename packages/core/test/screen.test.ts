@@ -257,6 +257,12 @@ describe("pairing a screen", () => {
     for (let i = 0; i < 10; i++) await tv.desk("screen.pairStart");
     const limited = await refusal(tv.desk("screen.pairStart"));
     expect(limited.code).toBe("rate_limited");
+    // Another address is not counted with it.
+    await new Tv("192.0.2.15").desk("screen.pairStart");
+    // Counted by a keyed hash: no pairing row holds the address (stage 23 criterion 14).
+    const { results } = await env.DB.prepare("SELECT * FROM core_screen_pairing").all();
+    expect(results.length).toBeGreaterThan(10);
+    expect(JSON.stringify(results)).not.toContain("192.0.2.14");
   });
 
   it("is refused at /enrol and by device.enrol: a screen is paired, never enrolled", async () => {

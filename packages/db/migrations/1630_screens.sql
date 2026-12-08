@@ -168,14 +168,14 @@ BEGIN
   END;
 END;
 
--- A TV asking to be paired: the code it shows and the secret it keeps (HMACs), where it asked from,
--- until when, and, once an admin typed the code, the device made for it.
+-- A TV asking to be paired: the code it shows and the secret it keeps (HMACs), a keyed hash of the
+-- network address it asked from (the per-address limit; never the address, and no user agent:
+-- stage 23 criterion 14), until when, and, once an admin typed the code, the device made for it.
 CREATE TABLE core_screen_pairing (
   id TEXT PRIMARY KEY,
   code_hash TEXT NOT NULL CHECK (length(code_hash) = 64),
   secret_hash TEXT NOT NULL CHECK (length(secret_hash) = 64),
-  address TEXT CHECK (address IS NULL OR length(address) <= 64),
-  user_agent TEXT CHECK (user_agent IS NULL OR length(user_agent) <= 400),
+  address_key TEXT CHECK (address_key IS NULL OR length(address_key) = 64),
   created_at TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   device_id TEXT,
@@ -185,7 +185,7 @@ CREATE TABLE core_screen_pairing (
 );
 CREATE UNIQUE INDEX core_screen_pairing_code_uq ON core_screen_pairing (code_hash);
 CREATE UNIQUE INDEX core_screen_pairing_secret_uq ON core_screen_pairing (secret_hash);
-CREATE INDEX core_screen_pairing_address_idx ON core_screen_pairing (address, created_at);
+CREATE INDEX core_screen_pairing_address_idx ON core_screen_pairing (address_key, created_at);
 CREATE INDEX core_screen_pairing_expires_idx ON core_screen_pairing (expires_at);
 
 -- Paired once: the device it made never changes.

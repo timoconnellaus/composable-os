@@ -206,12 +206,15 @@ export const screenPairStart = defineOperation({
         });
       }
     }
-    const address = request.address ? request.address.slice(0, 64) : null;
+    // Counted by a keyed hash of the address, never the address (stage 23 criterion 14).
+    const addressKey = request.address
+      ? await secretHash(desk.secret, "screen-address", request.address)
+      : null;
     const since = new Date(Date.parse(ctx.now) - PAIRING_MS).toISOString();
     const asked = await ctx.db
       .selectFrom("core_screen_pairing")
       .select((eb) => eb.fn.countAll<number>().as("n"))
-      .where("address", address === null ? "is" : "=", address)
+      .where("address_key", addressKey === null ? "is" : "=", addressKey)
       .where("created_at", ">", since)
       .executeTakeFirst();
     if (Number(asked?.n ?? 0) >= PAIRINGS_PER_ADDRESS) {
@@ -243,8 +246,7 @@ export const screenPairStart = defineOperation({
         id: newId("screenPairing"),
         code_hash: codeHash,
         secret_hash: await secretHash(desk.secret, "screen-pairing", secret),
-        address,
-        user_agent: request.userAgent ? request.userAgent.slice(0, 400) : null,
+        address_key: addressKey,
         created_at: ctx.now,
         expires_at: expiresAt,
       }),

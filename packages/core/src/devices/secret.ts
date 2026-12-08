@@ -17,7 +17,8 @@ export type SecretPurpose =
   | "token"
   | "handover-page"
   | "screen-code"
-  | "screen-pairing";
+  | "screen-pairing"
+  | "screen-address";
 
 const encoder = new TextEncoder();
 const keys = new Map<string, Promise<CryptoKey>>();
