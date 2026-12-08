@@ -753,7 +753,7 @@ here (CONTRIBUTING.md, Working in parallel).
   booleans, JSON through `jsonColumn`/`jsonRows`/`jsonList`/`->>`, `lower()` for NOCASE,
   `IS NOT DISTINCT FROM`, instants bound in a SELECT list named `timestamptz`, julianday and
   strftime forked); the allowance's `total` period starts in year 1 (Postgres has no year 0).
-  All 31 files on Postgres (4 before), 17 with no failure; 60 cases known to fail, every one
+  All 31 files on Postgres (4 before), 14 with no failure; 60 cases known to fail, every one
   another's cause with its `until`: extensions 44 (build/erase.ts reads jsonb as text, so
   person.erase fails; query.sql), messaging 8 (automations/moments.ts, routine-mail/marks.ts),
   staffing 4 (rosterers.ts's `json_extract`), step 10's migrations 3, records 1
