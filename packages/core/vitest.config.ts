@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineWorkersTestConfig } from "@composable-os/config/vitest";
+import { defineWorkersTestConfig, TEST_CATALOGUE } from "@composable-os/config/vitest";
 import { clientDbSetupFiles, withClientDb } from "@composable-os/db/testing/vitest";
 
 const migrationsDir = fileURLToPath(new URL("../db/migrations", import.meta.url));
@@ -40,6 +40,9 @@ export default defineWorkersTestConfig({
       },
     }),
   }),
+  // The platform's catalogue and the fixture's variant fixture-b (stage 92 Part D): a deployment
+  // naming another product than its host's default.
+  catalogue: TEST_CATALOGUE,
   setupFiles: twoClients
     ? ["./test/apply-migrations.ts", "./test/two-clients-turns.ts"]
     : clientDbSetupFiles(["./test/apply-migrations.ts"]),

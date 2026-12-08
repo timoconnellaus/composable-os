@@ -22,7 +22,7 @@ export interface PlatformAiEnv {
   COS_TENANT_ID?: string;
   /**
    * Secret, optional: the customer's own AI Gateway for their own keys, JSON
-   * `{ "accountId", "gatewayId", "token"? }`. Set from Settings → AI through the control plane.
+   * `{ "accountId", "gatewayId", "token"? }`. A secret on the deployment's Workers.
    */
   AI_CUSTOMER_GATEWAY?: string;
 }

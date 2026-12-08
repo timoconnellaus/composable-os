@@ -2,7 +2,7 @@
 // the client's product's setup as one operation call, as the system user with origin
 // `product-setup`, after its packs install, and keeps what each did in `core_product_setup`; a
 // later run does only what is due (Part C). The packs, the install, the operations and the ledger
-// are the real ones; the products are the fixture (products/test/fixtures) and small variants of
+// are the real ones; the products are the fixture (products/fixture) and small variants of
 // it, each under its own id so the ledger keeps them apart in this file's one database.
 import { env } from "cloudflare:workers";
 import {
@@ -17,12 +17,14 @@ import {
   SETUP_START_KEY,
   seedRecordId,
 } from "@composable-os/core";
+import type { Product, SetupEntry } from "@composable-os/products";
+import { productById } from "@composable-os/products/built";
 import { beforeAll, describe, expect, it } from "vitest";
-import type { SetupEntry } from "../../../products/src/index.ts";
-import { fixtureProduct } from "../../../products/test/fixtures/fixture-product.ts";
 import { shippedExtensions } from "../src/extensions/shipped-list.ts";
 import { call, createAdmin, db, host } from "./helpers.ts";
 
+/** The fixture product (products/fixture), as the build carries it. */
+const fixtureProduct = productById("fixture") as Product;
 const PACKS = fixtureProduct.packs.join(",");
 
 /** The extension host of a deployment of the fixture product: its packs, Jobs among them. */
@@ -142,8 +144,11 @@ describe("a product's setup on a new business", () => {
       { extension: "jobs" },
     );
     expect(jobs.items[0]?.values.defaultPipeline).toBe(pipeline);
-    const general = await call<{ assistantName: string }>(admin, "settings.get", {});
-    expect(general.assistantName).toBe("Sam");
+    // Core's setting is written as the entry says (the default's own words: the fixture's).
+    const named = await env.DB.prepare(
+      "SELECT value FROM core_settings WHERE key = 'assistant_name'",
+    ).first<{ value: string }>();
+    expect(JSON.parse(named?.value ?? "null")).toBe("Assistant");
 
     // Every call is audited as the system user, origin product-setup, with the entry's key.
     const { results: audit } = await env.DB.prepare(

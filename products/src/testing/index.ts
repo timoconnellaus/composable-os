@@ -11,7 +11,7 @@
 //
 // One product host per test file: each file has its own database (vitest-pool-workers), and the
 // deployed product is the runner's for the file.
-import { productById } from "../index.ts";
+import { productById } from "../built.ts";
 import type { Product } from "../product.ts";
 import { type SetupEntry, setupKind } from "../setup.ts";
 

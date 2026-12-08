@@ -50,3 +50,10 @@ which is one key for all tenants.
 > Amended 2026-11-05 (stage 11, [ADR 0234](0234-judge-settings-spend-and-key.md)): the channel's
 > allow-list (`isCustomerAiSecret`) also takes `TYPESAFE_API_KEY`, the customer's own key for the
 > judge, set and removed exactly as `AI_KEY_<PROVIDER>` is.
+
+> Amended 2026-12-08 ([ADR 1180](1180-products-in-repositories-of-their-own.md) decision 9): the
+> channel is deleted with the stage 10 control plane by
+> [stage 92](../stages/92-products-in-their-own-repositories.md) step 8: `packages/release/src/channel.ts`,
+> `packages/core/src/ai/hosted-admin.ts`, the app's hosted branch of Settings → AI and the
+> `COS_CONTROL_URL` and `COS_CONTROL_KEY` vars. Settings → AI reaches the Cloudflare API on
+> every deployment. This record stays as what was decided then.

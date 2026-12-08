@@ -177,7 +177,6 @@ describe("deploy helpers", () => {
       }) as unknown as DeploymentState;
     expect(deskHostname(state("custom"))).toBe("desk.crm.example.com");
     expect(deskHostname(state("workers.dev"))).toBe("");
-    expect(deskHostname(state("dispatch"))).toBe("");
     expect(workerBindings(app, manifest, state("custom"), {})).toEqual([
       { type: "plain_text", name: "DESK_HOSTNAME", text: "desk.crm.example.com" },
     ]);

@@ -107,3 +107,13 @@ ADR 0191 decided one isolated deployment per customer in our account, on Workers
 > placement, the dispatch Worker's cron fan-out and the fake namespace go with it; COS-69). The
 > checks of stage 46 step 1 are why. If the hosted product is sold by sign-up, sign-up and billing
 > are built in front of the shared host of ADR 0611.
+
+## Note, 2026-12-08 (ADR 1180): deleted
+The control plane this record decided (`crm-control`, `crm-dispatch`, then at
+`hosts/crm/apps/control`) was never deployed, was parked by [ADR 1101](1101-postgres-the-only-database.md),
+and is deleted by [stage 92](../stages/92-products-in-their-own-repositories.md) step 8
+([ADR 1180](1180-products-in-repositories-of-their-own.md) decision 9), with the deploy engine's
+dispatch namespace path (`dispatchNamespace`, `hostnameMode: "dispatch"`, `forNamespace`) and the
+deployment-to-control-plane channel of ADR 0250. This record and ADRs 0211 to 0215 stay as what was
+decided then; read their code paths as removed. Core's entitlements (ADR 0211) and support grants
+(ADR 0212) stay: they are used without the control plane.
