@@ -16,7 +16,13 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**"],
-      "env": ["WORKERS_CI_COMMIT_SHA", "GIT_COMMIT", "COS_WRANGLER_CONFIG", "COS_HOST"]
+      "env": [
+        "WORKERS_CI_COMMIT_SHA",
+        "GIT_COMMIT",
+        "COS_WRANGLER_CONFIG",
+        "COS_HOST",
+        "COS_PRODUCTS"
+      ]
     },
     "typecheck": {
       "dependsOn": ["^typecheck"]

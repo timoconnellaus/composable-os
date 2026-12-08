@@ -7,7 +7,8 @@
 // The bucket here answers for any key that names the hash, so the test fixes the object's shape
 // (the product as JSON, its bytes hashing to the var) and not where in BLOBS it is kept.
 import { env } from "cloudflare:workers";
-import { gym, type Product } from "@composable-os/products";
+import type { Product } from "@composable-os/products";
+import { PRODUCTS } from "@composable-os/products/built";
 import { screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -20,6 +21,8 @@ import {
 import type { MyPlaces } from "../src/operations/places.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
+
+const fixture = PRODUCTS.fixture as Product;
 
 const NOW = new Date().toISOString();
 const manifests = releasePackExtensions.map((e) => toManifest(e));
@@ -51,14 +54,14 @@ function bucketWith(hash: string, bytes: Uint8Array) {
   };
 }
 
-/** The gym's menu made a studio's own: Members renamed Clients, Events before Classes. */
+/** The fixture's menu made a studio's own: Members renamed Clients, Bookings before Jobs. */
 function studio(label = "Clients") {
-  const menu = structuredClone(gym.menu) as Product["menu"];
+  const menu = structuredClone(fixture.menu) as Product["menu"];
   for (const place of menu.places) if (place.key === "members") place.label = label;
   const admin = menu.menus.admin ?? [];
-  admin.splice(admin.indexOf("events"), 1);
-  admin.splice(admin.indexOf("classes"), 0, "events");
-  return { id: "studio", label: "Studio", packs: [...gym.packs], menu };
+  admin.splice(admin.indexOf("bookings"), 1);
+  admin.splice(admin.indexOf("jobs"), 0, "bookings");
+  return { id: "studio", label: "Studio", packs: [...fixture.packs], menu };
 }
 
 /** A single-client deployment whose COS_PRODUCT_DEFINITION pins these bytes under this hash. */
@@ -78,7 +81,7 @@ beforeAll(async () => {
   setBuiltScreens(BUILT);
   owner = await createUser("admin");
   await env.DB.prepare("DELETE FROM core_extensions").run();
-  for (const id of gym.packs) {
+  for (const id of fixture.packs) {
     const manifest = manifests.find((m) => m.id === id);
     if (!manifest) throw new Error(`no pack ${id}`);
     await db.query
@@ -107,8 +110,8 @@ describe("a bespoke product pinned by its repository's deploy", () => {
     const answer = labels(await placesOf());
     expect(answer).toContain("Clients");
     expect(answer).not.toContain("Members");
-    expect(answer.indexOf("Events")).toBeGreaterThanOrEqual(0);
-    expect(answer.indexOf("Events")).toBeLessThan(answer.indexOf("Classes"));
+    expect(answer.indexOf("Bookings")).toBeGreaterThanOrEqual(0);
+    expect(answer.indexOf("Bookings")).toBeLessThan(answer.indexOf("Jobs"));
   });
 
   it("is never read when its bytes do not match the hash the deployment names", async () => {
@@ -132,11 +135,11 @@ describe("a bespoke product pinned by its repository's deploy", () => {
     const bytes = new TextEncoder().encode(JSON.stringify(studio()));
     await deployWith(await sha256Hex(bytes), bytes);
     expect(labels(await placesOf())).toContain("Clients");
-    // A deployment with no COS_PRODUCT_DEFINITION, naming the gym: the gym's own menu.
-    await setDeployedProduct({ [PRODUCT_VAR]: "gym" });
+    // A deployment with no COS_PRODUCT_DEFINITION, naming the fixture: the fixture's own menu.
+    await setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
     const answer = labels(await placesOf());
     expect(answer).toContain("Members");
     expect(answer).not.toContain("Clients");
-    expect(answer.indexOf("Classes")).toBeLessThan(answer.indexOf("Events"));
+    expect(answer.indexOf("Jobs")).toBeLessThan(answer.indexOf("Bookings"));
   });
 });

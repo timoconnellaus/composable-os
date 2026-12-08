@@ -107,3 +107,6 @@ A client with two or three locations it owns runs them from one host, sharing on
 (stage 64, decision 1; [ADR 0910](0910-locations-a-base-record-inside-the-one-organisation.md)):
 the locations are records inside it, and clients are still kept apart by their data, never by a
 tenant id. Only a franchise (each location a different owner) is several hosts, one per owner.
+
+## Amended 2026-12-08: Postgres, one fleet, no namespace
+[ADR 1101](1101-postgres-the-only-database.md): "its own database on the shared host" is a schema of its own in the host's Postgres database. Standard and bespoke clients of every product (gym, trades, a bespoke one) are clients of one fleet. A bespoke client's web app is served by the host as a published screen version; nothing of a client's runs in a Workers for Platforms namespace. The own-account tier needs a Postgres as well as a Cloudflare account.

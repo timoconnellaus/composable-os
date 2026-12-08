@@ -1,6 +1,6 @@
 // A release changing a product (stage 81 step 4, ADR 1002): a client's packs are derived from its
 // product at every request, and each client's install of them is its own, at its own request,
-// costing what today's install costs. gym-a runs the crm product; gym-b has the same packs as
+// costing what today's install costs. gym-a runs the fixture-b product; gym-b has the same packs as
 // today's explicit list (`COS_PACKS`, a client added before products). Each statement either
 // sends to a client's database is counted by client, through the query path the runner uses.
 import { createExecutionContext } from "cloudflare:test";
@@ -56,7 +56,7 @@ async function installFor(client: string) {
   return { results, sent: Object.fromEntries(sent) as Record<string, number> };
 }
 
-const crmPacks = clientPacks("crm", undefined) ?? [];
+const productPacks = clientPacks("fixture-b", undefined) ?? [];
 
 beforeAll(async () => {
   await setUpTwoClients(env);
@@ -64,20 +64,20 @@ beforeAll(async () => {
   await registry.batch([
     registry
       .prepare(
-        "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PRODUCT', 'crm')",
+        "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PRODUCT', 'fixture-b')",
       )
       .bind(a.id),
     registry
       .prepare("INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PACKS', ?)")
-      .bind(b.id, crmPacks.join(",")),
+      .bind(b.id, productPacks.join(",")),
   ]);
 });
 
 describe("a product's packs, installed per client (stage 81 step 4)", () => {
   it("installs each client's packs at its own request, one install each, as today's list costs", async () => {
-    expect(crmPacks).toEqual(["deals", "leads", "lifecycle"]);
-    const installed = crmPacks.map((id) => ({ id, outcome: "installed" }));
-    const unchanged = crmPacks.map((id) => ({ id, outcome: "unchanged" }));
+    expect(productPacks).toEqual(["deals", "leads", "lifecycle"]);
+    const installed = productPacks.map((id) => ({ id, outcome: "installed" }));
+    const unchanged = productPacks.map((id) => ({ id, outcome: "unchanged" }));
 
     // gym-a's request installs gym-a's packs, from its product, and touches no other database.
     const firstA = await installFor(a.id);

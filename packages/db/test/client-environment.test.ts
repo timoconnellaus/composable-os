@@ -3,7 +3,7 @@
 // database and settings, is frozen, and has no data property or getter that leads to the
 // registry, to every client's databases or to the real `env`.
 import { env } from "cloudflare:workers";
-import { productById } from "@composable-os/products";
+import { productById } from "@composable-os/products/built";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ClientDb } from "../src/client-db.ts";
 import type { ClientDbQueryService } from "../src/client-db-service.ts";
@@ -271,21 +271,23 @@ describe("buildClientEnvironment", () => {
     expect(packs({ COS_PACKS: "ticketing" })).toBe("ticketing");
   });
 
-  it("derives a client's packs from its product and additions (stage 81 step 3): gym, and gym with Offers", () => {
+  it("derives a client's packs from its product and additions (stage 81 step 3): the fixture, and the fixture with Shop", () => {
     const env = manyClientEnv();
     const built = (client: ClientRecord, settings: Record<string, string>) =>
       buildClientEnvironment(env, { client, settings }) as unknown as Record<string, unknown>;
-    const gym = built(gymA, { COS_PRODUCT: "gym" });
-    const gymWithOffers = built(gymB, { COS_PRODUCT: "gym", COS_ADDITIONS: "offers" });
-    const gymPacks = productById("gym")?.packs ?? [];
-    expect(gymPacks.length).toBe(12);
+    const plain = built(gymA, { COS_PRODUCT: "fixture" });
+    const withShop = built(gymB, { COS_PRODUCT: "fixture", COS_ADDITIONS: "shop" });
+    const fixturePacks = productById("fixture")?.packs ?? [];
+    expect(fixturePacks.length).toBe(6);
     // The same product, the same packs; the addition only adds.
-    expect(String(gym.COS_PACKS).split(",")).toEqual(gymPacks);
-    expect(String(gymWithOffers.COS_PACKS).split(",")).toEqual([...gymPacks, "offers"]);
-    expect(gym.COS_PRODUCT).toBe("gym");
-    expect(gymWithOffers.COS_PRODUCT).toBe("gym");
+    expect(String(plain.COS_PACKS).split(",")).toEqual(fixturePacks);
+    expect(String(withShop.COS_PACKS).split(",")).toEqual([...fixturePacks, "shop"]);
+    expect(plain.COS_PRODUCT).toBe("fixture");
+    expect(withShop.COS_PRODUCT).toBe("fixture");
     // A packs row by hand never widens a client with a product: its packs are derived.
-    expect(built(gymA, { COS_PRODUCT: "gym", COS_PACKS: "deals" }).COS_PACKS).toBe(gym.COS_PACKS);
+    expect(built(gymA, { COS_PRODUCT: "fixture", COS_PACKS: "deals" }).COS_PACKS).toBe(
+      plain.COS_PACKS,
+    );
     // A client not yet given a product keeps its old row until it is moved (step 5).
     expect(built(gymA, { COS_PACKS: "ticketing" }).COS_PACKS).toBe("ticketing");
     // A product the release does not have gives no packs from it.
@@ -294,30 +296,36 @@ describe("buildClientEnvironment", () => {
 
   it("follows a product that gains a pack and one that drops one (stage 81 step 4)", () => {
     // Two releases of one product, as code: the second gains Offers and drops Leads (retired).
-    const first: ProductLookup = (id) => (id === "crm" ? { packs: ["deals", "leads"] } : null);
+    const first: ProductLookup = (id) =>
+      id === "fixture-b" ? { packs: ["deals", "leads"] } : null;
     const next: ProductLookup = (id) =>
-      id === "crm" ? { packs: ["deals", "memberships", "offers"], retired: ["leads"] } : null;
+      id === "fixture-b" ? { packs: ["deals", "memberships", "offers"], retired: ["leads"] } : null;
     // Every client of it, whatever it adds, has the pack it gains at the next release.
     for (const additions of [undefined, "ticketing"]) {
-      expect(clientPacks("crm", additions, first)).toEqual(
+      expect(clientPacks("fixture-b", additions, first)).toEqual(
         ["deals", "leads", additions].filter(Boolean),
       );
-      expect(clientPacks("crm", additions, next)).toEqual(
+      expect(clientPacks("fixture-b", additions, next)).toEqual(
         ["deals", "memberships", "offers", additions].filter(Boolean),
       );
       // The dropped pack is retired for it: kept updated where installed.
-      expect(clientRetiredPacks("crm", additions, next)).toEqual(["leads"]);
+      expect(clientRetiredPacks("fixture-b", additions, next)).toEqual(["leads"]);
     }
     // A client that adds the dropped pack keeps it as an addition, not retired.
-    expect(clientPacks("crm", "leads", next)).toEqual(["deals", "memberships", "offers", "leads"]);
-    expect(clientRetiredPacks("crm", "leads", next)).toEqual([]);
+    expect(clientPacks("fixture-b", "leads", next)).toEqual([
+      "deals",
+      "memberships",
+      "offers",
+      "leads",
+    ]);
+    expect(clientRetiredPacks("fixture-b", "leads", next)).toEqual([]);
     // A client not yet given a product has none retired.
     expect(clientRetiredPacks(undefined, undefined, next)).toEqual([]);
   });
 
   it("derives a client's parts from its product and its additions (stage 91 step 4)", () => {
     const product: ProductLookup = (id) =>
-      id === "gym"
+      id === "fixture"
         ? {
             packs: ["bookings", "shop"],
             features: { bookings: ["waitlist"] },
@@ -325,23 +333,23 @@ describe("buildClientEnvironment", () => {
           }
         : null;
     // The product's parts; an addition `<pack>:<part>` turns one more on, never one off.
-    expect(clientParts("gym", undefined, product)).toEqual({
+    expect(clientParts("fixture", undefined, product)).toEqual({
       on: { bookings: ["waitlist"] },
       retired: { shop: ["giftCards", "layby"] },
     });
     expect(
-      clientParts("gym", "offers,shop:layby,bookings:waitlist,bookings:queue", product),
+      clientParts("fixture", "offers,shop:layby,bookings:waitlist,bookings:queue", product),
     ).toEqual({
       on: { bookings: ["waitlist", "queue"], shop: ["layby"] },
       retired: { shop: ["giftCards"] },
     });
     // An addition's parts are never packs.
-    expect(clientPacks("gym", "offers,shop:layby", product)).toEqual([
+    expect(clientPacks("fixture", "offers,shop:layby", product)).toEqual([
       "bookings",
       "shop",
       "offers",
     ]);
-    expect(clientRetiredPacks("gym", "bookings:queue", product)).toEqual([]);
+    expect(clientRetiredPacks("fixture", "bookings:queue", product)).toEqual([]);
     expect(additionsOf("offers, bookings:queue,offers")).toEqual({
       packs: ["offers"],
       parts: { bookings: ["queue"] },
@@ -361,10 +369,10 @@ describe("buildClientEnvironment", () => {
   it("never takes a client's retired packs from a registry row (stage 81 step 4)", () => {
     const built = buildClientEnvironment(manyClientEnv(), {
       client: gymA,
-      settings: { COS_PRODUCT: "gym", COS_RETIRED_PACKS: "deals" },
+      settings: { COS_PRODUCT: "fixture", COS_RETIRED_PACKS: "deals" },
     }) as unknown as Record<string, unknown>;
-    // The gym retires nothing, so the row is dropped rather than read.
-    expect("COS_RETIRED_PACKS" in built).toBe(false);
+    // The fixture retires Offers: the row is never read, the product's own list is what it gets.
+    expect(built.COS_RETIRED_PACKS).toBe("offers");
   });
 
   it("never carries another client's own setting, even one the deployment has", () => {

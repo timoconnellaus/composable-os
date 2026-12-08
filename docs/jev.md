@@ -730,7 +730,7 @@ model call.
   record-content placements on (`JUDGE_PLACEMENTS`); fresh installs leave them off. On a hosted
   deployment the code keeps them off whatever the layers say (`HOSTED_RECORD_CONTENT_ALLOWED`). For the SaaS
   (stage 10), where TypeSafe becomes our sub-processor, zero data retention is requested from
-  TypeSafe before any tenant can turn them on (`docs/saas-go-live.md`).
+  TypeSafe before any tenant can turn them on.
 
 ## The seam
 

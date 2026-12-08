@@ -174,3 +174,6 @@ built, as that ADR says; the review of step 1 added the bounded answers (B1, S1)
 - **Step 2 does not start until the timing is seen** (stage 66, suggested build order 1): if a page
   on a client's database is not acceptably close to D1, the owner decides before anything is built
   on it.
+
+## Amended 2026-12-08: replaced
+[ADR 1101](1101-postgres-the-only-database.md): `ClientDb` is replaced by a schema per client in Postgres and is deleted when stage 67 switches. This record and its measurements stay as the account of what was built and seen.

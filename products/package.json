@@ -7,6 +7,8 @@
   "description": "Products (stage 81, ADR 1002): what one kind of business runs, in code: its packs, its menu (stage 79, ADR 1000) and its words, and the check that holds each to every pack the release carries.",
   "exports": {
     ".": "./src/index.ts",
+    "./built": "./src/built.ts",
+    "./catalogue": "./catalogue.ts",
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {
@@ -14,6 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@composable-os/demo-data": "workspace:*",
     "@composable-os/sdk": "workspace:*"
   },
   "devDependencies": {
