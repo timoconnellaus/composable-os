@@ -177,11 +177,28 @@ function d1Registry(registry: D1Database): RegistryReader {
   };
 }
 
-function postgresRegistry(env: HostBindings, options: ClientDirectoryOptions): RegistryReader {
-  const binding = env.HYPERDRIVE as NonNullable<HostBindings["HYPERDRIVE"]>;
-  const connection = hyperdriveConnection(binding, {
+/** The connection to the fleet's Postgres database through `HYPERDRIVE`, one per binding. */
+function fleetConnection(env: object) {
+  const binding = (env as Partial<HostBindings>).HYPERDRIVE;
+  if (!binding?.connectionString) {
+    throw new Error("COS_REGISTRY is postgres without a HYPERDRIVE binding: no registry to read");
+  }
+  return hyperdriveConnection(binding, {
     onError: (error) => console.warn(`a Postgres connection ended: ${error.message}`),
   });
+}
+
+/**
+ * The registry's handle on a host whose registry is on Postgres (`registryKind` is
+ * `"postgres"`): for the registry's readers on a request's path besides the directory (cos-front's
+ * lookup, a workspace transfer's admission, the host's health). `registrySchema` is for tests.
+ */
+export function postgresRegistryOf(env: object, options: { registrySchema?: string } = {}): CrmDb {
+  return registryDb(fleetConnection(env), options.registrySchema ?? REGISTRY_SCHEMA);
+}
+
+function postgresRegistry(env: HostBindings, options: ClientDirectoryOptions): RegistryReader {
+  const connection = fleetConnection(env);
   const registry = registryDb(connection, options.registrySchema ?? REGISTRY_SCHEMA);
   const prefix = options.schemaPrefix ? { prefix: options.schemaPrefix } : {};
   return {

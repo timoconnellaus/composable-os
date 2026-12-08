@@ -87,7 +87,6 @@ beforeAll(async () => {
   admin = await createAdmin();
   await installPrograms(admin);
   const id = `usr_${unique("coach")}`;
-  const { env } = await import("cloudflare:workers");
   const now = new Date().toISOString();
   await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach', ?, 1, ?, ?, 'member')",
@@ -104,7 +103,6 @@ beforeAll(async () => {
 /** A staff account a human admin gave Programs' coach role (ADR 0889). */
 async function coachRole(): Promise<ActingUser> {
   const id = `usr_${unique("kim")}`;
-  const { env } = await import("cloudflare:workers");
   const now = new Date().toISOString();
   await rawSql.run(
     "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach Kim', ?, 1, ?, ?, 'member')",

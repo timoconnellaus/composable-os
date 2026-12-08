@@ -20,6 +20,7 @@ import {
   supportUserEmail,
   supportUserName,
 } from "@composable-os/core";
+import type { CrmDb } from "@composable-os/db";
 import { createCrmDb } from "@composable-os/db";
 
 export const SUPPORT_ENTER_PATH = "/support/enter";
@@ -32,7 +33,7 @@ export const SUPPORT_TOKEN_MAX_LIFETIME = 600;
 const CLOCK_SKEW = 60;
 
 export interface SupportEnv {
-  DB: D1Database;
+  DB: D1Database | CrmDb;
   BETTER_AUTH_SECRET?: string;
   /** Set in a client's environment on a host of many clients (ADR 0616). */
   COS_CLIENT_ID?: string;

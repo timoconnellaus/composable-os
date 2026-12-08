@@ -20,6 +20,7 @@ import { CompiledQuery } from "kysely";
 import type { PoolClient } from "pg";
 import pg from "pg";
 import type { CrmDb } from "./handle.ts";
+import { flag } from "./overlap.ts";
 import {
   assertSchemaName,
   createPostgresCrmDb,
@@ -30,7 +31,11 @@ import {
 import type { PostgresBaseline } from "./postgres-files.ts";
 import { splitPostgresStatements } from "./postgres-files.ts";
 import {
+  type ClientEnvironmentName,
   type ClientId,
+  type ClientRecord,
+  type ClientStatus,
+  type ClientTier,
   type RegistrySnapshot,
   registrySnapshotOf,
   stampOf,
@@ -245,4 +250,95 @@ export async function readPostgresSecretRows(
     raw(SECRET_ROWS_SQL.replace("?", "$1"), [validateClientId(client)]),
   );
   return result.rows;
+}
+
+// --- The registry's other readers on a request's path ------------------------------------------
+
+/** What cos-front reads of a web hostname: its client, that client's environment and status. */
+export interface WebHostnameRow {
+  client: string;
+  environment: string;
+  status: string;
+}
+
+/** The client a verified `web` hostname is of (cos-front's one exact lookup), or null. */
+export async function readPostgresWebHostname(
+  registry: CrmDb,
+  hostname: string,
+): Promise<WebHostnameRow | null> {
+  const result = await registry.query.executeQuery<WebHostnameRow>(
+    raw(
+      "SELECT h.client AS client, c.environment AS environment, c.status AS status FROM registry_hostnames h JOIN registry_clients c ON c.id = h.client WHERE h.hostname = $1 AND h.surface = 'web' AND h.verified",
+      [hostname],
+    ),
+  );
+  return result.rows[0] ?? null;
+}
+
+/** A client's record and status, as `readClient` (registry-writes.ts) reads it from D1; null when none. */
+export async function readPostgresClient(
+  registry: CrmDb,
+  id: ClientId,
+): Promise<(ClientRecord & { status: ClientStatus }) | null> {
+  const result = await registry.query.executeQuery<{
+    id: string;
+    environment: ClientEnvironmentName;
+    status: ClientStatus;
+    tier: ClientTier;
+    repository: string | null;
+    location_hint: DurableObjectLocationHint | null;
+    schema_version: number | string | null;
+    secret_generation: string | null;
+    imported: boolean;
+  }>(
+    raw(
+      "SELECT id, environment, status, tier, repository, location_hint, schema_version, secret_generation, imported FROM registry_clients WHERE id = $1",
+      [validateClientId(id)],
+    ),
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    id: row.id as ClientId,
+    environment: row.environment,
+    status: row.status,
+    tier: row.tier,
+    repository: row.repository,
+    locationHint: row.location_hint,
+    schemaVersion: row.schema_version === null ? null : Number(row.schema_version),
+    secretGeneration: row.secret_generation,
+    imported: flag(row.imported),
+  };
+}
+
+/**
+ * Whether a client has ever been served (`first_served_at` set): `null` when there is no such
+ * client, so a caller fails closed on it as on a served one.
+ */
+export async function readPostgresFirstServed(
+  registry: CrmDb,
+  id: ClientId,
+): Promise<{ served: boolean } | null> {
+  const result = await registry.query.executeQuery<{ served: boolean }>(
+    raw("SELECT first_served_at IS NOT NULL AS served FROM registry_clients WHERE id = $1", [
+      validateClientId(id),
+    ]),
+  );
+  const row = result.rows[0];
+  return row ? { served: flag(row.served) } : null;
+}
+
+/** Whether a run of `kind` for `client` (null: of the fleet) is unfinished. */
+export async function hasPostgresUnfinishedOperation(
+  registry: CrmDb,
+  kind: string,
+  client: string | null,
+): Promise<boolean> {
+  const result = await registry.query.executeQuery<{ id: string }>(
+    raw(
+      "SELECT id FROM registry_operations WHERE kind = $1 AND coalesce(client, '') = $2 AND finished_at IS NULL",
+      [kind, client ?? ""],
+    ),
+  );
+  return result.rows.length > 0;
 }
