@@ -11,7 +11,7 @@ import type { CrmDb } from "../src/handle.ts";
 import { applyMigrations } from "../src/migrate.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
-import { baselineStatements, read } from "./baseline-files.ts";
+import { baselineStatements, read } from "../testing/postgres-baseline.ts";
 
 /** Tables with rows on SQLite that the seeds leave out, as seeds.ts's NOT_SEEDED says. */
 const NOT_SEEDED = new Set(["sqlite_sequence", "core_meta"]);

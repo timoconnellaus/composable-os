@@ -21,6 +21,17 @@ export {
   type MigrationLevel,
   migrationNumber,
 } from "./migrate.ts";
+export { type CatalogueEntry, type CatalogueKind, catalogue, tableColumns } from "./catalogue.ts";
+export {
+  type Dialect,
+  dialectOf,
+  dialectSql,
+  dialectValue,
+  flag,
+  jsonColumn,
+  jsonColumnOf,
+  onPostgres,
+} from "./overlap.ts";
 export type * from "./schema.ts";
 
 /** Prefix every core table name carries. Extension tables use `x_<extension>_` instead. */

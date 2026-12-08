@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
-import { baselineStatements, read } from "./baseline-files.ts";
+import { baselineStatements, read } from "../testing/postgres-baseline.ts";
 
 /** The map's Postgres types as information_schema names them. */
 const DATA_TYPE: Record<string, string> = {

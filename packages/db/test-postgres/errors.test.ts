@@ -12,7 +12,7 @@ import {
   type PostgresConnection,
 } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
-import { baselineStatements } from "./baseline-files.ts";
+import { baselineStatements } from "../testing/postgres-baseline.ts";
 
 const pool = testPool(2);
 /** The pool, counting the connections taken: a unique index's columns are read once. */

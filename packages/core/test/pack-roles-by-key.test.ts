@@ -2,6 +2,7 @@
 // an admin sees one Coach, a holder gets both packs' parts added up whichever pack's spelling it
 // holds, and each part's limits hold on that pack's tools alone. Each pack alone still gives only
 // its own part. And the release never presents one label for two different roles (UI rule U13).
+import { jsonColumn } from "@composable-os/db";
 import { toManifest } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -360,11 +361,11 @@ describe("a part never widens another part (review of #571, M1)", () => {
 
 describe("the role's read (review of #571, L3)", () => {
   it("reads only what the role is held by, not whole manifests", async () => {
-    const { rows } = await sql<{ declared: string }>`
-      SELECT (${declaringParts(sql`${"staffmember"}`)}) AS declared
+    const { rows } = await sql<{ declared: unknown }>`
+      SELECT (${declaringParts(db.query, sql`${"staffmember"}`)}) AS declared
     `.execute(db.query);
-    const declared = rows[0]?.declared ?? "";
-    const parts = JSON.parse(declared) as { id: string }[];
+    const parts = jsonColumn<{ id: string }[]>(rows[0]?.declared ?? "[]");
+    const declared = JSON.stringify(parts);
     expect(parts.map((p) => p.id).sort()).toEqual(["bookings", "programs", "rostering"]);
     // The two manifests are well over 150 KB together; this is their roles and teams.
     expect(declared.length).toBeLessThan(20_000);
