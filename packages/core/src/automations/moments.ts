@@ -9,7 +9,7 @@
 // hours before its start with a three-hour reminder) is not.
 // The run's idempotency key is the record and the field's value, so each value is run once however
 // many ticks see it, and a record whose time changes is due again at its new time.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, dialectSql } from "@composable-os/db";
 import { MAX_MOMENT_MINUTES, type MomentMinutes, type ViewFilter } from "@composable-os/sdk";
 import { type Kysely, type RawBuilder, sql } from "kysely";
 import { registryFieldName } from "../extensions/naming.ts";
@@ -69,8 +69,30 @@ interface MinutesPlan {
   max: number;
 }
 
-const clamp = (column: RawBuilder<unknown>) =>
-  sql<number | null>`max(0, min(${MAX_MOMENT_MINUTES}, ${column}))`;
+/** The minutes between 0 and the most, null kept null (Postgres's least/greatest skip a null). */
+const clamp = (db: Kysely<CoreDatabase>, column: RawBuilder<unknown>) =>
+  dialectSql(db, {
+    postgres: () =>
+      sql<
+        number | null
+      >`CASE WHEN ${column} IS NULL THEN NULL ELSE greatest(0, least(${MAX_MOMENT_MINUTES}, ${column})) END`,
+    sqlite: () => sql<number | null>`max(0, min(${MAX_MOMENT_MINUTES}, ${column}))`,
+  });
+
+/** An instant (ISO text, or a `timestamptz` column) as a value both sides of a comparison share. */
+const instant = (db: Kysely<CoreDatabase>, value: unknown) =>
+  dialectSql(db, {
+    postgres: () => sql<number>`CAST(${value} AS timestamptz)`,
+    sqlite: () => sql<number>`julianday(${value})`,
+  });
+
+/** An instant as ISO text with milliseconds and `Z`, as `toISOString` writes it. */
+const isoOf = (db: Kysely<CoreDatabase>, value: unknown) =>
+  dialectSql(db, {
+    postgres: () =>
+      sql<string>`to_char(CAST(${value} AS timestamptz) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+    sqlite: () => sql<string>`strftime('%Y-%m-%dT%H:%M:%fZ', ${value})`,
+  });
 
 async function minutesPlan(
   db: Kysely<CoreDatabase>,
@@ -86,7 +108,7 @@ async function minutesPlan(
   const settingValue = minutes.setting ? asNumber(settings[minutes.setting]) : null;
   const setting = settingValue === null ? null : clampMinutes(settingValue);
   const orSetting = (own: RawBuilder<unknown>) =>
-    sql<number | null>`coalesce(${clamp(own)}, ${setting})`;
+    sql<number | null>`coalesce(${clamp(db, own)}, ${setting})`;
   if (!minutes.field)
     return { expr: sql<number | null>`${setting}`, join: null, max: setting ?? 0 };
   const parts = minutes.field.split(".");
@@ -109,7 +131,7 @@ async function minutesPlan(
   // The minute cron's own read, for the whole org (ADR 0244: automations act org-wide).
   const largest = (await (db as AnyDb)
     .selectFrom(visibleSource(orgReader(db), target, "t"))
-    .select(sql<number | null>`max(${clamp(sql.ref(`t.${column}`))})`.as("n"))
+    .select(sql<number | null>`max(${clamp(db, sql.ref(`t.${column}`))})`.as("n"))
     .executeTakeFirst()) as { n: number | null } | undefined;
   return {
     expr: orSetting(sql.ref(`t.${column}`)),
@@ -157,21 +179,21 @@ export async function recordsAtMoment(
   const from = new Date(sign < 0 ? now - lookback : now - lookback - span).toISOString();
   const until = new Date(sign < 0 ? now + span : now).toISOString();
   const anchor = sql.ref(`r.${anchorColumn}`);
-  const moment = sql<number>`julianday(${anchor}) + ${sign} * ${plan.expr} / 1440.0`;
-  const anchorIso = sql<string>`strftime('%Y-%m-%dT%H:%M:%fZ', ${anchor})`;
+  const moment = dialectSql(db, {
+    postgres: () =>
+      sql<number>`CAST(${anchor} AS timestamptz) + ${sql.raw(String(sign))} * CAST(${plan.expr} AS double precision) * interval '1 minute'`,
+    sqlite: () => sql<number>`julianday(${anchor}) + ${sign} * ${plan.expr} / 1440.0`,
+  });
+  const anchorIso = isoOf(db, anchor);
   let query = (db as AnyDb)
     .selectFrom(visibleSource(orgReader(db), def, "r"))
-    .select([
-      "r.id as id",
-      anchorIso.as("anchor"),
-      sql<string>`strftime('%Y-%m-%dT%H:%M:%fZ', ${moment})`.as("moment"),
-    ])
+    .select(["r.id as id", anchorIso.as("anchor"), isoOf(db, moment).as("moment")])
     .where(anchor, "is not", null)
-    .where(sql`julianday(${anchor})`, ">", sql`julianday(${from})`)
-    .where(sql`julianday(${anchor})`, "<=", sql`julianday(${until})`)
+    .where(instant(db, anchor), ">", instant(db, from))
+    .where(instant(db, anchor), "<=", instant(db, until))
     .where(plan.expr, "is not", null)
-    .where(sql<boolean>`${moment} <= julianday(${at.toISOString()})`)
-    .where(sql<boolean>`${moment} > julianday(${new Date(now - lookback).toISOString()})`);
+    .where(sql<boolean>`${moment} <= ${instant(db, at.toISOString())}`)
+    .where(sql<boolean>`${moment} > ${instant(db, new Date(now - lookback).toISOString())}`);
   if (plan.join) {
     query = query.leftJoin(
       visibleSource(orgReader(db), plan.join.target, "t"),
@@ -190,7 +212,7 @@ export async function recordsAtMoment(
   if (options.automationId) {
     // A record this automation already ran for at this value of the field (the run's key).
     query = query.where(
-      sql<boolean>`NOT EXISTS (SELECT 1 FROM core_automation_runs x WHERE x.automation_id = ${options.automationId} AND x.record_object = ${trigger.object} AND x.record_id = r.id AND json_extract(x.trigger, '$.key') = r.id || ':' || ${anchorIso})`,
+      sql<boolean>`NOT EXISTS (SELECT 1 FROM core_automation_runs x WHERE x.automation_id = ${options.automationId} AND x.record_object = ${trigger.object} AND x.record_id = r.id AND x.trigger ->> 'key' = r.id || ':' || ${anchorIso})`,
     );
   }
   const rows = (await query

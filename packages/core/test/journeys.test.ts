@@ -159,12 +159,12 @@ beforeAll(async () => {
   );
   await invoke("journey.settings.update", { replyToUserIds: [admin.id] }, context(admin));
   await rawSql.run(
-    "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('routine_mail', ?, ?)",
+    "INSERT INTO core_settings (key, value, updated_at) VALUES ('routine_mail', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     JSON.stringify({ siteOrigin: "https://gym.example" }),
     new Date().toISOString(),
   );
   await rawSql.run(
-    "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('org_name', ?, ?)",
+    "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_name', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
     JSON.stringify("Fixture Gym"),
     new Date().toISOString(),
   );
@@ -409,7 +409,7 @@ describe("publishing (criterion 6)", () => {
 
     // The adjudicator, sure and active, never approves it.
     await rawSql.run(
-      "INSERT OR REPLACE INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?)",
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('adjudicator', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
       JSON.stringify({ mode: "active", threshold: 0.5, enabledAt: "2000-01-01T00:00:00.000Z" }),
       new Date().toISOString(),
     );
@@ -747,8 +747,9 @@ describe("the review of PR #378", () => {
     );
     await expect(
       rawSql.run(
-        `INSERT OR REPLACE INTO core_journey_entry (id, journey_id, version_id, person_id, state,
-          step, entered_at, entered_by, cause_standing) VALUES (?, ?, ?, ?, 'active', ?, ?, 'person', 'person')`,
+        `INSERT INTO core_journey_entry (id, journey_id, version_id, person_id, state,
+          step, entered_at, entered_by, cause_standing) VALUES (?, ?, ?, ?, 'active', ?, ?, 'person', 'person')
+          ON CONFLICT (id) DO UPDATE SET state = excluded.state, step = excluded.step`,
         entryId,
         id,
         row?.version_id,
@@ -763,7 +764,7 @@ describe("the review of PR #378", () => {
     );
     await expect(
       rawSql.run(
-        "INSERT OR REPLACE INTO core_journey_step_log (id, entry_id, step, at, what) VALUES (?, ?, ?, ?, 'sent')",
+        "INSERT INTO core_journey_step_log (id, entry_id, step, at, what) VALUES (?, ?, ?, ?, 'sent') ON CONFLICT (id) DO UPDATE SET what = excluded.what",
         log?.id,
         entryId,
         log?.step,
@@ -845,35 +846,38 @@ describe("the review of PR #378", () => {
 describe("cost (criterion 16): a manual entry of 500 people", () => {
   /** Each statement's bound variables, for one call. */
   let ran: number[] = [];
-  const counted = new Proxy(env.DB, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (query: string) => {
-          const statement = target.prepare(query);
-          return new Proxy(statement, {
-            get(inner, name) {
-              if (name === "bind") {
-                return (...values: unknown[]) => {
-                  ran.push(values.length);
-                  return inner.bind(...values);
-                };
-              }
-              const value = Reflect.get(inner, name);
-              if (typeof value === "function") {
-                if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                  ran.push(0);
+  // Built in the case, not at load: the Postgres run has no env.DB (a D1 meter; on Postgres this
+  // case waits for the foundation's statement meter).
+  const counted = () =>
+    new Proxy(env.DB, {
+      get(target, key) {
+        if (key === "prepare") {
+          return (query: string) => {
+            const statement = target.prepare(query);
+            return new Proxy(statement, {
+              get(inner, name) {
+                if (name === "bind") {
+                  return (...values: unknown[]) => {
+                    ran.push(values.length);
+                    return inner.bind(...values);
+                  };
                 }
-                return value.bind(inner);
-              }
-              return value;
-            },
-          });
-        };
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
+                const value = Reflect.get(inner, name);
+                if (typeof value === "function") {
+                  if (name === "all" || name === "first" || name === "run" || name === "raw") {
+                    ran.push(0);
+                  }
+                  return value.bind(inner);
+                }
+                return value;
+              },
+            });
+          };
+        }
+        const value = Reflect.get(target, key);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
 
   it("runs a handful of statements, each with few bound variables", async () => {
     const id = await liveJourney();
@@ -898,7 +902,7 @@ describe("cost (criterion 16): a manual entry of 500 people", () => {
     const out = await invoke(
       "journey.enter",
       { id, personIds: ids },
-      context(admin, { db: createCrmDb(counted) }),
+      context(admin, { db: createCrmDb(counted()) }),
     );
     expect(out.entered).toHaveLength(500);
     expect(Math.max(...ran)).toBeLessThanOrEqual(100);

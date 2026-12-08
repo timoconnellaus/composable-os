@@ -20,7 +20,7 @@
 //
 // Staff audience only: nothing here is open to customers or the public.
 
-import { flag, jsonColumn } from "@composable-os/db";
+import { dialectSql, flag, jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
@@ -856,8 +856,9 @@ export const journeyPublish = defineOperation({
       id: newId("journeyVersion"),
       journey_id: row.id,
       number: (latest?.number ?? 0) + 1,
-      // The stored working copy as it is: the insert trigger compares it at commit.
-      definition: row.draft,
+      // The stored working copy as it is: the insert trigger compares it at commit (Postgres
+      // reads jsonb parsed, so it goes back as its JSON).
+      definition: typeof row.draft === "string" ? row.draft : JSON.stringify(row.draft),
       summary: journeySummary(definition, row.kind),
       hash: draftHash,
       draft_rev: input.draftRev,
@@ -1362,16 +1363,14 @@ export const journeySettingsUpdate = defineOperation({
     // put back what the other changed (a stale read of "send on their own" included).
     const changes: [string, unknown][] = [
       ...(input.sendOnOwn !== undefined
-        ? [["$.sendOnOwn", input.sendOnOwn] as [string, unknown]]
+        ? [["sendOnOwn", input.sendOnOwn] as [string, unknown]]
         : []),
-      ...(input.weekCap !== undefined ? [["$.weekCap", input.weekCap] as [string, unknown]] : []),
-      ...(input.replyToUserIds !== undefined ? [["$.replyTo", replyTo] as [string, unknown]] : []),
-      ["$.updatedAt", ctx.now],
-      ["$.updatedBy", ctx.user.id],
+      ...(input.weekCap !== undefined ? [["weekCap", input.weekCap] as [string, unknown]] : []),
+      ...(input.replyToUserIds !== undefined ? [["replyTo", replyTo] as [string, unknown]] : []),
+      ["updatedAt", ctx.now],
+      ["updatedBy", ctx.user.id],
     ];
-    const args = sql.join(
-      changes.map(([path, value]) => sql`${path}, json(${JSON.stringify(value)})`),
-    );
+    const patch = JSON.stringify(Object.fromEntries(changes));
     ctx.write(
       ctx.db
         .insertInto("core_settings")
@@ -1380,7 +1379,14 @@ export const journeySettingsUpdate = defineOperation({
       ctx.db
         .updateTable("core_settings")
         .set({
-          value: sql<string>`json_set(CASE WHEN json_valid(value) THEN value ELSE '{}' END, ${args})`,
+          value: dialectSql(ctx.db, {
+            postgres: () => sql<string>`(CASE WHEN jsonb_typeof(value) = 'object' THEN value
+              ELSE CAST('{}' AS jsonb) END) || CAST(${patch} AS jsonb)`,
+            sqlite: () =>
+              sql<string>`json_set(CASE WHEN json_valid(value) THEN value ELSE '{}' END, ${sql.join(
+                changes.map(([key, value]) => sql`${`$.${key}`}, json(${JSON.stringify(value)})`),
+              )})`,
+          }),
           updated_at: ctx.now,
           updated_by: ctx.user.id,
         })

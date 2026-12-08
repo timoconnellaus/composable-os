@@ -4,6 +4,7 @@
 // integration host's flag gives that default, only for the sign-in kind the gatekeeper gave, and
 // the approval policy and the floor still decide. The runner's side is
 // apps/runner/test-two-clients/host-mail.test.ts.
+import { flag } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -72,7 +73,7 @@ function signIn(overrides: Partial<OutboundSubmission> = {}, tag = "email.signin
 // Storage is the file's: each test starts with the kind as migration 0491 leaves it.
 beforeEach(async () => {
   await rawSql.run(
-    "UPDATE core_outbound_kind SET auto_approve = 0, updated_by = NULL WHERE tag = 'email.signin'",
+    "UPDATE core_outbound_kind SET auto_approve = false, updated_by = NULL WHERE tag = 'email.signin'",
   );
 });
 
@@ -104,7 +105,10 @@ describe("the sign-in kind's switch", () => {
       .select(["auto_approve", "updated_by"])
       .where("tag", "=", "email.signin")
       .executeTakeFirstOrThrow();
-    expect(row).toEqual({ auto_approve: 0, updated_by: null });
+    expect({ ...row, auto_approve: flag(row.auto_approve) }).toEqual({
+      auto_approve: false,
+      updated_by: null,
+    });
   });
 });
 
