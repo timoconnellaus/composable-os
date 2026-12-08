@@ -11,6 +11,7 @@ import {
   type CoreInvoiceTable,
   type CoreQuoteTable,
   flag,
+  jsonColumn,
 } from "@composable-os/db";
 import type { Compilable, Kysely, Selectable } from "kysely";
 import { z } from "zod";
@@ -326,9 +327,9 @@ export const invoiceOutput = documentBase.extend({
     .describe("Once issued (invoice.get): its order's money"),
 });
 
-const parseRates = (json: string) => {
+const parseRates = (json: unknown) => {
   try {
-    return z.array(rateTotalOutput).parse(JSON.parse(json));
+    return z.array(rateTotalOutput).parse(jsonColumn(json));
   } catch {
     return [];
   }

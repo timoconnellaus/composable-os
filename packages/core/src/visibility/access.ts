@@ -251,7 +251,7 @@ function pointersSql(
     const bound = resolved.until.date ? query.now.slice(0, 10) : query.now;
     const op = resolved.until.date ? sql`>=` : sql`>`;
     conditions.push(
-      sql`(${sql.ref(resolved.until.column)} IS NULL OR ${sql.ref(resolved.until.column)} = '' OR ${sql.ref(resolved.until.column)} ${op} ${bound})`,
+      sql`(${sql.ref(resolved.until.column)} IS NULL OR CAST(${sql.ref(resolved.until.column)} AS text) = '' OR ${sql.ref(resolved.until.column)} ${op} ${bound})`,
     );
   }
   return sql<{

@@ -31,6 +31,7 @@ import {
   VISITOR_ADDRESS_HEADER,
 } from "../src/server/http/bound.ts";
 import { boundReadLimit, boundTestEnv, boundWriteLimit } from "./bound-env.ts";
+import { rawSql } from "./database.ts";
 import { ORIGIN, testEnv } from "./mcp-helpers.ts";
 
 const read = memoryRateLimit(10_000);
@@ -152,11 +153,10 @@ describe("the client-app binding: the client app's word", () => {
     await handleBound(readCall("https://host", { [VISITOR_ADDRESS_HEADER]: "everyone" }), apiEnv);
     expect(shared.hits("public:app:client-app:stock.get")).toBe(before + 2);
     const day = new Date().toISOString().slice(0, 10);
-    const notice = await env.DB.prepare(
+    const notice = await rawSql.first<{ title: string; body: string }>(
       "SELECT title, body FROM core_notifications WHERE dedupe_key = ? LIMIT 1",
-    )
-      .bind(`${NO_VISITOR_NOTICE}${day}`)
-      .first<{ title: string; body: string }>();
+      `${NO_VISITOR_NOTICE}${day}`,
+    );
     // Told only when there is an admin to tell; the fix is named when there is.
     if (notice) expect(notice.body).toContain("forVisitor");
   });

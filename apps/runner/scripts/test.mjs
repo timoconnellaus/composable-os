@@ -24,9 +24,14 @@ const extras = [
 ];
 const shardOf = (j) => ((((j + n - extras.length) % n) + n) % n) + 1;
 
+// The files listed to run on Postgres (vitest.postgres.config.ts, stage 67 step 10), split by the
+// same shard flag as the main suite; left out when files are named. It needs a Postgres:
+// `node scripts/postgres.mjs` locally, the service container in CI.
+const named = rest.some((arg) => !arg.startsWith("-"));
 const runs = [
   ["node", "scripts/bundle.mjs"],
   ["vitest", "run", ...args],
+  ...(named ? [] : [["vitest", "run", "--config", "vitest.postgres.config.ts", ...args]]),
   ...extras.flatMap((cmds, j) => (shardOf(j) === i ? cmds : [])),
 ];
 for (const [cmd, ...cmdArgs] of runs) {

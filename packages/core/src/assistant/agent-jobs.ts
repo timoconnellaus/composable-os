@@ -2,7 +2,7 @@
 // Durable Objects. Starting a job only writes a queued row; a slot is taken here, in one statement,
 // so the limits hold however many jobs start at once, and a job that frees a slot starts the next.
 import type { JobBudget } from "@composable-os/agent-core";
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonColumnOf } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { ConfigError } from "../errors.ts";
@@ -46,7 +46,7 @@ export async function loadAgentSettings(db: Kysely<CoreDatabase>): Promise<Agent
     .executeTakeFirst();
   if (!row) return DEFAULT_AGENT_SETTINGS;
   try {
-    return agentSettingsSchema.parse(JSON.parse(row.value));
+    return agentSettingsSchema.parse(jsonColumnOf(db, row.value));
   } catch {
     return DEFAULT_AGENT_SETTINGS;
   }

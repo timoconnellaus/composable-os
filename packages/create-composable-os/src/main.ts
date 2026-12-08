@@ -381,6 +381,7 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       "without-secrets",
       "skip-staging",
       "take-over",
+      "backup-taken",
       "desk",
       "adopt",
       "no-wait",
@@ -416,6 +417,8 @@ export interface Env {
   COS_AI_ADMIN_TOKEN?: string;
   /** Where the operator's Worker answers instead of its workers.dev address (tests). */
   COS_OPERATOR_ORIGIN?: string;
+  /** A fleet on Postgres (stage 67 step 11): the fleet database's connection string, for its registry. */
+  COS_FLEET_DATABASE_URL?: string;
   /** The staging check's forced failure of `cos fleet upgrade` (fleet/forced-failure.ts). */
   COS_FLEET_FORCE_FAILURE?: string;
   /** Set by GitHub Actions: the forced failure is refused outside the staging check's run. */

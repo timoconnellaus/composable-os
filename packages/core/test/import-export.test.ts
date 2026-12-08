@@ -196,7 +196,7 @@ describe("import.csv: people", () => {
 
     expect(
       await count(
-        "SELECT COUNT(*) AS n FROM core_person_emails WHERE email LIKE ? AND live = 1",
+        "SELECT COUNT(*) AS n FROM core_person_emails WHERE email LIKE ? AND live",
         `${run}.%`,
       ),
     ).toBe(5000);
@@ -280,7 +280,7 @@ describe("import.csv: people", () => {
       context(user),
     );
     await rawSql.run(
-      "INSERT INTO core_affiliation (id, person_id, organisation_id, title, is_current, is_primary, created_at, updated_at) VALUES (?, ?, ?, 'Engineer', 1, 1, ?, ?)",
+      "INSERT INTO core_affiliation (id, person_id, organisation_id, title, is_current, is_primary, created_at, updated_at) VALUES (?, ?, ?, 'Engineer', true, true, ?, ?)",
       `aff_${unique("A")}`,
       person.id,
       org.id,
@@ -641,8 +641,9 @@ describe("export.csv", () => {
     expect(second.csv).toContain("'=Boss");
     expect(
       await count(
+        // Addresses are kept lower case; SQLite's LIKE ignores case, Postgres's does not.
         "SELECT COUNT(*) AS n FROM rec_person WHERE job_title = '=Boss' AND primary_email LIKE ?",
-        `${tag}.%`,
+        `${tag.toLowerCase()}.%`,
       ),
     ).toBe(12);
   });

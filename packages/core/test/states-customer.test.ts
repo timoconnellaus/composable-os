@@ -37,7 +37,7 @@ async function booking(holder: string): Promise<string> {
 
 async function history(id: string) {
   const results = await rawSql.all(
-    "SELECT position_id, entered_as, entered_by FROM core_transition_history WHERE object_type = ? AND record_id = ? ORDER BY entered_at, rowid",
+    "SELECT position_id, entered_as, entered_by FROM core_transition_history WHERE object_type = ? AND record_id = ? ORDER BY entered_at, id",
     BOOKING,
     id,
   );

@@ -1,11 +1,11 @@
 // Stage 66 step 5 (criterion 5, ADR 0617): what core keeps at module level is kept per client.
-// Two clients' databases in one isolate (the suite's own, `env.DB`, and test/other-client.ts's),
+// Two clients' databases in one isolate (the suite's own, `db`, and test/other-client.ts's),
 // each in its own scope as a many-client host's entries run them: a test per cache, each failing
 // if the cache were one value for the isolate, plus the refusal of code outside every scope and
 // the single-client path (no store) unchanged.
 
-import { env } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { databaseOf } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cachedContent, setContentCacheStore } from "../src/content/cache.ts";
 import { cacheApiWidgetCache, memoryWidgetCache, widgetCacheKey } from "../src/dashboards/cache.ts";
@@ -44,7 +44,7 @@ import {
   otherDb,
 } from "./other-client.ts";
 
-const OWN: ClientScope = { database: env.DB, client: "own-client" };
+const OWN: ClientScope = { database: databaseOf(db), client: "own-client" };
 const asOwnClient = <T>(run: () => T) => runInClientScope(OWN, run);
 
 /** Lets the other side of a `Promise.all` run between two steps. */
@@ -173,8 +173,8 @@ describe.skipIf(clientScopesHeld())("module-level state on a host that serves ma
     });
     try {
       // Two clients whose databases hold the same epoch and generation (one copied from the other).
-      const live = { database: env.DB, client: "live:gym-one" };
-      const copied = { database: env.DB, client: "live:gym-two" };
+      const live = { database: databaseOf(db), client: "live:gym-one" };
+      const copied = { database: databaseOf(db), client: "live:gym-two" };
       const read = (who: string) => () =>
         cachedContent(db.query, object, { q: 1 }, async () => who);
       expect(await runInClientScope(live, read("gym-one"))).toBe("gym-one");
@@ -182,7 +182,7 @@ describe.skipIf(clientScopesHeld())("module-level state on a host that serves ma
       expect(await runInClientScope(live, read("again"))).toBe("gym-one");
       expect(stored.size).toBe(2);
       // A scope that names no client caches nothing in the zone's cache.
-      const unnamed = { database: env.DB, client: null };
+      const unnamed = { database: databaseOf(db), client: null };
       expect(await runInClientScope(unnamed, read("unnamed"))).toBe("unnamed");
       expect(stored.size).toBe(2);
     } finally {

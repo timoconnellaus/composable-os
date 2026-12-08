@@ -74,9 +74,11 @@ async function supportSession(
 
 async function setupOpen(): Promise<boolean> {
   try {
-    const row = await requestEnv().DB.prepare("SELECT status FROM core_setup WHERE id = 1").first<{
-      status: string;
-    }>();
+    const row = await createCrmDb(requestEnv().DB)
+      .query.selectFrom("core_setup")
+      .select("status")
+      .where("id", "=", 1)
+      .executeTakeFirst();
     return row?.status === "pending" || row?.status === "in_progress";
   } catch {
     // Before migration 0161 there is no wizard.

@@ -4,6 +4,7 @@
 // marks `fixed` (its code relies on them) can be relabelled, recoloured and reordered, not removed.
 // fieldOptions.add appends one option from a field's picker (UI rule U4) inside the write, so it
 // never undoes an edit made since the picker loaded.
+import { dialectSql } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
@@ -233,12 +234,22 @@ export const fieldOptionsAdd = defineOperation({
           oc
             .columns(["object_type", "field"])
             .doUpdateSet({
-              options: sql<string>`json_insert(core_field_options.options, '$[#]', json(${json}))`,
+              options: dialectSql(ctx.db, {
+                postgres: () =>
+                  sql<string>`core_field_options.options || jsonb_build_array(CAST(${json} AS jsonb))`,
+                sqlite: () =>
+                  sql<string>`json_insert(core_field_options.options, '$[#]', json(${json}))`,
+              }),
               updated_at: ctx.now,
               updated_by: ctx.user.id,
             })
             .where(
-              sql<boolean>`not exists (select 1 from json_each(core_field_options.options) where json_extract(json_each.value, '$.value') = ${value})`,
+              dialectSql(ctx.db, {
+                postgres: () =>
+                  sql<boolean>`not exists (select 1 from jsonb_array_elements(core_field_options.options) as o(value) where o.value ->> 'value' = ${value})`,
+                sqlite: () =>
+                  sql<boolean>`not exists (select 1 from json_each(core_field_options.options) where json_extract(json_each.value, '$.value') = ${value})`,
+              }),
             ),
         ),
     );

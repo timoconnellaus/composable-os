@@ -2,7 +2,7 @@
 // asked to stop (a STOP reply to a text; a provider's "unsubscribed" for an email), tied to no
 // Person and kept after erase, so it is never sent to again whoever it is entered on. START from
 // the number takes its row off. Only hashes: never the address or the number.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { mailboxKey } from "../customers/limits.ts";
 import { sha256Hex } from "../digest.ts";
@@ -54,7 +54,7 @@ async function readSalt(db: Db): Promise<string> {
       .executeTakeFirstOrThrow();
   }
   try {
-    return String(JSON.parse(row.value));
+    return String(jsonColumnOf(db, row.value));
   } catch {
     return "";
   }

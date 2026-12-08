@@ -4,9 +4,10 @@
 // writer (the operations, and migration 1232's triggers behind them). A kind's template fills the
 // note's body from its sections. An AI may draft a kind's name and template, which waits for a
 // person who holds notes:manage, and never sets its levels or retires one.
+import { onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type Actor, invoke, PendingApprovalError } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -126,8 +127,10 @@ describe("a note written from a kind", () => {
     expect(note.body).toBe(`**Worked on**\n\nFront ${word}\n\n**Next time**\n\nHeavier`);
     // The template's text is in no audit row: the note is kept to the client's coaches.
     const held = await rawSql.first<{ n: number }>(
-      `SELECT COUNT(*) AS n FROM core_audit WHERE instr(coalesce(input, ''), ?1) > 0
-         OR instr(coalesce(result, ''), ?1) > 0`,
+      // instr on D1, strpos on Postgres; the JSON columns as their text.
+      `SELECT COUNT(*) AS n FROM core_audit
+         WHERE ${onPostgres(db) ? "strpos" : "instr"}(coalesce(CAST(input AS text), ''), ?1) > 0
+         OR ${onPostgres(db) ? "strpos" : "instr"}(coalesce(CAST(result AS text), ''), ?1) > 0`,
       word,
     );
     expect(Number(held?.n)).toBe(0);

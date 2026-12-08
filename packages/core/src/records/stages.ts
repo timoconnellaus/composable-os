@@ -196,7 +196,7 @@ async function defaultGroup(
       .executeTakeFirst(),
   ]);
   const value =
-    (stored ? (JSON.parse(stored.value) as Record<string, unknown>)[setting] : undefined) ??
+    (stored ? jsonColumn<Record<string, unknown>>(stored.value)[setting] : undefined) ??
     (installed
       ? (jsonColumn(installed.manifest) as { settings?: Record<string, { default?: unknown }> })
           .settings?.[setting]?.default

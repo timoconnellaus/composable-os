@@ -30,7 +30,7 @@
 // of the documents; the orders and passes read at most 50 ids each. Personal links: one statement
 // for the family's live links (soonest to expire, at most ten), then their forms together.
 
-import { flag } from "@composable-os/db";
+import { dialectSql, flag, jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { versionIntact } from "../agreements/documents.ts";
 import {
@@ -355,7 +355,7 @@ export async function attentionOf(
             THEN a.prev_zone ELSE a.zone END), 0) AS used
     FROM core_allowance a
     WHERE (a.person_id = ${me} OR a.person_id IN (${dependantsSql(me)}))
-      AND a.live = 1 AND a.trashed = 0 AND a.uses IS NOT NULL
+      AND a.live AND NOT a.trashed AND a.uses IS NOT NULL
       AND (CASE WHEN a.applies_from IS NOT NULL AND a.applies_from > ${now}
         THEN a.prev_per ELSE a.per END) = 'total'
     ORDER BY a.object_type, a.record_id`.execute(ctx.db);
@@ -387,7 +387,12 @@ export async function attentionOf(
       .slice(0, budget);
     budget -= ids.length;
     const title = listable.titleColumn ? sql.ref(listable.titleColumn) : sql`NULL`;
-    const query = sql`SELECT json_group_array(json_array(id, ${title}))
+    const rowsOf = dialectSql(ctx.db, {
+      postgres: () =>
+        sql`coalesce(jsonb_agg(jsonb_build_array(id, ${title})), CAST('[]' AS jsonb))`,
+      sqlite: () => sql`json_group_array(json_array(id, ${title}))`,
+    });
+    const query = sql`SELECT ${rowsOf}
         FROM ${visibleSource(ctx, definition)} WHERE id IN (${sql.join(ids)})`;
     columns.push({ object, query, parameters: query.compile(ctx.db).parameters.length });
   }
@@ -404,13 +409,13 @@ export async function attentionOf(
     }
   }
   for (const chunk of statements) {
-    const result = await sql<Record<string, string | null>>`SELECT ${sql.join(
+    const result = await sql<Record<string, unknown>>`SELECT ${sql.join(
       chunk.map((column, n) => sql`(${column.query}) AS ${sql.ref(`c${n}`)}`),
     )}`.execute(ctx.db);
     const row = result.rows[0] ?? {};
     for (const [n, column] of chunk.entries()) {
       const label = getObject(column.object)?.label ?? column.object;
-      const found = JSON.parse(row[`c${n}`] ?? "[]") as [string, unknown][];
+      const found = jsonColumn<[string, unknown][]>(row[`c${n}`] ?? "[]");
       for (const [id, title] of found) {
         visible.set(
           `${column.object}\u0000${id}`,

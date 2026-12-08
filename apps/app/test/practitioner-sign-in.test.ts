@@ -17,6 +17,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { type ApiEnv, handleApi, handlePractitionerAuth } from "../src/server/http/api.ts";
 import { handleBound } from "../src/server/http/bound.ts";
 import type { McpEnv } from "../src/server/mcp/handler.ts";
+import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, type TestUser, testEnv, unique } from "./mcp-helpers.ts";
 
 const CUSTOMER_SECRET = "customer-secret-for-practitioners-321";
@@ -241,7 +242,7 @@ describe("three hats, three sign-ins (criteria 2 and 8)", () => {
     // The staff account: signed up with the address (the fixture's own sign-up helper makes a
     // random one, so it is changed to this one).
     const coach = await signUp(apiEnv, "member");
-    await env.DB.prepare("UPDATE core_user SET email = ? WHERE id = ?").bind(email, coach.id).run();
+    await rawSql.run("UPDATE core_user SET email = ? WHERE id = ?", email, coach.id);
     const member = await customerCookie(email);
     const made = await invoke(
       "practitioner.invite",

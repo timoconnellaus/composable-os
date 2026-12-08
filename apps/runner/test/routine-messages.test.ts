@@ -34,6 +34,7 @@ import { createCrmDb } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
 const packFiles = (glob: Record<string, string>) =>
@@ -155,13 +156,10 @@ interface Row {
   error: string | null;
 }
 const rowsOf = async (recordId: string, runId?: string): Promise<Row[]> =>
-  (
-    await env.DB.prepare(
-      `SELECT * FROM core_routine_mail WHERE record_id = ?${runId ? " AND run_id = ?" : ""} ORDER BY channel, created_at`,
-    )
-      .bind(...(runId ? [recordId, runId] : [recordId]))
-      .all<Row>()
-  ).results;
+  await rawSql.all<Row>(
+    `SELECT * FROM core_routine_mail WHERE record_id = ?${runId ? " AND run_id = ?" : ""} ORDER BY channel, created_at`,
+    ...(runId ? [recordId, runId] : [recordId]),
+  );
 
 async function member(label: string): Promise<CustomerPrincipal & { email: string }> {
   const tag = unique(label).toLowerCase();
@@ -173,11 +171,14 @@ async function member(label: string): Promise<CustomerPrincipal & { email: strin
   );
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { kind: "customer", customerId, personId: person.id, email };
 }
 
@@ -226,13 +227,17 @@ async function booking(label: string, classId?: string) {
 async function runOf(automation: string, bookingId: string, triggerType: string): Promise<string> {
   const id = newId("automationRun");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_automation_runs (id, automation_id, extension_id, trigger, record_object,
        record_id, status, started_at, updated_at)
      VALUES (?, ?, 'bookings', ?, 'bookings.booking', ?, 'running', ?, ?)`,
-  )
-    .bind(id, `bookings.${automation}`, JSON.stringify({ type: triggerType }), bookingId, now, now)
-    .run();
+    id,
+    `bookings.${automation}`,
+    JSON.stringify({ type: triggerType }),
+    bookingId,
+    now,
+    now,
+  );
   return id;
 }
 
@@ -267,11 +272,12 @@ const prepare = (
   });
 
 const setting = (key: string, value: unknown) =>
-  env.DB.prepare(
+  rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value), new Date().toISOString())
-    .run();
+    key,
+    JSON.stringify(value),
+    new Date().toISOString(),
+  );
 
 beforeAll(async () => {
   introspector = await introspectWorkflow(env.AUTOMATION_WORKFLOW);
@@ -580,9 +586,10 @@ describe("quiet hours (ADR 0676)", { timeout: 60_000 }, () => {
     expect(released.ready.map((r) => r.id)).not.toContain(textOf(early));
     const status = async (id: string | undefined) =>
       (
-        await env.DB.prepare("SELECT status FROM core_routine_mail WHERE id = ?")
-          .bind(id)
-          .first<{ status: string }>()
+        await rawSql.first<{ status: string }>(
+          "SELECT status FROM core_routine_mail WHERE id = ?",
+          id,
+        )
       )?.status;
     expect(await status(textOf(early))).toBe("expired");
     expect(await status(textOf(later))).toBe("ready");
@@ -636,23 +643,28 @@ describe("a host kind's email, from host code (ADR 0670)", { timeout: 60_000 }, 
     const email = `${unique("buyer").toLowerCase()}@buyers.test`;
     const order = `ord_${unique("o")}`;
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_order (id, state, email, currency, total, paid, placed_as, created_at, updated_at)
        VALUES (?, 'paid', ?, 'AUD', 2500, 2500, 'public', ?, ?)`,
-    )
-      .bind(order, email, now, now)
-      .run();
+      order,
+      email,
+      now,
+      now,
+    );
     const { valueHash } = await import("../../../packages/core/src/routine-mail/marks.ts");
     for (const [field, value, standing] of [
       ["$created", "", "host"],
       ["total", 2500, "default"],
       ["currency", "AUD", "default"],
     ] as const) {
-      await env.DB.prepare(
+      await rawSql.run(
         "INSERT INTO core_value_mark (object_type, record_id, field, value_hash, standing, at) VALUES ('order', ?, ?, ?, ?, ?)",
-      )
-        .bind(order, field, await valueHash(value), standing, now)
-        .run();
+        order,
+        field,
+        await valueHash(value),
+        standing,
+        now,
+      );
     }
     const result = await sendHostRoutineMessage(
       { db: db.query, integrations },
@@ -787,11 +799,10 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
   const PUBLIC = { kind: "public" } as const;
   /** The org email connection's sender, as the integration host names it. */
   const sender = async () => {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ resources: string }>(
       "SELECT resources FROM core_integration_connection WHERE id = ?",
-    )
-      .bind(mailConnection)
-      .first<{ resources: string }>();
+      mailConnection,
+    );
     return (JSON.parse(row?.resources ?? "[]") as { key: string }[])[0]?.key as string;
   };
   const reminder = async (b: { bookingId: string; who: { personId: string } }) => {

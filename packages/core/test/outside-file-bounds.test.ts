@@ -104,7 +104,7 @@ async function persons(tag: string, n: number) {
     NOW,
   );
   await rawSql.run(
-    `${series} INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) SELECT 'eml_' || ?1 || '_' || i, 'per_' || ?1 || '_' || i, 'p' || i || '@' || ?1 || '.example.com', 1, 0, ?2 FROM s`,
+    `${series} INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) SELECT 'eml_' || ?1 || '_' || i, 'per_' || ?1 || '_' || i, 'p' || i || '@' || ?1 || '.example.com', true, 0, ?2 FROM s`,
     tag,
     NOW,
   );

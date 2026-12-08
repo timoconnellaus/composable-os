@@ -8,7 +8,7 @@
 //   nothing, and two sign-ins racing on one invite make one account.
 // - An invite never applies to an account that exists: it is refused at invite, and the code
 //   sign-in of an existing account is that account's own.
-import type { CoreDatabase, UserRole } from "@composable-os/db";
+import { type CoreDatabase, flag, type UserRole } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { parseGrants } from "./pack-roles.ts";
@@ -72,7 +72,7 @@ export async function staffMayGetCode(
   if (account) {
     return (
       account.kind === "human" &&
-      Boolean(account.email_verified) &&
+      flag(account.email_verified) &&
       !account.deactivated_at &&
       !account.support_grant_id
     );

@@ -23,7 +23,7 @@
 // on at the next tick (what was sent is found and skipped); the day's marker is written with the
 // run that finishes it. Nothing here is read by an extension: the pack declares the words and
 // never learns who was told.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, dialectSql, onPostgres } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
@@ -45,6 +45,7 @@ import {
   type StaffAccount,
   shippedGrantable,
 } from "./acknowledge.ts";
+import { jsonList } from "./common.ts";
 
 /** The local hour from which the day's notices go out. */
 export const ACK_NOTICE_HOUR = 7;
@@ -99,9 +100,15 @@ function words(
  * keyed so a repeat is ignored. No read: the recipients are live staff accounts already.
  */
 export function noticeWrites(
-  ctx: Pick<HandlerContext, "now" | "actor" | "user">,
+  ctx: Pick<HandlerContext, "now" | "actor" | "user"> & Partial<Pick<HandlerContext, "db">>,
   notices: readonly Notice[],
 ): CompiledQuery[] {
+  // One JSON parameter of rows: json_each on D1 (and without a handle), jsonb_array_elements on
+  // Postgres.
+  const insert =
+    ctx.db && onPostgres(ctx.db)
+      ? "INSERT INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT j ->> 'id', j ->> 'to', 'system.message', j ->> 'title', j ->> 'body', j ->> 'link', CAST(? AS jsonb), j ->> 'key', true, NULL, CAST(? AS timestamptz) FROM jsonb_array_elements(CAST(? AS jsonb)) AS t(j) ON CONFLICT DO NOTHING"
+      : "INSERT OR IGNORE INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT json_extract(value, '$.id'), json_extract(value, '$.to'), 'system.message', json_extract(value, '$.title'), json_extract(value, '$.body'), json_extract(value, '$.link'), ?, json_extract(value, '$.key'), 1, NULL, ? FROM json_each(?)";
   const source = JSON.stringify({ actor: ctx.actor, userId: ctx.user.id });
   const out: CompiledQuery[] = [];
   for (let i = 0; i < notices.length; i += PER_STATEMENT) {
@@ -113,12 +120,7 @@ export function noticeWrites(
       body: n.body,
       link: n.link ? JSON.stringify({ kind: "record", ...n.link }) : null,
     }));
-    out.push(
-      CompiledQuery.raw(
-        "INSERT OR IGNORE INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT json_extract(value, '$.id'), json_extract(value, '$.to'), 'system.message', json_extract(value, '$.title'), json_extract(value, '$.body'), json_extract(value, '$.link'), ?, json_extract(value, '$.key'), 1, NULL, ? FROM json_each(?)",
-        [source, ctx.now, JSON.stringify(rows)],
-      ),
-    );
+    out.push(CompiledQuery.raw(insert, [source, ctx.now, JSON.stringify(rows)]));
   }
   return out;
 }
@@ -194,7 +196,7 @@ async function ownersOf(
   if (!field?.column || !ids.length) return new Map();
   const rows = await sql<{ id: string; owner: string | null }>`
     SELECT r.id, ${sql.ref(`r.${field.column}`)} AS owner FROM ${visibleSource(ctx, object, "r")}
-    WHERE r.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+    WHERE r.id IN ${jsonList([...ids])}
   `.execute(ctx.db);
   return new Map(rows.rows.flatMap((r) => (r.owner ? [[r.id, r.owner] as const] : [])));
 }
@@ -206,11 +208,15 @@ async function sentAt(
 ): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   for (let i = 0; i < wanted.length; i += LOOKUP_CHUNK) {
+    const chunk = JSON.stringify(wanted.slice(i, i + LOOKUP_CHUNK));
     const rows = await sql<{ user_id: string; dedupe_key: string; created_at: string }>`
       SELECT n.user_id, n.dedupe_key, n.created_at
-      FROM json_each(${JSON.stringify(wanted.slice(i, i + LOOKUP_CHUNK))}) j
+      FROM ${dialectSql(db, {
+        postgres: () => sql`jsonb_array_elements(CAST(${chunk} AS jsonb)) AS j(value)`,
+        sqlite: () => sql`json_each(${chunk}) j`,
+      })}
       JOIN core_notifications n
-        ON n.user_id = json_extract(j.value, '$.u') AND n.dedupe_key = json_extract(j.value, '$.k')
+        ON n.user_id = j.value ->> 'u' AND n.dedupe_key = j.value ->> 'k'
     `.execute(db);
     for (const r of rows.rows) out.set(`${r.user_id}|${r.dedupe_key}`, parseTime(r.created_at));
   }
@@ -250,7 +256,7 @@ export async function ackDaily(ctx: HandlerContext): Promise<{
     (
       await sql<{ id: string; created_at: string }>`
         SELECT id, created_at FROM core_user
-        WHERE id IN (SELECT value FROM json_each(${JSON.stringify(staff.map((a) => a.id))}))
+        WHERE id IN ${jsonList(staff.map((a) => a.id))}
       `.execute(ctx.db)
     ).rows.map((r) => [r.id, parseTime(String(r.created_at))]),
   );

@@ -5,6 +5,7 @@
 // before its input is looked at. A signing tablet calls none of them, and a check-in tablet claims
 // no signing session. Nobody else (staff, a customer, the public, an AI, an automation) reaches a
 // device's operation. All names here are fixture names.
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { toolOperation } from "../src/extensions/tools.ts";
 import {
@@ -252,12 +253,17 @@ describe("a device role (ADR 0781)", () => {
     // Another device role's tool is refused, audited as this device's.
     const other = await refusal(tablet.call(`x.${PACK}.count`));
     expect(other.code).toBe("forbidden");
-    const audit = await rawSql.first<{ actor: string; outcome: string; input: string }>(
+    const audit = await rawSql.first<{ actor: string; outcome: string; input: unknown }>(
       "SELECT actor, outcome, input FROM core_audit WHERE operation = ? AND user_id = ?",
       `x.${PACK}.count`,
       deviceId,
     );
-    expect(audit).toEqual({ actor: "device", outcome: "forbidden", input: "null" });
+    // The input is JSON null (D1's text "null", Postgres's jsonb null).
+    expect({ ...audit, input: jsonColumn(audit?.input) }).toEqual({
+      actor: "device",
+      outcome: "forbidden",
+      input: null,
+    });
   });
 
   it("holds nothing while its pack is disabled or not shipped", async () => {

@@ -73,7 +73,7 @@ describe("affiliation.create, update and end", () => {
       ctx(),
     );
     const results = await rawSql.all<{ id: string }>(
-      "SELECT id FROM core_affiliation WHERE person_id = ? AND is_primary = 1",
+      "SELECT id FROM core_affiliation WHERE person_id = ? AND is_primary",
       person.id,
     );
     expect(results.map((r) => r.id)).toEqual([second.id]);
