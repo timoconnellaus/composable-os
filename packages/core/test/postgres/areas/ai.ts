@@ -67,13 +67,6 @@ export const area: PostgresArea = {
         until: "the records area (operations/search.ts onto searchDocs)",
       },
     ],
-    // Runs SQLite's migration 0351 (env.TEST_MIGRATIONS); the Postgres baseline is past it.
-    "test/ai-roles-assistant.test.ts": [
-      {
-        name: "is moved to assistant.core in stored admin settings by migration 0351",
-        until: "stage 67 step 10: the Postgres migration runner",
-      },
-    ],
     // extensions/intent.ts parseIntentCheck JSON.parses core_extension_proposals.intent_check.
     "test/judge-intent.test.ts": [
       {

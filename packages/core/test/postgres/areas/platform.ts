@@ -85,14 +85,6 @@ export const area: PostgresArea = {
         until: "the records area: ON CONFLICT in src/records/tags.ts",
       },
     ],
-    // Runs migration 0600, a data migration written in SQLite's SQL (json_set, json_extract) for
-    // actions queued before the dry-run fix; Postgres's schema starts from the baseline.
-    "test/dry-run.test.ts": [
-      {
-        name: "marks the tool actions pending at upgrade as having run, and rejects nothing",
-        until: "stage 67 step 10: the migrations on Postgres",
-      },
-    ],
     "test/permission-grants.test.ts": [
       // Publishing writes `current = 0 … AND current = 1` on a boolean (records/publish.ts).
       {
