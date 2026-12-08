@@ -176,6 +176,10 @@ compiler and `pg` (node-postgres).
   Hyperdrive forwards it as one group (pg's pipeline mode, which ends every statement with a Sync
   of its own, cost one forwarded trip per statement). The connection is idle after every unit; one
   that is not (a statement's own `BEGIN`), or that the server ended, is discarded.
+  *Amended 2026-12-08 (step 9):* the first statement is `SELECT set_config('transaction_isolation',
+  'read committed', true)` (and `set_config('transaction_read_only', 'on', true)` for a read), not
+  `SET TRANSACTION`, which applied but warned on every unit; a session at another level refuses
+  the unit (`25001`) rather than running it at that level.
 
 - **`batch(statements)`** is one transaction at `READ COMMITTED`: set the level, take the client's
   lock, set the schema path, run the statements in order, all as one group. Any error rolls all of

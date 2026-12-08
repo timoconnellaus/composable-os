@@ -12,7 +12,7 @@
 // that a cost test holds a path to a number of statements, or drops the case with the reason.
 // `rowsRead` is kept on the D1 run only, for the overlap, and goes at the switch (step 14).
 //
-// What is not counted: on Postgres, a unit's own prologue (`SET TRANSACTION`, the path, the
+// What is not counted: on Postgres, a unit's own prologue (its level, the path, the
 // client's lock) and the handle's reads outside a unit (`size()`, a unique failure's columns); a
 // read the read-only transaction refused and the handle ran again as a write counts twice.
 import type { CrmDb } from "../src/handle.ts";
@@ -223,7 +223,7 @@ export function meterD1(binding: D1Database, make: (d1: D1Database) => CrmDb): D
 
 /** A unit's own statements, which are not the code's: its start, the client's lock, the path. */
 const PROLOGUE = [
-  /^SET TRANSACTION ISOLATION LEVEL /,
+  /^SELECT set_config\('transaction_isolation', /,
   /^SELECT pg_advisory_xact_lock\(hashtextextended\(/,
   /^SELECT set_config\('search_path', /,
 ];

@@ -269,7 +269,7 @@ Query SQL (a dashboard widget's, a saved query's, the assistant's) runs on Postg
   `CREATEROLE`.
 - **A unit.** The query runs in two read-only units of the handle (one Sync each): first Parse and
   Describe as the reader (`set_config('role', reader, true)`; nothing executes) to learn the
-  columns and their types; then `SET TRANSACTION … READ ONLY`, the path, then
+  columns and their types; then its level and `READ ONLY` (`set_config`), the path, then
   `SELECT … FROM <schema>.cos_query($1) AS q(c1 <type>, …)` with `statement_timeout` set
   transaction-local, and `RESET ALL`. The SQL is wrapped (`SELECT * FROM (…) AS q LIMIT n + 1`), its
   parameters inlined as literals.
