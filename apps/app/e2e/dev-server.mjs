@@ -50,7 +50,7 @@ function evidence() {
 async function postgresSchema() {
   if (devDatabase(process.env) !== "postgres") return {};
   const root = join(here, "../..");
-  const { ensureContainer, prepareDevPostgres } = await import("../../scripts/dev-postgres.mjs");
+  const { ensureContainer, prepareDevPostgres } = await import("../../../scripts/dev-postgres.mjs");
   ensureContainer();
   const schema = devSchemaName(root, "e2e", Number(process.env.PORT ?? 5179));
   await prepareDevPostgres({ url: devPostgresUrl(process.env), schema, fresh: true });
