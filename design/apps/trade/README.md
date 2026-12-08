@@ -86,7 +86,7 @@ parts, and on Patterns the crew app's designed-not-built parts such as `StockRow
 | Role | Tabs | Whose phone is drawn |
 | --- | --- | --- |
 | Crew (`role=crew`) | My day, Van stock, Transfers | Sam Okafor's, Van 1 |
-| Storeperson (`role=store`) | Stock, Transfers, Deliveries, Stock takes | Pat Marsh's |
+| Storeperson (`role=store`) | Stock, Transfers, Deliveries, Counts (the tab for Stock takes: "Stock takes" does not fit four tabs at 320 wide) | Pat Marsh's |
 
 A part used on a job is recorded from the job in My day (`use-part`).
 
