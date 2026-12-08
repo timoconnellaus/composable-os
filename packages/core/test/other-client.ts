@@ -62,7 +62,7 @@ export function otherClient(): Promise<ActingUser> {
     await otherDatabase.batch([
       otherDatabase
         .prepare(
-          "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Other admin', 'admin@other-client.test', 1, ?, ?)",
+          "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at) VALUES (?, 'Other admin', 'admin@other-client.test', true, ?, ?)",
         )
         .bind(id, now, now),
       otherDatabase.prepare("UPDATE core_user SET role = 'admin' WHERE id = ?").bind(id),

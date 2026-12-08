@@ -284,10 +284,15 @@ function pendingRows(db: Kysely<CoreDatabase>) {
   return db.selectFrom("core_pending_action").selectAll().orderBy("id").execute();
 }
 
-function parse<T>(text: string | null, fallback: T): T {
-  if (text === null) return fallback;
+/**
+ * A JSON column's value, or the fallback when it is null or (on D1) not JSON: D1 returns the
+ * column's text, Postgres the `jsonb` the driver already parsed.
+ */
+function parse<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined) return fallback;
+  if (typeof value !== "string") return value as T;
   try {
-    return JSON.parse(text) as T;
+    return JSON.parse(value) as T;
   } catch {
     return fallback;
   }

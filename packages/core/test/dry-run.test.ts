@@ -5,7 +5,7 @@
 // nested call that needs its own approval leaves the outer one waiting on it; approving runs it
 // all once.
 import { env } from "cloudflare:workers";
-import { isReadOnlySql, jsonColumn } from "@composable-os/db";
+import { isReadOnlySql, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -23,7 +23,7 @@ import {
   toolInputs,
   toolOf,
 } from "../src/index.ts";
-import { rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
 
 const nested = (ctx: { actor: never; user: never; origin: never }) => ({
@@ -282,8 +282,13 @@ async function taskLinkedTo(title: string, personId: string | undefined) {
   );
 }
 
+/** A setting's value as JSON (the column is `jsonb` on Postgres, JSON text on D1), or null. */
 async function setting(key: string) {
-  return rawSql.first("SELECT value FROM core_settings WHERE key = ?", key);
+  const row = await rawSql.first<{ value: unknown }>(
+    "SELECT value FROM core_settings WHERE key = ?",
+    key,
+  );
+  return row ? { value: jsonColumnOf(db, row.value) } : null;
 }
 
 async function pendingRow(actionId: string) {
@@ -608,7 +613,7 @@ describe("a dry run", () => {
     expect(await setting(key)).toBeNull();
     expect((await notesOf(details(queued).actionId)).join(" ")).toContain("Runs on approval");
     await approve(details(queued).actionId);
-    expect(await setting(key)).toMatchObject({ value: "1" });
+    expect(await setting(key)).toMatchObject({ value: 1 });
   });
 
   it("a batch committed through pipeline.crm is refused the same way", async () => {
@@ -619,7 +624,7 @@ describe("a dry run", () => {
     expect(queued).toMatchObject({ code: "pending_approval" });
     expect(await setting(key)).toBeNull();
     await approve(details(queued).actionId);
-    expect(await setting(key)).toMatchObject({ value: "1" });
+    expect(await setting(key)).toMatchObject({ value: 1 });
   });
 
   it("refuses every other runtime, even when the handler catches the refusal", async () => {
