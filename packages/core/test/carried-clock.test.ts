@@ -118,7 +118,8 @@ describe("a carried clock (ADR 1060)", () => {
     setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
     await invokeOperation(now, {}, ctx({ carriedAt: PAST }));
     const row = await rawSql.first<{ at: string; origin: string }>(
-      "SELECT at, origin FROM core_audit WHERE operation = 'testclock.now' AND user_id = ? ORDER BY rowid DESC LIMIT 1",
+      // Its carried row, the latest by id (both databases; Postgres has no rowid).
+      "SELECT at, origin FROM core_audit WHERE operation = 'testclock.now' AND user_id = ? AND origin -> 'carried' IS NOT NULL ORDER BY id DESC LIMIT 1",
       admin.id,
     );
     expect(row?.at).toBe(PAST);
@@ -139,9 +140,9 @@ describe("a carried clock (ADR 1060)", () => {
     expect(out.carriedAt).toBeNull();
     expect(Date.now() - Date.parse(out.now)).toBeLessThan(60_000);
     const row = await rawSql.first<{ origin: string }>(
-      "SELECT origin FROM core_audit WHERE operation = 'testclock.now' AND user_id = ? ORDER BY rowid DESC LIMIT 1",
+      "SELECT origin FROM core_audit WHERE operation = 'testclock.now' AND user_id = ? ORDER BY id DESC LIMIT 1",
       admin.id,
     );
-    expect(row?.origin).not.toContain("carried");
+    expect(JSON.stringify(jsonColumn(row?.origin ?? "{}"))).not.toContain("carried");
   });
 });

@@ -87,21 +87,22 @@ export interface StaffedTables {
     | undefined;
 }
 
-const seconds = (column: string) => `CAST(strftime('%s', r.${ident(column)}) AS INTEGER)`;
+const seconds = (column: string, on: Dialect = "sqlite") => epochSeconds(`r.${ident(column)}`, on);
 
-/** The database's clock, unix seconds: what has ended is never refused (ADR 0760). */
-const NOW = "CAST(strftime('%s', 'now') AS INTEGER)";
-
-/** Whether the shift `r` has not ended (or has no end the database can read). */
-const notEnded = (t: Pick<StaffedTables, "ends">) =>
-  `(${seconds(t.ends)} IS NULL OR ${seconds(t.ends)} > ${NOW})`;
+/** Whether the shift `r` has not ended (or has no end the database can read), by the database's clock: what has ended is never refused (ADR 0760). */
+const notEnded = (t: Pick<StaffedTables, "ends">, on: Dialect = "sqlite") =>
+  `(${seconds(t.ends, on)} IS NULL OR ${seconds(t.ends, on)} > ${epochNow(on)})`;
 
 /**
  * A kind's minutes (over its row `m`) as seconds: a whole number from 0 to 1,440, as pay reads
  * its own minutes (anything else counts as none).
  */
-export const marginSeconds = (column: string | undefined) =>
-  column ? `(MAX(0, MIN(1440, CAST(COALESCE(m.${ident(column)}, 0) AS INTEGER))) * 60)` : "0";
+export const marginSeconds = (column: string | undefined, on: Dialect = "sqlite") =>
+  column
+    ? on === "postgres"
+      ? `(greatest(0, least(1440, CAST(COALESCE(m.${ident(column)}, 0) AS bigint))) * 60)`
+      : `(MAX(0, MIN(1440, CAST(COALESCE(m.${ident(column)}, 0) AS INTEGER))) * 60)`
+    : "0";
 
 /**
  * The margins a shift's claim takes, by the database's clock (the review of PR #360): only while
@@ -110,12 +111,14 @@ export const marginSeconds = (column: string | undefined) =>
  * history: marking a session that has ended, a reconcile after a buffer grew, or a buffer before
  * grown while a session is under way just after one that ended.
  */
-const aheadBefore = (t: Pick<StaffedTables, "starts">, margin: string) =>
-  margin === "0" ? "0" : `(CASE WHEN ${seconds(t.starts)} > ${NOW} THEN ${margin} ELSE 0 END)`;
-const aheadAfter = (t: Pick<StaffedTables, "ends">, margin: string) =>
+const aheadBefore = (t: Pick<StaffedTables, "starts">, margin: string, on: Dialect) =>
   margin === "0"
     ? "0"
-    : `(CASE WHEN ${seconds(t.ends)} + ${margin} > ${NOW} THEN ${margin} ELSE 0 END)`;
+    : `(CASE WHEN ${seconds(t.starts, on)} > ${epochNow(on)} THEN ${margin} ELSE 0 END)`;
+const aheadAfter = (t: Pick<StaffedTables, "ends">, margin: string, on: Dialect) =>
+  margin === "0"
+    ? "0"
+    : `(CASE WHEN ${seconds(t.ends, on)} + ${margin} > ${epochNow(on)} THEN ${margin} ELSE 0 END)`;
 
 /** The columns a claim is written with, in this order. */
 const CLAIM_COLUMNS =
@@ -133,7 +136,12 @@ function accountExpr(t: StaffedTables): string {
  * The claims the rows of `t` meeting `where` (over the row `r`) give, as a SELECT. `account`
  * replaces the account expression (a literal: the claims the rows would give another account).
  */
-export function selectClaims(t: StaffedTables, where: string, account = accountExpr(t)): string {
+export function selectClaims(
+  t: StaffedTables,
+  where: string,
+  account = accountExpr(t),
+  on: Dialect = "sqlite",
+): string {
   const join =
     t.account && account === accountExpr(t)
       ? ` LEFT JOIN ${ident(t.account.table)} p ON p.id = r.${ident(t.who)}`
@@ -141,18 +149,18 @@ export function selectClaims(t: StaffedTables, where: string, account = accountE
   const margins = t.margins
     ? ` LEFT JOIN ${ident(t.margins.table)} m ON m.id = r.${ident(t.margins.kind)}`
     : "";
-  const before = aheadBefore(t, marginSeconds(t.margins?.before));
-  const after = aheadAfter(t, marginSeconds(t.margins?.after));
+  const before = aheadBefore(t, marginSeconds(t.margins?.before, on), on);
+  const after = aheadAfter(t, marginSeconds(t.margins?.after, on), on);
   return (
     `SELECT ${literal(t.object)} AS object_type, r.id AS record_id, ${account} AS account_id, ` +
-    `${seconds(t.starts)} - ${before} AS starts, ${seconds(t.ends)} + ${after} AS ends, ` +
+    `${seconds(t.starts, on)} - ${before} AS starts, ${seconds(t.ends, on)} + ${after} AS ends, ` +
     `${before} AS margin_before, ${after} AS margin_after ` +
     `FROM ${ident(t.table)} r${join}${margins} ` +
     `WHERE (${where}) AND r.deleted_at IS NULL ` +
     `AND r.${ident(t.state)} IN (${t.live.map(literal).join(", ")}) ` +
     `AND ${account} IS NOT NULL AND ${account} != '' ` +
-    `AND ${seconds(t.starts)} IS NOT NULL AND ${seconds(t.ends)} IS NOT NULL ` +
-    `AND ${seconds(t.ends)} > ${seconds(t.starts)}`
+    `AND ${seconds(t.starts, on)} IS NOT NULL AND ${seconds(t.ends, on)} IS NOT NULL ` +
+    `AND ${seconds(t.ends, on)} > ${seconds(t.starts, on)}`
   );
 }
 
@@ -161,8 +169,8 @@ export function selectClaims(t: StaffedTables, where: string, account = accountE
  * each insert's overlap check reads only the claims that end after it starts: a profile's 2,000
  * past classes given to another account read a few rows each, not every one already written.
  */
-export function deriveClaims(t: StaffedTables, where: string): string {
-  return `INSERT INTO core_staff_time (${CLAIM_COLUMNS}) ${selectClaims(t, where)} ORDER BY starts`;
+export function deriveClaims(t: StaffedTables, where: string, on: Dialect = "sqlite"): string {
+  return `INSERT INTO core_staff_time (${CLAIM_COLUMNS}) ${selectClaims(t, where, undefined, on)} ORDER BY starts`;
 }
 
 /** The trigger names one staffed object owns: on its table, its account's and its kind's. */
@@ -255,10 +263,10 @@ function payLockTriggerNames(t: Pick<StaffedTables, "table" | "account">): strin
 }
 
 /** Whether the datetime `expr` falls in a locked pay period (by its start, half-open). */
-const inLockedPeriod = (expr: string) =>
+const inLockedPeriod = (expr: string, on: Dialect = "sqlite") =>
   `EXISTS (SELECT 1 FROM core_pay_period pp WHERE pp.state IN ('locking', 'locked') ` +
-  `AND pp.ends > CAST(strftime('%s', ${expr}) AS INTEGER) ` +
-  `AND pp.starts <= CAST(strftime('%s', ${expr}) AS INTEGER))`;
+  `AND pp.ends > ${epochSeconds(expr, on)} ` +
+  `AND pp.starts <= ${epochSeconds(expr, on)})`;
 
 /**
  * The pay lock (stage 45 step 6, ADR 0627): a shift whose start is inside a locked pay period
@@ -519,11 +527,11 @@ const PREVIOUS_END =
  * has not ended (clashQuery), so these are past shifts that clashed before the claim existed,
  * reported by the reconcile and never written over.
  */
-export function resyncClaims(t: StaffedTables): CompiledQuery[] {
+export function resyncClaims(t: StaffedTables, on: Dialect = "sqlite"): CompiledQuery[] {
   return [
     CompiledQuery.raw("DELETE FROM core_staff_time WHERE object_type = ?", [t.object]),
     CompiledQuery.raw(
-      `WITH d AS MATERIALIZED (${selectClaims(t, "1 = 1")}), ` +
+      `WITH d AS MATERIALIZED (${selectClaims(t, "1 = 1", undefined, on)}), ` +
         `w AS (SELECT d.*, ${PREVIOUS_END} AS prev_end FROM d) ` +
         `INSERT INTO core_staff_time (${CLAIM_COLUMNS}) ` +
         `SELECT ${CLAIM_COLUMNS} FROM w ` +
@@ -561,10 +569,15 @@ export interface ClashRow {
  * is named with the earliest shift it overlaps. Clashes involving a shift that has not ended (by
  * `now`, unix seconds) come first. Read before the triggers are built.
  */
-export function clashQuery(t: StaffedTables, now: number, limit = 5): string {
+export function clashQuery(
+  t: StaffedTables,
+  now: number,
+  limit = 5,
+  on: Dialect = "sqlite",
+): string {
   const object = literal(t.object);
   return (
-    `WITH d AS MATERIALIZED (${selectClaims(t, "1 = 1")}), ` +
+    `WITH d AS MATERIALIZED (${selectClaims(t, "1 = 1", undefined, on)}), ` +
     "o AS MATERIALIZED (SELECT object_type, record_id, account_id, starts, ends FROM d " +
     "UNION ALL SELECT object_type, record_id, account_id, starts, ends FROM core_staff_time " +
     `WHERE object_type != ${object} AND account_id IN (SELECT account_id FROM d)), ` +
@@ -578,6 +591,6 @@ export function clashQuery(t: StaffedTables, now: number, limit = 5): string {
     "AND (b.starts < f.starts OR (b.starts = f.starts AND (b.object_type, b.record_id) < (f.object_type, f.record_id)))) " +
     "SELECT object_type, record_id, starts, ends, other_object, other, other_starts, other_ends, " +
     `count(*) OVER () AS total FROM p WHERE n = 1 AND (object_type = ${object} OR other_object = ${object}) ` +
-    `ORDER BY max(ends, other_ends) > ${Math.floor(now)} DESC, starts LIMIT ${limit}`
+    `ORDER BY ${on === "postgres" ? "greatest" : "max"}(ends, other_ends) > ${Math.floor(now)} DESC, starts LIMIT ${limit}`
   );
 }
