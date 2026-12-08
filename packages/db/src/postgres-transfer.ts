@@ -361,7 +361,7 @@ export function extensionTableProblem(table: ExtensionTable): string | null {
   const names = new Set(table.columns.map((c) => c.name));
   if (!table.primaryKey.every((c) => names.has(c))) return `${table.name}: its key names no column`;
   const index = new RegExp(
-    `^CREATE (UNIQUE )?INDEX "?[a-z_][a-z0-9_]{0,62}"? ON [a-z_][a-z0-9_]*\\."?${table.name}"? USING btree \\(${INDEX_COLUMN}(, ${INDEX_COLUMN})*\\)( WHERE \\((.+)\\))?$`,
+    `^CREATE (UNIQUE )?INDEX "?[a-z_][a-z0-9_]{0,62}"? ON [a-z_][a-z0-9_]*\\."?${table.name}"? USING btree \\(${INDEX_COLUMN}(, ${INDEX_COLUMN})*\\)( WHERE (.+))?$`,
   );
   for (const definition of table.indexes) {
     const found = index.exec(definition);

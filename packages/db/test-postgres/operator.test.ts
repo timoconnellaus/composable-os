@@ -96,7 +96,10 @@ beforeAll(async () => {
 afterAll(async () => {
   for (const name of made) await dropSchema(connection, name);
   await dropSchema(connection, registrySchema);
-});
+}, 300_000);
+
+/** A test that makes a schema from the whole baseline more than once: minutes on a loaded machine. */
+const SLOW = 300_000;
 
 describe("the registry's writers on Postgres", () => {
   it("adds a client paused, records its version, pauses and resumes it, verifies a hostname", async () => {
@@ -254,7 +257,7 @@ describe("removing a client: its schema and its registry rows, all or nothing", 
   });
 });
 
-describe("export and import between schemas", () => {
+describe("export and import between schemas", { timeout: SLOW }, () => {
   let parts: SchemaExportPart[] = [];
   const fingerprint = (db: CrmDb) =>
     one<{ widgets: string; settings: string; meta: string; n: number }>(
@@ -291,7 +294,7 @@ describe("export and import between schemas", () => {
       parts.push(part);
       cursor = next;
     } while (cursor);
-  });
+  }, SLOW);
 
   it("takes several parts, the source first and the counts last", () => {
     expect(parts.length).toBeGreaterThan(2);
