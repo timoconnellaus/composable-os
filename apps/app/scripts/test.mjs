@@ -25,8 +25,12 @@ const twoClientRuns = named.length
   ? [["vitest.two-client.config.ts", unsharded]]
   : twoClientFiles.map((file) => ["vitest.two-client.config.ts", [...flags, file]]);
 
+// The files listed to run on Postgres (vitest.postgres.config.ts, stage 67 step 10), split by the
+// same shard flag; left out when files are named. It needs a Postgres: `node scripts/postgres.mjs`
+// locally, the service container in CI.
 const runs = [
   ["vitest.config.ts", args],
+  ...(named.length ? [] : [["vitest.postgres.config.ts", args]]),
   ["vitest.node.config.ts", args],
   ...(!shard || shard[1] === "1" ? twoClientRuns : []),
 ];
