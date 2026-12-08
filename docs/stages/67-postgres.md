@@ -662,8 +662,17 @@ here (CONTRIBUTING.md, Working in parallel).
   ([`67-step-5-worklist.md`](67-step-5-worklist.md)): every file's result and first error, the
   causes, ten areas with the source each owns, and four type-map rows corrected (`jsonb` to `text`);
   `core_task.due_at` stays `text`. Left: the areas, the lint check, the cost tests' statement meter.
-  **`extensions`** — in progress — branch `postgres-step-5-extensions` — build, content, dashboards,
-  extensions, the HTTP surface, screen versions and the pack roles on both databases.
+  **`extensions`** — built — PR #833 — build, content, dashboards, extensions, the HTTP surface,
+  screen versions and the pack roles in forms both databases run (JSON columns through
+  `jsonColumn`, flags as booleans, `json_each` lists as `jsonList`/`jsonRows`, `INSERT OR IGNORE` as
+  `ON CONFLICT`, schema reads through `catalogue`/`tableColumns`, `julianday` and FTS5 forked);
+  query SQL wired to step 8's validator and query reader, `content.search` onto
+  `searchPublishedText`. 23 of the area's 38 files on Postgres (11 before), 12 of them with known
+  failures, each `until` another area, the foundation's statement meter, second client's schema or
+  query reader in `buildSchema`. Waiting whole: 9 files on step 7, `dashboards`, `query`,
+  `dashboards-rows-read`, `screen-versions`, `stream-creator`, `deals` on the foundation.
+  On purpose: `ALL_TIME` starts at 0001-01-01 (Postgres has no year 0); the shipped features are
+  compared parsed (as text they never matched on Postgres).
 
 - **Step 6** — built — PR #820 — Search, the database side; core's readers move with step 5
   `packages/db/postgres/search.sql` (applied after the seeds, before the views): `core_search_docs`
