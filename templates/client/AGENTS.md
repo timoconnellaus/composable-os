@@ -21,6 +21,9 @@ common work are in `skills/` (start with `start-client-app` and `add-block`).
 - **When the platform lacks something:** stop that part, say exactly what the platform needs (a
   behaviour, an operation, a gatekeeper), and build the rest. Never work around it in client code:
   no direct database access, no outside calls past a gatekeeper, no rule enforced in a screen.
+- **Install every app before `cos deploy`,** locally and in CI: an app with its own lockfile
+  (its own install) is not installed by the root's, and `cos deploy` stops on an app whose packages
+  are not installed, naming the command to run.
 - **The org's own extensions** live in `extensions/` and are checked with `cos ext check` and
   tested with `cos ext test`. `cos deploy` installs them.
 - **The mobile app's identity is product.ts's** (`mobile.app`, stage 63): its name, store ids,
