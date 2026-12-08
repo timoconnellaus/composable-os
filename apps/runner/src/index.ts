@@ -74,7 +74,11 @@ import {
   NoClientError,
   servesManyClients,
 } from "@composable-os/db/client-entries";
-import { envNameUse, refuseFakeGatekeeper } from "@composable-os/db/client-environment";
+import {
+  envNameUse,
+  refuseFakeGatekeeper,
+  singleClientEnv,
+} from "@composable-os/db/client-environment";
 import { clientNameOf, setProductLabel } from "@composable-os/product";
 import { dispatchAutomationMessages, runDeferredDue } from "./automations/dispatch.ts";
 import { automationHost } from "./automations/host.ts";
@@ -469,7 +473,7 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
     if (!(RUNNER_METHODS as readonly string[]).includes(method)) {
       throw new NoClientError(`${method} is not one of the runner's methods`);
     }
-    const draft = previewCopyOf(this.env)?.environment<Env>();
+    const draft = previewCopyOf(singleClientEnv(this.env))?.environment<Env>();
     if (!draft) throw new NoClientError("This deployment has no preview copy (no DRAFT_DB)");
     return this.#runAs(draft, method, args);
   }
@@ -511,12 +515,16 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
     return gatekeeper ? gatekeeper.fetch(request) : notFound();
   }
 
-  /** The methods on the runner's own `env`: a single-client deployment's only. */
+  /**
+   * The methods on the deployment's one client (`singleClientEnv`: the runner's own `env`, or on
+   * Postgres that `env` with `DB` its schema's handle, stage 67 step 12): a single-client
+   * deployment's only.
+   */
   #self(): ClientRunner {
     if (servesManyClients(this.env)) {
       throw new NoClientError("A many-client host's runner is called as a client: callAs(<id>, …)");
     }
-    return new ClientRunner(this.env, this.env);
+    return new ClientRunner(singleClientEnv(this.env), this.env);
   }
   ping() {
     return this.#self().ping();
@@ -622,7 +630,10 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
    */
   override async queue(batch: MessageBatch<unknown>): Promise<void> {
     if (!servesManyClients(this.env)) {
-      await consumeAutomationEvents(this.env, batch as MessageBatch<AutomationQueueMessage>);
+      await consumeAutomationEvents(
+        singleClientEnv(this.env),
+        batch as MessageBatch<AutomationQueueMessage>,
+      );
       return;
     }
     // By the queue the batch came from, never by what a message looks like (review of #512, M1).
@@ -667,7 +678,7 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
       await fanOutCron(this.env, controller);
       return;
     }
-    await minuteTick(this.env, new Date(controller.scheduledTime));
+    await minuteTick(singleClientEnv(this.env), new Date(controller.scheduledTime));
   }
 
   override async fetch(_request: Request): Promise<Response> {

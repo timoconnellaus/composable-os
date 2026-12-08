@@ -138,11 +138,21 @@ export function singleClientEnv<E extends object>(env: E): E {
     { connection, source: schema, draft: singleClientDraftSchema(schema) },
     (database) => buildDraftEnvironment(built, { database, client: null }),
   );
-  const built: E = Object.freeze({
-    ...env,
-    DB: createPostgresCrmDb({ connection, schema }),
-    [PREVIEW_COPY_NAME]: copy,
-  }) as E;
+  // Extensible, as the real `env` the runtime gives is: the OAuth library adds its helpers to the
+  // environment it is handed (`OAUTH_PROVIDER`), as it does to a single client's on D1. Its
+  // database and preview copy are fixed: nothing replaces the one database.
+  const built = { ...env } as E;
+  for (const [name, value] of [
+    ["DB", createPostgresCrmDb({ connection, schema })],
+    [PREVIEW_COPY_NAME, copy],
+  ] as const) {
+    Object.defineProperty(built, name, {
+      value,
+      enumerable: true,
+      writable: false,
+      configurable: false,
+    });
+  }
   singleOnPostgres.set(env, built);
   return built;
 }

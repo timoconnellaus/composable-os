@@ -22,6 +22,7 @@ import {
   hostDirectory,
   hostMode,
   type Refusal,
+  singleClientEnv,
 } from "./client-environment.ts";
 import type { ParkingLedger } from "./client-parking.ts";
 import {
@@ -128,13 +129,15 @@ export async function decideRequest<E extends HostBindings>(
   if (!directory) {
     // A single-client deployment's preview (stage 87 step 2): its own origin, `COS_PREVIEW_ORIGIN`,
     // runs in the draft scope over `DRAFT_DB`; every other request is the one client's.
+    // The one client's environment (`singleClientEnv`: on Postgres, `DB` its schema's handle).
+    const single = singleClientEnv(env);
     if (surfaces.includes("preview") && isSingleClientPreview(env, request)) {
-      const draft = previewCopyOf(env)?.environment<E>();
+      const draft = previewCopyOf(single)?.environment<E>();
       return draft
         ? { env: draft, client: null, surface: "preview" }
         : { response: unknownHostResponse() };
     }
-    return { env, client: null, surface: null };
+    return { env: single, client: null, surface: null };
   }
   const admission = await directory.clientForHostname(new URL(request.url).hostname);
   if (!admission.served) return { response: refusalAnswer(admission.refused, request) };
@@ -909,7 +912,9 @@ export async function workflowRun<E extends HostBindings, Params>(
   env: E,
   event: { instanceId: string; payload: unknown },
 ): Promise<{ env: E; params: Params }> {
-  if (!servesManyClients(env)) return inDraftIfStamped(env, event.instanceId, event.payload);
+  if (!servesManyClients(env)) {
+    return inDraftIfStamped(singleClientEnv(env), event.instanceId, event.payload);
+  }
   const found = workflowClientOf<Params>(event.instanceId, event.payload);
   if (!found) throw new NoClientError("This Workflow instance names no client: refused");
   return inDraftIfStamped(
@@ -988,7 +993,7 @@ export async function propsClientEnvironment<E extends HostBindings>(
   purpose: string,
   ...parts: string[]
 ): Promise<E> {
-  if (!servesManyClients(env)) return env;
+  if (!servesManyClients(env)) return singleClientEnv(env);
   const client = props?.client ?? null;
   if (!isClientId(client)) throw new NoClientError("No client: this entry refuses to run");
   const admission = await admissionOf(env, client);

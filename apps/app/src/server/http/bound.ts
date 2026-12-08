@@ -71,6 +71,7 @@ import {
   refusalResponse,
   servesManyClients,
 } from "@composable-os/db/client-entries";
+import { singleClientEnv } from "@composable-os/db/client-environment";
 import { PROOF } from "@composable-os/db/client-proofs";
 import { clientKeyOf } from "../client-key.ts";
 import { type MediaEnv, mediaResizerFor, mediaStoreFor } from "../media.ts";
@@ -292,7 +293,9 @@ export async function handleBound(request: Request, env: ApiEnv): Promise<Respon
  */
 export class ClientApp extends WorkerEntrypoint<Env, ClientAppProps> {
   override async fetch(request: Request): Promise<Response> {
-    if (!servesManyClients(this.env)) return handleBound(request, this.env as unknown as ApiEnv);
+    if (!servesManyClients(this.env)) {
+      return handleBound(request, singleClientEnv(this.env) as unknown as ApiEnv);
+    }
     let env: Env;
     try {
       env = await propsClientEnvironment(this.env, this.ctx.props, PROOF.clientApp);
