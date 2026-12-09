@@ -515,7 +515,17 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
     return [...out, ...minmax].filter(Boolean);
   }
   const w = c.sizing_h;
-  const h = c.sizing_v;
+  let h = c.sizing_v;
+  // On a screen, a layout part (one that holds slots: a record's layout) drawn at a fixed height is
+  // as tall as what it holds: the frame's height is its sample's, and the part's own height (a
+  // preview's) gives way.
+  if (ctx.mode === "screen" && vertical && h === "fixed" && n.type === "instance") {
+    const props = componentOf(ctx.doc, n)?.comp?.props ?? {};
+    if (Object.values(props).some((d) => d?.type === "slot")) {
+      h = "hug";
+      out.push("md:h-auto");
+    }
+  }
   if (grid) {
     if (c.grid_column_span > 1) out.push(`col-span-${c.grid_column_span}`);
     if (c.grid_row_span > 1) out.push(`row-span-${c.grid_row_span}`);
@@ -1443,6 +1453,12 @@ export function openPart(ctx, n, key) {
   // screen's state that draws the part says when it is.
   else if (part.template && /^<[\w.]+ open=\{…\}/.test(part.template))
     part.template = part.template.replace(/^(<[\w.]+) open=\{…\}/, "$1 open");
+  // A dialog's or a sheet's content draws in its root (its portal needs it): the root, open.
+  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover)Content$/.exec(
+    part.link?.name ?? "",
+  )?.[1];
+  if (part.template && root && !part.template.startsWith(`<${root} `))
+    part.template = `<${root} open>${part.template}</${root}>`;
   return part;
 }
 
@@ -1581,6 +1597,14 @@ function wordsExpr(ctx, n, layerName, sample) {
           sig: "string",
           design: "the money's currency",
         });
+      // The frame's sample is drawn in the business's currency: the designs' businesses are
+      // Australian (en-AU), so a fixture's money is in AUD.
+      if (ctx.mode === "screen") {
+        const at = ctx.variantAt ?? 0;
+        ctx.samples ??= new Map();
+        if (!ctx.samples.has(at)) ctx.samples.set(at, new Map());
+        ctx.samples.get(at).set("currency", "AUD");
+      }
       return { expr: d.call(prop, sample) };
     }
     return { expr: prop };
@@ -1800,7 +1824,6 @@ function buildPart(ctx, n, el, parentLayout) {
             inSlot: true,
           });
         },
-
         `${info.name}:${prop}`,
       );
       if (!kids.length) continue;
@@ -1916,8 +1939,49 @@ function buildPart(ctx, n, el, parentLayout) {
           inSlot: true,
         });
       },
+      `${hostInfo.name}:${p.prop}`,
     );
     if (kids.length) values[p.prop] = { elements: kids, slotFrame: frame };
+  }
+  // A hole the link leaves to the code ({…}) that names a part the instance holds (RecordLayout's
+  // recordHeader={…} and its RecordHeader): that instance, as the design fills it, is the value.
+  for (const [, attr] of String(el.template ?? "").matchAll(/\s(\w+)=\{…\}/g)) {
+    if (attr in values) continue;
+    const held = children(doc, n).find(
+      (k) => k.type === "instance" && k.visible !== false && camel(k.name ?? "") === attr,
+    );
+    if (!held) continue;
+    const built = build(ctx, held, {
+      parentLayout: n.layout,
+      key: `${el.key}/${attr}`,
+      inSlot: true,
+    });
+    if (!built) continue;
+    values[attr] = { elements: [built], slotFrame: held };
+    el.template = el.template.replace(`${attr}={…}`, `${attr}={${attr}}`);
+  }
+  // A part whose children are parts (a Field: its label, its input or select, its description)
+  // leaves its children to the code ({…} between its tags): they are the instance's own parts, as
+  // the design draws them, each through its own link.
+  if (/>\{…\}</.test(el.template ?? "") && !("children" in values)) {
+    const kids = children(doc, n).filter(
+      (k) => k.visible !== false && shownIn(doc, k, n, given, defs),
+    );
+    if (kids.length && kids.every((k) => k.type === "instance")) {
+      const built = kids
+        .map((k, i) =>
+          build(ctx, k, {
+            parentLayout: n.layout,
+            key: `${el.key}/children/${k.name ?? "part"}#${i + 1}`,
+            inSlot: true,
+          }),
+        )
+        .filter(Boolean);
+      if (built.length) {
+        values.children = { elements: built, slotFrame: n };
+        el.template = el.template.replace(/>\{…\}</, ">{children}<");
+      }
+    }
   }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
   el.names = [];
