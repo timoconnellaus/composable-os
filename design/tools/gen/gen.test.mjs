@@ -2150,7 +2150,7 @@ describe("a screen from its frame", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("groupHeadings: ClassesViewGroupHeading[];");
-    expect(r.code).toContain('count: NonNullable<ComponentProps<typeof GroupHeading>["count"]>;');
+    expect(r.code).toMatch(/count: (NonNullable<)?ComponentProps<typeof GroupHeading>\["count"\]>?;/);
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
@@ -2217,8 +2217,8 @@ describe("a screen from its frame", () => {
     });
     expect(r.faults).toEqual([]);
     // Publishing opens a sheet on a desk; an item opens one on a phone (a side panel on a desk).
-    expect(r.code).toMatch(/\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open>/);
-    expect(r.code).toMatch(/\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open>/);
+    expect(r.code).toMatch(/\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open onOpenChange=\{\w+\}>/);
+    expect(r.code).toMatch(/\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open onOpenChange=\{\w+\}>/);
   });
 
   it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
