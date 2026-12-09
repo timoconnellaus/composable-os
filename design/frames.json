@@ -216,6 +216,11 @@
       "view": "apps/screens/waiting/jobs/work-order-from-email.tsx#WorkOrderFromEmailView",
       "fixture": "apps/screens/waiting/jobs/work-order-from-email.fixture.ts"
     },
+    "waiting-programs-add-goal": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/add-goal.tsx#AddGoalView",
+      "fixture": "apps/screens/waiting/programs/add-goal.fixture.ts"
+    },
     "waiting-programs-add-goal-app": {
       "file": "design/apps/gym.figcraft",
       "view": "apps/screens/waiting/programs/add-goal-app.tsx#AddGoalAppView",
@@ -290,6 +295,11 @@
       "file": "design/apps/gym.figcraft",
       "view": "apps/screens/waiting/programs/progression-item.tsx#ProgressionItemView",
       "fixture": "apps/screens/waiting/programs/progression-item.fixture.ts"
+    },
+    "waiting-programs-training-profile": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/training-profile.tsx#TrainingProfileView",
+      "fixture": "apps/screens/waiting/programs/training-profile.fixture.ts"
     }
   },
   "frames": [
@@ -1243,6 +1253,16 @@
     {
       "id": "153204",
       "screen": "waiting-programs-progression-item",
+      "state": "main"
+    },
+    {
+      "id": "184661",
+      "screen": "waiting-programs-add-goal",
+      "state": "main"
+    },
+    {
+      "id": "184435",
+      "screen": "waiting-programs-training-profile",
       "state": "main"
     }
   ]
