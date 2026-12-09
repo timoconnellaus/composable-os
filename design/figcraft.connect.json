@@ -26,12 +26,11 @@
     },
     {
       "component": "AppHeader",
-      "importPath": "#/routes/_app",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
       "name": "AppHeader",
-      "notes": "Not exported: the header FullLayout draws.",
-      "source": "apps/app/src/routes/_app.tsx",
-      "template": "<AppHeader />"
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<AppHeader search={…} build={…} askAI={…} notificationBell={…} userMenu={…} />"
     },
     {
       "component": "AppSidebar",
@@ -195,12 +194,11 @@
     },
     {
       "component": "CandidateRow",
-      "importPath": "packs/rostering/blocks/rostering-week/assign",
+      "importPath": "./packs/rostering/blocks/rostering-week/parts.tsx",
       "language": "react",
-      "name": "Assign",
-      "notes": "One person in the assign panel.",
-      "source": "packs/rostering/blocks/rostering-week/assign.tsx",
-      "template": "<Assign rostering={…} shift={shift} … />"
+      "name": "CandidateRow",
+      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
+      "template": "<CandidateRow kind={kind} name={name} />"
     },
     {
       "component": "Card",
@@ -343,11 +341,11 @@
     },
     {
       "component": "DataTable",
-      "importPath": "#/components/data-table/data-table",
+      "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
       "name": "DataTable",
-      "source": "apps/app/src/components/data-table/data-table.tsx",
-      "template": "<DataTable object={…} label=\"…\" queryKey={…} fetchPage={…} columns={…} sort={…} onSortChange={…} />"
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<DataTable selectable={selectable} heads={heads} rows={rows} selectionBar={…} />"
     },
     {
       "component": "DataTableCell",
@@ -392,12 +390,11 @@
     },
     {
       "component": "DayColumn",
-      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "importPath": "./packs/rostering/blocks/rostering-week/parts.tsx",
       "language": "react",
-      "name": "RosterWeek",
-      "notes": "One day of the roster week.",
-      "source": "packs/rostering/blocks/rostering-week/week.tsx",
-      "template": "<RosterWeek rostering={rostering} />"
+      "name": "DayColumn",
+      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
+      "template": "<DayColumn day={day} shifts={shifts} />"
     },
     {
       "component": "DayHead",
@@ -1161,12 +1158,11 @@
     },
     {
       "component": "PageHeader",
-      "importPath": "#/components/layout/page-layout",
+      "importPath": "@composable-os/ui/components/page-header",
       "language": "react",
-      "name": "PageLayout",
-      "notes": "The header region of PageLayout; tabs and toolbar are its tabs and toolbar props.",
-      "source": "apps/app/src/components/layout/page-layout.tsx",
-      "template": "<PageLayout title={title} description={description} titleAddon={titleAddon} actions={…} tabs={tabs} toolbar={toolbar}>\n  …\n</PageLayout>"
+      "name": "PageHeader",
+      "source": "packages/ui/src/components/page-header.tsx",
+      "template": "<PageHeader longTitle={longTitle} title={title} description={description} hasDescription={hasDescription} count={count} back={back} backLabel={backLabel} hasTitleAddon={hasTitleAddon} hasTabs={hasTabs} hasToolbar={hasToolbar} titleAddon={titleAddon} actions={actions} tabs={tabs} toolbar={toolbar} />"
     },
     {
       "component": "PaneActions",
@@ -1452,20 +1448,19 @@
     },
     {
       "component": "RecordHeader",
-      "importPath": "#/components/record/record-layout",
+      "importPath": "@composable-os/ui/components/record",
       "language": "react",
-      "name": "RecordLayout",
-      "notes": "The header of RecordLayout.",
-      "source": "apps/app/src/components/record/record-layout.tsx",
-      "template": "<RecordLayout title={title} subtitle={subtitle} actions={…} tabs={…} tab={…} onTabChange={…} side={…} />"
+      "name": "RecordHeader",
+      "source": "packages/ui/src/components/record.tsx",
+      "template": "<RecordHeader avatar={avatar} title={title} subtitle={subtitle} backLabel={backLabel} back={back} hasSubtitle={hasSubtitle} hasBadge={hasBadge} badge={badge} actions={actions} />"
     },
     {
       "component": "RecordLayout",
-      "importPath": "#/components/record/record-layout",
+      "importPath": "@composable-os/ui/components/record",
       "language": "react",
       "name": "RecordLayout",
-      "source": "apps/app/src/components/record/record-layout.tsx",
-      "template": "<RecordLayout title=\"…\" subtitle={…} back={…} actions={…} tabs={…} tab={…} onTabChange={…} side={…} />"
+      "source": "packages/ui/src/components/record.tsx",
+      "template": "<RecordLayout main={main} side={side} recordHeader={…} recordTabsBar={…} />"
     },
     {
       "component": "RecordSection",
@@ -1477,12 +1472,11 @@
     },
     {
       "component": "RecordTab",
-      "importPath": "#/components/record/record-layout",
+      "importPath": "@composable-os/ui/components/record",
       "language": "react",
-      "name": "RecordLayout",
-      "notes": "One entry of RecordLayout's tabs.",
-      "source": "apps/app/src/components/record/record-layout.tsx",
-      "template": "{ value: \"…\", label: \"…\", count: … , content: … }"
+      "name": "RecordTab",
+      "source": "packages/ui/src/components/record.tsx",
+      "template": "<RecordTab active={active} size={size} count={count} hasCount={hasCount} />"
     },
     {
       "component": "RecordTabsBar",
@@ -1695,36 +1689,35 @@
     },
     {
       "component": "Shell / desktop",
-      "importPath": "#/routes/_app",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
-      "name": "FullLayout",
-      "source": "apps/app/src/routes/_app.tsx",
-      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+      "name": "AppShell",
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<AppShell page={page} appSidebar={…} appHeader={…} placeTabs={…} />"
     },
     {
       "component": "Shell / phone",
-      "importPath": "#/routes/_app",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
-      "name": "FullLayout",
-      "source": "apps/app/src/routes/_app.tsx",
-      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+      "name": "AppShellPhone",
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<AppShellPhone page={page} appHeader={…} placeTabs={…} />"
     },
     {
       "component": "Shell / phone · menu open",
-      "importPath": "#/routes/_app",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
-      "name": "FullLayout",
-      "source": "apps/app/src/routes/_app.tsx",
-      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+      "name": "AppShellPhoneMenuOpen",
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<AppShellPhoneMenuOpen shell={…} menu={…} />"
     },
     {
       "component": "ShiftCard",
-      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "importPath": "./packs/rostering/blocks/rostering-week/parts.tsx",
       "language": "react",
-      "name": "RosterWeek",
-      "notes": "One shift of the roster week (ShiftCard). The stripe is the kind of work's colour: variables kind-* of the Rostering collection.",
-      "source": "packs/rostering/blocks/rostering-week/week.tsx",
-      "template": "<RosterWeek rostering={rostering} />"
+      "name": "ShiftCard",
+      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
+      "template": "<ShiftCard state={state} time={time} title={title} place={place} person={person} hasPlace={hasPlace} offered={offered} hasChecklist={hasChecklist} checklist={checklist} kind={…} />"
     },
     {
       "component": "SidePanel",
@@ -2017,12 +2010,11 @@
     },
     {
       "component": "TaskBucket",
-      "importPath": "#/routes/_app/tasks",
+      "importPath": "@composable-os/ui/components/tasks",
       "language": "react",
-      "name": "MyTasks",
-      "notes": "One due-date group of My tasks.",
-      "source": "apps/app/src/routes/_app/tasks.tsx",
-      "template": "<MyTasks />"
+      "name": "TaskBucket",
+      "source": "packages/ui/src/components/tasks.tsx",
+      "template": "<TaskBucket overdue={overdue} label={label} tasks={…} />"
     },
     {
       "component": "TaskList",
@@ -2157,12 +2149,11 @@
     },
     {
       "component": "TodayTile",
-      "importPath": "#/components/today/today-items",
+      "importPath": "@composable-os/ui/components/today",
       "language": "react",
-      "name": "TodayItems",
-      "notes": "One tile of TodayItems (Tile).",
-      "source": "apps/app/src/components/today/today-items.tsx",
-      "template": "<TodayItems items={…} />"
+      "name": "TodayTile",
+      "source": "packages/ui/src/components/today.tsx",
+      "template": "<TodayTile label={label} value={value} detail={detail} compare={compare} hasDetail={hasDetail} hasCompare={hasCompare} attention={attention} twoLineLabel={twoLineLabel} />"
     },
     {
       "component": "Toggle",
@@ -2276,20 +2267,19 @@
     },
     {
       "component": "WeekCalendar",
-      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "importPath": "./packs/rostering/blocks/rostering-week/parts.tsx",
       "language": "react",
-      "name": "RosterWeek",
-      "source": "packs/rostering/blocks/rostering-week/week.tsx",
-      "template": "<RosterWeek rostering={rostering} />"
+      "name": "WeekCalendar",
+      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
+      "template": "<WeekCalendar note={note} weekHeader={…} days={…} />"
     },
     {
       "component": "WeekHeader",
-      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "importPath": "./packs/rostering/blocks/rostering-week/parts.tsx",
       "language": "react",
-      "name": "RosterWeek",
-      "notes": "The heading and week buttons of the roster week.",
-      "source": "packs/rostering/blocks/rostering-week/week.tsx",
-      "template": "<RosterWeek rostering={rostering} />"
+      "name": "WeekHeader",
+      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
+      "template": "<WeekHeader title={title} />"
     },
     {
       "component": "WorkRow",
