@@ -74,7 +74,7 @@ export function TeamHomeView({
             tiles={
               <>
                 <TodayTile
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 min-w-35"
                   label={"Working today" /* TODO-words */}
                   value={workingToday}
                   detail={detail}
@@ -85,7 +85,7 @@ export function TeamHomeView({
                   attentionLabel={attentionLabel}
                 />
                 <TodayTile
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 min-w-35"
                   label={"Timesheets to approve" /* TODO-words */}
                   value={timeToApprove}
                   detail={detail2}
@@ -96,7 +96,7 @@ export function TeamHomeView({
                   attentionLabel={attentionLabel2}
                 />
                 <TodayTile
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 min-w-35"
                   label={"Hours last week" /* TODO-words */}
                   value={hoursLastWeek}
                   detail={detail3}
@@ -107,7 +107,7 @@ export function TeamHomeView({
                   attentionLabel={attentionLabel3}
                 />
                 <TodayTile
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 min-w-35"
                   label={"Time off to answer" /* TODO-words */}
                   value={timeOffToAnswer}
                   detail={detail4}
@@ -126,7 +126,7 @@ export function TeamHomeView({
               tiles={
                 <>
                   <TodayTile
-                    className="min-w-0 flex-1 self-stretch"
+                    className="min-w-0 flex-1 h-29.5 min-w-35"
                     label={"Working today" /* TODO-words */}
                     value={workingToday}
                     detail={detail}
@@ -137,7 +137,7 @@ export function TeamHomeView({
                     attentionLabel={attentionLabel}
                   />
                   <TodayTile
-                    className="min-w-0 flex-1"
+                    className="min-w-0 flex-1 min-w-35"
                     label={"Timesheets to approve" /* TODO-words */}
                     value={timeToApprove}
                     detail={detail2}
@@ -147,15 +147,8 @@ export function TeamHomeView({
                     twoLineLabel
                     attentionLabel={attentionLabel2}
                   />
-                </>
-              }
-            />
-            <TileRow
-              className="self-stretch"
-              tiles={
-                <>
                   <TodayTile
-                    className="min-w-0 flex-1 self-stretch"
+                    className="min-w-0 flex-1 h-29.5 min-w-35"
                     label={"Hours last week" /* TODO-words */}
                     value={hoursLastWeek}
                     detail={detail3}
@@ -166,7 +159,7 @@ export function TeamHomeView({
                     attentionLabel={attentionLabel3}
                   />
                   <TodayTile
-                    className="min-w-0 flex-1"
+                    className="min-w-0 flex-1 min-w-35"
                     label={"Time off to answer" /* TODO-words */}
                     value={timeOffToAnswer}
                     detail={detail4}

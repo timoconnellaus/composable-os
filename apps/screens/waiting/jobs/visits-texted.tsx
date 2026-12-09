@@ -25,9 +25,9 @@ export interface VisitsTextedViewWorkRow2 {
 
 export interface VisitsTextedViewProps {
   callPress?: Partial<ComponentProps<typeof Button>>;
-  role: string;
-  sendLabel: string;
-  primaryPress?: Partial<ComponentProps<typeof Button>>;
+  workOrderNumber: string;
+  name: string;
+  sendToPress?: Partial<ComponentProps<typeof Button>>;
   workRows: VisitsTextedViewWorkRow[];
   count: number;
   workRows2: VisitsTextedViewWorkRow2[];
@@ -40,9 +40,9 @@ export interface VisitsTextedViewProps {
 
 export function VisitsTextedView({
   callPress,
-  role,
-  sendLabel,
-  primaryPress,
+  workOrderNumber,
+  name,
+  sendToPress,
   workRows,
   count,
   workRows2,
@@ -75,7 +75,7 @@ export function VisitsTextedView({
                 hasNote
                 name={"Sofia Rossi" /* TODO-words */}
                 note={"Blocked shower drain" /* TODO-words */}
-                partyRole={role}
+                partyRole={`Tenant · ${workOrderNumber}` /* TODO-words */}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <TextMessage
@@ -90,9 +90,9 @@ export function VisitsTextedView({
               <MessageDraft
                 className="self-stretch"
                 actions={
-                  <Button className="h-9" variant="default" size="default" {...primaryPress}>
-                    {sendLabel}
-                  </Button>
+                  <Button className="h-9" variant="default" size="default" {...sendToPress}>{
+                    `Send text to ${name}` /* TODO-words */
+                  }</Button>
                 }
                 hasAttached={false}
                 hasSubject={false}

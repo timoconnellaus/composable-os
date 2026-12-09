@@ -34,7 +34,7 @@ export interface VisitsEmailedViewWorkRow2 {
 
 export interface VisitsEmailedViewProps {
   callPress?: Partial<ComponentProps<typeof Button>>;
-  role: string;
+  workOrderNumber: string;
   timelineEntries: VisitsEmailedViewTimelineEntry[];
   workRows: VisitsEmailedViewWorkRow[];
   count: number;
@@ -48,7 +48,7 @@ export interface VisitsEmailedViewProps {
 
 export function VisitsEmailedView({
   callPress,
-  role,
+  workOrderNumber,
   timelineEntries,
   workRows,
   count,
@@ -82,7 +82,7 @@ export function VisitsEmailedView({
                 hasNote
                 name={"Mohammed Aziz" /* TODO-words */}
                 note={"Gas cooktop burner won't light" /* TODO-words */}
-                partyRole={role}
+                partyRole={`Tenant · ${workOrderNumber}` /* TODO-words */}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <TextMessage

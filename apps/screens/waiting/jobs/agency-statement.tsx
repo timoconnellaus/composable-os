@@ -388,7 +388,6 @@ export function AgencyStatementView({
         <ItemSheet
           open
           onOpenChange={itemSheetOnOpenChange}
-          onOpenChange={itemSheetOnOpenChange}
           title={"Statement for Cooks River Realty" /* TODO-words */}
           footer={
             <>
@@ -451,7 +450,7 @@ export function AgencyStatementView({
                   tiles={
                     <>
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Unpaid invoices" /* TODO-words */}
                         value={formatMinor(value, currency)}
                         detail={detail}
@@ -462,7 +461,7 @@ export function AgencyStatementView({
                         attentionLabel={attentionLabel}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Overdue invoices" /* TODO-words */}
                         value={formatMinor(value2, currency)}
                         detail={detail2}
@@ -473,7 +472,7 @@ export function AgencyStatementView({
                         attentionLabel={attentionLabel2}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Usual time to pay" /* TODO-words */}
                         value={value3}
                         detail={detail3}
@@ -692,7 +691,7 @@ export function AgencyStatementView({
                   tiles={
                     <>
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Unpaid invoices" /* TODO-words */}
                         value={formatMinor(value, currency)}
                         detail={detail}
@@ -703,7 +702,7 @@ export function AgencyStatementView({
                         attentionLabel={attentionLabel}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Overdue invoices" /* TODO-words */}
                         value={formatMinor(value2, currency)}
                         detail={detail2}
@@ -714,7 +713,7 @@ export function AgencyStatementView({
                         attentionLabel={attentionLabel2}
                       />
                       <TodayTile
-                        className="min-w-0 flex-1"
+                        className="min-w-0 flex-1 min-w-35"
                         label={"Usual time to pay" /* TODO-words */}
                         value={value3}
                         detail={detail3}
