@@ -177,3 +177,38 @@ New parts, on the Components page: `CheckInCode`, `PinDots`, `Kiosk` (the tablet
 slot) in "Member app parts"; `ScanView` in "Staff parts"; `Website page` (desktop and phone, with a
 slot) in "Website parts", which every new website screen uses. The staff menu gains **Door** under
 Classes, with the tabs "At the door" and "Scan a code".
+
+## Memberships
+
+Page "Memberships". The pictures are in `memberships/`. Staff reach it from Members, tab
+"Memberships"; the member from Account. Every membership is billed weekly, on a Monday.
+
+| Side | Screen | Picture |
+| --- | --- | --- |
+| Dark | Memberships · dark | [picture](memberships/dark-memberships-dark.png) |
+| Dark | Memberships · phone · dark | [picture](memberships/dark-memberships-phone-dark.png) |
+| Staff | Memberships | [picture](memberships/staff-memberships.png) |
+| Staff | A failed payment, opened | [picture](memberships/staff-a-failed-payment-opened.png) |
+| Staff | Sign someone up | [picture](memberships/staff-sign-someone-up.png) |
+| Staff | Pause a membership | [picture](memberships/staff-pause-a-membership.png) |
+| Staff | Pause, too long | [picture](memberships/staff-pause-too-long.png) |
+| Staff | End a membership | [picture](memberships/staff-end-a-membership.png) |
+| Staff | Nothing needs you | [picture](memberships/staff-nothing-needs-you.png) |
+| Staff | Memberships · phone | [picture](memberships/staff-memberships-phone.png) |
+| Staff | A failed payment · phone | [picture](memberships/staff-a-failed-payment-phone.png) |
+| Staff | End a membership · phone | [picture](memberships/staff-end-a-membership-phone.png) |
+| Member's phone app | My membership | [picture](memberships/app-my-membership.png) |
+| Member's phone app | A payment failed | [picture](memberships/app-a-payment-failed.png) |
+| Member's phone app | Pause | [picture](memberships/app-pause.png) |
+| Member's phone app | Paused | [picture](memberships/app-paused.png) |
+| Member's phone app | Cancel membership | [picture](memberships/app-cancel-membership.png) |
+| Member's phone app | Leaving | [picture](memberships/app-leaving.png) |
+| Member's phone app | No membership | [picture](memberships/app-no-membership.png) |
+| Member's phone app | My membership, no signal | [picture](memberships/app-my-membership-no-signal.png) |
+| Member's phone app | My membership · 320 by 568 | [picture](memberships/app-my-membership-320-by-568.png) |
+| Member's phone app | Cancel membership · 430 by 932 | [picture](memberships/app-cancel-membership-430-by-932.png) |
+| Member's website | My membership | [picture](memberships/website-my-membership.png) |
+| Member's website | Cancel membership | [picture](memberships/website-cancel-membership.png) |
+| Member's website | My membership · phone | [picture](memberships/website-my-membership-phone.png) |
+| Member's website | Cancel membership · phone | [picture](memberships/website-cancel-membership-phone.png) |
+| Member's website | A payment failed · phone | [picture](memberships/website-a-payment-failed-phone.png) |

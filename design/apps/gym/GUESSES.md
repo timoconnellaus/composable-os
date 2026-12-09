@@ -67,6 +67,21 @@ None of these is in `docs/ui-rules.md` yet. Each names the flaw, its cause, and 
 To confirm with the gym: does check-in open an hour before a class; may a member with nothing
 booked come in for open gym on The Athlete; who sees the reason someone was sent to the desk.
 
+## Memberships: what the platform does not do yet
+
+1. **Weekly billing.** A plan is billed monthly only.
+2. **A notice period.** A cancel takes effect at the period's end; the screens show 4 weeks.
+3. **A member pausing their own membership.** Staff only today.
+4. **Staff signing someone up from a screen.** The operation exists; no screen.
+5. **"Waiting to join"**: a link sent and not yet paid, as a list.
+6. **Texting the link to change a card.** The provider's page exists; sending it is not an operation.
+7. **A pause that cancels the bookings inside it and says how many.**
+8. **Add-ons on a membership** (SPT, recovery suite, open gym) are not drawn: a plan has none.
+
+To confirm with the gym: how long a pause may be (drawn as 1 to 8 weeks); whether notice counts
+from the day it is given; whether a member may undo a cancel until the last day; how long someone
+with a failed payment may keep coming (drawn as 30 days).
+
 ## Invented for the pictures
 
 Every person's name, the coaches, the counts on each class and the dates people booked are made up.

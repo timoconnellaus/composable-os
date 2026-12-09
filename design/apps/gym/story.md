@@ -45,6 +45,22 @@ Two were sent to the desk: Sofia Bianchi (The Athlete, not booked into a class t
 Hamish Doyle (The Master, membership paused until Mon 14 Dec, 5:16 pm). Dana Whitlock is on the desk.
 Nina's code is 482 915. Nora Lindqvist (The Mover) appears when the desk searches "no".
 
+## Memberships, this week
+
+Every membership is paid weekly on a Monday. On Mon 7 Dec, 148 payments were due: 146 paid, 2 failed.
+
+- Callum Reid (The Athlete, $65 a week, since Mon 3 Aug): card declined, tried twice, next try Thu 10
+  Dec. He can come in until Wed 6 Jan.
+- Farid Haddad (The Master, $99): his bank asked him to confirm; the link was sent.
+- Nora Lindqvist: sent the link to join The Mover ($45) on Mon 7 Dec; not paid.
+- Dimitra Papadakis (The Mover, since Mon 2 Mar) gave 4 weeks' notice today: last day Tue 5 Jan.
+- Lachlan O'Brien (The Athlete) gave notice Mon 23 Nov: last day Mon 21 Dec.
+- Hamish Doyle (The Master) is paused from Mon 30 Nov, back Mon 14 Dec.
+- Imogen Brandt (The Mover) is the member staff pause: Mon 14 Dec to Mon 11 Jan.
+
+Nina Kowalski pays $65 a week by Visa ending 4242, since Mon 3 Aug. Next payment Mon 14 Dec. Her
+screens show each thing she could do from there: a failed payment, a pause, and a cancel.
+
 ## For the check
 
 ```json

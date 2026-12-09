@@ -70,6 +70,20 @@ a phone "Scan a code" is the camera; at a desk it is a field a hand scanner type
 One message at a time, in the gym's brand, read from a metre away (`Native / Display`). Ready shows
 the camera and one other way in. Name and PIN shows first name and initial only.
 
+### Memberships
+
+- **A. The people who need something, grouped by what it is; everyone else is under People**
+  (drawn): Payment failed, Waiting to join, Leaving, Paused. A week with nothing in it says so.
+- B. A table of every member with a status column and filters. The four people who matter sit
+  among 148 rows.
+- C. Tiles with counts, then lists. A count is not something to act on.
+
+A row opens beside the list with what happened and the one or two things staff can do. Signing
+someone up, pausing and ending are sheets from there: each says what the member pays and when.
+
+**Ending.** 4 weeks' notice is the first choice and shows the last day and the payments still to
+come; "Today" is the second.
+
 ## Member's phone app
 
 ### Classes
@@ -96,6 +110,17 @@ undo is the way back (U18).
 - C. Under Account only. Three taps at the door.
 
 The code is the same screen on the website.
+
+### My membership
+
+- **A. One screen: what I pay and when, what it covers, my payments, then Pause and Cancel as the
+  last two rows** (drawn). The two rare things are not buttons held on screen.
+- B. Pause and Cancel as two buttons fixed at the foot. Drawn first; at 320 wide they covered the
+  payments.
+- C. Tabs for Details and Payments. Two short lists do not need tabs.
+
+Cancel shows the notice as dates and money before the button: notice starts, last day, payments
+until then, what happens to bookings.
 
 ## Programs
 
@@ -196,3 +221,9 @@ the week they are on.
 platform keeps the class counted for a member with a weekly limit and charges no fee. The screens
 say that: a member on 2 classes a week loses one; a member without a limit loses nothing. If the
 gym wants a fee or a block after repeats, the cancel screens and the platform both change.
+
+**Weekly billing, a notice period, and a member pausing by themselves.** The gym bills weekly, asks
+for 4 weeks' written notice, and its members have no way to pause. The platform bills monthly,
+ends a membership at the period's end with no notice, and lets only staff pause. The screens show
+what the gym does. If the platform keeps its rules, every price, every "next payment", the cancel
+screens and the member's Pause change.
