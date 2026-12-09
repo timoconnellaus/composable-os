@@ -24,6 +24,7 @@ import {
   designLook,
   openHarness,
   propsFor,
+  rest,
   textsOf,
 } from "./parts-render.mjs";
 
@@ -97,6 +98,7 @@ for (const { part, link } of linked) {
         props: plan.props,
         children: plan.children,
         values: variant.values,
+        texts: v.texts,
         width: plan.width,
         viewport: plan.viewport,
         native,
@@ -108,6 +110,7 @@ for (const { part, link } of linked) {
       skipped++;
       continue;
     }
+    if (plan.pseudo !== "focus") await rest(harness.page);
     if (plan.pseudo) await pseudo(harness.page, c.name, plan.pseudo);
     const look = await codeLook(harness.page, c.name);
     if (!look) {

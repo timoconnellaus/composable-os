@@ -156,7 +156,16 @@ export function effective(nodes, node) {
   if (!node) return null;
   if (!node.mirror && node.type) return node;
   const source = effective(nodes, nodes[node.source]);
-  return { ...source, ...node, type: source?.type, children: node.children ?? source?.children };
+  const out = {
+    ...source,
+    ...node,
+    type: source?.type,
+    children: node.children ?? source?.children,
+  };
+  // An instance's layer keeps what it overrides (its words, its text style) under kind.
+  if (node.kind?.characters !== undefined) out.characters = node.kind.characters;
+  if (node.kind?.style) out.style = node.kind.style;
+  return out;
 }
 
 const WEIGHTS = {
@@ -311,13 +320,20 @@ export async function codeLook(page, exportName) {
     if (!el) return null;
     const cs = getComputedStyle(el);
     const box = el.getBoundingClientRect();
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    let textEl = el.matches("input, textarea") ? el : el.querySelector("input, textarea");
+    // The first words as the page reads: a field (its value or placeholder) or a run of text,
+    // whichever comes first. A style or script element's text is not words.
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    let textEl = el.matches("input, textarea") ? el : null;
     while (!textEl && walker.nextNode()) {
       const t = walker.currentNode;
+      if (t.nodeType === Node.ELEMENT_NODE) {
+        if (t.matches("input:not([type=hidden]), textarea")) textEl = t;
+        continue;
+      }
       if (
         t.textContent.trim() &&
         t.parentElement &&
+        !t.parentElement.matches("style, script") &&
         getComputedStyle(t.parentElement).visibility !== "hidden"
       ) {
         textEl = t.parentElement;
@@ -364,6 +380,14 @@ export async function codeLook(page, exportName) {
         : null,
     };
   }, exportName);
+}
+
+/** A variant at rest holds no focus: a list that opens gives its chosen item the focus, which is not its look at rest. */
+export async function rest(page) {
+  await page.evaluate(() => {
+    const el = document.activeElement;
+    if (el instanceof HTMLElement && el !== document.body) el.blur();
+  });
 }
 
 /** Every theme colour the page's CSS defines, by its variable's name. */

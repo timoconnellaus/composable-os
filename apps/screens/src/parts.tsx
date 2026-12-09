@@ -25,9 +25,9 @@ const modules: Record<string, Loader> = {
   ...import.meta.glob("../../../apps/app/src/components/empty-state.tsx"),
   ...import.meta.glob("../../../packs/*/blocks/**/*.tsx"),
 };
-const previews = import.meta.glob<{ default: ComponentType<{ values: Record<string, string> }> }>(
-  "../parts/*.tsx",
-);
+const previews = import.meta.glob<{
+  default: ComponentType<{ values: Record<string, string>; texts: Record<string, string> }>;
+}>("../parts/*.tsx");
 
 /** A glob's key (relative to apps/screens/src, as Vite shortens it) as a path from the repository's root. */
 function fromRoot(key: string): string {
@@ -55,6 +55,8 @@ export interface PartSpec {
   children?: string;
   /** The variant's values, for a preview. */
   values: Record<string, string>;
+  /** The variant's words by the text property that holds them, for a preview. */
+  texts?: Record<string, string>;
   /** The frame's width in pixels. */
   width: number;
   /** The frame's height, when the variant's is fixed. */
@@ -142,7 +144,7 @@ async function renderPart(
   const preview = previews[`../parts/${spec.name.replaceAll(" / ", "-").replaceAll(" ", "-")}.tsx`];
   if (preview) {
     const P = (await preview()).default;
-    element = createElement(P, { values: spec.values });
+    element = createElement(P, { values: spec.values, texts: spec.texts ?? {} });
   } else {
     const load = path ? loaderFor(path) : undefined;
     if (!load) return { ok: false, error: `the page cannot load ${path}` };

@@ -20,7 +20,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { join } from "node:path";
 import { LIBRARY, ROOT, readCode } from "./parts-lib.mjs";
 import { checkLinks } from "./parts-links.mjs";
-import { openHarness, propsFor, textsOf } from "./parts-render.mjs";
+import { openHarness, propsFor, rest, textsOf } from "./parts-render.mjs";
 
 const FIGCRAFT =
   process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
@@ -91,6 +91,7 @@ for (const t of todo) {
       props: t.plan.props,
       children: t.plan.children,
       values: t.variant.values,
+      texts: t.variant.texts,
       width: t.plan.width,
       viewport: t.plan.viewport,
       native: t.part.platform === "native",
@@ -108,6 +109,7 @@ for (const t of todo) {
     problems.push(t.label + ": not drawn: nothing on the page");
     continue;
   }
+  if (t.plan.pseudo !== "focus") await rest(harness.page);
   try {
     if (t.plan.pseudo === "hover") await target.hover({ force: true, timeout: 2000 });
     if (t.plan.pseudo === "focus") await target.evaluate((e) => e.focus({ focusVisible: true }));
