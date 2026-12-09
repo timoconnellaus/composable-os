@@ -181,6 +181,7 @@ export function AgencyStatementView({
       <RecordHeader
         className="self-stretch md:hidden"
         avatar="square"
+        hasAvatar={false}
         title={title}
         subtitle={subtitle}
         backLabel={"Agencies" /* TODO-words */}
@@ -630,6 +631,7 @@ export function AgencyStatementView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title10}
                 subtitle={subtitle}
                 backLabel={"Agencies" /* TODO-words */}
@@ -871,6 +873,7 @@ export function AgencyStatementView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title10}
                 subtitle={subtitle}
                 backLabel={"Agencies" /* TODO-words */}

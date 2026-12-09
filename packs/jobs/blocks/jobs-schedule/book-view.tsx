@@ -7,6 +7,7 @@ import { Button } from "../ui-button/button.tsx";
 import { Field, FieldDescription, FieldLabel } from "../ui-field/field.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { OptionCard } from "../ui-option-card/option-card.tsx";
+import { RadioGroup } from "../ui-radio-group/radio-group.tsx";
 import { Select, SelectContent, SelectTrigger, SelectValue } from "../ui-select/select.tsx";
 import { ToldCard } from "../ui-told-card/told-card.tsx";
 import { cn } from "../ui-utils/utils.ts";
@@ -41,10 +42,13 @@ export interface BookVisitViewProps {
   windowSelect?: Partial<ComponentProps<typeof Select>>;
   lengthSelect?: Partial<ComponentProps<typeof Select>>;
   optionCards: BookVisitViewOptionCard[];
+  radioGroupRadioGroup?: Partial<ComponentProps<typeof RadioGroup>>;
   toldCards: BookVisitViewToldCard[];
   workOptions?: ReactNode;
   windowOptions?: ReactNode;
   lengthOptions?: ReactNode;
+  radioGroupOnValueChange?: ComponentProps<typeof RadioGroup>["onValueChange"];
+  radioGroupValue?: ComponentProps<typeof RadioGroup>["value"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
 }
 
@@ -63,10 +67,13 @@ export function BookVisitView({
   windowSelect,
   lengthSelect,
   optionCards,
+  radioGroupRadioGroup,
   toldCards,
   workOptions,
   windowOptions,
   lengthOptions,
+  radioGroupOnValueChange,
+  radioGroupValue,
   itemSheetOnOpenChange,
 }: BookVisitViewProps) {
   return (
@@ -183,17 +190,24 @@ export function BookVisitView({
                       <span className="self-stretch text-sm font-semibold text-foreground">
                         {"Crew" /* TODO-words */}
                       </span>
-                      {optionCards.map((optionCard) => (
-                        <OptionCard
-                          key={optionCard.id}
-                          className="self-stretch"
-                          control="radio"
-                          kind={optionCard.kind}
-                          line={optionCard.line}
-                          title={optionCard.title}
-                          {...optionCard.optionCardPress}
-                        />
-                      ))}
+                      <RadioGroup
+                        className="self-stretch w-auto"
+                        value={radioGroupValue}
+                        onValueChange={radioGroupOnValueChange}
+                        {...radioGroupRadioGroup}
+                      >
+                        {optionCards.map((optionCard) => (
+                          <OptionCard
+                            key={optionCard.id}
+                            className="self-stretch"
+                            control="radio"
+                            kind={optionCard.kind}
+                            line={optionCard.line}
+                            title={optionCard.title}
+                            {...optionCard.optionCardPress}
+                          />
+                        ))}
+                      </RadioGroup>
                     </div>
                     <div className="flex flex-col gap-2 items-start self-stretch">
                       <span className="self-stretch text-sm font-semibold text-foreground">
@@ -309,17 +323,24 @@ export function BookVisitView({
                       <span className="self-stretch text-sm font-semibold text-foreground">
                         {"Crew" /* TODO-words */}
                       </span>
-                      {optionCards.map((optionCard) => (
-                        <OptionCard
-                          key={optionCard.id}
-                          className="self-stretch"
-                          control="radio"
-                          kind={optionCard.kind}
-                          line={optionCard.line}
-                          title={optionCard.title}
-                          {...optionCard.optionCardPress}
-                        />
-                      ))}
+                      <RadioGroup
+                        className="self-stretch w-auto"
+                        value={radioGroupValue}
+                        onValueChange={radioGroupOnValueChange}
+                        {...radioGroupRadioGroup}
+                      >
+                        {optionCards.map((optionCard) => (
+                          <OptionCard
+                            key={optionCard.id}
+                            className="self-stretch"
+                            control="radio"
+                            kind={optionCard.kind}
+                            line={optionCard.line}
+                            title={optionCard.title}
+                            {...optionCard.optionCardPress}
+                          />
+                        ))}
+                      </RadioGroup>
                     </div>
                     <div className="flex flex-col gap-2 items-start self-stretch">
                       <span className="self-stretch text-sm font-semibold text-foreground">
@@ -445,17 +466,24 @@ export function BookVisitView({
                       <span className="self-stretch text-sm font-semibold text-foreground">
                         {"Crew" /* TODO-words */}
                       </span>
-                      {optionCards.map((optionCard) => (
-                        <OptionCard
-                          key={optionCard.id}
-                          className="self-stretch"
-                          control="radio"
-                          kind={optionCard.kind}
-                          line={optionCard.line}
-                          title={optionCard.title}
-                          {...optionCard.optionCardPress}
-                        />
-                      ))}
+                      <RadioGroup
+                        className="self-stretch w-auto"
+                        value={radioGroupValue}
+                        onValueChange={radioGroupOnValueChange}
+                        {...radioGroupRadioGroup}
+                      >
+                        {optionCards.map((optionCard) => (
+                          <OptionCard
+                            key={optionCard.id}
+                            className="self-stretch"
+                            control="radio"
+                            kind={optionCard.kind}
+                            line={optionCard.line}
+                            title={optionCard.title}
+                            {...optionCard.optionCardPress}
+                          />
+                        ))}
+                      </RadioGroup>
                     </div>
                     <div className="flex flex-col gap-2 items-start self-stretch">
                       <span className="self-stretch text-sm font-semibold text-foreground">
@@ -581,17 +609,24 @@ export function BookVisitView({
                       <span className="self-stretch text-sm font-semibold text-foreground">
                         {"Crew" /* TODO-words */}
                       </span>
-                      {optionCards.map((optionCard) => (
-                        <OptionCard
-                          key={optionCard.id}
-                          className="self-stretch"
-                          control="radio"
-                          kind={optionCard.kind}
-                          line={optionCard.line}
-                          title={optionCard.title}
-                          {...optionCard.optionCardPress}
-                        />
-                      ))}
+                      <RadioGroup
+                        className="self-stretch w-auto"
+                        value={radioGroupValue}
+                        onValueChange={radioGroupOnValueChange}
+                        {...radioGroupRadioGroup}
+                      >
+                        {optionCards.map((optionCard) => (
+                          <OptionCard
+                            key={optionCard.id}
+                            className="self-stretch"
+                            control="radio"
+                            kind={optionCard.kind}
+                            line={optionCard.line}
+                            title={optionCard.title}
+                            {...optionCard.optionCardPress}
+                          />
+                        ))}
+                      </RadioGroup>
                     </div>
                     <div className="flex flex-col gap-2 items-start self-stretch">
                       <span className="self-stretch text-sm font-semibold text-foreground">
@@ -707,17 +742,24 @@ export function BookVisitView({
                       <span className="self-stretch text-sm font-semibold text-foreground">
                         {"Crew" /* TODO-words */}
                       </span>
-                      {optionCards.map((optionCard) => (
-                        <OptionCard
-                          key={optionCard.id}
-                          className="self-stretch"
-                          control="radio"
-                          kind={optionCard.kind}
-                          line={optionCard.line}
-                          title={optionCard.title}
-                          {...optionCard.optionCardPress}
-                        />
-                      ))}
+                      <RadioGroup
+                        className="self-stretch w-auto"
+                        value={radioGroupValue}
+                        onValueChange={radioGroupOnValueChange}
+                        {...radioGroupRadioGroup}
+                      >
+                        {optionCards.map((optionCard) => (
+                          <OptionCard
+                            key={optionCard.id}
+                            className="self-stretch"
+                            control="radio"
+                            kind={optionCard.kind}
+                            line={optionCard.line}
+                            title={optionCard.title}
+                            {...optionCard.optionCardPress}
+                          />
+                        ))}
+                      </RadioGroup>
                     </div>
                     <div className="flex flex-col gap-2 items-start self-stretch">
                       <span className="self-stretch text-sm font-semibold text-foreground">
@@ -832,17 +874,24 @@ export function BookVisitView({
                       <span className="self-stretch text-sm font-semibold text-foreground">
                         {"Crew" /* TODO-words */}
                       </span>
-                      {optionCards.map((optionCard) => (
-                        <OptionCard
-                          key={optionCard.id}
-                          className="self-stretch"
-                          control="radio"
-                          kind={optionCard.kind}
-                          line={optionCard.line}
-                          title={optionCard.title}
-                          {...optionCard.optionCardPress}
-                        />
-                      ))}
+                      <RadioGroup
+                        className="self-stretch w-auto"
+                        value={radioGroupValue}
+                        onValueChange={radioGroupOnValueChange}
+                        {...radioGroupRadioGroup}
+                      >
+                        {optionCards.map((optionCard) => (
+                          <OptionCard
+                            key={optionCard.id}
+                            className="self-stretch"
+                            control="radio"
+                            kind={optionCard.kind}
+                            line={optionCard.line}
+                            title={optionCard.title}
+                            {...optionCard.optionCardPress}
+                          />
+                        ))}
+                      </RadioGroup>
                     </div>
                     <div className="flex flex-col gap-2 items-start self-stretch">
                       <span className="self-stretch text-sm font-semibold text-foreground">

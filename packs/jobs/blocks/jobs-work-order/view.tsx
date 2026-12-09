@@ -193,6 +193,7 @@ export function WorkOrderView({
           <RecordHeader
             className="self-stretch md:hidden md:hidden"
             avatar="square"
+            hasAvatar={false}
             title={title}
             subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
@@ -217,6 +218,7 @@ export function WorkOrderView({
           <RecordHeader
             className="self-stretch md:hidden md:hidden"
             avatar="square"
+            hasAvatar={false}
             title={title}
             subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
@@ -941,6 +943,7 @@ export function WorkOrderView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title4}
                 subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
@@ -1207,6 +1210,7 @@ export function WorkOrderView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title4}
                 subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
@@ -1484,6 +1488,7 @@ export function WorkOrderView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title4}
                 subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
@@ -1678,6 +1683,7 @@ export function WorkOrderView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
+                hasAvatar={false}
                 title={title}
                 subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}

@@ -169,12 +169,12 @@ export function WorkRow({
           </span>
         )}
         {hasFact2 && (
-          <span className="w-23 shrink-0 text-[13px] leading-4.5 text-muted-foreground truncate max-md:hidden">
+          <span className="shrink-0 min-w-23 text-[13px] leading-4.5 text-muted-foreground truncate max-md:hidden">
             {fact2}
           </span>
         )}
         {strongFact2 && (
-          <span className="w-23 shrink-0 text-[13px] leading-4.5 font-semibold text-primary-ink truncate max-md:hidden">
+          <span className="shrink-0 min-w-23 text-[13px] leading-4.5 font-semibold text-primary-ink truncate max-md:hidden">
             {fact2}
           </span>
         )}

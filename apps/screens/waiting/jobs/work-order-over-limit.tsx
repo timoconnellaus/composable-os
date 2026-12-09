@@ -122,6 +122,7 @@ export function WorkOrderOverLimitView({
       <RecordHeader
         className="self-stretch md:hidden"
         avatar="square"
+        hasAvatar={false}
         title={title}
         subtitle={subtitle}
         backLabel={"Work orders" /* TODO-words */}
@@ -656,6 +657,7 @@ export function WorkOrderOverLimitView({
           <RecordHeader
             className="self-stretch"
             avatar="square"
+            hasAvatar={false}
             title={title4}
             subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}

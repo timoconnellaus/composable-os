@@ -121,6 +121,7 @@ export function JobReportView({
         <RecordHeader
           className="self-stretch max-md:hidden"
           avatar="square"
+          hasAvatar={false}
           title={title}
           subtitle={subtitle}
           backLabel={"Work orders" /* TODO-words */}
@@ -141,6 +142,7 @@ export function JobReportView({
         <RecordHeader
           className="self-stretch md:hidden"
           avatar="square"
+          hasAvatar={false}
           title={title}
           subtitle={subtitle}
           backLabel={"Work orders" /* TODO-words */}
