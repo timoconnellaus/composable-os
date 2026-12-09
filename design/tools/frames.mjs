@@ -422,6 +422,11 @@ async function check() {
         continue;
       }
       const path = join(OUT, "code", `${f.id}.png`);
+      // A dialog or sheet focuses its first field as it opens; a design draws none focused.
+      await harness.page.evaluate(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        getSelection()?.removeAllRanges();
+      });
       await harness.page
         .locator("#frame")
         .screenshot({ path, animations: "disabled", caret: "hide", timeout: 15000 });
