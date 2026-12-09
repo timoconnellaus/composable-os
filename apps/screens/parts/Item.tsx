@@ -8,7 +8,13 @@ import {
   ItemTitle,
 } from "@composable-os/ui/components/item";
 
-export default function ItemPreview({ values, texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function ItemPreview({
+  values,
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   const variant =
     values.variant === "outline" || values.variant === "muted" ? values.variant : "default";
   const size = values.size === "sm" ? "sm" : "default";

@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-week` |
-| Files | `week.tsx`, `assign.tsx`, `LICENSE` |
-| Depends on | [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/) |
+| Files | `week.tsx`, `assign.tsx`, `parts.tsx`, `LICENSE` |
+| Depends on | [ui-badge](/reference/blocks/ui-badge/), [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-item](/reference/blocks/ui-item/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/), [ui-utils](/reference/blocks/ui-utils/) |
 | Packages | `@composable-os/pack-rostering` |
 
 ## Operations it calls

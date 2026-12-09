@@ -2,25 +2,21 @@
 // Check 1 of the parts checks (stage 95, ADR 1210): every part in the design library is linked to
 // its code part, and its variant properties are that part's props.
 //
-//   node design/tools/parts-links.mjs            every problem, one line each
-//   node design/tools/parts-links.mjs --known    pnpm lint: fails on a problem design/parts-known.json
-//                                                does not list, and on a listed one that is gone
-//   node design/tools/parts-links.mjs --write-known   lists today's problems as known
+//   node design/tools/parts-links.mjs            every problem, one line each (pnpm lint)
 //   node design/tools/parts-links.mjs --json     the parts and their links, for the other checks
 //
 // A part's link is its FigCraft Code Connect link (source and export): in the library, or in
 // design/figcraft.connect.json and figcraft.native.connect.json (codeConnect.export's format) for a
 // part whose link the library does not hold yet; or design-only, in design/parts-checks.json. It
-// fails on: a part with no link; a link to no file or no export; a library link and a repository
-// link that disagree; a general part whose code is in apps/ (general parts live in packages/ui and
+// fails on: a part with no link; a link to no file or no export; two links that disagree (the
+// library's and a repository file's, or the two files'); a general part whose code is in apps/ (general parts live in packages/ui and
 // blocks/native-base); a variant value no prop value matches (through the link's values map), or a
 // prop value no variant draws; and a component packages/ui or blocks/native-base exports that no
 // part links to and parts-checks.json does not list as code-only.
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { axisPlan, linkOf, loadLibrary, ROOT, readCode, readLinks } from "./parts-lib.mjs";
 
-const KNOWN = join(ROOT, "design/parts-known.json");
 const args = process.argv.slice(2);
 
 /** Each part's link and its problems; shared with the other checks. */
@@ -31,10 +27,10 @@ export function checkLinks() {
   const shared = [
     ...readdirSync(join(ROOT, "packages/ui/src/components"))
       .filter((f) => f.endsWith(".tsx"))
-      .map((f) => "packages/ui/src/components/" + f),
+      .map((f) => `packages/ui/src/components/${f}`),
     ...readdirSync(join(ROOT, "blocks/native-base"))
       .filter((f) => f.endsWith(".tsx"))
-      .map((f) => "blocks/native-base/" + f),
+      .map((f) => `blocks/native-base/${f}`),
   ];
   const extra = linked.flatMap((l) =>
     Object.values(l.link.entry.axes ?? {}).flatMap((rule) =>
@@ -44,13 +40,13 @@ export function checkLinks() {
   const code = readCode([
     ...linked.map((l) => l.link.ref).filter((r) => r && r !== "design-only"),
     ...extra,
-    ...shared.map((f) => f + "#"),
+    ...shared.map((f) => `${f}#`),
   ]);
   const problems = [];
-  const say = (part, text) => problems.push(part.name + ": " + text);
+  const say = (part, text) => problems.push(`${part.name}: ${text}`);
 
   for (const { part, link } of linked) {
-    if (link.conflict) say(part, "two links disagree (" + link.conflict + ")");
+    if (link.conflict) say(part, `two links disagree (${link.conflict})`);
     if (!link.ref) {
       say(part, "no link to code (name its code part, or mark it design-only)");
       continue;
@@ -58,7 +54,7 @@ export function checkLinks() {
     if (link.ref === "design-only") continue;
     const c = code.component(link.ref);
     if (!c.ok) {
-      say(part, "links to nothing: " + c.why);
+      say(part, `links to nothing: ${c.why}`);
       continue;
     }
     if (link.ref.startsWith("apps/"))
@@ -78,14 +74,14 @@ export function checkLinks() {
   const unknownCodeOnly = new Set(Object.keys(codeOnly));
   for (const file of shared) {
     for (const name of code.componentsOf(file)) {
-      const ref = file + "#" + name;
+      const ref = `${file}#${name}`;
       unknownCodeOnly.delete(ref);
       if (used.has(ref) || codeOnly[ref]) continue;
-      problems.push(ref + ": no part in the design library links to it");
+      problems.push(`${ref}: no part in the design library links to it`);
     }
   }
   for (const ref of unknownCodeOnly)
-    problems.push(ref + ": listed as code-only in parts-checks.json, but no such export");
+    problems.push(`${ref}: listed as code-only in parts-checks.json, but no such export`);
   return { library, links, linked, problems: [...new Set(problems)].sort() };
 }
 
@@ -101,14 +97,13 @@ function checkAxes(part, link, links, c, code, say) {
     if (rule?.as === "parent") {
       const parent = code.component(rule.parent);
       if (!parent.ok) {
-        say(part, axis + " is set on " + rule.parent + ", which " + parent.why);
+        say(part, `${axis} is set on ${rule.parent}, which ${parent.why}`);
         continue;
       }
       const p = parent.props[prop];
       for (const v of designValues) {
         const target = Object.hasOwn(values, v) ? values[v] : v;
-        if (!p)
-          say(part, axis + "=" + v + " is set on " + parent.name + ", which takes no " + prop);
+        if (!p) say(part, `${axis}=${v} is set on ${parent.name}, which takes no ${prop}`);
         else if (p.values && !p.values.includes(String(target)) && !(v === "default" && p.optional))
           say(
             part,
@@ -129,7 +124,7 @@ function checkAxes(part, link, links, c, code, say) {
       for (const v of designValues) {
         const target = Object.hasOwn(values, v) ? values[v] : v;
         if (!c.members?.includes(String(target)))
-          say(part, axis + "=" + v + " has no method: " + c.name + "." + target + " is not there");
+          say(part, `${axis}=${v} has no method: ${c.name}.${target} is not there`);
       }
       continue;
     }
@@ -137,12 +132,9 @@ function checkAxes(part, link, links, c, code, say) {
       for (const v of designValues) {
         const target = rule[v];
         if (target === null) continue;
-        if (target === undefined) say(part, axis + "=" + v + " names no part it sits inside");
+        if (target === undefined) say(part, `${axis}=${v} names no part it sits inside`);
         else if (!code.component(target).ok)
-          say(
-            part,
-            axis + "=" + v + " sits inside " + target + ", which " + code.component(target).why,
-          );
+          say(part, `${axis}=${v} sits inside ${target}, which ${code.component(target).why}`);
       }
       continue;
     }
@@ -154,13 +146,13 @@ function checkAxes(part, link, links, c, code, say) {
         // Drawn as the prop left out.
         const p = c.props[prop];
         if (p && !p.optional)
-          say(part, axis + "=" + v + " is the prop left out, but " + prop + " is required");
+          say(part, `${axis}=${v} is the prop left out, but ${prop} is required`);
         continue;
       }
       if (typeof target === "object") {
         for (const [k, val] of Object.entries(target)) {
           const p = c.props[k];
-          if (!p) say(part, axis + "=" + v + " sets " + k + ", which " + c.name + " does not take");
+          if (!p) say(part, `${axis}=${v} sets ${k}, which ${c.name} does not take`);
           else if (p.values && !p.values.includes(String(val)))
             say(
               part,
@@ -185,7 +177,7 @@ function checkAxes(part, link, links, c, code, say) {
       const p = c.props[prop];
       if (!p) {
         if (v === "default" || v === "false" || v === "none") continue;
-        say(part, axis + "=" + v + " has no prop: " + c.name + " takes no " + prop);
+        say(part, `${axis}=${v} has no prop: ${c.name} takes no ${prop}`);
         continue;
       }
       const vals = p.values;
@@ -237,12 +229,12 @@ function checkAxes(part, link, links, c, code, say) {
     for (const v of vals) {
       if (reached.has(v)) continue;
       if (isBool && v === "false") continue;
-      say(part, "code " + name + "=" + v + " has no variant in the design");
+      say(part, `code ${name}=${v} has no variant in the design`);
     }
   }
 }
 
-if (import.meta.url === "file://" + process.argv[1]) {
+if (import.meta.url === `file://${process.argv[1]}`) {
   const started = Date.now();
   const { linked, problems } = checkLinks();
   if (args.includes("--json")) {
@@ -259,32 +251,6 @@ if (import.meta.url === "file://" + process.argv[1]) {
         2,
       ),
     );
-    process.exit(0);
-  }
-  if (args.includes("--write-known")) {
-    const known = JSON.parse(readFileSync(KNOWN, "utf8"));
-    known.links = problems;
-    writeFileSync(KNOWN, JSON.stringify(known, null, 2) + "\n");
-    console.log(problems.length + " known problems written to design/parts-known.json");
-    process.exit(0);
-  }
-  if (args.includes("--known")) {
-    const known = new Set(JSON.parse(readFileSync(KNOWN, "utf8")).links ?? []);
-    const fresh = problems.filter((p) => !known.has(p));
-    const gone = [...known].filter((p) => !problems.includes(p));
-    if (fresh.length || gone.length) {
-      if (fresh.length)
-        console.error(
-          "Design and code differ (design/tools/parts-links.mjs):\n" +
-            fresh.map((p) => "  " + p).join("\n"),
-        );
-      if (gone.length)
-        console.error(
-          "Fixed, so take them out of design/parts-known.json (node design/tools/parts-links.mjs --write-known):\n" +
-            gone.map((p) => "  " + p).join("\n"),
-        );
-      process.exit(1);
-    }
     process.exit(0);
   }
   for (const p of problems) console.log(p);

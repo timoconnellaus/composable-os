@@ -4630,5 +4630,5 @@ library part with no code part is **design-only** (the phone's status bar, a map
 
 The three checks that the code draws what the library draws (stage 95, ADR 1210): **links**
 (`design/tools/parts-links.mjs`, in `pnpm lint`), **styles** (`parts-styles.mjs`) and
-**pictures** (`parts-pictures.mjs`). What they find today is listed in `design/parts-known.json`,
-which only shrinks.
+**pictures** (`parts-pictures.mjs`). Each fails on anything it finds; a difference that is meant
+is recorded with its reason in `design/parts-checks.json` (a part's `intended`).

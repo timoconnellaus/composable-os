@@ -8,7 +8,12 @@ import {
   PopoverTitle,
 } from "@composable-os/ui/components/popover";
 
-export default function PopoverPreview({ texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function PopoverPreview({
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Popover open>
       <PopoverAnchor />

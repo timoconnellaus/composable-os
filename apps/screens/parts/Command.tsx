@@ -6,10 +6,11 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
+  CommandShortcut,
 } from "@composable-os/ui/components/command";
 import { CalendarIcon, CreditCardIcon, InboxIcon, UserIcon, UsersIcon } from "lucide-react";
 
-export function CommandSample() {
+export function CommandSample({ shortcuts = false }: { shortcuts?: boolean } = {}) {
   return (
     <>
       <CommandInput placeholder="Search" />
@@ -33,10 +34,12 @@ export function CommandSample() {
           <CommandItem>
             <UserIcon />
             Profile
+            {shortcuts ? <CommandShortcut>⌘P</CommandShortcut> : null}
           </CommandItem>
           <CommandItem>
             <CreditCardIcon />
             Billing
+            {shortcuts ? <CommandShortcut>⌘B</CommandShortcut> : null}
           </CommandItem>
         </CommandGroup>
       </CommandList>
@@ -44,7 +47,10 @@ export function CommandSample() {
   );
 }
 
-export default function CommandPreview(_: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function CommandPreview(_: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Command>
       <CommandSample />

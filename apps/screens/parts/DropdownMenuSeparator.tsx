@@ -1,20 +1,15 @@
 // The parts checks' drawing of DropdownMenuSeparator: in an open menu, 216 wide inside it as the library draws the item alone (stage 95).
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { UserIcon } from "lucide-react";
 
-export default function Preview({ values, texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function Preview(_: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <DropdownMenu open>
       <DropdownMenuTrigger />

@@ -16,7 +16,12 @@ const FACTS = [
   ["Paused weeks left", "8"],
 ];
 
-export default function CardPreview({ texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function CardPreview({
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Card>
       <CardHeader>

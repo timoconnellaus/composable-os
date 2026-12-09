@@ -9,7 +9,10 @@ import {
 
 const COACHES = Array.from({ length: 20 }, (_, i) => `Coach ${i + 1}`);
 
-export default function SelectScrollDownButtonPreview(_: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function SelectScrollDownButtonPreview(_: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Select open>
       {/* 128 inside the list's padding and border, as the library draws the button alone. */}

@@ -19,7 +19,7 @@ export async function openHarness({ scale = 1, warm = [] } = {}) {
     root: SCREENS,
     server: { port: 0, strictPort: false, hmr: false, watch: null },
     resolve: {
-      alias: [{ find: /^#\//, replacement: join(ROOT, "apps/app/src") + "/" }],
+      alias: [{ find: /^#\//, replacement: `${join(ROOT, "apps/app/src")}/` }],
       // One React: packages/ui's Radix parts and the page must share it.
       dedupe: ["react", "react-dom"],
     },
@@ -28,7 +28,7 @@ export async function openHarness({ scale = 1, warm = [] } = {}) {
   });
   await server.listen();
   const address = server.httpServer?.address();
-  const base = "http://localhost:" + address.port;
+  const base = `http://localhost:${address.port}`;
   const browser = await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
@@ -38,14 +38,14 @@ export async function openHarness({ scale = 1, warm = [] } = {}) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
-  await page.goto(base + "/parts.html");
+  await page.goto(`${base}/parts.html`);
   await page.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 120000 });
   // Load every part once, then start again: Vite bundles what they need on the first load and
   // reloads the page when it has, which must not happen while a part is measured.
   if (warm.length) {
     await page.evaluate((paths) => window.__warm(paths), warm).catch(() => {});
     await page.waitForTimeout(3000);
-    await page.goto(base + "/parts.html");
+    await page.goto(`${base}/parts.html`);
     await page.waitForFunction(() => document.body.dataset.ready === "1", null, {
       timeout: 120000,
     });
@@ -117,7 +117,7 @@ export function propsFor(part, link, links, variant, code) {
     ) {
       // The part's own preview takes the variant's values and draws what a prop cannot say.
       if (value !== "default" && value !== "false" && !hasPreview(part.name))
-        why = axis + "=" + value + " needs a preview of the part's own (" + rule.as + ")";
+        why = `${axis}=${value} needs a preview of the part's own (${rule.as})`;
       continue;
     }
     const target = Object.hasOwn(values, value) ? values[value] : value;
@@ -191,7 +191,7 @@ const hex = (c, opacity = 1) => {
       .toString(16)
       .padStart(2, "0");
   const a = (c.a ?? 1) * opacity;
-  return "#" + to(c.r) + to(c.g) + to(c.b) + (a < 0.999 ? to(a) : "");
+  return `#${to(c.r)}${to(c.g)}${to(c.b)}${a < 0.999 ? to(a) : ""}`;
 };
 
 /** A variant's look as the design gives it: each value, with the variable it is bound to. */
@@ -225,7 +225,7 @@ export function designLook(lib, nodeId, modes) {
       token: named("cornerRadius"),
     };
   const layout = n.layout;
-  if (layout && layout.mode && layout.mode !== "none") {
+  if (layout?.mode && layout.mode !== "none") {
     const p = layout.padding ?? [0, 0, 0, 0];
     const pad =
       p.length === 4 ? p : p.length === 2 ? [p[0], p[1], p[0], p[1]] : [p[0], p[0], p[0], p[0]];
@@ -270,8 +270,16 @@ export function designLook(lib, nodeId, modes) {
         const f = (text.fills ?? []).find((x) => x.visible !== false && x.type === "solid");
         return f
           ? {
-              value: colorOf(lib, text.bound?.fill, f, modes),
-              token: text.bound?.fill ? varName(text.bound.fill) : null,
+              // A layer faded as a whole (SidebarGroupLabel's words at 70%) fades its colour.
+              value: colorOf(
+                lib,
+                text.bound?.fill,
+                { ...f, opacity: (f.opacity ?? 1) * (text.opacity ?? 1) },
+                modes,
+              ),
+              // A faded layer is compared by its value: its variable alone is the unfaded colour.
+              token:
+                text.bound?.fill && (text.opacity ?? 1) === 1 ? varName(text.bound.fill) : null,
             }
           : null;
       })(),
@@ -335,9 +343,7 @@ export async function codeLook(page, exportName, { wordsInOrder = false, slot } 
       const kebab = slot ?? name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
       const frame = document.getElementById("frame");
       // A part another library draws (a toast) has no data-slot: its slot is a selector then.
-      let el = document.querySelector(
-        kebab.startsWith("[") ? kebab : '[data-slot="' + kebab + '"]',
-      );
+      let el = document.querySelector(kebab.startsWith("[") ? kebab : `[data-slot="${kebab}"]`);
       if (!el) {
         el = frame?.firstElementChild ?? null;
         while (el && getComputedStyle(el).display === "contents" && el.firstElementChild)
@@ -404,7 +410,14 @@ export async function codeLook(page, exportName, { wordsInOrder = false, slot } 
         px(cs.borderBottomWidth),
         px(cs.borderLeftWidth),
       ];
-      let borderColor = hex(cs.borderTopColor);
+      // The colour of the first side drawn (a scroll bar's left edge alone).
+      const sideColours = [
+        cs.borderTopColor,
+        cs.borderRightColor,
+        cs.borderBottomColor,
+        cs.borderLeftColor,
+      ];
+      let borderColor = hex(sideColours[border.findIndex((w) => w > 0)] ?? cs.borderTopColor);
       // A stroke drawn over the padding (the design's strokesIncluded off) is an inset ring in code:
       // a shadow with no offset and no blur, inside.
       const ring = border.some((w) => w > 0)
@@ -456,7 +469,8 @@ export async function codeLook(page, exportName, { wordsInOrder = false, slot } 
               size: px(ts.fontSize),
               weight: Number(ts.fontWeight),
               lineHeight: ts.lineHeight === "normal" ? null : px(ts.lineHeight),
-              color: hex(ts.color),
+              // SVG words (a chart's ticks) are painted by their fill, not their colour.
+              color: hex(textEl instanceof SVGElement ? ts.fill : ts.color),
             }
           : null,
       };
@@ -483,7 +497,7 @@ export async function cssTokens(page, names) {
     const out = {};
     for (const name of names) {
       probe.style.backgroundColor = "";
-      probe.style.backgroundColor = "var(--" + name + ")";
+      probe.style.backgroundColor = `var(--${name})`;
       const v = window.__hex(getComputedStyle(probe).backgroundColor);
       if (v) out[name] = v;
     }

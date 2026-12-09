@@ -3,7 +3,13 @@ import { Badge } from "@composable-os/ui/components/badge";
 
 type Variant = "default" | "secondary" | "destructive" | "outline" | "ghost" | "link";
 
-export default function BadgePreview({ values, texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function BadgePreview({
+  values,
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   const variant = (values.variant ?? "default") as Variant;
   if (values.state === "hover" || values.state === "focus")
     return (

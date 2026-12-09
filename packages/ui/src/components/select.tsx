@@ -114,8 +114,7 @@ function SelectContent({
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
           className={cn(
-            position === "popper" &&
-              "h-[var(--radix-select-trigger-height)] w-full scroll-my-1",
+            position === "popper" && "h-[var(--radix-select-trigger-height)] w-full scroll-my-1",
           )}
         >
           {none === undefined ? null : <SelectItem value={NONE}>{none}</SelectItem>}

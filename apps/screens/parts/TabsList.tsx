@@ -1,7 +1,12 @@
 // The parts checks' drawing of TabsList, as its code link's template draws it: four weeks, the last one off (stage 95).
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 
-export default function TabsListPreview({ values }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function TabsListPreview({
+  values,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Tabs defaultValue="week-1">
       <TabsList variant={values.variant === "line" ? "line" : "default"}>

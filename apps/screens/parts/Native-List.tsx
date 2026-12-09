@@ -2,7 +2,13 @@
 import { List } from "../../../blocks/native-base/list.tsx";
 import { Row } from "../../../blocks/native-base/row.tsx";
 
-export default function Preview({ values, texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function Preview({
+  values,
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   if (values.content === "empty") return <List empty={texts.empty}>{[]}</List>;
   return (
     <List>

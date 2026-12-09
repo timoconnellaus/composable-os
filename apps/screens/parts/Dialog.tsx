@@ -9,7 +9,13 @@ import {
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
 
-export default function DialogPreview({ values, texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function DialogPreview({
+  values,
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   return (
     <Dialog open>
       <DialogContent showCloseButton={values.closeButton !== "false"}>

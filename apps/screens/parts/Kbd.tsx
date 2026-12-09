@@ -7,15 +7,24 @@ import {
   TooltipTrigger,
 } from "@composable-os/ui/components/tooltip";
 
-export default function KbdPreview({ values, texts }: { values: Record<string, string>; texts: Record<string, string> }) {
+export default function KbdPreview({
+  values,
+  texts,
+}: {
+  values: Record<string, string>;
+  texts: Record<string, string>;
+}) {
   const key = <Kbd>{texts.label ?? "K"}</Kbd>;
   if (values.context !== "tooltip") return key;
   return (
     <TooltipProvider>
-      <Tooltip open>
-        <TooltipTrigger />
-        <TooltipContent>{key}</TooltipContent>
-      </Tooltip>
+      {/* Room above the mark for the tooltip it opens. */}
+      <div className="flex size-32 items-center justify-center">
+        <Tooltip open>
+          <TooltipTrigger className="size-4" aria-label="Search" />
+          <TooltipContent>{key}</TooltipContent>
+        </Tooltip>
+      </div>
     </TooltipProvider>
   );
 }

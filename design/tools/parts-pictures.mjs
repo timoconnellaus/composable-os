@@ -10,8 +10,6 @@
 //
 //   node design/tools/parts-pictures.mjs                  every variant
 //   node design/tools/parts-pictures.mjs Button Badge     those parts
-//   node design/tools/parts-pictures.mjs --known          fails on a failure design/parts-known.json does not list
-//   node design/tools/parts-pictures.mjs --write-known
 //   --numbers     also prints what every variant measured
 //   --out <dir>   where the photographs go (default .scratch/parts-pictures, which git ignores)
 //
@@ -22,15 +20,14 @@
 // are a pixel thick along the edges of the letters, which the wearing down removes; a part that
 // moved, changed colour or changed its words is thicker than that and stays.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { LIBRARY, ROOT, readCode } from "./parts-lib.mjs";
+import { intendedWhy, LIBRARY, ROOT, readCode } from "./parts-lib.mjs";
 import { checkLinks } from "./parts-links.mjs";
 import { boxOf, openHarness, propsFor, rest, textsOf } from "./parts-render.mjs";
 
 const FIGCRAFT =
   process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
-const KNOWN = join(ROOT, "design/parts-known.json");
 const TOLERANCE = 5; // percent of the picture, after the wearing down
 // How far the code's size may be from the design's, in pixels each way: the design rounds each
 // run of words up to a whole pixel and a browser does not, so a row of words can be a pixel or
@@ -69,10 +66,18 @@ for (const { part, link } of linked) {
     const plan = propsFor(part, link, links, v, c);
     const label = part.name + labelOf(variant.values);
     if (plan.why) {
-      problems.push(label + ": not drawn: " + plan.why);
+      problems.push(`${label}: not drawn: ${plan.why}`);
       continue;
     }
-    todo.push({ part, link, c, variant: v, plan, label, box: boxOf(library.nodes, variant.id, link.entry) });
+    todo.push({
+      part,
+      link,
+      c,
+      variant: v,
+      plan,
+      label,
+      box: boxOf(library.nodes, variant.id, link.entry),
+    });
   }
 }
 
@@ -112,13 +117,13 @@ for (const t of todo) {
     })
     .catch((error) => ({ ok: false, error: String(error) }));
   if (!result.ok) {
-    problems.push(t.label + ": not drawn: " + shortError(result.error));
+    problems.push(`${t.label}: not drawn: ${shortError(result.error)}`);
     continue;
   }
   const kebab = t.link.entry.slot ?? t.c.name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
   // The part's outer element, as check 2 finds it: a wrapper that draws no box (a provider) is not it.
   const target =
-    (await harness.page.$(kebab.startsWith("[") ? kebab : '[data-slot="' + kebab + '"]')) ??
+    (await harness.page.$(kebab.startsWith("[") ? kebab : `[data-slot="${kebab}"]`)) ??
     // A wrapper that draws no box of its own (display: contents) is not the part: what it holds is.
     (
       await harness.page.evaluateHandle(() => {
@@ -129,7 +134,7 @@ for (const t of todo) {
       })
     ).asElement();
   if (!target) {
-    problems.push(t.label + ": not drawn: nothing on the page");
+    problems.push(`${t.label}: not drawn: nothing on the page`);
     continue;
   }
   if (t.plan.pseudo !== "focus") await rest(harness.page);
@@ -139,11 +144,11 @@ for (const t of todo) {
   } catch {
     // A part off the page or hidden cannot be pointed at; it is photographed at rest.
   }
-  const path = join(shots, "v" + t.variant.id + ".png");
+  const path = join(shots, `v${t.variant.id}.png`);
   // A part that holds only what it is given (a row of actions) is drawn empty in the design and
   // has no height on the page: there is nothing to photograph, and nothing differs.
   const box = await target.boundingBox();
-  if ((!box || !box.width || !box.height) && !(t.variant.node.width && t.variant.node.height)) {
+  if ((!box?.width || !box.height) && !(t.variant.node.width && t.variant.node.height)) {
     empty++;
     continue;
   }
@@ -151,7 +156,7 @@ for (const t of todo) {
     await target.screenshot({ path, animations: "disabled", caret: "hide", timeout: 5000 });
     taken.push({ ...t, path });
   } catch (error) {
-    problems.push(t.label + ": not drawn: " + shortError(error.message));
+    problems.push(`${t.label}: not drawn: ${shortError(error.message)}`);
   }
 }
 await harness.close();
@@ -197,7 +202,7 @@ for (let i = 0; i < taken.length; i += 100) {
     if (!t) continue;
     if (!r.ok) {
       problems.push(
-        t.label + ": FigCraft could not compare it: " + shortError(JSON.stringify(r.error ?? r)),
+        `${t.label}: FigCraft could not compare it: ${shortError(JSON.stringify(r.error ?? r))}`,
       );
       continue;
     }
@@ -210,7 +215,7 @@ for (let i = 0; i < taken.length; i += 100) {
         Math.abs(v.viewport.height - v.capture.cssHeight) <= SIZE_SLACK
       );
     const changed = sizeOff ? 100 : changedPercent(designPath(t), t.path);
-    if (!sizeOff) measured.push(t.label + ": " + changed.toFixed(1) + "%");
+    if (!sizeOff) measured.push(`${t.label}: ${changed.toFixed(1)}%`);
     if (sizeOff || changed > TOLERANCE) {
       const what = sizeOff
         ? "size " +
@@ -222,44 +227,35 @@ for (let i = 0; i < taken.length; i += 100) {
           "×" +
           v.capture.cssHeight +
           " in code"
-        : changed.toFixed(1) + "% differs";
+        : `${changed.toFixed(1)}% differs`;
       const layers = (v.differences ?? [])
         .slice(0, 3)
-        .map((d) => d.name + " (" + d.kind + ")")
+        .map((d) => `${d.name} (${d.kind})`)
         .join(", ");
       const name = t.label.replace(/[^A-Za-z0-9=,]+/g, "-");
-      copyFileSync(t.path, join(OUT, "failed", name + ".png"));
-      copyFileSync(designPath(t), join(OUT, "failed", name + ".design.png"));
-      problems.push(t.label + ": " + what + (layers ? "; " + layers : ""));
+      copyFileSync(t.path, join(OUT, "failed", `${name}.png`));
+      copyFileSync(designPath(t), join(OUT, "failed", `${name}.design.png`));
+      problems.push(`${t.label}: ${what}${layers ? `; ${layers}` : ""}`);
     } else passed++;
   }
 }
 
-const sorted = [...new Set(problems)].sort();
-if (args.includes("--write-known")) {
-  const known = JSON.parse(readFileSync(KNOWN, "utf8"));
-  known.pictures = [...new Set(sorted.map(withoutNumbers))];
-  writeFileSync(KNOWN, JSON.stringify(known, null, 2) + "\n");
-  console.log(known.pictures.length + " known failures written to design/parts-known.json");
-  process.exit(0);
-}
-if (args.includes("--known")) {
-  const known = new Set(JSON.parse(readFileSync(KNOWN, "utf8")).pictures ?? []);
-  const fresh = sorted.filter((p) => !known.has(withoutNumbers(p)));
-  if (fresh.length)
-    console.error("New picture failures:\n" + fresh.map((p) => "  " + p).join("\n"));
-  process.exit(fresh.length ? 1 : 0);
-}
+// A failure that is meant (a part's `intended` in design/parts-checks.json says why) is counted apart.
+const found = [...new Set(problems)].sort();
+const sorted = found.filter((p) => !intendedWhy(links, p, "pictures"));
+const meant = found.length - sorted.length;
 // --numbers: what every variant measured, the ones that pass too.
-if (args.includes("--numbers")) console.log(measured.sort().join("\n") + "\n");
+if (args.includes("--numbers")) console.log(`${measured.sort().join("\n")}\n`);
 for (const p of sorted) console.log(p);
 console.log(
   "\n" +
     (passed + empty) +
     " variants match, " +
-    (nothing ? nothing + " draw nothing of their own, " : "") +
+    (nothing ? `${nothing} draw nothing of their own, ` : "") +
     sorted.length +
-    " fail (" +
+    " fail" +
+    (meant ? `, ${meant} differ as meant (design/parts-checks.json)` : "") +
+    " (" +
     ((Date.now() - started) / 1000).toFixed(0) +
     "s). Photographs of the failures: " +
     join(OUT, "failed"),
@@ -267,7 +263,7 @@ console.log(
 process.exit(sorted.length ? 1 : 0);
 
 function designPath(t) {
-  return join(OUT, "design", "v" + t.variant.id + ".png");
+  return join(OUT, "design", `v${t.variant.id}.png`);
 }
 
 /**
@@ -298,7 +294,7 @@ function changedPercent(design, photograph) {
       "-colorspace",
       "Gray",
       "-threshold",
-      ((CHANNEL / 255) * 100).toFixed(2) + "%",
+      `${((CHANNEL / 255) * 100).toFixed(2)}%`,
       "-morphology",
       "Erode",
       "Square:1",
@@ -311,14 +307,9 @@ function changedPercent(design, photograph) {
   return Number(out.trim());
 }
 
-// What is known is the variant and that it fails, not by how much: that moves a little each run.
-function withoutNumbers(p) {
-  return p.replace(/: (size .*|[\d.]+% differs.*)$/, ": differs");
-}
-
 function labelOf(values) {
   const shown = Object.entries(values).filter(([, v]) => v !== "default" && v !== "false");
-  return shown.length ? " " + shown.map(([k, v]) => k + "=" + v).join(", ") : "";
+  return shown.length ? ` ${shown.map(([k, v]) => `${k}=${v}`).join(", ")}` : "";
 }
 
 /** An error as one short line: no stack, no address of the page. */
@@ -326,6 +317,6 @@ function shortError(error) {
   return String(error ?? "")
     .split("\n")[0]
     .replace(/https?:\/\/localhost:\d+\/(@fs)?/g, "")
-    .replaceAll(ROOT + "/", "")
+    .replaceAll(`${ROOT}/`, "")
     .slice(0, 200);
 }

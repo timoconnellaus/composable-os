@@ -14,5 +14,6 @@
   "dependsOn": ["native-base"],
   "packages": {
     "lucide-react-native": "1.67.0"
-  }
+  },
+  "noPurchase": true
 }

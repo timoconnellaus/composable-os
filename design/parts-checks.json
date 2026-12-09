@@ -2,7 +2,7 @@
   "about": [
     "What the parts checks need besides each part's code link (stage 95; ADR 1210). The links themselves are FigCraft's Code Connect: in the library, and in design/figcraft.connect.json and design/figcraft.native.connect.json (codeConnect.export's format), which hold the links of parts not built yet until codeConnect.import loads them into the library.",
     "axes: how a variant property reaches the code when it is not a prop of the same name. as=width: the frame's width; as=text: the part's words; as=pseudo: a browser state (hover, focus) or the part at rest; as=data: the part with other data, no prop of its own; as=parent: a prop of the part it sits in; as=inside: the part it sits in; as=method: a method of the export (toast.success).",
-    "props: a variant property's prop when the names differ. parts: by a part's name, its own axes, and values that set several props ({prop: value}) or leave the prop out (null), which a code link's values (design value to code value) cannot say. alone: true for a part that is drawn alone though its name starts with another export of its file (BarCell beside Bar), which the parts page would otherwise draw it inside. viewport: the window's width for a part drawn for one width (ToCheckItem / phone). words: \"in order\" for a part whose words sit before its field (a cell's label over the number typed under it): its first words are then the first of the two, where a field's own words otherwise come first. slot: the data-slot (or, in square brackets, the selector) of the element that draws the part's box, when it is not the one named for the part (Sidebar's box is its sidebar-container, inside the element that keeps its place in the page).",
+    "props: a variant property's prop when the names differ. parts: by a part's name, its own axes, and values that set several props ({prop: value}) or leave the prop out (null), which a code link's values (design value to code value) cannot say. alone: true for a part that is drawn alone though its name starts with another export of its file (BarCell beside Bar), which the parts page would otherwise draw it inside. viewport: the window's width for a part drawn for one width (ToCheckItem / phone), or [width, height] for a part that fills the window (Sheet). words: \"in order\" for a part whose words sit before its field (a cell's label over the number typed under it): its first words are then the first of the two, where a field's own words otherwise come first. slot: the data-slot (or, in square brackets, the selector) of the element that draws the part's box, when it is not the one named for the part (Sidebar's box is its sidebar-container, inside the element that keeps its place in the page). box: the design layer, by name, that draws the box the code's element is measured against, when it is not the variant itself (a separator's line inside its padding). intended: a difference the styles or pictures check finds that is meant, and why: {\"styles\": {property: why}} or {\"pictures\": why} (every variant) or {\"pictures\": {\"variant=image\": why}}; a link cannot be intended.",
     "designOnly: a part with no code part, and why. codeOnly: a component packages/ui or blocks/native-base exports that has no part of its own in the library, and why."
   ],
   "axes": {
@@ -31,6 +31,11 @@
           "as": "parent",
           "parent": "packages/ui/src/components/avatar.tsx#Avatar"
         }
+      },
+      "intended": {
+        "styles": {
+          "gap": "the code overlaps the avatars with a negative margin on each after the first (-space-x-2), which draws the design's -8 gap; a flex gap cannot be negative"
+        }
       }
     },
     "Picker": {
@@ -38,7 +43,8 @@
         "state": {
           "as": "data"
         }
-      }
+      },
+      "words": "in order"
     },
     "TimeZonePicker": {
       "axes": {
@@ -107,6 +113,11 @@
           "default": null,
           "tooltip": "packages/ui/src/components/tooltip.tsx#TooltipContent"
         }
+      },
+      "intended": {
+        "pictures": {
+          "context=tooltip": "the key is see-through white, made to sit on a dark tooltip: the design draws it alone, white on the page's white, and the code is photographed over its tooltip; the styles check holds its colours"
+        }
       }
     },
     "Native / Button": {
@@ -132,6 +143,7 @@
       }
     },
     "Native / Field": {
+      "words": "in order",
       "values": {
         "state": {
           "empty": {
@@ -145,8 +157,7 @@
             "error": "Error"
           }
         }
-      },
-      "words": "in order"
+      }
     },
     "Native / DatePickerField": {
       "axes": {
@@ -531,6 +542,24 @@
         }
       }
     },
+    "RecordTabsBar": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "RecordLayout": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
     "AppHeader": {
       "axes": {
         "breakpoint": {
@@ -553,16 +582,10 @@
       "slot": "empty-icon"
     },
     "Sheet": {
-      "viewport": [
-        800,
-        640
-      ]
+      "viewport": [800, 640]
     },
     "DialogOverlay": {
-      "viewport": [
-        640,
-        400
-      ]
+      "viewport": [640, 400]
     },
     "CommandDialog": {
       "slot": "dialog-content"
@@ -589,19 +612,74 @@
       "alone": true
     },
     "SidebarRail": {
-      "viewport": [
-        1440,
-        120
-      ]
+      "viewport": [1440, 120]
     },
     "FieldSet": {
-      "words": "in order"
+      "words": "in order",
+      "intended": {
+        "styles": {
+          "gap": "the legend is not a flex item in a browser's fieldset, so its own margin (mb-3) gives the design's 12 under it, and the 24 is between the fields"
+        }
+      }
     },
     "Native / Row": {
       "box": "row"
     },
     "Native / Scrim": {
       "slot": "[aria-label=Close]"
+    },
+    "FieldSeparator": {
+      "intended": {
+        "styles": {
+          "gap": "the line is drawn absolutely behind the words, so the code needs no gap; the design's 8 is between line and words, which the words' own padding gives"
+        }
+      }
+    },
+    "Native / Screen": {
+      "intended": {
+        "styles": {
+          "padding": "the padding is on the scrolling content inside the safe area, so it scrolls with the screen; the outer view has none"
+        }
+      }
+    },
+    "SearchSelectContent": {
+      "slot": "popover-content"
+    },
+    "ChartTooltipContent": {
+      "slot": "chart-tooltip"
+    },
+    "ChartContainer": {
+      "intended": {
+        "styles": {
+          "text": "Recharts puts the key before the plot in the page, so the first words measured are the key's (foreground, as the design's key is), where the design's first are the plot's month names"
+        }
+      }
+    },
+    "DropdownMenuShortcut": {
+      "alone": true,
+      "intended": {
+        "pictures": "the ⇧ and ⌘ marks are not in Inter: a browser draws them from the system's symbol font and FigCraft from its own fallback, so their shapes differ while their size and place match"
+      }
+    },
+    "CommandShortcut": {
+      "intended": {
+        "pictures": "the ⇧ and ⌘ marks are not in Inter: a browser draws them from the system's symbol font and FigCraft from its own fallback, so their shapes differ while their size and place match"
+      }
+    },
+    "AvatarImage": {
+      "intended": {
+        "pictures": "the picture is a sample photograph in the design and any picture in code; its box, corners and place are held by the styles check"
+      }
+    },
+    "ItemMedia": {
+      "intended": {
+        "pictures": {
+          "variant=image": "the picture is a sample photograph in the design and any picture in code; its box, corners and place are held by the styles check"
+        }
+      }
+    },
+    "ScrollBar": {
+      "slot": "scroll-area-scrollbar"
     }
   },
   "designOnly": {
