@@ -173,6 +173,43 @@
           }
         }
       }
+    },
+    "RadarChart": {
+      "axes": {
+        "axes": {
+          "as": "data"
+        }
+      }
+    },
+    "BarCell": {
+      "alone": true
+    },
+    "BarChart": {
+      "alone": true
+    },
+    "BarColumn": {
+      "alone": true
+    },
+    "HeatCell": {
+      "values": {
+        "level": {
+          "0": {
+            "level": 0
+          },
+          "1": {
+            "level": 1
+          },
+          "2": {
+            "level": 2
+          },
+          "3": {
+            "level": 3
+          },
+          "4": {
+            "level": 4
+          }
+        }
+      }
     }
   },
   "designOnly": {
@@ -267,6 +304,7 @@
     "packages/ui/src/components/tabs.tsx#TabsContent": "no look of its own",
     "packages/ui/src/components/tooltip.tsx#Tooltip": "no look of its own",
     "packages/ui/src/components/tooltip.tsx#TooltipProvider": "no look of its own",
-    "packages/ui/src/components/tooltip.tsx#TooltipTrigger": "no look of its own"
+    "packages/ui/src/components/tooltip.tsx#TooltipTrigger": "no look of its own",
+    "packages/ui/src/components/radar-chart.tsx#RadarMark": "drawn inside LegendKey (a radar line's mark in the chart's key)"
   }
 }
