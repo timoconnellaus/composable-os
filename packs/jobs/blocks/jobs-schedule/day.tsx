@@ -84,7 +84,7 @@ function kindsOf(run: Run): string {
   return [...new Set(run.visits.map((v) => v.kind).filter(Boolean))].join(", ");
 }
 
-/** The day, one column a crew, each visit placed by its time. */
+/** The day, one column a person, each visit placed by its time. */
 export function DayDrawing({
   runs,
   zone,
@@ -141,7 +141,7 @@ export function DayDrawing({
   );
 }
 
-/** One crew's day on a phone: its head, then its visits in time order. */
+/** One person's day on a phone: its head, then its visits in time order. */
 export function RunList({
   run,
   zone,

@@ -391,15 +391,17 @@ parallel).
   - Frames: the 15 that draw OptionCards fail until the library's OptionCard radio takes its value
     and the designs group each set in a RadioGroup (sent to the coordinator; the blocks wrap one by
     hand); the rest pass.
-  - Waits: The text did not send (#75941, `apps/screens/waiting/jobs/`); Plan the day (12 frames,
-    runs and route planning; #85599 is a word mismatch). Off sick (79705, 80244, 80723) is the Visits
+  - Waits: The text did not send (#75941, `apps/screens/waiting/jobs/`). Off sick (79705, 80244, 80723) is the Visits
     to arrange page, which waits for texts; its Move sheet is Move's `crewSick` state.
   - Day by person (5dd2bfec0, the owner's decision): one column a person, a visit with several
     people in each of their columns; 64881 and 65955 are being redrawn so.
   - Generator (977e64571): keyed words some rows show and others do not are an optional row field.
+  - Plan the day: generated with every state into `apps/screens/waiting/jobs/plan-day.tsx` (no
+    operation plans runs yet); its day is drawn by hand by person (`DayDrawing`, `RunList`), 9 of
+    12 frames match, 85520, 86558 and 213191 are in `frames-checks.json` (drawn by person).
+    Waiting on equipment: a van's run, and the van in the day's head.
   - Not built yet: the week by person and its assignCrew/removeCrew sheets (design faults sent: its
-    cells' sizing, and an apprentice's per-row keyed chips); Plan the day (generates with every
-    state; held for whether its runs follow the day by person).
+    cells' sizing, and an apprentice's per-row keyed chips).
   - e2e: `jobs-acceptance.spec.ts` passes. TODO-words: 162.
 
 - **Step 4** — in progress — branch `stage/screens-4` — Tradies: the team (Home, roster, time, time off).

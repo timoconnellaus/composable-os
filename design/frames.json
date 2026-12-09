@@ -210,6 +210,11 @@
       "file": "design/apps/trade.figcraft",
       "view": "packs/jobs/blocks/jobs-schedule/move-view.tsx#MoveVisitView",
       "fixture": "apps/screens/previews/frames/jobs-schedule-move-page.tsx"
+    },
+    "waiting-jobs-plan-day": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/plan-day.tsx#PlanDayView",
+      "fixture": "apps/screens/waiting/jobs/plan-day-page.tsx"
     }
   },
   "frames": [
@@ -1043,6 +1048,68 @@
     {
       "id": "212494",
       "screen": "jobs-schedule-move",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "85115",
+      "screen": "waiting-jobs-plan-day",
+      "state": "main"
+    },
+    {
+      "id": "85520",
+      "screen": "waiting-jobs-plan-day",
+      "state": "mainPhone"
+    },
+    {
+      "id": "84557",
+      "screen": "waiting-jobs-plan-day",
+      "state": "before"
+    },
+    {
+      "id": "85725",
+      "screen": "waiting-jobs-plan-day",
+      "state": "moved"
+    },
+    {
+      "id": "86144",
+      "screen": "waiting-jobs-plan-day",
+      "state": "refused"
+    },
+    {
+      "id": "86558",
+      "screen": "waiting-jobs-plan-day",
+      "state": "send"
+    },
+    {
+      "id": "87005",
+      "screen": "waiting-jobs-plan-day",
+      "state": "sendPhone"
+    },
+    {
+      "id": "87253",
+      "screen": "waiting-jobs-plan-day",
+      "state": "sent"
+    },
+    {
+      "id": "87667",
+      "screen": "waiting-jobs-plan-day",
+      "state": "unfitted"
+    },
+    {
+      "id": "88088",
+      "screen": "waiting-jobs-plan-day",
+      "state": "none"
+    },
+    {
+      "id": "212775",
+      "screen": "waiting-jobs-plan-day",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "213191",
+      "screen": "waiting-jobs-plan-day",
       "state": "mainPhone",
       "theme": "dark"
     }
