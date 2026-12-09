@@ -101,7 +101,7 @@ export function VisitsNotContactedView({
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <div className="flex gap-3 items-start self-stretch">
-                <Field className="min-w-0 flex-1 px-3" orientation="vertical">
+                <Field className="min-w-0 flex-1" orientation="vertical">
                   {
                     <>
                       <FieldLabel>{"Time to offer" /* TODO-words */}</FieldLabel>
@@ -120,7 +120,7 @@ export function VisitsNotContactedView({
                     </>
                   }
                 </Field>
-                <Field className="min-w-0 flex-1 px-3" orientation="vertical">
+                <Field className="min-w-0 flex-1" orientation="vertical">
                   {
                     <>
                       <FieldLabel>{"Second time to offer" /* TODO-words */}</FieldLabel>
