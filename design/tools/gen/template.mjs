@@ -66,10 +66,37 @@ export function placements(pieces) {
     if (p.text !== undefined) before += p.text;
     else {
       out[p.prop] = p.yes !== undefined ? "cond" : /=\s*$/.test(before) ? "attr" : "children";
+      // What a condition puts in (` line={line}`) places props of its own.
+      if (p.yes !== undefined)
+        for (const [prop, how] of Object.entries({
+          ...placements(parseTemplate(p.no)),
+          ...placements(parseTemplate(p.yes)),
+        }))
+          out[prop] ??= how;
       before += "{}";
     }
   }
   return out;
+}
+
+/**
+ * The template with each condition's text chosen (`{hasLine ? " line={line}" : ""}`), so the
+ * placeholders in what it puts in are filled as the template's own.
+ */
+function chooseConditions(template, values) {
+  const pieces = parseTemplate(template);
+  if (!pieces.some((p) => p.yes !== undefined && /\{/.test(p.yes + p.no))) return template;
+  return pieces
+    .map((p) =>
+      p.text !== undefined
+        ? p.text
+        : p.yes !== undefined
+          ? values[p.prop]?.bool
+            ? p.yes
+            : p.no
+          : `{${p.prop}}`,
+    )
+    .join("");
 }
 
 const SAFE_ATTR = /^[^"\\{}<>\n]*$/;
@@ -81,7 +108,9 @@ const SAFE_TEXT = /^[^{}<>\n\\]*\S[^{}<>\n\\]*$/;
  * holes ("…") as {at, element, attr | children}.
  */
 export function fill(template, values, { deep = false } = {}) {
-  const pieces = parseTemplate(withoutOffElements(template, values), { deep });
+  const pieces = parseTemplate(chooseConditions(withoutOffElements(template, values), values), {
+    deep,
+  });
   let out = "";
   for (const p of pieces) {
     if (p.text !== undefined) {

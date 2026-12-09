@@ -699,6 +699,16 @@ describe("code connect templates", () => {
     ).toBe('<Button variant="outline" disabled>{t("a.b")}</Button>');
     expect(holes("<Field label=… onSave={…} />").map((h) => h.attr)).toEqual(["label", "onSave"]);
   });
+  it("fill the placeholders in what a condition puts in, and place them", () => {
+    const t = '<BackHeader title={title}{hasLine ? " line={line}" : ""} />';
+    expect(placements(parseTemplate(t))).toMatchObject({ hasLine: "cond", line: "attr" });
+    expect(fill(t, { title: { expr: "name" }, hasLine: { bool: true }, line: { expr: "when" } })).toBe(
+      "<BackHeader title={name} line={when} />",
+    );
+    expect(fill(t, { title: { expr: "name" }, hasLine: { bool: false }, line: { expr: "when" } })).toBe(
+      "<BackHeader title={name} />",
+    );
+  });
   it("fill the placeholders inside an object a call is given, and keep other braces", () => {
     const call =
       'toast.message("{title}", { description: "{description}"{action ? ", action: undo" : ""} })';
