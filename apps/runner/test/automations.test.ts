@@ -37,7 +37,6 @@ import { Executor } from "../src/executor/executor.ts";
 import { toolWorkerId } from "../src/executor/worker-code.ts";
 import Runner from "../src/index.ts";
 import {
-  count,
   dispatch,
   FIXTURE_FILES,
   FIXTURE_ID,
@@ -59,6 +58,26 @@ beforeAll(async () => {
   await setPreset("balanced");
   await install(admin, FIXTURE_ID, FIXTURE_FILES);
 });
+
+/** Rows that name one record: what a run on it could write. */
+async function writesAbout(recordId: string) {
+  const like = `%${recordId}%`;
+  const n = async (sql: string, ...binds: string[]) =>
+    Number((await rawSql.first<{ n: number }>(sql, ...binds))?.n ?? 0);
+  return {
+    tasks: (await tasksOn(recordId)).length,
+    pending: await n(
+      "SELECT count(*) AS n FROM core_pending_action WHERE input::text LIKE ?",
+      like,
+    ),
+    notifications: await n(
+      "SELECT count(*) AS n FROM core_notifications WHERE coalesce(link, '') LIKE ? OR coalesce(body, '') LIKE ?",
+      like,
+      like,
+    ),
+    audit: await n("SELECT count(*) AS n FROM core_audit WHERE input::text LIKE ?", like),
+  };
+}
 
 async function createItem(values: Record<string, unknown>) {
   return withEvents<{ id: string }>(admin, "record.create", { object: ITEM, values });
@@ -534,12 +553,8 @@ describe("AC5: review pause", () => {
 describe("AC6: test mode", () => {
   it("reports exactly the writes the real run then makes, and writes nothing", async () => {
     const { result: item } = await createItem({ name: "Tested", level: 8 });
-    const before = {
-      tasks: await count("core_task"),
-      pending: await count("core_pending_action"),
-      notifications: await count("core_notifications"),
-      audit: await count("core_audit"),
-    };
+    // Counted for this item only: other test files share the Postgres database and write too.
+    const before = await writesAbout(item.id);
     const { result, messages } = await withEvents<{ report: AutomationTestReport }>(
       admin,
       "automation.test",
@@ -552,12 +567,7 @@ describe("AC6: test mode", () => {
       expect.objectContaining({ object: "task", action: "create", title: "Follow up Tested" }),
     ]);
     expect(report.approvals).toEqual([]);
-    expect({
-      tasks: await count("core_task"),
-      pending: await count("core_pending_action"),
-      notifications: await count("core_notifications"),
-      audit: await count("core_audit"),
-    }).toEqual(before);
+    expect(await writesAbout(item.id)).toEqual(before);
     // The real run does what the test said.
     await runWorkflows(() => dispatch([recordMessage(item)]));
     expect(await tasksOn(item.id)).toEqual(report.writes.map((w) => w.title));
