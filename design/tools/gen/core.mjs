@@ -2138,6 +2138,8 @@ function buildPart(ctx, n, el, parentLayout) {
   // the same instance in every state of the screen.
   // In a list's row it is the row's own (lists.mjs).
   const said = ctx.mode === "screen" ? (KEY.test(n.name ?? "") ? n.name : pressKey(doc, n)) : null;
+  // What a handler the link leaves to the code (a phone part's onPress={…}) is named for.
+  if (said) el.said = said.split(".").at(-1);
   if (
     ctx.mode === "screen" &&
     (ctx.press.has(n.name ?? "") ||
