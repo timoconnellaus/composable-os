@@ -18,11 +18,11 @@
 // (packages/core/src/customers/calendar-feed.ts): each record a shipped pack declares a
 // `calendarEntry` on, its public title and place and its times in UTC, nothing else.
 import { type RateLimitBinding, readCustomerFeed } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { feedSecret, isFeedPath, serveFeed } from "./calendar-feed.ts";
 
 export interface CustomerFeedEnv {
-  DB: D1Database;
+  DB: CrmDb;
   /** Keys the client-address bucket's hash (as the sign-in limits do). */
   BETTER_AUTH_SECRET?: string;
   /** Fetches per feed (Workers Rate Limiting). */
@@ -57,7 +57,7 @@ export function handleCustomerFeed(
       secret: feedSecret(env),
       failure: "customer calendar feed could not be served",
       async read(token, at) {
-        const feed = await readCustomerFeed(createCrmDb(env.DB).query, token, at);
+        const feed = await readCustomerFeed(env.DB.query, token, at);
         return feed
           ? feed.events.map((e) => ({
               // `<object>.<id>`: unique across every object a pack declares.

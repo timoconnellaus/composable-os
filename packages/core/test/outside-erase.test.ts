@@ -1,11 +1,12 @@
 // Stage 65 step 10 (ADR 0926): erase, merge, purge and removal reaching the booking system's copy.
 // A Person with a full outside copy (linked by address and by staff, a coach with their address,
 // an outside person on their address waiting in To match, a candidate in someone else's match,
-// memberships, passes, bookings) is erased, and then nothing of theirs is readable anywhere, in D1
+// memberships, passes, bookings) is erased, and then nothing of theirs is readable anywhere, in the database
 // or blob storage, while a bystander's copy is untouched; no later load, link by address or link by
 // hand brings them back, by ref or by address. Merge moves links without losing, doubling or
-// misattaching one; removal is a person's with bookingSystem:manage, never an AI's. Against real D1.
-import { env } from "cloudflare:workers";
+// misattaching one; removal is a person's with bookingSystem:manage, never an AI's. Against real Postgres.
+
+import { catalogue, jsonColumn } from "@composable-os/db";
 import {
   directSession,
   FakeBookingSystem,
@@ -27,6 +28,7 @@ import {
   readTimetable,
 } from "../src/outside/ingest.ts";
 import { outsideAddressHash, outsideRefHash } from "../src/outside/match.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, timeline, unique } from "./helpers.ts";
 
 const NOW = "2026-11-24T09:00:00.000Z";
@@ -153,17 +155,14 @@ async function loadTimetable(fake: ReturnType<typeof freshFake>, by: string) {
 }
 
 async function outsidePerson(ref: string) {
-  return env.DB.prepare("SELECT * FROM core_outside_person WHERE ref = ?")
-    .bind(ref)
-    .first<Record<string, unknown>>();
+  return rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_outside_person WHERE ref = ?",
+    ref,
+  );
 }
 
 async function count(sqlText: string, ...params: unknown[]) {
-  return (
-    (await env.DB.prepare(sqlText)
-      .bind(...params)
-      .first<{ n: number }>()) ?? { n: 0 }
-  ).n;
+  return ((await rawSql.first<{ n: number }>(sqlText, ...params)) ?? { n: 0 }).n;
 }
 
 async function createPerson(admin: ActingUser, emails: string[], name = unique("Member")) {
@@ -177,15 +176,15 @@ async function createPerson(admin: ActingUser, emails: string[], name = unique("
 
 /** Every row of every table, as text, that contains one of `needles` (case-insensitive). */
 async function findAnywhere(needles: readonly string[]) {
-  const { results: tables } = await env.DB.prepare(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT LIKE 'core_search%' AND name <> 'd1_migrations'",
-  ).all<{ name: string }>();
+  const tables = (await catalogue(db, ["table"])).filter(
+    (t) =>
+      !["sqlite_", "_cf_", "core_search"].some((p) => t.name.startsWith(p)) &&
+      t.name !== "d1_migrations",
+  );
   const hits: { table: string; needle: string; row: string }[] = [];
   const lower = needles.map((n) => n.toLowerCase());
   for (const { name } of tables) {
-    const { results } = await env.DB.prepare(`SELECT * FROM "${name}"`).all<
-      Record<string, unknown>
-    >();
+    const results = await rawSql.all<Record<string, unknown>>(`SELECT * FROM "${name}"`);
     for (const raw of results) {
       // The audit columns ADR 0019 keeps (which record a row was about) and the erase's own row.
       let row: Record<string, unknown> | null = raw;
@@ -211,9 +210,7 @@ async function findAnywhere(needles: readonly string[]) {
 async function scanCopy(needles: readonly string[]) {
   const hits: { table: string; needle: string }[] = [];
   for (const table of ["core_outside_person", "core_outside_membership", "core_outside_match"]) {
-    const { results } = await env.DB.prepare(`SELECT * FROM ${table}`).all<
-      Record<string, unknown>
-    >();
+    const results = await rawSql.all<Record<string, unknown>>(`SELECT * FROM ${table}`);
     for (const row of results) {
       const text = JSON.stringify(row).toLowerCase();
       for (const needle of needles) {
@@ -292,12 +289,11 @@ describe("erase reaches the booking system's copy", () => {
     expect(await outsidePerson(f.ref(3))).toMatchObject({ person_id: erased, link_how: "staff" });
     expect(await outsidePerson(f.ref(11))).toMatchObject({ person_id: null });
     expect(await outsidePerson(f.ref(2))).toMatchObject({ person_id: bystander });
-    const devon = await env.DB.prepare(
+    const devon = await rawSql.first<{ candidates: string }>(
       "SELECT candidates FROM core_outside_match WHERE kind = 'person' AND ref = ?",
-    )
-      .bind(f.ref(4))
-      .first<{ candidates: string }>();
-    expect(JSON.parse(devon?.candidates ?? "[]").sort()).toEqual([erased, other].sort());
+      f.ref(4),
+    );
+    expect(jsonColumn(devon?.candidates ?? "[]").sort()).toEqual([erased, other].sort());
     const bookingsOf = (ref: string) =>
       count("SELECT count(*) AS n FROM core_outside_booking WHERE person_ref = ?", ref);
     expect(await bookingsOf(f.ref(1))).toBeGreaterThan(0);
@@ -365,12 +361,11 @@ describe("erase reaches the booking system's copy", () => {
         f.ref(2),
       ),
     ).toBe(bystanderMemberships);
-    const devonAfter = await env.DB.prepare(
+    const devonAfter = await rawSql.first<{ candidates: string }>(
       "SELECT candidates FROM core_outside_match WHERE kind = 'person' AND ref = ?",
-    )
-      .bind(f.ref(4))
-      .first<{ candidates: string }>();
-    expect(JSON.parse(devonAfter?.candidates ?? "[]")).toEqual([other]);
+      f.ref(4),
+    );
+    expect(jsonColumn(devonAfter?.candidates ?? "[]")).toEqual([other]);
     // Lane may be the other Person's: kept, waiting, with their address and name as listed.
     expect(await outsidePerson(f.ref(11))).toMatchObject({
       person_id: null,
@@ -384,12 +379,10 @@ describe("erase reaches the booking system's copy", () => {
       ),
     ).toBeGreaterThan(0);
     // What is kept is hashes only, keyed (not a plain digest of the ref or the address).
-    const kept = (
-      await env.DB.prepare("SELECT hash, kind FROM core_outside_suppressed").all<{
-        hash: string;
-        kind: string;
-      }>()
-    ).results;
+    const kept = await rawSql.all<{
+      hash: string;
+      kind: string;
+    }>("SELECT hash, kind FROM core_outside_suppressed");
     for (const [kind, hash] of [
       ["ref", await outsideRefHash(db.query, "person", f.ref(1))],
       ["ref", await outsideRefHash(db.query, "person", f.ref(3))],
@@ -441,14 +434,18 @@ describe("erase reaches the booking system's copy", () => {
     ).toBe(0);
 
     // A person links by hand: a row of theirs, however it came to be there, is never linked.
-    const list = await env.DB.prepare(
+    const list = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_outside_list WHERE kind = 'members' AND state = 'current'",
-    ).first<{ id: string }>();
-    await env.DB.prepare(
-      "INSERT INTO core_outside_person (ref, list_id, address, address_folded, member_status, active, why_kept) VALUES (?, ?, NULL, NULL, 'member', 1, 'member'), (?, ?, ?, ?, 'member', 1, 'member')",
-    )
-      .bind(f.ref(1), list?.id, `${f.tag}-hand`, list?.id, theirs.listed(), theirs.listed())
-      .run();
+    );
+    await rawSql.run(
+      "INSERT INTO core_outside_person (ref, list_id, address, address_folded, member_status, active, why_kept) VALUES (?, ?, NULL, NULL, 'member', true, 'member'), (?, ?, ?, ?, 'member', true, 'member')",
+      f.ref(1),
+      list?.id,
+      `${f.tag}-hand`,
+      list?.id,
+      theirs.listed(),
+      theirs.listed(),
+    );
     for (const ref of [f.ref(1), `${f.tag}-hand`]) {
       const out = await refusal(
         call(
@@ -460,9 +457,11 @@ describe("erase reaches the booking system's copy", () => {
       expect(out, ref).toMatchObject({ code: "invalid_input" });
       expect(out.details?.rule, ref).toBe("outside_erased");
     }
-    await env.DB.prepare("DELETE FROM core_outside_person WHERE ref IN (?, ?)")
-      .bind(f.ref(1), `${f.tag}-hand`)
-      .run();
+    await rawSql.run(
+      "DELETE FROM core_outside_person WHERE ref IN (?, ?)",
+      f.ref(1),
+      `${f.tag}-hand`,
+    );
   });
 
   it("holds at its limits: a changed address under the same ref, the same address under a new ref", async () => {
@@ -564,14 +563,15 @@ describe("a family on the erased Person's own address", () => {
       );
     }
     // A booking named by the shared address, as a list with no ids names a person.
-    const list = await env.DB.prepare(
+    const list = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_outside_list WHERE kind = 'members' AND state = 'current'",
-    ).first<{ id: string }>();
-    await env.DB.prepare(
+    );
+    await rawSql.run(
       "INSERT INTO core_outside_booking (ref, list_id, class_ref, person_ref, state) VALUES (?, ?, 'c', ?, 'booked')",
-    )
-      .bind(`${f.tag}-shared-booking`, list?.id, `email:${shared}`)
-      .run();
+      `${f.tag}-shared-booking`,
+      list?.id,
+      `email:${shared}`,
+    );
     const task = await call<{ id: string }>(
       "task.create",
       {
@@ -589,9 +589,9 @@ describe("a family on the erased Person's own address", () => {
     );
   const taskTitle = async (id: string) =>
     (
-      await env.DB.prepare("SELECT title FROM core_task WHERE id = ?").bind(id).first<{
+      await rawSql.first<{
         title: string;
-      }>()
+      }>("SELECT title FROM core_task WHERE id = ?", id)
     )?.title;
 
   it("erasing the parent leaves the child's row, memberships, ref and bookings alone", async () => {
@@ -760,10 +760,9 @@ describe("what is not theirs", () => {
     );
     await call("person.erase", { id: gone }, admin);
     expect(await outsidePerson(num)).toBeNull();
-    expect(
-      (await env.DB.prepare("SELECT title FROM core_task WHERE id = ?").bind(task.id).first())
-        ?.title,
-    ).toBe(`Order ${num} for supplier`);
+    expect((await rawSql.first("SELECT title FROM core_task WHERE id = ?", task.id))?.title).toBe(
+      `Order ${num} for supplier`,
+    );
   });
 
   it("a coach linked to a staff account stays that account's when the Person with its address is erased", async () => {
@@ -771,22 +770,22 @@ describe("what is not theirs", () => {
     const coachAddr = `coach.${f.tag}@else.example.com`;
     f.fake.change("staff", `${f.tag}-fake-staff-1`, { email: coachAddr });
     const staff = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET email = ? WHERE id = ?")
-      .bind(coachAddr, staff.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET email = ? WHERE id = ?", coachAddr, staff.id);
     const member = await createPerson(admin, [coachAddr]);
     await loadTimetable(f, admin.id);
     expect(
-      await env.DB.prepare("SELECT user_id FROM core_outside_staff WHERE ref = ?")
-        .bind(`${f.tag}-fake-staff-1`)
-        .first(),
+      await rawSql.first(
+        "SELECT user_id FROM core_outside_staff WHERE ref = ?",
+        `${f.tag}-fake-staff-1`,
+      ),
     ).toEqual({ user_id: staff.id });
     const out = await call<Record<string, unknown>>("person.erase", { id: member }, admin);
     expect(out.bookingSystem).toMatchObject({ coaches: 0, keptLinkedToOthers: 1 });
     expect(
-      await env.DB.prepare("SELECT user_id FROM core_outside_staff WHERE ref = ?")
-        .bind(`${f.tag}-fake-staff-1`)
-        .first(),
+      await rawSql.first(
+        "SELECT user_id FROM core_outside_staff WHERE ref = ?",
+        `${f.tag}-fake-staff-1`,
+      ),
     ).toEqual({ user_id: staff.id });
     expect(
       await count(
@@ -867,7 +866,7 @@ describe("a lost salt", () => {
     await loadMembers(f, admin.id);
     await call("person.erase", { id: gone }, admin, "human", { blobs });
     // The rows and the log were keyed with a salt the deployment no longer has.
-    await env.DB.prepare("UPDATE core_outside_suppressed SET fingerprint = 'another-salt'").run();
+    await rawSql.run("UPDATE core_outside_suppressed SET fingerprint = 'another-salt'");
     for (const attempt of [
       () => loadMembers(f, admin.id),
       () =>
@@ -882,7 +881,7 @@ describe("a lost salt", () => {
     await expect(call("person.erase", { id: next }, admin)).rejects.toThrow(/salt/);
     expect(await personExists(next)).toBe(true);
     expect(await count("SELECT count(*) AS n FROM core_outside_suppressed")).toBe(suppressedBefore);
-    await env.DB.prepare("UPDATE core_outside_suppressed SET fingerprint = NULL").run();
+    await rawSql.run("UPDATE core_outside_suppressed SET fingerprint = NULL");
     for (const [key, text] of blobs.map) {
       if (key.startsWith("erase-log/")) {
         blobs.map.set(key, JSON.stringify({ ...JSON.parse(text), fingerprint: "another-salt" }));
@@ -1006,11 +1005,10 @@ describe("purge", () => {
     await loadMembers(f, admin.id);
     expect(await outsidePerson(f.ref(1))).toMatchObject({ person_id: gone });
     await call("person.delete", { id: gone }, admin);
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_person SET deleted_at = '2000-01-01T00:00:00.000Z' WHERE id = ?",
-    )
-      .bind(gone)
-      .run();
+      gone,
+    );
     await call("trash.purge", { limit: 100 }, admin, "automation");
     expect(await outsidePerson(f.ref(1))).toMatchObject({
       person_id: null,
@@ -1032,7 +1030,7 @@ describe("after a restore", () => {
     await call("person.erase", { id: gone }, admin, "human", { blobs });
     const hash = await outsideRefHash(db.query, "person", f.ref(1));
     // A restore from before the erase's suppressions (the erased Person had already gone).
-    await env.DB.prepare("DELETE FROM core_outside_suppressed WHERE hash = ?").bind(hash).run();
+    await rawSql.run("DELETE FROM core_outside_suppressed WHERE hash = ?", hash);
     const out = await call<{ outsideSuppressed: number }>("erasure.reapply", {}, admin, "human", {
       blobs,
     });
@@ -1157,17 +1155,17 @@ describe("removing the copy", () => {
     }
     expect((await call<{ lists: unknown[] }>("outside.status", {}, admin)).lists).toEqual([]);
     // The audit keeps counts, never a name or an address.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'outside.lists.remove' ORDER BY at DESC LIMIT 1",
-    ).first<{ input: string; result: string }>();
+    );
     expect(JSON.stringify(audit)).not.toContain(f.tag);
     await call("outside.settings.update", { largestAgeDays: 31 }, admin);
   });
 
   it("is not held by anything: no trigger or write guard sits on the copy's tables", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name LIKE 'core_outside%'",
-    ).all<{ name: string }>();
+    const results = await rawSql.all<{ name: string }>(
+      "SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND NOT t.tgisinternal AND c.relname LIKE 'core_outside%'",
+    );
     expect(results).toEqual([]);
   });
 });
@@ -1280,10 +1278,9 @@ describe("the rule: which outside rows are the erased Person's", () => {
     ).toEqual([]);
     expect(await suppressed("ref", f.ref(3))).toBe(1);
     expect(await suppressed("address", b)).toBe(0);
-    expect(
-      (await env.DB.prepare("SELECT title FROM core_task WHERE id = ?").bind(task.id).first())
-        ?.title,
-    ).toBe(`Email the wife at ${b}`);
+    expect((await rawSql.first("SELECT title FROM core_task WHERE id = ?", task.id))?.title).toBe(
+      `Email the wife at ${b}`,
+    );
     expect(await personExists(wife)).toBe(true);
     // The booking system lists her under her own ref with the address: matched, not dropped.
     f.fake.change("person", f.ref(7), { email: b });
@@ -1314,11 +1311,10 @@ describe("the rule: which outside rows are the erased Person's", () => {
     const p = await createPerson(admin, [x], `P ${f.tag}`);
     const q = await createPerson(admin, [`${local}+q@${domain}`], `Q ${f.tag}`);
     await loadMembers(f, admin.id);
-    const before = await env.DB.prepare(
+    const before = await rawSql.first<{ why: string; candidates: string }>(
       "SELECT why, candidates FROM core_outside_match WHERE kind = 'person' AND ref = ?",
-    )
-      .bind(f.ref(1))
-      .first<{ why: string; candidates: string }>();
+      f.ref(1),
+    );
     expect(before?.why).toBe("several_people");
     const out = await call<Record<string, unknown>>("person.erase", { id: p }, admin);
     expect(out.bookingSystem).toMatchObject({
@@ -1329,12 +1325,11 @@ describe("the rule: which outside rows are the erased Person's", () => {
     });
     // It may be Q's: kept, with Q its only candidate; P's id is gone from it.
     expect(await outsidePerson(f.ref(1))).toMatchObject({ person_id: null, address: x });
-    const after = await env.DB.prepare(
+    const after = await rawSql.first<{ candidates: string }>(
       "SELECT candidates FROM core_outside_match WHERE kind = 'person' AND ref = ?",
-    )
-      .bind(f.ref(1))
-      .first<{ candidates: string }>();
-    expect(JSON.parse(after?.candidates ?? "[]")).toEqual([q]);
+      f.ref(1),
+    );
+    expect(jsonColumn(after?.candidates ?? "[]")).toEqual([q]);
     expect(await scanCopy([p])).toEqual([]);
     expect(await suppressed("address", x)).toBe(0);
     expect(await personExists(q)).toBe(true);

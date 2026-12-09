@@ -7,9 +7,9 @@
 // payment for 8,500 where the host recorded 9,000, a refund the host has only as requested, a
 // line in another currency, and two lines the gatekeeper could not read. A payment received in
 // December is still in no payout. The bank shows what landed: 39,100, not 70,100.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, newId, runPayoutsDue } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { type DoublePayout, payoutsDouble } from "./payouts-double.ts";
 
@@ -31,22 +31,26 @@ const call = <T>(name: string, input: unknown, now: string) =>
 
 async function order(total: number): Promise<string> {
   const id = newId("order");
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order (id, currency, total, paid, state, placed_as, created_at, updated_at)
      VALUES (?, 'AUD', ?, ?, 'paid', 'public', '2025-12-01T00:00:00.000Z', '2025-12-01T00:00:00.000Z')`,
-  )
-    .bind(id, total, total)
-    .run();
+    id,
+    total,
+    total,
+  );
   return id;
 }
 
 async function payment(orderId: string, ref: string, amount: number, receivedAt: string) {
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order_payment (provider, event_id, order_id, amount, currency, outcome,
        payment_ref, received_at) VALUES ('fake', ?, ?, ?, 'AUD', 'applied', ?, ?)`,
-  )
-    .bind(`evt_${ref}`, orderId, amount, ref, receivedAt)
-    .run();
+    `evt_${ref}`,
+    orderId,
+    amount,
+    ref,
+    receivedAt,
+  );
 }
 
 type Row = Record<string, unknown>;
@@ -54,11 +58,11 @@ type Row = Record<string, unknown>;
 beforeAll(async () => {
   admin = await createUser("admin");
   const set = (key: string, value: unknown) =>
-    env.DB.prepare(
+    rawSql.run(
       "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    )
-      .bind(key, JSON.stringify(value))
-      .run();
+      key,
+      JSON.stringify(value),
+    );
   await set("org_timezone", "UTC");
   await set("order_currency", "AUD");
   await set("finance_settings", { yearStartMonth: 7, firstPeriod: "2026-04", categoryLabels: {} });
@@ -68,13 +72,13 @@ beforeAll(async () => {
   const o2 = await order(9000);
   await payment(o2, "fpi_b2", 9000, "2026-05-03T01:00:00.000Z");
   // A refund the host asked for and the provider has not confirmed to it.
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_order_refund (id, order_id, provider, payment_ref, amount, currency, status,
        provider_refund_ref, created_at) VALUES (?, ?, 'fake', 'fpi_b2', 500, 'AUD', 'requested',
        'fre_req', '2026-05-20T00:00:00.000Z')`,
-  )
-    .bind(newId("refund"), o2)
-    .run();
+    newId("refund"),
+    o2,
+  );
   // December: paid, and still in no payout.
   await payment(await order(3000), "fpi_old", 3000, "2025-12-01T01:00:00.000Z");
 });
@@ -92,9 +96,7 @@ describe("a payout that fails, whenever it fails", () => {
     // A read every day: each looks back 14 days from the day before.
     for (let d = 2; d <= 24; d++) await sync(at(`2026-05-${String(d).padStart(2, "0")}`));
     expect(
-      (await env.DB.prepare("SELECT ref FROM core_payout").all<{ ref: string }>()).results.map(
-        (r) => r.ref,
-      ),
+      (await rawSql.all<{ ref: string }>("SELECT ref FROM core_payout")).map((r) => r.ref),
     ).toEqual([p.ref]);
     y = double.pay(
       "2026-05-25",
@@ -129,22 +131,18 @@ describe("a payout that fails, whenever it fails", () => {
       { unreadable: 2 },
     );
     for (let i = 0; i < 5; i++) await sync(at("2026-05-26", 8 + i));
-    const recorded = (
-      await env.DB.prepare(
-        "SELECT ref, status, amount, line_count, unreadable_lines FROM core_payout ORDER BY status DESC, arrival_date",
-      ).all()
-    ).results;
+    const recorded = await rawSql.all(
+      "SELECT ref, status, amount, line_count, unreadable_lines FROM core_payout ORDER BY status DESC, arrival_date",
+    );
     expect(recorded).toEqual([
       { ref: p.ref, status: "paid", amount: 25_000, line_count: 1, unreadable_lines: 0 },
       { ref: y.ref, status: "paid", amount: 39_100, line_count: 5, unreadable_lines: 2 },
       // Never arrived: read from the reversal, its payment explained.
       { ref: x.ref, status: "failed", amount: 6000, line_count: 1, unreadable_lines: 0 },
     ]);
-    const failures = (
-      await env.DB.prepare(
-        "SELECT payout_ref, date FROM core_payout_failure ORDER BY payout_ref",
-      ).all()
-    ).results;
+    const failures = await rawSql.all(
+      "SELECT payout_ref, date FROM core_payout_failure ORDER BY payout_ref",
+    );
     expect(failures).toEqual(
       [
         { payout_ref: p.ref, date: "2026-05-26" },
@@ -212,11 +210,10 @@ describe("nothing dropped without a word", () => {
       unreadableLines: 2,
     });
     expect(may.totals.unreadableLines).toBe(2);
-    const notice = await env.DB.prepare(
+    const notice = await rawSql.first<{ body: string }>(
       "SELECT body FROM core_notifications WHERE dedupe_key = ? LIMIT 1",
-    )
-      .bind(`finance.payout_mismatch:fake:${y.ref}`)
-      .first<{ body: string }>();
+      `finance.payout_mismatch:fake:${y.ref}`,
+    );
     expect(notice?.body).toMatch(/2 of its lines could not be read/);
   });
 

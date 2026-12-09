@@ -6,7 +6,6 @@
 // closure cancels the classes inside it and nothing is made on its dates; a time that does not
 // exist on a change day moves forward by the gap. Every clock is injected: nothing here reads the
 // wall clock.
-import { env } from "cloudflare:workers";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -27,6 +26,7 @@ import {
   runRecurringDue,
   updateRecord,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -225,11 +225,14 @@ interface Made {
 }
 
 async function made(seriesId: string): Promise<Made[]> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    local_date: string;
+    record_id: string;
+    edited_at: string | null;
+  }>(
     "SELECT local_date, record_id, edited_at FROM core_recurrence_occurrence WHERE series_id = ? ORDER BY local_date",
-  )
-    .bind(seriesId)
-    .all<{ local_date: string; record_id: string; edited_at: string | null }>();
+    seriesId,
+  );
   const out: Made[] = [];
   for (const row of results) {
     const record = await invoke(
@@ -249,11 +252,10 @@ async function made(seriesId: string): Promise<Made[]> {
 
 /** A record's field exceptions as stored: field, who, when. */
 async function own(recordId: string): Promise<[string, string, string][]> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ field: string; set_by: string; set_at: string }>(
     "SELECT field, set_by, set_at FROM core_recurrence_exception WHERE record_id = ? ORDER BY field",
-  )
-    .bind(recordId)
-    .all<{ field: string; set_by: string; set_at: string }>();
+    recordId,
+  );
   return results.map((r) => [r.field, r.set_by, r.set_at]);
 }
 
@@ -339,18 +341,17 @@ describe("generation", () => {
     expect(byDate["2026-04-02"]).toBe("2026-04-01T19:00:00.000Z");
     expect(byDate["2026-04-07"]).toBe("2026-04-06T20:00:00.000Z");
     // Its places are a capacity of their own.
-    const counter = await env.DB.prepare(
+    const counter = await rawSql.first(
       "SELECT places, held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(KLASS, classes[0]?.id)
-      .first();
+      KLASS,
+      classes[0]?.id,
+    );
     expect(counter).toEqual({ places: 12, held: 0, taken: 0 });
     // It runs again after local midnight: 00:05 on Wednesday 25 March in Sydney.
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT next_run_at, generated_until FROM core_recurrence_series WHERE record_id = ?",
-    )
-      .bind(id)
-      .first();
+      id,
+    );
     expect(row).toEqual({ next_run_at: "2026-03-24T13:05:00.000Z", generated_until: "2026-05-19" });
   });
 
@@ -1186,12 +1187,12 @@ describe("field-level exceptions (ADR 0620)", () => {
     if (!c0 || !c1 || !c2) throw new Error("expected classes");
     // c0's coach was swapped before ADR 0620: its whole occurrence marked edited, no exception.
     await setCoach(c0.id, "Coach B", now);
-    await env.DB.prepare("UPDATE core_recurrence_occurrence SET edited_at = ? WHERE record_id = ?")
-      .bind(now, c0.id)
-      .run();
-    await env.DB.prepare("DELETE FROM core_recurrence_exception WHERE record_id = ?")
-      .bind(c0.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_recurrence_occurrence SET edited_at = ? WHERE record_id = ?",
+      now,
+      c0.id,
+    );
+    await rawSql.run("DELETE FROM core_recurrence_exception WHERE record_id = ?", c0.id);
     await invoke(
       "record.update",
       { object: SERIES, id, values: { places: 9, coach: "Coach C" } },
@@ -1429,14 +1430,18 @@ describe("field-level exceptions (ADR 0620)", () => {
     const [c0, c1] = await made(id);
     if (!c0 || !c1) throw new Error("expected classes");
     // Detached whole before ADR 0620, with an exception row left on a field now equal to the series'.
-    await env.DB.prepare("UPDATE core_recurrence_occurrence SET edited_at = ? WHERE record_id = ?")
-      .bind(now, c0.id)
-      .run();
-    await env.DB.prepare(
+    await rawSql.run(
+      "UPDATE core_recurrence_occurrence SET edited_at = ? WHERE record_id = ?",
+      now,
+      c0.id,
+    );
+    await rawSql.run(
       "INSERT INTO core_recurrence_exception (object_type, record_id, field, set_by, set_at) VALUES (?, ?, 'places', ?, ?)",
-    )
-      .bind(KLASS, c0.id, admin.id, now)
-      .run();
+      KLASS,
+      c0.id,
+      admin.id,
+      now,
+    );
     expect(
       await invoke("recurring.follow", { object: KLASS, id: c0.id, fields: ["coach"] }, as(now)),
     ).toEqual({ followed: ["coach"], kept: [], reattached: true });
@@ -1485,9 +1490,11 @@ describe("field-level exceptions (ADR 0620)", () => {
     await tick(now);
     const [c0] = await made(id);
     if (!c0) throw new Error("expected a class");
-    await env.DB.prepare("UPDATE core_recurrence_occurrence SET edited_at = ? WHERE record_id = ?")
-      .bind(now, c0.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_recurrence_occurrence SET edited_at = ? WHERE record_id = ?",
+      now,
+      c0.id,
+    );
     await expect(
       fieldRaces.invoke(
         "fixture.followThenWrite",

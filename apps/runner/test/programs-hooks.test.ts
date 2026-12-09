@@ -20,6 +20,7 @@ import {
   layoutEdits,
   type ProgramsClient,
 } from "../../../packs/programs/client/index.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, unique } from "./helpers.ts";
 import {
   as,
@@ -86,13 +87,14 @@ beforeAll(async () => {
   admin = await createAdmin();
   await installPrograms(admin);
   const id = `usr_${unique("coach")}`;
-  const { env } = await import("cloudflare:workers");
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach', ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, `${id}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach', ?, TRUE, ?, ?, 'member')",
+    id,
+    `${id}@example.com`,
+    now,
+    now,
+  );
   coach = { id, email: `${id}@example.com`, name: "Coach", role: "member" };
   row = await create(admin, EXERCISE, { name: "Ring row", measure: "weight_reps" });
   member = await createCustomer(admin, "hooks", "Hana");
@@ -101,13 +103,14 @@ beforeAll(async () => {
 /** A staff account a human admin gave Programs' coach role (ADR 0889). */
 async function coachRole(): Promise<ActingUser> {
   const id = `usr_${unique("kim")}`;
-  const { env } = await import("cloudflare:workers");
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach Kim', ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, `${id}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, 'Coach Kim', ?, TRUE, ?, ?, 'member')",
+    id,
+    `${id}@example.com`,
+    now,
+    now,
+  );
   await run("user.setPackRole", { id, role: "programs.staffmember" }, staff(admin));
   return { id, email: `${id}@example.com`, name: "Coach Kim", role: "viewer" };
 }

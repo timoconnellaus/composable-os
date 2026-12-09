@@ -4,7 +4,6 @@
 // test fails when a new entry builds such a context anywhere else, or one of the known builders
 // stops passing the limits; and checks the builder's output at run time.
 import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { type ApiEnv, outsideContext } from "../src/server/http/api.ts";
 
@@ -56,13 +55,10 @@ describe("every outside context carries the limits", () => {
   });
 
   it("outsideContext gives the pipeline the limiter and the address", async () => {
-    const ctx = await outsideContext(
-      env as unknown as ApiEnv,
-      createCrmDb(env.DB),
-      { kind: "public" },
-      null,
-      { key: "k", shared: false },
-    );
+    const ctx = await outsideContext(env as unknown as ApiEnv, env.DB, { kind: "public" }, null, {
+      key: "k",
+      shared: false,
+    });
     expect(ctx.publicLimits).toBeDefined();
     expect(ctx.publicLimits?.read).toBeDefined();
     expect(ctx.clientAddress).toEqual({ key: "k", shared: false });

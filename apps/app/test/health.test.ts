@@ -1,7 +1,11 @@
 import { env } from "cloudflare:workers";
-import { CORE_SCHEMA_VERSION } from "@composable-os/db";
+import { expectedSchemaVersion } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { getHealth, healthResponse } from "../src/server/health.ts";
+import { rawSql } from "./database.ts";
+
+const schemaVersion = expectedSchemaVersion();
+const latest = `${schemaVersion}_baseline.sql`;
 
 describe("GET /api/health", () => {
   it("reports version, commit, migration level and a successful runner ping", async () => {
@@ -15,8 +19,8 @@ describe("GET /api/health", () => {
       identityProvider: "better-auth",
       database: {
         ok: true,
-        latest: env.TEST_MIGRATIONS.at(-1)?.name,
-        schemaVersion: CORE_SCHEMA_VERSION,
+        latest,
+        schemaVersion,
         upToDate: true,
       },
       runner: { ok: true, worker: "cos-runner" },
@@ -25,11 +29,11 @@ describe("GET /api/health", () => {
 
   it("is degraded when the database is behind", async () => {
     // The version is the highest migration recorded (ADR 0002 amendment): forget the newest one.
-    const newest = await env.DB.prepare(
+    const newest = await rawSql.first<{ id: number; name: string }>(
       "SELECT id, name FROM core_migrations ORDER BY name DESC LIMIT 1",
-    ).first<{ id: number; name: string }>();
-    await env.DB.prepare("DELETE FROM core_migrations WHERE id = ?").bind(newest?.id).run();
-    await env.DB.prepare("UPDATE core_meta SET value = '0' WHERE key = 'schema_version'").run();
+    );
+    await rawSql.run("DELETE FROM core_migrations WHERE id = ?", newest?.id);
+    await rawSql.run("UPDATE core_meta SET value = '0' WHERE key = 'schema_version'");
     try {
       const response = await healthResponse(env);
       expect(response.status).toBe(503);
@@ -37,9 +41,11 @@ describe("GET /api/health", () => {
       expect(body.database).toMatchObject({ ok: false });
       expect(body.database.schemaVersion).toBeLessThan(Number.parseInt(newest?.name ?? "0", 10));
     } finally {
-      await env.DB.prepare("INSERT INTO core_migrations (id, name) VALUES (?, ?)")
-        .bind(newest?.id, newest?.name)
-        .run();
+      await rawSql.run(
+        "INSERT INTO core_migrations (id, name) VALUES (?, ?)",
+        newest?.id,
+        newest?.name,
+      );
     }
   });
 

@@ -1,15 +1,15 @@
 // Stage 15 (ADR 0246): assignment rules through the operations, with the real Deals and Leads
-// manifests on real D1. Rules with several conditions, round-robin exactness and deactivated
+// manifests on real Postgres. Rules with several conditions, round-robin exactness and deactivated
 // users, the fallback owner, every create path, assignment.apply, authority, audit, and the
 // rows_read budget. The record's owner is in the record's own insert: the audit row of the create
 // already carries it, and nothing writes the owner afterwards.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import deals from "@composable-os/pack-deals";
 import leads from "@composable-os/pack-leads";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, type Role } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
@@ -52,12 +52,11 @@ const newLead = (values: Record<string, unknown>) =>
   call<Record_>("record.create", { object: "leads.lead", values });
 
 async function auditDiff(recordId: string) {
-  const row = await env.DB.prepare(
-    "SELECT diff, action FROM core_audit_changes WHERE record_id = ? ORDER BY rowid LIMIT 1",
-  )
-    .bind(recordId)
-    .first<{ diff: string; action: string }>();
-  return row ? { action: row.action, diff: JSON.parse(row.diff) } : null;
+  const row = await rawSql.first<{ diff: string; action: string }>(
+    "SELECT diff, action FROM core_audit_changes WHERE record_id = ? ORDER BY id LIMIT 1",
+    recordId,
+  );
+  return row ? { action: row.action, diff: jsonColumn(row.diff) } : null;
 }
 
 async function timelineSubjects(object: string, id: string) {
@@ -90,11 +89,11 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await env.DB.batch([
-    env.DB.prepare("DELETE FROM core_assignment_rule"),
-    env.DB.prepare("DELETE FROM core_assignment_state"),
-    env.DB.prepare("DELETE FROM core_assignment_fallback"),
-    env.DB.prepare("UPDATE core_user SET deactivated_at = NULL"),
+  await rawSql.batch([
+    rawSql.statement("DELETE FROM core_assignment_rule"),
+    rawSql.statement("DELETE FROM core_assignment_state"),
+    rawSql.statement("DELETE FROM core_assignment_fallback"),
+    rawSql.statement("UPDATE core_user SET deactivated_at = NULL"),
   ]);
 });
 
@@ -206,9 +205,11 @@ describe("rules", () => {
     expect((await newLead({ organisation })).values.owner ?? null).toBeNull();
     // A deactivated fallback owner assigns nobody.
     await call("assignment.setFallback", { object: "leads.lead", userId: kim.id });
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), kim.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      kim.id,
+    );
     expect((await newLead({ organisation })).values.owner ?? null).toBeNull();
   });
 
@@ -224,9 +225,11 @@ describe("rules", () => {
     const cycle = [sam.id, kim.id, lee.id];
     expect(owners).toEqual(owners.map((_, i) => cycle[i % 3]));
 
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), kim.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      kim.id,
+    );
     const after: (string | null)[] = [];
     for (let i = 0; i < 10; i += 1) after.push((await newPerson()).ownerId);
     expect(new Set(after)).toEqual(new Set([sam.id, lee.id]));
@@ -249,9 +252,11 @@ describe("rules", () => {
   it("skips a rule with no active users", async () => {
     await rule({ object: "person", conditions: [], method: "user", userIds: [sam.id] });
     await rule({ object: "person", conditions: [], method: "user", userIds: [kim.id] });
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), sam.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      sam.id,
+    );
     expect((await newPerson()).ownerId).toBe(kim.id);
   });
 
@@ -388,17 +393,17 @@ describe("authority", () => {
         code: "forbidden",
       });
     }
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT outcome FROM core_audit WHERE operation = 'assignment.setFallback' AND outcome = 'forbidden'",
-    ).all();
+    );
     expect(results.length).toBeGreaterThanOrEqual(5);
   });
 
   it("audits a human admin's changes", async () => {
     await rule({ object: "person", conditions: [], method: "user", userIds: [sam.id] });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ outcome: string; user_id: string }>(
       "SELECT outcome, user_id FROM core_audit WHERE operation = 'assignment.create' AND outcome = 'ok' ORDER BY at DESC LIMIT 1",
-    ).first<{ outcome: string; user_id: string }>();
+    );
     expect(row).toMatchObject({ user_id: admin.id });
   });
 });
@@ -417,15 +422,15 @@ describe("create paths", () => {
       .map((i) => `Row ${tag} ${i},r${i}${tag}@example.com,Org ${tag}`)
       .join("\n")}\n`;
     await call("import.csv.commit", { object: "person", csv });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ display_name: string; owner_id: string }>(
       "SELECT display_name, owner_id FROM core_person WHERE display_name LIKE ? ORDER BY display_name",
-    )
-      .bind(`Row ${tag}%`)
-      .all<{ display_name: string; owner_id: string }>();
+      `Row ${tag}%`,
+    );
     expect(results.map((r) => r.owner_id)).toEqual([sam.id, kim.id, sam.id, kim.id]);
-    const org = await env.DB.prepare("SELECT owner_id FROM core_organisation WHERE name = ?")
-      .bind(`Org ${tag}`)
-      .first<{ owner_id: string }>();
+    const org = await rawSql.first<{ owner_id: string }>(
+      "SELECT owner_id FROM core_organisation WHERE name = ?",
+      `Org ${tag}`,
+    );
     expect(org?.owner_id).toBe(lee.id);
     // One chunk, one state write: the next create continues the rotation.
     expect((await newPerson()).ownerId).toBe(sam.id);
@@ -435,9 +440,10 @@ describe("create paths", () => {
     await rule({ object: "organisation", conditions: [], method: "user", userIds: [sam.id] });
     const name = unique("Direct");
     await call("import.csv.commit", { object: "organisation", csv: `Name\n${name}\n` });
-    const org = await env.DB.prepare("SELECT owner_id FROM core_organisation WHERE name = ?")
-      .bind(name)
-      .first<{ owner_id: string }>();
+    const org = await rawSql.first<{ owner_id: string }>(
+      "SELECT owner_id FROM core_organisation WHERE name = ?",
+      name,
+    );
     expect(org?.owner_id).toBe(sam.id);
   });
 
@@ -468,11 +474,13 @@ describe("create paths", () => {
     const domain = `${unique("sc")}.example`;
     const email = `new@${domain}`;
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_suggested_contact (email, domain, name, message_count, first_seen_at, last_seen_at, status) VALUES (?, ?, 'New Contact', 3, ?, ?, 'open')",
-    )
-      .bind(email, domain, now, now)
-      .run();
+      email,
+      domain,
+      now,
+      now,
+    );
     const out = await call<{ added: { personId: string }[]; organisationIds: string[] }>(
       "suggestedContact.add",
       { emails: [email], createOrganisation: true },
@@ -489,9 +497,10 @@ describe("create paths", () => {
 
   it("assigns records created by MCP and assistant callers", async () => {
     await rule({ object: "person", conditions: [], method: "user", userIds: [sam.id] });
-    await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-      .bind(JSON.stringify({ preset: "autonomous" }))
-      .run();
+    await rawSql.run(
+      "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+      JSON.stringify({ preset: "autonomous" }),
+    );
     for (const actor of ["mcp", "assistant"] as const) {
       const person = (await invokeByName(
         "person.create",
@@ -532,12 +541,11 @@ describe("assignment.apply", () => {
       [lee.id, false],
     ]);
     expect((await call<{ ownerId: string }>("person.get", { id: b.id })).ownerId).toBe(kim.id);
-    const { results } = await env.DB.prepare(
-      "SELECT diff FROM core_audit_changes WHERE record_id = ? ORDER BY rowid DESC LIMIT 1",
-    )
-      .bind(a.id)
-      .all<{ diff: string }>();
-    expect(JSON.parse(results[0]?.diff ?? "{}").ownerId).toMatchObject({
+    const results = await rawSql.all<{ diff: string }>(
+      "SELECT diff FROM core_audit_changes WHERE record_id = ? ORDER BY id DESC LIMIT 1",
+      a.id,
+    );
+    expect(jsonColumn(results[0]?.diff ?? "{}").ownerId).toMatchObject({
       after: sam.id,
       assignedBy: "East",
     });
@@ -559,40 +567,17 @@ describe("assignment.apply", () => {
   });
 });
 
-describe("cost (rows_read budget)", () => {
-  let rowsRead = 0;
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                if (p === "all") {
-                  return async () => {
-                    const result = await s.all();
-                    rowsRead += result.meta.rows_read;
-                    return result;
-                  };
-                }
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const db = createCrmDb(metered);
+describe("cost (statements)", () => {
+  const meter = meterDatabase();
+  const db = meter.db;
 
-  async function readsFor(values: Record<string, unknown>): Promise<number> {
-    rowsRead = 0;
+  // Held to statements (stage 67): the rows budget counted only reads run with `all`, a measure
+  // Postgres has no twin of, and the statements of a fixed path say the same.
+  /** A create's statements. */
+  async function readsFor(values: Record<string, unknown>) {
+    meter.reset();
     await invokeByName("record.create", { object: "leads.lead", values }, context(admin, { db }));
-    return rowsRead;
+    return { statements: meter.statements };
   }
 
   it("adds a small fixed number of rows per create, however many records exist", async () => {
@@ -609,14 +594,16 @@ describe("cost (rows_read budget)", () => {
     const assigned = await readsFor({ name: "Assigned", organisation });
     // Rules and fallback (3 rows), rule users (3), the organisation's row, the rotation state,
     // and the index and view rows those take: a fixed cost, whatever the table sizes.
-    expect(assigned - baseline).toBeLessThanOrEqual(16);
+    // Six statements more (the rules and fallback, their users, the organisation, the rotation's
+    // state read and write), measured in December 2026: a fixed path, whatever the table sizes.
+    expect(assigned.statements - baseline.statements).toBe(6);
   });
 
   it("reads nothing more than one query when an object has no rules", async () => {
     const { id: organisation } = await newOrganisation();
     const given = await readsFor({ name: "Given", organisation, owner: sam.id });
     const none = await readsFor({ name: "None", organisation });
-    expect(none - given).toBeLessThanOrEqual(2);
+    expect(none.statements - given.statements).toBe(0);
   });
 
   it("an import chunk adds one state read and one state write", async () => {
@@ -628,24 +615,13 @@ describe("cost (rows_read budget)", () => {
     });
     const tag = unique("B");
     const rows = Array.from({ length: 50 }, (_, i) => `${tag} ${i}`).join("\n");
-    const statements: string[] = [];
-    const counting = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            statements.push(query);
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
+    meter.reset();
     await invokeByName(
       "import.csv.commit",
       { object: "person", csv: `Name\n${rows}\n` },
-      context(admin, { db: createCrmDb(counting) }),
+      context(admin, { db }),
     );
+    const statements = meter.log.map((s) => s.sql);
     const onState = statements.filter((s) => s.includes("core_assignment_state"));
     expect(onState.filter((s) => s.startsWith("select"))).toHaveLength(1);
     expect(onState.filter((s) => s.startsWith("INSERT"))).toHaveLength(1);
@@ -678,11 +654,11 @@ describe("the lead object", () => {
     const { id: organisation } = await newOrganisation();
     const lead = await newLead({ organisation });
     expect(lead.values).toMatchObject({ status: "new", source: "other" });
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extension_settings (extension_id, value, updated_at) VALUES ('leads', ?, ?)",
-    )
-      .bind(JSON.stringify({ defaultSource: "website" }), new Date().toISOString())
-      .run();
+      JSON.stringify({ defaultSource: "website" }),
+      new Date().toISOString(),
+    );
     expect((await newLead({ organisation })).values.source).toBe("website");
     expect((await newLead({ organisation, source: "event" })).values.source).toBe("event");
   });

@@ -14,6 +14,7 @@
 //   one per entry. No time, note or reason is in it.
 import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
+import { ident } from "../extensions/naming.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -32,7 +33,14 @@ import {
   staffName,
   timeSettings,
 } from "./rosterers.ts";
-import { addDays, finishMissing, missingFinishes, RANGE_MAX_DAYS } from "./time.ts";
+import { epochSeconds } from "./sql.ts";
+import {
+  addDays,
+  finishMissing,
+  finishNotMissing,
+  missingFinishes,
+  RANGE_MAX_DAYS,
+} from "./time.ts";
 
 /** The most open offers one tick looks at. */
 const OFFERS_PER_TICK = 50;
@@ -72,6 +80,7 @@ export async function uncoveredShifts(
     const state = column(object, object.states?.field);
     if (!def || !table || !who || !starts || !ends || !state) continue;
     const title = column(object, object.titleField);
+    const startSeconds = sql.raw(epochSeconds(ident(starts)));
     const rows = await sql<{
       id: string;
       title: string | null;
@@ -81,11 +90,9 @@ export async function uncoveredShifts(
       ends,
     )} AS ends FROM ${sql.table(table)} WHERE ${sql.ref(who)} IS NULL AND deleted_at IS NULL AND ${sql.ref(
       state,
-    )} IN (${sql.join(def.live.map((s) => sql`${s}`))}) AND CAST(strftime('%s', ${sql.ref(
+    )} IN (${sql.join(def.live.map((s) => sql`${s}`))}) AND ${startSeconds} >= ${from} AND ${startSeconds} < ${until} ORDER BY ${sql.ref(
       starts,
-    )}) AS INTEGER) >= ${from} AND CAST(strftime('%s', ${sql.ref(starts)}) AS INTEGER) < ${until} ORDER BY ${sql.ref(
-      starts,
-    )} LIMIT ${UNCOVERED_MAX}`.execute(ctx.db);
+    )}, id LIMIT ${UNCOVERED_MAX}`.execute(ctx.db);
     for (const row of rows.rows) {
       out.push({
         object: object.name,
@@ -116,6 +123,7 @@ async function lapseOffers(
     .where("state", "=", "open")
     .where("starts", "<=", cutoffOf(ctx.now, cutoffMinutes))
     .orderBy("starts")
+    .orderBy("id")
     .limit(OFFERS_PER_TICK)
     .execute();
   let lapsed = 0;
@@ -286,7 +294,7 @@ async function finishMissingDue(db: Kysely<CoreDatabase>, nowIso: string): Promi
     .selectFrom("core_time_entry")
     .select("id")
     .where("ends", "is", null)
-    .where("finish_missing", "=", 0)
+    .where(finishNotMissing())
     .where("starts", "<=", now - 3600)
     .limit(1)
     .executeTakeFirst();

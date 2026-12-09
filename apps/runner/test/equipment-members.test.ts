@@ -1,5 +1,5 @@
 // Stage 59 step 5 (ADR 0862, amended): what members see of the Equipment pack and the one thing
-// they write, in the real host with real D1, the pack's tools run in the sandbox.
+// they write, in the real host with real Postgres, the pack's tools run in the sandbox.
 //
 // What it shows: a signed-in member reports a fault on a listed item through reportFaultAsMember
 // (the reviewed customer write): the host sets them as the reporter, the item stays in service, and
@@ -9,7 +9,6 @@
 // place, state, since) and so the Out of order list, never cost, supplier, notes, keeper, tag or
 // why, and nothing of an unlisted item; who lists an item is a manager's, after it is added; the
 // members' read is a bounded number of statements at 500 items.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type CustomerPrincipal,
@@ -20,6 +19,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, newCustomer, queriesOf, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
@@ -100,11 +100,14 @@ async function refusal(call: Promise<unknown>) {
 async function staffAccount(name: string) {
   const id = `usr_${unique("e")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("e")}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    `${unique("e")}@example.com`,
+    now,
+    now,
+  );
   return { id, email: "", name, role: "member" } as ActingUser;
 }
 
@@ -299,11 +302,12 @@ describe("a member's report (reportFaultAsMember)", () => {
   it("tells the item's keeper, or the admins when it has none", async () => {
     const count = async (user: string, item: string) =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND (title LIKE ? OR title LIKE ?)",
+          user,
+          `%${item}`,
+          `%${item}%`,
         )
-          .bind(user, `%${item}`, `%${item}%`)
-          .first<{ n: number }>()
       )?.n ?? 0;
     const kept = unique("Cable machine");
     const cable = await newItem(kept, { listForMembers: "listed", keeper: keeper.id });

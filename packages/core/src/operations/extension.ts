@@ -1,6 +1,8 @@
 // extension.* operations (stage 3a, ADR 0025): list, get, check, install, disable, enable,
 // rollback, dropHidden and runs. Authoring over the approval queue (write, propose, approve,
 // reject, eject) comes in stage 3b; approve will call `installExtension` like install does.
+
+import { jsonColumn } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { EXTENSION_ID_RE } from "@composable-os/sdk";
 import { z } from "zod";
@@ -110,7 +112,7 @@ interface ExtensionRow {
 }
 
 function summary(row: ExtensionRow): ExtensionSummary {
-  const manifest = JSON.parse(row.manifest) as ExtensionManifest;
+  const manifest = jsonColumn(row.manifest) as ExtensionManifest;
   return {
     id: row.id,
     label: extensionLabel(manifest.label),
@@ -134,8 +136,8 @@ function summary(row: ExtensionRow): ExtensionSummary {
 /** An installed extension's declared parts and which are on (stage 78 step 5). */
 function partsOf(row: ExtensionRow): ExtensionSummary["parts"] {
   try {
-    const declared = JSON.parse(row.declared ?? row.manifest) as ExtensionManifest;
-    const on = JSON.parse(row.parts_on ?? "[]") as string[];
+    const declared = jsonColumn(row.declared ?? row.manifest) as ExtensionManifest;
+    const on = jsonColumn(row.parts_on ?? "[]") as string[];
     return Object.entries(declared.parts ?? {}).map(([name, part]) => ({
       name,
       label: part.label,
@@ -296,7 +298,7 @@ export const extensionGet = defineOperation({
     ];
     return {
       ...summary(row),
-      manifest: JSON.parse(row.manifest) as Record<string, unknown>,
+      manifest: jsonColumn(row.manifest) as Record<string, unknown>,
       versions: versions.map((v) => ({
         commit: v.commit_oid,
         version: v.version,
@@ -312,9 +314,9 @@ export const extensionGet = defineOperation({
         startedAt: r.started_at,
         durationMs: r.duration_ms,
         outcome: r.outcome,
-        error: r.error ? (JSON.parse(r.error) as unknown) : null,
-        logs: JSON.parse(r.logs) as unknown[],
-        operations: JSON.parse(r.operations) as unknown[],
+        error: r.error ? (jsonColumn(r.error) as unknown) : null,
+        logs: jsonColumn(r.logs) as unknown[],
+        operations: jsonColumn(r.operations) as unknown[],
       })),
       hidden,
     };
@@ -580,11 +582,11 @@ export const extensionDropHidden = defineOperation({
  * The fields a declared part adds (stage 78 step 5), as `<object>.<field>`: hidden while the part
  * is off and kept for when it is on again, so never dropped as a removed field's are.
  */
-function partFields(id: string, declared: string | null): Set<string> {
+function partFields(id: string, declared: unknown): Set<string> {
   const keep = new Set<string>();
   if (!declared) return keep;
   try {
-    const manifest = JSON.parse(declared) as ExtensionManifest;
+    const manifest = jsonColumn(declared) as ExtensionManifest;
     for (const part of Object.values(manifest.parts ?? {})) {
       for (const [target, fields] of Object.entries(part.fields ?? {})) {
         const own = !target.includes(".") && Object.hasOwn(manifest.objects ?? {}, target);

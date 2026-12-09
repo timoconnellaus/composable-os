@@ -8,6 +8,7 @@
 //   host's orders or sign-in mail) is refused, and nothing is queued;
 // - an acceptance's copy, from the acceptance's own row, reaches the address it holds.
 // All text here is fixture text.
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -17,10 +18,12 @@ import {
   SYSTEM_USER,
   sendAgreementCopies,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
@@ -112,13 +115,17 @@ describe("the host's agreements mail", () => {
     expect(sent[0]?.attachments).toEqual(["agreement.pdf"]);
     // The system's own mail: the system user, a system origin (so no AI's outbound check reads
     // it), and its audit row names no one.
-    const audit = await env.DB.prepare(
-      "SELECT actor, user_id, origin, input FROM core_audit WHERE operation = 'integration.outbound' AND input LIKE ? ORDER BY at DESC",
-    )
-      .bind("%fake.agreement%")
-      .first<{ actor: string; user_id: string; origin: string; input: string }>();
+    const audit = await rawSql.first<{
+      actor: string;
+      user_id: string;
+      origin: string;
+      input: string;
+    }>(
+      "SELECT actor, user_id, origin, input FROM core_audit WHERE operation = 'integration.outbound' AND CAST(input AS text) LIKE ? ORDER BY at DESC",
+      "%fake.agreement%",
+    );
     expect(audit).toMatchObject({ actor: "automation", user_id: SYSTEM_USER.id });
-    expect(JSON.parse(audit?.origin ?? "{}")).toEqual({
+    expect(jsonColumn(audit?.origin ?? "{}")).toEqual({
       surface: "system",
       automationId: "system.agreements",
     });
@@ -197,25 +204,30 @@ describe("the host's agreements mail", () => {
       emails: [{ email }],
     });
     const id = `aga_${unique("cp")}`;
-    const hash = await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-      .bind(version.id)
-      .first<{ hash: string }>();
-    await env.DB.prepare(
+    const hash = await rawSql.first<{ hash: string }>(
+      "SELECT hash FROM core_agreement_version WHERE id = ?",
+      version.id,
+    );
+    await rawSql.run(
       "INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id, by, account_id, email, how, typed_name, channel, accepted_at) VALUES (?, ?, ?, ?, ?, 'self', 'cus_x', ?, 'typed', 'Fixture Name', 'web', ?)",
-    )
-      .bind(id, documentId, version.id, hash?.hash, person.id, email, new Date().toISOString())
-      .run();
+      id,
+      documentId,
+      version.id,
+      hash?.hash,
+      person.id,
+      email,
+      new Date().toISOString(),
+    );
     await sendAgreementCopies({ db: db.query, integrations });
     await sendAgreementCopies({ db: db.query, integrations });
     const sent = await sentTo(email);
     expect(sent).toHaveLength(1);
     expect(sent[0]?.attachments).toEqual(["agreement.pdf"]);
     expect(sent[0]?.subject).toMatch(/: your copy of Fixture waiver/);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ state: string }>(
       "SELECT state FROM core_agreement_copy WHERE acceptance_id = ?",
-    )
-      .bind(id)
-      .first<{ state: string }>();
+      id,
+    );
     expect(row?.state).toBe("sent");
   });
 });
@@ -248,15 +260,21 @@ describe("keys and lists kept apart by who is sending (the review of PR #283)", 
       givenName: unique("Member"),
       emails: [{ email }],
     });
-    const hash = await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-      .bind(version.id)
-      .first<{ hash: string }>();
+    const hash = await rawSql.first<{ hash: string }>(
+      "SELECT hash FROM core_agreement_version WHERE id = ?",
+      version.id,
+    );
     const id = `aga_${unique("pp")}`;
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id, by, how, typed_name, channel, accepted_at, signed_on, recorded_by) VALUES (?, ?, ?, ?, ?, 'paper', 'paper', 'Fixture Name', 'paper', ?, '2026-11-01', ?)",
-    )
-      .bind(id, documentId, version.id, hash?.hash, person.id, new Date().toISOString(), admin.id)
-      .run();
+      id,
+      documentId,
+      version.id,
+      hash?.hash,
+      person.id,
+      new Date().toISOString(),
+      admin.id,
+    );
     return { id, email };
   }
 

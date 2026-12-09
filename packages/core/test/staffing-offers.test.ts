@@ -4,7 +4,7 @@
 // Every operation here is tool-only: the tests call it as a shipped pack's tool run would, with
 // the tool's own flags (a person's own act, or a person applies), and as an AI's tool run would.
 // Every clock is injected.
-import { env } from "cloudflare:workers";
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -14,8 +14,10 @@ import {
   runRecurringDue,
   runStaffingDue,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
+import { upsertSql } from "./replace-shapes.ts";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
   value,
@@ -210,15 +212,15 @@ const aiTool = (user: ActingUser, now = NOW) => tool(user, { actor: "assistant" 
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
   await reconcile(fixture, NOW);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-  )
-    .bind(ext, admin.id, NOW, NOW)
-    .run();
+    ext,
+    admin.id,
+    NOW,
+    NOW,
+  );
 }, 60_000);
 
 async function create(object: string, values: Record<string, unknown>, by = admin, now = NOW) {
@@ -264,11 +266,10 @@ async function duty(
 }
 /** A person's notices whose title matches `like` (SQL LIKE's `%`, matched here). */
 async function notices(user: string, like = "%") {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ title: string; body: string | null; human_only: number }>(
     "SELECT title, body, human_only FROM core_notifications WHERE user_id = ? ORDER BY created_at, id",
-  )
-    .bind(user)
-    .all<{ title: string; body: string | null; human_only: number }>();
+    user,
+  );
   const pattern = new RegExp(
     `^${like
       .split("%")
@@ -278,20 +279,19 @@ async function notices(user: string, like = "%") {
   return results.filter((r) => pattern.test(r.title));
 }
 async function claimOf(object: string, id: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ account_id: string }>(
     "SELECT account_id FROM core_staff_time WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(object, id)
-    .first<{ account_id: string }>();
+    object,
+    id,
+  );
 }
 const column = (object: string, field: string) =>
   getObject(object)?.fields.find((f) => f.name === field)?.column as string;
 async function stored(object: string, id: string, field: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ v: unknown }>(
     `SELECT ${column(object, field)} AS v FROM ${objectTableOf(object)} WHERE id = ?`,
-  )
-    .bind(id)
-    .first<{ v: unknown }>();
+    id,
+  );
   return row?.v ?? null;
 }
 
@@ -414,7 +414,7 @@ describe("unavailability", () => {
     // The rosterers are told (a person-only notice: never shown to an AI acting for them).
     const told = await notices(admin.id, "%is away and is on 2 shifts");
     expect(told).toHaveLength(1);
-    expect(told[0]?.human_only).toBe(1);
+    expect(flag(told[0]?.human_only)).toBe(true);
     expect(told[0]?.body).not.toContain("Family wedding");
     // Its shifts now answer the warning to the person and the rosterer, never to anyone else.
     const asAdmin = await update(DUTY, s1, {
@@ -531,9 +531,7 @@ describe("offers reach only the eligible", () => {
       startsAt: at("05", "06:30"),
       endsAt: at("05", "07:30"),
     });
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(NOW, gone.user.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET deactivated_at = ? WHERE id = ?", NOW, gone.user.id);
     const made = await invoke("staffing.offer", { object: KLASS, id: klass }, tool(giver.user));
     expect(made.offer.state).toBe("open");
     expect(made.offer.from).toBe(giver.user.id);
@@ -582,17 +580,18 @@ describe("the take", () => {
     );
     const won = results.filter((r) => r.status === "fulfilled");
     expect(won).toHaveLength(1);
-    const row = await env.DB.prepare("SELECT state, taken_by FROM core_staff_offer WHERE id = ?")
-      .bind(offer.id)
-      .first<{ state: string; taken_by: string }>();
+    const row = await rawSql.first<{ state: string; taken_by: string }>(
+      "SELECT state, taken_by FROM core_staff_offer WHERE id = ?",
+      offer.id,
+    );
     expect(row?.state).toBe("taken");
     expect(await stored(DUTY, shift, "staff")).toBe(row?.taken_by);
     expect((await claimOf(DUTY, shift))?.account_id).toBe(row?.taken_by);
-    const claims = await env.DB.prepare(
+    const claims = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(DUTY, shift)
-      .first<{ n: number }>();
+      DUTY,
+      shift,
+    );
     expect(claims?.n).toBe(1);
     for (const r of results) {
       if (r.status === "rejected") {
@@ -642,9 +641,10 @@ describe("the take", () => {
     // The minute cron lapses it: the offerer is told it is still theirs, the rosterers too.
     const ran = await runStaffingDue(db, { clock: () => new Date(late) });
     expect(ran.lapsed).toBeGreaterThanOrEqual(1);
-    const state = await env.DB.prepare("SELECT state FROM core_staff_offer WHERE id = ?")
-      .bind(offer.id)
-      .first<{ state: string }>();
+    const state = await rawSql.first<{ state: string }>(
+      "SELECT state FROM core_staff_offer WHERE id = ?",
+      offer.id,
+    );
     expect(state?.state).toBe("lapsed");
     expect(await notices(giver.id, "Nobody took your shift: Rules")).toHaveLength(1);
     expect(await notices(admin.id, "An offered shift was not taken: Rules")).toHaveLength(1);
@@ -700,11 +700,10 @@ describe("the take", () => {
       })
     ).id as string;
     await runRecurringDue(db, { clock: () => new Date(NOW) });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ id: string }>(
       `SELECT id FROM ${objectTableOf(KLASS)} WHERE ${column(KLASS, "series")} = ? ORDER BY ${column(KLASS, "startsAt")}`,
-    )
-      .bind(series)
-      .all<{ id: string }>();
+      series,
+    );
     const [first, second] = results.map((r) => r.id) as [string, string];
     const { offer } = await invoke(
       "staffing.offer",
@@ -713,12 +712,12 @@ describe("the take", () => {
     );
     await invoke("staffing.take", { offer: offer.id }, tool(cover.user));
     expect(await stored(KLASS, first, "coach")).toBe(cover.profile);
-    const exceptions = await env.DB.prepare(
+    const exceptions = await rawSql.all<{ field: string }>(
       "SELECT field FROM core_recurrence_exception WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(KLASS, first)
-      .all<{ field: string }>();
-    expect(exceptions.results.map((r) => r.field)).toEqual(["coach"]);
+      KLASS,
+      first,
+    );
+    expect(exceptions.map((r) => r.field)).toEqual(["coach"]);
     await update(SERIES, series, { coach: next.profile });
     expect(await stored(KLASS, first, "coach")).toBe(cover.profile);
     expect(await stored(KLASS, second, "coach")).toBe(next.profile);
@@ -741,19 +740,29 @@ describe("the take", () => {
     });
     // A cancelled offer can never be moved again, whoever writes.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_staff_offer SET state = 'taken', taken_by = ?, taken_at = ? WHERE id = ?",
-      )
-        .bind(taker.id, NOW, offer.id)
-        .run(),
+        taker.id,
+        NOW,
+        offer.id,
+      ),
     ).rejects.toThrow(/core_staff_offer_closed/);
     await expect(
-      env.DB.prepare(
-        "INSERT OR REPLACE INTO core_staff_offer (id, object_type, record_id, made_by, state, made_at) VALUES (?, ?, ?, ?, 'open', ?)",
-      )
-        .bind(offer.id, DUTY, shift, giver.id, NOW)
-        .run(),
-    ).rejects.toThrow(/core_staff_offer_replaced/);
+      rawSql.run(
+        upsertSql(
+          "core_staff_offer",
+          ["id", "object_type", "record_id", "made_by", "state", "made_at"],
+          ["id"],
+          "VALUES (?, ?, ?, ?, 'open', ?)",
+        ),
+        offer.id,
+        DUTY,
+        shift,
+        giver.id,
+        NOW,
+      ),
+      // SQLite's REPLACE deletes the row (replaced); Postgres's upsert updates it (closed).
+    ).rejects.toThrow(/core_staff_offer_(replaced|closed)/);
   });
 
   it("a rosterer offers an uncovered shift to everyone; withdrawing tells the offerer", async () => {
@@ -788,7 +797,7 @@ describe("uncovered shifts and the host's notices", () => {
       details: { rule: "rostering" },
     });
     // The daily notice: from 07:00 in the organisation's zone (UTC here), once.
-    await env.DB.prepare("DELETE FROM core_staff_run").run();
+    await rawSql.run("DELETE FROM core_staff_run");
     const early = await runStaffingDue(db, { clock: () => new Date("2026-05-31T06:00:00.000Z") });
     expect(early.uncovered).toBe(0);
     const morning = await runStaffingDue(db, { clock: () => new Date("2026-05-31T07:05:00.000Z") });
@@ -883,11 +892,11 @@ describe("leaving", () => {
       { object: DUTY, id: giverShift, to: leaver.user.id },
       tool(colleague),
     );
-    const future = await env.DB.prepare(
+    const future = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND starts > ?",
-    )
-      .bind(leaver.user.id, Date.parse(NOW) / 1000)
-      .first<{ n: number }>();
+      leaver.user.id,
+      Date.parse(NOW) / 1000,
+    );
     const count = (future?.n ?? 0) + 1; // and the pattern
     const refused = invoke("user.deactivate", { id: leaver.user.id }, as(admin));
     await expect(refused).rejects.toMatchObject({
@@ -899,19 +908,19 @@ describe("leaving", () => {
     expect(await stored(SERIES, series, "coach")).toBeNull();
     expect(await stored(DUTY, dutyShift, "staff")).toBeNull();
     expect(await stored(KLASS, past, "coach")).toBe(leaver.profile);
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND starts > ?",
-    )
-      .bind(leaver.user.id, Date.parse(NOW) / 1000)
-      .first<{ n: number }>();
+      leaver.user.id,
+      Date.parse(NOW) / 1000,
+    );
     expect(left?.n).toBe(0);
     expect((await claimOf(KLASS, past))?.account_id).toBe(leaver.user.id);
-    const states = await env.DB.prepare(
+    const states = await rawSql.all<{ state: string }>(
       "SELECT id, state FROM core_staff_offer WHERE id IN (?, ?) ORDER BY id",
-    )
-      .bind(theirs.offer.id, toThem.offer.id)
-      .all<{ state: string }>();
-    expect(states.results.map((r) => r.state)).toEqual(["cancelled", "cancelled"]);
+      theirs.offer.id,
+      toThem.offer.id,
+    );
+    expect(states.map((r) => r.state)).toEqual(["cancelled", "cancelled"]);
     expect(await notices(colleague.id, "Your offer was cancelled")).toHaveLength(1);
     // The admin who deactivated them knows; another rosterer is told, with the list.
     const other = await createUser("admin");
@@ -939,9 +948,7 @@ async function klass(name: string, kindId: string, coachProfile: string | null, 
 }
 async function offerState(id: string) {
   return (
-    await env.DB.prepare("SELECT state FROM core_staff_offer WHERE id = ?")
-      .bind(id)
-      .first<{ state: string }>()
+    await rawSql.first<{ state: string }>("SELECT state FROM core_staff_offer WHERE id = ?", id)
   )?.state;
 }
 
@@ -974,11 +981,11 @@ describe("a take never removes someone who did not offer it", () => {
     const shift = await duty("Stale", k, a.id, "05");
     const { offer } = await invoke("staffing.offer", { object: DUTY, id: shift }, tool(a));
     // A write that does not go through the record operations (the offer is left open).
-    await env.DB.prepare(
+    await rawSql.run(
       `UPDATE ${objectTableOf(DUTY)} SET ${column(DUTY, "staff")} = ? WHERE id = ?`,
-    )
-      .bind(b.id, shift)
-      .run();
+      b.id,
+      shift,
+    );
     await expect(invoke("staffing.take", { offer: offer.id }, tool(c))).rejects.toMatchObject({
       details: { rule: "offer_stale" },
     });
@@ -1044,9 +1051,10 @@ describe("offers lapse and list in order of their shift, however many are open",
     const shift = await duty("Follows", k, a.id, "20");
     const { offer } = await invoke("staffing.offer", { object: DUTY, id: shift }, tool(a));
     await update(DUTY, shift, { startsAt: at("02", "18:00"), endsAt: at("02", "19:00") });
-    const row = await env.DB.prepare("SELECT starts FROM core_staff_offer WHERE id = ?")
-      .bind(offer.id)
-      .first<{ starts: number }>();
+    const row = await rawSql.first<{ starts: number }>(
+      "SELECT starts FROM core_staff_offer WHERE id = ?",
+      offer.id,
+    );
     expect(row?.starts).toBe(Date.parse(at("02", "18:00")) / 1000);
   });
 });
@@ -1065,14 +1073,13 @@ describe("leave notes never reach an AI", () => {
       },
       tool(sam),
     );
-    const audit = await env.DB.prepare(
-      "SELECT input FROM core_audit WHERE operation = 'staffing.away' AND user_id = ? AND input LIKE '%2026-06-20%'",
-    )
-      // A tool run's own calls are the extension's account's in the audit log.
-      .bind(extUser.id)
-      .all<{ input: string }>();
-    expect(audit.results).toHaveLength(1);
-    expect(audit.results[0]?.input).not.toContain("A private reason");
+    // A tool run's own calls are the extension's account's in the audit log.
+    const audit = await rawSql.all<{ input: string }>(
+      "SELECT CAST(input AS TEXT) AS input FROM core_audit WHERE operation = 'staffing.away' AND user_id = ? AND CAST(input AS TEXT) LIKE '%2026-06-20%'",
+      extUser.id,
+    );
+    expect(audit).toHaveLength(1);
+    expect(audit[0]?.input).not.toContain("A private reason");
     await expect(invoke("staffing.awayList", {}, aiTool(admin))).rejects.toMatchObject({
       details: { rule: "human_only" },
     });
@@ -1091,8 +1098,7 @@ describe("leave notes never reach an AI", () => {
 describe("the host's steps under a review floor", () => {
   const floor = { automation: { write: "review" as const } };
   const pending = async () =>
-    (await env.DB.prepare("SELECT count(*) AS n FROM core_pending_action").first<{ n: number }>())
-      ?.n ?? 0;
+    (await rawSql.first<{ n: number }>("SELECT count(*) AS n FROM core_pending_action"))?.n ?? 0;
 
   it("staffing.due runs, never queued", async () => {
     const k = await kind("Floor");
@@ -1123,11 +1129,10 @@ describe("the host's steps under a review floor", () => {
     ).id as string;
     await runRecurringDue(db, { floor, clock: () => new Date(NOW) });
     expect(await pending()).toBe(before);
-    const made = await env.DB.prepare(
+    const made = await rawSql.first<{ n: number }>(
       `SELECT count(*) AS n FROM ${objectTableOf(KLASS)} WHERE ${column(KLASS, "series")} = ?`,
-    )
-      .bind(series)
-      .first<{ n: number }>();
+      series,
+    );
     expect(made?.n).toBe(2);
   });
 });
@@ -1164,36 +1169,38 @@ describe("offers that could reach nobody, and who calls", () => {
     const { offer } = await invoke("staffing.offer", { object: DUTY, id: s }, tool(giver));
     // No qualification at all for the kind's object now: a write would not be warned, but a take
     // is held to the rule.
-    const saved = await env.DB.prepare(
+    const saved = await rawSql.all<Record<string, string>>(
       "SELECT * FROM core_staff_qualification WHERE kind_object = ?",
-    )
-      .bind(KIND)
-      .all<Record<string, string>>();
-    await env.DB.prepare("DELETE FROM core_staff_qualification WHERE kind_object = ?")
-      .bind(KIND)
-      .run();
+      KIND,
+    );
+    await rawSql.run("DELETE FROM core_staff_qualification WHERE kind_object = ?", KIND);
     try {
       await expect(invoke("staffing.take", { offer: offer.id }, tool(taker))).rejects.toMatchObject(
         { code: "forbidden", details: { rule: "not_qualified" } },
       );
     } finally {
-      for (const r of saved.results) {
-        await env.DB.prepare(
+      for (const r of saved) {
+        await rawSql.run(
           "INSERT INTO core_staff_qualification (account_id, kind_object, kind_record, set_by, set_at) VALUES (?, ?, ?, ?, ?)",
-        )
-          .bind(r.account_id, r.kind_object, r.kind_record, r.set_by, r.set_at)
-          .run();
+          r.account_id,
+          r.kind_object,
+          r.kind_record,
+          r.set_by,
+          r.set_at,
+        );
       }
     }
   });
 
   it("a runtime extension's tool is answered as no such operation", async () => {
     const runtime = extId("stfrt");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'runtime', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-    )
-      .bind(runtime, admin.id, NOW, NOW)
-      .run();
+      runtime,
+      admin.id,
+      NOW,
+      NOW,
+    );
     const ctx = context(admin, {
       actor: "extension",
       clock: () => new Date(NOW),
@@ -1240,66 +1247,63 @@ describe("leaving, exactly", () => {
     await runRecurringDue(db, { clock: () => new Date(NOW) });
     await invoke("record.delete", { object: SERIES, id: trashed }, as(admin));
     const t = objectTableOf(KLASS) as string;
-    const made = await env.DB.prepare(
+    const made = await rawSql.all<{ id: string }>(
       `SELECT id FROM ${t} WHERE ${column(KLASS, "series")} = ? AND deleted_at IS NULL ORDER BY ${column(KLASS, "startsAt")}`,
-    )
-      .bind(series)
-      .all<{ id: string }>();
+      series,
+    );
     const refused = await invoke("user.deactivate", { id: leaver.user.id }, as(admin)).catch(
       (e) => e,
     );
     const count = refused.details?.count as number;
     // Its classes and both patterns, the one in the Trash included.
-    expect(count).toBe(made.results.length + 2);
+    expect(count).toBe(made.length + 2);
     await invoke("user.deactivate", { id: leaver.user.id, confirm: count }, as(admin));
     expect(await stored(SERIES, trashed, "coach")).toBeNull();
-    for (const { id } of made.results) {
+    for (const { id } of made) {
       expect(await stored(KLASS, id, "coach")).toBeNull();
-      const changes = await env.DB.prepare(
+      const changes = await rawSql.all<{ diff: string }>(
         "SELECT c.diff FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? AND a.operation = 'user.deactivate'",
-      )
-        .bind(id)
-        .all<{ diff: string }>();
-      expect(changes.results).toHaveLength(1);
-      const mark = await env.DB.prepare(
+        id,
+      );
+      expect(changes).toHaveLength(1);
+      const mark = await rawSql.first<{ standing: string }>(
         "SELECT standing FROM core_value_mark WHERE object_type = ? AND record_id = ? AND field = 'coach'",
-      )
-        .bind(KLASS, id)
-        .first<{ standing: string }>();
+        KLASS,
+        id,
+      );
       expect(mark?.standing).toBe("host");
     }
     // Restored, and still naming the profile of someone who left (a person sets it back by hand):
     // its new dates have nobody on them and claim nobody's time.
     await invoke("record.restore", { object: SERIES, id: trashed }, as(admin));
-    await env.DB.prepare(
+    await rawSql.run(
       `UPDATE ${objectTableOf(SERIES)} SET ${column(SERIES, "coach")} = ? WHERE id = ?`,
-    )
-      .bind(leaver.profile, trashed)
-      .run();
+      leaver.profile,
+      trashed,
+    );
     await runRecurringDue(db, { clock: () => new Date(NOW) });
-    const fromTrash = await env.DB.prepare(
+    const fromTrash = await rawSql.first<{ n: number; covered: number }>(
       `SELECT count(*) AS n, count(${column(KLASS, "coach")}) AS covered FROM ${t} WHERE ${column(KLASS, "series")} = ? AND deleted_at IS NULL`,
-    )
-      .bind(trashed)
-      .first<{ n: number; covered: number }>();
+      trashed,
+    );
     expect(fromTrash?.n).toBeGreaterThan(0);
     expect(fromTrash?.covered).toBe(0);
-    const claims = await env.DB.prepare(
+    const claims = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND starts > ?",
-    )
-      .bind(leaver.user.id, Date.parse(NOW) / 1000)
-      .first<{ n: number }>();
+      leaver.user.id,
+      Date.parse(NOW) / 1000,
+    );
     expect(claims?.n).toBe(0);
   });
 
   it("the batch's guard fails it whole when what it read has changed", async () => {
     await expect(
-      env.DB.prepare("INSERT INTO core_staff_guard (expected, actual) VALUES (2, 1)").run(),
+      rawSql.run("INSERT INTO core_staff_guard (expected, actual) VALUES (2, 1)"),
     ).rejects.toThrow(/core_staff_changed/);
-    await env.DB.prepare("INSERT INTO core_staff_guard (expected, actual) VALUES (1, 1)").run();
-    const kept = await env.DB.prepare("SELECT count(*) AS n FROM core_staff_guard").first<{
+    await rawSql.run("INSERT INTO core_staff_guard (expected, actual) VALUES (1, 1)");
+    const kept = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_staff_guard");
     expect(kept?.n).toBe(0);
   });
 });
@@ -1322,11 +1326,10 @@ describe("one notice per person for a change of many shifts", () => {
       })
     ).id as string;
     await runRecurringDue(db, { clock: () => new Date(NOW) });
-    const classes = await env.DB.prepare(
+    const classes = await rawSql.first<{ n: number }>(
       `SELECT count(*) AS n FROM ${objectTableOf(KLASS)} WHERE ${column(KLASS, "series")} = ?`,
-    )
-      .bind(series)
-      .first<{ n: number }>();
+      series,
+    );
     expect(classes?.n).toBeGreaterThan(1);
     await update(SERIES, series, { coach: second.profile });
     const on = await notices(second.user.id);

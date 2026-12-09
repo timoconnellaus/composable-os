@@ -5,6 +5,8 @@
 //
 // Billing follows the payer (ADR 0487): the payer starts it, cancels or resumes it, and opens the
 // portal for the card; what it grants follows the holder, who is the payer in 32a.
+
+import { flag } from "@composable-os/db";
 import { enforcePurchase, type GuestAcceptance, pointsOfObjects } from "../agreements/enforce.ts";
 import { ConfigError, ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -428,9 +430,9 @@ export async function cancelAtPeriodEnd(
       state: row.state,
     });
   }
-  if (row.cancel_at_period_end === 1 || row.cancel_at !== null) {
+  if (flag(row.cancel_at_period_end) || row.cancel_at !== null) {
     throw new ConflictError(
-      row.cancel_at_period_end === 1
+      flag(row.cancel_at_period_end)
         ? "This subscription already ends when its period does"
         : `This subscription is already set to end on ${row.cancel_at?.slice(0, 10)}`,
       { subscription: row.id, cancelAt: row.cancel_at },
@@ -495,14 +497,14 @@ export async function resumeSubscription(ctx: HandlerContext, row: SubscriptionR
   // cancel_at_period_end back, which is all resume asks (Stripe's documented way to stop a
   // pending cancellation); taking a date away changes the period and prorates, which is staff's
   // to decide at the provider. Said to the caller, never reported as asked.
-  if (RUNNING.has(row.state) && row.cancel_at_period_end !== 1 && row.cancel_at !== null) {
+  if (RUNNING.has(row.state) && !flag(row.cancel_at_period_end) && row.cancel_at !== null) {
     throw new ConflictError(
       `This subscription was set at the payment provider to end on ${row.cancel_at.slice(0, 10)}, ` +
         "which cannot be undone here: staff change it in the provider's dashboard",
       { subscription: row.id, cancelAt: row.cancel_at, rule: "provider_end_date" },
     );
   }
-  if (!RUNNING.has(row.state) || row.cancel_at_period_end !== 1) {
+  if (!RUNNING.has(row.state) || !flag(row.cancel_at_period_end)) {
     throw new ConflictError("This subscription is not set to end", {
       subscription: row.id,
       state: row.state,

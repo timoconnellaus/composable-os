@@ -50,7 +50,7 @@
 //
 // Every statement binds at most a few parameters (lists go as one JSON parameter), and their
 // number does not grow with the copy, but for the free-text scrub (at most 100 rows a statement).
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn, jsonRows } from "@composable-os/db";
 import { CompiledQuery, type Kysely, type SqlBool, sql } from "kysely";
 import { foldedSql, normaliseCustomerEmail } from "../customers/accounts.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -72,7 +72,22 @@ import { onCurrentList } from "./settings.ts";
 type Db = Kysely<CoreDatabase>;
 
 const raw = (text: string, params: unknown[] = []) => CompiledQuery.raw(text, params);
-const json = (values: readonly string[]) => JSON.stringify([...new Set(values)]);
+/** A list as one parameter, each value once (`jsonList`). */
+const list = (values: readonly string[]) => jsonList([...new Set(values)]);
+
+/**
+ * The statement that takes the Persons `ids` out of every To match row's candidates that names one
+ * (an erase's, a purge's): the candidates are a JSON array, read and written back in order.
+ */
+function dropCandidates(db: Db, ids: readonly string[]): CompiledQuery {
+  return sql`UPDATE core_outside_match SET candidates = (
+         SELECT coalesce(jsonb_agg(c.value ORDER BY c.key), CAST('[]' AS jsonb))
+         FROM jsonb_array_elements_text(core_outside_match.candidates) WITH ORDINALITY AS c(value, key)
+         WHERE c.value NOT IN ${list(ids)})
+       WHERE kind = 'person' AND EXISTS (
+         SELECT 1 FROM jsonb_array_elements_text(core_outside_match.candidates) AS c(value)
+         WHERE c.value IN ${list(ids)})`.compile(db);
+}
 
 /** Full names scrubbed from the copy's free text (class titles, class types). */
 export const MAX_SCRUBBED_NAMES = 20;
@@ -400,61 +415,41 @@ export async function queueEraseOutside(
     textScrubbed = classRows.length + typeRows.length;
     for (const part of chunk(classRows, 100)) {
       ctx.write(
-        raw(
-          "UPDATE core_outside_class SET title = (SELECT json_extract(value, '$.title') FROM json_each(?1) WHERE json_extract(value, '$.ref') = core_outside_class.ref) WHERE ref IN (SELECT json_extract(value, '$.ref') FROM json_each(?1))",
-          [JSON.stringify(part)],
+        sql`UPDATE core_outside_class SET title = (SELECT j.value ->> 'title' FROM ${jsonRows(ctx.db, part)} WHERE j.value ->> 'ref' = core_outside_class.ref) WHERE ref IN (SELECT j.value ->> 'ref' FROM ${jsonRows(ctx.db, part)})`.compile(
+          ctx.db,
         ),
       );
     }
     for (const part of chunk(typeRows, 100)) {
       ctx.write(
-        raw(
-          "UPDATE core_outside_class_type SET name = (SELECT json_extract(value, '$.name') FROM json_each(?1) WHERE json_extract(value, '$.ref') = core_outside_class_type.ref), description = (SELECT json_extract(value, '$.description') FROM json_each(?1) WHERE json_extract(value, '$.ref') = core_outside_class_type.ref) WHERE ref IN (SELECT json_extract(value, '$.ref') FROM json_each(?1))",
-          [JSON.stringify(part)],
+        sql`UPDATE core_outside_class_type SET name = (SELECT j.value ->> 'name' FROM ${jsonRows(ctx.db, part)} WHERE j.value ->> 'ref' = core_outside_class_type.ref), description = (SELECT j.value ->> 'description' FROM ${jsonRows(ctx.db, part)} WHERE j.value ->> 'ref' = core_outside_class_type.ref) WHERE ref IN (SELECT j.value ->> 'ref' FROM ${jsonRows(ctx.db, part)})`.compile(
+          ctx.db,
         ),
       );
     }
   }
 
-  const ids = json([...recordIds]);
+  const db = ctx.db;
   ctx.write(
-    raw(
-      "DELETE FROM core_outside_membership WHERE person_ref IN (SELECT value FROM json_each(?))",
-      [json(refs)],
+    sql`DELETE FROM core_outside_membership WHERE person_ref IN ${list(refs)}`.compile(db),
+    sql`DELETE FROM core_outside_booking WHERE person_ref IN ${list(found.bookingRefs)}`.compile(
+      db,
     ),
-    raw("DELETE FROM core_outside_booking WHERE person_ref IN (SELECT value FROM json_each(?))", [
-      json(found.bookingRefs),
-    ]),
-    raw(
-      "DELETE FROM core_outside_match WHERE (kind = 'person' AND ref IN (SELECT value FROM json_each(?))) OR (kind = 'staff' AND ref IN (SELECT value FROM json_each(?)))",
-      [json(refs), json(staffRefs)],
+    sql`DELETE FROM core_outside_match WHERE (kind = 'person' AND ref IN ${list(refs)}) OR (kind = 'staff' AND ref IN ${list(staffRefs)})`.compile(
+      db,
     ),
     // They leave every other outside person's candidates in To match.
-    raw(
-      `UPDATE core_outside_match SET candidates = (
-         SELECT json_group_array(c.value) FROM json_each(core_outside_match.candidates) c
-         WHERE c.value NOT IN (SELECT value FROM json_each(?1)))
-       WHERE kind = 'person' AND EXISTS (
-         SELECT 1 FROM json_each(core_outside_match.candidates) c
-         WHERE c.value IN (SELECT value FROM json_each(?1)))`,
-      [ids],
-    ),
+    dropCandidates(db, recordIds),
     // Staff's "nobody here" about the rows deleted: no row is left for it to be about.
-    raw(
-      "DELETE FROM core_outside_unlinked WHERE (kind = 'person' AND hash IN (SELECT value FROM json_each(?))) OR (kind = 'staff' AND hash IN (SELECT value FROM json_each(?)))",
-      [json(unlinkedHashes), json(staffHashes)],
+    sql`DELETE FROM core_outside_unlinked WHERE (kind = 'person' AND hash IN ${list(unlinkedHashes)}) OR (kind = 'staff' AND hash IN ${list(staffHashes)})`.compile(
+      db,
     ),
     // Their classes name no coach.
-    raw(
-      "UPDATE core_outside_class SET staff_ref = NULL WHERE staff_ref IN (SELECT value FROM json_each(?))",
-      [json(staffRefs)],
+    sql`UPDATE core_outside_class SET staff_ref = NULL WHERE staff_ref IN ${list(staffRefs)}`.compile(
+      db,
     ),
-    raw("DELETE FROM core_outside_staff WHERE ref IN (SELECT value FROM json_each(?))", [
-      json(staffRefs),
-    ]),
-    raw("DELETE FROM core_outside_person WHERE ref IN (SELECT value FROM json_each(?))", [
-      json(refs),
-    ]),
+    sql`DELETE FROM core_outside_staff WHERE ref IN ${list(staffRefs)}`.compile(db),
+    sql`DELETE FROM core_outside_person WHERE ref IN ${list(refs)}`.compile(db),
   );
   ctx.write(
     ...suppressStatements(
@@ -489,16 +484,31 @@ export function suppressStatements(
   now: string,
 ): CompiledQuery[] {
   if (!hashes.length) return [];
+  // The rows as one JSON object keyed by place, not an array: `json_each(?)` then gives each row as
+  // `value` on both databases (Postgres's `json_each` takes an object only), and `->>` reads a key
+  // on both; `suppressed` is compared as text, which gives a flag on both. No handle is needed, so
+  // `erasure.reapply` writes them as an erase does.
   const rows = JSON.stringify(
-    hashes.map((h) => ({ ...h, suppressed: h.suppressed === false ? 0 : 1 })),
+    Object.fromEntries(
+      hashes.map((h, i) => [
+        String(i),
+        {
+          hash: h.hash,
+          kind: h.kind,
+          eraseId: h.eraseId,
+          fingerprint: h.fingerprint,
+          suppressed: h.suppressed === false ? "no" : "yes",
+        },
+      ]),
+    ),
   );
   return [
     raw(
-      "INSERT INTO core_outside_suppressed (hash, kind, created_at, fingerprint) SELECT json_extract(value, '$.hash'), json_extract(value, '$.kind'), ?, json_extract(value, '$.fingerprint') FROM json_each(?) WHERE json_extract(value, '$.kind') IN ('ref', 'address') AND json_extract(value, '$.suppressed') = 1 ON CONFLICT (hash) DO NOTHING",
+      "INSERT INTO core_outside_suppressed (hash, kind, created_at, fingerprint) SELECT value ->> 'hash', value ->> 'kind', ?, value ->> 'fingerprint' FROM json_each(?) WHERE (value ->> 'kind') IN ('ref', 'address') AND (value ->> 'suppressed') = 'yes' ON CONFLICT (hash) DO NOTHING",
       [now, rows],
     ),
     raw(
-      "INSERT INTO core_outside_suppressed_erase (hash, erase_id, kind, suppressed) SELECT json_extract(value, '$.hash'), json_extract(value, '$.eraseId'), json_extract(value, '$.kind'), json_extract(value, '$.suppressed') FROM json_each(?) WHERE json_extract(value, '$.eraseId') IS NOT NULL AND json_extract(value, '$.kind') IN ('ref', 'address') ON CONFLICT (hash, erase_id) DO NOTHING",
+      "INSERT INTO core_outside_suppressed_erase (hash, erase_id, kind, suppressed) SELECT value ->> 'hash', value ->> 'eraseId', value ->> 'kind', (value ->> 'suppressed') = 'yes' FROM json_each(?) WHERE (value ->> 'eraseId') IS NOT NULL AND (value ->> 'kind') IN ('ref', 'address') ON CONFLICT (hash, erase_id) DO NOTHING",
       [rows],
     ),
   ];
@@ -540,7 +550,7 @@ export async function liftForAddress(
     .select(["hash", "erase_id"])
     .where("kind", "=", "ref")
     .where("erase_id", "in", erases)
-    .where("suppressed", "=", 1)
+    .where(sql<SqlBool>`suppressed`)
     .execute();
   if (erases.length > 1) {
     return {
@@ -580,16 +590,13 @@ export async function liftForAddress(
     ...(addressRow ? [{ hash, kind: "address" as const }] : []),
     ...refs.map((h) => ({ hash: h, kind: "ref" as const })),
   ];
-  const lifted = JSON.stringify(hashes.map((h) => h.hash));
+  const lifted = hashes.map((h) => h.hash);
   return {
     statements: [
-      raw("DELETE FROM core_outside_suppressed WHERE hash IN (SELECT value FROM json_each(?))", [
-        lifted,
-      ]),
+      sql`DELETE FROM core_outside_suppressed WHERE hash IN ${list(lifted)}`.compile(db),
       // This erase's record of them, and of the address, goes with them.
-      raw(
-        "DELETE FROM core_outside_suppressed_erase WHERE erase_id = ? AND (hash = ? OR hash IN (SELECT value FROM json_each(?)))",
-        [erases[0], hash, lifted],
+      sql`DELETE FROM core_outside_suppressed_erase WHERE erase_id = ${erases[0]} AND (hash = ${hash} OR hash IN ${list(lifted)})`.compile(
+        db,
       ),
     ],
     addresses: addressRow ? 1 : 0,
@@ -622,7 +629,7 @@ export async function queueMergeOutside(
     .where("m.kind", "=", "person")
     // Not a removed list's rows waiting for removal: they are no copy.
     .where(onCurrentList("o.list_id"))
-    .where(sql<SqlBool>`EXISTS (SELECT 1 FROM json_each(m.candidates) WHERE value = ${mergedId})`)
+    .where(sql<SqlBool>`jsonb_exists(m.candidates, CAST(${mergedId} AS text))`)
     .execute();
   if (!waiting.length) return;
   const nobody = await unlinkedOf(
@@ -634,7 +641,7 @@ export async function queueMergeOutside(
   for (const w of waiting) {
     let ids: string[] = [];
     try {
-      const parsed = JSON.parse(w.candidates) as unknown;
+      const parsed = jsonColumn(w.candidates) as unknown;
       if (Array.isArray(parsed)) ids = parsed.filter((v): v is string => typeof v === "string");
     } catch {
       ids = [];
@@ -672,7 +679,7 @@ export async function queueMergeOutside(
   }
   if (linked) {
     ctx.write(
-      ...linkActivityStatements([survivorId], {
+      ...linkActivityStatements(ctx.db, [survivorId], {
         userId: ctx.user.id,
         actor: ctx.actor,
         now: ctx.now,
@@ -689,20 +696,10 @@ export async function queueMergeOutside(
  */
 export function queuePurgeOutside(ctx: HandlerContext, personIds: readonly string[]): void {
   if (!personIds.length) return;
-  const ids = json([...personIds]);
   ctx.write(
-    raw(
-      "UPDATE core_outside_person SET person_id = NULL, link_how = NULL, link_by = NULL, link_why = NULL, linked_at = NULL WHERE person_id IN (SELECT value FROM json_each(?))",
-      [ids],
+    sql`UPDATE core_outside_person SET person_id = NULL, link_how = NULL, link_by = NULL, link_why = NULL, linked_at = NULL WHERE person_id IN ${list(personIds)}`.compile(
+      ctx.db,
     ),
-    raw(
-      `UPDATE core_outside_match SET candidates = (
-         SELECT json_group_array(c.value) FROM json_each(core_outside_match.candidates) c
-         WHERE c.value NOT IN (SELECT value FROM json_each(?1)))
-       WHERE kind = 'person' AND EXISTS (
-         SELECT 1 FROM json_each(core_outside_match.candidates) c
-         WHERE c.value IN (SELECT value FROM json_each(?1)))`,
-      [ids],
-    ),
+    dropCandidates(ctx.db, personIds),
   );
 }

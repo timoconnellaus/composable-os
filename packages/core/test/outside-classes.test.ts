@@ -2,10 +2,10 @@
 // loaded from a file, for the classes view on a screen. A shipped pack's tool reads them
 // (`outside.classes`, tool-only): each class's start and end, its name, its type, its location and
 // its coach's first name, never who is booked; nothing when no timetable is loaded or the
-// connection is off. Against real D1. Every name here is invented.
-import { env } from "cloudflare:workers";
+// connection is off. Against real Postgres. Every name here is invented.
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 const NOW = "2026-11-24T09:00:00.000Z";
@@ -61,7 +61,7 @@ const classes = (date: string, ctx = fromTool()) =>
   }>;
 
 async function install(id: string, source: "shipped" | "runtime") {
-  await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(id).run();
+  await rawSql.run("DELETE FROM core_extensions WHERE id = ?", id);
   await db.query
     .insertInto("core_extensions")
     .values({
@@ -147,11 +147,11 @@ describe("the day's classes from a loaded timetable (decision 17)", () => {
   });
 
   it("are none while the connection is off", async () => {
-    await env.DB.prepare("UPDATE core_outside_settings SET enabled = 0").run();
+    await rawSql.run("UPDATE core_outside_settings SET enabled = FALSE");
     try {
       expect(await classes("2026-11-25")).toMatchObject({ loaded: false, classes: [] });
     } finally {
-      await env.DB.prepare("UPDATE core_outside_settings SET enabled = 1").run();
+      await rawSql.run("UPDATE core_outside_settings SET enabled = TRUE");
     }
   });
 });

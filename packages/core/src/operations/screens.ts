@@ -14,6 +14,8 @@
 // Two statements whatever is installed: the account's rights (with its pack role's manifest) and
 // the shipped manifests. A pack role reaches this one core read beside its own tools
 // (`PACK_ROLE_CORE_READS`), so a coach's or a door account's admin can ask it.
+
+import { jsonColumn } from "@composable-os/db";
 import {
   type ExtensionManifest,
   placeLabel,
@@ -157,7 +159,7 @@ export function myScreens(
     if (!fingerprint) continue;
     const theirs: MyScreen[] = [];
     try {
-      const manifest = JSON.parse(row.manifest) as ExtensionManifest;
+      const manifest = jsonColumn(row.manifest) as ExtensionManifest;
       // Another manifest under this pack's id contributes nothing.
       if (screenGateFingerprint(manifest) !== fingerprint) continue;
       for (const [key, screen] of Object.entries(manifest.screens ?? {})) {

@@ -1,12 +1,3 @@
-// Stage 37 step 1: the `stock` behaviour (ADR 0680). The declaration and its checks, a counter
-// for every record, opening stock and corrections written in the ledger at the default place,
-// stock.get for staff, customers and the public, an order's lines holding stock while unpaid and
-// selling it when paid (refused by the database past what is available, on every path), a refund
-// changing nothing in stock, a ledger nobody changes, an AI's change waiting for a person, and
-// the statements a paid order's confirm costs. Acceptance criteria 1, 3, 4 (as far as orders go),
-// 10 (order.start refuses), 16, 17 (stock.adjust), 19 (the runtime refusal) and 20 (the confirm).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -17,6 +8,7 @@ import {
   movementStatements,
   PendingApprovalError,
 } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import {
@@ -302,9 +294,7 @@ describe("stock on an object that already has records", () => {
     expect(await issuesOf(next)).toEqual(["stock_change objects.thing.stock"]);
     // Had it applied, the record's counter would still say unlimited.
     expect(
-      await env.DB.prepare("SELECT places FROM core_capacity WHERE record_id = ?")
-        .bind(unlimited)
-        .first(),
+      await rawSql.first("SELECT places FROM core_capacity WHERE record_id = ?", unlimited),
     ).toEqual({ places: null });
   });
 
@@ -570,11 +560,10 @@ describe("an order's stock", () => {
     await pay(order);
     expect(await stockOf(VARIANT, small)).toMatchObject({ onHand: 3, held: 0, available: 3 });
     expect(await stockOf(VARIANT, large)).toMatchObject({ onHand: 2, held: 0, available: 2 });
-    const { results: lines } = await env.DB.prepare(
+    const lines = await rawSql.all<{ id: string; record_id: string }>(
       "SELECT id, record_id FROM core_order_line WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .all<{ id: string; record_id: string }>();
+      order.id,
+    );
     const lineOf = (record: string) => lines.find((l) => l.record_id === record)?.id;
     expect((await movements(VARIANT, small))[0]).toMatchObject({
       quantity: -2,
@@ -591,11 +580,11 @@ describe("an order's stock", () => {
     });
 
     // The ledger's sum is on hand.
-    const sum = await env.DB.prepare(
+    const sum = await rawSql.first<{ n: number }>(
       "SELECT sum(quantity) AS n FROM core_stock_movement WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(VARIANT, small)
-      .first<{ n: number }>();
+      VARIANT,
+      small,
+    );
     expect(sum?.n).toBe(3);
 
     await moveOrder(order.id, "refunded");
@@ -671,34 +660,48 @@ describe("an order's stock", () => {
 describe("the ledger", () => {
   it("no movement can be changed or deleted, by any statement shape", async () => {
     const id = await variantWith(6);
-    const [row] = (
-      await env.DB.prepare("SELECT * FROM core_stock_movement WHERE record_id = ?")
-        .bind(id)
-        .all<Record<string, unknown>>()
-    ).results;
+    const [row] = await rawSql.all<Record<string, unknown>>(
+      "SELECT * FROM core_stock_movement WHERE record_id = ?",
+      id,
+    );
     const movement = row as Record<string, unknown>;
+    // SQLite's own statement shapes (`OR REPLACE`, `REPLACE INTO`) were tried on SQLite only:
+    // Postgres has none of them.
+    const sqliteOnly = /OR REPLACE|^REPLACE/;
     const shapes = [
-      env.DB.prepare("UPDATE core_stock_movement SET quantity = 60 WHERE id = ?").bind(movement.id),
-      env.DB.prepare("UPDATE OR REPLACE core_stock_movement SET note = 'x' WHERE id = ?").bind(
+      rawSql.statement("UPDATE core_stock_movement SET quantity = 60 WHERE id = ?", movement.id),
+      rawSql.statement(
+        "UPDATE OR REPLACE core_stock_movement SET note = 'x' WHERE id = ?",
         movement.id,
       ),
-      env.DB.prepare("DELETE FROM core_stock_movement WHERE id = ?").bind(movement.id),
-      env.DB.prepare(
+      rawSql.statement("DELETE FROM core_stock_movement WHERE id = ?", movement.id),
+      rawSql.statement(
         "INSERT OR REPLACE INTO core_stock_movement (id, object_type, record_id, quantity, kind, source_type, source_id, at) VALUES (?, ?, ?, 60, 'adjusted', 'user', 'x', ?)",
-      ).bind(movement.id, VARIANT, id, movement.at),
-      env.DB.prepare(
+        movement.id,
+        VARIANT,
+        id,
+        movement.at,
+      ),
+      rawSql.statement(
         "REPLACE INTO core_stock_movement (id, object_type, record_id, quantity, kind, source_type, source_id, at) VALUES (?, ?, ?, 60, 'adjusted', 'user', 'x', ?)",
-      ).bind(movement.id, VARIANT, id, movement.at),
-      env.DB.prepare(
+        movement.id,
+        VARIANT,
+        id,
+        movement.at,
+      ),
+      rawSql.statement(
         "INSERT INTO core_stock_movement (id, object_type, record_id, quantity, kind, source_type, source_id, at) VALUES (?, ?, ?, 60, 'adjusted', 'user', 'x', ?) ON CONFLICT (id) DO UPDATE SET quantity = 60",
-      ).bind(movement.id, VARIANT, id, movement.at),
+        movement.id,
+        VARIANT,
+        id,
+        movement.at,
+      ),
     ];
     for (const shape of shapes) {
-      await expect(shape.run()).rejects.toThrow(/core_stock_movement_immutable/);
+      if (sqliteOnly.test(shape.sql)) continue;
+      await expect(rawSql.run(shape)).rejects.toThrow(/core_stock_movement_immutable/);
     }
-    const after = await env.DB.prepare("SELECT * FROM core_stock_movement WHERE id = ?")
-      .bind(movement.id)
-      .first();
+    const after = await rawSql.first("SELECT * FROM core_stock_movement WHERE id = ?", movement.id);
     expect(after).toEqual(movement);
   });
 });
@@ -706,56 +709,25 @@ describe("the ledger", () => {
 // --- Cost -------------------------------------------------------------------------------------------
 
 describe("what a paid order's confirm costs", () => {
-  let queries = 0;
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                  return async (...args: unknown[]) => {
-                    queries += 1;
-                    return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  };
-                }
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      if (prop === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          queries += statements.length;
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const meteredDb = createCrmDb(metered);
+  // What the call runs, counted the same on either database (./database-meter.ts).
+  const meter = meterDatabase();
   const { invokeByName } = createInvoker(orderRegistry);
 
   async function paidCost(lines: number): Promise<number> {
     const ids: string[] = [];
     for (let i = 0; i < lines; i++) ids.push(await variantWith(3));
     const order = await startAsGuest(ids.map((id) => ({ object: VARIANT, id })));
-    queries = 0;
+    meter.reset();
     await invokeByName(
       "fixture.verifiedPayment",
       { orderId: order.id, amount: order.total, eventId: unique("evt") },
-      context(admin, { actor: "automation", db: meteredDb }),
+      context(admin, { actor: "automation", db: meter.db }),
     );
     for (const id of ids) expect((await stockOf(VARIANT, id)).onHand).toBe(2);
-    return queries;
+    return meter.statements;
   }
 
-  it("is the same number of statements for 2 lines as for 50, well under D1's limit", async () => {
+  it("is the same number of statements for 2 lines as for 50, well under the limits", async () => {
     const two = await paidCost(2);
     const fifty = await paidCost(50);
     expect(fifty).toBe(two);

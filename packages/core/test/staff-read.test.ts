@@ -4,7 +4,6 @@
 // accounts (a cleaner, a coach, the door) read it too, and are refused everything else as before:
 // no other object through these reads, no record read, no public content. The public and
 // customers get the one not-found answer for it, published or not.
-import { env } from "cloudflare:workers";
 import { type ExtensionManifest, toManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -19,6 +18,7 @@ import { holdRoleLooksAfter } from "../src/pack-role-looks-after.ts";
 import { type HeldPackRole, loadPackRole, packRoleAllows } from "../src/pack-roles.ts";
 import { getPublished, listPublished, staffReadObject } from "../src/visibility/staff-read.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
@@ -143,20 +143,22 @@ async function refusal(promise: Promise<unknown>) {
 
 async function installShipped(manifestJson: ExtensionManifest | ReturnType<typeof toManifest>) {
   const now = new Date().toISOString();
-  await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(manifestJson.id).run();
-  await env.DB.prepare(
+  await rawSql.run("DELETE FROM core_extensions WHERE id = ?", manifestJson.id);
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', ?, 'c1', ?, ?, ?, ?)",
-  )
-    .bind(manifestJson.id, manifestJson.version, JSON.stringify(manifestJson), admin.id, now, now)
-    .run();
+    manifestJson.id,
+    manifestJson.version,
+    JSON.stringify(manifestJson),
+    admin.id,
+    now,
+    now,
+  );
 }
 
 async function account(role: "admin" | "member" | "viewer", packRole?: string) {
   const user = await createUser(role);
   if (packRole) {
-    await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-      .bind(packRole, user.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", packRole, user.id);
   }
   return user;
 }

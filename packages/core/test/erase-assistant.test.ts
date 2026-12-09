@@ -3,7 +3,6 @@
 // scrubbed through the thread store before the erase commits, and their bookkeeping rows and the
 // subject's refs follow in the erase's batch. The store here keeps messages in memory and applies
 // the same scrubParts the Durable Object does (apps/app/test/assistant.test.ts runs the real one).
-import { env } from "cloudflare:workers";
 import type { ThreadMessage } from "@composable-os/agent-core";
 import type { ModelMessage } from "ai";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -19,6 +18,7 @@ import {
   scrubParts,
   scrubPattern,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -168,11 +168,10 @@ async function thread(store: ReturnType<typeof memoryStore>, said: string, reply
 }
 
 async function refsOf(threadId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ ref: string }>(
     "SELECT ref FROM core_assistant_thread_refs WHERE thread_id = ?",
-  )
-    .bind(threadId)
-    .all<{ ref: string }>();
+    threadId,
+  );
   return results.map((r) => r.ref);
 }
 
@@ -223,9 +222,10 @@ describe("erase and assistant threads", () => {
     expect(words(store.messages.get(unrelated.userId))?.[1]).toEqual(text("Hi Grace!"));
 
     // The bookkeeping row (preview) and the index follow in the erase's batch.
-    const row = await env.DB.prepare("SELECT preview FROM core_assistant_thread WHERE id = ?")
-      .bind(byId.threadId)
-      .first<{ preview: string }>();
+    const row = await rawSql.first<{ preview: string }>(
+      "SELECT preview FROM core_assistant_thread WHERE id = ?",
+      byId.threadId,
+    );
     expect(row).toEqual({ preview: `${ERASED} is a rear admiral.` });
     expect(await refsOf(byId.threadId)).toEqual([]);
     expect(await refsOf(byEmail.threadId)).toEqual([]);

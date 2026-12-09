@@ -3,7 +3,7 @@
 // the executor. Its stage behaviour holds for every actor (UI, MCP, Code Mode, extensions), stage
 // history records entered and left times, and time-in-stage and velocity are correct on a seeded
 // dataset.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type Actor,
@@ -12,7 +12,9 @@ import {
   PERMISSIONS,
   seedRecordId,
 } from "@composable-os/core";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import {
   auditFor,
   call,
@@ -48,9 +50,10 @@ let admin: ActingUser;
 let orgId: string;
 
 async function setPreset(preset: "cautious" | "balanced" | "autonomous") {
-  await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'approval_policy'")
-    .bind(JSON.stringify({ preset }))
-    .run();
+  await rawSql.run(
+    "UPDATE core_settings SET value = ? WHERE key = 'approval_policy'",
+    JSON.stringify({ preset }),
+  );
 }
 
 function createDeal(values: Record<string, unknown>, at?: string) {
@@ -70,17 +73,16 @@ function updateDeal(id: string, values: Record<string, unknown>, at?: string) {
 }
 
 async function history(id: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    stage_id: string;
+    group_id: string;
+    stage_type: string;
+    entered_at: string;
+    left_at: string | null;
+  }>(
     "SELECT position_id AS stage_id, group_id, position_type AS stage_type, entered_at, left_at FROM core_transition_history WHERE object_type = 'deals.deal' AND record_id = ? ORDER BY entered_at",
-  )
-    .bind(id)
-    .all<{
-      stage_id: string;
-      group_id: string;
-      stage_type: string;
-      entered_at: string;
-      left_at: string | null;
-    }>();
+    id,
+  );
   return results;
 }
 
@@ -142,9 +144,9 @@ describe("the shipped Deals extension", () => {
   });
 
   it("creates the declared indexes on live rows", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'x_deals_deal' AND sql IS NOT NULL ORDER BY name",
-    ).all<{ name: string; sql: string }>();
+    const results = (await catalogue(db, ["index"])).filter(
+      (entry) => entry.table === "x_deals_deal" && entry.sql !== null,
+    );
     expect(results.map((r) => r.name)).toEqual([
       "x_deals_deal__organisation",
       "x_deals_deal__owner__status",
@@ -154,7 +156,8 @@ describe("the shipped Deals extension", () => {
       "x_deals_deal__status__expected_close",
       "x_deals_deal__status__updated_at",
     ]);
-    expect(results.every((r) => r.sql.includes("WHERE deleted_at IS NULL"))).toBe(true);
+    // Postgres writes the predicate back in brackets.
+    expect(results.every((r) => /WHERE \(?deleted_at IS NULL\)?/.test(r.sql ?? ""))).toBe(true);
   });
 
   it("starts a deal in its pipeline's first stage, with the stage's probability", async () => {
@@ -255,11 +258,10 @@ describe("the shipped Deals extension", () => {
 
     // "Moved to …" is posted on the deal and on its organisation.
     for (const record of [deal.id, orgId]) {
-      const { results } = await env.DB.prepare(
+      const results = await rawSql.all<{ subject: string; payload: string }>(
         "SELECT a.subject, a.payload FROM core_activity a JOIN core_activity_links l ON l.activity_id = a.id WHERE l.record_id = ? AND a.type = 'system' ORDER BY a.created_at, a.id",
-      )
-        .bind(record)
-        .all<{ subject: string; payload: string }>();
+        record,
+      );
       expect(results.map((r) => r.subject)).toEqual([
         "Moved to Qualified",
         "Moved to Proposal",
@@ -267,7 +269,7 @@ describe("the shipped Deals extension", () => {
         "Moved to Lost",
         "Moved to Negotiation",
       ]);
-      const change = JSON.parse(results[1]?.payload ?? "{}").changes[0];
+      const change = jsonColumn(results[1]?.payload ?? "{}").changes[0];
       expect(change).toMatchObject({
         field: "stage",
         beforeLabel: "Qualified",
@@ -375,7 +377,7 @@ export default async function () {
     );
     const refused = await auditFor("record.update", `extension:${id}`);
     expect(refused.at(-1)).toMatchObject({ actor: "extension", outcome: "error" });
-    expect(JSON.parse(refused.at(-1)?.error ?? "{}")).toMatchObject({
+    expect(jsonColumn(refused.at(-1)?.error ?? "{}")).toMatchObject({
       details: { field: "lostReason" },
     });
     await expect(
@@ -425,11 +427,15 @@ describe("stage history: time in stage and velocity on a seeded dataset (AC3)", 
   });
 
   it("records entered and left times per stage", async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{
+      name: string;
+      stage: string;
+      entered_at: string;
+      left_at: string | null;
+    }>(
       "SELECT d.name, s.name AS stage, h.entered_at, h.left_at FROM rec_stage_history h JOIN rec_x_deals_deal d ON d.id = h.record_id JOIN rec_x_deals_stage s ON s.id = h.stage_id WHERE d.pipeline = ? ORDER BY d.name, h.entered_at",
-    )
-      .bind(pipelineId)
-      .all<{ name: string; stage: string; entered_at: string; left_at: string | null }>();
+      pipelineId,
+    );
     expect(results).toEqual([
       { name: "A", stage: "Lead", entered_at: day(0), left_at: day(2) },
       { name: "A", stage: "Qualified", entered_at: day(2), left_at: day(5) },

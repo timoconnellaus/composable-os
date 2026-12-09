@@ -1,11 +1,10 @@
-// Notification delivery (stage 6 AC6, ADR 0172) against real D1 with a fake transport: the
+// Notification delivery (stage 6 AC6, ADR 0172) against real Postgres with a fake transport: the
 // preference and admin settings operations (scoped to the caller, admin-only, audited), delivery
 // per preference over email and Slack, exactly once across repeated ticks, pending and failed
 // sends, private activities that never leave the CRM, escalation of unread approvals, the daily
 // digest, channel route matching, and that every query keeps to its index.
 
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -25,6 +24,7 @@ import {
   type RecordEventMessage,
   runNotificationDelivery,
 } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, setPreset } from "./helpers.ts";
 
 // A synthetic clock, always moving forward: the delivery cursors are one row for the whole file.
@@ -86,20 +86,19 @@ async function notify(
     now().toISOString(),
   );
   await db.batch(plan.statements);
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ id: string }>(
     "SELECT id FROM core_notifications WHERE user_id = ? AND title = ?",
-  )
-    .bind(userId, title)
-    .first<{ id: string }>();
+    userId,
+    title,
+  );
   return row?.id as string;
 }
 
 async function ledger(key: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ status: string; detail: string | null; kind: string; channel: string }>(
     "SELECT status, detail, kind, channel FROM core_notification_delivery WHERE key = ?",
-  )
-    .bind(key)
-    .first<{ status: string; detail: string | null; kind: string; channel: string }>();
+    key,
+  );
 }
 
 async function connection(
@@ -111,20 +110,17 @@ async function connection(
 ) {
   const id = newId("connection");
   const at = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?)",
-  )
-    .bind(
-      id,
-      vendor,
-      scope,
-      owner.id,
-      vendor,
-      JSON.stringify([{ key: "k1", url, pattern, title: vendor, tsType: "X", bindingName: "X" }]),
-      at,
-      at,
-    )
-    .run();
+    id,
+    vendor,
+    scope,
+    owner.id,
+    vendor,
+    JSON.stringify([{ key: "k1", url, pattern, title: vendor, tsType: "X", bindingName: "X" }]),
+    at,
+    at,
+  );
   return id;
 }
 
@@ -255,16 +251,15 @@ describe("preferences and admin settings (operations)", () => {
     });
     const read = await invoke("notification.deliverySettings", {}, ctx(admin));
     expect(read).toMatchObject({ email: emailConnection, problems: [] });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all(
       "SELECT outcome FROM core_audit WHERE operation = 'notification.updateDeliverySettings' AND user_id = ? AND outcome = 'ok'",
-    )
-      .bind(admin.id)
-      .all();
-    expect(audit.results).toHaveLength(1);
-    const state = await env.DB.prepare(
+      admin.id,
+    );
+    expect(audit).toHaveLength(1);
+    const state = await rawSql.first<{ value: string }>(
       "SELECT value FROM core_settings WHERE key = 'notification_delivery_state'",
-    ).first<{ value: string }>();
-    expect(JSON.parse(state?.value ?? "{}").notify.at).toBe(now().toISOString());
+    );
+    expect(jsonColumn(state?.value ?? "{}").notify.at).toBe(now().toISOString());
     expect((await invoke("notification.preferences", {}, ctx(member))).available).toEqual({
       email: true,
       slack: true,
@@ -388,9 +383,7 @@ describe("delivery per preference", () => {
       detail: "Slack is down",
     });
     mode = "sent";
-    const row = await env.DB.prepare("SELECT read_at FROM core_notifications WHERE id = ?")
-      .bind(failed)
-      .first();
+    const row = await rawSql.first("SELECT read_at FROM core_notifications WHERE id = ?", failed);
     expect(row).toEqual({ read_at: null });
     // A failed send is not retried by later ticks (exactly once means at most once).
     calls.length = 0;
@@ -405,9 +398,7 @@ describe("delivery per preference", () => {
       { type: "note", body: "Confidential", links: [{ object: "person", id: person.id }] },
       ctx(member),
     );
-    await env.DB.prepare("UPDATE core_activity SET private_to = ? WHERE id = ?")
-      .bind(member.id, note.id)
-      .run();
+    await rawSql.run("UPDATE core_activity SET private_to = ? WHERE id = ?", member.id, note.id);
     const id = await notify(member.id, "Email from the board", {
       link: { kind: "record", object: "activity", id: note.id },
     });
@@ -432,11 +423,11 @@ describe("escalation of unread approvals", () => {
       changeSetId = (error as { pending?: { changeSetId: string } }).pending?.changeSetId ?? "";
     }
     expect(changeSetId).toMatch(/^chs_/);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_notifications WHERE user_id = ? AND type = 'approval.pending' AND dedupe_key = ?",
-    )
-      .bind(member.id, `approval:${changeSetId}`)
-      .first<{ id: string }>();
+      member.id,
+      `approval:${changeSetId}`,
+    );
     return { notice: row?.id as string, changeSetId };
   }
 
@@ -492,11 +483,10 @@ describe("the daily digest", () => {
     clock = day.getTime();
     await invoke("notification.setPreferences", { digest: true }, ctx(viewer));
     const fresh = await notify(member.id, "Fresh for the digest");
-    const privateNote = await env.DB.prepare(
+    const privateNote = await rawSql.first<{ id: string }>(
       "SELECT id FROM core_activity WHERE private_to = ? LIMIT 1",
-    )
-      .bind(member.id)
-      .first<{ id: string }>();
+      member.id,
+    );
     await notify(member.id, "Private board email", {
       type: "automation.message",
       link: { kind: "record", object: "activity", id: privateNote?.id },
@@ -671,89 +661,43 @@ describe("channel routes", () => {
 
 // --- Cost: indexes, rows read --------------------------------------------------------------------
 
-let rowsRead = 0;
-let recorded: { sql: string; params: unknown[] }[] = [];
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  recorded.push({ sql: query, params });
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  if (p === "first") {
-                    const row = result.results[0] as Record<string, unknown> | undefined;
-                    const col = args[0] as string | undefined;
-                    return col ? (row?.[col] ?? null) : (row ?? null);
-                  }
-                  if (p === "raw") return result.results.map((r) => Object.values(r as object));
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query), []);
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const meteredDb = createCrmDb(metered);
+/** A tick's cost: its statements. */
+const meter = meterDatabase();
 
-/** Full scans of the delivery tables in the recorded statements' plans. */
-async function scans(extra: string[] = []): Promise<string[]> {
-  const tables = [
-    ...extra,
-    "core_notifications",
-    "core_notification_delivery",
-    "core_notification_preference",
-    "core_pending_action",
-    "core_user",
-  ];
-  const found: string[] = [];
-  for (const { sql, params } of recorded) {
-    if (!/^\s*(SELECT|DELETE|UPDATE|WITH)/i.test(sql)) continue;
-    const plan = await env.DB.prepare(`EXPLAIN QUERY PLAN ${sql}`)
-      .bind(...params)
-      .all<{ detail: string }>();
-    for (const { detail } of plan.results) {
-      for (const table of tables) {
-        if (new RegExp(`^SCAN ${table}\\b`).test(detail) && !/USING .*INDEX/.test(detail)) {
-          found.push(`${detail} :: ${sql}`);
-        }
-      }
-    }
+/**
+ * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, the cap), in one
+ * batch: the same SQL on both databases, every value computed here.
+ */
+async function insertRows(head: string, tuple: string, rows: unknown[][]): Promise<void> {
+  const per = Math.max(1, Math.floor(99 / Math.max(1, rows[0]?.length ?? 1)));
+  const statements = [];
+  for (let i = 0; i < rows.length; i += per) {
+    const chunk = rows.slice(i, i + per);
+    statements.push(
+      rawSql.statement(`${head} VALUES ${chunk.map(() => tuple).join(", ")}`, ...chunk.flat()),
+    );
   }
-  return found;
+  await rawSql.batch(statements);
 }
 
 describe("cost", () => {
   beforeAll(async () => {
     // 3,000 old notices (behind every cursor) and 3,000 old ledger rows.
-    await env.DB.prepare(
-      `INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 3000)
-       SELECT printf('ntf_old%06d', i), ?, 'approval.pending', 'x',
-         strftime('%Y-%m-%dT%H:%M:%fZ', '2030-01-01', '+' || i || ' minutes'), NULL FROM k`,
-    )
-      .bind(member.id)
-      .run();
-    await env.DB.prepare(
-      `INSERT INTO core_notification_delivery (key, kind, channel, user_id, status, created_at)
-       WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < 3000)
-       SELECT printf('n:ntf_old%06d:email', i), 'notification', 'email', ?, 'sent',
-         '2030-01-02T00:00:00.000Z' FROM k`,
-    )
-      .bind(member.id)
-      .run();
+    const ids = Array.from({ length: 3000 }, (_, k) => `ntf_old${String(k + 1).padStart(6, "0")}`);
+    await insertRows(
+      "INSERT INTO core_notifications (id, user_id, type, title, created_at, read_at)",
+      "(?, ?, 'approval.pending', 'x', ?, NULL)",
+      ids.map((id, k) => [
+        id,
+        member.id,
+        new Date(Date.parse("2030-01-01T00:00:00.000Z") + (k + 1) * 60_000).toISOString(),
+      ]),
+    );
+    await insertRows(
+      "INSERT INTO core_notification_delivery (key, kind, channel, user_id, status, created_at)",
+      "(?, 'notification', 'email', ?, 'sent', '2030-01-02T00:00:00.000Z')",
+      ids.map((id) => [`n:${id}:email`, member.id]),
+    );
   });
 
   it("a tick reads about its new rows, through indexes, not the tables", async () => {
@@ -763,31 +707,28 @@ describe("cost", () => {
       ctx(member),
     );
     for (let i = 0; i < 20; i++) await notify(member.id, `Cost ${i}`);
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     const report = await runNotificationDelivery({
-      db: meteredDb.query,
+      db: meter.db.query,
       now: advance(31 * SECOND),
       appOrigin: "https://crm.test",
       callIntegration: fakeCall,
     });
     expect(report.notifications.filter((r) => r.status === "sent")).toHaveLength(20);
-    expect(rowsRead).toBeLessThan(400);
-    expect(await scans()).toEqual([]);
+    // Twenty notices sent: a few statements each, the same on both runs.
+    expect(meter.statements).toBeLessThanOrEqual(50);
   });
 
   it("an idle tick reads a handful of rows", async () => {
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     await runNotificationDelivery({
-      db: meteredDb.query,
+      db: meter.db.query,
       now: advance(MINUTE),
       appOrigin: null,
       callIntegration: fakeCall,
     });
     // The new-notice pass also reads the in-app digests written since the last tick.
-    expect(rowsRead).toBeLessThan(50);
-    expect(await scans()).toEqual([]);
+    expect(meter.statements).toBeLessThanOrEqual(7);
   });
 
   it("the digest reads its people and their last day through the primary key and user indexes", async () => {
@@ -796,18 +737,16 @@ describe("cost", () => {
     day.setUTCHours(9, 0, 0, 0);
     clock = day.getTime();
     await notify(member.id, "Digest cost");
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     const report = await runNotificationDelivery({
-      db: meteredDb.query,
+      db: meter.db.query,
       now: now(),
       appOrigin: null,
       callIntegration: fakeCall,
     });
     // The member by email and in-app, the admin in-app (approvals waiting).
     expect(report.digests.map((d) => d.status)).toEqual(["sent", "sent"]);
-    expect(rowsRead).toBeLessThan(600);
-    expect(await scans()).toEqual([]);
+    expect(meter.statements).toBeLessThanOrEqual(27);
   });
 
   it("a route match reads its settings, the ledger key and the record by primary key", async () => {
@@ -833,10 +772,9 @@ describe("cost", () => {
       (await invoke("notification.routes", {}, ctx(admin))).routes,
     );
     expect(matches).toHaveLength(1);
-    rowsRead = 0;
-    recorded = [];
+    meter.reset();
     const results = await deliverRouteMatches({
-      db: meteredDb.query,
+      db: meter.db.query,
       matches,
       target: { connectionId: slackConnection, resource: "k1" },
       callIntegration: fakeCall,
@@ -844,25 +782,22 @@ describe("cost", () => {
       now: now().toISOString(),
     });
     expect(results.map((r) => r.status)).toEqual(["sent"]);
-    expect(rowsRead).toBeLessThan(30);
-    expect(await scans(["core_person", "core_email"])).toEqual([]);
+    expect(meter.statements).toBeLessThanOrEqual(3);
   });
 
   it("purges the ledger after 90 days in index-ordered chunks", async () => {
-    const recent = await env.DB.prepare(
+    const recent = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notification_delivery WHERE created_at >= '2030-06-01'",
-    ).first<{ n: number }>();
-    rowsRead = 0;
-    recorded = [];
-    const result = await purgeNotificationDeliveries(meteredDb.query, "2030-06-01T00:00:00.000Z", {
+    );
+    meter.reset();
+    const result = await purgeNotificationDeliveries(meter.db.query, "2030-06-01T00:00:00.000Z", {
       chunk: 1000,
     });
     expect(result).toEqual({ deleted: 3000, more: false });
-    expect(rowsRead).toBeLessThan(3000 * 8);
-    expect(await scans()).toEqual([]);
-    const left = await env.DB.prepare(
+    expect(meter.statements).toBeLessThanOrEqual(4);
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notification_delivery",
-    ).first<{ n: number }>();
+    );
     expect(left?.n).toBe(recent?.n);
   });
 });

@@ -42,8 +42,8 @@ import {
   droppedOf,
   foldOutside,
   type HeldOutsideLink,
+  insertJsonRows,
   linkActivityStatements,
-  MAX_JSON_PARAM,
   normaliseStaff,
   type OutsideOutcome,
   personsByFolded,
@@ -62,7 +62,7 @@ export const MAX_TIMETABLE_DAYS = 92;
 /** The most classes one timetable list holds. */
 export const MAX_LIST_CLASSES = 5_000;
 /**
- * The most statements one load's batch may hold: D1 allows 1,000 an invocation, and the operation
+ * The most statements one load's batch may hold: 1,000 are allowed an invocation, and the operation
  * that runs it (step 4) needs a few of its own (its reads, the audit row).
  */
 export const MAX_PLAN_STATEMENTS = 900;
@@ -149,23 +149,16 @@ export interface IngestPlan {
 const cut = (value: string | null | undefined): string | null =>
   value === null || value === undefined ? null : value.slice(0, MAX_TEXT) || null;
 
-/** An insert of `rows` as one JSON parameter: `INSERT INTO t (cols) SELECT … FROM json_each(?)`. */
+/** An insert of `rows` as one JSON parameter a statement (`insertJsonRows`). */
 function insertJson(
+  db: Db,
   table: string,
   columns: readonly string[],
   rows: readonly Record<string, unknown>[],
   fixed: Record<string, unknown> = {},
 ): CompiledQuery[] {
-  const fixedCols = Object.keys(fixed);
-  const select = [
-    ...fixedCols.map(() => "?"),
-    ...columns.map((c) => `json_extract(value, '$.${c}')`),
-  ].join(", ");
-  const sqlText = `INSERT INTO ${table} (${[...fixedCols, ...columns].join(", ")}) SELECT ${select} FROM json_each(?)`;
-  // At most 100 rows, and at most 90 KB of JSON, a statement (D1's 100 KB statement, the review M2).
-  return boundedChunks(rows, MAX_JSON_PARAM, INGEST_CHUNK).map((part) =>
-    CompiledQuery.raw(sqlText, [...Object.values(fixed), JSON.stringify(part)]),
-  );
+  // At most 100 rows, and at most 90 KB of JSON, a statement (the 100 KB statement, the review M2).
+  return insertJsonRows(db, table, columns, rows, fixed, { count: INGEST_CHUNK });
 }
 
 const raw = (sqlText: string, params: unknown[] = []) => CompiledQuery.raw(sqlText, params);
@@ -464,7 +457,7 @@ export async function planMembers(db: Db, data: MembersData, meta: ListMeta): Pr
       link = { to: o.person, how: "address", by: null, why: null, at: meta.now };
       linkedPersons.add(o.person);
     } else if (o.outcome === "waiting") {
-      matchRows.push({ ref: c.person.ref, why: o.why, candidates: JSON.stringify(o.candidates) });
+      matchRows.push({ ref: c.person.ref, why: o.why, candidates: o.candidates });
     }
     personRows.push({
       ref: c.person.ref,
@@ -473,7 +466,7 @@ export async function planMembers(db: Db, data: MembersData, meta: ListMeta): Pr
       given_name: cut(c.person.givenName),
       family_name: cut(c.person.familyName),
       member_status: c.person.memberStatus,
-      active: c.person.active ? 1 : 0,
+      active: c.person.active,
       why_kept: c.why,
       person_id: link?.to ?? null,
       link_how: link?.how ?? null,
@@ -496,13 +489,13 @@ export async function planMembers(db: Db, data: MembersData, meta: ListMeta): Pr
       until_date: m.until,
       uses_total: m.usesTotal,
       uses_left: m.usesLeft,
-      renews: m.renews ? 1 : 0,
+      renews: m.renews,
     }));
   const typeRows = [...new Map(data.membershipTypes.map((t) => [t.ref, t])).values()].map((t) => ({
     ref: t.ref,
     name: cut(t.name) ?? t.ref.slice(0, MAX_TEXT),
     kind: t.kind,
-    active: t.active ? 1 : 0,
+    active: t.active,
   }));
   const persons = [...linkedPersons];
 
@@ -513,6 +506,7 @@ export async function planMembers(db: Db, data: MembersData, meta: ListMeta): Pr
     raw("DELETE FROM core_outside_membership_type"),
     raw("DELETE FROM core_outside_person"),
     ...insertJson(
+      db,
       "core_outside_person",
       [
         "ref",
@@ -532,10 +526,11 @@ export async function planMembers(db: Db, data: MembersData, meta: ListMeta): Pr
       personRows,
       { list_id: listId },
     ),
-    ...insertJson("core_outside_membership_type", ["ref", "name", "kind", "active"], typeRows, {
+    ...insertJson(db, "core_outside_membership_type", ["ref", "name", "kind", "active"], typeRows, {
       list_id: listId,
     }),
     ...insertJson(
+      db,
       "core_outside_membership",
       [
         "ref",
@@ -553,11 +548,11 @@ export async function planMembers(db: Db, data: MembersData, meta: ListMeta): Pr
       membershipRows,
       { list_id: listId },
     ),
-    ...insertJson("core_outside_match", ["ref", "why", "candidates"], matchRows, {
+    ...insertJson(db, "core_outside_match", ["ref", "why", "candidates"], matchRows, {
       kind: "person",
       created_at: meta.now,
     }),
-    ...linkActivityStatements(persons, {
+    ...linkActivityStatements(db, persons, {
       userId: meta.by,
       actor: "human",
       now: meta.now,
@@ -686,12 +681,12 @@ export async function planTimetable(
     else if (o.outcome === "linked")
       link = { to: o.person, how: "address", by: null, why: null, at: meta.now };
     else if (o.outcome === "waiting")
-      matchRows.push({ ref: s.ref, why: o.why, candidates: JSON.stringify(o.candidates) });
+      matchRows.push({ ref: s.ref, why: o.why, candidates: o.candidates });
     staffRows.push({
       ref: s.ref,
       display_name: cut(s.displayName) ?? s.ref.slice(0, MAX_TEXT),
       address: staffAddress(s),
-      active: s.active ? 1 : 0,
+      active: s.active,
       user_id: link?.to ?? null,
       link_how: link?.how ?? null,
       link_by: link?.how === "staff" ? link.by : null,
@@ -714,7 +709,7 @@ export async function planTimetable(
     places: c.places,
     booked: c.booked,
     waiting: c.waiting,
-    cancelled: c.cancelled ? 1 : 0,
+    cancelled: c.cancelled,
   }));
   const bookings = [...new Map(data.bookings.map((b) => [b.ref, b])).values()];
   const bookingRows = bookings
@@ -732,7 +727,7 @@ export async function planTimetable(
     ref: t.ref,
     name: cut(t.name) ?? t.ref.slice(0, MAX_TEXT),
     description: cut(t.description),
-    active: t.active ? 1 : 0,
+    active: t.active,
   }));
   // An erased coach dropped here may still be named in this list's own text ("Strength with
   // <coach>"): their full name, as listed now, leaves it before it is written (the same rule as
@@ -766,10 +761,17 @@ export async function planTimetable(
     raw("DELETE FROM core_outside_class"),
     raw("DELETE FROM core_outside_class_type"),
     raw("DELETE FROM core_outside_staff"),
-    ...insertJson("core_outside_class_type", ["ref", "name", "description", "active"], typeRows, {
-      list_id: listId,
-    }),
     ...insertJson(
+      db,
+      "core_outside_class_type",
+      ["ref", "name", "description", "active"],
+      typeRows,
+      {
+        list_id: listId,
+      },
+    ),
+    ...insertJson(
+      db,
       "core_outside_class",
       [
         "ref",
@@ -788,6 +790,7 @@ export async function planTimetable(
       { list_id: listId },
     ),
     ...insertJson(
+      db,
       "core_outside_booking",
       ["ref", "class_ref", "person_ref", "state"],
       bookingRows,
@@ -796,6 +799,7 @@ export async function planTimetable(
       },
     ),
     ...insertJson(
+      db,
       "core_outside_staff",
       [
         "ref",
@@ -811,7 +815,7 @@ export async function planTimetable(
       staffRows,
       { list_id: listId },
     ),
-    ...insertJson("core_outside_match", ["ref", "why", "candidates"], matchRows, {
+    ...insertJson(db, "core_outside_match", ["ref", "why", "candidates"], matchRows, {
       kind: "staff",
       created_at: meta.now,
     }),

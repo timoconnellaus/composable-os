@@ -5,8 +5,6 @@
 // not read. The minute cron fills the index for what was published before it and catches it up
 // when the declaration changes. A document of a thousand headings costs one publish the same few
 // statements as a short one.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { type ExtensionManifest, headingAnchors } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -19,6 +17,7 @@ import {
 import { SNIPPET_CLOSE, SNIPPET_OPEN } from "../src/operations/search.ts";
 import { publishWrites } from "../src/records/publish.ts";
 import { call, outside, PUBLIC } from "./customer-fixtures.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -102,9 +101,10 @@ const ids = async (q: string) => {
 
 const indexRows = async (id: string) =>
   (
-    await env.DB.prepare("SELECT count(*) AS n FROM core_published_text WHERE record_id = ?")
-      .bind(id)
-      .first<{ n: number }>()
+    await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_published_text WHERE record_id = ?",
+      id,
+    )
   )?.n;
 
 beforeAll(async () => {
@@ -258,8 +258,8 @@ describe("the minute cron's catching up", () => {
     await publish(id);
     expect(await ids("platypus")).toEqual([id]);
     // As a database from before the index: no rows, nothing caught up.
-    await env.DB.prepare("DELETE FROM core_published_text WHERE object_type = ?").bind(PAGE).run();
-    await env.DB.prepare("DELETE FROM core_settings WHERE key = 'published_text_index'").run();
+    await rawSql.run("DELETE FROM core_published_text WHERE object_type = ?", PAGE);
+    await rawSql.run("DELETE FROM core_settings WHERE key = 'published_text_index'");
     expect(await ids("platypus")).toEqual([]);
     const first = await runReindexDue(db);
     expect(first.records).toBeGreaterThan(0);
@@ -302,25 +302,9 @@ describe("what one publish costs", () => {
 
   it("publishes and finds the last of 500 sections, in a bounded number of statements", async () => {
     const id = await create({ title: "Every step", body: long });
-    let prepared = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            prepared += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    await invoke(
-      "record.publish",
-      { object: PAGE, id },
-      context(admin, { db: createCrmDb(metered) }),
-    );
-    expect(prepared).toBeLessThan(100);
+    const meter = meterDatabase();
+    await invoke("record.publish", { object: PAGE, id }, context(admin, { db: meter.db }));
+    expect(meter.statements).toBeLessThan(100);
     const answer = await search("capybara");
     expect(answer.ok && answer.value.items[0]?.section.anchor).toBe(headingAnchors(long).at(-1));
     expect(answer.ok && answer.value.items[0]?.section.anchor).toBe("step-499");
@@ -354,9 +338,10 @@ describe("erasing a person a published page mentions (review of PR #340, finding
 
   const generation = async (object: string) =>
     (
-      await env.DB.prepare("SELECT generation FROM core_content_generation WHERE object_type = ?")
-        .bind(object)
-        .first<{ generation: number }>()
+      await rawSql.first<{ generation: number }>(
+        "SELECT generation FROM core_content_generation WHERE object_type = ?",
+        object,
+      )
     )?.generation ?? 0;
 
   it("remakes the page's rows without them, moves the cache's key, and leaves none for a page erased with them", async () => {

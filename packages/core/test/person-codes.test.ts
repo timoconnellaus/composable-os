@@ -1,4 +1,4 @@
-// Stage 51 step 3 (ADR 0783): a person's check-in code and PIN, against real D1.
+// Stage 51 step 3 (ADR 0783): a person's check-in code and PIN, against real Postgres.
 //
 // - `me.code` makes a rotating code for this sign-in and one per live dependant; a native app's
 //   sign-in also gets the secret; a code is good for 60 seconds and ends with its sign-in.
@@ -8,8 +8,6 @@
 //   answers the same; the device and Person lock-outs.
 // - Identification: a Person in the Trash, an ended link, a revoked card find no one.
 // - Erase and merge; and what one identification costs.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -29,6 +27,7 @@ import {
   appCodeValue,
   parseAppPayload,
 } from "../src/people-codes/keys.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 const keys = personCodeKeys("test-auth-secret-for-person-codes");
@@ -63,44 +62,49 @@ async function customer(given = unique("Sam"), family = unique("Rivers")): Promi
   const personId = await person(given, family);
   const id = `cus_${unique("c")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at)
-     VALUES (?, ?, ?, 1, ?, ?)`,
-  )
-    .bind(id, personId, `${unique("m")}@customers.example`, now, now)
-    .run();
+     VALUES (?, ?, ?, true, ?, ?)`,
+    id,
+    personId,
+    `${unique("m")}@customers.example`,
+    now,
+    now,
+  );
   return { principal: { kind: "customer", customerId: id, personId }, given, family };
 }
 
 async function browserSession(m: Member): Promise<string> {
   const id = unique("ses");
   const now = new Date();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      m.principal.customerId,
-      unique("tok"),
-      new Date(now.getTime() + 86_400_000).toISOString(),
-      now.toISOString(),
-      now.toISOString(),
-    )
-    .run();
+    id,
+    m.principal.customerId,
+    unique("tok"),
+    new Date(now.getTime() + 86_400_000).toISOString(),
+    now.toISOString(),
+    now.toISOString(),
+  );
   return id;
 }
 
 async function deviceSession(m: Member): Promise<string> {
   const id = newId("deviceSession");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_device_session (id, audience, customer_id, device_name, access_hash,
        access_expires_at, refresh_hash, created_at, last_used_at)
      VALUES (?, 'customer', ?, 'Phone', ?, ?, ?, ?, ?)`,
-  )
-    .bind(id, m.principal.customerId, unique("a"), now, unique("r"), now, now)
-    .run();
+    id,
+    m.principal.customerId,
+    unique("a"),
+    now,
+    unique("r"),
+    now,
+    now,
+  );
   return id;
 }
 
@@ -150,11 +154,10 @@ describe("me.code", () => {
     expect(parseAppPayload(again.codes[0]?.payload as string)?.codeId).toBe(
       parseAppPayload(payload)?.codeId,
     );
-    const rows = await env.DB.prepare(
+    const rows = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person_code WHERE person_id = ?",
-    )
-      .bind(m.principal.personId)
-      .first<{ n: number }>();
+      m.principal.personId,
+    );
     expect(rows?.n).toBe(1);
     // The step before is still good; two steps back is "not found".
     const later = new Date(Date.now() + 30_000);
@@ -185,23 +188,23 @@ describe("me.code", () => {
     const session = await browserSession(m);
     const { codes } = await invoke("me.code", {}, as(m, session));
     const payload = codes[0]?.payload as string;
-    await env.DB.prepare("DELETE FROM core_customer_session WHERE id = ?").bind(session).run();
+    await rawSql.run("DELETE FROM core_customer_session WHERE id = ?", session);
     expect((await identifyPerson(db.query, keys, at(), { code: payload })).outcome).toBe(
       "not_found",
     );
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person_code WHERE person_id = ?",
-    )
-      .bind(m.principal.personId)
-      .first<{ n: number }>();
+      m.principal.personId,
+    );
     expect(left?.n).toBe(0);
 
     const n = await customer();
     const device = await deviceSession(n);
     const shown = await invoke("me.code", {}, as(n, device));
-    await env.DB.prepare("UPDATE core_customer SET status = 'disabled' WHERE id = ?")
-      .bind(n.principal.customerId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer SET status = 'disabled' WHERE id = ?",
+      n.principal.customerId,
+    );
     expect(
       (await identifyPerson(db.query, keys, at(), { code: shown.codes[0]?.payload as string }))
         .outcome,
@@ -293,14 +296,12 @@ describe("cards", () => {
       ),
     ).toBe("conflict");
     // Never stored, never audited.
-    const stored = await env.DB.prepare("SELECT * FROM core_person_code WHERE id = ?")
-      .bind(card.id)
-      .first();
+    const stored = await rawSql.first("SELECT * FROM core_person_code WHERE id = ?", card.id);
     expect(JSON.stringify(stored)).not.toContain(code);
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all(
       "SELECT input, result FROM core_audit WHERE operation = 'personCode.issueCard'",
-    ).all();
-    expect(JSON.stringify(audit.results)).not.toContain(code);
+    );
+    expect(JSON.stringify(audit)).not.toContain(code);
     const listed = await invoke("personCode.list", { personId: holder }, staff(member));
     expect(listed.items.map((i) => i.id)).toEqual([card.id]);
     expect(JSON.stringify(listed)).not.toContain(code);
@@ -375,19 +376,19 @@ describe("the PIN", () => {
       expect(await refused(invoke("me.pin.set", { pin }, as(m))), pin).toBe("invalid_input");
     }
     await invoke("me.pin.set", { pin: "4826" }, as(m));
-    const row = await env.DB.prepare("SELECT * FROM core_person_pin WHERE person_id = ?")
-      .bind(m.principal.personId)
-      .first<Record<string, unknown>>();
+    const row = await rawSql.first<Record<string, unknown>>(
+      "SELECT * FROM core_person_pin WHERE person_id = ?",
+      m.principal.personId,
+    );
     expect(row?.hash).toBeTruthy();
     expect(JSON.stringify(row)).not.toContain("4826");
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all(
       "SELECT input, result FROM core_audit WHERE operation = 'me.pin.set' AND user_id = ?",
-    )
-      .bind(m.principal.customerId)
-      .all();
+      m.principal.customerId,
+    );
     // The refusals are audited too; no row holds a PIN.
-    expect(audit.results.length).toBe(7);
-    expect(JSON.stringify(audit.results)).not.toMatch(/4826|"0000"|"1111"|"12345"/);
+    expect(audit.length).toBe(7);
+    expect(JSON.stringify(audit)).not.toMatch(/4826|"0000"|"1111"|"12345"/);
     expect(await invoke("me.pin.clear", {}, as(m))).toEqual({ cleared: true });
     expect(await invoke("me.pin.clear", {}, as(m))).toEqual({ cleared: false });
   });
@@ -441,11 +442,12 @@ describe("the PIN", () => {
       (await identifyPerson(db.query, keys, at(device, after), { name, pin: "5937" })).outcome,
     ).toBe("found");
     // Nothing typed is kept.
-    const lock = await env.DB.prepare("SELECT * FROM core_identify_lockout WHERE device_id = ?")
-      .bind(device)
-      .all();
-    expect(JSON.stringify(lock.results)).not.toMatch(/1357|5937|UNKNOWNCARD/);
-    expect(JSON.stringify(lock.results)).not.toContain(m.family);
+    const lock = await rawSql.all(
+      "SELECT * FROM core_identify_lockout WHERE device_id = ?",
+      device,
+    );
+    expect(JSON.stringify(lock)).not.toMatch(/1357|5937|UNKNOWNCARD/);
+    expect(JSON.stringify(lock)).not.toContain(m.family);
   });
 
   it("ten wrong PINs for one Person in a day disable it until it is set again", async () => {
@@ -494,17 +496,17 @@ describe("erase and merge", () => {
       staff(admin),
     );
     await invoke("person.erase", { id: m.principal.personId }, staff(admin));
-    const codes = await env.DB.prepare(
+    const codes = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person_code WHERE person_id IN (?, ?) OR guardian_id = ?",
-    )
-      .bind(m.principal.personId, child, m.principal.personId)
-      .first<{ n: number }>();
+      m.principal.personId,
+      child,
+      m.principal.personId,
+    );
     expect(codes?.n).toBe(0);
-    const pins = await env.DB.prepare(
+    const pins = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_person_pin WHERE person_id = ?",
-    )
-      .bind(m.principal.personId)
-      .first<{ n: number }>();
+      m.principal.personId,
+    );
     expect(pins?.n).toBe(0);
   });
 
@@ -512,15 +514,16 @@ describe("erase and merge", () => {
     const survivor = await customer();
     const merged = await customer();
     // The merged one's account must be off for a merge (both active is refused).
-    await env.DB.prepare("UPDATE core_customer SET status = 'disabled' WHERE id = ?")
-      .bind(merged.principal.customerId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer SET status = 'disabled' WHERE id = ?",
+      merged.principal.customerId,
+    );
     await invoke("me.pin.set", { pin: "3916" }, as(survivor));
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_person_pin (person_id, hash, salt, iterations, set_at) VALUES (?, 'h', 's', 1, ?)",
-    )
-      .bind(merged.principal.personId, new Date().toISOString())
-      .run();
+      merged.principal.personId,
+      new Date().toISOString(),
+    );
     const code = unique("MERGECARD");
     await invoke(
       "personCode.issueCard",
@@ -536,12 +539,12 @@ describe("erase and merge", () => {
       outcome: "found",
       personId: survivor.principal.personId,
     });
-    const pins = await env.DB.prepare(
+    const pins = await rawSql.all<{ person_id: string }>(
       "SELECT person_id FROM core_person_pin WHERE person_id IN (?, ?)",
-    )
-      .bind(survivor.principal.personId, merged.principal.personId)
-      .all<{ person_id: string }>();
-    expect(pins.results.map((r) => r.person_id)).toEqual([survivor.principal.personId]);
+      survivor.principal.personId,
+      merged.principal.personId,
+    );
+    expect(pins.map((r) => r.person_id)).toEqual([survivor.principal.personId]);
   });
 });
 
@@ -628,8 +631,8 @@ describe("the review of PR #382", () => {
       staff(admin, { floor }),
     );
     expect((await identifyPerson(db.query, keys, at(), { code })).outcome).toBe("found");
-    const pending = await env.DB.prepare("SELECT input FROM core_pending_action").all();
-    expect(JSON.stringify(pending.results)).not.toContain(code);
+    const pending = await rawSql.all("SELECT input FROM core_pending_action");
+    expect(JSON.stringify(pending)).not.toContain(code);
     // A provisional Person id (which would queue it) is refused by the input.
     expect(
       await refused(
@@ -649,22 +652,10 @@ describe("the review of PR #382", () => {
 
 describe("cost", () => {
   it("one identification runs a bounded handful of statements, each with few bound values", async () => {
-    let statements = 0;
+    // What each call runs, on either database (./database.ts).
+    const meter = meterDatabase();
     let mostBound = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            statements += 1;
-            mostBound = Math.max(mostBound, (query.match(/\?/g) ?? []).length);
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const counted = createCrmDb(metered).query;
+    const counted = meter.db.query;
     const parent = await customer();
     for (let n = 0; n < 3; n += 1) {
       const child = await person(unique("Kit"), unique("Lake"));
@@ -684,9 +675,10 @@ describe("cost", () => {
       { name: `${parent.given} ${parent.family}`, pin: "8153" },
     ];
     for (const input of tries) {
-      statements = 0;
+      meter.reset();
       await identifyPerson(counted, keys, at(), input);
-      expect(statements, JSON.stringify(input)).toBeLessThanOrEqual(6);
+      expect(meter.statements, JSON.stringify(input)).toBeLessThanOrEqual(6);
+      mostBound = Math.max(mostBound, ...meter.bound);
     }
     expect(mostBound).toBeLessThan(20);
   });

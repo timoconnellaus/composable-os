@@ -1,5 +1,5 @@
 // Staff invites accepted by an emailed code (ADR 0455), through the real Better Auth staff
-// configuration and D1. Each refusal names the check that makes it, so removing the check fails
+// configuration and the database. Each refusal names the check that makes it, so removing the check fails
 // the test:
 // - bound to its address: `loadPendingInvite`'s and `acceptInvite`'s address condition;
 // - works once: `acceptInvite`'s `accepted_at IS NULL`, and the code is deleted when used;
@@ -19,6 +19,7 @@ import {
   requestStaffCode,
   staffSignInWithCode,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 
 const ORIGIN = "http://localhost:5173";
 let n = 0;
@@ -73,41 +74,38 @@ async function invite(
 ): Promise<string> {
   const id = `uin_${crypto.randomUUID().replace(/-/g, "").slice(0, 26).toUpperCase()}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_user_invite (id, email, role, pack_role, granted_permissions, invited_by,
        created_at, updated_at, expires_at) VALUES (?, ?, ?, ?, ?, 'usr_admin', ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      email.toLowerCase(),
-      options.role ?? "member",
-      options.packRole ?? null,
-      options.permissions?.length ? JSON.stringify(options.permissions) : null,
-      now,
-      now,
-      options.expiresAt ?? new Date(Date.now() + 86_400_000).toISOString(),
-    )
-    .run();
+    id,
+    email.toLowerCase(),
+    options.role ?? "member",
+    options.packRole ?? null,
+    options.permissions?.length ? JSON.stringify(options.permissions) : null,
+    now,
+    now,
+    options.expiresAt ?? new Date(Date.now() + 86_400_000).toISOString(),
+  );
   return id;
 }
 
 const userRow = (email: string) =>
-  env.DB.prepare(
+  rawSql.first<{
+    id: string;
+    role: string;
+    pack_role: string | null;
+    granted_permissions: string[] | null;
+    email_verified: boolean;
+  }>(
     "SELECT id, role, pack_role, granted_permissions, email_verified FROM core_user WHERE email = ?",
-  )
-    .bind(email.toLowerCase())
-    .first<{
-      id: string;
-      role: string;
-      pack_role: string | null;
-      granted_permissions: string | null;
-      email_verified: number;
-    }>();
+    email.toLowerCase(),
+  );
 
 const inviteRow = (id: string) =>
-  env.DB.prepare("SELECT accepted_at, accepted_user_id FROM core_user_invite WHERE id = ?")
-    .bind(id)
-    .first<{ accepted_at: string | null; accepted_user_id: string | null }>();
+  rawSql.first<{ accepted_at: string | null; accepted_user_id: string | null }>(
+    "SELECT accepted_at, accepted_user_id FROM core_user_invite WHERE id = ?",
+    id,
+  );
 
 /** What a failed code sign-in answers, whatever the reason (one answer, ADR 0455). */
 const REFUSED = { status: 400, body: { code: "INVALID_OTP", message: "Invalid code" } };
@@ -150,7 +148,11 @@ describe("an invited person signs in with an emailed code", () => {
     expect(principal?.email).toBe(email);
 
     const row = await userRow(email);
-    expect(row).toMatchObject({ role: "viewer", pack_role: "ticketing.door", email_verified: 1 });
+    expect(row).toMatchObject({
+      role: "viewer",
+      pack_role: "ticketing.door",
+      email_verified: true,
+    });
     expect(await inviteRow(id)).toMatchObject({ accepted_user_id: row?.id });
     expect((await inviteRow(id))?.accepted_at).toBeTruthy();
 
@@ -166,7 +168,7 @@ describe("an invited person signs in with an emailed code", () => {
     expect(await userRow(email)).toMatchObject({
       role: "member",
       pack_role: null,
-      granted_permissions: JSON.stringify(["records:publish"]),
+      granted_permissions: ["records:publish"],
     });
   });
 
@@ -177,7 +179,7 @@ describe("an invited person signs in with an emailed code", () => {
     await signIn(email, sent.get(email) as string);
     const first = await userRow(email);
     // An admin changes the account meanwhile; signing in again must not reapply the invite.
-    await env.DB.prepare("UPDATE core_user SET role = 'member' WHERE id = ?").bind(first?.id).run();
+    await rawSql.run("UPDATE core_user SET role = 'member' WHERE id = ?", first?.id);
     sent.delete(email);
     await askCode(email);
     expect((await signIn(email, sent.get(email) as string)).status).toBe(200);
@@ -192,7 +194,7 @@ describe("an invite works once", () => {
     await invite(email, { role: "member" });
     await askCode(email);
     await signIn(email, sent.get(email) as string);
-    await env.DB.prepare("DELETE FROM core_user WHERE email = ?").bind(email).run();
+    await rawSql.run("DELETE FROM core_user WHERE email = ?", email);
     sent.delete(email);
     await askCode(email);
     expect(sent.has(email)).toBe(false);
@@ -233,9 +235,11 @@ describe("refusals answer the same as a wrong code", () => {
     const late = unique("late");
     const id = await invite(late);
     await askCode(late);
-    await env.DB.prepare("UPDATE core_user_invite SET expires_at = ? WHERE id = ?")
-      .bind(new Date(Date.now() - 1000).toISOString(), id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user_invite SET expires_at = ? WHERE id = ?",
+      new Date(Date.now() - 1000).toISOString(),
+      id,
+    );
     expect(await refusal(await signIn(late, sent.get(late) as string))).toEqual(REFUSED);
     expect(await userRow(late)).toBeNull();
   });
@@ -244,9 +248,11 @@ describe("refusals answer the same as a wrong code", () => {
     const email = unique("revoked");
     const id = await invite(email);
     await askCode(email);
-    await env.DB.prepare("UPDATE core_user_invite SET revoked_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user_invite SET revoked_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      id,
+    );
     expect(await refusal(await signIn(email, sent.get(email) as string))).toEqual(REFUSED);
     expect(await userRow(email)).toBeNull();
   });
@@ -261,9 +267,11 @@ describe("refusals answer the same as a wrong code", () => {
     const expiring = unique("expiring");
     await invite(expiring);
     await askCode(expiring);
-    await env.DB.prepare("UPDATE core_verification SET expires_at = ? WHERE identifier = ?")
-      .bind(new Date(Date.now() - 1000).toISOString(), `sign-in-otp-${expiring}`)
-      .run();
+    await rawSql.run(
+      "UPDATE core_verification SET expires_at = ? WHERE identifier = ?",
+      new Date(Date.now() - 1000).toISOString(),
+      `sign-in-otp-${expiring}`,
+    );
     expect(await refusal(await signIn(expiring, sent.get(expiring) as string))).toEqual(REFUSED);
   });
 
@@ -291,7 +299,7 @@ describe("an invite never takes over an account", () => {
       }),
     );
     const before = await userRow(email);
-    expect(before?.email_verified).toBe(0);
+    expect(before?.email_verified).toBe(false);
     // user.invite refuses this address; a row put in by hand still gives nothing.
     await invite(email, { role: "admin" });
     await askCode(email);
@@ -319,9 +327,11 @@ describe("an invite never takes over an account", () => {
     await invite(email);
     await askCode(email);
     await signIn(email, sent.get(email) as string);
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE email = ?")
-      .bind(new Date().toISOString(), email)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE email = ?",
+      new Date().toISOString(),
+      email,
+    );
     sent.delete(email);
     await askCode(email);
     expect(sent.has(email)).toBe(false);
@@ -441,11 +451,10 @@ describe("native staff sign-in (no cookie)", () => {
     );
     const row = await userRow(email);
     expect(signedIn).toEqual({ userId: row?.id });
-    const sessions = await env.DB.prepare(
+    const sessions = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_session WHERE user_id = ?",
-    )
-      .bind(row?.id)
-      .first<{ n: number }>();
+      row?.id,
+    );
     expect(sessions?.n).toBe(0);
     // Used once.
     expect(

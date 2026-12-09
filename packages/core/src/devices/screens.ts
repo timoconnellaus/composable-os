@@ -11,7 +11,7 @@
 //
 // A view's arguments are its read tool's input: the host parses them with that tool's own schema,
 // and keeps what the parse gave, so the screen sends back exactly what it was told it shows.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { ExtensionManifest, ScreenViewManifest } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { ValidationError } from "../errors.ts";
@@ -63,9 +63,10 @@ function viewOf(extension: string, local: string, view: ScreenViewManifest): Scr
   });
 }
 
-function parseManifest(text: string): Partial<ExtensionManifest> | null {
+/** A pack's manifest: SQLite's text, or Postgres's `jsonb` as the driver parsed it. */
+function parseManifest(value: unknown): Partial<ExtensionManifest> | null {
   try {
-    return JSON.parse(text) as Partial<ExtensionManifest>;
+    return jsonColumn<Partial<ExtensionManifest>>(value);
   } catch {
     return null;
   }

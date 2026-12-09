@@ -1,7 +1,7 @@
 // affiliation.* operations: a Person's link to an Organisation (title, role, start, end, current),
 // with at most one primary per person. A job change is person.changeJob, which ends the primary
 // affiliation and starts a new one in one step.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { NotFoundError, ValidationError } from "../errors.ts";
@@ -83,8 +83,8 @@ function toAffiliation(row: AffiliationRow): Affiliation {
     role: row.role,
     startedOn: row.started_on,
     endedOn: row.ended_on,
-    current: row.is_current === 1,
-    primary: row.is_primary === 1,
+    current: flag(row.is_current),
+    primary: flag(row.is_primary),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -401,7 +401,7 @@ export const affiliationList = defineOperation({
     const rows = await query
       .orderBy("a.is_current", "desc")
       .orderBy("a.is_primary", "desc")
-      .orderBy("a.started_on", "desc")
+      .orderBy("a.started_on", (ob) => ob.desc().nullsLast())
       .orderBy("a.id", "desc")
       .limit(input.limit)
       .execute();

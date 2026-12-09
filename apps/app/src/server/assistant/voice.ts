@@ -20,7 +20,7 @@ import {
   type VoicePrefs,
   type VoiceRuntime,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { aiContextFor } from "../ai.ts";
 import type { OperationsEnv } from "../operations.ts";
 
@@ -67,7 +67,7 @@ export async function voiceCallPlan(
   env: OperationsEnv & VoiceEnv,
   user: ActingUser,
 ): Promise<VoiceCallPlan | null> {
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const ai = aiContextFor(env, db);
   const providers = speechProviders(env, await speechModels(ai.models));
   if (!providers) return null;
@@ -91,7 +91,7 @@ export async function recordSpeechUsage(
   userId: string,
   usage: SpeechUsage,
 ): Promise<void> {
-  await recordVoiceUsage(createCrmDb(env.DB).query, {
+  await recordVoiceUsage(env.DB.query, {
     userId,
     provider: PROVIDER_INFO.assemblyai.id,
     ...usage,
