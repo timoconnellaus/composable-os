@@ -453,6 +453,9 @@ importers:
       '@composable-os/pack-forms':
         specifier: workspace:*
         version: link:../../packs/forms
+      '@composable-os/pack-jobs':
+        specifier: workspace:*
+        version: link:../../packs/jobs
       '@composable-os/pack-knowledge':
         specifier: workspace:*
         version: link:../../packs/knowledge
