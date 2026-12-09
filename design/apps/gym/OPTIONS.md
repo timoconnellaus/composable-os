@@ -64,6 +64,87 @@ classes a member could upgrade for, and hides why a class they heard about is mi
 A class opens to four facts and one button; booking is one press with undo. No confirm step: the
 undo is the way back (U18).
 
+## Programs
+
+The designs are in `../gym-programs.figcraft` (pages Options and Programs), the pictures in
+`programs/`, and the research in `programs-research.md`.
+
+### The builder
+
+| Option | What it is |
+| --- | --- |
+| A (drawn) | Three panes. The whole program as a map of weeks and days on the left, one session as a sheet of rows in the middle, and on the right the exercise bank or whatever the coach is doing to the selection |
+| B | The week as a board: seven days across, a session as a card, an exercise edited in a panel |
+| C | One session across the weeks: exercises down the side, weeks across the top, as strength coaches lay out a spreadsheet |
+
+**Drawn: A, with B and C kept as two more views of the same program.** A coach asks three
+different questions while building, and each option answers one:
+
+- "What does Monday look like?" needs every number of one session on one screen. Only A shows
+  sets, reps, load, tempo, rest and RPE for ten exercises without opening anything. This is where
+  most of the typing happens, so it is the view the builder opens on.
+- "Is the week balanced?" is B. Its cards are too narrow to hold tempo and rest, so every edit
+  would open a panel. It is the Week view, and it is where a week is copied.
+- "How does the squat build to week 8?" is C. It cannot show a session's notes, levels or
+  supersets. It is the Across weeks view, and it is where a lift is progressed.
+
+The switch between the three sits above the sheet, so the map and the program's header never move.
+
+**What A adds that the tools looked at do not have:**
+
+- **The map.** Twelve weeks by seven days, one square a day: filled when a session is written,
+  outlined when it is not, lime for the open one. It replaces a row of week tabs, which runs out
+  of room at six weeks, and it shows how much of the program is still to write.
+- **A row is a line of shorthand.** The line at the foot of the sheet takes "pike push 3x8 21X1",
+  completes the name from the bank and fills the cells. The same shorthand fills a whole session
+  or a whole program (Shorthand, Import).
+- **Copy and progress in one step.** Copying week 6 to weeks 7 and 8 asks what changes each week
+  (load, holds, reps) and shows the numbers it will write.
+
+**Not chosen:** week tabs across the top (they hide weeks 7 to 12); a calendar of dates (a program
+has no dates until it is assigned); a floating exercise picker (the bank stays open beside the
+sheet, so adding ten exercises is ten presses).
+
+### The right pane
+
+Assign, copy a week, the member's phone and one exercise's sets all open in the right pane, where
+the bank is. Considered: a dialog over the sheet for each. **Drawn: the pane**, since each of them
+is checked against the session, which a dialog would cover.
+
+### Supersets and levels
+
+A superset is two or more rows joined by a lavender line down their left edge, with the rounds
+beside the block's letter. The labels (B1, B2) are written by the builder. An item with levels
+(the gym's class programs) is a heading row with a row for each level under it, marked L1 to L5.
+Considered: a column of level tabs, as the built screen has. **Drawn: rows**, so a coach sees
+every level of a class at once, as on the gym's own sheets.
+
+### Where Programs sits in the menu
+
+The coach's top bar is Today, Classes, Programs, Members. Programs has two places, Programs and
+Exercise bank, drawn as the two tabs under the bar with no sidebar: the builder needs the width,
+and two places do not fill a sidebar (the same reasoning as "Today for a role with nothing to
+list" above). The Gym shell has no Programs slice yet, so these frames fill the library's shell
+themselves.
+
+### Versions and assigning
+
+The working copy is compared with the published version as a list of changes, each with where it
+is and the numbers before and after. Publishing says what happens to sessions already given: they
+keep the version they were made from. Assigning a new version to a person who has sessions from
+the old one asks whether to remove the ones from the first day on, or keep both. Considered:
+replacing them without asking. **Drawn: the question**, since a coach may want a client to finish
+the week they are on.
+
+### Choices that change what the product does
+
+1. **Load as a percentage of a max, and a target RPE.** The sheet has both; the layout holds
+   kilograms only and no target RPE. A percentage also needs a max for each person and lift.
+2. **Removing a person's later sessions when a new version is assigned.** The assign pane offers
+   it; there is no operation that ends an assignment from a date.
+3. **The shorthand reads loads, rest and RPE** ("@ 75%", "rest 2:30", "RPE 7"). Today it reads
+   reps, time, tempo and rounds.
+
 ## A choice that changes what the product does
 
 **What a late cancel costs.** The gym's terms say a cancel inside 4 hours gets no refund. The

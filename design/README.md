@@ -222,6 +222,15 @@ one for each flow, stay beside them until the owner removes them.
   Build, Ask AI and the person's menu are in the menu drawer there, so the name is not cut at 320.
 - A place's tabs fit at 320 with every label in full (U46). A label does not repeat the place's name:
   under Invoices the tabs are "To send", "Unpaid", "Paid".
+- An empty state is a title and, at most, one line of fact ("8 visits to arrange"). It never explains
+  the feature, and it has no button of its own when the page's header holds the action (U7, U42).
+- A sheet or dialog is modal: `DialogOverlay` dims the whole window under it, the top bar included,
+  and its close button sits in the corner at any width. A question that must be answered
+  (`AlertDialog`) has no close button. A pane that stays open while the list is used is
+  `ListAndItem`, which gives it room.
+- An alert is one part with levels (`Alert`): the same card for each, only the title coloured. An
+  error is stated once, beside what caused it: a field's own message, not an alert as well, and the
+  field's label keeps its colour (U49). The main button is disabled while the form cannot be sent.
 - A product's shell is one component set on its Components page, with a desktop and a phone variant:
   `Trade shell` and `Gym shell` wrap the library's `SliceShell`, and `Trade app` and `Gym member app`
   are the phone apps' frames. A slice's menu and a place's tabs are sets beside it (`Trade shell
