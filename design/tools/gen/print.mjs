@@ -544,15 +544,21 @@ export function printMerged(ctx, set, m, present, isRoot) {
         attrs += " {...props}";
       }
     }
+    // A press given only its handler (--press root=onPress) is the handler, and a button.
+    const pressAttrs = first.pressHandler
+      ? native
+        ? ` role="button" onPress={${first.press}}`
+        : ` press={{ onClick: ${first.press} }}${isText ? " inline" : ""}`
+      : native
+        ? ` {...${first.press}}`
+        : ` press={${first.press}}${isText ? " inline" : ""}`;
     const lines =
       native && isText && first.lines
         ? ` numberOfLines={${first.lines}}`
         : pressed
-          ? native
-            ? picture
-              ? ""
-              : ` {...${first.press}}`
-            : ` press={${first.press}}${isText ? " inline" : ""}`
+          ? native && picture
+            ? ""
+            : pressAttrs
           : "";
     let inner = "";
     if (first.slot) inner = `{${first.slot}}`;
@@ -600,7 +606,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
     // Pressable draws no picture of its own.
     if (native && pressed && picture) {
       addImport(ctx, "react-native", "Pressable");
-      out = `<Pressable {...${first.press}}>${out}</Pressable>`;
+      out = `<Pressable${pressAttrs}>${out}</Pressable>`;
     }
   }
   // A boolean property that shows the layer: one for every variant, or only where the variant binds it.
