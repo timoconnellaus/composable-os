@@ -16,15 +16,19 @@ import {
 } from "@composable-os/client";
 import {
   type DayVisit,
+  type JobsHooks,
   type Run,
   runsOfDay,
   type ScheduleShift,
+  visitAt,
+  visitOf,
 } from "@composable-os/pack-jobs/client";
 import { type RosteringHooks, rosterRefusal } from "@composable-os/pack-rostering/client";
 import { useState } from "react";
 import { FieldError } from "../ui-field/field.tsx";
 import { HourRow, NowLine, RunHead, VisitBlock } from "../ui-schedule/schedule.tsx";
 import { DayByVanView } from "./day-view.tsx";
+import { type Moved, MoveVisit, type MovingVisit } from "./move.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useWeek">;
 type Shift = ScheduleShift & { object: string; kind: { name: string } | null };
@@ -179,11 +183,17 @@ function startOf(run: Run, zone: string): string {
 /** The day by crew, from the roster. */
 export function ScheduleDay({
   rostering,
+  jobs,
   from,
   onBook,
   onOpen,
+  onMoved,
 }: {
   rostering: Hooks;
+  /** With the Jobs hooks, a visit pressed opens the Move a visit sheet. */
+  jobs?: Pick<JobsHooks, "useVisits" | "useMoveVisit">;
+  /** A visit moved in the sheet: the page says so, with its undo. */
+  onMoved?: (moved: Moved) => void;
   /** The date to open on; today in the business's zone by default. */
   from?: string;
   /** Book a visit (the Book a visit sheet). */
@@ -196,6 +206,12 @@ export function ScheduleDay({
   const date = picked ?? me.data?.today ?? "";
   const week = rostering.useWeek({ from: date, to: date }, date !== "");
   const [chosen, setChosen] = useState<string | null>(null);
+  const [moving, setMoving] = useState<MovingVisit | null>(null);
+  const zoneNow = week.data?.zone ?? me.data?.zone ?? "UTC";
+  const visits = jobs?.useVisits(
+    { from: date, to: date ? addDays(date, 1) : date, zone: zoneNow },
+    date !== "",
+  );
   if (me.isPending) return <p aria-busy="true">Loading the day…</p>;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (week.error) return <FieldError>{rosterRefusal(week.error).message}</FieldError>;
@@ -204,30 +220,57 @@ export function ScheduleDay({
   const now = date === me.data.today ? new Date().toISOString() : null;
   const shown = runs.find((r) => r.key === chosen) ?? runs[0];
   const book = onBook ? { onClick: onBook } : { disabled: true };
+  const listed = (visits?.data?.items ?? []).map(visitOf);
+  const open = jobs
+    ? (visit: DayVisit) => {
+        const found = visitAt(visit, listed);
+        if (found?.starts && found.ends)
+          setMoving({
+            id: found.id,
+            title: visit.title,
+            place: visit.place,
+            startsAt: found.starts,
+            endsAt: found.ends,
+            zone,
+          });
+        onOpen?.(visit);
+      }
+    : onOpen;
   return (
-    <DayByVanView
-      title={date}
-      previousPress={{ onClick: () => setPicked(addDays(date, -1)) }}
-      nextPress={{ onClick: () => setPicked(addDays(date, 1)) }}
-      // Planning tomorrow's runs waits for its stage (runs and routes).
-      planRunsPress={{ disabled: true }}
-      bookVisitPress={book}
-      buttonPress={{ ...book, "aria-label": "Book a visit" }}
-      runHeads={runs.map((run) => ({
-        id: run.key,
-        van: crewNames(run),
-        crew: "",
-        licence: kindsOf(run),
-        start: startOf(run, zone),
-      }))}
-      toggleGroupItems={runs.map((run) => ({
-        id: run.key,
-        van: crewNames(run),
-        pressed: run.key === shown?.key,
-        toggleGroupItemPress: { onClick: () => setChosen(run.key) },
-      }))}
-      day={<DayDrawing runs={runs} zone={zone} now={now} onOpen={onOpen} />}
-      run={<RunList run={shown} zone={zone} now={now} onOpen={onOpen} />}
-    />
+    <>
+      {jobs && (
+        <MoveVisit
+          jobs={jobs}
+          visit={moving}
+          open={moving !== null}
+          onOpenChange={(o) => !o && setMoving(null)}
+          onMoved={onMoved}
+        />
+      )}
+      <DayByVanView
+        title={date}
+        previousPress={{ onClick: () => setPicked(addDays(date, -1)) }}
+        nextPress={{ onClick: () => setPicked(addDays(date, 1)) }}
+        // Planning tomorrow's runs waits for its stage (runs and routes).
+        planRunsPress={{ disabled: true }}
+        bookVisitPress={book}
+        buttonPress={{ ...book, "aria-label": "Book a visit" }}
+        runHeads={runs.map((run) => ({
+          id: run.key,
+          van: crewNames(run),
+          crew: "",
+          licence: kindsOf(run),
+          start: startOf(run, zone),
+        }))}
+        toggleGroupItems={runs.map((run) => ({
+          id: run.key,
+          van: crewNames(run),
+          pressed: run.key === shown?.key,
+          toggleGroupItemPress: { onClick: () => setChosen(run.key) },
+        }))}
+        day={<DayDrawing runs={runs} zone={zone} now={now} onOpen={open} />}
+        run={<RunList run={shown} zone={zone} now={now} onOpen={open} />}
+      />
+    </>
   );
 }

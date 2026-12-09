@@ -1,5 +1,6 @@
 // Dummy data the Jobs previews share: a plumbing business's day (Monday 2 March 2026), its crew's
 // places on visits as Rostering's week lists them (shifts of jobs.assignment).
+import type { JobsOperations } from "@composable-os/pack-jobs/client";
 import type { RosteringOperations } from "@composable-os/pack-rostering/client";
 import { type Answers, at, TIME_ZONE, TODAY } from "../../src/fake.ts";
 
@@ -129,4 +130,28 @@ export const me: Out<"x.rostering.me"> = {
 export const answers: Answers<RosteringOperations> = {
   "x.rostering.me": me,
   "x.rostering.week": day,
+};
+
+/** The day's visits as Jobs lists them: one record for each visit its crew's places are on. */
+const visits = [
+  ...new Map(
+    day.shifts.map((s) => [
+      `${s.startsAt}|${s.endsAt}|${s.title}`,
+      {
+        id: `vis_${s.id}`,
+        title: s.title,
+        values: {
+          title: s.title,
+          starts: s.startsAt,
+          ends: s.endsAt,
+          zone: TIME_ZONE,
+          state: "booked",
+        },
+      },
+    ]),
+  ).values(),
+];
+
+export const jobsAnswers: Answers<JobsOperations> = {
+  "record.list": { items: visits, nextCursor: null },
 };

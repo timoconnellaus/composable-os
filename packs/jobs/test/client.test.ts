@@ -4,12 +4,16 @@
 import { describe, expect, it } from "vitest";
 import {
   ASSIGNMENT_OBJECT,
+  bookingWindows,
   createJobsHooks,
   JOBS_HOOKS_CALL,
   runsOfDay,
   type ScheduleShift,
   VISIT_OBJECT,
+  visitAt,
+  visitLengths,
   visitOf,
+  visitTypeOf,
   visitsBetween,
   weekByPerson,
   weekDates,
@@ -31,6 +35,40 @@ const shift = (over: Partial<ScheduleShift> = {}): ScheduleShift => ({
 });
 
 describe("the schedule's plain functions", () => {
+  it("reads a visit type, its usual length when it has one", () => {
+    expect(visitTypeOf({ id: "vt_1", values: { name: "Plumbing", defaultMinutes: 240 } })).toEqual({
+      id: "vt_1",
+      name: "Plumbing",
+      minutes: 240,
+    });
+    expect(visitTypeOf({ id: "vt_2", values: { name: "Quote" } }).minutes).toBeNull();
+  });
+
+  it("offers two-hour windows on a date in the zone, and the lengths with the type's own", () => {
+    const windows = bookingWindows("2026-12-10", ZONE);
+    expect(windows).toHaveLength(5);
+    // 7 am on Thursday 10 December 2026 in Sydney (UTC+11).
+    expect(windows[0]).toEqual({
+      key: "2026-12-10T07",
+      startsAt: "2026-12-09T20:00:00.000Z",
+      endsAt: "2026-12-09T22:00:00.000Z",
+    });
+    expect(visitLengths(75)).toEqual([30, 45, 60, 75, 90, 120, 180, 240]);
+  });
+
+  it("finds the visit a day's crew places are on by its times", () => {
+    const visit = (id: string, starts: string, title: string) =>
+      visitOf({ id, values: { title, starts, ends: "2026-12-09T22:00:00.000Z" } });
+    const visits = [
+      visit("vis_1", "2026-12-09T20:00:00.000Z", "Blocked sink"),
+      visit("vis_2", "2026-12-09T20:00:00.000Z", "Leaking tap"),
+    ];
+    const at = { startsAt: "2026-12-09T20:00:00Z", endsAt: "2026-12-09T22:00:00Z" };
+    expect(visitAt({ ...at, title: "Leaking tap" }, visits)?.id).toBe("vis_2");
+    expect(visitAt({ ...at, title: "Other" }, visits)?.id).toBe("vis_1");
+    expect(visitAt({ ...at, startsAt: "2026-12-09T21:00:00Z" }, visits)).toBeNull();
+  });
+
   it("makes a day's runs: one visit for its crew's places, one run for the people who go together", () => {
     const at = (over: Partial<ScheduleShift>) => ({
       ...shift(over),
@@ -189,6 +227,7 @@ describe("hooks", () => {
       "useJobStages",
       "useJobSummary",
       "useOpenJobs",
+      "useVisitTypes",
       "useVisits",
     ]);
     const all = createJobsHooks(react, clientWith(Object.values(JOBS_HOOKS_CALL).flat()));

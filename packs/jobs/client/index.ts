@@ -77,6 +77,9 @@ export type JobSummary = Out<"x.jobs.jobSummary">;
 /** The visit object's name on the host. */
 export const VISIT_OBJECT = "jobs.visit";
 
+/** The visit type object's name on the host (a kind of visit, with its usual length). */
+export const VISIT_TYPE_OBJECT = "jobs.visittype";
+
 /** A visit's states that still happen (booked, on the way, on site). */
 export const VISIT_OPEN_STATES = ["booked", "on_the_way", "on_site"] as const;
 
@@ -343,10 +346,85 @@ export function runsOfDay<S extends ScheduleShift & { kind?: { name: string } | 
 export type { UseMutation, UseQuery } from "@composable-os/client";
 
 /** The operations each hook calls (ADR 0453): a client that cannot back one does not get it. */
+/** A visit type as the booking reads it. */
+export interface VisitType {
+  id: string;
+  name: string;
+  minutes: number | null;
+}
+
+/** The record.list input for the visit types, by name. */
+export function visitTypes() {
+  return {
+    object: VISIT_TYPE_OBJECT,
+    sort: { field: "name", direction: "asc" as const },
+    limit: 100,
+  };
+}
+
+/** A visit type record read into its fields. */
+export function visitTypeOf(record: ListedRecord): VisitType {
+  const minutes = Number(record.values.defaultMinutes);
+  return {
+    id: record.id,
+    name: String(record.values.name ?? record.title ?? ""),
+    minutes: Number.isFinite(minutes) && minutes > 0 ? minutes : null,
+  };
+}
+
+/** A time a visit can be booked for: a start and an end, as instants. */
+export interface Slot {
+  key: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+/**
+ * The windows a visit can be booked in on a local date, in the zone: `hours` long, from `from`
+ * until `to` o'clock. Who is free then is the host's answer when the visit is booked.
+ */
+export function bookingWindows(
+  date: string,
+  zone: string,
+  { from = 7, to = 17, hours = 2 }: { from?: number; to?: number; hours?: number } = {},
+): Slot[] {
+  const out: Slot[] = [];
+  for (let hour = from; hour + hours <= to; hour += hours) {
+    out.push({
+      key: `${date}T${String(hour).padStart(2, "0")}`,
+      startsAt: momentAt(date, hour, 0, zone),
+      endsAt: momentAt(date, hour + hours, 0, zone),
+    });
+  }
+  return out;
+}
+
+/** The lengths a visit can be booked for, in minutes, with the visit type's own among them. */
+export function visitLengths(usual: number | null): number[] {
+  const set = new Set([30, 45, 60, 90, 120, 180, 240]);
+  if (usual) set.add(usual);
+  return [...set].sort((a, b) => a - b);
+}
+
+/**
+ * The visit a day's crew places are on: the one of `visits` at the same times (the places are its
+ * shifts, copied from it by the host), else null.
+ */
+export function visitAt(
+  at: { startsAt: string; endsAt: string | null; title?: string | null },
+  visits: Visit[],
+): Visit | null {
+  const same = (a: string | null, b: string | null) =>
+    a !== null && b !== null && Date.parse(a) === Date.parse(b);
+  const found = visits.filter((v) => same(v.starts, at.startsAt) && same(v.ends, at.endsAt));
+  return found.find((v) => v.title === at.title) ?? found[0] ?? null;
+}
+
 export const JOBS_HOOKS_CALL = {
   useVisits: ["record.list"],
   useOpenJobs: ["record.list"],
   useJobStages: ["record.list"],
+  useVisitTypes: ["record.list"],
   useJobSummary: ["x.jobs.jobSummary"],
   useBookVisit: ["x.jobs.bookVisit"],
   useMoveVisit: ["x.jobs.moveVisit"],
@@ -383,6 +461,10 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** The pipeline stages in order, which the work orders list groups by. */
     useJobStages() {
       return useQuery(api.query("record.list", jobStages()));
+    },
+    /** The kinds of visit, by name: what a visit is booked as, and its usual length. */
+    useVisitTypes() {
+      return useQuery(api.query("record.list", visitTypes()));
     },
     /** One job for the office: its customer, site and visits with their crew. */
     useJobSummary(jobId: string | null) {
