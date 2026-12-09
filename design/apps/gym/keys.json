@@ -40,7 +40,7 @@
       "The floor": "{value}",
       "Today, 6:30 to 7:30 pm with Tess Walker, on the floor. 5 of 14 places left. Cancel for free until 2:30 pm today.": "{summary}",
       "Until 2:30 pm today": "{value}",
-      "Week of Monday 7 December": "gym.timetable.title",
+      "Week of Monday 7 December": "{title}",
       "Where": "gym.bookings.where"
     },
     "Bookings / A class opened · phone": {
@@ -51,7 +51,7 @@
       "2nd · The Athlete": "{fact1}",
       "Aroha Ngata": "{title}",
       "Ben Castellano": "{title}",
-      "Bodyweight": "gym.timetable.title",
+      "Bodyweight": "{title}",
       "Book someone in": "gym.bookings.bookSomeoneIn",
       "Callum Reid": "{title}",
       "Cancel class": "gym.bookings.cancelClass",
@@ -133,7 +133,6 @@
     "Bookings / A place came free, with undo": {
       "1": "{count}",
       "14": "{count}",
-      "Bodyweight": "gym.class.title",
       "Cancel class": "gym.class.cancelClass",
       "Check-in": "gym.class.checkIn",
       "Home": "gym.shell.menu.home",
@@ -142,7 +141,7 @@
       "Previous week": "gym.timetable.previousWeek",
       "Timetable": "gym.shell.menu.timetable",
       "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor": "{description}",
-      "Week of Monday 7 December": "gym.timetable.title"
+      "Week of Monday 7 December": "{title}"
     },
     "Bookings / Account · Ghetto Movement": {
       "@Native / Tab: Account": "gym.app.tab.account",
@@ -182,7 +181,7 @@
       "Previous week": "gym.timetable.previousWeek",
       "Timetable": "gym.shell.menu.timetable",
       "Wed 9 Dec, 5:30 pm. The class is full, so Sofia Bianchi joins the waitlist, 3rd. Her membership, The Master, covers it.": "{summary}",
-      "Week of Monday 7 December": "gym.timetable.title"
+      "Week of Monday 7 December": "{title}"
     },
     "Bookings / Bookings": {
       "1 Flexi hose 300 mm short": "gym.app.class.notice",
@@ -285,31 +284,30 @@
       "Previous week": "gym.timetable.previousWeek",
       "The 14 people booked and the 2 waiting are told by email, with your reason. Their places are cancelled and count against no one's week.": "{summary}",
       "Timetable": "gym.shell.menu.timetable",
-      "Week of Monday 7 December": "gym.timetable.title"
+      "Week of Monday 7 December": "{title}"
     },
     "Bookings / Cancel a place, in time": {
       "Book someone in": "gym.timetable.bookSomeoneIn",
-      "Cancel Kirra Thompson's place?": "gym.bookings.cancelPlace",
+      "Cancel Kirra Thompson's place?": "{title}",
       "Home": "gym.shell.menu.home",
       "Kirra is told by email. Her place goes to Priya Raman, 1st on the waitlist.": "{summary}",
       "Next week": "gym.timetable.nextWeek",
       "Previous week": "gym.timetable.previousWeek",
       "Timetable": "gym.shell.menu.timetable",
-      "Week of Monday 7 December": "gym.timetable.title"
+      "Week of Monday 7 December": "{title}"
     },
     "Bookings / Cancel a place, late": {
       "8": "{count}",
-      "Cancel Imogen Brandt's place?": "gym.bookings.cancelPlace",
+      "Cancel Imogen Brandt's place?": "{title}",
       "Cancel class": "gym.class.cancelClass",
       "Check-in": "gym.class.checkIn",
-      "Handstands": "gym.class.title",
       "Handstands starts at 5:30 pm, less than 4 hours away, so this is a late cancel. It still counts as one of Imogen's 2 classes this week. She is told by email.": "{summary}",
       "Home": "gym.shell.menu.home",
       "Next week": "gym.timetable.nextWeek",
       "Previous week": "gym.timetable.previousWeek",
       "Timetable": "gym.shell.menu.timetable",
       "Today, 5:30 to 6:30 pm · Kai Mercer · The floor": "{description}",
-      "Week of Monday 7 December": "gym.timetable.title"
+      "Week of Monday 7 December": "{title}"
     },
     "Bookings / Check-in for a class · phone": {
       "8": "{count}",
@@ -317,7 +315,7 @@
       "Aroha Ngata": "{title}",
       "Callum Reid": "{title}",
       "Classes": "gym.bookings.classes",
-      "Handstands": "gym.timetable.title",
+      "Handstands": "{title}",
       "Imogen Brandt": "{title}",
       "Jarrah Simmons": "{title}",
       "Mei-Ling Zhou": "{title}",
@@ -510,7 +508,7 @@
       "Next week": "gym.timetable.nextWeek",
       "Previous week": "gym.timetable.previousWeek",
       "Timetable": "gym.shell.menu.timetable",
-      "Week of Monday 7 December": "gym.timetable.title"
+      "Week of Monday 7 December": "{title}"
     },
     "Bookings / My bookings": {
       "Ghetto Movement": "{gymName}",
@@ -527,13 +525,13 @@
       "Open Class settings": "gym.timetable.empty.action",
       "Previous week": "gym.timetable.previousWeek",
       "Timetable": "gym.shell.menu.timetable",
-      "Week of Monday 28 December": "gym.timetable.title"
+      "Week of Monday 28 December": "{title}"
     },
     "Bookings / No classes this week · phone": {
       "Classes": "gym.bookings.classes",
       "No classes this week": "gym.timetable.empty.title",
       "Open Class settings": "gym.timetable.empty.action",
-      "Week of 28 Dec": "gym.timetable.title"
+      "Week of 28 Dec": "{title}"
     },
     "Bookings / No signal": {
       "10:30 am · Longevity (60+)": "{title}",
@@ -630,7 +628,7 @@
       "Sat 12": "{day}",
       "Thu 10": "{day}",
       "Tue 8": "{day}",
-      "Tue 8 Dec": "gym.timetable.title",
+      "Tue 8 Dec": "{title}",
       "Wed 9": "{day}"
     },
     "Bookings / Timetable, a day · phone · dark": {
@@ -660,7 +658,7 @@
       "Sat 12": "{day}",
       "Thu 10": "{day}",
       "Tue 8": "{day}",
-      "Tue 8 Dec": "gym.timetable.title",
+      "Tue 8 Dec": "{title}",
       "Wed 9": "{day}"
     },
     "Bookings / Timetable, the week": {
@@ -669,7 +667,7 @@
       "Next week": "gym.timetable.nextWeek",
       "Previous week": "gym.timetable.previousWeek",
       "Timetable": "gym.shell.menu.timetable",
-      "Week of Monday 7 December": "gym.timetable.title"
+      "Week of Monday 7 December": "{title}"
     },
     "Bookings / Timetable, the week · dark": {
       "Book someone in": "gym.timetable.bookSomeoneIn",
@@ -677,7 +675,7 @@
       "Next week": "gym.timetable.nextWeek",
       "Previous week": "gym.timetable.previousWeek",
       "Timetable": "gym.shell.menu.timetable",
-      "Week of Monday 7 December": "gym.timetable.title"
+      "Week of Monday 7 December": "{title}"
     },
     "Bookings / Today, a coach": {
       "2": "{count}",
@@ -692,8 +690,8 @@
       "Check-in opens 3:30 pm": "{line}",
       "Classes": "gym.bookings.classes",
       "Today": "gym.timetable.title",
-      "Wed 9 Dec": "{line}",
-      "Wed 9 Dec · 2 on the waitlist": "{line}"
+      "Wed 9 Dec": "{day}",
+      "Wed 9 Dec · 2 on the waitlist": "{day}"
     },
     "Bookings / Today, front desk": {
       "4": "{count}",
@@ -782,7 +780,7 @@
     "Components / Class sheet": {
       "2": "{count}",
       "14": "{count}",
-      "Bodyweight": "gym.class.title",
+      "Bodyweight": "{title}",
       "Book someone in": "gym.class.bookSomeoneIn",
       "Cancel class": "gym.class.cancelClass",
       "Check-in": "gym.class.checkIn",
@@ -1308,7 +1306,7 @@
       "Please see the desk": "gym.door.pleaseSeeTheDesk"
     },
     "Memberships / A failed payment · phone": {
-      "Callum Reid": "gym.timetable.title",
+      "Callum Reid": "{title}",
       "Card": "gym.memberships.card",
       "Comes in until": "gym.memberships.comesInUntil",
       "End his membership": "gym.memberships.endMembership",
@@ -1822,6 +1820,7 @@
       "Hollow body hold": "{exerciseName}",
       "Move up to Kick-up": "gym.programs.moveUpTo",
       "Progression": "gym.programs.progression",
+      "Today 5:30 pm · Kai Mercer · week 6 of term 4": "{line}",
       "Training": "gym.programs.training",
       "Wrists and shoulders": "{exerciseName}",
       "Your step: Heel pulls, 2 of 4": "{facts}"
@@ -3775,7 +3774,7 @@
     },
     "Programs / Coach, a photo item in a class": {
       "Bodyweight · Mon 6:00 am · C4": "{summary}",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Jordan Lee": "{title}",
       "Members": "gym.photos.members",
       "Nina Kowalski": "{title}",
@@ -3784,7 +3783,7 @@
     },
     "Programs / Coach, a photo item in a class · dark": {
       "Bodyweight · Mon 6:00 am · C4": "{summary}",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Jordan Lee": "{title}",
       "Members": "gym.photos.members",
       "Nina Kowalski": "{title}",
@@ -3796,7 +3795,7 @@
       "Delete this photo?": "gym.photos.deleteThisPhoto",
       "Deletes it from Nina’s photos for good. There is no Trash.": "gym.photos.deletesForGood",
       "For Nina Kowalski": "gym.photos.forMember",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Keep": "gym.photos.keep",
       "Members": "gym.photos.members"
     },
@@ -3805,13 +3804,13 @@
       "Delete this photo?": "gym.photos.deleteThisPhoto",
       "Deletes it from Nina’s photos for good. There is no Trash.": "gym.photos.deletesForGood",
       "For Nina Kowalski": "gym.photos.forMember",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Keep": "gym.photos.keep",
       "Members": "gym.photos.members"
     },
     "Programs / Coach, no signal": {
       "For Nina Kowalski": "gym.photos.forMember",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "No signal": "gym.photos.noSignal",
       "Take photo": "gym.photos.takePhoto",
@@ -3819,7 +3818,7 @@
     },
     "Programs / Coach, no signal · dark": {
       "For Nina Kowalski": "gym.photos.forMember",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "No signal": "gym.photos.noSignal",
       "Take photo": "gym.photos.takePhoto",
@@ -3827,19 +3826,19 @@
     },
     "Programs / Coach, nothing shared": {
       "Members": "gym.photos.members",
-      "Nina Kowalski, photos": "gym.timetable.title",
+      "Nina Kowalski, photos": "{title}",
       "None shared with you": "gym.photos.noneSharedWithYou"
     },
     "Programs / Coach, nothing shared · dark": {
       "Members": "gym.photos.members",
-      "Nina Kowalski, photos": "gym.timetable.title",
+      "Nina Kowalski, photos": "{title}",
       "None shared with you": "gym.photos.noneSharedWithYou"
     },
     "Programs / Coach, photo sent": {
       "Delete, wrong shot": "gym.photos.deleteWrongShot",
       "Done": "gym.photos.done",
       "For Nina Kowalski": "gym.photos.forMember",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sent to Nina’s photos": "gym.photos.sentTo",
       "Shared with you until she stops sharing. Nothing is kept on this phone.": "gym.photos.sharedUntilStopped"
@@ -3848,7 +3847,7 @@
       "Delete, wrong shot": "gym.photos.deleteWrongShot",
       "Done": "gym.photos.done",
       "For Nina Kowalski": "gym.photos.forMember",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sent to Nina’s photos": "gym.photos.sentTo",
       "Shared with you until she stops sharing. Nothing is kept on this phone.": "gym.photos.sharedUntilStopped"
@@ -3858,7 +3857,7 @@
       "Delete": "gym.photos.delete",
       "Front split": "{name}",
       "Members": "gym.photos.members",
-      "Nina Kowalski, photos": "gym.timetable.title",
+      "Nina Kowalski, photos": "{title}",
       "Standing, front": "{name}",
       "Week 1 · Mon 2 Nov · you took it": "{week}",
       "Week 6 · Mon 7 Dec · she took it": "{week}"
@@ -3868,45 +3867,45 @@
       "Delete": "gym.photos.delete",
       "Front split": "{name}",
       "Members": "gym.photos.members",
-      "Nina Kowalski, photos": "gym.timetable.title",
+      "Nina Kowalski, photos": "{title}",
       "Standing, front": "{name}",
       "Week 1 · Mon 2 Nov · you took it": "{week}",
       "Week 6 · Mon 7 Dec · she took it": "{week}"
     },
     "Programs / Coach, sending": {
       "For Nina Kowalski": "gym.photos.forMember",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sending to Nina’s photos": "gym.photos.sendingTo"
     },
     "Programs / Coach, sending · dark": {
       "For Nina Kowalski": "gym.photos.forMember",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sending to Nina’s photos": "gym.photos.sendingTo"
     },
     "Programs / Coach, storage full": {
       "For Nina Kowalski": "gym.photos.forMember",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Not sent. The gym’s storage is full": "gym.photos.storageFull",
       "The photo was not kept. Nothing is on this phone.": "gym.photos.notKept"
     },
     "Programs / Coach, storage full · dark": {
       "For Nina Kowalski": "gym.photos.forMember",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Not sent. The gym’s storage is full": "gym.photos.storageFull",
       "The photo was not kept. Nothing is on this phone.": "gym.photos.notKept"
     },
     "Programs / Coach, take a photo for a member": {
       "For Nina Kowalski · over the gym’s guide": "{summary}",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Members": "gym.photos.members"
     },
     "Programs / Coach, take a photo for a member · dark": {
       "For Nina Kowalski · over the gym’s guide": "{summary}",
-      "Front split, photo": "gym.timetable.title",
+      "Front split, photo": "{title}",
       "Members": "gym.photos.members"
     },
     "Programs / Coaches": {
@@ -6559,6 +6558,7 @@
       "Last time 28 s, 30 s, 24 s": "{status}",
       "Last time 3 × 30 s": "{status}",
       "Start": "gym.training.start",
+      "Today 5:30 pm · Kai Mercer · week 6 of term 4": "{line}",
       "Training": "gym.training.training",
       "Tuck planche lean": "{exerciseName}",
       "Wall walk": "{exerciseName}",
@@ -6570,8 +6570,9 @@
       "Assign a program": "gym.training.assignAProgram",
       "Classes": "gym.training.classes",
       "Members": "gym.training.members",
-      "Nina Kowalski": "gym.timetable.title",
+      "Nina Kowalski": "{clientName}",
       "No program": "gym.training.noProgram",
+      "People": "gym.people.title",
       "The Athlete": "{membershipName}"
     },
     "Today's training / A client's session": {
@@ -6585,9 +6586,10 @@
       "Last time 24 s": "{line}",
       "Last time 28 s": "{line}",
       "Last time 30 s": "{line}",
-      "Lower strength and handstand line": "gym.timetable.title",
+      "Lower strength and handstand line": "{sessionName}",
       "Mark done": "gym.training.markDone",
       "Members": "gym.training.members",
+      "Nina Kowalski": "{clientName}",
       "Nina Kowalski · today": "{summary}",
       "Set 1": "{title}",
       "Set 2": "{title}",
@@ -6605,9 +6607,10 @@
       "Last time 24 s": "{line}",
       "Last time 28 s": "{line}",
       "Last time 30 s": "{line}",
-      "Lower strength and handstand line": "gym.timetable.title",
+      "Lower strength and handstand line": "{sessionName}",
       "Mark done": "gym.training.markDone",
       "Members": "gym.training.members",
+      "Nina Kowalski": "{clientName}",
       "Nina Kowalski · today": "{summary}",
       "Set 1": "{title}",
       "Set 2": "{title}",
@@ -6624,8 +6627,9 @@
       "Last time 24 s": "{line}",
       "Last time 28 s": "{line}",
       "Last time 30 s": "{line}",
-      "Lower strength and handstand line": "gym.timetable.title",
+      "Lower strength and handstand line": "{sessionName}",
       "Members": "gym.training.members",
+      "Nina Kowalski": "{clientName}",
       "Nina Kowalski · today": "{summary}",
       "Set 1": "{title}",
       "Set 2": "{title}",
@@ -6642,8 +6646,9 @@
       "Last time 24 s": "{line}",
       "Last time 28 s": "{line}",
       "Last time 30 s": "{line}",
-      "Lower strength and handstand line": "gym.timetable.title",
+      "Lower strength and handstand line": "{sessionName}",
       "Members": "gym.training.members",
+      "Nina Kowalski": "{clientName}",
       "Nina Kowalski · today": "{summary}",
       "Set 1": "{title}",
       "Set 2": "{title}",
@@ -6674,7 +6679,8 @@
       "Lower strength and handstand line": "{title}",
       "Members": "gym.training.members",
       "Mon 30 Nov · Lower strength and handstand line": "{title}",
-      "Nina Kowalski": "gym.timetable.title",
+      "Nina Kowalski": "{clientName}",
+      "People": "gym.people.title",
       "Sore wrist": "{line}",
       "The Athlete · Lower strength, 12 weeks · coach Tess Walker": "{summary}",
       "Wed 2 Dec · Pull and push": "{title}",
@@ -6703,7 +6709,8 @@
       "Lower strength and handstand line": "{title}",
       "Members": "gym.training.members",
       "Mon 30 Nov · Lower strength and handstand line": "{title}",
-      "Nina Kowalski": "gym.timetable.title",
+      "Nina Kowalski": "{clientName}",
+      "People": "gym.people.title",
       "Sore wrist": "{line}",
       "The Athlete · Lower strength, 12 weeks · coach Tess Walker": "{summary}",
       "Wed 2 Dec · Pull and push": "{title}",
@@ -6721,6 +6728,7 @@
       "Back squat": "{exerciseName}",
       "History": "gym.training.history",
       "Lower strength and handstand line": "{sessionName}",
+      "Mon 30 Nov · 20 of 22 sets · 44 min": "{line}",
       "Planned 5 reps": "{mark}",
       "Romanian deadlift": "{exerciseName}"
     },
@@ -6755,7 +6763,8 @@
       "Rower sprint": "{exerciseName}",
       "Slow lowers. Leave two reps in the tank.": "gym.training.slowLowersLeaveTwoRepsIn",
       "Start": "gym.training.start",
-      "Training": "gym.training.training"
+      "Training": "gym.training.training",
+      "Week 6 · from Tess Walker": "{line}"
     },
     "Today's training / A set did not save": {
       "5 reps @ 67.5 kg": "{title}",
@@ -6882,9 +6891,10 @@
       "Last time 30 s": "{line}",
       "Load": "gym.training.load",
       "Logged by Tess Walker": "{value}",
-      "Lower strength and handstand line": "gym.timetable.title",
+      "Lower strength and handstand line": "{sessionName}",
       "Mark done": "gym.training.markDone",
       "Members": "gym.training.members",
+      "Nina Kowalski": "{clientName}",
       "Nina Kowalski · today": "{summary}",
       "Planned": "gym.training.planned",
       "RPE": "gym.training.rpe",
@@ -6899,13 +6909,14 @@
       "5 @ 65 kg, Mon 30 Nov": "{value}",
       "5 reps @ 67.5 kg": "{value}",
       "67.5": "{value}",
-      "Back squat, set 4": "gym.timetable.title",
+      "Back squat, set 4": "{setTitle}",
       "Cancel": "gym.training.cancel",
       "For Nina Kowalski": "gym.training.forMember",
       "Last time": "gym.training.lastTime",
       "Load": "gym.training.load",
       "Log set 4": "gym.training.logSet",
       "Logged by Tess Walker": "{value}",
+      "Lower strength and handstand line": "{sessionName}",
       "Members": "gym.training.members",
       "Planned": "gym.training.planned",
       "RPE": "gym.training.rpe",
@@ -6967,6 +6978,7 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
+      "Heaviest set of 5": "{line}",
       "Mon 16 Nov": "{label}",
       "Mon 2 Nov": "{label}",
       "Mon 23 Nov": "{label}",
@@ -7049,6 +7061,7 @@
       "14 sessions done": "{detail}",
       "5:30 pm · Handstands": "{title}",
       "7 exercises": "{detail}",
+      "7 exercises · from Tess Walker": "{line}",
       "@Native / Tab: Account": "gym.app.tab.account",
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
@@ -7058,8 +7071,10 @@
       "Class · Kai Mercer": "{detail}",
       "Fri 11 Dec · Full body and skill": "{title}",
       "History": "gym.training.history",
+      "Lower strength and handstand line": "{sessionName}",
       "Progress": "gym.training.progress",
       "This week": "gym.training.thisWeek",
+      "Today · week 6": "{kicker}",
       "Wed 9 Dec · Pull and push": "{title}"
     }
   },
@@ -7074,11 +7089,15 @@
     },
     "Bookings / A place came free, with undo": {
       " / A place came free, with undo / Gym shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / Button\nBook someone in": "gym.timetable.bookSomeoneIn",
-      " / A place came free, with undo / ItemSheet / Sheet / footer / action\nBook someone in": "gym.class.bookSomeoneIn"
+      " / A place came free, with undo / Gym shell / Shell / under / SidebarInset / page / body / content / Week timetable / person / cells / cell / VisitChip\nBodyweight": "{what}",
+      " / A place came free, with undo / ItemSheet / Sheet / footer / action\nBook someone in": "gym.class.bookSomeoneIn",
+      " / A place came free, with undo / ItemSheet / Sheet / header\nBodyweight": "{title}"
     },
     "Bookings / Cancel a place, late": {
       " / Cancel a place, late / Gym shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / Button\nBook someone in": "gym.timetable.bookSomeoneIn",
-      " / Cancel a place, late / ItemSheet / Sheet / footer / action\nBook someone in": "gym.class.bookSomeoneIn"
+      " / Cancel a place, late / Gym shell / Shell / under / SidebarInset / page / body / content / Week timetable / person / cells / cell / VisitChip\nHandstands": "{what}",
+      " / Cancel a place, late / ItemSheet / Sheet / footer / action\nBook someone in": "gym.class.bookSomeoneIn",
+      " / Cancel a place, late / ItemSheet / Sheet / header\nHandstands": "{title}"
     },
     "Bookings / Check-in for a class · phone": {
       " / Check-in for a class · phone / Gym shell / Shell / page / body / content / QueueGroup / rows / WorkRow / row / words / meta\nThe Athlete": "{line}",
