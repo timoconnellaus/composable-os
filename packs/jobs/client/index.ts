@@ -21,11 +21,17 @@ import {
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type {
+  addMaterial,
   assignCrew,
   bookVisit,
   cancelVisit,
   jobSummary,
+  markDone,
+  markOnSite,
+  markOnTheWay,
   moveVisit,
+  myJob,
+  myVisits,
   removeCrew,
 } from "../tools.ts";
 
@@ -61,6 +67,12 @@ export type JobsOperations = {
   "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
   "x.jobs.assignCrew": { kind: "mutation" } & Io<typeof assignCrew>;
   "x.jobs.removeCrew": { kind: "mutation" } & Io<typeof removeCrew>;
+  "x.jobs.myVisits": { kind: "query" } & Io<typeof myVisits>;
+  "x.jobs.myJob": { kind: "query" } & Io<typeof myJob>;
+  "x.jobs.markOnTheWay": { kind: "mutation" } & Io<typeof markOnTheWay>;
+  "x.jobs.markOnSite": { kind: "mutation" } & Io<typeof markOnSite>;
+  "x.jobs.markDone": { kind: "mutation" } & Io<typeof markDone>;
+  "x.jobs.addMaterial": { kind: "mutation" } & Io<typeof addMaterial>;
 };
 
 type Name = keyof JobsOperations & string;
@@ -342,6 +354,36 @@ export function runsOfDay<S extends ScheduleShift & { kind?: { name: string } | 
   return [...runs.values()];
 }
 
+/** A visit as the crew's day reads it (x.jobs.myVisits). */
+export interface MyVisit {
+  id: string;
+  starts: string | null;
+  ends: string | null;
+  state: string | null;
+}
+
+/** The visits a crew has not finished: booked, on the way or on site. */
+const OPEN_FOR_CREW = new Set(["booked", "on_the_way", "on_site"]);
+
+/**
+ * The crew's day: their visits that start on `date` in `zone`, in order; the one they are on or
+ * going to next (the first not finished); and how many are done.
+ */
+export function myDayOf<V extends MyVisit>(
+  visits: readonly V[],
+  date: string,
+  zone: string,
+): { visits: V[]; current: V | null; done: number } {
+  const today = visits
+    .filter((v) => v.starts !== null && dateIn(v.starts, zone) === date)
+    .sort((a, b) => (a.starts ?? "").localeCompare(b.starts ?? ""));
+  return {
+    visits: today,
+    current: today.find((v) => OPEN_FOR_CREW.has(v.state ?? "")) ?? null,
+    done: today.filter((v) => v.state === "done").length,
+  };
+}
+
 // --- Hooks -------------------------------------------------------------------------------------------
 
 export type { UseMutation, UseQuery } from "@composable-os/client";
@@ -432,6 +474,12 @@ export const JOBS_HOOKS_CALL = {
   useCancelVisit: ["x.jobs.cancelVisit"],
   useAssignCrew: ["x.jobs.assignCrew"],
   useRemoveCrew: ["x.jobs.removeCrew"],
+  useMyVisits: ["x.jobs.myVisits"],
+  useMyJob: ["x.jobs.myJob"],
+  useMarkOnTheWay: ["x.jobs.markOnTheWay"],
+  useMarkOnSite: ["x.jobs.markOnSite"],
+  useMarkDone: ["x.jobs.markDone"],
+  useAddMaterial: ["x.jobs.addMaterial"],
 } as const;
 
 /**
@@ -493,6 +541,33 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
     /** Take someone off a visit. */
     useRemoveCrew() {
       return useMutation(api.mutation("x.jobs.removeCrew"));
+    },
+    /** The caller's own visits from today, soonest first (the crew's day). */
+    useMyVisits(days = 1) {
+      return useQuery(api.query("x.jobs.myVisits", { days }));
+    },
+    /** A job as the crew sees it, once one is open. */
+    useMyJob(jobId: string | null) {
+      return useQuery({
+        ...api.query("x.jobs.myJob", { jobId: jobId ?? "" }),
+        enabled: Boolean(jobId),
+      });
+    },
+    /** The crew sets off for a visit. */
+    useMarkOnTheWay() {
+      return useMutation(api.mutation("x.jobs.markOnTheWay"));
+    },
+    /** The crew has arrived. */
+    useMarkOnSite() {
+      return useMutation(api.mutation("x.jobs.markOnSite"));
+    },
+    /** The visit's work is finished. */
+    useMarkDone() {
+      return useMutation(api.mutation("x.jobs.markDone"));
+    },
+    /** A part used on a job, as a line the office prices. */
+    useAddMaterial() {
+      return useMutation(api.mutation("x.jobs.addMaterial"));
     },
   };
 }

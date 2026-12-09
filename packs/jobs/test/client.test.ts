@@ -7,6 +7,7 @@ import {
   bookingWindows,
   createJobsHooks,
   JOBS_HOOKS_CALL,
+  myDayOf,
   runsOfDay,
   type ScheduleShift,
   VISIT_OBJECT,
@@ -35,6 +36,25 @@ const shift = (over: Partial<ScheduleShift> = {}): ScheduleShift => ({
 });
 
 describe("the schedule's plain functions", () => {
+  it("reads the crew's day: today's visits in order, the one they are on next, and how many are done", () => {
+    const v = (id: string, starts: string, state: string) => ({ id, starts, ends: null, state });
+    const day = myDayOf(
+      [
+        v("vis_3", "2026-12-10T03:00:00.000Z", "booked"),
+        v("vis_1", "2026-12-09T21:00:00.000Z", "done"),
+        v("vis_2", "2026-12-09T23:00:00.000Z", "on_the_way"),
+        // Tomorrow in Sydney.
+        v("vis_4", "2026-12-10T21:00:00.000Z", "booked"),
+      ],
+      "2026-12-10",
+      ZONE,
+    );
+    expect(day.visits.map((x) => x.id)).toEqual(["vis_1", "vis_2", "vis_3"]);
+    expect(day.current?.id).toBe("vis_2");
+    expect(day.done).toBe(1);
+    expect(myDayOf([], "2026-12-10", ZONE)).toEqual({ visits: [], current: null, done: 0 });
+  });
+
   it("reads a visit type, its usual length when it has one", () => {
     expect(visitTypeOf({ id: "vt_1", values: { name: "Plumbing", defaultMinutes: 240 } })).toEqual({
       id: "vt_1",
