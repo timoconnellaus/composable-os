@@ -2367,8 +2367,10 @@ describe("a screen from its frame", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('import { Tabs, TabsList } from "../ui-tabs/tabs.tsx";');
     expect(r.code).toMatch(
-      /<Tabs className="contents">\s*<TabsList variant="line" className="contents">/,
+      /<Tabs\s+className="contents"\s+value=\{recordTabs\.find\(\(tab\) => tab\.active\)\?\.id\}\s*>\s*<TabsList variant="line" className="contents">/,
     );
+    // Each trigger is valued by its tab, so the one drawn active shows chosen.
+    expect(r.code).toMatch(/<RecordTab\s+tabsTriggerValue=\{recordTab\.id\}/);
   });
 });
 

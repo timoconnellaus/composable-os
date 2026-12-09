@@ -87,7 +87,25 @@ function partJsx(ctx, set, el) {
         const from = importFrom(ctx, { ...el.link, importPath: TABS_MODULE });
         addImport(ctx, from, "Tabs");
         addImport(ctx, from, "TabsList");
-        inner = `<Tabs className="contents"><TabsList variant="line" className="contents">${inner}</TabsList></Tabs>`;
+        // The chosen tab is the root's value: each trigger is valued by its tab (a list's by its
+        // id, a tab the design places by its place), so the one drawn active shows chosen.
+        let value = "";
+        const list = inner.match(/\{(\w+)\.map\(\((\w+)\)\s*=>\s*\(?\s*<(\w+)\b/);
+        if (list && new RegExp(`active=\\{${list[2]}\\.active\\}`).test(inner)) {
+          const [, items, item, tag] = list;
+          inner = inner.replace(`<${tag}`, `<${tag} tabsTriggerValue={${item}.id}`);
+          value = ` value={${items}.find((tab) => tab.active)?.id}`;
+        } else {
+          let i = 0;
+          let chosen = null;
+          inner = inner.replace(/<RecordTab\b([^>]*?)(\/?)>/g, (all, attrs, close) => {
+            i += 1;
+            if (/\sactive(?:=\{true\})?(?=[\s/>]|$)/.test(attrs) && chosen === null) chosen = i;
+            return `<RecordTab tabsTriggerValue="${i}"${attrs}${close}>`;
+          });
+          if (chosen !== null) value = ` value="${chosen}"`;
+        }
+        inner = `<Tabs className="contents"${value}><TabsList variant="line" className="contents">${inner}</TabsList></Tabs>`;
       }
       // A slot that holds a list alone is the list's array (a native List counts its rows).
       values[k] = {
