@@ -88,6 +88,33 @@ screen hears that what it shows changed.
   of the read's own schemas holds whatever the pack says; a view it wrongly refuses drops
   `selfSelect` and is put on the screen by staff.
 
+## Note, 2026-12-09: the TV shell (stage 83 step 6)
+
+The client template's `apps/tv-android` (`cos create --with-tv`) is the screen's shell on an
+Android TV or Google TV: a WebView loading the desk origin's `/screen` and holding nothing of its
+own but the page's cookies (the pairing cookie, then ADR 0780's credential). What building it
+decided:
+
+- **Its identity is `product.ts`'s `tv`** (`ids.android`, `name`, per environment), as the phone
+  app's is `mobile.app`. The address is derived, never written: `https://desk.<the environment's
+  hostname>/screen` (the desk origin `cos deploy` makes on a custom domain), or `tv.desk` /
+  `tv.environments.<name>.desk` when the desk is elsewhere (a client of the shared host,
+  `<id>-desk.<domain>`). Gradle cannot read TypeScript, so `cos client generate` writes
+  `tv.properties` beside the app (as it writes the phone app's `brand.ts`) and `cos app check`
+  refuses one that differs from `product.ts`, the template's `com.example` id, and an environment
+  with no desk.
+- **The remote reaches the page as DOM key events**, as the first gym's shell does: arrows, OK
+  (Enter) and the media keys pass to the focused WebView; Back is held by the shell and sent as
+  Escape on release, so the page decides what back means and it never leaves the app from the
+  page's top level; holding Back for a second closes the app, and Home is the TV's.
+- **A cached last frame instead of a blank page:** the shell keeps a half-size picture of what
+  the page showed (10 s after each load, then every 5 minutes, in the app's own storage, never
+  backed up) and puts it over the page while it loads or cannot be reached, with a small
+  "Reconnecting…" mark on a failure. It is what the TV already showed, so it reveals nothing a
+  person in the room could not see.
+- **It is sideloaded, never published:** `pnpm tv:build` and `pnpm tv:install` over `adb`; a
+  person makes and keeps its release key, and `cos app check` refuses a key in the repository.
+
 ## Note, 2026-12-09: step 5 as built
 
 - **The pack is `signage`**, not `screens` (the core namespace, above). Its words stay general

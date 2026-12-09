@@ -4068,7 +4068,15 @@ As built so far (stage 24; ADRs [0420](adr/0420-packs-as-packages-as-built.md),
   `screens:upload`, people only, staff only. `screenVersionFile` is the one way a target finds a
   sealed version's file; the store knows nothing of how a version is served.
 - **The template** (`templates/client`): `apps/web` (TanStack Start, `src/host.ts` framework-free)
-  and `apps/mobile` (Expo, `--with-mobile`; its `src/host.ts` signs in and keeps a device session).
+  and `apps/mobile` (Expo, `--with-mobile`; its `src/host.ts` signs in and keeps a device session),
+  and `apps/tv-android` (`--with-tv`, stage 83 step 6): a Kotlin WebView shell for Android TV and
+  Google TV that shows the desk origin's `/screen` full screen, passes the remote's keys to the
+  page as DOM key events (back as Escape, never leaving the app from the page's top level), keeps
+  the screen on, reloads when the network comes back and shows the last frame it kept while the
+  page cannot load. Its id, name and address are `tv` in `product.ts` (`tvBuild`: the address is
+  `https://desk.<hostname>/screen` unless `tv.desk` names the desk), written to its
+  `tv.properties` by `cos client generate` and checked by `cos app check`; `pnpm tv:build` and
+  `pnpm tv:install` (adb) build and install it. Never published to a store.
 - **The browser-only build** (stage 75 step 2, [ADR 0960](adr/0960-screens-as-published-versions-and-one-desktop-app.md)):
   `apps/web`'s screens build twice from the same routes. `pnpm build` is the server build (the
   Worker, the default deploy); `pnpm build:browser` (`vite.browser.config.ts`) writes static files
