@@ -263,7 +263,7 @@ export function VisitsToArrangeView({
                       />
                     ))}
                     <PaneActions
-                      className="h-9 self-stretch"
+                      className="md:h-auto self-stretch"
                       layout="row"
                       content={
                         <>

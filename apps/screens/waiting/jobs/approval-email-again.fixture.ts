@@ -66,5 +66,38 @@ export const fixture = {
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
+    recordTabs: [
+      {
+        id: "1",
+        label: "Overview",
+        active: true,
+        hasCount: false,
+      },
+      {
+        id: "2",
+        label: "Visits",
+        active: false,
+        hasCount: true,
+        count: "1",
+      },
+      {
+        id: "3",
+        label: "Job report",
+        active: false,
+        hasCount: false,
+      },
+      {
+        id: "4",
+        label: "Invoice",
+        active: false,
+        hasCount: false,
+      },
+      {
+        id: "5",
+        label: "History",
+        active: false,
+        hasCount: false,
+      },
+    ],
   },
 } satisfies Record<string, Partial<ApprovalEmailAgainViewProps>>;

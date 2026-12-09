@@ -278,7 +278,7 @@ export function InvoiceOverView({
                         number={number}
                       />
                       <InvoiceParty
-                        className="h-24.5 self-stretch *:self-stretch w-auto"
+                        className="md:h-auto self-stretch *:self-stretch w-auto"
                         content={
                           <>
                             <DetailItem
@@ -295,7 +295,7 @@ export function InvoiceOverView({
                         }
                       />
                       <InvoiceParty
-                        className="h-19.5 self-stretch *:self-stretch w-auto"
+                        className="md:h-auto self-stretch *:self-stretch w-auto"
                         content={
                           <>
                             <DetailItem
@@ -312,7 +312,7 @@ export function InvoiceOverView({
                         }
                       />
                       <InvoiceLines
-                        className="h-85 self-stretch *:self-stretch w-auto"
+                        className="md:h-auto self-stretch *:self-stretch w-auto"
                         content={moneyLines.map((moneyLine) => (
                           <MoneyLine
                             key={moneyLine.id}
@@ -348,7 +348,7 @@ export function InvoiceOverView({
                         number={number}
                       />
                       <InvoiceParty
-                        className="h-24.5 self-stretch *:self-stretch w-auto"
+                        className="md:h-auto self-stretch *:self-stretch w-auto"
                         content={
                           <>
                             <DetailItem
@@ -365,7 +365,7 @@ export function InvoiceOverView({
                         }
                       />
                       <InvoiceParty
-                        className="h-19.5 self-stretch *:self-stretch w-auto"
+                        className="md:h-auto self-stretch *:self-stretch w-auto"
                         content={
                           <>
                             <DetailItem
@@ -382,7 +382,7 @@ export function InvoiceOverView({
                         }
                       />
                       <InvoiceLines
-                        className="h-72.75 self-stretch *:self-stretch w-auto"
+                        className="md:h-auto self-stretch *:self-stretch w-auto"
                         content={moneyLines.map((moneyLine) => (
                           <MoneyLine
                             key={moneyLine.id}

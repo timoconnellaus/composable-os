@@ -79,7 +79,7 @@ export function JobReportEmailView({
                 />
               </div>
               <ReportSection
-                className="h-26.5 self-stretch *:self-stretch w-auto"
+                className="md:h-auto self-stretch *:self-stretch w-auto"
                 content={
                   <>
                     <PaperText
@@ -104,7 +104,7 @@ export function JobReportEmailView({
                 ))}
               </div>
               <ReportSection
-                className="h-11.5 self-stretch *:self-stretch w-auto"
+                className="md:h-auto self-stretch *:self-stretch w-auto"
                 content={
                   <>
                     <PaperText
@@ -117,7 +117,7 @@ export function JobReportEmailView({
                 }
               />
               <ReportSection
-                className="h-11.5 self-stretch *:self-stretch w-auto"
+                className="md:h-auto self-stretch *:self-stretch w-auto"
                 content={
                   <>
                     <PaperText
@@ -143,7 +143,7 @@ export function JobReportEmailView({
                 number={number}
               />
               <ReportFactsPhone
-                className="h-54.5 self-stretch *:self-stretch w-auto"
+                className="md:h-auto self-stretch *:self-stretch w-auto"
                 content={
                   <>
                     <DetailItem
@@ -165,7 +165,7 @@ export function JobReportEmailView({
                 }
               />
               <ReportSection
-                className="h-36.5 self-stretch *:self-stretch w-auto"
+                className="md:h-auto self-stretch *:self-stretch w-auto"
                 content={
                   <>
                     <PaperText
@@ -178,7 +178,7 @@ export function JobReportEmailView({
                 }
               />
               <VisitPhotos
-                className="h-85 self-stretch *:self-stretch w-auto"
+                className="md:h-auto self-stretch *:self-stretch w-auto"
                 content={photos.map((photo) => (
                   <Photo
                     key={photo.id}
@@ -191,7 +191,7 @@ export function JobReportEmailView({
                 ))}
               />
               <ReportSection
-                className="h-16.5 self-stretch *:self-stretch w-auto"
+                className="md:h-auto self-stretch *:self-stretch w-auto"
                 content={
                   <>
                     <PaperText
@@ -204,7 +204,7 @@ export function JobReportEmailView({
                 }
               />
               <ReportSection
-                className="h-16.5 self-stretch *:self-stretch w-auto"
+                className="md:h-auto self-stretch *:self-stretch w-auto"
                 content={
                   <>
                     <PaperText

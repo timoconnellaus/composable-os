@@ -31,6 +31,7 @@ export const COMPONENTS = [
   "button",
   "card",
   "checkbox",
+  "dialog",
   "empty",
   "empty-state",
   "field",

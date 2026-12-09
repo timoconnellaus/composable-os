@@ -150,6 +150,14 @@ export const fixture = {
       },
     ],
     count: "Overdue invoices",
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
     title: "Blocked stormwater drain cleared",
   },
@@ -299,6 +307,14 @@ export const fixture = {
       },
     ],
     count: "Overdue invoices",
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
     title: "Blocked stormwater drain cleared",
   },
@@ -416,7 +432,7 @@ export const fixture = {
       },
     ],
     count4: 1,
-    description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
+    description: "Vera Stavros, c/- Cooks River Realty · $512.00 · 34 days overdue",
     title: "Blocked stormwater drain cleared",
     what4: "Labour, plumber and apprentice",
     what5: "Drain jetter",
@@ -450,6 +466,14 @@ export const fixture = {
       },
     ],
     count: "Overdue invoices",
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
     recordPayment: true,
   },
   /** Frame 62509. */
@@ -578,6 +602,14 @@ export const fixture = {
       },
     ],
     count2: 2,
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
     title: "Blocked stormwater drain cleared",
     what9: "GST 10%",

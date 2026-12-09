@@ -187,7 +187,7 @@ export function PaidInvoicesView({
                       number={number}
                     />
                     <InvoiceParty
-                      className="h-24.5 self-stretch *:self-stretch w-auto"
+                      className="md:h-auto self-stretch *:self-stretch w-auto"
                       content={
                         <>
                           <DetailItem
@@ -204,7 +204,7 @@ export function PaidInvoicesView({
                       }
                     />
                     <InvoiceParty
-                      className="h-24.5 self-stretch *:self-stretch w-auto"
+                      className="md:h-auto self-stretch *:self-stretch w-auto"
                       content={
                         <>
                           <DetailItem
@@ -221,7 +221,7 @@ export function PaidInvoicesView({
                       }
                     />
                     <InvoiceLines
-                      className="h-56.25 self-stretch *:self-stretch w-auto"
+                      className="md:h-auto self-stretch *:self-stretch w-auto"
                       content={
                         <>
                           <MoneyLine

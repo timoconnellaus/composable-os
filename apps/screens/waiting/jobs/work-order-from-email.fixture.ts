@@ -152,5 +152,32 @@ export const fixture = {
       },
     ],
     count6: 2,
+    description: "Emailed by Inner West Property Co, today 8:12 am",
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
+      },
+    ],
   },
 } satisfies Record<string, Partial<WorkOrderFromEmailViewProps>>;

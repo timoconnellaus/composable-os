@@ -76,6 +76,11 @@
       "view": "apps/screens/waiting/jobs/invoices.tsx#InvoicesView",
       "fixture": "apps/screens/waiting/jobs/invoices.fixture.ts"
     },
+    "waiting-jobs-job-report": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/job-report.tsx#JobReportView",
+      "fixture": "apps/screens/waiting/jobs/job-report.fixture.ts"
+    },
     "waiting-jobs-job-report-email": {
       "file": "design/apps/trade.figcraft",
       "view": "apps/screens/waiting/jobs/job-report-email.tsx#JobReportEmailView",
@@ -199,6 +204,11 @@
       "id": "50134",
       "screen": "jobs-agency",
       "state": "nothingOverdue"
+    },
+    {
+      "id": "52531",
+      "screen": "jobs-agency",
+      "state": "mainPhone"
     },
     {
       "id": "217821",
@@ -426,6 +436,11 @@
       "state": "emailed"
     },
     {
+      "id": "53011",
+      "screen": "waiting-jobs-agency-statement",
+      "state": "mainPhone"
+    },
+    {
       "id": "32705",
       "screen": "waiting-jobs-approval-email-again",
       "state": "main"
@@ -479,6 +494,38 @@
     {
       "id": "210009",
       "screen": "waiting-jobs-invoices",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "55690",
+      "screen": "waiting-jobs-job-report",
+      "state": "main"
+    },
+    {
+      "id": "56330",
+      "screen": "waiting-jobs-job-report",
+      "state": "noPhoto"
+    },
+    {
+      "id": "56766",
+      "screen": "waiting-jobs-job-report",
+      "state": "mainPhone"
+    },
+    {
+      "id": "57000",
+      "screen": "waiting-jobs-job-report",
+      "state": "noPhotoPhone"
+    },
+    {
+      "id": "209025",
+      "screen": "waiting-jobs-job-report",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "209365",
+      "screen": "waiting-jobs-job-report",
       "state": "mainPhone",
       "theme": "dark"
     },

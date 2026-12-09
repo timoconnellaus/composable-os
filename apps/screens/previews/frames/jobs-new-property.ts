@@ -5,5 +5,25 @@ import type { NewPropertyViewProps } from "../../../../packs/jobs/blocks/jobs-pr
 
 export const fixture = {
   /** Frame 45652. */
-  main: {},
+  main: {
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields2: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+      {
+        id: "3",
+      },
+    ],
+  },
 } satisfies Record<string, Partial<NewPropertyViewProps>>;

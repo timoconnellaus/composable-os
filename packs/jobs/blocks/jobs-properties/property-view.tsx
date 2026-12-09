@@ -2,6 +2,7 @@
 import { formatMinor } from "@composable-os/client";
 import { EllipsisIcon } from "lucide-react";
 import type { ComponentProps } from "react";
+import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { PartyCard } from "../ui-party-card/party-card.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
@@ -40,6 +41,16 @@ export interface PropertyViewRecordTab {
   hasCount: boolean;
 }
 
+export interface PropertyViewWorkRow3 {
+  id: string;
+}
+
+export interface PropertyViewQueueGroup {
+  id: string;
+  count: number;
+  workRows: PropertyViewWorkRow3[];
+}
+
 export interface PropertyViewProps {
   firstOrder?: boolean;
   title: string;
@@ -57,12 +68,11 @@ export interface PropertyViewProps {
   detail3: string;
   name3: string;
   note3: string;
-  subtitle: string;
+  count3: string;
   recordTabs: PropertyViewRecordTab[];
-  count3: number;
+  subtitle: string;
+  queueGroups: PropertyViewQueueGroup[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
-  recordLayoutRecordTabsBar?: ComponentProps<typeof PartyCard>["recordTabsBar"];
-  recordLayoutRecordHeader?: ComponentProps<typeof PartyCard>["recordHeader"];
 }
 
 export function PropertyView({
@@ -82,12 +92,11 @@ export function PropertyView({
   detail3,
   name3,
   note3,
-  subtitle,
-  recordTabs,
   count3,
+  recordTabs,
+  subtitle,
+  queueGroups,
   recordHeaderBackHref,
-  recordLayoutRecordTabsBar,
-  recordLayoutRecordHeader,
 }: PropertyViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -371,26 +380,73 @@ export function PropertyView({
                 />
               </>
             }
-            recordHeader={recordLayoutRecordHeader}
-            recordTabsBar={recordLayoutRecordTabsBar}
+            recordHeader={
+              <RecordHeader
+                className="self-stretch"
+                avatar="square"
+                title={"3/41 Wardell Road, Dulwich Hill" /* TODO-words */}
+                subtitle={"Cooks River Realty · 6 work orders since November 2025" /* TODO-words */}
+                backLabel={"Properties" /* TODO-words */}
+                back
+                backHref={recordHeaderBackHref}
+                hasSubtitle
+                hasBadge
+                badge={<Badge variant="secondary">{count3}</Badge>}
+                actions={
+                  <>
+                    <Button className="h-8" variant="default" size="sm">
+                      {"New work order" /* TODO-words */}
+                    </Button>
+                    <Button className="w-8 shrink-0 h-8" variant="outline" size="icon">
+                      <EllipsisIcon />
+                    </Button>
+                  </>
+                }
+                hasBanner={false}
+              />
+            }
+            recordTabsBar={
+              <RecordTabsBar
+                className="self-stretch"
+                tabs={
+                  <Tabs className="contents">
+                    <TabsList variant="line" className="contents">
+                      {recordTabs.map((recordTab) => (
+                        <RecordTab
+                          key={recordTab.id}
+                          className="h-9"
+                          active={recordTab.active}
+                          size="default"
+                          count={recordTab.count}
+                          hasCount={recordTab.hasCount}
+                          label={recordTab.label}
+                        />
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                }
+              />
+            }
           />
         )}
         {firstOrder && (
           <RecordLayout
             className="min-h-0 flex-1 self-stretch max-md:hidden max-md:hidden"
-            main={
+            main={queueGroups.map((queueGroup) => (
               <QueueGroup
+                key={queueGroup.id}
                 className="self-stretch"
                 tone="plain"
                 hasNote={false}
                 label={"Open work order" /* TODO-words */}
-                rows={
+                rows={queueGroup.workRows.map((workRow) => (
                   <WorkRow
+                    key={workRow.id}
                     className="self-stretch"
                     state="default"
                     divider={false}
-                    fact2={"Limit $400" /* TODO-words */}
-                    fact3={"Tenant texted Mon" /* TODO-words */}
+                    fact2="Limit $400"
+                    fact3="Tenant texted Mon"
                     hasAction={false}
                     hasAttention={false}
                     hasFact1={false}
@@ -398,14 +454,14 @@ export function PropertyView({
                     hasFact3
                     hasLine
                     hasName={false}
-                    line={"WO‑48190 · not booked yet" /* TODO-words */}
+                    line="WO‑48190 · not booked yet"
                     strongFact2={false}
-                    title={"Blocked shower drain" /* TODO-words */}
+                    title="Blocked shower drain"
                   />
-                }
-                count={count3}
+                ))}
+                count={queueGroup.count}
               />
-            }
+            ))}
             side={
               <>
                 <PartyCard
@@ -460,8 +516,53 @@ export function PropertyView({
                 />
               </>
             }
-            recordHeader={recordLayoutRecordHeader}
-            recordTabsBar={recordLayoutRecordTabsBar}
+            recordHeader={
+              <RecordHeader
+                className="self-stretch"
+                avatar="square"
+                title={"5/212 Enmore Road, Enmore" /* TODO-words */}
+                subtitle={"Inner West Property Co · first work order here" /* TODO-words */}
+                backLabel={"Properties" /* TODO-words */}
+                back
+                backHref={recordHeaderBackHref}
+                hasSubtitle
+                hasBadge
+                badge={<Badge variant="secondary">{count}</Badge>}
+                actions={
+                  <>
+                    <Button className="h-8" variant="default" size="sm">
+                      {"New work order" /* TODO-words */}
+                    </Button>
+                    <Button className="w-8 shrink-0 h-8" variant="outline" size="icon">
+                      <EllipsisIcon />
+                    </Button>
+                  </>
+                }
+                hasBanner={false}
+              />
+            }
+            recordTabsBar={
+              <RecordTabsBar
+                className="self-stretch"
+                tabs={
+                  <Tabs className="contents">
+                    <TabsList variant="line" className="contents">
+                      {recordTabs.map((recordTab) => (
+                        <RecordTab
+                          key={recordTab.id}
+                          className="h-9"
+                          active={recordTab.active}
+                          size="default"
+                          count={recordTab.count}
+                          hasCount={recordTab.hasCount}
+                          label={recordTab.label}
+                        />
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                }
+              />
+            }
           />
         )}
       </>

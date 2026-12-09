@@ -6,6 +6,71 @@ import type { WorkOrdersViewProps } from "../../../../packs/jobs/blocks/jobs-wor
 export const fixture = {
   /** Frame 12265. */
   main: {
+    queueGroups: [
+      {
+        id: "1",
+        count: "Order received",
+        workRows: [
+          {
+            id: "1",
+            fact1: "Inner West WO‑48213",
+            fact2: "Limit $500",
+            fact3: "Order emailed today 8:12 am",
+            line: "17 Albermarle Street, Newtown",
+            name: "Jack Morrison",
+            title: "Hot water system leaking at the base",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "Cooks River M‑2291",
+            fact2: "Limit $350",
+            fact3: "Order emailed today 7:48 am",
+            line: "3/41 Wardell Road, Dulwich Hill",
+            name: "Amy Tran",
+            title: "Toilet cistern runs constantly",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "Belle & Hart BH‑11907",
+            fact2: "Limit $300",
+            fact3: "Order typed in Mon 4:40 pm",
+            line: "88 Marion Street, Leichhardt",
+            name: "Chloe Davies",
+            title: "Kitchen mixer tap dripping",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
+      },
+    ],
     workRows: [
       {
         id: "1",
@@ -176,6 +241,8 @@ export const fixture = {
         hasAttention: false,
       },
     ],
+    title9: "Hot water system leaking at the base",
+    title13: "Hot water system leaking at the base",
     workRows7: [
       {
         id: "1",
@@ -209,11 +276,84 @@ export const fixture = {
         title: "Kitchen mixer tap dripping",
         state: "default",
         divider: true,
+      },
+    ],
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
       },
     ],
   },
   /** Frame 12804. */
   mainPhone: {
+    queueGroups: [
+      {
+        id: "1",
+        count: "Order received",
+        workRows: [
+          {
+            id: "1",
+            fact1: "Inner West WO‑48213",
+            fact2: "Limit $500",
+            fact3: "Order emailed today 8:12 am",
+            line: "17 Albermarle Street, Newtown",
+            name: "Jack Morrison",
+            title: "Hot water system leaking at the base",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "Cooks River M‑2291",
+            fact2: "Limit $350",
+            fact3: "Order emailed today 7:48 am",
+            line: "3/41 Wardell Road, Dulwich Hill",
+            name: "Amy Tran",
+            title: "Toilet cistern runs constantly",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "Belle & Hart BH‑11907",
+            fact2: "Limit $300",
+            fact3: "Order typed in Mon 4:40 pm",
+            line: "88 Marion Street, Leichhardt",
+            name: "Chloe Davies",
+            title: "Kitchen mixer tap dripping",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
+      },
+    ],
     workRows: [
       {
         id: "1",
@@ -384,6 +524,8 @@ export const fixture = {
         hasAttention: false,
       },
     ],
+    title9: "Hot water system leaking at the base",
+    title13: "Hot water system leaking at the base",
     workRows7: [
       {
         id: "1",
@@ -417,11 +559,84 @@ export const fixture = {
         title: "Kitchen mixer tap dripping",
         state: "default",
         divider: true,
+      },
+    ],
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
       },
     ],
   },
   /** Frame 13228. */
   newOpen: {
+    queueGroups: [
+      {
+        id: "1",
+        count: "Order received",
+        workRows: [
+          {
+            id: "1",
+            fact1: "Inner West WO‑48213",
+            fact2: "Limit $500",
+            fact3: "Order emailed today 8:12 am",
+            line: "17 Albermarle Street, Newtown",
+            name: "Jack Morrison",
+            title: "Hot water system leaking at the base",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "Cooks River M‑2291",
+            fact2: "Limit $350",
+            fact3: "Order emailed today 7:48 am",
+            line: "3/41 Wardell Road, Dulwich Hill",
+            name: "Amy Tran",
+            title: "Toilet cistern runs constantly",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "Belle & Hart BH‑11907",
+            fact2: "Limit $300",
+            fact3: "Order typed in Mon 4:40 pm",
+            line: "88 Marion Street, Leichhardt",
+            name: "Chloe Davies",
+            title: "Kitchen mixer tap dripping",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
+      },
+    ],
     workRows: [
       {
         id: "1",
@@ -582,6 +797,8 @@ export const fixture = {
         hasAttention: false,
       },
     ],
+    title9: "Hot water system leaking at the base",
+    title13: "Hot water system leaking at the base",
     workRows7: [
       {
         id: "1",
@@ -615,12 +832,85 @@ export const fixture = {
         title: "Kitchen mixer tap dripping",
         state: "default",
         divider: true,
+      },
+    ],
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
       },
     ],
     newOpen: true,
   },
   /** Frame 14472. */
   newOpenPhone: {
+    queueGroups: [
+      {
+        id: "1",
+        count: "Order received",
+        workRows: [
+          {
+            id: "1",
+            fact1: "Inner West WO‑48213",
+            fact2: "Limit $500",
+            fact3: "Order emailed today 8:12 am",
+            line: "17 Albermarle Street, Newtown",
+            name: "Jack Morrison",
+            title: "Hot water system leaking at the base",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "Cooks River M‑2291",
+            fact2: "Limit $350",
+            fact3: "Order emailed today 7:48 am",
+            line: "3/41 Wardell Road, Dulwich Hill",
+            name: "Amy Tran",
+            title: "Toilet cistern runs constantly",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "Belle & Hart BH‑11907",
+            fact2: "Limit $300",
+            fact3: "Order typed in Mon 4:40 pm",
+            line: "88 Marion Street, Leichhardt",
+            name: "Chloe Davies",
+            title: "Kitchen mixer tap dripping",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
+      },
+    ],
     workRows: [
       {
         id: "1",
@@ -781,6 +1071,8 @@ export const fixture = {
         hasAttention: false,
       },
     ],
+    title9: "Hot water system leaking at the base",
+    title13: "Hot water system leaking at the base",
     workRows7: [
       {
         id: "1",
@@ -816,10 +1108,83 @@ export const fixture = {
         divider: true,
       },
     ],
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
     newOpen: true,
   },
   /** Frame 13856. */
   approvalOpen: {
+    queueGroups: [
+      {
+        id: "1",
+        count: "Order received",
+        workRows: [
+          {
+            id: "1",
+            fact1: "Inner West WO‑48213",
+            fact2: "Limit $500",
+            fact3: "Order emailed today 8:12 am",
+            line: "17 Albermarle Street, Newtown",
+            name: "Jack Morrison",
+            title: "Hot water system leaking at the base",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "Cooks River M‑2291",
+            fact2: "Limit $350",
+            fact3: "Order emailed today 7:48 am",
+            line: "3/41 Wardell Road, Dulwich Hill",
+            name: "Amy Tran",
+            title: "Toilet cistern runs constantly",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "Belle & Hart BH‑11907",
+            fact2: "Limit $300",
+            fact3: "Order typed in Mon 4:40 pm",
+            line: "88 Marion Street, Leichhardt",
+            name: "Chloe Davies",
+            title: "Kitchen mixer tap dripping",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    description: "12 Constitution Road, Dulwich Hill · Cooks River M‑2279",
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
+      },
+    ],
     workRows: [
       {
         id: "1",
@@ -998,6 +1363,16 @@ export const fixture = {
         divider: true,
       },
     ],
+    title9: "Burst flexi hose, vanity water damaged",
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    title13: "Burst flexi hose, vanity water damaged",
     workRows8: [
       {
         id: "1",
@@ -1029,6 +1404,71 @@ export const fixture = {
   },
   /** Frame 14880. */
   approvalOpenPhone: {
+    queueGroups: [
+      {
+        id: "1",
+        count: "Order received",
+        workRows: [
+          {
+            id: "1",
+            fact1: "Inner West WO‑48213",
+            fact2: "Limit $500",
+            fact3: "Order emailed today 8:12 am",
+            line: "17 Albermarle Street, Newtown",
+            name: "Jack Morrison",
+            title: "Hot water system leaking at the base",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "Cooks River M‑2291",
+            fact2: "Limit $350",
+            fact3: "Order emailed today 7:48 am",
+            line: "3/41 Wardell Road, Dulwich Hill",
+            name: "Amy Tran",
+            title: "Toilet cistern runs constantly",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "Belle & Hart BH‑11907",
+            fact2: "Limit $300",
+            fact3: "Order typed in Mon 4:40 pm",
+            line: "88 Marion Street, Leichhardt",
+            name: "Chloe Davies",
+            title: "Kitchen mixer tap dripping",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    description: "12 Constitution Road, Dulwich Hill · Cooks River M‑2279",
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
+      },
+    ],
     workRows: [
       {
         id: "1",
@@ -1207,6 +1647,16 @@ export const fixture = {
         divider: true,
       },
     ],
+    title9: "Burst flexi hose, vanity water damaged",
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    title13: "Burst flexi hose, vanity water damaged",
     workRows8: [
       {
         id: "1",
@@ -1337,6 +1787,8 @@ export const fixture = {
       },
     ],
     count4: 2,
+    title9: "Hot water system leaking at the base",
+    description: "Typed in from a call or an email",
     workRows5: [
       {
         id: "1",
@@ -1383,6 +1835,7 @@ export const fixture = {
       },
     ],
     count6: 2,
+    title13: "Hot water system leaking at the base",
     workRows7: [
       {
         id: "1",
@@ -1441,6 +1894,78 @@ export const fixture = {
         title: "Hot water unit past repair, replace",
         divider: true,
         hasAttention: false,
+      },
+    ],
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    queueGroups: [
+      {
+        id: "1",
+        count: "Order received",
+        workRows: [
+          {
+            id: "1",
+            fact1: "Inner West WO‑48213",
+            fact2: "Limit $500",
+            fact3: "Order emailed today 8:12 am",
+            line: "17 Albermarle Street, Newtown",
+            name: "Jack Morrison",
+            title: "Hot water system leaking at the base",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "Cooks River M‑2291",
+            fact2: "Limit $350",
+            fact3: "Order emailed today 7:48 am",
+            line: "3/41 Wardell Road, Dulwich Hill",
+            name: "Amy Tran",
+            title: "Toilet cistern runs constantly",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "Belle & Hart BH‑11907",
+            fact2: "Limit $300",
+            fact3: "Order typed in Mon 4:40 pm",
+            line: "88 Marion Street, Leichhardt",
+            name: "Chloe Davies",
+            title: "Kitchen mixer tap dripping",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
       },
     ],
     typed: true,
@@ -1546,6 +2071,8 @@ export const fixture = {
       },
     ],
     count4: 2,
+    title9: "Hot water system leaking at the base",
+    description: "Typed in from a call or an email",
     workRows5: [
       {
         id: "1",
@@ -1592,6 +2119,7 @@ export const fixture = {
       },
     ],
     count6: 2,
+    title13: "Hot water system leaking at the base",
     workRows7: [
       {
         id: "1",
@@ -1650,12 +2178,149 @@ export const fixture = {
         title: "Hot water unit past repair, replace",
         divider: true,
         hasAttention: false,
+      },
+    ],
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
+      },
+    ],
+    queueGroups: [
+      {
+        id: "1",
+        count: "Order received",
+        workRows: [
+          {
+            id: "1",
+            fact1: "Inner West WO‑48213",
+            fact2: "Limit $500",
+            fact3: "Order emailed today 8:12 am",
+            line: "17 Albermarle Street, Newtown",
+            name: "Jack Morrison",
+            title: "Hot water system leaking at the base",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "Cooks River M‑2291",
+            fact2: "Limit $350",
+            fact3: "Order emailed today 7:48 am",
+            line: "3/41 Wardell Road, Dulwich Hill",
+            name: "Amy Tran",
+            title: "Toilet cistern runs constantly",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "Belle & Hart BH‑11907",
+            fact2: "Limit $300",
+            fact3: "Order typed in Mon 4:40 pm",
+            line: "88 Marion Street, Leichhardt",
+            name: "Chloe Davies",
+            title: "Kitchen mixer tap dripping",
+            divider: true,
+          },
+        ],
       },
     ],
     typed: true,
   },
   /** Frame 17368. */
   empty: {
+    queueGroups: [
+      {
+        id: "1",
+        count: "Order received",
+        workRows: [
+          {
+            id: "1",
+            fact1: "Inner West WO‑48213",
+            fact2: "Limit $500",
+            fact3: "Order emailed today 8:12 am",
+            line: "17 Albermarle Street, Newtown",
+            name: "Jack Morrison",
+            title: "Hot water system leaking at the base",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "Cooks River M‑2291",
+            fact2: "Limit $350",
+            fact3: "Order emailed today 7:48 am",
+            line: "3/41 Wardell Road, Dulwich Hill",
+            name: "Amy Tran",
+            title: "Toilet cistern runs constantly",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "Belle & Hart BH‑11907",
+            fact2: "Limit $300",
+            fact3: "Order typed in Mon 4:40 pm",
+            line: "88 Marion Street, Leichhardt",
+            name: "Chloe Davies",
+            title: "Kitchen mixer tap dripping",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
+      },
+    ],
     workRows: [
       {
         id: "1",
@@ -1826,6 +2491,8 @@ export const fixture = {
         hasAttention: false,
       },
     ],
+    title9: "Hot water system leaking at the base",
+    title13: "Hot water system leaking at the base",
     workRows7: [
       {
         id: "1",
@@ -1859,12 +2526,85 @@ export const fixture = {
         title: "Kitchen mixer tap dripping",
         state: "default",
         divider: true,
+      },
+    ],
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
       },
     ],
     empty: true,
   },
   /** Frame 17590. */
   emptyPhone: {
+    queueGroups: [
+      {
+        id: "1",
+        count: "Order received",
+        workRows: [
+          {
+            id: "1",
+            fact1: "Inner West WO‑48213",
+            fact2: "Limit $500",
+            fact3: "Order emailed today 8:12 am",
+            line: "17 Albermarle Street, Newtown",
+            name: "Jack Morrison",
+            title: "Hot water system leaking at the base",
+            divider: false,
+          },
+          {
+            id: "2",
+            fact1: "Cooks River M‑2291",
+            fact2: "Limit $350",
+            fact3: "Order emailed today 7:48 am",
+            line: "3/41 Wardell Road, Dulwich Hill",
+            name: "Amy Tran",
+            title: "Toilet cistern runs constantly",
+            divider: true,
+          },
+          {
+            id: "3",
+            fact1: "Belle & Hart BH‑11907",
+            fact2: "Limit $300",
+            fact3: "Order typed in Mon 4:40 pm",
+            line: "88 Marion Street, Leichhardt",
+            name: "Chloe Davies",
+            title: "Kitchen mixer tap dripping",
+            divider: true,
+          },
+        ],
+      },
+    ],
+    description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
+    fields3: [
+      {
+        id: "1",
+        fields: [
+          {
+            id: "1",
+          },
+          {
+            id: "2",
+          },
+        ],
+        hasDescription: false,
+      },
+      {
+        id: "2",
+        fields: [
+          {
+            id: "3",
+          },
+          {
+            id: "4",
+          },
+        ],
+        hasDescription: true,
+      },
+    ],
     workRows: [
       {
         id: "1",
@@ -2035,6 +2775,8 @@ export const fixture = {
         hasAttention: false,
       },
     ],
+    title9: "Hot water system leaking at the base",
+    title13: "Hot water system leaking at the base",
     workRows7: [
       {
         id: "1",
@@ -2068,6 +2810,14 @@ export const fixture = {
         title: "Kitchen mixer tap dripping",
         state: "default",
         divider: true,
+      },
+    ],
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
       },
     ],
     empty: true,

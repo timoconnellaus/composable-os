@@ -188,7 +188,7 @@ export function InvoicesView({
                     number={number}
                   />
                   <InvoicePartyPhone
-                    className="h-42 self-stretch *:self-stretch w-auto"
+                    className="md:h-auto self-stretch *:self-stretch w-auto"
                     content={
                       <>
                         <DetailItem
@@ -205,7 +205,7 @@ export function InvoicesView({
                     }
                   />
                   <InvoicePartyPhone
-                    className="h-37 self-stretch *:self-stretch w-auto"
+                    className="md:h-auto self-stretch *:self-stretch w-auto"
                     content={
                       <>
                         <DetailItem
@@ -222,7 +222,7 @@ export function InvoicesView({
                     }
                   />
                   <InvoiceLines
-                    className="h-68.5 self-stretch *:self-stretch w-auto"
+                    className="md:h-auto self-stretch *:self-stretch w-auto"
                     content={
                       <>
                         <MoneyLine
@@ -400,7 +400,7 @@ export function InvoicesView({
                           number={number}
                         />
                         <InvoiceParty
-                          className="h-24.5 self-stretch *:self-stretch w-auto"
+                          className="md:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -417,7 +417,7 @@ export function InvoicesView({
                           }
                         />
                         <InvoiceParty
-                          className="h-24.5 self-stretch *:self-stretch w-auto"
+                          className="md:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -434,7 +434,7 @@ export function InvoicesView({
                           }
                         />
                         <InvoiceLines
-                          className="h-68.5 self-stretch *:self-stretch w-auto"
+                          className="md:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <MoneyLine
@@ -503,7 +503,7 @@ export function InvoicesView({
                     }
                   />
                   <PaneActions
-                    className="h-9 self-stretch"
+                    className="md:h-auto self-stretch"
                     layout="row"
                     content={
                       <>
@@ -664,7 +664,7 @@ export function InvoicesView({
                           number={number}
                         />
                         <InvoiceParty
-                          className="h-24.5 self-stretch *:self-stretch w-auto"
+                          className="md:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -681,7 +681,7 @@ export function InvoicesView({
                           }
                         />
                         <InvoiceParty
-                          className="h-24.5 self-stretch *:self-stretch w-auto"
+                          className="md:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <DetailItem
@@ -698,7 +698,7 @@ export function InvoicesView({
                           }
                         />
                         <InvoiceLines
-                          className="h-68.5 self-stretch *:self-stretch w-auto"
+                          className="md:h-auto self-stretch *:self-stretch w-auto"
                           content={
                             <>
                               <MoneyLine
@@ -871,7 +871,7 @@ export function InvoicesView({
                     </AlertDescription>
                   </Alert>
                   <PaneActions
-                    className="h-9 self-stretch"
+                    className="md:h-auto self-stretch"
                     layout="row"
                     content={
                       <Button className="h-9" variant="default" size="default">
@@ -941,6 +941,11 @@ export function InvoicesView({
           )}
         </>
       </div>
+      {sent && (
+        <div className="contents max-md:hidden">
+          {/* On the action that raises it: toast.success("Invoice INV‑1042 sent to Inner West Property Co" /* TODO-words * /, { description: "", action: undoAction }) */}
+        </div>
+      )}
     </div>
   );
 }

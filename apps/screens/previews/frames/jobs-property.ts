@@ -6,13 +6,22 @@ import type { PropertyViewProps } from "../../../../packs/jobs/blocks/jobs-prope
 export const fixture = {
   /** Frame 43372. */
   main: {
-    count3: 1,
+    queueGroups: [
+      {
+        id: "1",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+          },
+        ],
+      },
+    ],
     detail: "0412 555 018",
     name: "Amy Tran",
     detail2: "Pays through Cooks River Realty",
     name2: "Robert Whitlam",
-    subtitle: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
-    title: "3/41 Wardell Road, Dulwich Hill",
+    count: "Toilet cistern",
     recordTabs: [
       {
         id: "1",
@@ -35,6 +44,8 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    subtitle: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
+    title: "3/41 Wardell Road, Dulwich Hill",
     workRows: [
       {
         id: "1",
@@ -61,7 +72,6 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Toilet cistern",
     workRows2: [
       {
         id: "1",
@@ -94,14 +104,48 @@ export const fixture = {
     detail3: "Nadia Haddad · 0403 555 611",
     name3: "Cooks River Realty",
     note3: "Usual spending limit $350",
+    count3: "2 open work orders",
   },
   /** Frame 45283. */
   mainPhone: {
-    count3: 1,
+    queueGroups: [
+      {
+        id: "1",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+          },
+        ],
+      },
+    ],
     detail: "0412 555 018",
     name: "Amy Tran",
     detail2: "Pays through Cooks River Realty",
     name2: "Robert Whitlam",
+    count: "Toilet cistern",
+    recordTabs: [
+      {
+        id: "1",
+        label: "Work orders",
+        active: true,
+        count: "6",
+        hasCount: true,
+      },
+      {
+        id: "2",
+        label: "Photos",
+        active: false,
+        count: "23",
+        hasCount: true,
+      },
+      {
+        id: "3",
+        label: "History",
+        active: false,
+        hasCount: false,
+      },
+    ],
     workRows: [
       {
         id: "1",
@@ -128,7 +172,6 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Toilet cistern",
     workRows2: [
       {
         id: "1",
@@ -161,30 +204,9 @@ export const fixture = {
     detail3: "Nadia Haddad · 0403 555 611",
     name3: "Cooks River Realty",
     note3: "Usual spending limit $350",
+    count3: "2 open work orders",
     subtitle: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
     title: "3/41 Wardell Road, Dulwich Hill",
-    recordTabs: [
-      {
-        id: "1",
-        label: "Work orders",
-        active: true,
-        count: "6",
-        hasCount: true,
-      },
-      {
-        id: "2",
-        label: "Photos",
-        active: false,
-        count: "23",
-        hasCount: true,
-      },
-      {
-        id: "3",
-        label: "History",
-        active: false,
-        hasCount: false,
-      },
-    ],
   },
   /** Frame 43855. */
   firstOrder: {
@@ -195,15 +217,14 @@ export const fixture = {
         id: "1",
         label: "Work orders",
         active: true,
-        count: "6",
+        count: "1",
         hasCount: true,
       },
       {
         id: "2",
         label: "Photos",
         active: false,
-        count: "23",
-        hasCount: true,
+        hasCount: false,
       },
       {
         id: "3",
@@ -238,7 +259,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Toilet cistern",
+    count: "1 open work order",
     workRows2: [
       {
         id: "1",
@@ -275,7 +296,18 @@ export const fixture = {
     detail3: "Nadia Haddad · 0403 555 611",
     name3: "Cooks River Realty",
     note3: "Usual spending limit $350",
-    count3: 1,
+    count3: "2 open work orders",
+    queueGroups: [
+      {
+        id: "1",
+        count: 1,
+        workRows: [
+          {
+            id: "1",
+          },
+        ],
+      },
+    ],
     firstOrder: true,
   },
 } satisfies Record<string, Partial<PropertyViewProps>>;

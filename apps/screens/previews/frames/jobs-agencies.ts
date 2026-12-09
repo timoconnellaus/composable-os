@@ -39,6 +39,38 @@ export const fixture = {
       },
     ],
     count2: 2,
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields2: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields3: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields4: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
   },
   /** Frame 52344. */
   mainPhone: {
@@ -75,6 +107,38 @@ export const fixture = {
       },
     ],
     count2: 2,
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields2: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields3: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields4: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
   },
   /** Frame 51965. */
   newOpen: {
@@ -111,6 +175,38 @@ export const fixture = {
       },
     ],
     count2: 2,
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields2: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields3: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields4: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
     newOpen: true,
   },
   /** Frame 53553. */
@@ -148,6 +244,38 @@ export const fixture = {
       },
     ],
     count2: 2,
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields2: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields3: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields4: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
     newOpen: true,
   },
   /** Frame 53825. */
@@ -185,6 +313,38 @@ export const fixture = {
       },
     ],
     count2: 2,
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields2: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields3: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields4: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
     empty: true,
   },
   /** Frame 54048. */
@@ -222,6 +382,38 @@ export const fixture = {
       },
     ],
     count2: 2,
+    fields: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields2: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields3: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
+    fields4: [
+      {
+        id: "1",
+      },
+      {
+        id: "2",
+      },
+    ],
     empty: true,
   },
 } satisfies Record<string, Partial<AgenciesViewProps>>;
