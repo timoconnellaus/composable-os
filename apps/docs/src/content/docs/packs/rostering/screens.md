@@ -121,13 +121,19 @@ Web. The regular week (stage 45 step 7), for someone who rosters: every class se
 
 Web. Pay (stage 45 step 7), for someone who handles pay, a person only: the pay periods, who is counted and how, a period's hours and shifts per person and kind of work with each shift's evidence (its class list taken, by whom, flagged when not by its person), locking a period that has ended, reopening one with why, and its CSV for payroll. [The block](/reference/blocks/rostering-pay/).
 
-<img class="cos-screen" src="/screens/rostering-pay.png" alt="rostering-pay, drawn with dummy data" width="900" height="830" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-pay.png" alt="rostering-pay, drawn with dummy data" width="900" height="1310" loading="lazy" decoding="async" />
 
 ### rostering-qualifications
 
 Web. Qualifications (stage 45 step 7), for someone who rosters: people down, kinds of work across (each class type, each duty), a tick each. [The block](/reference/blocks/rostering-qualifications/).
 
 <img class="cos-screen" src="/screens/rostering-qualifications.png" alt="rostering-qualifications, drawn with dummy data" width="900" height="462" loading="lazy" decoding="async" />
+
+### rostering-time
+
+Web. Timesheets (stage 96 step 4): the time waiting for approval, a row a person, sorted into longer than rostered, shorter than rostered and as rostered. [The block](/reference/blocks/rostering-time/).
+
+<img class="cos-screen" src="/screens/rostering-time.png" alt="rostering-time, drawn with dummy data" width="1440" height="611" loading="lazy" decoding="async" />
 
 ### rostering-week
 
