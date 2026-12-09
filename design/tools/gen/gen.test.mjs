@@ -2733,6 +2733,25 @@ describe("a shape the command names (--draw)", () => {
   });
 });
 
+describe("a website's drawn code (--draw qr)", () => {
+  it("draws the Check-in code's QR frame as a place the caller fills, not a refused shape", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "90146",
+      name: "WebsiteMyCodeView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      phone: "90147",
+      draw: "qr",
+      out: "packs/bookings/blocks/bookings-check-in-code/my-code-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/\n {2}qr: ReactNode;/);
+    expect(r.code).toContain("{qr}");
+  });
+});
+
 describe("an icon a part's property shows in a slot frame (stage 96 step 9)", () => {
   it("draws the icon the instance swapped in, not the part's default", () => {
     // gym.figcraft 86724: the Alert's icon-slot frame (visible: icon) holds icon/circle-check.
