@@ -1423,8 +1423,23 @@ export function overlaysOfFrame(doc, frame) {
   return overlaysOver(doc, frame, kids) ?? [];
 }
 
+/** Whether an instance shows one of the product file's own parts (not the library's). */
+function isProductPart(doc, n) {
+  if (n.type !== "instance") return false;
+  const info = componentOf(doc, n);
+  if (!info) return false;
+  return !doc.fromLibrary.has(info.comp.id) && !doc.fromLibrary.has(info.set?.id);
+}
+
 /** An overlay part, open: built as a part, given open when it takes it, sized by itself. */
 export function openPart(ctx, n, key) {
+  // With --unwrap, a product part around one overlay part (the gym's Class sheet around its
+  // ItemSheet) opens that part, drawn with the product part's layers.
+  if (ctx.opts.unwrap && ctx.mode === "screen" && isProductPart(ctx.doc, n)) {
+    const kids = children(ctx.doc, n).filter((k) => k.visible !== false);
+    if (kids.length === 1 && overlayKind(ctx.doc, kids[0]) === "part")
+      return openPart(ctx, { ...kids[0], child_layout: undefined }, key);
+  }
   const part = build(ctx, n, { parentLayout: null, key: `${key}#open` });
   if (!part) return null;
   part.tokens = [];
@@ -1635,9 +1650,15 @@ function sampleOf(d, sample) {
   return s;
 }
 
-/** An instance: our code part through its link, never inlined. */
+/**
+ * An instance: our code part through its link, never inlined. With --unwrap, a screen draws a part
+ * of its product file's own (a body, a timetable placed on many screens) as its own layers, so the
+ * screen's rows in it are the screen's data; the library's parts stay parts.
+ */
 function buildPart(ctx, n, el, parentLayout) {
   const doc = ctx.doc;
+  if (ctx.opts.unwrap && ctx.mode === "screen" && isProductPart(doc, n))
+    return build(ctx, { ...n, type: "frame" }, { parentLayout, key: el.key });
   const info = componentOf(doc, n);
   if (!info) {
     fault(ctx, "unlinked-instance", n, "an instance of a component the file lacks");
@@ -1938,6 +1959,29 @@ function buildPart(ctx, n, el, parentLayout) {
     if (!built) continue;
     values[attr] = { elements: [built], slotFrame: held };
     el.template = el.template.replace(`${attr}={…}`, `${attr}={${attr}}`);
+  }
+  // A part whose children are parts (a Field: its label, its input or select, its description)
+  // leaves its children to the code ({…} between its tags): they are the instance's own parts, as
+  // the design draws them, each through its own link.
+  if (/>\{…\}</.test(el.template ?? "") && !("children" in values)) {
+    const kids = children(doc, n).filter(
+      (k) => k.visible !== false && shownIn(doc, k, n, given, defs),
+    );
+    if (kids.length && kids.every((k) => k.type === "instance")) {
+      const built = kids
+        .map((k, i) =>
+          build(ctx, k, {
+            parentLayout: n.layout,
+            key: `${el.key}/children/${k.name ?? "part"}#${i + 1}`,
+            inSlot: true,
+          }),
+        )
+        .filter(Boolean);
+      if (built.length) {
+        values.children = { elements: built, slotFrame: n };
+        el.template = el.template.replace(/>\{…\}</, ">{children}<");
+      }
+    }
   }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
   el.names = [];

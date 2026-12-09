@@ -2072,6 +2072,14 @@ export default defineExtension({
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
     },
+    // Today's classes on Today (stage 96 step 7): still to run and done, from the day view. Placed
+    // in no menu: Today lists it (apps/app's TODAY_SCREENS) for whoever reads the day.
+    today: {
+      label: "Today's classes",
+      block: "bookings-today",
+      export: "TodayClasses",
+      opens: ["day"],
+    },
   },
   // Today's classes on a screen on the wall (stage 83 step 5; decision 17): from the booking
   // system's loaded timetable, about no one person, so the TV's remote may choose it.
