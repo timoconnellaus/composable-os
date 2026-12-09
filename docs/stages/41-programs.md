@@ -36,7 +36,7 @@ is Ghetto Movement. Courses ([stage 42](../roadmap.md)) builds on this stage.
 Follow-ups since, each in its own "As built" section below: AI publish requests (PR #191), fast
 logging on a phone (PR #377), past sessions in the app (PR #389), a safe, repeatable import
 (PR #391), the coach role and class types for a member's client (PR #392), programs as data with no
-text form (owner, 2026-12-09; branch `programs-no-text`).
+text form (owner, 2026-12-09; PR #855).
 
 ## Goal
 
