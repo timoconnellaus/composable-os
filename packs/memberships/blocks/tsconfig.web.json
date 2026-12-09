@@ -18,6 +18,8 @@
     "memberships-plans/*.tsx",
     "memberships-passes/*.tsx",
     "memberships-mine/*.tsx",
-    "memberships-staff-holdings/*.tsx"
+    "memberships-staff-holdings/*.tsx",
+    "memberships-queue/*.tsx",
+    "memberships-queue/*.ts"
   ]
 }

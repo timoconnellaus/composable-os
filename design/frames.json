@@ -20,6 +20,11 @@
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-home/home-view.tsx#TeamHomeView",
       "fixture": "apps/screens/previews/frames/rostering-home.ts"
+    },
+    "memberships-queue": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/memberships/blocks/memberships-queue/queue-view.tsx#MembershipsQueueView",
+      "fixture": "apps/screens/previews/frames/memberships-queue.ts"
     }
   },
   "frames": [
@@ -99,6 +104,43 @@
       "screen": "rostering-home",
       "state": "mainPhone",
       "theme": "dark"
+    },
+    {
+      "id": "93947",
+      "screen": "memberships-queue",
+      "state": "main"
+    },
+    {
+      "id": "97125",
+      "screen": "memberships-queue",
+      "state": "mainPhone"
+    },
+    {
+      "id": "103803",
+      "screen": "memberships-queue",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "104196",
+      "screen": "memberships-queue",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "96671",
+      "screen": "memberships-queue",
+      "state": "empty"
+    },
+    {
+      "id": "95309",
+      "screen": "memberships-queue",
+      "state": "pause"
+    },
+    {
+      "id": "95763",
+      "screen": "memberships-queue",
+      "state": "pauseTooLong"
     }
   ]
 }

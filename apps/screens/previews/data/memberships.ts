@@ -230,3 +230,71 @@ export const staffPassTypes: Out<"record.list"> = {
     .sort((a, b) => String(a.values.title).localeCompare(String(b.values.title))),
   nextCursor: null,
 };
+
+/** The memberships that need someone, as the staff's subscription list answers (the queue). */
+export const queueSubscriptions: Out<"subscription.list"> = {
+  items: [
+    {
+      ...subscription,
+      id: "sub_q1",
+      state: "past_due",
+      holderPersonId: "p_21",
+      failingSince: at("06:00", "2026-02-27"),
+    },
+    {
+      ...subscription,
+      id: "sub_q2",
+      state: "past_due",
+      planTitle: "Unlimited",
+      amount: 7900,
+      holderPersonId: "p_22",
+      actionUrl: "https://pay.example.com/confirm",
+    },
+    {
+      ...subscription,
+      id: "sub_q3",
+      state: "incomplete",
+      holderPersonId: "p_23",
+      createdAt: at("11:20", "2026-02-28"),
+    },
+    {
+      ...subscription,
+      id: "sub_q4",
+      cancelAtPeriodEnd: true,
+      holderPersonId: "p_24",
+    },
+    {
+      ...subscription,
+      id: "sub_q5",
+      state: "paused",
+      planTitle: "Unlimited",
+      amount: 7900,
+      holderPersonId: "p_25",
+      change: {
+        id: "chg_q5",
+        kind: "pause",
+        state: "applied",
+        toPlanId: null,
+        toPlanTitle: null,
+        toAmount: null,
+        pauseFrom: at("00:00", "2026-02-23"),
+        pauseUntil: at("00:00", "2026-03-16"),
+        effectiveAt: null,
+        requestedAt: at("09:00", "2026-02-20"),
+      },
+    },
+  ],
+  nextCursor: null,
+};
+
+/** Their holders' names, as the staff's person list answers. */
+export const queuePeople: Out<"person.list"> = {
+  items: [
+    { id: "p_21", displayName: "Sam Carter" },
+    { id: "p_22", displayName: "Priya Shah" },
+    { id: "p_23", displayName: "Tom Ellis" },
+    { id: "p_24", displayName: "Grace Wu" },
+    { id: "p_25", displayName: "Omar Haddon" },
+  ],
+  nextCursor: null,
+};
