@@ -678,6 +678,24 @@ describe("code connect templates", () => {
     ).toBe('<Button variant="outline" disabled>{t("a.b")}</Button>');
     expect(holes("<Field label=… onSave={…} />").map((h) => h.attr)).toEqual(["label", "onSave"]);
   });
+  it("fill the placeholders inside an object a call is given, and keep other braces", () => {
+    const call =
+      'toast.message("{title}", { description: "{description}"{action ? ", action: undo" : ""} })';
+    expect(
+      fill(
+        call,
+        {
+          title: { literal: "Added" },
+          description: { literal: "Fri 11 Dec" },
+          action: { bool: true },
+        },
+        { deep: true },
+      ),
+    ).toBe('toast.message("Added", { description: "Fri 11 Dec", action: undo })');
+    expect(fill("<Button onClick={() => {}}>{label}</Button>", { label: { literal: "Go" } })).toBe(
+      "<Button onClick={() => {}}>Go</Button>",
+    );
+  });
 });
 
 describe("parts and overlays", () => {
@@ -798,6 +816,41 @@ describe("parts and overlays", () => {
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('<Sheet open side="left" />');
+  });
+  it("drawn over a frame's shell are kept with its page (--page), the part open", () => {
+    const r = gen(
+      [
+        ...sheetParts,
+        frame(2, 1, { width: 400, height: 800 }),
+        frame(3, 2, { name: "shell", width: 400, height: 800, layout: row() }),
+        frame(4, 3, { name: "page", prop_refs: { slot: "page" }, layout: row() }),
+        text(7, 4, "trade.roster.title", "Week"),
+        {
+          id: 5,
+          parent: 2,
+          kind: { type: "instance", component: 45, props: {} },
+          source: 45,
+          name: "DialogOverlay",
+          transform: [1, 0, 0, 1, 0, 0],
+        },
+        {
+          id: 6,
+          parent: 2,
+          kind: { type: "instance", component: 41, props: {} },
+          source: 41,
+          name: "Sheet",
+          transform: [1, 0, 0, 1, 200, 0],
+        },
+      ],
+      2,
+      { page: true },
+      { connect: [sheet] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('t("trade.roster.title")');
+    expect(r.code).toContain('<Sheet open side="right" />');
+    expect(r.code).not.toContain("DialogOverlay");
+    expect(r.code).not.toContain("shell");
   });
 });
 
@@ -1735,6 +1788,67 @@ describe("what a part's layers are (headings, landmarks, roles, props, links)", 
 
 // Stage 96: screens from the product files' frames, their rows as lists of records and their
 // sample data as the fixture. These read the design files as they are.
+describe("a slot's rows", () => {
+  const links = [
+    { component: "Day", importPath: "./day", name: "Day", template: "<Day content={content} />" },
+    { component: "Chip", importPath: "./chip", name: "Chip", template: "<Chip label={label} />" },
+  ];
+  const parts = [
+    {
+      id: 60,
+      parent: 1,
+      type: "component",
+      name: "Day",
+      layout: row(),
+      props: { content: { type: "slot" } },
+    },
+    frame(61, 60, { name: "content", prop_refs: { slot: "content" }, layout: row() }),
+    {
+      id: 70,
+      parent: 1,
+      type: "component",
+      name: "Chip",
+      layout: row(),
+      props: { label: { type: "text", default: "Chip" } },
+    },
+    text(71, 70, "label", "Chip", { prop_refs: { characters: "label" } }),
+  ];
+  const day = (id, chips) => [
+    {
+      id,
+      parent: 2,
+      kind: { type: "instance", component: 60, props: {} },
+      source: 60,
+      name: "Day",
+    },
+    { id: id + 1, parent: id, mirror: true, source: 61, overrides: ["slot"] },
+    ...chips.map((label, i) => ({
+      id: id + 2 + i,
+      parent: id + 1,
+      kind: { type: "instance", component: 70, props: { label } },
+      source: 70,
+      name: "Chip",
+    })),
+  ];
+  it("are a list of one where the slot holds one and a list elsewhere", () => {
+    const r = gen(
+      [
+        ...parts,
+        frame(2, 1, { name: "Week", layout: { ...row(), mode: "vertical" } }),
+        ...day(10, ["8 am", "9 am"]),
+        text(20, 2, "{title}", "Week"),
+        ...day(30, ["10 am"]),
+      ],
+      2,
+      { literal: true },
+      { connect: links },
+    );
+    expect(r.faults).toEqual([]);
+    // Both days map their chips: the one that holds one chip too.
+    expect(r.code.match(/\.map\(\(chip\) =>/g)).toHaveLength(2);
+  });
+});
+
 describe("a screen from its frame", () => {
   const roster = {
     file: "design/apps/trade.figcraft",
@@ -1755,12 +1869,35 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{crewWeek.weekDays.map((weekDay) =>");
     expect(r.code).toContain("where?: string;");
   });
+  it("imports a product file's part written into packages/ui as the base layer's block", () => {
+    // The week's parts (Crew week, Week day) are the trade file's, written to packages/ui.
+    const r = generate(roster);
+    expect(r.code).toContain(
+      'import { CrewWeek, WeekDay, WeekDays, WeekHead } from "../ui-week/week.tsx";',
+    );
+  });
   it("takes a frame's state from a prop and the phone's layout at its width", () => {
     const r = generate(roster);
     expect(r.code).toContain("added?: boolean;");
     expect(r.code).toContain("{added && (");
     expect(r.code).toMatch(/className="[^"]*md:hidden/);
     expect(r.code).toMatch(/className="[^"]*max-md:hidden/);
+  });
+  it("keeps the toast a state's frame draws over its shell, as a note of when it is raised", () => {
+    const r = generate(roster);
+    expect(r.code).toContain(
+      '{/* When added: On the action that raises it: toast.message("Shift added for Pat Marsh"',
+    );
+    // The call's object is filled too: its action is the undo the frame draws.
+    expect(r.code).toContain("action: undoAction })");
+  });
+  it("keeps a sheet a state's frame draws over its shell, open, one for each width", () => {
+    // A sheet draws itself in a portal, where md:hidden on the screen does not reach.
+    const r = generate({ ...roster, states: `${roster.states},adding=249604,adding@phone=251547` });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('import { AtWidth } from "../ui-at-width/at-width.tsx";');
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<ItemSheet\s+open\s/);
+    expect(r.code).toMatch(/<AtWidth phone>\s*<ItemSheet\s+open\s/);
   });
   it("writes each frame's rows and data as the fixture", () => {
     const r = generate(roster);

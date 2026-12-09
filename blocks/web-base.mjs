@@ -59,7 +59,11 @@ export const COMPONENTS = [
   "toggle-group",
   "tooltip",
   "wall",
+  "today",
   "pressable",
+  "week",
+  "told-card",
+  "at-width",
   "set-line",
 ];
 

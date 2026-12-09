@@ -130,7 +130,8 @@ function generatedLink(doc, region, comp, set) {
   }
   return {
     component: region.name,
-    importPath: `./${region.file}`,
+    // A part of packages/ui is imported as the package's (a block takes its base-layer copy).
+    importPath: uiImport(region.file) ?? `./${region.file}`,
     name: region.name,
     template: `<${region.name}${attrs.join("")} />`,
     source: region.file,
@@ -138,6 +139,12 @@ function generatedLink(doc, region, comp, set) {
     spec: region.spec,
     ...(region.list ? { list: true } : {}),
   };
+}
+
+/** packages/ui/src/components/week.tsx as its package import, or null for a file elsewhere. */
+function uiImport(file) {
+  const name = /^packages\/ui\/src\/components\/([a-z0-9-]+)\.tsx$/.exec(file ?? "")?.[1];
+  return name ? `@composable-os/ui/components/${name}` : null;
 }
 
 function camel(s) {
