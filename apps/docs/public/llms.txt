@@ -482,6 +482,7 @@
 - [sample.* operations](https://docs.composableos.dev/reference/operations/sample/): The core operations named sample.*
 - [savedReply.* operations](https://docs.composableos.dev/reference/operations/savedreply/): The core operations named savedReply.*
 - [schema.* operations](https://docs.composableos.dev/reference/operations/schema/): The core operations named schema.*
+- [screen.* operations](https://docs.composableos.dev/reference/operations/screen/): The core operations named screen.*
 - [screens.* operations](https://docs.composableos.dev/reference/operations/screens/): The core operations named screens.*
 - [search.* operations](https://docs.composableos.dev/reference/operations/search/): The core operations named search.*
 - [settings.* operations](https://docs.composableos.dev/reference/operations/settings/): The core operations named settings.*

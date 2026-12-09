@@ -98,3 +98,27 @@ routes a device's calls, with its Origin and no-session checks; none is on the H
 - Step 4 declares Bookings' `bookings.checkin` role and its tools (`doorNow`, `checkInHere`);
   step 6 serves the device role's screen on the desk origin. A till (stage 50) is still refused
   at enrolment and holds no device role.
+
+## Note, 2026-12-09: a screen, and what it may choose (stage 83 step 4, ADRs 1030 and 1032)
+
+Rule 4 is amended for a device of use `screen` (a TV paired by the code it shows, ADR 1032). Such
+a device holds no device role. It reaches `device.heartbeat`, `screen.current` and
+`screen.select`, and a pack's tool open to `device` only when that tool is the read of the view
+the screen shows now and the call's input equals, as canonical JSON, the arguments it shows; every
+other operation is `forbidden` (rule `screen_view`), audited as the device's.
+
+The owner decided on 2026-12-09 that the TV keeps its remote (stage 83, decision 15), so a screen
+may choose what it shows for itself, within one rule:
+
+- **A view declares `selfSelect: true` only if its read names no person.** The contract check
+  refuses `selfSelect` on a view whose read tool's input or output has a property, at any depth,
+  named for a person (`person`, `people`, `client`, `member`, `customer`, `contact`,
+  `patient` or `user` in its name). The timer, the slides, home, message, idle, a class's
+  program and the day's classes may be `selfSelect`; one client's session or a semi-private
+  class's people may not, and stay staff's to put on a screen (`screen.show`, `screens:control`).
+- **`screen.select { view, args }`** puts a `selfSelect` view on the calling screen only (any other
+  `deviceId` is refused), its arguments parsed with the view's read tool's input, announced as
+  `screen.show` is.
+- **Its read tool is still called only with the arguments of what it is showing,** whoever chose
+  it: the check above does not change.
+

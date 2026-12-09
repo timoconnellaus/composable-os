@@ -6,7 +6,7 @@
 import { ValidationError } from "../errors.ts";
 import type { Principal } from "../principals.ts";
 import type { LiveCaller } from "./ticket.ts";
-import { LIVE_TOPICS_MAX, liveTopic, liveWatchProblem } from "./topics.ts";
+import { LIVE_TOPICS_MAX, liveTopic, liveWatchProblem, screenTopic } from "./topics.ts";
 
 export interface LiveRead {
   /** Set by the pipeline from the call's principal: none for the public. */
@@ -35,6 +35,12 @@ export interface LiveHandle {
    * this call's behalf (a tool's run in cos-runner), announced with this call's own commit.
    */
   relay(topics: readonly string[]): void;
+  /**
+   * Host code only (`screen.current`, stage 83 step 4): names the topic of a screen's showing,
+   * which `screen.show` and `screen.select` announce. A screen is a device, not a record, so its
+   * topic is declared here rather than by an object's live field.
+   */
+  watchScreen(deviceId: string): void;
 }
 
 /** The caller a ticket names for `principal`, or none (the public, a practitioner). */
@@ -73,6 +79,13 @@ export function liveHandle(input: {
     },
     relay(topics) {
       input.relayed.push(...topics);
+    },
+    watchScreen(deviceId) {
+      if (!input.live) {
+        throw new ValidationError(`${input.operation} does not declare live: true`);
+      }
+      const topics = input.read?.topics;
+      if (topics && topics.size < LIVE_TOPICS_MAX) topics.add(screenTopic(deviceId));
     },
   };
 }

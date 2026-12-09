@@ -1623,6 +1623,15 @@ As built (stage 22; ADRs [0410](adr/0410-the-seams-first-door-as-built.md),
   declares now (`loadDeviceRole`), and refuses, audited, any operation the role does not reach
   (`deviceRoleReaches`), before the input is looked at. Audited with actor `device` and the
   device's id; the seam gives it nothing, and its tools' own calls run as the extension.
+- **A paired screen** (stage 83 step 4, ADR 1032; ADR 0781's note of 2026-12-09) is a device of
+  use `screen` and holds no role. The same check lets it reach `device.heartbeat`,
+  `screen.current` and `screen.select`, and a pack tool open to `device` only when that tool is
+  the read of the **screen view** it shows (`core_device.showing_view`, migration 1630) and the
+  call's input equals the arguments it shows (`showing_args`, compared as canonical JSON): the one
+  place the device check looks at the input. Staff set what it shows (`screen.show`,
+  `screens:control`); the screen may set a `selfSelect` view itself (`screen.select`), one whose
+  read names no person (the contract check, `screenViewIssues`). A change announces the topic
+  `screen.device=<id>`, which `screen.current` grants.
 - **Its handler has no raw database.** It reads and writes records through `ctx.records`. A core
   operation marked `hostInternal` keeps the database for account and session bookkeeping.
 - **A call by a practitioner** (ADR 0581) takes the customer's path: no role, never queued, the

@@ -1860,7 +1860,7 @@ built into the admin and shown to whoever could call every tool in its gate (`sc
 Runtime extensions declare none. A fixed-role account's admin shows its places (`places.mine`),
 holding only the screens and core pages it may open and no record list; a record's link (a
 notice's) opens the record screen it is listed on that object, if any (ADR 0708: a procedure's
-reader, a class's list).
+reader, a class's list). Not a **Paired screen** (the TV on a wall).
 _Avoid_: page (an admin page is the host's own), view (a view is a saved spec), app screen (the
 app's screens are native blocks, not declared screens)
 
@@ -3076,13 +3076,36 @@ pipeline from the device's credential on every call. Its tools see `ctx.caller` 
 **Pack role**, which a staff account holds.
 _Avoid_: kiosk role, device account
 
+### Paired screen
+
+(stage 83 step 4: ADRs 1030 and 1032)
+
+An **enrolled device** of use `screen`: a TV on the business's wall, paired by the 6-character
+code its page shows at the desk origin's `/screen` (an admin types it with a name, `screen.pair`),
+then holding the device credential as any enrolled device does. It shows one **Screen view** at a
+time (`showing`: the view and its arguments), which staff with `screens:control` set
+(`screen.show`) or, for a view about no one person, the screen itself from its remote
+(`screen.select`). It reads only that view, with exactly those arguments. Not a **Screen** (a
+pack's staff screen in the admin).
+_Avoid_: TV (in code and docs), display, signage, kiosk
+
+### Screen view
+
+(stage 83 step 4: ADR 1032)
+
+What a **Paired screen** can show, declared by a shipped pack (`screenViews`): a label, a web
+block of the pack that draws it, and a read tool of the pack open to `device` only, whose input is
+the view's arguments. `selfSelect` lets the screen choose it itself, and is refused on a view whose
+read names a person.
+_Avoid_: slide (one of the Screens pack's records), channel
+
 ### Desk origin
 
 (stage 44 step 6: ADR 0649)
 
 The host's second hostname, `desk.` before its name (`DESK_HOSTNAME`, set by `cos deploy` on a
-custom domain), served by the same Worker: the enrolled tablet's two pages (`/desk`, `/enrol`) and
-its calls (`/api/desk/*`), and nothing else, while the staff origin serves none of them. Its
+custom domain), served by the same Worker: the enrolled tablet's two pages (`/desk`, `/enrol`), a
+**Paired screen**'s page (`/screen`) and their calls (`/api/desk/*`), and nothing else, while the staff origin serves none of them. Its
 cookies are its own, every call checks `Origin`, and a call with a staff session is refused. A
 deployment without the hostname has no desk signing and no enrolled devices.
 _Avoid_: kiosk mode, desk mode on the staff origin

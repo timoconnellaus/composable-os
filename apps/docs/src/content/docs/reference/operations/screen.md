@@ -1,0 +1,216 @@
+---
+title: "screen.* operations"
+description: "The core operations named screen.*"
+sidebar:
+  label: "screen"
+editUrl: false
+---
+
+## screen.current
+
+Called by a screen (the TV) on the desk origin: what it shows now, the view's block and read tool and the exact arguments to read it with, and the views it may choose itself from its remote. Live: the screen hears at once when staff or its remote change it. Only the screen itself.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `device` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `name` | string | yes |   | The name an admin gave the screen |
+| `showing` | object or null | yes |   |   |
+| `showing.view` | string | yes |   |   |
+| `showing.label` | string | yes |   |   |
+| `showing.args` | map of any | yes |   |   |
+| `showing.setAt` | string | yes |   |   |
+| `showing.setBy` | object | yes |   |   |
+| `showing.setBy.kind` | `"staff"`, `"screen"` | yes |   |   |
+| `showing.setBy.name` | string | yes |   |   |
+| `showing.block` | string | yes |   | The web block that draws the view |
+| `showing.read` | string | yes |   | The read tool to call, with exactly args |
+| `selectable` | array of object | yes |   | Views the screen may choose itself (screen.select) |
+| `selectable[].key` | string | yes |   |   |
+| `selectable[].label` | string | yes |   |   |
+| `selectable[].description` | string or null | yes |   |   |
+| `selectable[].selfSelect` | boolean | yes |   | The screen may choose it itself, from its remote |
+
+## screen.list
+
+The business's screens (TVs paired by a code): each one's name, when it was last seen, and what it shows now (the view, its arguments, who put it there and when); and every view the installed packs declare for screens, saying which a screen may choose itself from its remote. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `screens:control` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `screens` | array of object | yes |   |   |
+| `screens[].id` | string | yes |   |   |
+| `screens[].name` | string | yes |   |   |
+| `screens[].paired` | boolean | yes |   | The TV has finished pairing |
+| `screens[].lastSeenAt` | string or null | yes |   |   |
+| `screens[].state` | `"active"`, `"lapsed"` | yes |   |   |
+| `screens[].showing` | object or null | yes |   |   |
+| `screens[].showing.view` | string | yes |   |   |
+| `screens[].showing.label` | string | yes |   |   |
+| `screens[].showing.args` | map of any | yes |   |   |
+| `screens[].showing.setAt` | string | yes |   |   |
+| `screens[].showing.setBy` | object | yes |   |   |
+| `screens[].showing.setBy.kind` | `"staff"`, `"screen"` | yes |   |   |
+| `screens[].showing.setBy.name` | string | yes |   |   |
+| `views` | array of object | yes |   |   |
+| `views[].key` | string | yes |   |   |
+| `views[].label` | string | yes |   |   |
+| `views[].description` | string or null | yes |   |   |
+| `views[].selfSelect` | boolean | yes |   | The screen may choose it itself, from its remote |
+
+## screen.pair
+
+Pair a TV as one of the business's screens: type the 6-character code it shows at the desk's /screen, with a name for it. The TV becomes the screen at its next check. Five wrong codes in ten minutes lock you out for ten minutes. Every admin is told. An admin who is a person only.
+
+|  |  |
+| --- | --- |
+| Permission | `users:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `code` | string | yes | min length 1, max length 20 | The code the TV shows |
+| `name` | string | yes | min length 1, max length 80 | What the screen is called ("Gym floor TV") |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `name` | string | yes |   |   |
+
+## screen.pairPoll
+
+On the desk origin's /screen: the TV asks whether an admin has typed its code. Once one has, this browser becomes that screen: the host sets its device credential in a cookie, as /enrol does. Answers none (no pairing asked for), waiting, expired or paired.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `public` |
+| Also | host-internal (`hostInternal`); only on the business's enrolled device (`deskOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `state` | `"none"`, `"waiting"`, `"expired"`, `"paired"` | yes |   |   |
+| `name` | string or null | yes |   | Once paired: the name the admin gave the screen |
+| `expiresAt` | string or null | yes |   |   |
+
+## screen.pairStart
+
+On the desk origin's /screen: a TV with no credential asks to be paired as a screen. Answers a 6-character code to show, good for 10 minutes; the TV keeps the pairing's secret in a cookie its page never reads. An admin types the code in Settings. Limited per network address.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `public` |
+| Also | host-internal (`hostInternal`); only on the business's enrolled device (`deskOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `code` | string | yes |   | The code to show on the TV |
+| `expiresAt` | string | yes |   |   |
+
+## screen.select
+
+Called by a screen (the TV) from its remote: show a view that declares selfSelect (one about no one person: the timer, the slides, a class's program), with its arguments, on this screen only. A view about one person is staff's to put on a screen (screen.show). Only the screen itself.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `device` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `view` | string | yes | min length 3, max length 81 | The view, &lt;pack&gt;.&lt;view&gt;, as an installed pack declares it (screen.list lists them) |
+| `args` | map of any |   |   | The view's arguments: its read tool's input (none for a view that takes none) |
+| `deviceId` | string |   | min length 1, max length 64 | This screen; any other is refused |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `showing` | object | yes |   |   |
+| `showing.view` | string | yes |   |   |
+| `showing.label` | string | yes |   |   |
+| `showing.args` | map of any | yes |   |   |
+| `showing.setAt` | string | yes |   |   |
+| `showing.setBy` | object | yes |   |   |
+| `showing.setBy.kind` | `"staff"`, `"screen"` | yes |   |   |
+| `showing.setBy.name` | string | yes |   |   |
+
+## screen.show
+
+Put a view on a screen (the TV on the wall): one of the views the installed packs declare (screen.list lists them), with its arguments (which class, which day). The screen follows within a second or two. Staff with screens:control.
+
+|  |  |
+| --- | --- |
+| Permission | `screens:control` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `deviceId` | string | yes | min length 1, max length 64 | The screen (dev_…) |
+| `view` | string | yes | min length 3, max length 81 | The view, &lt;pack&gt;.&lt;view&gt;, as an installed pack declares it (screen.list lists them) |
+| `args` | map of any |   |   | The view's arguments: its read tool's input (none for a view that takes none) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `deviceId` | string | yes |   |   |
+| `showing` | object | yes |   |   |
+| `showing.view` | string | yes |   |   |
+| `showing.label` | string | yes |   |   |
+| `showing.args` | map of any | yes |   |   |
+| `showing.setAt` | string | yes |   |   |
+| `showing.setBy` | object | yes |   |   |
+| `showing.setBy.kind` | `"staff"`, `"screen"` | yes |   |   |
+| `showing.setBy.name` | string | yes |   |   |

@@ -28,7 +28,7 @@ On the desk origin's /enrol: the tablet types the enrolment code an admin was gi
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `name` | string | yes |   |   |
-| `use` | `"signing"`, `"role"`, `"till"` | yes |   |   |
+| `use` | `"signing"`, `"role"`, `"till"`, `"screen"` | yes |   |   |
 
 ## device.enrol
 
@@ -47,7 +47,7 @@ Enrol a tablet or other browser as the business's own device, for one use: desk 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `name` | string | yes | min length 1, max length 80 | What the device is called ("Front desk iPad") |
-| `use` | `"signing"`, `"role"`, `"till"` | yes |   | signing: desk signing (stage 44). role: a device role a pack declares (role names it). till: a till (not yet). |
+| `use` | `"signing"`, `"role"`, `"till"`, `"screen"` | yes |   | signing: desk signing (stage 44). role: a device role a pack declares (role names it). till: a till (not yet). screen: a TV, paired by the code it shows (screen.pair), never enrolled here. |
 | `role` | string |   | max length 80 | For use role: the device role, &lt;pack&gt;.&lt;role&gt;, an installed pack declares |
 
 ### Output
@@ -57,7 +57,7 @@ Enrol a tablet or other browser as the business's own device, for one use: desk 
 | `device` | object | yes |   |   |
 | `device.id` | string | yes |   |   |
 | `device.name` | string | yes |   |   |
-| `device.use` | `"signing"`, `"role"`, `"till"` | yes |   |   |
+| `device.use` | `"signing"`, `"role"`, `"till"`, `"screen"` | yes |   |   |
 | `device.role` | string or null | yes |   |   |
 | `device.state` | `"waiting"`, `"unclaimed"`, `"active"`, `"lapsed"`, `"revoked"` | yes |   | waiting: its enrolment code is not used yet; unclaimed: the code ran out; active; revoked |
 | `device.enrolledBy` | object | yes |   |   |
@@ -99,7 +99,7 @@ No fields.
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `name` | string | yes |   | The name an admin gave the device |
-| `role` | string | yes |   | The device role it holds, &lt;pack&gt;.&lt;role&gt; |
+| `role` | string or null | yes |   | The device role it holds, &lt;pack&gt;.&lt;role&gt;; none for a screen |
 
 ## device.list
 
@@ -126,7 +126,7 @@ No fields.
 | `devices` | array of object | yes |   |   |
 | `devices[].id` | string | yes |   |   |
 | `devices[].name` | string | yes |   |   |
-| `devices[].use` | `"signing"`, `"role"`, `"till"` | yes |   |   |
+| `devices[].use` | `"signing"`, `"role"`, `"till"`, `"screen"` | yes |   |   |
 | `devices[].role` | string or null | yes |   |   |
 | `devices[].state` | `"waiting"`, `"unclaimed"`, `"active"`, `"lapsed"`, `"revoked"` | yes |   | waiting: its enrolment code is not used yet; unclaimed: the code ran out; active; revoked |
 | `devices[].enrolledBy` | object | yes |   |   |
@@ -170,7 +170,7 @@ Revoke an enrolled device at once: its credential opens nothing again, and a sig
 | `device` | object | yes |   |   |
 | `device.id` | string | yes |   |   |
 | `device.name` | string | yes |   |   |
-| `device.use` | `"signing"`, `"role"`, `"till"` | yes |   |   |
+| `device.use` | `"signing"`, `"role"`, `"till"`, `"screen"` | yes |   |   |
 | `device.role` | string or null | yes |   |   |
 | `device.state` | `"waiting"`, `"unclaimed"`, `"active"`, `"lapsed"`, `"revoked"` | yes |   | waiting: its enrolment code is not used yet; unclaimed: the code ran out; active; revoked |
 | `device.enrolledBy` | object | yes |   |   |
@@ -206,7 +206,7 @@ Change what an enrolled device is for: desk signing, a device role, or a till. A
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `deviceId` | string | yes | min length 1, max length 64 | The device (dev_…) |
-| `use` | `"signing"`, `"role"`, `"till"` | yes |   | signing: desk signing (stage 44). role: a device role a pack declares (role names it). till: a till (not yet). |
+| `use` | `"signing"`, `"role"`, `"till"`, `"screen"` | yes |   | signing: desk signing (stage 44). role: a device role a pack declares (role names it). till: a till (not yet). screen: a TV, paired by the code it shows (screen.pair), never enrolled here. |
 | `role` | string |   | max length 80 | For use role: the device role, &lt;pack&gt;.&lt;role&gt;, an installed pack declares |
 
 ### Output
@@ -216,7 +216,7 @@ Change what an enrolled device is for: desk signing, a device role, or a till. A
 | `device` | object | yes |   |   |
 | `device.id` | string | yes |   |   |
 | `device.name` | string | yes |   |   |
-| `device.use` | `"signing"`, `"role"`, `"till"` | yes |   |   |
+| `device.use` | `"signing"`, `"role"`, `"till"`, `"screen"` | yes |   |   |
 | `device.role` | string or null | yes |   |   |
 | `device.state` | `"waiting"`, `"unclaimed"`, `"active"`, `"lapsed"`, `"revoked"` | yes |   | waiting: its enrolment code is not used yet; unclaimed: the code ran out; active; revoked |
 | `device.enrolledBy` | object | yes |   |   |
@@ -235,5 +235,5 @@ Change what an enrolled device is for: desk signing, a device role, or a till. A
 | `device.revokedBy` | string or null | yes |   | Who revoked it; null for a clone or a lapse |
 | `device.revokeReason` | `"admin"`, `"clone"`, `"lapsed"` or null | yes |   |   |
 | `previous` | object | yes |   |   |
-| `previous.use` | `"signing"`, `"role"`, `"till"` | yes |   |   |
+| `previous.use` | `"signing"`, `"role"`, `"till"`, `"screen"` | yes |   |   |
 | `previous.role` | string or null | yes |   |   |

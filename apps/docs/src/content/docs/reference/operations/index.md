@@ -95,6 +95,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`sample`](/reference/operations/sample/)
 - [`savedReply`](/reference/operations/savedreply/)
 - [`schema`](/reference/operations/schema/)
+- [`screen`](/reference/operations/screen/)
 - [`screens`](/reference/operations/screens/)
 - [`search`](/reference/operations/search/)
 - [`settings`](/reference/operations/settings/)
