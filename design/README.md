@@ -530,7 +530,7 @@ part that follows them is drawn by the app as it is, with no hand-written copy b
   | `h1` to `h6` | A heading of that level, whatever its text style |
   | `heading` | A heading whose level the page chooses: the part takes `<layer>Level` (1 to 6; left out, the text style's level, else 2) |
   | `role:<role>` | The ARIA role (`role:alert`, `role:toolbar`, `role:status`) |
-  | `props` | The layer's element takes the prop `<layer>Props`: an id, a test id (`data-*`), a handler, `aria-*`, and classes, which join the design's own. On a layer that is another part (a `Checkbox`, a `Badge`), that part's props |
+  | `props` | The layer's element takes the prop `<layer>Props`: an id, a test id (`data-*`), a handler, `aria-*`, and classes, which join the design's own. On a layer that is another part (a `Checkbox`, a `Badge`), that part's props; on a part the caller gives whole (a `RecordLayout`'s `RecordTabsBar`), the box it sits in (where it sticks) |
   | `node` | The layer's words may be any node (links, a mark), not only a string |
 
   A name the design has no layer for, or a word that is none of these, is refused

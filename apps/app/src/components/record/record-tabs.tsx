@@ -59,7 +59,7 @@ export function RecordSection({
       data-testid={`record-section-${id}`}
       label={label}
       // What the section holds fills its width.
-      content={<div className="grid w-full min-w-0">{children}</div>}
+      content={<div className="grid w-full min-w-0 gap-2">{children}</div>}
     />
   );
 }

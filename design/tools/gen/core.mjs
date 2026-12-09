@@ -1164,7 +1164,7 @@ function givenProp(ctx, name) {
 /** A layer the caller fills: a cell of the layer's size, drawn when the caller gives something. */
 function givenLayer(ctx, n, parentLayout, key) {
   const prop = givenProp(ctx, camel(n.name));
-  return {
+  const el = {
     key: key || n.name,
     id: n.id,
     name: n.name,
@@ -1176,6 +1176,10 @@ function givenLayer(ctx, n, parentLayout, key) {
     part: null,
     slot: prop,
   };
+  // What the caller gives sits in a box of ours: the link's Semantics may give the box props
+  // (RecordTabsBar=props: where it sits, such as sticking to the top).
+  mean(ctx, el, meaningOf(ctx, n, false, false));
+  return el;
 }
 
 /**
