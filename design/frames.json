@@ -181,6 +181,11 @@
       "view": "apps/screens/waiting/jobs/work-order-from-email.tsx#WorkOrderFromEmailView",
       "fixture": "apps/screens/waiting/jobs/work-order-from-email.fixture.ts"
     },
+    "waiting-memberships-cancel-membership-web": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/cancel-membership-web.tsx#CancelMembershipWebView",
+      "fixture": "apps/screens/waiting/memberships/cancel-membership-web.fixture.ts"
+    },
     "waiting-memberships-failed-payment": {
       "file": "design/apps/gym.figcraft",
       "view": "apps/screens/waiting/memberships/failed-payment.tsx#FailedPaymentView",
@@ -190,6 +195,11 @@
       "file": "design/apps/gym.figcraft",
       "view": "apps/screens/waiting/memberships/my-membership-app.tsx#MyMembershipAppView",
       "fixture": "apps/screens/waiting/memberships/my-membership-app.fixture.ts"
+    },
+    "waiting-memberships-my-membership-web": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/my-membership-web.tsx#MyMembershipWebView",
+      "fixture": "apps/screens/waiting/memberships/my-membership-web.fixture.ts"
     }
   },
   "frames": [
@@ -876,6 +886,16 @@
       "state": "main"
     },
     {
+      "id": "103050",
+      "screen": "waiting-memberships-cancel-membership-web",
+      "state": "main"
+    },
+    {
+      "id": "103052",
+      "screen": "waiting-memberships-cancel-membership-web",
+      "state": "mainPhone"
+    },
+    {
       "id": "94401",
       "screen": "waiting-memberships-failed-payment",
       "state": "main"
@@ -914,6 +934,16 @@
       "id": "101953",
       "screen": "waiting-memberships-my-membership-app",
       "state": "cancel"
+    },
+    {
+      "id": "103049",
+      "screen": "waiting-memberships-my-membership-web",
+      "state": "main"
+    },
+    {
+      "id": "103051",
+      "screen": "waiting-memberships-my-membership-web",
+      "state": "mainPhone"
     }
   ]
 }
