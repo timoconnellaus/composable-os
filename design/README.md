@@ -208,6 +208,10 @@ one for each flow, stay beside them until the owner removes them.
 - A product's components carry no words from another product, and placeholder text is a property
   that every screen sets. The library's defaults are neutral ("Title", "Label"), never a product's
   words. `node design/check.mjs` fails on another product's words in a product file.
+- A toast is one part: `Toast` on the web and `Native / NoticeBar` on the phone look the same, a card
+  with "Undo" as an underlined word, so the screen's main action stays the only filled button. It has
+  a strip of its own at the bottom of the page: the page's content ends above it (U45). On a phone it
+  sits above the main button and the tab bar.
 - A product's shell is one component set on its Components page, with a desktop and a phone variant:
   `Trade shell` and `Gym shell` wrap the library's `SliceShell`, and `Trade app` and `Gym member app`
   are the phone apps' frames. A slice's menu and a place's tabs are sets beside it (`Trade shell
