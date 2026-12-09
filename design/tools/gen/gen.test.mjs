@@ -1022,6 +1022,25 @@ describe("layers placed by position", () => {
     expect(specLine(spec)).toContain("--draw run");
   });
 
+  it("draws a part --draw names as a place: the page a sheet is opened over", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "72007",
+      phone: "72577",
+      name: "BookVisitView",
+      page: true,
+      literal: true,
+      draw: "PageHeader,body",
+      out: "apps/screens/waiting/jobs/book-visit.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("pageHeader: ReactNode;");
+    expect(r.code).toContain("{pageHeader}</div>");
+    expect(r.code).toContain("{body}");
+    expect(r.code).not.toContain("<PageHeader");
+    expect(r.code).toContain("{...bookPress}");
+  });
+
   it("inside a screen, a drawing is a place its caller fills with the part drawn by hand", () => {
     const block = (id, x, y, h) => ({
       id,
