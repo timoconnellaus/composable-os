@@ -18,8 +18,11 @@
       "../../packs/rostering/blocks",
       "../../packs/shop/blocks",
       "../../packs/ticketing/blocks"
-    ]
+    ],
+    "paths": {
+      "#/*": ["../app/src/*"]
+    }
   },
-  "include": ["src", "previews/*.tsx", "vite.config.ts"],
-  "exclude": ["previews/native-*.tsx", "previews/*-native-*.tsx"]
+  "include": ["src", "previews/*.tsx", "gen-proof/*.tsx", "vite.config.ts"],
+  "exclude": ["previews/native-*.tsx", "previews/*-native-*.tsx", "gen-proof/native-*.tsx"]
 }
