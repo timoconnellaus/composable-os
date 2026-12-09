@@ -2719,12 +2719,7 @@ test("the database's connection string: out of the environment first, given to c
   })(["fleet", "install", "--yes"]);
   const text = `${logged.join("\n")}\n${run.out}`;
   assert.match(text, /given in its environment/);
-  for (const part of [
-    url,
-    "p%40ss%2Fw0rd",
-    "p@ss/w0rd",
-    "ep-made-up-123456.db-region.example",
-  ]) {
+  for (const part of [url, "p%40ss%2Fw0rd", "p@ss/w0rd", "ep-made-up-123456.db-region.example"]) {
     assert.equal(text.includes(part), false, part);
   }
   assert.ok(!/postgres(ql)?:\/\//.test(logged.find((l) => l.startsWith("$ cos")) ?? ""));
