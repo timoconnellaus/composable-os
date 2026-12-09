@@ -30,6 +30,18 @@
       "box": "117220"
     },
     {
+      "id": "18247",
+      "screen": "bookings-today",
+      "state": "coach",
+      "box": "117222"
+    },
+    {
+      "id": "18664",
+      "screen": "bookings-today",
+      "state": "owner",
+      "box": "117224"
+    },
+    {
       "id": "229369",
       "screen": "rostering-week",
       "state": "main"

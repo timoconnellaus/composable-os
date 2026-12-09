@@ -7,5 +7,5 @@ export const Route = createFileRoute("/_app/")({ component: Today });
 
 function Today() {
   const { packRole, isAdmin } = Route.useRouteContext();
-  return <TodayPage isAdmin={isAdmin} fixedRole={Boolean(packRole)} />;
+  return <TodayPage isAdmin={isAdmin} packRole={packRole?.name ?? null} />;
 }
