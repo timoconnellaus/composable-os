@@ -216,11 +216,19 @@ export function confirmWords(
   const title = timerTitle(configOf(timer.args));
   const v = computeTimer(timer.args, now);
   const clock = formatAt(v.displaySeconds);
-  const at = v.phase === "leadin" ? "about to start" : `${v.status === "paused" ? "paused " : ""}at ${clock}`;
-  if (c.kind === "resetTimer") return { title: "Reset the timer?", sub: `${title} is ${at}.`, yes: "Reset" };
+  const at =
+    v.phase === "leadin"
+      ? "about to start"
+      : `${v.status === "paused" ? "paused " : ""}at ${clock}`;
+  if (c.kind === "resetTimer")
+    return { title: "Reset the timer?", sub: `${title} is ${at}.`, yes: "Reset" };
   if (c.kind === "replaceTimer") {
     const quick = QUICK_TIMERS[c.quick ?? 0]?.name ?? "";
-    return { title: "Replace the timer?", sub: `${title} is ${at}. Start ${quick} instead?`, yes: "Replace" };
+    return {
+      title: "Replace the timer?",
+      sub: `${title} is ${at}. Start ${quick} instead?`,
+      yes: "Replace",
+    };
   }
   return { title: "Stop the timer?", sub: `${title} is ${at}.`, yes: "Stop" };
 }
@@ -263,7 +271,8 @@ export function tvKey(s: TvState, key: RemoteAction, ctx: KeyContext): TvStep | 
   // The "are you sure?" dialog, over whatever is showing.
   const conf = s.ui.confirm;
   if (conf) {
-    if (key === "left" || key === "right") return { ui: { confirm: { ...conf, choice: conf.choice ? 0 : 1 } } };
+    if (key === "left" || key === "right")
+      return { ui: { confirm: { ...conf, choice: conf.choice ? 0 : 1 } } };
     if (key === "back") return { ui: { confirm: null } };
     if (key === "ok") return confirmStep(s, nowIso);
     return null;
@@ -274,7 +283,8 @@ export function tvKey(s: TvState, key: RemoteAction, ctx: KeyContext): TvStep | 
     const rows = timerMenuRows(s, now, nowIso);
     const at = clamp(s.ui.timerMenu, 0, rows.length - 1);
     if (key === "back") return { ui: { timerMenu: null } };
-    if (key === "up" || key === "down") return { ui: { timerMenu: clamp(at + (key === "up" ? -1 : 1), 0, rows.length - 1) } };
+    if (key === "up" || key === "down")
+      return { ui: { timerMenu: clamp(at + (key === "up" ? -1 : 1), 0, rows.length - 1) } };
     if (key === "ok") return rows[at]?.step ?? null;
     return null;
   }
@@ -310,7 +320,11 @@ export function tvKey(s: TvState, key: RemoteAction, ctx: KeyContext): TvStep | 
       if (key === "ok" && ctx.strip) {
         // A finished timer's "done" is put away with OK; otherwise OK opens the timer menu.
         const timer = timerOf(s);
-        if (timer?.where === "over" && computeTimer(timer.args, now).status === "finished" && timerOnShow(timer.args, now)) {
+        if (
+          timer?.where === "over" &&
+          computeTimer(timer.args, now).status === "finished" &&
+          timerOnShow(timer.args, now)
+        ) {
           return { over: null };
         }
         return { ui: { timerMenu: 0 } };
@@ -348,7 +362,8 @@ function runKey(s: TvState, key: RemoteAction, ctx: KeyContext): TvStep | null {
   if (key === "ok") return { showing: timerSlot(timerToggle(args, ctx.nowIso)) };
   if (key === "up") return toggleSound(s);
   // Reset and Back would end the run: both ask first while it is running or paused.
-  if (key === "down") return status === "ready" ? null : guardTimer(s, { do: "reset" }, ctx.now, ctx.nowIso);
+  if (key === "down")
+    return status === "ready" ? null : guardTimer(s, { do: "reset" }, ctx.now, ctx.nowIso);
   if (key === "back") return guardTimer(s, { do: "stop" }, ctx.now, ctx.nowIso);
   return null;
 }

@@ -255,11 +255,61 @@ describe("logging and reading, as a coach", () => {
     expect(list.classTypes.map((t) => t.id)).toEqual(["rec_hand"]);
     expect(list.session).toBeNull();
     const shown = await host.runTool<{
-      session: { classTypeId: string; pages: { label: string }[] } | null;
+      session: {
+        classTypeId: string;
+        pages: {
+          label: string;
+          warmup: boolean;
+          rounds: string | null;
+          text: string | null;
+          drills: { name: string; rx: string }[];
+          groups: {
+            kind: string;
+            rows: unknown[];
+            movements: {
+              label: string;
+              kind: string;
+              everyone: { name: string; rx: string }[];
+              levels: {
+                level: number;
+                exercises: { name: string; rx: string; tempo: string }[];
+                alternatives: { name: string }[];
+              }[];
+              notes: string[];
+            }[];
+          }[];
+        }[];
+      } | null;
       page: number;
     }>("screenClass", { date: record.date, classTypeId: "rec_hand", page: 30 }, screen);
     expect(shown.session?.classTypeId).toBe("rec_hand");
-    expect(shown.session?.pages.length).toBeGreaterThan(0);
+    // The warm-up, then the block: its levels as lanes, the one for everyone as an ALL lane.
+    const [warmup, block] = shown.session?.pages ?? [];
+    expect(warmup).toMatchObject({
+      label: "Warm-up",
+      warmup: true,
+      text: "Wrists",
+      drills: [{ name: "Hollow hold", rx: "30 sec" }],
+    });
+    expect(block).toMatchObject({ label: "A", warmup: false, rounds: "3 rounds" });
+    expect(block?.groups.map((g) => [g.kind, g.movements.map((m) => m.label)])).toEqual([
+      ["levels", ["A1"]],
+      ["all", ["A2"]],
+      ["levels", ["A3"]],
+    ]);
+    const a1 = block?.groups[0]?.movements[0];
+    expect(a1?.levels.map((l) => l.level)).toEqual([1, 5]);
+    expect(a1?.levels[0]?.exercises[0]).toEqual({
+      name: "Pike compression",
+      rx: "5 reps",
+      tempo: "5050",
+      note: "",
+    });
+    expect(a1?.levels[1]?.alternatives.map((e) => e.name)).toEqual(["Hollow hold"]);
+    // Levels 2 to 4 are missing: one stub between 1 and 5.
+    expect(block?.groups[0]?.rows).toEqual([{ level: 1 }, { gap: [2, 3, 4] }, { level: 5 }]);
+    // Only the note written for everyone: the coach's stays off the wall.
+    expect(a1?.notes).toEqual(["Breathe out"]);
     // A page past the end shows the last.
     expect(shown.page).toBe((shown.session?.pages.length ?? 1) - 1);
     // Another day has nothing to choose.

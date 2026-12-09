@@ -136,6 +136,18 @@ decided:
 - **Slides' pictures** are only the media library's (`/api/media/<id>`) or small `data:` pictures:
   serving the host's media on the desk origin is not built, so a slide's library picture does not
   show on a screen yet (issue #851).
+- **A second slot, `over`** (migration 1880): a view that declares `over` (Signage's timer) runs
+  over what a screen shows instead of replacing it, read as the showing is, and Back ends it to show
+  the view under it again, as the first gym's TV does.
+- **A screen offline never undoes staff:** `screen.current` returns a `version`, and the TV sends
+  it as `basis` with a choice it made while offline; a basis the host has moved past is refused
+  (`screen_moved`) and the TV takes the host's showing.
+- **The business's logo** is the brand a screen shows on its home and idle views, from the host,
+  as its name and accent are.
+- **The class program as level lanes:** Programs' layout reads as lanes (`all`, `levels`, or
+  `setup`: everyone has a target and a level differs only in its set-up), an empty `rx` is "no
+  target here", and the view fits each block to the screen, splitting it into parts only when it
+  cannot be read at the smallest type. Loaded through the operations, never the text shorthand.
 - **Considered:** a slide editor through the generic record form. Refused: its HTML would be written
   without the check, so the field is read-only there and the Slides screen writes through the
   pack's checked tools.

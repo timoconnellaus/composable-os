@@ -563,16 +563,44 @@ A class's program on a screen on the wall: with no class type, the class types w
 | `session.programTitle` | string or null | yes |   |   |
 | `session.notes` | array of string | yes |   |   |
 | `session.pages` | array of object | yes |   |   |
-| `session.pages[].label` | string | yes |   |   |
-| `session.pages[].rounds` | number or null | yes |   |   |
+| `session.pages[].label` | string | yes |   | Warm-up, or the block's label |
+| `session.pages[].warmup` | boolean | yes |   |   |
+| `session.pages[].rounds` | string or null | yes |   | The rounds as the coach wrote them: Approx 4-7 rounds |
+| `session.pages[].roundsNote` | string or null | yes |   | What follows the rounds: depending on time |
+| `session.pages[].loading` | object or null | yes |   | Loading across rounds, when written as Round 1 = 8 reps, … |
+| `session.pages[].loading.title` | string | yes |   |   |
+| `session.pages[].loading.rounds` | array of object | yes |   |   |
+| `session.pages[].loading.rounds[].round` | number | yes |   |   |
+| `session.pages[].loading.rounds[].count` | string | yes |   |   |
+| `session.pages[].loading.rounds[].unit` | string | yes |   |   |
+| `session.pages[].loading.note` | string | yes |   |   |
+| `session.pages[].loadingText` | string or null | yes |   | Loading as written, when it is not round by round |
 | `session.pages[].text` | string or null | yes |   | A warm-up's words |
-| `session.pages[].items` | array of object | yes |   |   |
-| `session.pages[].items[].label` | string | yes |   |   |
-| `session.pages[].items[].lines` | array of object | yes |   |   |
-| `session.pages[].items[].lines[].level` | number or null | yes |   | Its level; null: everyone's |
-| `session.pages[].items[].lines[].exercise` | string | yes |   |   |
-| `session.pages[].items[].lines[].sets` | string | yes |   | Its sets, as read aloud ("3 × 10 reps, rest 60 s") |
-| `session.pages[].items[].lines[].note` | string or null | yes |   |   |
+| `session.pages[].drills` | array of object | yes |   | A warm-up's exercises |
+| `session.pages[].drills[].name` | string | yes |   |   |
+| `session.pages[].drills[].rx` | string | yes |   | The target, tidied for the wall: 8–12 sec · legs as straight as possible |
+| `session.pages[].drills[].tempo` | string | yes |   |   |
+| `session.pages[].drills[].note` | string | yes |   |   |
+| `session.pages[].groups` | array of object | yes |   |   |
+| `session.pages[].groups[].kind` | `"all"`, `"levels"` | yes |   |   |
+| `session.pages[].groups[].movements` | array of object | yes |   |   |
+| `session.pages[].groups[].movements[].label` | string | yes |   |   |
+| `session.pages[].groups[].movements[].name` | string | yes |   | The movement's own name, or empty |
+| `session.pages[].groups[].movements[].kind` | `"all"`, `"levels"`, `"setup"` | yes |   | setup: for everyone, its levels only a choice of set-up, drawn inside its ALL lane |
+| `session.pages[].groups[].movements[].everyone` | array of object | yes |   | Done by everyone (an ALL movement, or beside the levels) |
+| `session.pages[].groups[].movements[].everyone[].name` | string | yes |   |   |
+| `session.pages[].groups[].movements[].everyone[].rx` | string | yes |   | The target, tidied for the wall: 8–12 sec · legs as straight as possible |
+| `session.pages[].groups[].movements[].everyone[].tempo` | string | yes |   |   |
+| `session.pages[].groups[].movements[].everyone[].note` | string | yes |   |   |
+| `session.pages[].groups[].movements[].levels` | array of object | yes |   |   |
+| `session.pages[].groups[].movements[].levels[].level` | number | yes |   |   |
+| `session.pages[].groups[].movements[].levels[].exercises` | array of object | yes |   | The exercise, or those done together |
+| `session.pages[].groups[].movements[].levels[].alternatives` | array of object | yes |   | Another choice at the level |
+| `session.pages[].groups[].movements[].levels[].notes` | array of string | yes |   |   |
+| `session.pages[].groups[].movements[].notes` | array of string | yes |   |   |
+| `session.pages[].groups[].rows` | array of object | yes |   |   |
+| `session.pages[].groups[].rows[].level` | number |   |   |   |
+| `session.pages[].groups[].rows[].gap` | array of number |   |   |   |
 | `session.pages[].notes` | array of string | yes |   | Notes written for everyone in the class |
 | `page` | number | yes |   |   |
 

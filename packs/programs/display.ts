@@ -42,7 +42,8 @@ export function setsLine(sets: readonly SetTarget[]): string {
     if (set.kind === "reps")
       parts.push(set.repsMax ? `${set.reps}–${set.repsMax} reps` : `${set.reps} reps`);
     else if (set.kind === "time") parts.push(`${set.seconds} sec`);
-    else parts.push(set.holds ? `${set.holds} × ${set.seconds} sec hold` : `${set.seconds} sec hold`);
+    else
+      parts.push(set.holds ? `${set.holds} × ${set.seconds} sec hold` : `${set.seconds} sec hold`);
     if (set.load) parts[0] = `${parts[0]} @ ${set.load} kg`;
     if (set.rest) parts.push(`rest ${set.rest} sec`);
     return parts.join(", ");
@@ -120,7 +121,11 @@ export interface LaneMovement {
   label: string;
   /** The movement's own name, or "". */
   name: string;
-  kind: "all" | "levels";
+  /**
+   * all: for everyone; levels: a lane per level; setup: for everyone, the levels only a choice of
+   * set-up (the target is the movement's, no level has its own), drawn inside its ALL lane.
+   */
+  kind: "all" | "levels" | "setup";
   /** For everyone: an ALL movement's exercises, or what everyone does beside the levels. */
   everyone: LaneExercise[];
   levels: LaneLevel[];
@@ -151,7 +156,8 @@ function tempoOf(p: Prescription): string {
 export function laneExercise(p: Prescription, name: (id: string) => string): LaneExercise {
   return {
     name: name(p.exercise),
-    rx: p.rx ? displayRx(p.rx) : setsLine(p.sets),
+    // Written: as written (empty: none here, the movement's own target applies); else the sets.
+    rx: p.rx !== undefined ? displayRx(p.rx) : setsLine(p.sets),
     tempo: tempoOf(p),
     note: p.note ?? "",
   };
@@ -159,9 +165,20 @@ export function laneExercise(p: Prescription, name: (id: string) => string): Lan
 
 function laneLevel(l: Level, name: (id: string) => string): LaneLevel {
   const ex = (p: Prescription) => laneExercise(p, name);
-  if (l.mode === "one") return { level: l.level, exercises: [ex(l.exercise)], alternatives: [], notes: openNotes(l.notes) };
+  if (l.mode === "one")
+    return {
+      level: l.level,
+      exercises: [ex(l.exercise)],
+      alternatives: [],
+      notes: openNotes(l.notes),
+    };
   if (l.mode === "together")
-    return { level: l.level, exercises: l.exercises.map(ex), alternatives: [], notes: openNotes(l.notes) };
+    return {
+      level: l.level,
+      exercises: l.exercises.map(ex),
+      alternatives: [],
+      notes: openNotes(l.notes),
+    };
   const [main, ...rest] = l.exercises;
   return {
     level: l.level,
@@ -182,12 +199,17 @@ export function laneMovement(item: Item, name: (id: string) => string): LaneMove
       levels: [],
       notes: openNotes(item.notes),
     };
+  const everyone = (item.exercises ?? []).map(ex);
+  const levels = item.levels.map((l) => laneLevel(l, name)).sort((a, b) => a.level - b.level);
+  const setup =
+    everyone.some((e) => e.rx || e.tempo) &&
+    levels.every((l) => [...l.exercises, ...l.alternatives].every((e) => !e.rx && !e.tempo));
   return {
     label: item.label,
     name: item.name ?? "",
-    kind: "levels",
-    everyone: (item.exercises ?? []).map(ex),
-    levels: item.levels.map((l) => laneLevel(l, name)).sort((a, b) => a.level - b.level),
+    kind: setup ? "setup" : "levels",
+    everyone,
+    levels,
     notes: openNotes(item.notes),
   };
 }
@@ -211,9 +233,10 @@ export function levelRows(movements: readonly Pick<LaneMovement, "levels">[]): L
 export function laneGroups(items: readonly Item[], name: (id: string) => string): LaneGroup[] {
   const out: LaneGroup[] = [];
   for (const m of items.map((i) => laneMovement(i, name))) {
+    const kind = m.kind === "levels" ? "levels" : "all";
     const last = out.at(-1);
-    if (last && last.kind === m.kind) last.movements.push(m);
-    else out.push({ kind: m.kind, movements: [m], rows: [] });
+    if (last && last.kind === kind) last.movements.push(m);
+    else out.push({ kind, movements: [m], rows: [] });
   }
   for (const g of out) if (g.kind === "levels") g.rows = levelRows(g.movements);
   return out;

@@ -243,7 +243,13 @@ describe("the timer, counted by the screen", () => {
     const again = timerResume(paused, iso(100));
     expect(computeTimer(again, at(110))).toMatchObject({ status: "running", displaySeconds: 40 });
     expect(timerToggle(again, iso(110)).pausedAt).toBe(iso(110));
-    expect(timerStop(again)).toEqual({ mode: "countdown", countdownSeconds: 60, leadInSeconds: 0 });
+    // Stopped: the same settings, on the setup screen, as the gym's TV goes back to set.
+    expect(timerStop(again)).toEqual({
+      mode: "countdown",
+      countdownSeconds: 60,
+      leadInSeconds: 0,
+      setup: true,
+    });
   });
 
   it("keeps a stopwatch with no cap running", () => {

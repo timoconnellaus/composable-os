@@ -11,23 +11,33 @@ import {
   stepSetup,
   TIMER_DEFAULTS,
   TIMER_PRESETS,
-  type TimerArgs,
-  timerOnShow,
-  timerStart,
-  timerTitle,
   TIMER_VIEW,
+  type TimerArgs,
   TV_UI,
   type TvState,
   type TvStep,
   timerMenuRows,
+  timerOnShow,
+  timerStart,
+  timerTitle,
   tvKey,
 } from "../client/index.ts";
 
 const T0 = Date.parse("2026-12-09T09:00:00.000Z");
 const iso = (ms: number) => new Date(ms).toISOString();
-const ctx = (at = T0, extra: Record<string, unknown> = {}) => ({ now: at, nowIso: iso(at), ...extra });
+const ctx = (at = T0, extra: Record<string, unknown> = {}) => ({
+  now: at,
+  nowIso: iso(at),
+  ...extra,
+});
 
-const TILES = [TIMER_VIEW, "bookings.classes", "programs.class", "signage.message", "signage.slides"];
+const TILES = [
+  TIMER_VIEW,
+  "bookings.classes",
+  "programs.class",
+  "signage.message",
+  "signage.slides",
+];
 function tv(over: Partial<TvState> = {}): TvState {
   return {
     showing: { view: "signage.home", args: {} },
@@ -55,9 +65,27 @@ const running = (config: Partial<TimerArgs>, at = T0): TimerArgs =>
 
 describe("the timer's settings, as the gym's TV had them", () => {
   it("names its presets and timers as the gym's did", () => {
-    expect(TIMER_PRESETS.intervals.map((p) => p.name)).toEqual(["Tabata", "40 / 20", "30 / 30", "45 / 15", "EMOM 10"]);
-    expect(TIMER_PRESETS.countdown.map((p) => p.name)).toEqual(["1 min", "3 min", "5 min", "10 min", "12 min", "20 min"]);
-    expect(TIMER_PRESETS.stopwatch.map((p) => p.name)).toEqual(["No cap", "10 min cap", "15 min cap", "20 min cap"]);
+    expect(TIMER_PRESETS.intervals.map((p) => p.name)).toEqual([
+      "Tabata",
+      "40 / 20",
+      "30 / 30",
+      "45 / 15",
+      "EMOM 10",
+    ]);
+    expect(TIMER_PRESETS.countdown.map((p) => p.name)).toEqual([
+      "1 min",
+      "3 min",
+      "5 min",
+      "10 min",
+      "12 min",
+      "20 min",
+    ]);
+    expect(TIMER_PRESETS.stopwatch.map((p) => p.name)).toEqual([
+      "No cap",
+      "10 min cap",
+      "15 min cap",
+      "20 min cap",
+    ]);
     expect(QUICK_TIMERS.map((q) => q.name)).toEqual([
       "Tabata 20/10 × 8",
       "40/20 × 8",
@@ -68,13 +96,24 @@ describe("the timer's settings, as the gym's TV had them", () => {
       "Stopwatch",
     ]);
     expect(timerTitle({ ...TIMER_DEFAULTS })).toBe("40 / 20 × 8");
-    expect(timerTitle({ ...TIMER_DEFAULTS, workSeconds: 90, restSeconds: 120, rounds: 3 })).toBe("90 / 2:00 × 3");
-    expect(timerTitle({ ...TIMER_DEFAULTS, workSeconds: 60, restSeconds: 0, rounds: 10 })).toBe("1:00 × 10");
+    expect(timerTitle({ ...TIMER_DEFAULTS, workSeconds: 90, restSeconds: 120, rounds: 3 })).toBe(
+      "90 / 2:00 × 3",
+    );
+    expect(timerTitle({ ...TIMER_DEFAULTS, workSeconds: 60, restSeconds: 0, rounds: 10 })).toBe(
+      "1:00 × 10",
+    );
   });
 
   it("steps its rows with left and right, the way the setup screen did", () => {
     const c = { ...TIMER_DEFAULTS };
-    expect(setupRows(c.mode)).toEqual(["mode", "preset", "workSeconds", "restSeconds", "rounds", "sound"]);
+    expect(setupRows(c.mode)).toEqual([
+      "mode",
+      "preset",
+      "workSeconds",
+      "restSeconds",
+      "rounds",
+      "sound",
+    ]);
     expect(presetIndex(c)).toBe(1);
     expect(presetIndex(stepSetup(c, "preset", 1))).toBe(2);
     expect(presetIndex(stepSetup(c, "preset", -1))).toBe(0);
@@ -83,7 +122,11 @@ describe("the timer's settings, as the gym's TV had them", () => {
     expect(stepSetup({ ...c, workSeconds: 90 }, "workSeconds", 1).workSeconds).toBe(105);
     expect(stepSetup({ ...c, workSeconds: 90 }, "workSeconds", 1, true).workSeconds).toBe(120);
     expect(stepSetup(c, "rounds", -1).rounds).toBe(7);
-    expect(setupSummary(c)).toEqual({ label: "Total", value: "7:40", line: "8 rounds: 40s work, 20s rest" });
+    expect(setupSummary(c)).toEqual({
+      label: "Total",
+      value: "7:40",
+      line: "8 rounds: 40s work, 20s rest",
+    });
     expect(setupSummary({ ...c, mode: "stopwatch" }).value).toBe("0:00 ▲");
   });
 });
@@ -105,16 +148,26 @@ describe("the remote", () => {
   it("opens the timer's setup with the settings it last had, and starts it with OK", () => {
     let s = tv({ timer: { mode: "countdown", countdownSeconds: 600 } });
     s = apply(s, tvKey(s, "ok", ctx()));
-    expect(s.showing).toEqual({ view: TIMER_VIEW, args: { mode: "countdown", countdownSeconds: 600, leadInSeconds: 3, setup: true } });
+    expect(s.showing).toEqual({
+      view: TIMER_VIEW,
+      args: { mode: "countdown", countdownSeconds: 600, leadInSeconds: 3, setup: true },
+    });
     s = apply(s, tvKey(s, "down", ctx()));
     s = apply(s, tvKey(s, "right", ctx()));
     expect(s.showing?.args).toMatchObject({ countdownSeconds: 720, setup: true });
     s = apply(s, tvKey(s, "ok", ctx()));
-    expect(s.showing?.args).toEqual({ mode: "countdown", countdownSeconds: 720, leadInSeconds: 3, startedAt: iso(T0) });
+    expect(s.showing?.args).toEqual({
+      mode: "countdown",
+      countdownSeconds: 720,
+      leadInSeconds: 3,
+      startedAt: iso(T0),
+    });
   });
 
   it("opens the running timer from home, never a fresh setup over it", () => {
-    const s = tv({ over: { view: TIMER_VIEW, args: running({ mode: "countdown", countdownSeconds: 60 }) } });
+    const s = tv({
+      over: { view: TIMER_VIEW, args: running({ mode: "countdown", countdownSeconds: 60 }) },
+    });
     const step = tvKey(s, "ok", ctx(T0 + 5_000));
     expect(step?.over).toBeNull();
     expect(step?.showing?.args).toMatchObject({ startedAt: iso(T0) });
@@ -147,15 +200,27 @@ describe("the remote", () => {
     s = apply(s, tvKey(s, "ok", ctx(T0, { strip: true })));
     expect(s.ui.timerMenu).toBe(0);
     const rows = timerMenuRows(s, T0, iso(T0));
-    expect(rows.map((r) => r.label)).toEqual(["Start 40 / 20 × 8", ...QUICK_TIMERS.map((q) => q.name)]);
+    expect(rows.map((r) => r.label)).toEqual([
+      "Start 40 / 20 × 8",
+      ...QUICK_TIMERS.map((q) => q.name),
+    ]);
     s = apply(s, tvKey(s, "down", ctx()));
     s = apply(s, tvKey(s, "ok", ctx()));
     expect(s.showing).toEqual({ view: "programs.class", args: { classTypeId: "ct_1", page: 2 } });
-    expect(s.over?.args).toMatchObject({ mode: "intervals", label: "Tabata", workSeconds: 20, startedAt: iso(T0) });
+    expect(s.over?.args).toMatchObject({
+      mode: "intervals",
+      label: "Tabata",
+      workSeconds: 20,
+      startedAt: iso(T0),
+    });
     expect(s.ui.timerMenu).toBeNull();
     // Running: the menu leads with pause and reset; a quick timer asks first.
     s = apply(s, tvKey(s, "ok", ctx(T0 + 1000, { strip: true })));
-    expect(timerMenuRows(s, T0 + 1000, iso(T0 + 1000)).slice(0, 2).map((r) => r.label)).toEqual(["Pause timer", "Reset timer"]);
+    expect(
+      timerMenuRows(s, T0 + 1000, iso(T0 + 1000))
+        .slice(0, 2)
+        .map((r) => r.label),
+    ).toEqual(["Pause timer", "Reset timer"]);
     s = apply(s, { ui: { timerMenu: 5 } });
     s = apply(s, tvKey(s, "ok", ctx(T0 + 1000)));
     expect(s.ui.confirm).toEqual({ kind: "replaceTimer", choice: 0, quick: 3 });
@@ -166,7 +231,10 @@ describe("the remote", () => {
 
   it("puts a finished timer's done away with OK, and shows it ten minutes at most", () => {
     const args = running({ mode: "countdown", countdownSeconds: 60, leadInSeconds: 0 });
-    const s = tv({ showing: { view: "programs.class", args: {} }, over: { view: TIMER_VIEW, args } });
+    const s = tv({
+      showing: { view: "programs.class", args: {} },
+      over: { view: TIMER_VIEW, args },
+    });
     const done = T0 + 61_000;
     expect(timerOnShow(args, done)).toBe(true);
     expect(tvKey(s, "ok", ctx(done, { strip: true }))).toEqual({ over: null });
@@ -176,27 +244,48 @@ describe("the remote", () => {
   it("toggles the sound with up on the clock and m anywhere, saying so", () => {
     const s = tv({ showing: { view: TIMER_VIEW, args: running({}) } });
     expect(tvKey(s, "up", ctx())).toEqual({ muted: true, toast: "Sound off" });
-    expect(tvKey({ ...s, muted: true }, "mute", ctx())).toEqual({ muted: false, toast: "Sound on" });
+    expect(tvKey({ ...s, muted: true }, "mute", ctx())).toEqual({
+      muted: false,
+      toast: "Sound on",
+    });
   });
 
   it("goes home with Back from a message, the slides or another pack's view", () => {
     for (const view of ["signage.message", "signage.slides", "bookings.classes"]) {
       expect(tvKey(tv({ showing: { view, args: {} } }), "back", ctx())).toEqual({ home: true });
     }
-    expect(tvKey(tv({ showing: { view: "signage.slides", args: {} } }), "right", ctx())).toEqual({ slide: 1 });
+    expect(tvKey(tv({ showing: { view: "signage.slides", args: {} } }), "right", ctx())).toEqual({
+      slide: 1,
+    });
   });
 });
 
 describe("the beeps", () => {
-  const mark = (phaseIndex: number, remaining: number | null, startedAt: string | null = "a") => ({ startedAt, phaseIndex, remaining });
+  const mark = (phaseIndex: number, remaining: number | null, startedAt: string | null = "a") => ({
+    startedAt,
+    phaseIndex,
+    remaining,
+  });
   it("ticks the last three seconds, beeps each phase, and never twice", () => {
-    expect(beepFor(mark(0, 4), mark(0, 3), { phase: "work", status: "running" }, 9_000)).toBe("tick");
+    expect(beepFor(mark(0, 4), mark(0, 3), { phase: "work", status: "running" }, 9_000)).toBe(
+      "tick",
+    );
     expect(beepFor(mark(0, 3), mark(0, 3), { phase: "work", status: "running" }, 9_000)).toBeNull();
-    expect(beepFor(mark(0, 1), mark(1, 20), { phase: "rest", status: "running" }, 9_000)).toBe("rest");
-    expect(beepFor(mark(1, 1), mark(2, 40), { phase: "work", status: "running" }, 9_000)).toBe("go");
-    expect(beepFor(mark(15, 1), mark(9999, 0), { phase: "done", status: "finished" }, 9_000)).toBe("done");
+    expect(beepFor(mark(0, 1), mark(1, 20), { phase: "rest", status: "running" }, 9_000)).toBe(
+      "rest",
+    );
+    expect(beepFor(mark(1, 1), mark(2, 40), { phase: "work", status: "running" }, 9_000)).toBe(
+      "go",
+    );
+    expect(beepFor(mark(15, 1), mark(9999, 0), { phase: "done", status: "finished" }, 9_000)).toBe(
+      "done",
+    );
     // A run found already going (a reload) is quiet; one just started beeps.
-    expect(beepFor(mark(0, 3, null), mark(0, 30, "b"), { phase: "work", status: "running" }, 60_000)).toBeNull();
-    expect(beepFor(mark(0, 3, null), mark(-1, 3, "b"), { phase: "leadin", status: "leadin" }, 200)).toBe("tick");
+    expect(
+      beepFor(mark(0, 3, null), mark(0, 30, "b"), { phase: "work", status: "running" }, 60_000),
+    ).toBeNull();
+    expect(
+      beepFor(mark(0, 3, null), mark(-1, 3, "b"), { phase: "leadin", status: "leadin" }, 200),
+    ).toBe("tick");
   });
 });

@@ -1962,7 +1962,10 @@ export function screenViewIssues(m: ExtensionManifest): { path: string; message:
       }
     }
     if (view.over && !view.selfSelect) {
-      add(`${path}.over`, "A view runs over another only when the screen may choose it itself: add selfSelect");
+      add(
+        `${path}.over`,
+        "A view runs over another only when the screen may choose it itself: add selfSelect",
+      );
     }
     if (view.selfSelect) {
       const named = [

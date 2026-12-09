@@ -7,6 +7,7 @@
 import { formatClock, formatDay } from "@composable-os/client";
 import {
   computeTimer,
+  configOf,
   type ScreenRow,
   type SignageHooks,
   setByLabel,
@@ -14,6 +15,7 @@ import {
   TIMER_DEFAULTS,
   type TimerArgs,
   timerStop,
+  timerTitle,
   timerToggle,
   type ViewSummary,
 } from "@composable-os/pack-signage/client";
@@ -106,6 +108,13 @@ function ScreenCard({
     show.mutateAsync({ deviceId: screen.id, view, args }).catch((e) => setError(errorText(e)));
   };
   const showing = screen.showing;
+  const over = screen.over ?? null;
+  const putOver = (args: Record<string, unknown> | null) => {
+    setError(null);
+    show
+      .mutateAsync({ deviceId: screen.id, over: args ? { view: TIMER, args } : null })
+      .catch((e) => setError(errorText(e)));
+  };
   const seen = screen.lastSeenAt ? Date.now() - Date.parse(screen.lastSeenAt) < ON_MS : false;
   const ordered = [...views].sort((a, b) => Number(b.key === MENU) - Number(a.key === MENU));
   return (
@@ -162,7 +171,15 @@ function ScreenCard({
           ))}
         </ToggleGroup>
         {showing?.view === TIMER ? (
-          <TimerControls args={showing.args as TimerArgs} put={put} />
+          <TimerControls args={showing.args as TimerArgs} put={(args) => put(TIMER, args)} />
+        ) : null}
+        {over?.view === TIMER ? (
+          <div className="grid gap-2">
+            <p className="text-sm">
+              Timer running over it: <strong>{timerTitle(configOf(over.args))}</strong>
+            </p>
+            <TimerControls args={over.args as TimerArgs} put={putOver} stop={() => putOver(null)} />
+          </div>
         ) : null}
         {showing && typeof showing.args.page === "number" && showing.args.classTypeId ? (
           <div className="flex items-center gap-2">
@@ -230,13 +247,16 @@ function ScreenCard({
   );
 }
 
-/** Start, pause and stop a timer showing on a screen. */
+/** Start, pause and stop a timer on a screen (showing, or running over what it shows). */
 function TimerControls({
   args,
   put,
+  stop,
 }: {
   args: TimerArgs;
-  put: (view: string, args: Record<string, unknown>) => void;
+  put: (args: Record<string, unknown>) => void;
+  /** Stopping one running over a view puts it away; on the screen itself, back to its setup. */
+  stop?: () => void;
 }) {
   const status = computeTimer(args, Date.now()).status;
   const at = () => new Date().toISOString();
@@ -245,7 +265,7 @@ function TimerControls({
       <Button
         type="button"
         size="lg"
-        onClick={() => put(TIMER, timerToggle(args, at()) as Record<string, unknown>)}
+        onClick={() => put(timerToggle(args, at()) as Record<string, unknown>)}
       >
         {status === "running" || status === "leadin"
           ? "Pause"
@@ -258,7 +278,7 @@ function TimerControls({
           type="button"
           size="lg"
           variant="outline"
-          onClick={() => put(TIMER, timerStop(args) as Record<string, unknown>)}
+          onClick={() => (stop ? stop() : put(timerStop(args) as Record<string, unknown>))}
         >
           Stop
         </Button>

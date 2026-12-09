@@ -10,7 +10,7 @@
 // the screen (`screen.select`, for a view about no one person), so the remote never waits.
 
 /** The keys a TV's remote sends that a screen answers. */
-export type RemoteKey = "up" | "down" | "left" | "right" | "ok" | "back" | "play";
+export type RemoteKey = "up" | "down" | "left" | "right" | "ok" | "back" | "play" | "mute";
 
 /**
  * The remote's key for a keyboard event's `key`, or null. A TV remote sends the arrows, OK (Enter,
@@ -41,6 +41,10 @@ export function remoteKeyOf(key: string): RemoteKey | null {
     case "MediaPause":
     case " ":
       return "play";
+    // The sound, from a keyboard (a TV's remote has no key for it: Up on the timer does it).
+    case "m":
+    case "M":
+      return "mute";
     default:
       return null;
   }
@@ -51,6 +55,8 @@ export interface ScreenViewChoice {
   key: string;
   label: string;
   description: string | null;
+  /** Its home tile's picture: SVG drawing for a 48 by 48 box, stroked (the view's `icon`). */
+  icon?: string;
 }
 
 /** What the TV's page knows of the screen, for a view to draw with. */
@@ -69,6 +75,14 @@ export interface ScreenInfo {
   home: { view: string; args: Record<string, unknown> } | null;
   /** The host's time now, in milliseconds (the screen's clock, set right by the host's). */
   now(): number;
+  /** The business's logo (a data: picture), or null: the business's name stands in. */
+  logo?: string | null;
+  /** The TV can't reach the host just now: its remote still works, and it catches up. */
+  offline?: boolean;
+  /** The timer's sound is off. */
+  muted?: boolean;
+  /** The TV's own focus (the home tile, the setup row), for Signage's own views. */
+  focus?: { homeIndex: number; setupRow: number };
 }
 
 /** What the TV's page hands a view's block. */
@@ -104,4 +118,12 @@ export type ScreenViewComponent<Data = unknown, Args = Record<string, unknown>> 
   props: ScreenViewProps<Data, Args>,
 ) => unknown) & {
   initialArgs?: (screen: ScreenInfo, last: Args | null) => Args | null;
+  /** Its home tile's picture: SVG drawing for a 48 by 48 box, stroked. */
+  icon?: string;
+  /**
+   * It keeps room at its foot for a timer running over it (the strip, as over a class's program),
+   * and leaves OK to the screen when it doesn't use it: OK then opens the timer's menu. A view
+   * without it gets the timer's chip in the corner instead.
+   */
+  timerStrip?: true;
 };

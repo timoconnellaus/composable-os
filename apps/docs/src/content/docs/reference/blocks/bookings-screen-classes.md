@@ -4,7 +4,7 @@ description: "Today's classes on a wall screen (stage 83 step 5; decision 17): f
 editUrl: false
 ---
 
-Today's classes on a wall screen (stage 83 step 5; decision 17): from the booking system's timetable as last loaded from a file (`x.bookings.screenClasses`), not this pack's classes. Each class's times, name and coach's first name; the one on now and the next stand out, and those over are dimmed. Never who is booked, nor places left.
+Today's classes on a wall screen (stage 83 step 5; decision 17): from the booking system's timetable as last loaded from a file (`x.bookings.screenClasses`), not this pack's classes. As the first gym's TV lists them: up to six from the first not yet over, each its start time, name and coach's first name; the one on now and the next stand out, those over are dimmed, and once all are over the last few with "That's all for today". Never who is booked, nor places left.
 
 <img class="cos-screen" src="/screens/bookings-screen-classes.png" alt="bookings-screen-classes, drawn with dummy data" width="1248" height="723" loading="lazy" decoding="async" />
 

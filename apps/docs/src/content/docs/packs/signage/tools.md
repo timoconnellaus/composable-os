@@ -199,14 +199,14 @@ A message on a screen: a headline and a line under it, as staff wrote them. Call
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `headline` | string | yes | min length 1, max length 80 | Large, a few words |
+| `headline` | string |   | min length 1, max length 80 | Large, a few words; left out, the screen says there is no message |
 | `sub` | string |   | max length 160 | A line under it |
 
 #### Output
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `headline` | string | yes |   |   |
+| `headline` | string or null | yes |   |   |
 | `sub` | string or null | yes |   |   |
 
 ### timerView
@@ -234,6 +234,7 @@ A timer on a screen (a countdown, a stopwatch, or work and rest rounds): set, ru
 | `startedAt` | string |   | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$` | When it started; left out, it is set and waiting |
 | `pausedAt` | string |   | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$` | When it was paused; left out, it is running |
 | `pausedMs` | integer |   | ≥ 0, ≤ 864000000 | Time paused before |
+| `setup` | boolean |   |   | Showing its settings to change before it starts, not its clock |
 
 #### Output
 
@@ -250,6 +251,7 @@ A timer on a screen (a countdown, a stopwatch, or work and rest rounds): set, ru
 | `startedAt` | string |   | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$` | When it started; left out, it is set and waiting |
 | `pausedAt` | string |   | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$` | When it was paused; left out, it is running |
 | `pausedMs` | integer |   | ≥ 0, ≤ 864000000 | Time paused before |
+| `setup` | boolean |   |   | Showing its settings to change before it starts, not its clock |
 
 ### slidesView
 

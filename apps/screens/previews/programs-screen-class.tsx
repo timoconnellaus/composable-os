@@ -5,16 +5,17 @@ import {
 import { TODAY } from "../src/fake.ts";
 import { useWallUnit, WALL, WallShot } from "./data/signage.tsx";
 
-const line = (
-  exercise: string,
-  sets: string,
-  level: number | null = null,
-  note: string | null = null,
+/** An exercise on a lane: its name, its target as written, its tempo. */
+const ex = (name: string, rx = "", tempo = "", note = "") => ({ name, rx, tempo, note });
+const lv = (
+  level: number,
+  exercises: ReturnType<typeof ex>[],
+  alternatives: ReturnType<typeof ex>[] = [],
 ) => ({
   level,
-  exercise,
-  sets,
-  note,
+  exercises,
+  alternatives,
+  notes: [],
 });
 
 const data: ClassProgramData = {
@@ -27,49 +28,94 @@ const data: ClassProgramData = {
     classTypeId: "ct_strength",
     classTypeName: "Strength",
     name: "Week 3, day 1",
-    focus: "Lower body",
+    focus: "Pressing",
     programTitle: "Spring strength",
-    notes: ["Log your top set in the app."],
+    notes: [],
     pages: [
       {
         label: "Warm-up",
-        rounds: 2,
-        text: null,
-        items: [{ label: "", lines: [line("Bike", "2 min easy"), line("Air squat", "10")] }],
+        warmup: true,
+        rounds: null,
+        roundsNote: null,
+        loading: null,
+        loadingText: null,
+        text: "Wrists, shoulders and a light forward fold",
+        drills: [ex("Scap push-ups", "× 10"), ex("Wrist rocks", "30 sec")],
+        groups: [],
         notes: [],
       },
       {
-        label: "Main lifts",
-        rounds: null,
+        label: "A",
+        warmup: false,
+        rounds: "4 rounds",
+        roundsNote: "rest 90 sec between",
+        loading: null,
+        loadingText: null,
         text: null,
-        items: [
+        drills: [],
+        groups: [
           {
-            label: "A",
-            lines: [
-              line("Back squat", "5 × 5 at 75%", null, "Rest 2 minutes"),
-              line("Box jump", "5 × 3"),
+            kind: "levels",
+            movements: [
+              {
+                label: "A1",
+                name: "Press",
+                kind: "levels",
+                everyone: [],
+                levels: [
+                  lv(1, [ex("Incline push-up", "× 8")]),
+                  lv(2, [ex("Push-up", "× 8", "3010")]),
+                  lv(3, [ex("Pike push-up", "× 6", "3010")], [ex("Box pike push-up")]),
+                  lv(4, [ex("Wall handstand push-up", "× 5")]),
+                  lv(5, [ex("Deficit handstand push-up", "× 5")]),
+                ],
+                notes: [],
+              },
+              {
+                label: "A2",
+                name: "Pull",
+                kind: "levels",
+                everyone: [],
+                levels: [
+                  lv(1, [ex("Ring row", "× 8"), ex("Dead hang", "20 sec")]),
+                  lv(2, [ex("Banded chin-up", "× 6")]),
+                  lv(3, [ex("Chin-up", "× 6")]),
+                  lv(4, [ex("Pull-up", "× 6", "31X1")]),
+                  lv(5, [ex("Weighted pull-up", "× 5")]),
+                ],
+                notes: [],
+              },
             ],
-          },
-          {
-            label: "B",
-            lines: [
-              line("Romanian deadlift", "4 × 8"),
-              line("Goblet squat", "4 × 8", 1),
-              line("Front squat", "4 × 6", 3),
-            ],
-          },
-          {
-            label: "C",
-            lines: [line("Walking lunge", "3 × 12 each side"), line("Plank", "3 × 45 s")],
+            rows: [{ level: 1 }, { level: 2 }, { level: 3 }, { level: 4 }, { level: 5 }],
           },
         ],
-        notes: ["Build to the working weight over two warm-up sets."],
+        notes: [],
       },
       {
-        label: "Finisher",
-        rounds: 3,
-        text: "For time, 12 minute cap",
-        items: [{ label: "", lines: [line("Row", "250 m"), line("Burpee", "10")] }],
+        label: "B",
+        warmup: false,
+        rounds: "3 rounds",
+        roundsNote: null,
+        loading: null,
+        loadingText: null,
+        text: null,
+        drills: [],
+        groups: [
+          {
+            kind: "all",
+            movements: [
+              {
+                label: "B1",
+                name: "",
+                kind: "all",
+                everyone: [ex("Hollow hold", "30 sec")],
+                levels: [],
+                notes: [],
+              },
+            ],
+            rows: [],
+          },
+        ],
         notes: [],
       },
     ],

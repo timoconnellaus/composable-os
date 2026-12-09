@@ -671,19 +671,35 @@ export const screenShow = defineOperation({
   async handler(input, ctx) {
     const row = await liveScreen(ctx, input.deviceId);
     const by = { kind: "staff" as const, name: ctx.user.name };
-    let showing = await showingOf(ctx, row, row.showing_view ? await loadScreenView(ctx.db, row.showing_view) : null);
+    let showing = await showingOf(
+      ctx,
+      row,
+      row.showing_view ? await loadScreenView(ctx.db, row.showing_view) : null,
+    );
     if (input.view !== undefined) {
       const view = await installedView(ctx, input.view);
       const argsJson = await parseViewArgs(ctx.db, view, input.args ?? {});
       setShowing(ctx, row.id, view, argsJson, ctx.user.id);
-      showing = { view: view.key, label: view.label, args: JSON.parse(argsJson) as Record<string, unknown>, setAt: ctx.now, setBy: by };
+      showing = {
+        view: view.key,
+        label: view.label,
+        args: JSON.parse(argsJson) as Record<string, unknown>,
+        setAt: ctx.now,
+        setBy: by,
+      };
     }
     let over = await overOf(ctx, row);
     if (input.over !== undefined) {
       const next = input.over ? await overView(ctx, input.over.view, input.over.args ?? {}) : null;
       setOver(ctx, row.id, next, ctx.user.id);
       over = next
-        ? { view: next.view.key, label: next.view.label, args: JSON.parse(next.argsJson) as Record<string, unknown>, setAt: ctx.now, setBy: by }
+        ? {
+            view: next.view.key,
+            label: next.view.label,
+            args: JSON.parse(next.argsJson) as Record<string, unknown>,
+            setAt: ctx.now,
+            setBy: by,
+          }
         : null;
     }
     return { deviceId: row.id, showing, over };
@@ -809,7 +825,9 @@ export const screenCurrent = defineOperation({
     logo: z
       .string()
       .nullable()
-      .describe("The business's logo (a data: picture), for the screen's home, message and quiet page"),
+      .describe(
+        "The business's logo (a data: picture), for the screen's home, message and quiet page",
+      ),
     zone: z.string().describe("The business's time zone: the screen's clock and its idle hours"),
     now: z.string().describe("The host's time, so the screen's clock and timer agree with it"),
   }),
@@ -893,7 +911,10 @@ export const screenSelect = defineOperation({
   audiences: ["device"],
   hostInternal: true,
   mcp: { expose: false },
-  auditSummary: (output) => ({ view: output.showing?.view ?? null, over: output.over?.view ?? null }),
+  auditSummary: (output) => ({
+    view: output.showing?.view ?? null,
+    over: output.over?.view ?? null,
+  }),
   async handler(input, ctx) {
     const id = callingScreen(ctx);
     if (input.deviceId !== undefined && input.deviceId !== id) {
@@ -908,7 +929,11 @@ export const screenSelect = defineOperation({
       });
     }
     const by = { kind: "screen" as const, name: "This screen" };
-    let showing = await showingOf(ctx, row, row.showing_view ? await loadScreenView(ctx.db, row.showing_view) : null);
+    let showing = await showingOf(
+      ctx,
+      row,
+      row.showing_view ? await loadScreenView(ctx.db, row.showing_view) : null,
+    );
     let showingAt = row.showing_at;
     if (input.view !== undefined) {
       const view = await installedView(ctx, input.view);
@@ -920,7 +945,13 @@ export const screenSelect = defineOperation({
       }
       const argsJson = await parseViewArgs(ctx.db, view, input.args ?? {});
       setShowing(ctx, id, view, argsJson, id);
-      showing = { view: view.key, label: view.label, args: JSON.parse(argsJson) as Record<string, unknown>, setAt: ctx.now, setBy: by };
+      showing = {
+        view: view.key,
+        label: view.label,
+        args: JSON.parse(argsJson) as Record<string, unknown>,
+        setAt: ctx.now,
+        setBy: by,
+      };
       showingAt = ctx.now;
     }
     let over = await overOf(ctx, row);
@@ -929,11 +960,21 @@ export const screenSelect = defineOperation({
       const next = input.over ? await overView(ctx, input.over.view, input.over.args ?? {}) : null;
       setOver(ctx, id, next, id);
       over = next
-        ? { view: next.view.key, label: next.view.label, args: JSON.parse(next.argsJson) as Record<string, unknown>, setAt: ctx.now, setBy: by }
+        ? {
+            view: next.view.key,
+            label: next.view.label,
+            args: JSON.parse(next.argsJson) as Record<string, unknown>,
+            setAt: ctx.now,
+            setBy: by,
+          }
         : null;
       overAt = ctx.now;
     }
-    return { showing, over, version: versionOf({ ...row, showing_at: showingAt, over_at: overAt }) };
+    return {
+      showing,
+      over,
+      version: versionOf({ ...row, showing_at: showingAt, over_at: overAt }),
+    };
   },
 });
 

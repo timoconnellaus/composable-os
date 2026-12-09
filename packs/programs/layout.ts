@@ -120,7 +120,8 @@ const PRESCRIPTION: DocumentObjectNode = {
       description:
         "The prescription as the coach writes it, shown as written on the wall and to members: " +
         "8-12 sec (legs as straight as possible), 3 reps with a 5 sec hold each rep. The sets " +
-        "stay the numbers a set is logged against.",
+        "stay the numbers a set is logged against. Empty: no target shown here (a level that is " +
+        "only a choice of set-up, the movement's own target applying).",
     },
   },
 };

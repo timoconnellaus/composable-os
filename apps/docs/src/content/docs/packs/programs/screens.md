@@ -94,7 +94,7 @@ Web. History and progress (stage 41): per exercise, a person's sets over time an
 
 ### programs-screen-class
 
-Web. A class's program on a wall screen (stage 83 step 5): today's class types to pick from, then the chosen one's session a page at a time (the warm-up, then each block), large enough to coach from across the room. [The block](/reference/blocks/programs-screen-class/).
+Web. A class's program on a wall screen (stage 83 step 5): today's class types to pick from, then the chosen one's session a page at a time (the warm-up, then each block), to coach from across the room. [The block](/reference/blocks/programs-screen-class/).
 
 <img class="cos-screen" src="/screens/programs-screen-class.png" alt="programs-screen-class, drawn with dummy data" width="1248" height="723" loading="lazy" decoding="async" />
 

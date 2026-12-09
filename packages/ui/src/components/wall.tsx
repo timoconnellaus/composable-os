@@ -8,10 +8,11 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 /**
  * The wall's colours and display face, set on the screen's page (restyle here): black, white inks
- * and one accent.
+ * and one accent; and the five level colours a class's program marks its levels with (a colour-blind
+ * safe set, each with the ink that reads on it; the number is always shown too).
  */
 export const WALL_THEME =
-  "bg-[var(--wall-bg)] text-[var(--wall-text)] [--wall-accent:#2f6bff] [--wall-bg:#000] [--wall-dim:#8a8a8a] [--wall-display:'Roboto_Condensed','sans-serif-condensed','Arial_Narrow',Impact,sans-serif] [--wall-ink-1:#0b0b0b] [--wall-ink-2:#171717] [--wall-line:#262626] [--wall-muted:#bdbdbd] [--wall-on-accent:#fff] [--wall-text:#fff]";
+  "bg-[var(--wall-bg)] text-[var(--wall-text)] [--wall-accent:#2f6bff] [--wall-bg:#000] [--wall-dim:#8a8a8a] [--wall-display:'Roboto_Condensed','sans-serif-condensed','Arial_Narrow',Impact,sans-serif] [--wall-ink-1:#0b0b0b] [--wall-ink-2:#171717] [--wall-line:#262626] [--wall-muted:#bdbdbd] [--wall-on-accent:#fff] [--wall-text:#fff] [--wall-level-1:#009E73] [--wall-level-1-ink:#000] [--wall-level-2:#56B4E9] [--wall-level-2-ink:#000] [--wall-level-3:#0072B2] [--wall-level-3-ink:#fff] [--wall-level-4:#E69F00] [--wall-level-4-ink:#000] [--wall-level-5:#D55E00] [--wall-level-5-ink:#000]";
 
 /** The display face: condensed capitals, from what the TV has (no font is downloaded). */
 export const WALL_DISPLAY =

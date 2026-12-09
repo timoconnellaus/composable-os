@@ -14,11 +14,11 @@ import type { z } from "@composable-os/sdk";
 import type { slideCheck, slideCreate, slideRemove, slides, slideUpdate } from "../tools.ts";
 
 export * from "../slide-html.ts";
+export * from "./audio.ts";
 export * from "./rotation.ts";
 export * from "./screen.ts";
 export * from "./timer.ts";
 export * from "./tv.ts";
-export * from "./audio.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;
@@ -31,6 +31,8 @@ export interface ViewSummary {
   label: string;
   description: string | null;
   selfSelect: boolean;
+  /** It may run over the view a screen shows (the timer). */
+  over?: boolean;
 }
 
 /** What a screen shows: a view and its arguments, who put it there and when. */
@@ -56,6 +58,8 @@ export interface ScreenRow {
   lastSeenAt: string | null;
   state: "active" | "lapsed";
   showing: Showing | null;
+  /** A view running over what it shows (a timer). */
+  over?: Showing | null;
   settings: ScreenSettings;
 }
 
@@ -76,8 +80,14 @@ export type SignageOperations = {
   };
   "screen.show": {
     kind: "mutation";
-    input: { deviceId: string; view: string; args?: Record<string, unknown> };
-    output: { deviceId: string; showing: Showing };
+    input: {
+      deviceId: string;
+      view?: string;
+      args?: Record<string, unknown>;
+      /** A view to run over it (the timer), or null to stop the one running. */
+      over?: { view: string; args?: Record<string, unknown> } | null;
+    };
+    output: { deviceId: string; showing: Showing | null; over: Showing | null };
   };
   "screen.configure": {
     kind: "mutation";

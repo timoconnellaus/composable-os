@@ -86,9 +86,15 @@ export function presetIndex(config: TimerConfig): number {
 
 /** The timers a coach starts over a class's program from the remote's menu, without leaving it. */
 export const QUICK_TIMERS: { name: string; config: Partial<TimerConfig> }[] = [
-  { name: "Tabata 20/10 × 8", config: { mode: "intervals", workSeconds: 20, restSeconds: 10, rounds: 8, label: "Tabata" } },
+  {
+    name: "Tabata 20/10 × 8",
+    config: { mode: "intervals", workSeconds: 20, restSeconds: 10, rounds: 8, label: "Tabata" },
+  },
   { name: "40/20 × 8", config: { mode: "intervals", workSeconds: 40, restSeconds: 20, rounds: 8 } },
-  { name: "EMOM 10 min", config: { mode: "intervals", workSeconds: 60, restSeconds: 0, rounds: 10, label: "EMOM" } },
+  {
+    name: "EMOM 10 min",
+    config: { mode: "intervals", workSeconds: 60, restSeconds: 0, rounds: 10, label: "EMOM" },
+  },
   { name: "Rest 1:00", config: { mode: "countdown", countdownSeconds: 60, label: "Rest" } },
   { name: "Rest 2:00", config: { mode: "countdown", countdownSeconds: 120, label: "Rest" } },
   { name: "Countdown 5:00", config: { mode: "countdown", countdownSeconds: 300 } },
@@ -426,17 +432,31 @@ export function setupSummary(config: TimerConfig): { label: string; value: strin
 }
 
 /** A setup row changed by the remote's left (-1) or right (1); held down, lengths step twice as far. */
-export function stepSetup(config: TimerConfig, row: SetupRow, dir: 1 | -1, held = false): TimerConfig {
+export function stepSetup(
+  config: TimerConfig,
+  row: SetupRow,
+  dir: 1 | -1,
+  held = false,
+): TimerConfig {
   const modes: TimerMode[] = ["countdown", "stopwatch", "intervals"];
   const length = (key: "countdownSeconds" | "workSeconds" | "restSeconds") => {
     const v = config[key];
     const step = durationStep(v, dir) * (held ? 2 : 1);
     const next = dir > 0 ? Math.floor(v / step) * step + step : Math.ceil(v / step) * step - step;
-    return { ...config, label: "", [key]: clamp(next, TIMER_LIMITS[key].min, TIMER_LIMITS[key].max) };
+    return {
+      ...config,
+      label: "",
+      [key]: clamp(next, TIMER_LIMITS[key].min, TIMER_LIMITS[key].max),
+    };
   };
   switch (row) {
     case "mode":
-      return { ...config, label: "", mode: modes[(modes.indexOf(config.mode) + dir + modes.length) % modes.length] ?? "intervals" };
+      return {
+        ...config,
+        label: "",
+        mode:
+          modes[(modes.indexOf(config.mode) + dir + modes.length) % modes.length] ?? "intervals",
+      };
     case "preset": {
       const list = TIMER_PRESETS[config.mode];
       const i = presetIndex(config);
@@ -448,9 +468,21 @@ export function stepSetup(config: TimerConfig, row: SetupRow, dir: 1 | -1, held 
     case "restSeconds":
       return length(row);
     case "capSeconds":
-      return { ...config, label: "", capSeconds: clamp(config.capSeconds + dir * 60, TIMER_LIMITS.capSeconds.min, TIMER_LIMITS.capSeconds.max) };
+      return {
+        ...config,
+        label: "",
+        capSeconds: clamp(
+          config.capSeconds + dir * 60,
+          TIMER_LIMITS.capSeconds.min,
+          TIMER_LIMITS.capSeconds.max,
+        ),
+      };
     case "rounds":
-      return { ...config, label: "", rounds: clamp(config.rounds + dir, TIMER_LIMITS.rounds.min, TIMER_LIMITS.rounds.max) };
+      return {
+        ...config,
+        label: "",
+        rounds: clamp(config.rounds + dir, TIMER_LIMITS.rounds.min, TIMER_LIMITS.rounds.max),
+      };
     case "sound":
       return config;
   }

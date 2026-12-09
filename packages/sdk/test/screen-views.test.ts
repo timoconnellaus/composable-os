@@ -102,6 +102,19 @@ describe("screen views (ADR 1032)", () => {
     ).toEqual([]);
   });
 
+  it("runs a view over another only when the screen may choose it itself (stage 83 step 5)", () => {
+    const timer = { label: "Timer", block: "wall-board", export: "BoardView", read: "board" };
+    expect(issues({ timer: { ...timer, selfSelect: true, over: true } })).toEqual([]);
+    expect(
+      toManifest(pack({ timer: { ...timer, selfSelect: true, over: true } })).screenViews?.timer,
+    ).toMatchObject({
+      over: true,
+    });
+    expect(issues({ timer: { ...timer, over: true } })).toContain(
+      "screenViews.timer.over: A view runs over another only when the screen may choose it itself: add selfSelect",
+    );
+  });
+
   it("holds the read to a device-only read of this pack, and the block to a web block of it", () => {
     expect(
       issues({ a: { label: "A", block: "wall-a", export: "AView", read: "staffList" } }),

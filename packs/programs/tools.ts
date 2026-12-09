@@ -1405,15 +1405,21 @@ export const PROGRAMS_SCREEN = "programs:screen";
 
 const laneExerciseOut = z.object({
   name: z.string(),
-  rx: z.string().describe("The target, tidied for the wall: 8–12 sec · legs as straight as possible"),
+  rx: z
+    .string()
+    .describe("The target, tidied for the wall: 8–12 sec · legs as straight as possible"),
   tempo: z.string(),
   note: z.string(),
 });
 const laneMovement = z.object({
   label: z.string(),
   name: z.string().describe("The movement's own name, or empty"),
-  kind: z.enum(["all", "levels"]),
-  everyone: z.array(laneExerciseOut).describe("Done by everyone (an ALL movement, or beside the levels)"),
+  kind: z
+    .enum(["all", "levels", "setup"])
+    .describe("setup: for everyone, its levels only a choice of set-up, drawn inside its ALL lane"),
+  everyone: z
+    .array(laneExerciseOut)
+    .describe("Done by everyone (an ALL movement, or beside the levels)"),
   levels: z.array(
     z.object({
       level: z.number(),
@@ -1444,7 +1450,9 @@ const screenPage = z.object({
     z.object({
       kind: z.enum(["all", "levels"]),
       movements: z.array(laneMovement),
-      rows: z.array(z.object({ level: z.number().optional(), gap: z.array(z.number()).optional() })),
+      rows: z.array(
+        z.object({ level: z.number().optional(), gap: z.array(z.number()).optional() }),
+      ),
     }),
   ),
   notes: z.array(z.string()).describe("Notes written for everyone in the class"),

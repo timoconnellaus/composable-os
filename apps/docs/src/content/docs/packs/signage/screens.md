@@ -39,6 +39,6 @@ Web. The TV's page (stage 83 step 5; ADRs 1030 and 1032): what the desk origin's
 
 ### signage-views
 
-Web. Signage's views on a wall screen (stage 83 step 5): home (the menu), a message, a timer, the slides and the quiet page. [The block](/reference/blocks/signage-views/).
+Web. Signage's views on a wall screen (stage 83 step 5), ported from the first gym's TV as it is today: its home tiles, the timer's setup and big clock, a message, the slides, and the quiet page; and what runs over any view: the timer's strip and chip, its menu, the "are you sure?" dialog and a word for a moment. [The block](/reference/blocks/signage-views/).
 
 <img class="cos-screen" src="/screens/signage-views.png" alt="signage-views, drawn with dummy data" width="1264" height="1073" loading="lazy" decoding="async" />

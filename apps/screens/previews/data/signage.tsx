@@ -1,8 +1,16 @@
 // Dummy data the Signage previews and the wall views share: a business with two screens on the
 // preview's Monday, its slides, and a 16:9 frame to draw a wall view in.
-import type { ScreenInfo, ScreenRow, Slide, ViewSummary } from "@composable-os/pack-signage/client";
+import {
+  menuOrder,
+  type ScreenInfo,
+  type ScreenRow,
+  type Slide,
+  type ViewSummary,
+} from "@composable-os/pack-signage/client";
 import { type ReactNode, useEffect } from "react";
 import { WALL_THEME } from "../../../../blocks/ui-wall/wall.tsx";
+import { ClassesView } from "../../../../packs/bookings/blocks/bookings-screen-classes/classes.tsx";
+import { ClassProgramView } from "../../../../packs/programs/blocks/programs-screen-class/class-program.tsx";
 import { at, TIME_ZONE } from "../../src/fake.ts";
 
 /** The views a screen may show, as `screen.list` gives them (Signage's, Programs', Bookings'). */
@@ -34,7 +42,7 @@ export const VIEWS: ViewSummary[] = [
   { key: "signage.idle", label: "Clock", description: "The time, dimmed", selfSelect: true },
   {
     key: "programs.class",
-    label: "Class workout",
+    label: "Program",
     description: "Today's session for a class",
     selfSelect: true,
   },
@@ -45,6 +53,12 @@ export const VIEWS: ViewSummary[] = [
     selfSelect: true,
   },
 ];
+
+/** The pictures other packs' views declare for their home tiles. */
+const VIEW_ICONS: Record<string, string> = {
+  "programs.class": ClassProgramView.icon,
+  "bookings.classes": ClassesView.icon,
+};
 
 const SETTINGS = { home: null, idle: { from: "22:00", until: "05:00" }, intervalSeconds: 15 };
 
@@ -70,7 +84,7 @@ export const SCREENS: ScreenRow[] = [
       setAt: at("09:29"),
       setBy: { kind: "staff", name: "Sam Rivera" },
     },
-    settings: { ...SETTINGS, home: { view: "programs.class", label: "Class workout", args: {} } },
+    settings: { ...SETTINGS, home: { view: "programs.class", label: "Program", args: {} } },
   },
   {
     id: "d_front",
@@ -158,11 +172,16 @@ export const SCREEN: ScreenInfo = {
   business: "Northside Strength",
   zone: TIME_ZONE,
   intervalSeconds: 15,
-  menu: VIEWS.filter((v) => v.key !== "signage.home").map(({ key, label, description }) => ({
-    key,
-    label,
-    description,
-  })),
+  // As the TV's page builds its home: the views it may choose, in the menu's order, the clock left out.
+  menu: menuOrder(VIEWS.filter((v) => v.key !== "signage.home" && v.key !== "signage.idle")).map(
+    ({ key, label, description }) => ({
+      key,
+      label,
+      description,
+      // As the TV's page gives each tile the picture its view declares.
+      ...(VIEW_ICONS[key] ? { icon: VIEW_ICONS[key] } : {}),
+    }),
+  ),
   home: null,
   now: () => Date.now(),
 };

@@ -33,7 +33,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "1f882957124c5730"
+    "fingerprint": "1d5494167ed40b46"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -429,7 +429,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "6c4aa9a06358c23c"
+    "fingerprint": "40968f6f123c42f6"
   },
   "programs-session": {
     "skin": "web",
@@ -573,25 +573,25 @@
     "skin": "web",
     "width": 1024,
     "height": 909,
-    "fingerprint": "d2e4bd25edbaf7ac"
+    "fingerprint": "3b0daee366c54791"
   },
   "signage-slides": {
     "skin": "web",
     "width": 1024,
     "height": 656,
-    "fingerprint": "cd38fa85025827c9"
+    "fingerprint": "f2debd3fc3ecb02b"
   },
   "signage-tv": {
     "skin": "web",
     "width": 1280,
     "height": 730,
-    "fingerprint": "b10c379fc93d3b1d"
+    "fingerprint": "8d4af242eff7f93d"
   },
   "signage-views": {
     "skin": "web",
     "width": 1264,
     "height": 1073,
-    "fingerprint": "2de0781588f92995"
+    "fingerprint": "c18cfdd2c7d6080b"
   },
   "ticketing-checkout": {
     "skin": "web",
@@ -777,7 +777,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "daecbbe40c1afe1c"
+    "fingerprint": "29975e9d63da30ad"
   },
   "web-account": {
     "skin": "web",

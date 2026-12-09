@@ -1,10 +1,10 @@
 ---
 title: "signage-views"
-description: "Signage's views on a wall screen (stage 83 step 5): home (the menu), a message, a timer, the slides and the quiet page."
+description: "Signage's views on a wall screen (stage 83 step 5), ported from the first gym's TV as it is today: its home tiles, the timer's setup and big clock, a message, the slides, and the quiet page; and what runs over any view: the timer's strip and chip, its menu, the \"are you sure?\" dialog and a word for a moment."
 editUrl: false
 ---
 
-Signage's views on a wall screen (stage 83 step 5): home (the menu), a message, a timer, the slides and the quiet page. Each is drawn by the screen's page (signage-tv) with its read's answer and the arguments the screen shows, and answers the remote's keys through `onKey`. A timer is its arguments (when it started and paused): the screen counts it, and each start, pause or stop is a new choice of arguments (`select`), so a reload or a second screen shows the same clock.
+Signage's views on a wall screen (stage 83 step 5), ported from the first gym's TV as it is today: its home tiles, the timer's setup and big clock, a message, the slides, and the quiet page; and what runs over any view: the timer's strip and chip, its menu, the "are you sure?" dialog and a word for a moment. The same layouts, sizes and behaviour; the brand is the host's (its name and logo) and the colours are the wall's theme (restyle ui-wall). Sized in rem: the screen's page sets the root to a hundredth of its 16:9 frame's width, so 1rem is the gym's --u. The TV's page (signage-tv) answers the remote for these (client/tv.ts) and hands each its focus in `screen.focus`; a view here only draws.
 
 <img class="cos-screen" src="/screens/signage-views.png" alt="signage-views, drawn with dummy data" width="1264" height="1073" loading="lazy" decoding="async" />
 

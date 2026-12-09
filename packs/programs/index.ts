@@ -827,7 +827,7 @@ export default defineExtension({
   // person (only notes written for everyone), so the TV's remote may choose it and page through it.
   screenViews: {
     class: {
-      label: "Class program",
+      label: "Program",
       description: "Today's session of a class type, a block at a time, to coach from the wall.",
       block: "programs-screen-class",
       export: "ClassProgramView",

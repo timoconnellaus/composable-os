@@ -98588,6 +98588,63 @@
                     }
                   ]
                 },
+                "over": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "view": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "args": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "setAt": {
+                          "type": "string"
+                        },
+                        "setBy": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "staff",
+                                "screen"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "view",
+                        "label",
+                        "args",
+                        "setAt",
+                        "setBy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "A view running over what it shows (a timer)"
+                },
                 "settings": {
                   "type": "object",
                   "properties": {
@@ -98667,6 +98724,7 @@
                 "lastSeenAt",
                 "state",
                 "showing",
+                "over",
                 "settings"
               ],
               "additionalProperties": false
@@ -98692,13 +98750,18 @@
                 "selfSelect": {
                   "type": "boolean",
                   "description": "The screen may choose it itself, from its remote"
+                },
+                "over": {
+                  "type": "boolean",
+                  "description": "It may run over the view a screen shows (a timer)"
                 }
               },
               "required": [
                 "key",
                 "label",
                 "description",
-                "selfSelect"
+                "selfSelect",
+                "over"
               ],
               "additionalProperties": false
             }
@@ -98764,7 +98827,7 @@
     },
     {
       "name": "screen.show",
-      "description": "Put a view on a screen (the TV on the wall): one of the views the installed packs declare (screen.list lists them), with its arguments (which class, which day). The screen follows within a second or two. Staff with screens:control.",
+      "description": "Put a view on a screen (the TV on the wall): one of the views the installed packs declare (screen.list lists them), with its arguments (which class, which day); and run a view that declares over (a timer) over it, or stop the one running (over: null). The screen follows within a second or two. Staff with screens:control.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -98792,11 +98855,41 @@
               "type": "string"
             },
             "additionalProperties": {}
+          },
+          "over": {
+            "description": "A view to run over what it shows (one that declares over, a timer); null: none",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 81,
+                    "description": "The view, <pack>.<view>, as an installed pack declares it (screen.list lists them)"
+                  },
+                  "args": {
+                    "description": "The view's arguments: its read tool's input (none for a view that takes none)",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "view"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "deviceId",
-          "view"
+          "deviceId"
         ],
         "additionalProperties": false
       },
@@ -98807,58 +98900,122 @@
             "type": "string"
           },
           "showing": {
-            "type": "object",
-            "properties": {
-              "view": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string"
-              },
-              "args": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {}
-              },
-              "setAt": {
-                "type": "string"
-              },
-              "setBy": {
+            "anyOf": [
+              {
                 "type": "object",
                 "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "staff",
-                      "screen"
-                    ]
-                  },
-                  "name": {
+                  "view": {
                     "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "args": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "setAt": {
+                    "type": "string"
+                  },
+                  "setBy": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "staff",
+                          "screen"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
-                  "kind",
-                  "name"
+                  "view",
+                  "label",
+                  "args",
+                  "setAt",
+                  "setBy"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "null"
               }
-            },
-            "required": [
-              "view",
-              "label",
-              "args",
-              "setAt",
-              "setBy"
-            ],
-            "additionalProperties": false
+            ]
+          },
+          "over": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "view": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "args": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  "setAt": {
+                    "type": "string"
+                  },
+                  "setBy": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "staff",
+                          "screen"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "view",
+                  "label",
+                  "args",
+                  "setAt",
+                  "setBy"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "deviceId",
-          "showing"
+          "showing",
+          "over"
         ],
         "additionalProperties": false
       },
