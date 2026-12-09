@@ -2218,6 +2218,19 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/<DropdownMenu open onOpenChange=\{\w+\}>\s*<DropdownMenuContent/);
   });
 
+  it("gives a product part whose link leaves open to the code one onOpenChange (an ItemSheet)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "12265",
+      name: "WorkOrdersView",
+      page: true,
+      literal: true,
+      states: "newOpen=13228",
+    });
+    expect(r.code).toMatch(/<ItemSheet\s+open\s+onOpenChange=/);
+    expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
+  });
+
   it("gives a second instance of a part its own props for the data its link leaves to the code", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
