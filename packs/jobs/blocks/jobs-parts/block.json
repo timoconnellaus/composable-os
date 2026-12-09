@@ -4,6 +4,7 @@
   "skin": "web",
   "operations": [],
   "files": [
+    "agency-tiles-phone.tsx",
     "field-pair-phone.tsx",
     "field-pair-tenant.tsx",
     "field-pair.tsx",
@@ -14,8 +15,10 @@
     "letterhead.tsx",
     "parts-filter.tsx",
     "report-facts-phone.tsx",
+    "report-facts.tsx",
     "report-photos.tsx",
     "report-section.tsx",
+    "report-send.tsx",
     "run-heads.tsx",
     "sheet-foot.tsx",
     "visit-photos-wrapped.tsx",
@@ -26,12 +29,15 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "ui-button",
     "ui-field",
     "ui-input",
     "ui-paper",
     "ui-photo",
     "ui-queue",
+    "ui-record",
     "ui-select",
+    "ui-today",
     "ui-toggle",
     "ui-utils"
   ],
