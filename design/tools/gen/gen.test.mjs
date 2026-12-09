@@ -1124,6 +1124,13 @@ describe("a part its file's hand code wraps", () => {
     expect(r.code).toContain('rootPress?: Omit<PressableProps, "style" | "children">;');
     expect(r.code).toContain("<Pressable style={styles.root} {...rootPress}>");
   });
+  it("takes only its handler, under the name given (--press root=onPress)", () => {
+    const r = gen(key(), 2, { name: "Key", press: "root=onPress" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('onPress?: PressableProps["onPress"];');
+    expect(r.code).toContain('<Pressable style={styles.root} role="button" onPress={onPress}>');
+    expect(r.code).not.toContain("rootPress");
+  });
   it("keeps a fixed height, and gives a text Inter's line height when it has none", () => {
     const r = gen(key(), 2, { name: "KeyLook" });
     expect(r.code).toContain("height: 56");
@@ -1582,6 +1589,13 @@ describe("a layer filled with a picture", () => {
       "style={picture ? { backgroundImage: `url(${picture})` } : undefined}",
     );
     expect([...r.pictures]).toEqual([[2, "abc123"]]);
+  });
+
+  it("pressed in a native part, is the picture in a Pressable", () => {
+    const r = gen(layers(), 2, { native: true, press: "root" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/<Pressable \{\.\.\.rootPress\}>\s*<ImageBackground/);
+    expect(r.code).toContain("source={picture}");
   });
 
   it("is an ImageBackground in a native part", () => {
