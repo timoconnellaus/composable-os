@@ -63,7 +63,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     minHeight: 44,
-    marginLeft: -theme.space.xs - 2,
     paddingRight: theme.space.sm,
     flexShrink: 1,
   },
