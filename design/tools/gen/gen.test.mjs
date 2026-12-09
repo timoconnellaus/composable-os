@@ -2081,7 +2081,7 @@ describe("a screen from its frame", () => {
   it("names a part's role property for the part, never the ARIA attribute", () => {
     const r = generate({ file: "design/library.figcraft", id: "PartyCard" });
     expect(r.code).toContain("partyRole: string;");
-    expect(r.code).not.toMatch(/\brole: string;/);
+    expect(r.code).not.toMatch(/\brole\d*: string;/);
   });
 
   it("draws a field's own parts: its label, its select, its description", () => {
