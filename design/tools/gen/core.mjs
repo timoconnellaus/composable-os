@@ -88,7 +88,10 @@ export const DATA = [
   },
   {
     kind: "date",
-    re: new RegExp(`^(${DAY},? )?\\d{1,2} ${MONTH}( \\d{4})?$|^(Today|Tomorrow|Yesterday)$`, "i"),
+    re: new RegExp(
+      `^(${DAY},? )?\\d{1,2} ${MONTH}( \\d{4})?$|^${DAY} \\d{1,2}$|^(Today|Tomorrow|Yesterday)$`,
+      "i",
+    ),
     helper: "formatDay",
     type: "string",
     call: (x) => `formatDay(${x})`,
@@ -663,6 +666,11 @@ export function build(
   };
   const c = n.child_layout ?? {};
   if (c.absolute && !isRoot) {
+    // A sheet, dialog, toast or menu placed over the layout is that part open (it draws itself
+    // in a portal); its scrim is its own.
+    const over = n.type === "instance" ? overlayKind(ctx.doc, n) : null;
+    if (over === "scrim") return null;
+    if (over === "part") return openPart(ctx, { ...n, child_layout: undefined }, key);
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
   }
@@ -741,6 +749,36 @@ export function build(
   );
   // A frame with no auto layout around one layer at its corner (a screen around its shell) holds it.
   const at = (k) => k.transform ?? [1, 0, 0, 1, 0, 0];
+  // A sheet, dialog, toast or popover drawn over a screen is the part open over the screen beneath:
+  // the screen is generated, and the part is given open (it draws itself in a portal).
+  const overlays = !n.layout ? overlaysOver(ctx.doc, n, visibleKids) : null;
+  if (overlays) {
+    el.tokens.unshift("flex", "flex-col");
+    const base = visibleKids[0];
+    const child = build(
+      ctx,
+      {
+        ...base,
+        child_layout: {
+          ...(base.child_layout ?? {}),
+          sizing_h: "fill",
+          sizing_v: "hug",
+          absolute: false,
+        },
+      },
+      { parentLayout: { mode: "vertical" }, key: `${el.key}/${base.name ?? "layer"}` },
+    );
+    if (child) el.children.push(child);
+    for (const o of overlays) {
+      const part = openPart(
+        ctx,
+        { ...o, child_layout: undefined },
+        `${el.key}/${o.name ?? "overlay"}`,
+      );
+      if (part) el.children.push(part);
+    }
+    return el;
+  }
   if (!n.layout && visibleKids.length === 1 && !at(visibleKids[0])[4] && !at(visibleKids[0])[5]) {
     el.tokens.unshift("flex", "flex-col");
     const only = visibleKids[0];
@@ -760,9 +798,58 @@ export function build(
     if (child) el.children.push(child);
     return el;
   }
+  // Layers placed on a regular grid by position are a CSS grid.
+  const grid = !n.layout ? regularGrid(visibleKids) : null;
+  if (grid) {
+    el.tokens.unshift("grid", `grid-cols-${grid.cols}`);
+    for (const [axis, gap] of [
+      ["x", grid.gapX],
+      ["y", grid.gapY],
+    ]) {
+      if (!gap) continue;
+      const s = tokens.space(ctx.doc, gap);
+      if (s.fault) fault(ctx, "raw-value", n, `gap: ${s.fault}`);
+      else el.tokens.push(`gap-${axis}-${s.step}`);
+    }
+    grid.order.forEach((k, i) => {
+      const child = build(
+        ctx,
+        {
+          ...k,
+          child_layout: {
+            ...(k.child_layout ?? {}),
+            sizing_h: "fill",
+            sizing_v: "fill",
+            absolute: false,
+          },
+        },
+        { parentLayout: { mode: "grid" }, key: `${el.key}/${k.name ?? "layer"}#${i + 1}` },
+      );
+      if (child) el.children.push(child);
+    });
+    return el;
+  }
   if (!n.layout && visibleKids.length) {
+    // Parts placed by position and not on a grid (a day of visits by the clock) are a drawing.
+    if (visibleKids.length >= 3 && visibleKids.every((k) => k.type === "instance")) {
+      fault(
+        ctx,
+        "drawing",
+        n,
+        `"${name}" places ${visibleKids.length} parts by position, not on a grid (a calendar, a timeline): write it by hand`,
+      );
+      return el;
+    }
+    const drawn = visibleKids.find((k) => DRAWING.test(k.name ?? ""));
     if (DRAWING.test(name))
       fault(ctx, "drawing", n, `"${name}" draws by position: write it by hand`);
+    else if (drawn)
+      fault(
+        ctx,
+        "drawing",
+        drawn,
+        `"${drawn.name}" lies under the screen (a map): write it by hand`,
+      );
     else
       fault(
         ctx,
@@ -784,6 +871,82 @@ export function build(
     if (child) el.children.push(child);
   }
   return el;
+}
+
+/**
+ * Layers on a regular grid: each on its own cell, the columns one width, the rows one height,
+ * evenly apart. Returns {cols, gapX, gapY, order} (in reading order) or null.
+ */
+export function regularGrid(kids) {
+  if (kids.length < 2) return null;
+  const at = (k) => ({
+    x: Math.round(k.transform?.[4] ?? 0),
+    y: Math.round(k.transform?.[5] ?? 0),
+  });
+  const xs = [...new Set(kids.map((k) => at(k).x))].sort((a, b) => a - b);
+  const ys = [...new Set(kids.map((k) => at(k).y))].sort((a, b) => a - b);
+  if (xs.length * ys.length !== kids.length) return null;
+  const w = Math.round(kids[0].width);
+  const h = Math.round(kids[0].height);
+  if (kids.some((k) => Math.abs(k.width - w) > 1 || Math.abs(k.height - h) > 1)) return null;
+  const steps = (v) => v.slice(1).map((x, i) => x - v[i]);
+  const sx = steps(xs);
+  const sy = steps(ys);
+  if (sx.some((s) => s !== sx[0]) || sy.some((s) => s !== sy[0])) return null;
+  if ((sx.length && sx[0] < w) || (sy.length && sy[0] < h)) return null;
+  const order = [...kids].sort((a, b) => at(a).y - at(b).y || at(a).x - at(b).x);
+  return {
+    cols: xs.length,
+    gapX: sx.length ? sx[0] - w : 0,
+    gapY: sy.length ? sy[0] - h : 0,
+    order,
+  };
+}
+
+const OVERLAY =
+  /(sheet|dialog|toast|sonner|popover|drawer|dropdown|menu content|command|side ?panel)/i;
+const SCRIM = /overlay$|scrim|backdrop/i;
+
+/**
+ * The parts drawn over a screen: the first layer covers the frame from its corner, and every other
+ * layer is an instance of an overlay part (a scrim is the open part's own). Null when it is not so.
+ */
+function overlaysOver(doc, n, kids) {
+  if (kids.length < 2) return null;
+  const [base, ...rest] = kids;
+  if (base.type === "text") return null;
+  const t = base.transform ?? [1, 0, 0, 1, 0, 0];
+  // The screen beneath starts at the corner and is as wide as the frame (it may run longer).
+  if (t[4] || t[5] || Math.abs(base.width - n.width) > 1) return null;
+  const parts = [];
+  for (const k of rest) {
+    const kind = k.type === "instance" ? overlayKind(doc, k) : null;
+    if (kind === "scrim") continue;
+    if (kind !== "part") return null;
+    parts.push(k);
+  }
+  return parts.length ? parts : null;
+}
+
+/** "part" for an instance of an overlay part, "scrim" for the shade behind one, else null. */
+function overlayKind(doc, k) {
+  const name = componentOf(doc, k)?.name ?? k.name ?? "";
+  if (SCRIM.test(name)) return "scrim";
+  return OVERLAY.test(name) ? "part" : null;
+}
+
+/** An overlay part, open: built as a part, given open when it takes it, sized by itself. */
+function openPart(ctx, n, key) {
+  const part = build(ctx, n, { parentLayout: null, key: `${key}#open` });
+  if (!part) return null;
+  part.tokens = [];
+  if (
+    part.template &&
+    /(Sheet|Dialog|Popover|Drawer|DropdownMenu)$/.test(part.link?.name ?? "") &&
+    !/\sopen\b/.test(part.template)
+  )
+    part.template = part.template.replace(/^<([\w.]+)/, "<$1 open");
+  return part;
 }
 
 function ownProp(ctx, ref, shownByProp = false) {
@@ -913,8 +1076,18 @@ function buildPart(ctx, n, el, parentLayout) {
     else if (def.type === "text") {
       if (!(prop in placed)) continue;
       const bound = mirrors.find((m) => m.prop_refs?.characters === prop);
-      const visibleProp = bound?.prop_refs?.visible;
-      if (visibleProp && (given[visibleProp] ?? defs[visibleProp]?.default) === false) continue;
+      // Words with no layer in the instance (an empty state, an icon button's label, a
+      // placeholder under a value) are the part's own unless the design changed them; changed,
+      // they are keyed by the instance's layer name.
+      // A layer the instance hides draws no words: nothing to key.
+      if (bound && !shownIn(doc, bound, n, given, defs)) continue;
+      if (!bound) {
+        if (v === def.default) continue;
+        if (KEY.test(n.name ?? "")) {
+          values[prop] = wordsExpr(ctx, n, n.name, v);
+          continue;
+        }
+      }
       const name =
         bound && bound.name !== (node(doc, bound.mirrorOf)?.name ?? bound.name)
           ? bound.name
@@ -932,7 +1105,8 @@ function buildPart(ctx, n, el, parentLayout) {
           m.prop_refs?.slot === prop ||
           (m.overrides?.includes("slot") && node(doc, m.mirrorOf)?.prop_refs?.slot === prop),
       );
-      if (!frame) continue;
+      // A slot the instance hides (its boolean is off) holds nothing the code draws.
+      if (!frame || !shownIn(doc, frame, n, given, defs)) continue;
       const kids = [];
       const seen = new Map();
       for (const k of children(doc, frame)) {
@@ -983,9 +1157,26 @@ function buildPart(ctx, n, el, parentLayout) {
   return el;
 }
 
+/**
+ * Whether a layer inside an instance is drawn: neither it nor a layer holding it (up to the
+ * instance) is hidden, by its own flag or by a boolean property the instance turns off.
+ */
+function shownIn(doc, layer, inst, given, defs) {
+  for (let k = layer; k && k.id !== inst.id; k = k.parent != null ? node(doc, k.parent) : null) {
+    const ref = k.prop_refs?.visible;
+    if (ref && ref in defs) {
+      if ((given[ref] ?? defs[ref]?.default) === false) return false;
+      if ((given[ref] ?? defs[ref]?.default) === true) continue;
+    }
+    if (k.visible === false) return false;
+  }
+  return true;
+}
+
 /** The slot frames inside an instance, through the instances it holds, with what fills them. */
 function slotFrames(doc, n, out = []) {
   for (const k of children(doc, n)) {
+    if (k.visible === false) continue;
     if (k.overrides?.includes("slot") || k.prop_refs?.slot) out.push(k);
     else slotFrames(doc, k, out);
   }
