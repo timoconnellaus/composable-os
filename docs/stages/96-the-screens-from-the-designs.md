@@ -374,8 +374,9 @@ parallel).
   the owner's week of full or nearly empty classes (which are nearly empty is the host's to say),
   check-in times and who came on a row. Generator: `--unwrap`, a product part around an overlay
   opens it, unused display helpers dropped, a text samples only its nearest part's prop; the
-  frames check takes a frame's `box` and walks an instance page's layers. Waiting on design fixes
-  1-4: the staff timetable (10150 and its 8 states) and the class list (16940, 16631).
+  frames check takes a frame's `box` and walks an instance page's layers. Design fixes 1-4 landed; the staff timetable (10150 and its 8 states, 16940 its
+  phone class) and the coach's class list (16631) wait on two more: the gym's week timetable
+  part built from the library's week parts, and the check-in rows' checkbox in the action slot.
   TODO-words: 2 files (today-classes.tsx, today-groups.ts). e2e: bookings.spec.ts (the owner's
   Today journey) and today.spec.ts pass.
 
