@@ -14,9 +14,9 @@ export function PartsFilter({ selectTriggerChildren, className, ...props }: Part
   return (
     <div className={cn("flex gap-2 items-center", className)} {...props}>
       <Input className="w-70 shrink-0 h-9" placeholder={"Search parts" /* TODO-words */} />
-      <Select>
+      <Select defaultValue={"All places" /* TODO-words */}>
         <SelectTrigger className="w-37.5 shrink-0 h-8" size="sm">
-          <SelectValue />
+          <SelectValue>{"All places" /* TODO-words */}</SelectValue>
         </SelectTrigger>
         <SelectContent>{selectTriggerChildren}</SelectContent>
       </Select>

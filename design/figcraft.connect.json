@@ -1413,7 +1413,8 @@
       "language": "react",
       "name": "SelectTrigger",
       "source": "packages/ui/src/components/select.tsx",
-      "template": "<Select{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder} />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>"
+      "template": "<Select defaultValue={value}{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder}>{value}</SelectValue>\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>",
+      "supersedes": "<Select{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder} />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>"
     },
     {
       "component": "SelectionBar",

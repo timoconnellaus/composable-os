@@ -22,9 +22,9 @@ export function FieldPairTenant({
         {
           <>
             <FieldLabel htmlFor="…">{"Window" /* TODO-words */}</FieldLabel>
-            <Select>
+            <Select defaultValue={"Thu 10 Dec, 12 to 2 pm" /* TODO-words */}>
               <SelectTrigger className="h-9 self-stretch" size="default">
-                <SelectValue />
+                <SelectValue>{"Thu 10 Dec, 12 to 2 pm" /* TODO-words */}</SelectValue>
               </SelectTrigger>
               <SelectContent>{selectTriggerChildren}</SelectContent>
             </Select>
@@ -40,9 +40,9 @@ export function FieldPairTenant({
         {
           <>
             <FieldLabel htmlFor="…">{"Length" /* TODO-words */}</FieldLabel>
-            <Select>
+            <Select defaultValue={"45 min" /* TODO-words */}>
               <SelectTrigger className="h-9 self-stretch" size="default">
-                <SelectValue />
+                <SelectValue>{"45 min" /* TODO-words */}</SelectValue>
               </SelectTrigger>
               <SelectContent>{selectTriggerChildren}</SelectContent>
             </Select>
