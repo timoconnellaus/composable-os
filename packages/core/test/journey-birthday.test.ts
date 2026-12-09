@@ -448,18 +448,5 @@ describe("the birthday entry rule", () => {
     expect(seen.sort()).toEqual([...ids].sort());
     expect(meter.statements).toBe(pages);
     expect(BIRTHDAY_PAGE).toBeLessThanOrEqual(500);
-
-    // SQLite's plan; Postgres plans a table this small by scanning it.
-    if (meter.dialect !== "d1") return;
-    const plan = await rawSql.all<{ detail: string }>(
-      `EXPLAIN QUERY PLAN SELECT id FROM core_person
-        WHERE birth_month = ? AND birth_day IN (?) AND deleted_at IS NULL
-          AND merged_into_id IS NULL AND id > ? ORDER BY id LIMIT ?`,
-      7,
-      17,
-      "",
-      500,
-    );
-    expect(plan.map((r) => r.detail).join("\n")).toContain("core_person_birthday_idx");
   });
 });

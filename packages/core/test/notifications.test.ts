@@ -15,7 +15,7 @@ import {
   purgeNotifications,
   ValidationError,
 } from "../src/index.ts";
-import { dialect, meterDatabase, rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -345,18 +345,14 @@ describe("the inbox", () => {
 
 // --- Cost: indexes, rows read, retention ----------------------------------------------------
 
-/** A call's cost: statements on both runs; D1's rows_read on D1 only. */
+/** A call's cost: its statements. */
 const meter = meterDatabase();
-const rowsReadBelow = (n: number) => {
-  if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(n);
-};
 
-/** The read's plan: SQLite's `detail` lines, or Postgres's `QUERY PLAN` after fresh statistics. */
+/** The read's plan (`EXPLAIN`'s `QUERY PLAN` lines), after fresh statistics. */
 async function plan(query: string, ...params: unknown[]): Promise<string> {
-  if (dialect === "postgres") await rawSql.run("ANALYZE core_notifications");
-  const explain = dialect === "postgres" ? "EXPLAIN" : "EXPLAIN QUERY PLAN";
-  const results = await rawSql.all<Record<string, string>>(`${explain} ${query}`, ...params);
-  return results.map((r) => r.detail ?? r["QUERY PLAN"]).join("\n");
+  await rawSql.run("ANALYZE core_notifications");
+  const results = await rawSql.all<Record<string, string>>(`EXPLAIN ${query}`, ...params);
+  return results.map((r) => r["QUERY PLAN"]).join("\n");
 }
 
 /**
@@ -424,11 +420,9 @@ describe("cost", () => {
     const page = await invoke("notification.list", { limit: 30 }, ctx);
     expect(page.items).toHaveLength(30);
     expect(page.unread).toBe(10);
-    rowsReadBelow(150);
     expect(meter.statements).toBeLessThanOrEqual(5);
     meter.reset();
     expect(await invoke("notification.unreadCount", {}, ctx)).toEqual({ unread: 10 });
-    rowsReadBelow(40);
     expect(meter.statements).toBeLessThanOrEqual(4);
   });
 
@@ -452,7 +446,6 @@ describe("cost", () => {
     meter.reset();
     const result = await purgeNotifications(meter.db.query, now, { chunk: 1000 });
     expect(result).toEqual({ deleted: Number(before?.n), more: false });
-    rowsReadBelow(Number(before?.n) * 8);
     expect(meter.statements).toBeLessThanOrEqual(4);
     const left = await rawSql.first("SELECT id FROM core_notifications WHERE id = ?", recent);
     expect(left).not.toBeNull();

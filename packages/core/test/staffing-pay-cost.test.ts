@@ -242,7 +242,6 @@ describe("a person's own totals at the largest input (the owner's decision of 20
     expect(meter.statements).toBeLessThan(40);
     // Their own shifts (1,655 rows read when written), never the period's other 9,800 shifts or
     // the 3,000 of history.
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(5_000);
   });
 
   it("the periods list is a handful of statements", async () => {
@@ -265,7 +264,6 @@ describe("a pay period's cost with years of shifts", () => {
     expect(out.lines).toHaveLength(42);
     expect(meter.statements).toBeLessThan(40);
     // Without the start index this read every one of the 3,000 shifts.
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(600);
   });
 
   it("its lock reads the same, and writes its lines in a few statements", async () => {
@@ -275,7 +273,6 @@ describe("a pay period's cost with years of shifts", () => {
     };
     expect(out.version).toBe(1);
     expect(meter.statements).toBeLessThan(80);
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(2_000);
     const lines = await rawSql.first<{
       n: number;
     }>("SELECT count(*) AS n FROM core_pay_line");
@@ -286,13 +283,13 @@ describe("a pay period's cost with years of shifts", () => {
     const object = getObject(DUTY);
     const col = (f: string) => object?.fields.find((x) => x.name === f)?.column as string;
     const table = objectTableOf(DUTY) as string;
-    // The rows the write reads (D1's rows_read; null on Postgres, where only the write is checked).
+    // The write, which the lock's check lets through.
     const move = async (hour: number) => {
       meter.reset();
       await sql`UPDATE ${sql.table(table)} SET ${sql.ref(col("startsAt"))} = ${`2026-12-01T${String(hour).padStart(2, "0")}:00:00.000Z`}, ${sql.ref(col("endsAt"))} = ${`2026-12-01T${String(hour + 1).padStart(2, "0")}:00:00.000Z`} WHERE id = 'future1'`.execute(
         metered.query,
       );
-      return meter.rowsRead;
+      return meter.statements;
     };
     await rawSql.run(
       `INSERT INTO ${table} (id, created_at, updated_at, name, ${col("startsAt")}, ${col("endsAt")}, ${col("state")}) VALUES ('future1', ?, ?, 'Later', '2026-12-01T00:00:00.000Z', '2026-12-01T01:00:00.000Z', 'scheduled')`,
@@ -326,21 +323,7 @@ describe("a pay period's cost with years of shifts", () => {
       }
       await rawSql.batch(batch);
     }
-    // A future shift moved: the lock's check reads the periods ending after it starts, none.
-    const rows = await move(2);
-    if (rows !== null) expect(rows).toBeLessThan(60);
-  });
-
-  it("a shift's write finds the locked periods through their index", async () => {
-    // SQLite's plan (D1 only; Postgres's planner picks by the table's size).
-    if (meter.dialect !== "d1") return;
-    const plan = await rawSql.all<{ detail: string }>(
-      "EXPLAIN QUERY PLAN SELECT 1 FROM core_pay_period pp WHERE pp.state IN ('locking', 'locked') AND pp.starts <= ? AND pp.ends > ?",
-      1,
-      1,
-    );
-    expect(plan.map((r) => r.detail).join(" ")).toMatch(
-      /core_pay_period_state \(state=\? AND ends>\?\)/,
-    );
+    // A future shift moved: the lock's check finds no period ending after it starts.
+    expect(await move(2)).toBe(1);
   });
 });

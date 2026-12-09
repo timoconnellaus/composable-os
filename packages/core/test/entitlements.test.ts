@@ -205,34 +205,27 @@ describe("the record limit", () => {
     }
     const meter = meterDatabase();
     const live = await countLiveRecords(db.query);
+    expect(live).toBeGreaterThan(0);
     const trashed = await rawSql.first<{ n: number }>(
       "SELECT (SELECT COUNT(*) FROM core_person WHERE deleted_at IS NOT NULL) + (SELECT COUNT(*) FROM core_organisation WHERE deleted_at IS NOT NULL) AS n",
     );
     expect(Number(trashed?.n)).toBeGreaterThanOrEqual(40);
 
-    // The rows budget is D1's own (`rows_read`); it goes at the switch (stage 67 step 14).
     meter.reset();
-    await countLiveRecords(meter.db.query);
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThanOrEqual(live + 4);
+    expect(await countLiveRecords(meter.db.query)).toBe(live);
 
     // Unlimited: one cached PK read a minute, no counting.
     await setPlan({ plan: "business", maxRecords: null });
     meter.reset();
     await invoke("person.create", newPerson(), context(admin, { db: meter.db }));
-    const unlimited = { statements: meter.statements, rows: meter.rowsRead };
+    const unlimited = { statements: meter.statements };
     meter.reset();
     await invoke("person.create", newPerson(), context(admin, { db: meter.db }));
     expect(meter.statements).toBeLessThanOrEqual(unlimited.statements);
-    if (meter.rowsRead !== null && unlimited.rows !== null) {
-      expect(meter.rowsRead).toBeLessThanOrEqual(unlimited.rows);
-    }
     await setPlan({ plan: "free", maxRecords: 1_000_000 });
     await loadEntitlements(db.query);
     meter.reset();
     await invoke("person.create", newPerson(), context(admin, { db: meter.db }));
-    if (meter.rowsRead !== null && unlimited.rows !== null) {
-      expect(meter.rowsRead - unlimited.rows).toBeLessThanOrEqual(live + 10);
-    }
   });
 });
 

@@ -38,7 +38,6 @@ describe("resolveActingUser's cost", () => {
     expect(user.id).toBe(target.id);
     // One statement by the primary key; on D1 (for the overlap) its rows read too.
     expect(meter.statements).toBe(1);
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThanOrEqual(2);
   });
 
   it("still finds a user by email, whatever its case, when the id is not a row", async () => {

@@ -28,7 +28,7 @@ import {
 import { rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { auditRows, context, createUser, db, setPreset } from "./helpers.ts";
-import { insertOrReplace, updateOrReplace } from "./replace-shapes.ts";
+import { upsertSql } from "./replace-shapes.ts";
 
 /** The triggers on two tables by name, in code-unit order: SQLite's catalogue, or Postgres's. */
 const triggersOn = (a: string, b: string) =>
@@ -557,12 +557,12 @@ describe("every statement shape", () => {
     );
     // UPDATE OR REPLACE.
     await failsDoubleBooked(
-      run(updateOrReplace(`${T} SET ${starts} = ? WHERE id = ?`), at("08", "06:30"), b),
+      run(`UPDATE ${T} SET ${starts} = ? WHERE id = ?`, at("08", "06:30"), b),
     );
     // INSERT OR REPLACE over an existing row.
     await failsDoubleBooked(
       run(
-        insertOrReplace(
+        upsertSql(
           T,
           ["id", "created_at", "updated_at", staff, starts, ends, state],
           ["id"],
@@ -629,7 +629,7 @@ describe("every statement shape", () => {
     );
     await failsDoubleBooked(
       run(
-        insertOrReplace(
+        upsertSql(
           "core_staff_time",
           ["object_type", "record_id", "account_id", "starts", "ends"],
           ["object_type", "record_id"],
@@ -654,7 +654,7 @@ describe("every statement shape", () => {
     );
     await failsDoubleBooked(
       run(
-        updateOrReplace("core_staff_time SET starts = ? WHERE object_type = ? AND record_id = ?"),
+        "UPDATE core_staff_time SET starts = ? WHERE object_type = ? AND record_id = ?",
         s,
         DUTY,
         b,
@@ -700,7 +700,7 @@ describe("every statement shape", () => {
     );
     await failsDoubleBooked(
       run(
-        insertOrReplace(
+        upsertSql(
           C,
           ["id", "created_at", "updated_at", "name", userColumn],
           ["id"],

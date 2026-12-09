@@ -3,7 +3,7 @@
 import { catalogue } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
-import { dialect, meterDatabase } from "./database.ts";
+import { meterDatabase } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -61,13 +61,6 @@ describe("meterDatabase", () => {
     await catalogue(meter.db, ["table"]);
     expect(meter.schemaScans).toBe(1);
     expect(meter.statements).toBe(1);
-  });
-
-  it("keeps D1's rows read on the D1 run only", async () => {
-    const meter = meterDatabase();
-    await meter.db.query.selectFrom("core_settings").select("key").execute();
-    if (dialect === "d1") expect(meter.rowsRead).toBeGreaterThan(0);
-    else expect(meter.rowsRead).toBeNull();
   });
 });
 

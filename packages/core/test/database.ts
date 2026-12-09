@@ -27,9 +27,6 @@ export type { SecondDatabase, SecondDatabaseName } from "./second-database.ts";
 /** `sql` with SQLite's `?` and `?NNN` placeholders written as Postgres's `$N`. */
 export { db, numberPlaceholders };
 
-/** Which run this is. */
-export const dialect = "postgres" as "d1" | "postgres";
-
 function compile({ sql, params }: RawStatement): CompiledQuery {
   return CompiledQuery.raw(numberPlaceholders(sql), [...params]);
 }

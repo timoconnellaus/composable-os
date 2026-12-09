@@ -146,7 +146,7 @@ beforeAll(async () => {
 async function fetchCost(token: string) {
   meter.reset();
   const feed = await readStaffFeed(db.query, token, new Date(NOW));
-  return { shifts: feed?.shifts.length ?? -1, queries: meter.statements, rowsRead: meter.rowsRead };
+  return { shifts: feed?.shifts.length ?? -1, queries: meter.statements };
 }
 
 describe("a calendar feed's cost with years of shifts", () => {
@@ -159,18 +159,11 @@ describe("a calendar feed's cost with years of shifts", () => {
     expect(withHistory.shifts).toBe(14 + AHEAD);
     expect(without.shifts).toBe(AHEAD);
     expect(withHistory.queries).toBeLessThan(20);
-    // Without the claims' account-and-end index this read the 3,000 past shifts.
-    // Rows read are D1's alone (the meter's rowsRead is null on Postgres); goes at the switch.
-    if (withHistory.rowsRead !== null && without.rowsRead !== null) {
-      expect(withHistory.rowsRead).toBeLessThan(600);
-      expect(withHistory.rowsRead - without.rowsRead).toBeLessThan(100);
-    }
   });
 
   it("a made-up token costs one indexed lookup", async () => {
     const out = await fetchCost(newFeedToken());
     expect(out.shifts).toBe(-1);
     expect(out.queries).toBe(1);
-    if (out.rowsRead !== null) expect(out.rowsRead).toBeLessThanOrEqual(1);
   });
 });

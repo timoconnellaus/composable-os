@@ -17,7 +17,7 @@ import { type ActingUser, invokeByName } from "../src/index.ts";
 import { db, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
-import { insertOrReplace, updateOrReplace } from "./replace-shapes.ts";
+import { upsertSql } from "./replace-shapes.ts";
 
 const ext = extId("strec");
 const COACH = `${ext}.coach`;
@@ -941,13 +941,13 @@ describe("the lock (criterion 8)", () => {
     await expect(
       run("UPDATE core_time_entry SET break_minutes = 0 WHERE id = ?", old),
     ).rejects.toThrow(locked);
-    await expect(
-      run(updateOrReplace("core_time_entry SET note = 'x' WHERE id = ?"), old),
-    ).rejects.toThrow(locked);
+    await expect(run("UPDATE core_time_entry SET note = 'x' WHERE id = ?", old)).rejects.toThrow(
+      locked,
+    );
     await expect(run("DELETE FROM core_time_entry WHERE id = ?", old)).rejects.toThrow(locked);
     await expect(
       run(
-        insertOrReplace(
+        upsertSql(
           "core_time_entry",
           [
             ...["id", "account_id", "starts", "ends", "zone", "local_date", "how", "state"],
@@ -996,7 +996,7 @@ describe("the lock (criterion 8)", () => {
     );
     await expect(
       run(
-        insertOrReplace(
+        upsertSql(
           "core_leave_day",
           ["request_id", "date", "asked", "approved"],
           ["request_id", "date"],

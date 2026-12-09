@@ -16,12 +16,7 @@ import {
 import type { ClientId } from "../src/registry.ts";
 import { testPool, uniqueSchema } from "../testing/postgres.ts";
 import { read } from "../testing/postgres-baseline.ts";
-
-const sqliteMigrations = import.meta.glob<string>("../registry-migrations/*.sql", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+import atSwitch from "./sqlite-at-switch.json";
 
 /** SQLite triggers a port replaces under another name, and the trigger that replaces each. */
 const REPLACED: Record<string, string> = {
@@ -75,11 +70,8 @@ describe("the registry's schema", () => {
   });
 
   it("ports every SQLite trigger of the registry, or names the trigger that replaces it", async () => {
-    const sqlite = Object.values(sqliteMigrations).flatMap((text) =>
-      [...text.matchAll(/CREATE TRIGGER (?:IF NOT EXISTS )?(\w+)/g)].map((m) => m[1] as string),
-    );
-    // Dropped and made again by later migrations: each name once.
-    const names = [...new Set(sqlite)];
+    // The registry's SQLite triggers at the switch (stage 67 step 14), kept in sqlite-at-switch.json.
+    const names = atSwitch.registryTriggers;
     expect(names.length).toBeGreaterThan(30);
     const ported = (
       await all<{ name: string }>(

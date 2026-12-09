@@ -14,7 +14,7 @@ import { type ActingUser, invoke, invokeByName } from "../src/index.ts";
 import { db, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, refusal } from "./helpers.ts";
-import { insertOrReplace, replaceItself, updateOrReplace } from "./replace-shapes.ts";
+import { upsertItself, upsertSql } from "./replace-shapes.ts";
 
 /**
  * A database whose first batch waits until released: a call made through it reads, plans its
@@ -443,13 +443,13 @@ describe("balances (criterion 11)", () => {
     for (const statement of [
       "UPDATE core_leave_balance_entry SET amount = 1 WHERE id = ?",
       "DELETE FROM core_leave_balance_entry WHERE id = ?",
-      insertOrReplace(
+      upsertSql(
         "core_leave_balance_entry",
         ["id", "account_id", "type_id", "amount", "why", "made_by", "made_at"],
         ["id"],
         "SELECT id, account_id, type_id, 1, 'adjust', made_by, made_at FROM core_leave_balance_entry WHERE id = ?",
       ),
-      updateOrReplace("core_leave_balance_entry SET note = 'x' WHERE id = ?"),
+      "UPDATE core_leave_balance_entry SET note = 'x' WHERE id = ?",
     ]) {
       await expect(rawSql.run(statement, row?.id), statement).rejects.toThrow(
         /core_leave_balance_fixed/,
@@ -828,7 +828,7 @@ describe("approving (criterion 10)", () => {
     for (const statement of [
       "UPDATE core_leave_request SET end_date = '2026-12-31' WHERE id = ?",
       "DELETE FROM core_leave_request WHERE id = ?",
-      await replaceItself("core_leave_request", ["id"], "id = ?"),
+      await upsertItself("core_leave_request", ["id"], "id = ?"),
       "UPDATE core_leave_day SET approved = 1 WHERE request_id = ?",
       "DELETE FROM core_leave_day WHERE request_id = ?",
     ]) {

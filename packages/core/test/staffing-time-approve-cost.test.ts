@@ -199,7 +199,6 @@ describe("approving and the differences at size", () => {
       return {
         answer,
         statements: meter.statements,
-        rowsRead: meter.rowsRead,
         maxBound: Math.max(0, ...meter.bound),
       };
     };
@@ -213,12 +212,5 @@ describe("approving and the differences at size", () => {
     expect(long.statements).toBeLessThanOrEqual(26);
     expect(long.statements).toBe(short.statements);
     expect(long.maxBound).toBeLessThanOrEqual(100);
-    // A year of shifts and entries is in the tables: a week's read reads far fewer rows than a
-    // year holds, and 62 days' grows with the range, never with the history.
-    const year = COUNTED * DAYS * 1.5;
-    if (short.rowsRead !== null && long.rowsRead !== null) {
-      expect(short.rowsRead).toBeLessThan(year / 4);
-      expect(long.rowsRead / short.rowsRead).toBeLessThan((62 / 7) * 1.5);
-    }
   });
 });

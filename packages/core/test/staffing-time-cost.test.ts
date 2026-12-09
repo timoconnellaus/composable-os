@@ -93,7 +93,7 @@ beforeAll(async () => {
 async function startCost(user: ActingUser) {
   meter.reset();
   await invokeByName("staffing.time.clockIn", { against: null }, tool(user));
-  return { statements: meter.statements, rowsRead: meter.rowsRead };
+  return { statements: meter.statements };
 }
 
 describe("recording time with years of entries", () => {
@@ -101,10 +101,8 @@ describe("recording time with years of entries", () => {
     const without = await startCost(fresh);
     const withHistory = await startCost(history);
     expect(withHistory.statements).toBeLessThan(60);
-    // Without the account-and-end index the overlap check read the 3,000 past entries.
-    if (withHistory.rowsRead !== null && without.rowsRead !== null) {
-      expect(withHistory.rowsRead - without.rowsRead).toBeLessThan(50);
-    }
+    // No more than for a person with no history (whose call, the first, is also the cold one).
+    expect(withHistory.statements).toBeLessThanOrEqual(without.statements);
   });
 
   it("one cron tick marks at most fifty missing finishes, well under D1's statement limit", async () => {

@@ -14,7 +14,7 @@ import {
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
-import { insertOrReplace, replaceItself, updateOrReplace } from "./replace-shapes.ts";
+import { upsertItself, upsertSql } from "./replace-shapes.ts";
 
 const ext = extId("stpay");
 const COACH = `${ext}.coach`;
@@ -1189,7 +1189,7 @@ describe("the lock (criterion 10)", () => {
     await blocked(`UPDATE ${table} SET ${starts} = ? WHERE id = ?`, sydney("2026-03-30T05:00"), k1);
     await blocked(`DELETE FROM ${table} WHERE id = ?`, k1);
     await blocked(
-      insertOrReplace(table, ["id", "created_at", "updated_at"], ["id"], `VALUES (?, ${X}, ${X})`),
+      upsertSql(table, ["id", "created_at", "updated_at"], ["id"], `VALUES (?, ${X}, ${X})`),
       k1,
     );
     await blocked(
@@ -1197,7 +1197,7 @@ describe("the lock (criterion 10)", () => {
       k1,
     );
     // Another row given K1's id, replacing it.
-    await blocked(updateOrReplace(`${table} SET id = ? WHERE id = ?`), k1, k8);
+    await blocked(`UPDATE ${table} SET id = ? WHERE id = ?`, k1, k8);
     // A new live shift dated inside the locked period.
     await blocked(
       `INSERT INTO ${table} (id, created_at, updated_at, ${starts}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES ('kx', ${X}, ${X}, ?, ?, 'scheduled')`,
@@ -1209,7 +1209,7 @@ describe("the lock (criterion 10)", () => {
     const user = column(COACH, "user");
     await blocked(`UPDATE ${holder} SET ${user} = NULL WHERE id = ?`, profile.Ari);
     await blocked(
-      insertOrReplace(
+      upsertSql(
         holder,
         ["id", "created_at", "updated_at", user],
         ["id"],
@@ -1221,7 +1221,7 @@ describe("the lock (criterion 10)", () => {
     // The marks and who is counted.
     await blocked("DELETE FROM core_staff_not_worked WHERE record_id = ?", shifts.K3);
     await blocked(
-      insertOrReplace(
+      upsertSql(
         "core_staff_not_worked",
         ["object_type", "record_id", "starts", "reason", "marked_by", "marked_at"],
         ["object_type", "record_id"],
@@ -1231,7 +1231,7 @@ describe("the lock (criterion 10)", () => {
       shifts.K3,
     );
     await blocked(
-      insertOrReplace(
+      upsertSql(
         "core_staff_pay_basis",
         ["account_id", "from_date", "basis", "set_by", "set_at"],
         ["account_id", "from_date"],
@@ -1250,7 +1250,7 @@ describe("the lock (criterion 10)", () => {
     ).rejects.toThrow(fixed);
     await expect(
       raw(
-        await replaceItself("core_pay_line", ["period_id", "n"], "period_id = ? AND n = 1"),
+        await upsertItself("core_pay_line", ["period_id", "n"], "period_id = ? AND n = 1"),
         periodId,
       ),
     ).rejects.toThrow(fixed);
@@ -1259,7 +1259,7 @@ describe("the lock (criterion 10)", () => {
     ).rejects.toThrow(fixed);
     await expect(raw("DELETE FROM core_pay_period WHERE id = ?", periodId)).rejects.toThrow(fixed);
     await expect(
-      raw(await replaceItself("core_pay_period", ["id"], "id = ?"), periodId),
+      raw(await upsertItself("core_pay_period", ["id"], "id = ?"), periodId),
     ).rejects.toThrow(fixed);
     const totals = await pay<Totals>("staffing.payPeriod.totals", { start: START });
     expect(totals.minutes).toBe(610);

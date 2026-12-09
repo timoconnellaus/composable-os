@@ -8,7 +8,7 @@ import { closePlan, MAX_CLOSE_STATEMENTS, periodBook, readGuards } from "../src/
 import { monthRange } from "../src/finance/day.ts";
 import { type ActingUser, invokeByName, newId } from "../src/index.ts";
 import type { HandlerContext } from "../src/operation.ts";
-import { dialect, meterDatabase, rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 const ZONE = "Europe/London";
@@ -26,10 +26,7 @@ async function seed(prefix: string, n: number, from: string, span: number) {
   const series = `WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < ${n})`;
   // A bigint product: 50,000 rows by a month of seconds is past a 32-bit integer on Postgres.
   const seconds = `${start} + ((i - 1) * CAST(${span} AS bigint)) / ${n}`;
-  const at =
-    dialect === "postgres"
-      ? `to_timestamp(${seconds})`
-      : `strftime('%Y-%m-%dT%H:%M:%fZ', ${seconds}, 'unixepoch')`;
+  const at = `to_timestamp(${seconds})`;
   await rawSql.batch([
     rawSql.statement(`INSERT INTO core_order (id, currency, total, paid, state, placed_as, tax_amount, tax_country,
          created_at, updated_at)
@@ -71,7 +68,7 @@ async function readMarch() {
     { report: "sales", month: "2026-03" },
     context(admin, { db: metered, clock: () => new Date(NOW) }),
   )) as { totals: Record<string, number> };
-  return { out, rows: meter.rowsRead, statements: meter.statements, maxParams: maxParams() };
+  return { out, statements: meter.statements, maxParams: maxParams() };
 }
 
 describe("the cost of a month of 50,000 orders", () => {
@@ -79,9 +76,7 @@ describe("the cost of a month of 50,000 orders", () => {
     const first = await readMarch();
     expect(first.out.totals).toMatchObject({ sold: ORDERS * 1200, tax: ORDERS * 200 });
     // The payments, then each order (its person, its first payment) and its lines by id from one
-    // JSON parameter: about eleven rows read an order, all of them the month's (D1's rows_read;
-    // Postgres reports none, so there the statements and the totals hold it).
-    if (first.rows !== null) expect(first.rows).toBeLessThan(ORDERS * 12);
+    // JSON parameter, all of them the month's: the statements and the totals hold it.
     expect(first.statements).toBeLessThanOrEqual(30);
     expect(first.maxParams).toBeLessThanOrEqual(20);
     // February and April gain 20,000 orders each: March's report reads no more than it did.
@@ -91,9 +86,6 @@ describe("the cost of a month of 50,000 orders", () => {
     expect(again.out.totals).toEqual(first.out.totals);
     // No more statements than the first (a cold call's reads of the schema included).
     expect(again.statements).toBeLessThanOrEqual(first.statements);
-    if (again.rows !== null && first.rows !== null) {
-      expect(Math.abs(again.rows - first.rows)).toBeLessThan(200);
-    }
   }, 120_000);
 
   it("its close is one batch of a few hundred statements", async () => {
@@ -124,7 +116,7 @@ describe("the cost of a month of 50,000 orders", () => {
     const june = () => new Date("2026-06-02T12:00:00.000Z");
     const range = monthRange("2026-05", ZONE);
     const ctx = { db: metered.query, now: june().toISOString() } as unknown as HandlerContext;
-    /** Rows May's preview and its close's guards read (closed March's late scan included). */
+    /** Statements May's preview and its close's guards run (closed March's late scan included). */
     const cost = async () => {
       meter.reset();
       await invokeByName(
@@ -132,11 +124,11 @@ describe("the cost of a month of 50,000 orders", () => {
         { report: "refunds", month: "2026-05" },
         context(admin, { db: metered, clock: june }),
       );
-      const preview = meter.rowsRead;
+      const preview = meter.statements;
       const book = await periodBook(ctx, range);
       meter.reset();
       await readGuards(ctx.db, book.guards);
-      return { preview, guards: meter.rowsRead };
+      return { preview, guards: meter.statements };
     };
     const before = await cost();
     // Fifty refunds in May of March's orders: each is checked against its own order's payments.
@@ -153,11 +145,8 @@ describe("the cost of a month of 50,000 orders", () => {
       );
     }
     const after = await cost();
-    // D1's rows_read only: Postgres reports no rows read (the case still runs both reads there).
-    if (after.preview === null || before.preview === null) return;
-    if (after.guards === null || before.guards === null) return;
-    // Without the order index each refund read every one of the 90,000 payments (4.5 million).
-    expect(after.preview - before.preview).toBeLessThan(5_000);
-    expect(after.guards - before.guards).toBeLessThan(5_000);
+    // Fifty refunds more add no statement per refund: they are read through their own orders.
+    expect(after.preview - before.preview).toBeLessThan(5);
+    expect(after.guards - before.guards).toBeLessThan(5);
   }, 120_000);
 });

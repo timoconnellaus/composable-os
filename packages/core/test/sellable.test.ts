@@ -20,7 +20,7 @@ import {
   memoryEventSink,
   PendingApprovalError,
 } from "../src/index.ts";
-import { dialect, rawSql } from "./database.ts";
+import { rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, createBuyer, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -266,28 +266,22 @@ describe("buying two kinds (criterion 2)", () => {
 });
 
 /**
- * A trigger refusing every insert into `table` for which `when` holds, in the run's database's own
- * form (SQLite's `RAISE(ABORT)`; a PL/pgSQL function on Postgres). `drop()` takes it off.
+ * A trigger refusing every insert into `table` for which `when` holds (a PL/pgSQL function).
+ * `drop()` takes it off.
  */
 async function refuseInserts(name: string, table: string, when: string) {
-  if (dialect === "postgres") {
-    await rawSql.run(
-      `CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test refused'; END $$`,
-    );
-    await rawSql.run(
-      `CREATE TRIGGER ${name} BEFORE INSERT ON ${table} FOR EACH ROW WHEN (${when}) EXECUTE FUNCTION ${name}()`,
-    );
-    return {
-      async drop() {
-        await rawSql.run(`DROP TRIGGER IF EXISTS ${name} ON ${table}`);
-        await rawSql.run(`DROP FUNCTION IF EXISTS ${name}()`);
-      },
-    };
-  }
   await rawSql.run(
-    `CREATE TRIGGER IF NOT EXISTS ${name} BEFORE INSERT ON ${table} WHEN ${when} BEGIN SELECT RAISE(ABORT, 'test refused'); END`,
+    `CREATE FUNCTION ${name}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'test refused'; END $$`,
   );
-  return { drop: () => rawSql.run(`DROP TRIGGER IF EXISTS ${name}`) };
+  await rawSql.run(
+    `CREATE TRIGGER ${name} BEFORE INSERT ON ${table} FOR EACH ROW WHEN (${when}) EXECUTE FUNCTION ${name}()`,
+  );
+  return {
+    async drop() {
+      await rawSql.run(`DROP TRIGGER IF EXISTS ${name} ON ${table}`);
+      await rawSql.run(`DROP FUNCTION IF EXISTS ${name}()`);
+    },
+  };
 }
 
 describe("granted in the paid batch (criterion 2, both ways)", () => {

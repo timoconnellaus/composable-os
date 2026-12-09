@@ -1,7 +1,6 @@
-// An app's test/database.ts for its Postgres run (stage 67 step 10, as packages/core's
-// test/postgres/database.ts): the same exports over the test file's schema, which is `env.DB` in that
-// run (postgres-env-db.ts). `rawSql` takes the SQL a test wrote for D1, with `?` and `?NNN`
-// placeholders, and numbers them `$1…`; the SQL itself is not translated.
+// An app's test/database.ts (stage 67 step 10, as packages/core's test/database.ts): the exports
+// over the test file's schema, which is `env.DB` (postgres-env-db.ts). `rawSql` takes SQL with `?`
+// and `?NNN` placeholders and numbers them `$1…`; the SQL itself is not translated.
 import { CompiledQuery } from "kysely";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { numberPlaceholders } from "../src/postgres-forms.ts";
@@ -13,12 +12,9 @@ export type { DatabaseMeter, MeteredStatement } from "./database-meter.ts";
 export type { RawSql, RawStatement } from "./raw-sql.ts";
 export { db };
 
-/** Which run this is. */
-export const dialect = "postgres" as "d1" | "postgres";
-
 /**
  * The statements `call` runs through the file's handle (`env.DB` and every handle made from it),
- * with the values bound to each, as the D1 run's lists what `env.DB` prepares meanwhile.
+ * with the values bound to each.
  */
 export async function statementsDuring(
   call: () => Promise<unknown>,
@@ -30,7 +26,7 @@ export async function statementsDuring(
 
 /**
  * A handle over the file's schema that counts the statements and round trips a call costs
- * (database-meter.ts), as the D1 run's over `env.DB`.
+ * (database-meter.ts).
  */
 export function meterDatabase(): DatabaseMeter {
   return meterPostgres(connection, (metered) =>

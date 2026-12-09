@@ -46,7 +46,7 @@ import { listedPacks } from "../src/extensions/shipped-list.ts";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { runWorkflows, setPreset } from "./automation-fixture.ts";
-import { dialect, rawSql } from "./database.ts";
+import { rawSql } from "./database.ts";
 import { connectFake } from "./fake-connection.ts";
 import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
@@ -895,7 +895,7 @@ describe("the host's rules (criterion 3)", () => {
  * Hyperdrive pools its sessions the same way. 20 in flight still race for every place, the last
  * ones included, and every guest after the 100th asks while others are asking: exactly 100 holds.
  */
-const RUSH_AT_ONCE = dialect === "postgres" ? 20 : 500;
+const RUSH_AT_ONCE = 20;
 
 /** Runs `calls`, at most `limit` in flight at once, each starting as one ends; results in order. */
 async function atMostAtOnce<T>(limit: number, calls: (() => Promise<T>)[]): Promise<T[]> {

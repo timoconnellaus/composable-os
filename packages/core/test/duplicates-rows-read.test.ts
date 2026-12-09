@@ -47,7 +47,6 @@ async function run(name: string, input: unknown, user = member, on = db) {
   });
   return {
     output: output as Record<string, unknown>,
-    rowsRead: meter.rowsRead,
     statements: meter.statements,
     // What the call wrote: its statements other than reads.
     writes: meter.log.map((s) => s.sql).filter((sql) => !/^\s*(select|with)\b/i.test(sql)),
@@ -95,7 +94,6 @@ describe("duplicate rows read", () => {
     );
     // Two of these are the pipeline's own (the schema stamp and the approval policy).
     expect(people.statements).toBeLessThanOrEqual(16);
-    if (people.rowsRead !== null) expect(people.rowsRead).toBeLessThan(500);
     const orgs = await run(
       "duplicate.check",
       {
@@ -105,7 +103,6 @@ describe("duplicate rows read", () => {
       member,
     );
     expect(orgs.statements).toBeLessThanOrEqual(12);
-    if (orgs.rowsRead !== null) expect(orgs.rowsRead).toBeLessThan(500);
   });
 
   it("the incremental scan reads in proportion to the records changed", async () => {
@@ -122,7 +119,6 @@ describe("duplicate rows read", () => {
     const scan = await run("duplicate.scan", { mode: "incremental" }, admin);
     expect(scan.output).toMatchObject({ ran: ["incremental"], changed: 10, done: true });
     // Ten changed people, out of 3,000: nowhere near a table walk.
-    if (scan.rowsRead !== null) expect(scan.rowsRead).toBeLessThan(1_500);
   });
 
   it("the name key adds no statement to a create", async () => {

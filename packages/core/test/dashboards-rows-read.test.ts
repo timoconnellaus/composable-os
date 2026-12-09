@@ -1,19 +1,15 @@
 // Cost of the Overview dashboard (ADR 0057, docs/research/cloudflare-cost-audit.md U4): a widget
-// is one query, held to its statements on both databases (meterDatabase, ./database.ts); on D1, until
-// the switch, every widget query walks an index (EXPLAIN QUERY PLAN shows no full table scan) and
-// rows read stay within budgets on a seeded database, so the default Home never scans whole tables.
+// is one query, held to its statements (meterDatabase, ./database.ts) on a seeded database, so the
+// default Home stays a bounded number of statements.
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
-  bindNamedParams,
   invokeByName,
   memoryWidgetCache,
   OVERVIEW_DASHBOARD,
   OVERVIEW_DASHBOARD_ID,
-  resolveParams,
-  widgetParamNames,
 } from "../src/index.ts";
-import { meterDatabase, rawSql } from "./database.ts";
+import { meterDatabase } from "./database.ts";
 import { createUser, seed } from "./helpers.ts";
 
 const PEOPLE = 3000;
@@ -56,7 +52,7 @@ beforeAll(async () => {
 async function run(
   widgetId: string,
   filters: Record<string, unknown>,
-): Promise<{ queries: number; others: number; rows: number | null }> {
+): Promise<{ queries: number; others: number }> {
   // Warm the schema-name memo so only the widget's own query is counted.
   await invokeByName(
     "widget.run",
@@ -81,70 +77,20 @@ async function run(
   // A cold call may read the catalogue once (on Postgres, the names of a result's types).
   const scans = own.filter((sql) => CATALOGUE.test(sql)).length;
   expect(scans, widgetId).toBeLessThanOrEqual(1);
-  return { queries, others: own.length - queries - scans, rows: meter.rowsRead };
-}
-
-/** The SQLite plan of a widget's query, as text lines. */
-async function plan(sql: string): Promise<string[]> {
-  const resolved = resolveParams({
-    filters: OVERVIEW_DASHBOARD.spec.filters,
-    values: {},
-    now: NOW,
-    userId: member.id,
-  });
-  const bound = bindNamedParams(
-    sql,
-    resolved.values,
-    widgetParamNames(OVERVIEW_DASHBOARD.spec.filters),
-  );
-  const results = await rawSql.all<{ detail: string }>(
-    `EXPLAIN QUERY PLAN ${bound.sql}`,
-    ...bound.params,
-  );
-  return results.map((r) => r.detail);
+  return { queries, others: own.length - queries - scans };
 }
 
 describe("Overview dashboard cost", () => {
-  it.each(widgets.map((w) => [w.id, w.sql as string]))(
-    "%s walks an index, never a full scan of a core table",
-    async (_id, sql) => {
-      // SQLite's plan, on D1 until the switch; Postgres plans tables this small by scanning them.
-      if (meter.dialect !== "d1") return;
-      const lines = await plan(sql);
-      const fullScans = lines.filter(
-        (line) =>
-          /^SCAN (core_|person|organisation|activity|task)/.test(line) &&
-          !/USING (COVERING )?INDEX/.test(line),
-      );
-      expect(fullScans, lines.join("\n")).toEqual([]);
-    },
-  );
-
-  it("reads only the rows in the default 90-day window", async () => {
-    // NOW is 19 days after the seed, so every seeded record is in the window: the budgets are
-    // the matching rows, times the rows each match visits (index entry, row, and the rec_*
-    // view's primary-affiliation and organisation joins for people), never the table again.
-    const budgets: Record<string, number> = {
-      "people-added": PEOPLE * 3.2,
-      "organisations-added": ORGANISATIONS * 3.2,
-      "activities-logged": ACTIVITIES * 2.2,
-      "tasks-overdue": TASKS * 2.2,
-      "added-over-time": (PEOPLE + ORGANISATIONS) * 4, // plus the GROUP BY sorter
-      "activities-by-type": ACTIVITIES * 2.2,
-      "tasks-due": TASKS * 2.2 + 50,
-      "top-owners": PEOPLE * 3.2,
-      "tasks-due-soon": 200,
-    };
+  it("runs each widget in the default 90-day window as its query and a few reads", async () => {
     for (const widget of widgets) {
       const cost = await run(widget.id, {});
       expect(cost.queries, widget.id).toBeGreaterThan(0);
       expect(cost.queries, widget.id).toBeLessThanOrEqual(BUDGET.queries);
       expect(cost.others, widget.id).toBeLessThanOrEqual(BUDGET.others);
-      if (cost.rows !== null) expect(cost.rows, widget.id).toBeLessThan(budgets[widget.id] ?? 0);
     }
   });
 
-  it("a narrow date window reads only what is in it", async () => {
+  it("a narrow date window costs the same statements", async () => {
     // A window before every seeded record: the index range is empty.
     const filters = { date: { from: "2024-06-01", to: "2024-06-30" } };
     for (const id of [
@@ -158,7 +104,6 @@ describe("Overview dashboard cost", () => {
       const cost = await run(id, filters);
       expect(cost.queries, id).toBeLessThanOrEqual(BUDGET.queries);
       expect(cost.others, id).toBeLessThanOrEqual(BUDGET.others);
-      if (cost.rows !== null) expect(cost.rows, id).toBeLessThan(20);
     }
   });
 });

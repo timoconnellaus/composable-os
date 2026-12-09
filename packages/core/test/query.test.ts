@@ -12,7 +12,7 @@ import {
   ValidationError,
   validateReadOnlySql,
 } from "../src/index.ts";
-import { db, dialect, rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 import { context, createUser, seed } from "./helpers.ts";
 
 let viewer: ActingUser;
@@ -66,11 +66,9 @@ describe("query.sql: allowed queries", () => {
       SELECT * FROM counts ORDER BY n DESC NULLS LAST`);
     expect(cte.rowCount).toBeGreaterThan(0);
 
-    // A JSON list read as rows: SQLite's json_each, Postgres's jsonb_array_elements_text.
+    // A JSON list read as rows.
     const emails = await run(
-      dialect === "postgres"
-        ? "SELECT p.id, e.value AS email FROM rec_person p, jsonb_array_elements_text(p.emails) AS e(value) WHERE e.value LIKE ? LIMIT 3"
-        : "SELECT p.id, e.value AS email FROM rec_person p, json_each(p.emails) e WHERE e.value LIKE ? LIMIT 3",
+      "SELECT p.id, e.value AS email FROM rec_person p, jsonb_array_elements_text(p.emails) AS e(value) WHERE e.value LIKE ? LIMIT 3",
       { params: ["%@%"] },
     );
     expect(emails.rows[0]?.email).toMatch(/@/);
@@ -126,10 +124,6 @@ describe("query.sql: allowed queries", () => {
 
 /** Both validators' words for a statement that is not a query. */
 const ONLY_SELECT = /only (a )?SELECT or WITH/;
-
-/** What the run's validator says, where SQLite's and Postgres's word it differently. */
-const said = (sqlite: RegExp, postgres: RegExp): RegExp =>
-  dialect === "postgres" ? postgres : sqlite;
 
 describe("query.sql: rejections", () => {
   it.each([
@@ -224,7 +218,7 @@ describe("query.sql: rejections", () => {
         () => null,
         (e: unknown) => e,
       );
-      if (dialect === "postgres" && sql.includes(`${OLD_VIEW_PREFIX}tasks.id`)) {
+      if (sql.includes(`${OLD_VIEW_PREFIX}tasks.id`)) {
         // Read nowhere, so the database refuses it as it runs: no rename to tell.
         expect(error, sql).toBeInstanceOf(ValidationError);
         expect((error as Error).message).toMatch(/missing FROM-clause entry/);
@@ -247,18 +241,18 @@ describe("query.sql: rejections", () => {
     // Postgres's validator leaves a CTE naming itself to the database, which finds no such table.
     [
       "WITH c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT COUNT(*) FROM c",
-      said(/recursive/, /relation "c" does not exist/),
+      /relation "c" does not exist/,
     ],
     ["SELECT load_extension('evil')", /load_extension/],
     ["SELECT readfile('/etc/passwd')", /readfile/],
-    ["SELECT * FROM rec_person WHERE id = :id", said(/named/, /operator : is not allowed/)],
-    ["SELECT * FROM rec_person WHERE id = @id", said(/named/, /operator @ is not allowed/)],
-    ["SELECT * FROM rec_person WHERE id = $id", said(/named/, /dollar-quoted/)],
+    ["SELECT * FROM rec_person WHERE id = :id", /operator : is not allowed/],
+    ["SELECT * FROM rec_person WHERE id = @id", /operator @ is not allowed/],
+    ["SELECT * FROM rec_person WHERE id = $id", /dollar-quoted/],
     // Postgres numbers both `?` and `?1` as $1 (until the switch writes `$n`): one parameter.
-    ["SELECT ? , ?1", said(/mix/, /1 parameter\(s\) but 0/)],
+    ["SELECT ? , ?1", /1 parameter\(s\) but 0/],
     ["SELECT 1 /* unterminated", /unterminated comment/],
-    ["SELECT 'unterminated", said(/unterminated quote/, /unterminated string/)],
-    ["SELECT 1 # mysql comment", said(/unexpected character/, /operator # is not allowed/)],
+    ["SELECT 'unterminated", /unterminated string/],
+    ["SELECT 1 # mysql comment", /operator # is not allowed/],
     ["SELECT 1)) UNION SELECT * FROM core_person --", /unbalanced|not readable/],
     ["SELECT * FROM (SELECT 1", /unbalanced/],
     ["", /empty|Invalid/],

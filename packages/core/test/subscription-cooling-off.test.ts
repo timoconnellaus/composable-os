@@ -34,7 +34,7 @@ import {
   runRefundsDue,
 } from "../src/index.ts";
 
-import { dialect, meterDatabase, rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
@@ -1451,8 +1451,8 @@ describe("the provider and the sweep", () => {
     await ended(id);
     await expect(
       rawSql.run(
-        // A replace: SQLite's own shape, and Postgres's upsert.
-        `${dialect === "postgres" ? "INSERT" : "INSERT OR REPLACE"} INTO core_subscription_cool_off (subscription_id, holder_person_id, asked_by, days, window_ends_at, state, asked_at, deadline_at, last_asked_at, updated_at) VALUES (?, ?, 'payer', 14, ?, 'asked', '${EPOCH}', '${EPOCH}', '${EPOCH}', '${EPOCH}')${dialect === "postgres" ? " ON CONFLICT (subscription_id) DO UPDATE SET state = excluded.state" : ""}`,
+        // A replace: an upsert of the cooling-off.
+        `INSERT INTO core_subscription_cool_off (subscription_id, holder_person_id, asked_by, days, window_ends_at, state, asked_at, deadline_at, last_asked_at, updated_at) VALUES (?, ?, 'payer', 14, ?, 'asked', '${EPOCH}', '${EPOCH}', '${EPOCH}', '${EPOCH}') ON CONFLICT (subscription_id) DO UPDATE SET state = excluded.state`,
         id,
         buyer.principal.personId,
         ENDS_14,
@@ -1647,18 +1647,12 @@ describe("bookings ahead and the summary email", () => {
   it("a batch that fails is applied again: the end and the refunds owed are recorded; payment events failing tell admins once and keep being tried", async () => {
     const { buyer, id } = await member("failing");
     await coolOff(buyer, id, day(2));
-    if (dialect === "postgres") {
-      await rawSql.run(
-        "CREATE FUNCTION zz_fail_end() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'zz_fail_end'; END $$",
-      );
-      await rawSql.run(
-        "CREATE TRIGGER zz_fail_end BEFORE UPDATE OF state ON core_subscription FOR EACH ROW WHEN (NEW.state = 'ended') EXECUTE FUNCTION zz_fail_end()",
-      );
-    } else {
-      await rawSql.run(
-        "CREATE TRIGGER zz_fail_end BEFORE UPDATE OF state ON core_subscription WHEN NEW.state = 'ended' BEGIN SELECT RAISE(ABORT, 'zz_fail_end'); END",
-      );
-    }
+    await rawSql.run(
+      "CREATE FUNCTION zz_fail_end() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'zz_fail_end'; END $$",
+    );
+    await rawSql.run(
+      "CREATE TRIGGER zz_fail_end BEFORE UPDATE OF state ON core_subscription FOR EACH ROW WHEN (NEW.state = 'ended') EXECUTE FUNCTION zz_fail_end()",
+    );
     await ended(id).catch(() => undefined);
     expect(await subscriptionState(id)).not.toBe("ended");
     for (let i = 0; i < 6; i += 1) {
@@ -1674,12 +1668,8 @@ describe("bookings ahead and the summary email", () => {
     );
     // Five tries in a row, then it backs off (an hour from its arrival).
     expect(stuck?.attempts).toBe(5);
-    if (dialect === "postgres") {
-      await rawSql.run("DROP TRIGGER zz_fail_end ON core_subscription");
-      await rawSql.run("DROP FUNCTION zz_fail_end()");
-    } else {
-      await rawSql.run("DROP TRIGGER zz_fail_end");
-    }
+    await rawSql.run("DROP TRIGGER zz_fail_end ON core_subscription");
+    await rawSql.run("DROP FUNCTION zz_fail_end()");
     await applyPendingPaymentEvents({ crm: db, integrations: runtime, clock: day(30) });
     expect(await subscriptionState(id)).toBe("ended");
     expect((await coolOffRow(id))?.state).toBe("ended");

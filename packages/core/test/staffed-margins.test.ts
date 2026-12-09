@@ -13,7 +13,7 @@ import { feedShifts } from "../src/staffing/feed.ts";
 import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
-import { insertOrReplace } from "./replace-shapes.ts";
+import { upsertSql } from "./replace-shapes.ts";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
   value,
@@ -433,7 +433,7 @@ describe("claim margins (a service's buffer)", () => {
     expect(await margin()).toBe(1200);
     // A REPLACE (an insert first): the replaced row's claims follow the new one.
     await rawSql.run(
-      insertOrReplace(
+      upsertSql(
         st,
         ["id", name, after, "created_at", "updated_at"],
         ["id"],
@@ -668,7 +668,6 @@ describe("races and cost", () => {
     );
     // The trigger finds the service's sessions by the index on it and derives again only the one
     // not ended: one statement, a bounded read, whatever the history (rows read: D1's meter).
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(10_000);
     expect(await claimOf(next.id)).toMatchObject({ margin_after: 900 });
     const widened = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND margin_after > 0",
@@ -730,7 +729,7 @@ describe("an account required", () => {
       rawSql.statement(`UPDATE ${ct} SET ${userCol} = NULL WHERE id = ?`, profile),
       rawSql.statement(`UPDATE ${ct} SET ${userCol} = '' WHERE id = ?`, profile),
       rawSql.statement(
-        insertOrReplace(
+        upsertSql(
           ct,
           ["id", nameCol, userCol, "created_at", "updated_at"],
           ["id"],

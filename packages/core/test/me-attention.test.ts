@@ -17,7 +17,7 @@ import type { ExtensionManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ActingUser, AttentionItem, CustomerPrincipal } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
-import { dialect, meterDatabase, rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, run } from "./order-fixtures.ts";
@@ -631,12 +631,10 @@ describe("a document is listed as me.agreements.due answers it", () => {
     const doc = await liveDocument("Fixture tampered");
     const before = await attention(buyer);
     expect(before.items.some((i) => i.kind === "agree" && i.record.id === doc)).toBe(true);
-    // Postgres's trigger calls a function of its own (packages/db/postgres/triggers): it is turned
-    // off and on again rather than dropped and made again.
+    // The trigger calls a function of its own (packages/db/postgres/triggers): it is turned off
+    // and on again rather than dropped and made again.
     await rawSql.run(
-      dialect === "postgres"
-        ? "ALTER TABLE core_agreement_version DISABLE TRIGGER core_agreement_version_no_update"
-        : "DROP TRIGGER core_agreement_version_no_update",
+      "ALTER TABLE core_agreement_version DISABLE TRIGGER core_agreement_version_no_update",
     );
     try {
       await rawSql.run(
@@ -646,13 +644,7 @@ describe("a document is listed as me.agreements.due answers it", () => {
       );
     } finally {
       await rawSql.run(
-        dialect === "postgres"
-          ? "ALTER TABLE core_agreement_version ENABLE TRIGGER core_agreement_version_no_update"
-          : `CREATE TRIGGER core_agreement_version_no_update
-         BEFORE UPDATE ON core_agreement_version
-         BEGIN
-           SELECT RAISE(ABORT, 'core_agreement_version_immutable');
-         END`,
+        "ALTER TABLE core_agreement_version ENABLE TRIGGER core_agreement_version_no_update",
       );
     }
     const due = await run<{ people: { due: { documentId: string }[] }[] }>(

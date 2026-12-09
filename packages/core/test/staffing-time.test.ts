@@ -12,7 +12,7 @@ import { type ActingUser, checkManifest, invokeByName, runStaffingDue } from "..
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal } from "./helpers.ts";
-import { insertOrReplace, updateOrReplace } from "./replace-shapes.ts";
+import { upsertSql } from "./replace-shapes.ts";
 
 const ext = extId("sttime");
 const KIND = `${ext}.kind`;
@@ -750,7 +750,7 @@ describe("overlaps, refused by the database", () => {
     rawSql.run(
       verb === "INSERT"
         ? `INSERT INTO core_time_entry (${COLUMNS.join(", ")}) ${VALUES}`
-        : insertOrReplace("core_time_entry", COLUMNS, ["id"], VALUES),
+        : upsertSql("core_time_entry", COLUMNS, ["id"], VALUES),
       id,
       account,
       starts,
@@ -799,10 +799,7 @@ describe("overlaps, refused by the database", () => {
     );
     await overlap(rawSql.run("UPDATE core_time_entry SET starts = ? WHERE id = 'tme_b'", T0 + H));
     await overlap(
-      rawSql.run(
-        updateOrReplace("core_time_entry SET id = 'tme_c', starts = ? WHERE id = 'tme_b'"),
-        T0 + H,
-      ),
+      rawSql.run("UPDATE core_time_entry SET id = 'tme_c', starts = ? WHERE id = 'tme_b'", T0 + H),
     );
     // An open entry runs on: it overlaps everything after its start, and a second one is refused.
     await insert("INSERT", "tme_open", a, T0 + 10 * H, null);

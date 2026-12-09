@@ -240,14 +240,12 @@ describe("approving leave at its largest", () => {
     expect(meter.statements).toBeLessThan(800);
     expect(mostBound).toBeLessThan(100);
     // The 1,000 past shifts are never read.
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(40_000);
     const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND starts > ?",
       cleaner,
       Date.parse(NOW) / 1000,
     );
     expect(left?.n).toBe(0);
-    console.log(`leave approval: ${meter.statements} statements, ${meter.rowsRead} rows read`);
   });
 
   it(`more than ${MAX_TAKEN_OFF} covered shifts is refused whole, with what to do`, async () => {

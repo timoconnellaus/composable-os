@@ -1,9 +1,8 @@
 // Stage 64 step 1 (ADRs 0910 and 0916): locations, a base record. Every host has one open main
-// location from migration 1390, which runs again without change; a person adds, changes, closes and
+// location from the baseline; a person adds, changes, closes and
 // reopens locations, an AI only asks; the last open location cannot be closed; the main location
 // follows the organisation's zone; the public reads a public open location's name, short name,
-// address and zone, and nothing of a hidden or closed one. Against real D1.
-import { env } from "cloudflare:workers";
+// address and zone, and nothing of a hidden or closed one.
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -18,35 +17,11 @@ import {
   PendingApprovalError,
 } from "../src/index.ts";
 import { outside, PUBLIC } from "./customer-fixtures.ts";
-import { dialect, rawSql } from "./database.ts";
+import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser, unique } from "./helpers.ts";
 
 let admin: ActingUser;
 let member: ActingUser;
-
-const MIGRATION = () => {
-  const found = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("1390_"));
-  if (!found) throw new Error("migration 1390 is missing");
-  return found;
-};
-
-async function rerunMigration(migration = MIGRATION()) {
-  await rawSql.batch(migration.queries.map((query) => rawSql.statement(query)));
-}
-
-async function rows() {
-  const results = await rawSql.all("SELECT * FROM core_location ORDER BY id");
-  return results;
-}
-
-async function setSetting(key: string, value: unknown) {
-  await rawSql.run(
-    "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-    key,
-    JSON.stringify(value),
-    new Date().toISOString(),
-  );
-}
 
 async function refusal(promise: Promise<unknown>) {
   try {
@@ -113,66 +88,6 @@ describe("the main location (migration 1390)", () => {
     expect(all[0]?.timezone).toBe(settings.timezone);
     expect(all[0]?.name).toBe(settings.orgName ?? MAIN_LOCATION_FALLBACK);
   });
-
-  // SQLite's data migration run again: a Postgres schema starts from the baseline, past it, with no
-  // migration to run again (stage 67, decision 11). D1 only; it goes at the switch.
-  it.skipIf(dialect === "postgres")("runs again without change", async () => {
-    const migration = MIGRATION();
-    const before = await rows();
-    await rerunMigration(migration);
-    await rerunMigration(migration);
-    expect(await rows()).toEqual(before);
-  });
-
-  // SQLite's data migration run again: a Postgres schema starts from the baseline, past it, with no
-  // migration to run again (stage 67, decision 11). D1 only; it goes at the switch.
-  it.skipIf(dialect === "postgres")(
-    "is named after the organisation, in its zone, when the host already has them",
-    async () => {
-      const migration = MIGRATION();
-      const before = await rows();
-      await rawSql.run("DELETE FROM core_location");
-      await setSetting("org_name", "Harbour Fitness");
-      await setSetting("org_timezone", "Australia/Sydney");
-      await rerunMigration(migration);
-      expect(await rows()).toMatchObject([
-        { id: MAIN_LOCATION_ID, name: "Harbour Fitness", timezone: "Australia/Sydney", main: 1 },
-      ]);
-      // Put the host back as the migration first left it.
-      await rawSql.run("DELETE FROM core_location");
-      await rawSql.run("DELETE FROM core_settings WHERE key IN ('org_name', 'org_timezone')");
-      for (const row of before) {
-        const keys = Object.keys(row);
-        await rawSql.run(
-          `INSERT INTO core_location (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
-          ...keys.map((k) => row[k]),
-        );
-      }
-    },
-  );
-
-  // SQLite's data migration run again: a Postgres schema starts from the baseline, past it, with no
-  // migration to run again (stage 67, decision 11). D1 only; it goes at the switch.
-  it.skipIf(dialect === "postgres")(
-    "is named the fallback on a host with no name yet, or a blank one",
-    async () => {
-      const migration = MIGRATION();
-      const before = await rows();
-      await rawSql.run("DELETE FROM core_location");
-      await setSetting("org_name", "  ");
-      await rerunMigration(migration);
-      expect(await rows()).toMatchObject([{ name: MAIN_LOCATION_FALLBACK, main: 1 }]);
-      await rawSql.run("DELETE FROM core_location");
-      await rawSql.run("DELETE FROM core_settings WHERE key = 'org_name'");
-      for (const row of before) {
-        const keys = Object.keys(row);
-        await rawSql.run(
-          `INSERT INTO core_location (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`,
-          ...keys.map((k) => row[k]),
-        );
-      }
-    },
-  );
 
   it("follows the organisation's zone, and its name while it has the one it was given", async () => {
     await invoke("settings.update", { timezone: "Europe/London" }, context(admin));

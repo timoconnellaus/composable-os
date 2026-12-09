@@ -42,7 +42,7 @@ import {
   orderStartHeld,
   orderStartInput,
 } from "../src/operations/order.ts";
-import { dialect, rawSql } from "./database.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, plan as planOf, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 import {
@@ -1484,21 +1484,13 @@ describe("promo codes kept folded, looked up by index, and guessed no faster tha
     expect(results.length).toBeGreaterThanOrEqual(2);
     for (const index of results) {
       const column = index.name.slice(`${index.table}__`.length, -"__code".length);
-      if (dialect === "postgres") {
-        // A table this small is read whole by Postgres's planner, index or not: what holds the
-        // guess to the index is that it is one on the column, for the live records the guess reads.
-        expect(index.sql, index.name).toMatch(
-          new RegExp(
-            `ON \\S*${index.table} USING btree \\(${column}\\) WHERE \\(+deleted_at IS NULL\\)`,
-          ),
-        );
-        continue;
-      }
-      const plan = await rawSql.all<{ detail: string }>(
-        `EXPLAIN QUERY PLAN SELECT id FROM ${index.table} WHERE deleted_at IS NULL AND ${column} = ?`,
-        "ANYCODE",
+      // A table this small is read whole by Postgres's planner, index or not: what holds the
+      // guess to the index is that it is one on the column, for the live records the guess reads.
+      expect(index.sql, index.name).toMatch(
+        new RegExp(
+          `ON \\S*${index.table} USING btree \\(${column}\\) WHERE \\(+deleted_at IS NULL\\)`,
+        ),
       );
-      expect(plan.map((r) => r.detail).join(" "), index.name).toContain(index.name);
     }
   });
 

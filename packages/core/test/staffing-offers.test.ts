@@ -17,7 +17,7 @@ import {
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
-import { insertOrReplace } from "./replace-shapes.ts";
+import { upsertSql } from "./replace-shapes.ts";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
   value,
@@ -749,7 +749,7 @@ describe("the take", () => {
     ).rejects.toThrow(/core_staff_offer_closed/);
     await expect(
       rawSql.run(
-        insertOrReplace(
+        upsertSql(
           "core_staff_offer",
           ["id", "object_type", "record_id", "made_by", "state", "made_at"],
           ["id"],

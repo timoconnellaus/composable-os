@@ -448,7 +448,6 @@ describe("rows read", () => {
     );
     await ingest(alice, conn, batch, meter.db);
     // Lookups by email, domain, external key and provider id, plus settings and the connection.
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(1500);
     // A few statements a message, whatever the table sizes (the same on both runs).
     expect(meter.statements).toBeLessThanOrEqual(165);
   }, 120_000);

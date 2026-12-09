@@ -38,8 +38,6 @@ const member: ActingUser = {
 };
 
 interface Measured {
-  /** D1's rows read (null on Postgres; the baseline's are D1's). */
-  rowsRead: number | null;
   /** Statements the read ran, but reads of the catalogue: the same on both databases. */
   statements: number;
   /** SHA-256 of the output JSON: the rows, in order, with every value. */
@@ -99,7 +97,6 @@ async function measure(name: string, input: unknown, user: ActingUser): Promise<
   });
   const statements = meter.log.filter((s) => !CATALOGUE.test(s.sql)).length;
   return {
-    rowsRead: meter.rowsRead,
     statements,
     output: await sha256(JSON.stringify(output)),
     canonical: await sha256(canonicalJson(output)),
@@ -231,11 +228,11 @@ beforeAll(async () => {
 describe("staff reads are unchanged by the visibility seam", () => {
   const recorded = baseline as Record<string, Measured>;
   /**
-   * The reads compared on this run: on Postgres all but search's, whose engine is not FTS5 (its
-   * snippets are ts_headline's, its statements its own: packages/db/postgres/README.md, "Where the
-   * port behaves differently").
+   * The reads compared: all but search's, whose engine is not the one the baseline was recorded on
+   * (its snippets are ts_headline's, its statements its own: packages/db/postgres/README.md, "Where
+   * the port behaves differently").
    */
-  const compared = (key: string) => meter.dialect === "d1" || !key.startsWith("search.global");
+  const compared = (key: string) => !key.startsWith("search.global");
 
   it("covers every read in the baseline, and the baseline covers every read", () => {
     expect(Object.keys(actual).sort()).toEqual(Object.keys(recorded).sort());
@@ -246,14 +243,6 @@ describe("staff reads are unchanged by the visibility seam", () => {
       .filter(([key, m]) => m.items === 0 && key !== "task.listMine")
       .map(([key]) => key);
     expect(empty).toEqual([]);
-  });
-
-  it("returns the same rows", () => {
-    // The very output recorded before the seam: D1's (Postgres's values are held below).
-    if (meter.dialect !== "d1") return;
-    const outputs = (set: Record<string, Measured>) =>
-      Object.fromEntries(Object.entries(set).map(([k, m]) => [k, `${m.items} ${m.output}`]));
-    expect(outputs(actual)).toEqual(outputs(recorded));
   });
 
   it("returns the same values, whatever the key order", () => {
@@ -273,14 +262,6 @@ describe("staff reads are unchanged by the visibility seam", () => {
           .filter(([k]) => compared(k))
           .map(([k, m]) => [k, m.statements]),
       );
-    expect(cost(actual)).toEqual(cost(recorded));
-  });
-
-  it("costs the same rows_read on D1", () => {
-    // D1's rows read have no Postgres twin; this goes at the switch.
-    if (meter.dialect !== "d1") return;
-    const cost = (set: Record<string, Measured>) =>
-      Object.fromEntries(Object.entries(set).map(([k, m]) => [k, m.rowsRead]));
     expect(cost(actual)).toEqual(cost(recorded));
   });
 });

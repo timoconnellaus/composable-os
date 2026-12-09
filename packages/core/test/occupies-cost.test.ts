@@ -11,14 +11,9 @@ import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-// Every statement the code runs, counted the same on both databases; rows read on D1 only
-// (./database-meter.ts: a rows budget holds on D1 and goes at the switch).
+// Every statement the code runs (./database-meter.ts).
 const meter = meterDatabase();
 const db = meter.db;
-/** Asserts a rows budget where the database reports rows read (D1). */
-const rowsBelow = (budget: number) => {
-  if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(budget);
-};
 
 const ext = extId("occcost");
 const ROOM = `${ext}.room`;
@@ -236,7 +231,6 @@ describe("the claim on a room's cost with a long history", () => {
       },
       ctx(),
     );
-    rowsBelow(400);
   });
 
   it("marking the room again is one statement, deriving 2,000 claims a few rows each", async () => {
@@ -255,7 +249,6 @@ describe("the claim on a room's cost with a long history", () => {
     expect(await held()).toBe(HISTORY + 1);
     expect(meter.statements).toBeLessThan(40);
     // A pair of every two claims would be 2M rows.
-    rowsBelow(60_000);
   });
 
   it("a series' dates in the room read a few rows each for the room", async () => {
@@ -284,7 +277,6 @@ describe("the claim on a room's cost with a long history", () => {
     expect(result.made).toBe(25);
     // 25 dates, each a record with its bookkeeping: the room adds one read a date.
     expect(meter.statements).toBeLessThan(25 * 20);
-    rowsBelow(25 * 400);
   });
 
   // The review of PR #336, finding 3: the check read every claim still to come on the room (2,090
@@ -333,7 +325,6 @@ describe("the claim on a room's cost with a long history", () => {
       },
       ctx(),
     );
-    rowsBelow(400);
     // And one inside them is still refused: the probe finds the one it overlaps.
     await expect(
       invokeByName(
@@ -396,7 +387,6 @@ describe("the claim on a room's cost with a long history", () => {
       ctx(),
     );
     // A scan of the table would read its 4,000 rows.
-    rowsBelow(400);
     const claim = await rawSql.first<{ ends: number }>(
       "SELECT ends FROM core_thing_time WHERE object_type = ? AND thing_record = ?",
       `${ext}.session`,

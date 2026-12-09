@@ -661,39 +661,8 @@ describe("channel routes", () => {
 
 // --- Cost: indexes, rows read --------------------------------------------------------------------
 
-/** A tick's cost: statements on both runs; D1's rows_read and query plans on D1 only. */
+/** A tick's cost: its statements. */
 const meter = meterDatabase();
-const rowsReadBelow = (n: number) => {
-  if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(n);
-};
-
-/** Full scans of the delivery tables in the recorded statements' plans. */
-async function scans(extra: string[] = []): Promise<string[]> {
-  const tables = [
-    ...extra,
-    "core_notifications",
-    "core_notification_delivery",
-    "core_notification_preference",
-    "core_pending_action",
-    "core_user",
-  ];
-  const found: string[] = [];
-  // SQLite's plan of each statement (EXPLAIN QUERY PLAN); Postgres's planner reads a small table
-  // without its index, so the statement count is the check both runs hold.
-  if (meter.dialect !== "d1") return found;
-  for (const { sql, params } of meter.log) {
-    if (!/^\s*(SELECT|DELETE|UPDATE|WITH)/i.test(sql)) continue;
-    const plan = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params);
-    for (const { detail } of plan) {
-      for (const table of tables) {
-        if (new RegExp(`^SCAN ${table}\\b`).test(detail) && !/USING .*INDEX/.test(detail)) {
-          found.push(`${detail} :: ${sql}`);
-        }
-      }
-    }
-  }
-  return found;
-}
 
 /**
  * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, D1's cap), in one
@@ -746,10 +715,8 @@ describe("cost", () => {
       callIntegration: fakeCall,
     });
     expect(report.notifications.filter((r) => r.status === "sent")).toHaveLength(20);
-    rowsReadBelow(400);
     // Twenty notices sent: a few statements each, the same on both runs.
     expect(meter.statements).toBeLessThanOrEqual(50);
-    expect(await scans()).toEqual([]);
   });
 
   it("an idle tick reads a handful of rows", async () => {
@@ -761,9 +728,7 @@ describe("cost", () => {
       callIntegration: fakeCall,
     });
     // The new-notice pass also reads the in-app digests written since the last tick.
-    rowsReadBelow(50);
     expect(meter.statements).toBeLessThanOrEqual(7);
-    expect(await scans()).toEqual([]);
   });
 
   it("the digest reads its people and their last day through the primary key and user indexes", async () => {
@@ -781,9 +746,7 @@ describe("cost", () => {
     });
     // The member by email and in-app, the admin in-app (approvals waiting).
     expect(report.digests.map((d) => d.status)).toEqual(["sent", "sent"]);
-    rowsReadBelow(600);
     expect(meter.statements).toBeLessThanOrEqual(27);
-    expect(await scans()).toEqual([]);
   });
 
   it("a route match reads its settings, the ledger key and the record by primary key", async () => {
@@ -819,9 +782,7 @@ describe("cost", () => {
       now: now().toISOString(),
     });
     expect(results.map((r) => r.status)).toEqual(["sent"]);
-    rowsReadBelow(30);
     expect(meter.statements).toBeLessThanOrEqual(3);
-    expect(await scans(["core_person", "core_email"])).toEqual([]);
   });
 
   it("purges the ledger after 90 days in index-ordered chunks", async () => {
@@ -833,9 +794,7 @@ describe("cost", () => {
       chunk: 1000,
     });
     expect(result).toEqual({ deleted: 3000, more: false });
-    rowsReadBelow(3000 * 8);
     expect(meter.statements).toBeLessThanOrEqual(4);
-    expect(await scans()).toEqual([]);
     const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notification_delivery",
     );

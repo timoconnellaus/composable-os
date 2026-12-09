@@ -1,5 +1,5 @@
 // The hand-ported triggers and views (stage 67 step 3): every trigger and view of the SQLite
-// schema at version 1870 is in the Postgres baseline by name, or is REPLACED by what does its work
+// schema at the switch is in the Postgres baseline by name, or is REPLACED by what does its work
 // there, which is checked;
 // every rule code a SQLite trigger raises (RAISE(ABORT, '…')) is raised by a ported one; every write
 // guard stores nothing when what was read still holds and raises its code when it moved; and a
@@ -10,49 +10,18 @@ import type { CrmDb } from "../src/handle.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
 import { baselineStatements } from "../testing/postgres-baseline.ts";
-
-/** The schema version the port is of: later migrations are ported with them (README.md). */
-const VERSION = 1870;
-
-const migrations = import.meta.glob<string>("../migrations/*.sql", {
-  query: "?raw",
-  import: "default",
-  eager: true,
-});
+import atSwitch from "./sqlite-at-switch.json";
 
 /**
- * The SQLite schema's triggers (name to text, up to its END;) and views at VERSION, read from the
- * migrations in order: a CREATE makes or remakes one, a DROP removes it. Comments are dropped
- * first; strings are kept, so a rule code is read whole.
+ * The SQLite schema at the switch (stage 67 step 14, schema version 1880): its triggers and views by
+ * name and the rule codes its triggers raised, read from the SQLite migrations before they were
+ * deleted and kept here, so the two lists are held equal from then on (acceptance criterion 3).
  */
-function sqliteSchema(): { triggers: Map<string, string>; views: Set<string> } {
-  const triggers = new Map<string, string>();
-  const views = new Set<string>();
-  const names = Object.keys(migrations)
-    .filter((path) => Number.parseInt(path.slice("../migrations/".length), 10) <= VERSION)
-    .sort();
-  for (const path of names) {
-    const text = (migrations[path] ?? "").replace(/'(?:[^']|'')*'|--[^\n]*/g, (m) =>
-      m.startsWith("'") ? m : "",
-    );
-    const statement =
-      /\b(CREATE\s+TRIGGER|DROP\s+TRIGGER|CREATE\s+VIEW|DROP\s+VIEW)\s+(?:IF\s+(?:NOT\s+)?EXISTS\s+)?"?(\w+)"?/gi;
-    for (const m of text.matchAll(statement)) {
-      const [, verb = "", name = ""] = m;
-      const dropping = /^DROP/i.test(verb);
-      if (/VIEW$/i.test(verb)) {
-        if (dropping) views.delete(name);
-        else views.add(name);
-      } else if (dropping) {
-        triggers.delete(name);
-      } else {
-        const rest = text.slice(m.index);
-        triggers.set(name, rest.slice(0, rest.search(/\bEND\s*;/)));
-      }
-    }
-  }
-  return { triggers, views };
-}
+const sqlite = {
+  triggers: new Set(atSwitch.triggers),
+  views: new Set(atSwitch.views),
+  codes: new Set(atSwitch.codes),
+};
 
 /**
  * The SQLite triggers that are not triggers on Postgres, by the generated column that does their
@@ -71,7 +40,6 @@ const REPLACED: Record<string, string> = {
 const pool = testPool(2);
 let db: CrmDb;
 let drop: () => Promise<void>;
-const sqlite = sqliteSchema();
 
 beforeAll(async () => {
   const fresh = await freshSchema(pool, "triggers");
@@ -98,7 +66,7 @@ const raises = async (code: string, ...statements: string[]) => {
 };
 
 describe("the port is whole", () => {
-  it("reads the SQLite schema at 1870: 370 triggers and 36 views", () => {
+  it("keeps the SQLite schema at the switch: 370 triggers and 36 views", () => {
     expect(sqlite.triggers.size).toBe(370);
     expect(sqlite.views.size).toBe(36);
   });
@@ -119,7 +87,7 @@ describe("the port is whole", () => {
     );
     const byFunction = new Map(found.map((row) => [row.fn, row]));
     const wrong: string[] = [];
-    for (const name of sqlite.triggers.keys()) {
+    for (const name of sqlite.triggers) {
       const row = byFunction.get(name);
       byFunction.delete(name);
       const replaced = REPLACED[name];
@@ -153,14 +121,7 @@ describe("the port is whole", () => {
   });
 
   it("raises every rule code a SQLite trigger raises, and no other", async () => {
-    const sqliteCodes = new Set<string>();
-    for (const text of sqlite.triggers.values()) {
-      for (const m of text.matchAll(
-        /RAISE\s*\(\s*(?:ABORT|FAIL|ROLLBACK)\s*,\s*'((?:[^']|'')*)'/gi,
-      )) {
-        sqliteCodes.add((m[1] ?? "").replace(/''/g, "'").trim());
-      }
-    }
+    const sqliteCodes = sqlite.codes;
     expect(sqliteCodes.size).toBe(175);
     const sources = await rows<{ src: string }>(
       "SELECT prosrc AS src FROM pg_proc WHERE pronamespace = current_schema()::regnamespace",

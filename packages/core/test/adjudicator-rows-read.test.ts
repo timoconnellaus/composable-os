@@ -20,16 +20,12 @@ const PENDING = 400;
 /** What each path runs, measured on both databases (statements, not rows: ADR 0204's cost audit). */
 const STATEMENTS = { off: 1, judgement: 6, sweepOfFive: 27, agreement: 4, inbox: 7 };
 
-/** The handle the adjudicator is given, counting its statements (and D1's rows read). */
+/** The handle the adjudicator is given, counting its statements. */
 const meter = meterDatabase();
 const db = meter.db;
 /** Statements that wrote since the meter's reset. */
 const writes = () =>
   meter.log.filter((s) => /^\s*(insert|update|delete|replace)/i.test(s.sql)).length;
-/** D1's rows read since the reset; the budget holds on D1 only, until the switch. */
-const rowsReadBelow = (n: number) => {
-  if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(n);
-};
 
 const reviewer: ModelRunner = {
   run: async () => ({
@@ -120,12 +116,10 @@ describe("rows read by the policy adjudicator", () => {
     meter.reset();
     expect(await adjudicatePendingAction(deps, fresh.actionId)).toMatchObject({ why: "off" });
     expect(meter.statements).toBe(STATEMENTS.off);
-    rowsReadBelow(2);
     expect(writes()).toBe(0);
     meter.reset();
     expect((await runAdjudicatorSweep(deps)).judged).toBe(0);
     expect(meter.statements).toBe(STATEMENTS.off);
-    rowsReadBelow(2);
   });
 
   it("a judgement reads the action, its set and verdict by key", async () => {
@@ -135,8 +129,6 @@ describe("rows read by the policy adjudicator", () => {
       status: "judged",
     });
     expect(meter.statements).toBeLessThanOrEqual(STATEMENTS.judgement);
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeGreaterThan(0);
-    rowsReadBelow(40);
     // One batch: the verdict and its audit row.
     expect(writes()).toBe(2);
   });
@@ -149,7 +141,6 @@ describe("rows read by the policy adjudicator", () => {
     // Its own reads and five judgements, not one statement per pending action.
     expect(meter.statements).toBeLessThanOrEqual(STATEMENTS.sweepOfFive);
     // The candidate query reads at most the pending rows and their verdict index entries.
-    rowsReadBelow(PENDING * 2 + 5 * 40);
   });
 
   it("the agreement view reads the period's verdicts by index", async () => {
@@ -157,7 +148,6 @@ describe("rows read by the policy adjudicator", () => {
     await invoke("adjudicator.agreement", { days: 7 }, { ...context(admin), db });
     expect(meter.statements).toBeLessThanOrEqual(STATEMENTS.agreement);
     // Recent verdicts only (about PENDING / 8 seeded plus the ones judged above), not the table.
-    rowsReadBelow((PENDING / 8) * 2 + 100);
   });
 
   it("the inbox reads verdicts by action id", async () => {
@@ -169,6 +159,5 @@ describe("rows read by the policy adjudicator", () => {
     );
     expect(out.actions[0]?.adjudication).not.toBeNull();
     expect(meter.statements).toBeLessThanOrEqual(STATEMENTS.inbox);
-    rowsReadBelow(50);
   });
 });

@@ -27,7 +27,5 @@ describe("an idle ten minutes", () => {
     // Rows are D1's to count (stage 67: a cost test holds a path to its statements; the rows
     // budgets go at the switch). An UPDATE that matches no queued agent is a statement but writes
     // no row.
-    if (meter.rowsWritten !== null) expect(meter.rowsWritten).toBe(0);
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThanOrEqual(20);
   });
 });

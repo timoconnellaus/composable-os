@@ -53,7 +53,6 @@ async function measure(
   await invokeByName(name, input, ctx());
   expect(meter.schemaScans, name).toBeLessThanOrEqual(1);
   expect(meter.statements, name).toBeLessThanOrEqual(budget.statements);
-  if (meter.rowsRead !== null) expect(meter.rowsRead, name).toBeLessThan(budget.rows);
 }
 
 /** seedDatabase's D1 surface over the run's database (D1 or the file's Postgres schema). */
@@ -138,6 +137,5 @@ describe("rows read on the AI paths", () => {
     expect(out.embedded).toBe(1);
     expect(meter.schemaScans).toBe(0);
     expect(meter.statements).toBeLessThanOrEqual(S.drain);
-    if (meter.rowsRead !== null) expect(meter.rowsRead).toBeLessThan(200);
   });
 });

@@ -13,7 +13,7 @@ import { catalogue, jsonColumn } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, checkManifest, createInvoker, memoryEventSink } from "../src/index.ts";
-import { dialect, meterDatabase, rawSql } from "./database.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { auditRows, context, createUser, db, unique } from "./helpers.ts";
 import {
@@ -521,14 +521,12 @@ describe("a goods order's delivery", () => {
     ]) {
       await expect(rawSql.run(sql, order.id)).rejects.toThrow(/core_order_delivery_(fixed|kept)/);
     }
-    // A replace: SQLite's own shape, and Postgres's upsert.
+    // A replace: an upsert of the delivery.
     const copy =
       "INTO core_order_delivery (order_id, line_id, kind, created_at) SELECT order_id, line_id, 'here', created_at FROM core_order_delivery WHERE order_id = ?";
     await expect(
       rawSql.run(
-        dialect === "postgres"
-          ? `INSERT ${copy} ON CONFLICT (order_id) DO UPDATE SET kind = excluded.kind`
-          : `INSERT OR REPLACE ${copy}`,
+        `INSERT ${copy} ON CONFLICT (order_id) DO UPDATE SET kind = excluded.kind`,
         order.id,
       ),
     ).rejects.toThrow(/core_order_delivery_fixed/);

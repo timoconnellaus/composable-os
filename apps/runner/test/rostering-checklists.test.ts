@@ -24,18 +24,9 @@ import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
-import { dialect, rawSql } from "./database.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, queriesOf, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
-
-/**
- * The statement shapes a guard's test runs, without SQLite's own (INSERT OR REPLACE, UPDATE OR
- * REPLACE) on Postgres, which has neither: there the upserts and plain updates beside them stand
- * for them (stage 67).
- */
-function shapes<T extends readonly [string, readonly unknown[]]>(statements: readonly T[]): T[] {
-  return statements.filter((s) => dialect !== "postgres" || !/\bOR REPLACE\b/.test(s[0]));
-}
 
 const files: Record<string, Record<string, string>> = {
   rostering: packFiles("rostering"),
@@ -453,17 +444,9 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
     const otherPerson = await account(unique("Other Ot"));
     const other = await shiftOf(duty, -14 * MINUTE, otherPerson.id);
     await tick(otherPerson, other, 0);
-    for (const statement of shapes([
+    for (const statement of [
       ["UPDATE core_checklist_tick SET note = 'changed' WHERE run_id = ?", [id]],
-      [
-        "UPDATE OR REPLACE core_checklist_tick SET position = 1 WHERE run_id = ? AND position = 0",
-        [id],
-      ],
       ["DELETE FROM core_checklist_tick WHERE run_id = ?", [id]],
-      [
-        "INSERT OR REPLACE INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', 'x', 'x', FALSE, ?)",
-        [tickId, id, now],
-      ],
       [
         "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', 'x', 'x', FALSE, ?) ON CONFLICT (id) DO UPDATE SET note = 'x'",
         [tickId, id, now],
@@ -476,23 +459,9 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
       ["UPDATE core_checklist_run SET steps = '[]' WHERE id = ?", [id]],
       ["UPDATE core_checklist_run SET account_id = 'someone' WHERE id = ?", [id]],
       ["UPDATE core_checklist_run SET missed_steps = '[0]' WHERE id = ?", [id]],
-      ["UPDATE OR REPLACE core_checklist_run SET record_id = 'elsewhere' WHERE id = ?", [id]],
-      ["UPDATE OR REPLACE core_checklist_run SET account_id = 'someone' WHERE id = ?", [id]],
       // An open run moved onto the closed run's record by UPDATE OR REPLACE.
-      [
-        "UPDATE OR REPLACE core_checklist_run SET record_id = ? WHERE object_type = ? AND record_id = ?",
-        [s, SHIFT, other],
-      ],
       ["DELETE FROM core_checklist_run WHERE id = ?", [id]],
-      [
-        "INSERT OR REPLACE INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name, steps, opens, closes, state, made_at) VALUES (?, 'x', 'y', 'c', 1, 'n', '[{}]', 0, 0, 'open', ?)",
-        [id, now],
-      ],
-      [
-        "INSERT OR REPLACE INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name, steps, opens, closes, state, made_at) VALUES ('ckr_other', ?, ?, 'c', 1, 'n', '[{}]', 0, 0, 'open', ?)",
-        [SHIFT, s, now],
-      ],
-    ] as const)) {
+    ] as const) {
       const error = await rawSql.run(statement[0], ...statement[1]).then(
         () => null,
         (e: Error) => e.message,
@@ -510,19 +479,14 @@ describe("a completed run refuses every change to its ticks, for everyone", () =
     const noteId = (
       await rawSql.first<{ id: string }>("SELECT id FROM core_checklist_note WHERE run_id = ?", id)
     )?.id as string;
-    for (const statement of shapes([
-      [
-        "INSERT OR REPLACE INTO core_checklist_note (id, run_id, text, written_by, written_at) VALUES (?, ?, 'rewritten', 'x', ?)",
-        [noteId, id, now],
-      ],
+    for (const statement of [
       [
         "INSERT INTO core_checklist_note (id, run_id, text, written_by, written_at) VALUES (?, ?, 'rewritten', 'x', ?) ON CONFLICT (id) DO UPDATE SET text = 'rewritten'",
         [noteId, id, now],
       ],
-      ["UPDATE OR REPLACE core_checklist_note SET text = 'x' WHERE id = ?", [noteId]],
       ["UPDATE core_checklist_note SET text = 'x' WHERE id = ?", [noteId]],
       ["DELETE FROM core_checklist_note WHERE id = ?", [noteId]],
-    ] as const)) {
+    ] as const) {
       const error = await rawSql.run(statement[0], ...statement[1]).then(
         () => null,
         (e: Error) => e.message,
@@ -919,19 +883,14 @@ describe("reassigned mid-run, and every tick kept (items 3 and 4)", () => {
       s,
     );
     const now = new Date().toISOString();
-    for (const statement of shapes([
+    for (const statement of [
       ["UPDATE core_checklist_tick SET note = 'x' WHERE id = ?", [t?.id]],
-      ["UPDATE OR REPLACE core_checklist_tick SET position = 0 WHERE id = ?", [t?.id]],
       ["DELETE FROM core_checklist_tick WHERE id = ?", [t?.id]],
-      [
-        "INSERT OR REPLACE INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'cleared', 'x', 'x', FALSE, ?)",
-        [t?.id, t?.run_id, now],
-      ],
       [
         "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'cleared', 'x', 'x', FALSE, ?) ON CONFLICT (id) DO UPDATE SET state = 'cleared'",
         [t?.id, t?.run_id, now],
       ],
-    ] as const)) {
+    ] as const) {
       const error = await rawSql.run(statement[0], ...statement[1]).then(
         () => null,
         (e: Error) => e.message,
@@ -1031,9 +990,7 @@ describe("the largest checklist (item 8) and required steps only (item 9)", () =
     const at = new Date(Date.now() + 50 * DAY - HOUR);
     await runChecklistDue(db, { clock: () => at });
     const made = await rawSql.first<{ n: number }>(
-      dialect === "postgres"
-        ? "SELECT count(*) AS n FROM core_checklist_run WHERE record_id IN (SELECT jsonb_array_elements_text(CAST(? AS jsonb)))"
-        : "SELECT count(*) AS n FROM core_checklist_run WHERE record_id IN (SELECT value FROM json_each(?))",
+      "SELECT count(*) AS n FROM core_checklist_run WHERE record_id IN (SELECT jsonb_array_elements_text(CAST(? AS jsonb)))",
       JSON.stringify(ids),
     );
     expect(made?.n).toBe(200);

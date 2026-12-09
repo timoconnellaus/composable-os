@@ -46,33 +46,24 @@ beforeAll(async () => {
 /** The query reader's own statements around a query on Postgres (packages/db/src/query-sql.ts). */
 const QUERY_READER = /^(SELECT pg_catalog\.set_config\(|RESET ALL$)/;
 /** A read of the catalogue (the meter's `schemaScans` counts the reader's settings too). */
-const CATALOGUE = /\bsqlite_(master|schema)\b|\bpg_catalog\.pg_\w+|\binformation_schema\./;
+const CATALOGUE = /\bpg_catalog\.pg_\w+|\binformation_schema\./;
 
 /**
- * What a call costs: its statements on both databases, but the query reader's own and the reads
- * of the catalogue (a cold call's: the schema's names, and on Postgres a result's type names), and
- * on D1 its rows read (null on Postgres).
+ * What a call costs: its statements, but the query reader's own and the reads of the catalogue (a
+ * cold call's: the schema's names and a result's type names).
  */
-async function read(
-  name: string,
-  input: unknown,
-  user = member,
-): Promise<{ statements: number; rows: number | null }> {
+async function read(name: string, input: unknown, user = member): Promise<{ statements: number }> {
   meter.reset();
   await invokeByName(name, input, { actor: "human", user, origin: { surface: "ui" }, db });
   const own = meter.log.filter((s) => !QUERY_READER.test(s.sql));
   const scans = own.filter((s) => CATALOGUE.test(s.sql)).length;
   expect(scans, name).toBeLessThanOrEqual(2);
-  return { statements: own.length - scans, rows: meter.rowsRead };
+  return { statements: own.length - scans };
 }
 
 /** A call held to `statements` on both databases and, on D1 until the switch, to `rows` read. */
-function expectCost(
-  cost: { statements: number; rows: number | null },
-  budget: { statements: number; rows: number },
-): void {
+function expectCost(cost: { statements: number }, budget: { statements: number }): void {
   expect(cost.statements).toBeLessThanOrEqual(budget.statements);
-  if (cost.rows !== null) expect(cost.rows).toBeLessThanOrEqual(budget.rows);
 }
 
 describe("Deals on the host", () => {
@@ -183,16 +174,6 @@ describe("Deals on the host", () => {
 });
 
 describe("the cost of hot deal queries", () => {
-  /** Live deals matching `where`: what an index walk reads (index entry plus row). */
-  async function matching(where: string, ...params: unknown[]): Promise<number> {
-    const row = await rawSql.first<{ n: number }>(
-      `SELECT count(*) AS n FROM x_deals_deal WHERE deleted_at IS NULL AND ${where}`,
-      ...params,
-    );
-    return Number(row?.n ?? 0);
-  }
-  /** At most an index walk over the matches (2 rows each) plus overhead; a scan reads every deal. */
-  const budget = (n: number) => Math.min(2 * n + 150, DEALS);
   /** A page of deals: the list's own reads (measured), whatever the filter. */
   const LIST = 5;
 
@@ -205,7 +186,7 @@ describe("the cost of hot deal queries", () => {
         sort: { field: "expectedClose", direction: "asc" },
         limit: 50,
       }),
-      { statements: LIST, rows: 499 },
+      { statements: LIST },
     );
     // An owner's open deals.
     expectCost(
@@ -219,7 +200,7 @@ describe("the cost of hot deal queries", () => {
         },
         limit: 50,
       }),
-      { statements: LIST, rows: budget(await matching("owner = ? AND status = 'open'", ownerId)) },
+      { statements: LIST },
     );
     // An organisation's deals (the Deals tab).
     expectCost(
@@ -228,7 +209,7 @@ describe("the cost of hot deal queries", () => {
         filter: { field: "organisation", op: "eq", value: orgId },
         limit: 50,
       }),
-      { statements: LIST, rows: budget(await matching("organisation = ?", orgId)) },
+      { statements: LIST },
     );
     // A board column: one stage.
     const proposal = seedRecordId("deals", "stage", "nbProposal");
@@ -238,7 +219,7 @@ describe("the cost of hot deal queries", () => {
         filter: { field: "stage", op: "eq", value: proposal },
         limit: 50,
       }),
-      { statements: LIST, rows: budget(await matching("stage = ?", proposal)) },
+      { statements: LIST },
     );
     // Won in a period.
     expectCost(
@@ -252,27 +233,18 @@ describe("the cost of hot deal queries", () => {
         },
         limit: 50,
       }),
-      {
-        statements: LIST,
-        rows: budget(await matching("status = 'won' AND closed_at >= '2026-10-15'")),
-      },
+      { statements: LIST },
     );
   });
 
   it("stage history of one deal reads by its index", async () => {
     const one = await rawSql.first<{ id: string }>("SELECT id FROM x_deals_deal LIMIT 1");
-    // query.sql's guard reads the catalogue (sqlite_master on D1, which grows with the schema);
-    // the history itself reads a few index rows, and a scan would read far more than this margin.
-    const schema =
-      meter.dialect === "d1"
-        ? await rawSql.first<{ n: number }>("SELECT count(*) AS n FROM sqlite_master")
-        : null;
     expectCost(
       await read("query.sql", {
         sql: "SELECT stage_id, entered_at, left_at FROM rec_stage_history WHERE object_type = 'deals.deal' AND record_id = ? ORDER BY entered_at",
         params: [one?.id ?? ""],
       }),
-      { statements: 4, rows: (schema?.n ?? 0) + 99 },
+      { statements: 4 },
     );
   });
 
@@ -287,7 +259,7 @@ describe("the cost of hot deal queries", () => {
         id: open?.id,
         values: { stage: seedRecordId("deals", "stage", "nbQualified"), owner: member.id },
       }),
-      { statements: 16, rows: 199 },
+      { statements: 16 },
     );
   });
 });
