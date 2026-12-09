@@ -115,7 +115,15 @@ on:
         description: client add and client-first-admin, the SHA-256 of the setup token from cos client first-admin-token, run on your own machine (64 hex; it opens nothing); the address is the environment secret CLIENT_<ID>_ADMIN_EMAIL
         default: ""
       hostname:
-        description: hostname commands only, the client's own web hostname
+        description: hostname commands only, a hostname on the client's own domain (its web hostname, or with hostname_surface its staff or desk hostname)
+        default: ""
+      hostname_surface:
+        description: hostname-add only, what the hostname is for - web (cos-front), or staff or desk on the client's own domain (cos-app, its address once verified)
+        type: choice
+        default: web
+        options: [web, staff, desk]
+      staff_hostname:
+        description: client-add only, the client's staff hostname on its own domain (admin.<its domain>), added unverified with <id>-admin.<fleet domain> its address until hostname-verify; empty for <id>-admin.<fleet domain>
         default: ""
       sender_domain:
         description: sender commands only, the domain
@@ -174,6 +182,8 @@ jobs:
           OP_MODEL_ROLES: ${{ inputs.model_roles }}
           OP_SETTINGS: ${{ inputs.settings }}
           OP_HOSTNAME: ${{ inputs.hostname }}
+          OP_HOSTNAME_SURFACE: ${{ inputs.hostname_surface }}
+          OP_STAFF_HOSTNAME: ${{ inputs.staff_hostname }}
           OP_SENDER_DOMAIN: ${{ inputs.sender_domain }}
           OP_SECRET_NAME: ${{ inputs.secret_name }}
           OP_SETTING_NAME: ${{ inputs.setting_name }}
@@ -256,6 +266,8 @@ jobs:
           OP_MODEL_ROLES: ${{ inputs.model_roles }}
           OP_SETTINGS: ${{ inputs.settings }}
           OP_HOSTNAME: ${{ inputs.hostname }}
+          OP_HOSTNAME_SURFACE: ${{ inputs.hostname_surface }}
+          OP_STAFF_HOSTNAME: ${{ inputs.staff_hostname }}
           OP_SENDER_DOMAIN: ${{ inputs.sender_domain }}
           OP_SECRET_NAME: ${{ inputs.secret_name }}
           OP_SETTING_NAME: ${{ inputs.setting_name }}

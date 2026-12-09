@@ -38,9 +38,12 @@ import {
   beginOperation,
   finishOperation,
   listHostnames,
+  promoteHostname,
   readClient,
   recordSchemaVersion,
   removeClientRows,
+  removeHostname,
+  setClientSetting,
   setClientStatus,
   staffHostnameOf,
   takeOperatorSession,
@@ -133,6 +136,42 @@ describe("the registry's writers on Postgres", () => {
     const after = await listHostnames(reg, id("gym-a"));
     expect(after.find((h) => h.surface === "web")).toMatchObject({ verified: true, primary: true });
     expect(await staffHostnameOf(reg, id("gym-a"))).toBe("gym-a.fleet.example");
+  });
+
+  it("takes a staff hostname on the client's own domain over from the fleet's one, and never as an allowed origin (stage 67 step 13)", async () => {
+    const own = id("gym-own");
+    await addClientRows(reg, {
+      id: "gym-own",
+      environment: "live",
+      tier: "standard",
+      hostnames: [
+        { hostname: "admin.gym-own.example", surface: "staff", verified: false },
+        { hostname: "gym-own.fleet.example", surface: "staff" },
+        { hostname: "desk.gym-own.example", surface: "desk", verified: false },
+      ],
+    });
+    expect(await staffHostnameOf(reg, own)).toBe("gym-own.fleet.example");
+    await expect(removeHostname(reg, own, "gym-own.fleet.example")).rejects.toThrow(
+      /staff hostname stays/,
+    );
+    await expect(
+      setClientSetting(reg, own, "API_ALLOWED_ORIGINS", "https://admin.gym-own.example", {
+        fleetDomain: "fleet.example",
+      }),
+    ).rejects.toThrow(/staff, desk or preview hostname/);
+    await promoteHostname(reg, own, "admin.gym-own.example");
+    expect(await staffHostnameOf(reg, own)).toBe("admin.gym-own.example");
+    expect(await removeHostname(reg, own, "gym-own.fleet.example")).toBe(true);
+    await promoteHostname(reg, own, "desk.gym-own.example");
+    expect(
+      (await listHostnames(reg, own)).map((h) => [h.hostname, h.surface, h.verified, h.primary]),
+    ).toEqual([
+      ["admin.gym-own.example", "staff", true, true],
+      ["desk.gym-own.example", "desk", true, true],
+    ]);
+    await expect(removeHostname(reg, own, "admin.gym-own.example")).rejects.toThrow(
+      /staff hostname stays/,
+    );
   });
 
   it("keeps an operation's state as it was given, one unfinished run of a kind at a time", async () => {

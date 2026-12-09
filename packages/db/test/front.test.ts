@@ -154,6 +154,24 @@ describe("cos-front with two clients", () => {
     expect(target.seen).toEqual([]);
   });
 
+  it("gives no holding page to a staff or desk hostname on the client's own domain: cos-app's, the one 404 here (stage 67 step 13)", async () => {
+    // Verified, as `cos client hostname verify` leaves them, routed to cos-app; a request that
+    // reached cos-front anyway (a proxied CNAME through the target's route) is served nothing.
+    await registry.batch([
+      insertHostname(registry, "admin.gym-a.example", "gym-a", "staff"),
+      insertHostname(registry, "desk.gym-a.example", "gym-a", "desk"),
+    ]);
+    const unknown = await (await frontFetch(get("https://nobody.example/"), front)).text();
+    for (const url of ["https://admin.gym-a.example/", "https://desk.gym-a.example/sign-in"]) {
+      const response = await frontFetch(get(url), front);
+      expect(response.status, url).toBe(404);
+      expectSecurityHeaders(response);
+      expect(await response.text(), url).toBe(unknown);
+    }
+    // The client's web hostname on the same domain is still its own.
+    expect((await frontFetch(get("https://www.gym-a.example/"), front)).status).toBe(200);
+  });
+
   it("answers a paused or moving client with 'being updated', and the other client as before", async () => {
     await registry
       .prepare("UPDATE registry_clients SET status = 'paused' WHERE id = 'gym-a'")

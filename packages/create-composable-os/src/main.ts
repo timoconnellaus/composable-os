@@ -260,13 +260,19 @@ A host of many clients (stage 66; docs/deploying.md "A host of many clients")
                                          registry rows, its database made and
                                          migrated, its staff and builder preview hostnames
                                          attached (a desk one with --desk; a web one, on its own
-                                         domain and unverified, with --web-hostname); no upload
+                                         domain and unverified, with --web-hostname); no upload.
+                                         --staff-hostname on its own domain: unverified, with
+                                         <id>-admin.<domain> its address until verified (and
+                                         --desk then beside it); no first admin until then
   cos client preview <id>                a client added before stage 87 gets its builder's
                                          preview hostname, <id>-preview.<domain>
-  cos client hostname add|verify|remove <id> <hostname>, cos client hostname list <id>
-                                         a client's own web domain: added unverified with the
-                                         DNS records it needs, verified once Cloudflare reports
-                                         it active, then served by cos-front
+  cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk],
+  cos client hostname list <id>
+                                         a hostname on a client's own domain: its web hostname
+                                         (cos-front), or a staff or desk one (cos-app, its
+                                         address once verified): added unverified with the DNS
+                                         records it needs, verified once Cloudflare reports it
+                                         active and its TXT names the client
   cos client pause|resume <id>, cos client list
   cos client secret set|remove <id> <NAME> [--value-file f]
                                          a client's given secret, sealed (this command cannot

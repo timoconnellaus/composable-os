@@ -130,10 +130,12 @@ export const COMMANDS = Object.freeze({
   // its name (`label`) and first admin are optional: a
   // token hash given names the first admin, whose address is CLIENT_<ID>_ADMIN_EMAIL. cos waits for its new staff hostname to answer (up
   // to 15 minutes): never --no-wait, so the run says whether the admin's link works yet.
+  // A staff hostname on the client's own domain (stage 67 step 13, `staffHostname`): added
+  // unverified, its DNS records printed; no first admin is named until hostname-verify passes.
   "client-add": {
     dry: "flag",
     fields: ["client"],
-    optional: ["tokenSha256", "label"],
+    optional: ["tokenSha256", "label", "staffHostname"],
   },
   // Names (or names again) who may make the client's first account: a new hash replaces the last.
   "client-first-admin": {
@@ -171,7 +173,13 @@ export const COMMANDS = Object.freeze({
   "sender-verify": { dry: "flag", fields: ["client", "senderDomain"], confirm: (i) => i.client },
   "sender-unverify": { dry: "flag", fields: ["client", "senderDomain"], confirm: (i) => i.client },
   "sender-remove": { dry: "flag", fields: ["client", "senderDomain"], confirm: (i) => i.client },
-  "hostname-add": { dry: "flag", fields: ["client", "hostname"], needs: "cos client hostname" },
+  // `surface` (hostname_surface): web, or staff or desk on the client's own domain (stage 67 step 13).
+  "hostname-add": {
+    dry: "flag",
+    fields: ["client", "hostname"],
+    optional: ["surface"],
+    needs: "cos client hostname",
+  },
   // Vouches for a hostname, as sender-verify does for a domain (review of #547, S3).
   "hostname-verify": {
     dry: "flag",
@@ -266,6 +274,9 @@ export function readInputs(
     modelRoles: words(env.OP_MODEL_ROLES) || "as-installed",
     settings: [],
     hostname: words(env.OP_HOSTNAME).toLowerCase(),
+    // The choice's default, web, is no flag: only staff or desk is passed (--surface).
+    surface: words(env.OP_HOSTNAME_SURFACE) === "web" ? "" : words(env.OP_HOSTNAME_SURFACE),
+    staffHostname: words(env.OP_STAFF_HOSTNAME).toLowerCase(),
     senderDomain: words(env.OP_SENDER_DOMAIN).toLowerCase(),
     secretName: words(env.OP_SECRET_NAME),
     settingName: words(env.OP_SETTING_NAME),
@@ -317,6 +328,8 @@ export function readInputs(
   check("domain", (v) => HOSTNAME.test(v), "domain");
   check("callback", (v) => HOSTNAME.test(v), "callback_hostname");
   check("hostname", (v) => HOSTNAME.test(v), "hostname");
+  check("surface", (v) => v === "staff" || v === "desk", "hostname_surface (web, staff or desk)");
+  check("staffHostname", (v) => HOSTNAME.test(v), "staff_hostname");
   check("senderDomain", (v) => HOSTNAME.test(v), "sender_domain");
   check("secretName", (v) => isSecretName(v), "secret_name (a given secret's name)");
   check("settingName", (v) => knownSettings.includes(v), "setting_name (a client setting's name)");
@@ -504,6 +517,7 @@ export function plan(i) {
       "add",
       id,
       ...(i.location ? ["--location", i.location] : []),
+      ...(i.staffHostname ? ["--staff-hostname", i.staffHostname] : []),
       ...i.settings.flatMap((s) => ["--setting", s]),
       ...(i.label ? ["--name", i.label] : []),
       // The address is a placeholder until cos is run: never in the command line shown.
@@ -530,7 +544,14 @@ export function plan(i) {
     "sender-verify": () => ["client", "sender", "verify", id, i.senderDomain],
     "sender-unverify": () => ["client", "sender", "unverify", id, i.senderDomain],
     "sender-remove": () => ["client", "sender", "remove", id, i.senderDomain],
-    "hostname-add": () => ["client", "hostname", "add", id, i.hostname],
+    "hostname-add": () => [
+      "client",
+      "hostname",
+      "add",
+      id,
+      i.hostname,
+      ...(i.surface ? ["--surface", i.surface] : []),
+    ],
     "hostname-verify": () => ["client", "hostname", "verify", id, i.hostname],
     "hostname-remove": () => ["client", "hostname", "remove", id, i.hostname],
     "hostname-list": () => ["client", "hostname", "list", id],

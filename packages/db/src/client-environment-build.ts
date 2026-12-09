@@ -406,10 +406,16 @@ function frozen<T>(value: T): T {
 
 /**
  * A client's `API_ALLOWED_ORIGINS` with every origin under the fleet's registrable domain (that
- * of the callback hostname, which is on the fleet's domain) left out; anything that is not an
- * http(s) origin is left for the surface's own parser to refuse. With no callback hostname, as is.
+ * of the callback hostname, which is on the fleet's domain) left out, and every one of `served`,
+ * the client's own hostnames cos-app serves (its staff, desk and preview addresses, which since
+ * stage 67 step 13 may be on its own domain); anything that is not an http(s) origin is left for
+ * the surface's own parser to refuse. With no callback hostname, as is.
  */
-export function withoutFleetOrigins(value: string, callback: string | undefined): string {
+export function withoutFleetOrigins(
+  value: string,
+  callback: string | undefined,
+  served: readonly (string | null)[] = [],
+): string {
   const host = canonicalHostname(callback);
   if (!host) return value;
   const fleet = registrableDomain(host);
@@ -419,7 +425,7 @@ export function withoutFleetOrigins(value: string, callback: string | undefined)
     .filter((entry) => {
       try {
         const name = canonicalHostname(new URL(entry).hostname);
-        return !(name && isUnder(name, fleet));
+        return !(name && (isUnder(name, fleet) || served.includes(name)));
       } catch {
         return true;
       }
@@ -508,6 +514,7 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
     out.API_ALLOWED_ORIGINS = withoutFleetOrigins(
       out.API_ALLOWED_ORIGINS,
       (env as unknown as { COS_CALLBACK_HOSTNAME?: string }).COS_CALLBACK_HOSTNAME,
+      part.addresses ? [part.addresses.staff, part.addresses.desk, part.addresses.preview] : [],
     );
   }
   // The client's own secrets: each only into a name `ENV_NAMES` says that kind fills, so a

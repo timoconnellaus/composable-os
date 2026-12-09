@@ -480,6 +480,10 @@ and ADR 0616 ("Cookies"):
 5. **A test on a real zone**: the staging check's step 3b (a client's own domain on a second zone)
    extended to a staff hostname that signs in.
 
+_Built 2026-12-09 (branch `postgres-13-hostname`; Status, step 13): 1 to 4, as written above, with
+a desk hostname that follows the staff one. ADR 0619 ("Amended 2026-12-09") and ADR 0616 ("Cookies")
+carry the dated notes. 5 is left for a run with the owner._
+
 ### The switch
 
 Other stages add SQLite migrations and SQLite SQL to `main` every day. The move cannot land in
@@ -1609,6 +1613,19 @@ here (CONTRIBUTING.md, Working in parallel).
       `cos fleet uninstall`).
     - `fleet-operate`'s install plan (`recorded`) reads only D1, so it says "no fleet" for a fleet
       on Postgres.
+  - **A client's own staff hostname** (branch `postgres-13-hostname`, 2026-12-09; the owner's
+    decision of that day; ADR 0619 "Amended 2026-12-09", ADR 0616 "Cookies" amended): `cos client
+    add --staff-hostname admin.<its domain>` (and `cos client hostname add … --surface staff|desk`)
+    makes it a Cloudflare for SaaS custom hostname, unverified, printing the DNS-only CNAME and the
+    `_cos-client` TXT for the client to add; `verify` routes it to cos-app (`routeToApp`), makes it
+    the staff address (`promoteHostname`) and removes the `<id>-admin.<domain>` fallback; no first
+    admin until then. `--desk` gives `desk.<its domain>` the same way. Refused under the fleet's
+    registrable domain, bare, on another client's domain; never an allowed origin (registry and
+    environment). `fleet-operate`: `staff_hostname` (client-add), `hostname_surface`
+    (hostname-add). Tests: packages/create-composable-os `fleet.test.ts` (three), packages/db
+    `registry-writes.test.ts` and `front.test.ts` (D1), `test-postgres/operator.test.ts` and
+    `registry-readers.test.ts` (Postgres), `scripts/fleet-operate.test.mjs`. **Left:** a run on a
+    real zone with the owner (the staging check's step 3b with a staff hostname that signs in).
 
 - **Step 14** — not built — needs: step 13 — The switch
 

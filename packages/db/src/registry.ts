@@ -433,6 +433,12 @@ export function buildMonthlyUsdProblem(value: string): string | null {
 export interface SettingContext {
   ownHostnames?: readonly string[];
   /**
+   * The client's hostnames cos-app serves (staff, desk and preview), verified or not: the host's
+   * own addresses, never an allowed origin, wherever they are (on the fleet's domain or, since
+   * stage 67 step 13, on the client's own).
+   */
+  appHostnames?: readonly string[];
+  /**
    * The ids of the products a client may name: the release's (its client kit's `products.json`,
    * which `cos` reads; stage 92 Part B). Absent: the products this build carries.
    */
@@ -506,16 +512,21 @@ export const OPERATOR_SETTINGS: Readonly<
       for (const entry of entries) {
         const origin = httpsOrigin(entry);
         if (!origin) return `${entry} is not an https origin with nothing after it`;
-        // Nothing under the fleet's registrable domain, the client's own staff hostname included:
-        // a sibling there is another client's or the fleet's, and the host drops every such
-        // origin from a client's environment (`withoutFleetOrigins`, stage 66 step 8, ADR 0619),
-        // so the registry never holds one either. Without the fleet's domain this cannot be
-        // checked, so it is refused: the write fails closed (review of #552, S-R1).
+        // Nothing under the fleet's registrable domain: a sibling there is another client's or
+        // the fleet's, and the host drops every such origin from a client's environment
+        // (`withoutFleetOrigins`, stage 66 step 8, ADR 0619), so the registry never holds one
+        // either. Without the fleet's domain this cannot be checked, so it is refused: the write
+        // fails closed (review of #552, S-R1). Nor any hostname of the client's that the host
+        // serves (staff, desk, preview), which since stage 67 step 13 may be on the client's own
+        // domain: it is the host's own address, not the client's site, and dropped the same way.
         if (!context.fleetDomain) {
           return "the fleet's domain is needed to check an allowed origin, and none was given";
         }
         if (isUnderDomain(new URL(origin).hostname, context.fleetDomain)) {
           return `${entry} is under the fleet's domain: an allowed origin is the client's own site, never a hostname of the fleet's`;
+        }
+        if ((context.appHostnames ?? []).includes(new URL(origin).hostname)) {
+          return `${entry} is the client's own staff, desk or preview hostname, which the host serves: an allowed origin is the client's own site`;
         }
       }
       return null;

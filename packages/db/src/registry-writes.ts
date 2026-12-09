@@ -49,8 +49,11 @@ export interface NewClient {
   imported?: boolean;
   /**
    * Its hostnames. Each is verified, and its surface's address, unless `verified: false`: a
-   * client's own domain (a web hostname) is written unverified and verified only once Cloudflare
-   * reports its custom hostname active (stage 66 step 8, `verifyHostname`).
+   * hostname on the client's own domain (its web hostname, and a staff or desk hostname there,
+   * stage 67 step 13) is written unverified and verified only once Cloudflare reports its custom
+   * hostname active (stage 66 step 8, `verifyHostname`, `promoteHostname`). A surface has at most
+   * one verified hostname here and at most one unverified one: a staff hostname on the client's
+   * own domain is added beside the verified one on the fleet's, its fallback until it is verified.
    */
   hostnames: { hostname: string; surface: HostnameSurface; verified?: boolean }[];
   /** Deploy-time settings by env name (`CLIENT_SETTINGS`). */
@@ -93,7 +96,8 @@ export function newClientProblems(
     : null;
   const seen = new Set<string>();
   const surfaces = new Set<string>();
-  for (const { hostname, surface } of client.hostnames) {
+  const pending = new Set<string>();
+  for (const { hostname, surface, verified } of client.hostnames) {
     const canonical = canonicalHostname(hostname);
     if (canonical !== hostname) problems.push(`${hostname} is not a canonical hostname`);
     if (!HOSTNAME_SURFACES.includes(surface)) {
@@ -103,17 +107,22 @@ export function newClientProblems(
       problems.push(`${hostname} is the deployment's callback hostname, no client's`);
     }
     if (seen.has(hostname)) problems.push(`${hostname} is named twice`);
-    if (surfaces.has(surface)) problems.push(`two ${surface} hostnames: name one`);
+    const counted = verified === false ? pending : surfaces;
+    if (counted.has(surface)) {
+      problems.push(`two ${verified === false ? "unverified " : ""}${surface} hostnames: name one`);
+    }
     seen.add(hostname);
-    surfaces.add(surface);
+    counted.add(surface);
   }
   if (!surfaces.has("staff")) problems.push("a client needs a staff hostname");
   // The operator's settings only, each checked (stage 66 step 9): the same list and checks as a
   // running client's (`setClientSetting`).
   const ownHostnames = client.hostnames.map((h) => h.hostname);
+  const appHostnames = client.hostnames.filter((h) => h.surface !== "web").map((h) => h.hostname);
   for (const [name, value] of Object.entries(client.settings ?? {})) {
     const problem = operatorSettingProblem(name, value, {
       ownHostnames,
+      appHostnames,
       fleetDomain: deployment.fleetDomain ?? null,
       ...(deployment.products ? { products: deployment.products } : {}),
     });
@@ -293,13 +302,25 @@ export async function setClientStatus(
   return after?.status === status;
 }
 
-/** A client's verified hostnames: what a setting may name as the client's own. */
-async function hostnamesOf(registry: D1Database, client: ClientId): Promise<string[]> {
+/**
+ * A client's hostnames as a setting is checked against them: its verified ones (what a setting
+ * may name as the client's own) and every one cos-app serves, verified or not (staff, desk and
+ * preview: never an allowed origin, stage 67 step 13).
+ */
+async function hostnamesOf(
+  registry: D1Database,
+  client: ClientId,
+): Promise<{ ownHostnames: string[]; appHostnames: string[] }> {
   const { results } = await registry
-    .prepare("SELECT hostname FROM registry_hostnames WHERE client = ? AND verified = TRUE")
+    .prepare("SELECT hostname, surface, verified FROM registry_hostnames WHERE client = ?")
     .bind(client)
-    .all<{ hostname: string }>();
-  return results.map((r) => r.hostname);
+    .all<{ hostname: string; surface: string; verified: number | boolean }>();
+  return {
+    ownHostnames: results
+      .filter((r) => r.verified === true || Number(r.verified) === 1)
+      .map((r) => r.hostname),
+    appHostnames: results.filter((r) => r.surface !== "web").map((r) => r.hostname),
+  };
 }
 
 /**
@@ -317,7 +338,9 @@ export async function setClientSetting(
 ): Promise<void> {
   const client = validateClientId(id);
   const problem = operatorSettingProblem(name, value, {
-    ownHostnames: value === null ? [] : await hostnamesOf(registry, client),
+    ...(value === null
+      ? { ownHostnames: [], appHostnames: [] }
+      : await hostnamesOf(registry, client)),
     fleetDomain: deployment.fleetDomain ?? null,
     ...(deployment.products ? { products: deployment.products } : {}),
   });
@@ -541,8 +564,42 @@ export async function verifyHostname(
 }
 
 /**
+ * Makes a client's hostname verified and its surface's address, in one batch: the mark taken off
+ * the surface's other hostnames first (one marked a surface, migration 0791). For a staff or desk
+ * hostname on the client's own domain once Cloudflare reports it active (stage 67 step 13): it
+ * takes over from the one on the fleet's domain at once, since a passkey is bound to the hostname
+ * it is made on and the sign-in mail and links must name the one that stays.
+ */
+export async function promoteHostname(
+  registry: D1Database,
+  id: ClientId,
+  hostname: string,
+): Promise<void> {
+  const client = validateClientId(id);
+  const row = await registry
+    .prepare("SELECT surface FROM registry_hostnames WHERE hostname = ? AND client = ?")
+    .bind(hostname, client)
+    .first<{ surface: string }>();
+  if (!row) throw new RangeError(`${hostname} is not ${client}'s`);
+  await registry.batch([
+    registry
+      .prepare(
+        "UPDATE registry_hostnames SET is_primary = FALSE WHERE client = ? AND surface = ? AND hostname <> ?",
+      )
+      .bind(client, row.surface, hostname),
+    registry
+      .prepare(
+        "UPDATE registry_hostnames SET verified = TRUE, is_primary = TRUE WHERE hostname = ? AND client = ?",
+      )
+      .bind(hostname, client),
+  ]);
+}
+
+/**
  * Removes a client's hostname (its mark first: only a verified hostname may be marked). A
- * client's staff hostname is never removed this way: a client needs one.
+ * client's staff address is never removed this way: a client needs one. A staff hostname that is
+ * not its address goes when another is (an unverified one on the client's own domain, or the
+ * fleet's one it took over from, stage 67 step 13).
  */
 export async function removeHostname(
   registry: D1Database,
@@ -551,11 +608,20 @@ export async function removeHostname(
 ): Promise<boolean> {
   const client = validateClientId(id);
   const row = await registry
-    .prepare("SELECT surface FROM registry_hostnames WHERE hostname = ? AND client = ?")
+    .prepare("SELECT surface, is_primary FROM registry_hostnames WHERE hostname = ? AND client = ?")
     .bind(hostname, client)
-    .first<{ surface: string }>();
+    .first<{ surface: string; is_primary: number | boolean }>();
   if (!row) return false;
-  if (row.surface === "staff") throw new RangeError("a client's staff hostname stays");
+  if (row.surface === "staff") {
+    const marked = row.is_primary === true || Number(row.is_primary) === 1;
+    const other = await registry
+      .prepare(
+        "SELECT hostname FROM registry_hostnames WHERE client = ? AND surface = 'staff' AND is_primary = TRUE AND hostname <> ?",
+      )
+      .bind(client, hostname)
+      .first<{ hostname: string }>();
+    if (marked || !other) throw new RangeError("a client's staff hostname stays");
+  }
   await registry
     .prepare("DELETE FROM registry_hostnames WHERE hostname = ? AND client = ?")
     .bind(hostname, client)

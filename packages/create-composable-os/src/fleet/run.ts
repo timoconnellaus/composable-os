@@ -112,8 +112,10 @@ import {
   addSettingsProblems,
   firstAdminCommand,
   firstAdminTokenCommand,
+  firstAdminWaits,
   fleetDomainOf,
   nameSetting,
+  pendingStaffHostname,
   productCommand,
   type SetupTokenSource,
   settingCommand,
@@ -163,10 +165,15 @@ cos client: the clients of a host of many clients (each takes --env <live|stagin
                  [--tier standard|bespoke] [--repository o/r] [--location oc] [--staff-hostname h]
                  [--desk | --desk-hostname h] [--web-hostname h] [--preview-hostname h]
                  [--setting NAME=VALUE]… [--dry-run]
-                 the client runs the product and what it adds; its packs are derived from both
-  cos client hostname add|verify|remove <id> <hostname> | hostname list <id>
-                 a client's own web domain: added unverified (the DNS records it needs are
-                 printed), verified once Cloudflare reports it active, then served by cos-front
+                 the client runs the product and what it adds; its packs are derived from both.
+                 --staff-hostname on the client's own domain (admin.<its domain>): added
+                 unverified, its DNS records printed, <id>-admin.<domain> its address until it
+                 is verified; --desk then gives desk.<its domain>; no first admin until then
+  cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk] | hostname list <id>
+                 a hostname on the client's own domain: its web hostname (served by cos-front),
+                 or a staff or desk hostname (served by cos-app, its address once verified):
+                 added unverified (the DNS records it needs are printed), verified once
+                 Cloudflare reports it active and its TXT names the client
   cos client preview <id> [--preview-hostname h]
                  a client added before stage 87 gets its builder's preview hostname,
                  <id>-preview.<domain>, which add gives every new client
@@ -940,12 +947,22 @@ function prepareAdd(
   const adds = (flags.add as string[] | undefined) ?? [];
   if (adds.length) given.push(`COS_ADDITIONS=${adds.join(",")}`);
   flags.setting = given;
+  // The hostnames cos-app will serve for it: its staff hostname (on its own domain, with the
+  // fleet's one beside it until that is verified, stage 67 step 13) and a desk hostname named.
+  const appHostnames = [
+    ...new Set([
+      str(flags, "staff-hostname") ?? `${id}-admin.${ctx.fleet.domain}`,
+      `${id}-admin.${ctx.fleet.domain}`,
+      ...(str(flags, "desk-hostname") ? [str(flags, "desk-hostname") as string] : []),
+    ]),
+  ];
   const ownHostnames = [
-    str(flags, "staff-hostname") ?? `${id}-admin.${ctx.fleet.domain}`,
+    ...appHostnames,
     ...(str(flags, "web-hostname") ? [str(flags, "web-hostname") as string] : []),
   ];
   const problems = addSettingsProblems(settingsOf(flags), ctx.packs, {
     ownHostnames,
+    appHostnames,
     fleetDomain: fleetDomainOf(ctx),
   });
   if (problems.length) throw new CliError(problems.join("; "));
@@ -968,6 +985,13 @@ function afterAdd(ctx: FleetContext, id: string | undefined, plan: FirstAdminPla
   return async (code: number): Promise<number> => {
     if (code === 0 && plan && ctx.dryRun) {
       ctx.io.out("  Would name its first admin.");
+      return code;
+    }
+    // A staff hostname on the client's own domain not verified yet (stage 67 step 13): the first
+    // admin waits for it, since a passkey is bound to the hostname it is made on.
+    const pending = code === 0 && !ctx.dryRun && id ? await pendingStaffHostname(ctx, id) : null;
+    if (pending) {
+      ctx.io.out(`  No first admin was named yet: ${firstAdminWaits(id as string, pending)}`);
       return code;
     }
     if (code !== 0 || !plan) {
@@ -1052,9 +1076,14 @@ export async function runClientCommand(argv: string[], deps: Deps): Promise<numb
         case "hostname": {
           const [verb, id, name] = positional;
           if (!verb || !id) {
-            throw new CliError("cos client hostname add|verify|remove <id> <hostname> | list <id>");
+            throw new CliError(
+              "cos client hostname add|verify|remove <id> <hostname> [--surface web|staff|desk] | list <id>",
+            );
           }
-          return hostnameCommand(ctx, verb, id, name, { adopt: Boolean(flags.adopt) });
+          return hostnameCommand(ctx, verb, id, name, {
+            adopt: Boolean(flags.adopt),
+            ...(str(flags, "surface") !== undefined ? { surface: str(flags, "surface") } : {}),
+          });
         }
         case "pause":
           return pauseClient(ctx, positional[0] as string);

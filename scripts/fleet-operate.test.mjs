@@ -1070,6 +1070,58 @@ test("client-add: its packs, its label and its first admin reach cos; the addres
   assert.ok(!none.calls[0].argv.includes("--admin"));
 });
 
+test("a staff hostname on the client's own domain: staff_hostname for client-add, hostname_surface for hostname-add (stage 67 step 13)", async () => {
+  const added = harness();
+  assert.equal(
+    await added.run({ ...firstAdd, ADMIN_TOKEN_SHA256: "", STAFF_HOSTNAME: "Admin.Gym-A.example" }),
+    0,
+  );
+  const add = added.calls[0].argv;
+  assert.deepEqual(
+    add.slice(add.indexOf("--staff-hostname"), add.indexOf("--staff-hostname") + 2),
+    ["--staff-hostname", "admin.gym-a.example"],
+  );
+  const staff = harness();
+  const hostnameAdd = { ENV: "staging", COMMAND: "hostname-add", CLIENT: "gyma" };
+  assert.equal(
+    await staff.run({ ...hostnameAdd, HOSTNAME: "desk.gym-a.example", HOSTNAME_SURFACE: "desk" }),
+    0,
+  );
+  assert.deepEqual(staff.calls[0].argv.slice(0, 7), [
+    "client",
+    "hostname",
+    "add",
+    "gyma",
+    "desk.gym-a.example",
+    "--surface",
+    "desk",
+  ]);
+  // web, the choice's default, passes no flag.
+  const web = harness();
+  assert.equal(
+    await web.run({ ...hostnameAdd, HOSTNAME: "www.gym-a.example", HOSTNAME_SURFACE: "web" }),
+    0,
+  );
+  assert.ok(!web.calls[0].argv.includes("--surface"));
+  // Checked as hostname is, and taken only where it means something, before cos is reached.
+  for (const inputs of [
+    { ...firstAdd, ADMIN_TOKEN_SHA256: "", STAFF_HOSTNAME: "admin.gym-a.example --yes" },
+    { ...hostnameAdd, HOSTNAME: "admin.gym-a.example", HOSTNAME_SURFACE: "preview" },
+    { ...hostnameAdd, HOSTNAME: "admin.gym-a.example", STAFF_HOSTNAME: "admin.gym-a.example" },
+    {
+      ENV: "staging",
+      COMMAND: "hostname-verify",
+      CLIENT: "gyma",
+      HOSTNAME: "admin.gym-a.example",
+      HOSTNAME_SURFACE: "staff",
+    },
+  ]) {
+    const refused = harness();
+    assert.equal(await refused.run(inputs), 2, JSON.stringify(inputs));
+    assert.equal(refused.calls.length, 0);
+  }
+});
+
 test("the first admin's address is the secret CLIENT_<ID>_ADMIN_EMAIL: refused before cos when it is missing, not an address, or the id has a hyphen", async () => {
   assert.equal(adminEmailSecret("gyma"), "CLIENT_GYMA_ADMIN_EMAIL");
   for (const command of ["client-add", "client-first-admin"]) {

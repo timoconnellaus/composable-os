@@ -1436,6 +1436,17 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   `remove` takes it away. A hostname, and a domain, is one client's. 100 custom hostnames a zone are
   included, then $0.10 a month each. A deployment acts only on the custom hostnames and routes it
   made itself, so a staging fleet on the live fleet's zone never touches live's.
+- **A client's staff (and desk) hostname on its own domain** (stage 67 step 13, ADR 0619 amended
+  2026-12-09): `cos client add <id> --staff-hostname admin.<its domain> [--desk]`, or for a client
+  added before `cos client hostname add <id> admin.<its domain> --surface staff` (`--surface desk`
+  for `desk.<its domain>`). Same path and same two records as a web hostname (the CNAME must stay
+  **DNS only**: a proxied one carries no WebSockets, which the assistant needs), and `verify` routes
+  it to cos-app. Until it is verified `<id>-admin.<fleet domain>` is the client's staff address;
+  `verify` makes the own one the address and removes that fallback, and no first admin is named
+  before then (a passkey and the session cookies are bound to the hostname they are made on). The
+  order: add, the client adds its records, `hostname verify` for the staff hostname (and the desk
+  one), then `first-admin`. A desk hostname on the client's own domain needs its staff hostname on
+  the same domain.
 - **Clients' own domains need Cloudflare for SaaS on the fleet's zone**, which is enabled in the
   dashboard only (the zone's Custom Hostnames page, **Enable**; a payment method on file for a
   non-enterprise zone). Without it `cos fleet install` still installs the fleet and attaches its own
@@ -2046,7 +2057,7 @@ is no free-form command line:
 | `command` | runs | needs (with `dry_run` off) |
 | --- | --- | --- |
 | `client-list` | `cos client list` | |
-| `client-add` | `cos client add <client> [--location] --setting COS_PRODUCT=… [--setting NAME=VALUE]… [--name] [--admin <email> --admin-token-sha256 <sha256>]`; it waits up to 15 minutes for the new staff hostname to answer (never `--no-wait`) | `client`, `settings` with `COS_PRODUCT` (and `COS_ADDITIONS` for additions; never an identity or approval setting, below); optional `label` (the client's name) and `admin_token_sha256` (the first admin; the address is the environment secret `CLIENT_<ID>_ADMIN_EMAIL`, so the id has no hyphen) |
+| `client-add` | `cos client add <client> [--location] [--staff-hostname <h>] --setting COS_PRODUCT=… [--setting NAME=VALUE]… [--name] [--admin <email> --admin-token-sha256 <sha256>]`; it waits up to 15 minutes for the new staff hostname to answer (never `--no-wait`) | `client`, `settings` with `COS_PRODUCT` (and `COS_ADDITIONS` for additions; never an identity or approval setting, below); optional `staff_hostname` (its staff hostname on its own domain: no first admin is named until `hostname-verify` passes for it), `label` (the client's name) and `admin_token_sha256` (the first admin; the address is the environment secret `CLIENT_<ID>_ADMIN_EMAIL`, so the id has no hyphen) |
 | `client-first-admin` | `cos client first-admin <client> --email <email> --token-sha256 <sha256>`: names the first admin again, a new hash replacing the last | `client` (no hyphen), `admin_token_sha256`, the secret `CLIENT_<ID>_ADMIN_EMAIL`, `confirm` |
 | `client-pause`, `client-resume` | `cos client pause/resume <client>` | `client`; on live, `confirm` = the client's id |
 | `client-export` | `cos client export <client>`: into the fleet's exports bucket, kept 90 days. The client is served nowhere while it runs. Never `--out`, which writes the client's secrets in plain text | `client`, `confirm` |
@@ -2054,7 +2065,7 @@ is no free-form command line:
 | `client-secret-set` | `cos client secret set <client> <NAME> --value-file <file>`, the value from the environment secret `CLIENT_<ID>_<NAME>` | `client` (no hyphen), `secret_name`; `confirm` to replace a stored value |
 | `client-secret-remove` | `cos client secret remove <client> <NAME>` | `client`, `secret_name`, `confirm` |
 | `sender-add`, `sender-verify`, `sender-unverify`, `sender-remove` | `cos client sender <verb> <client> <domain>` | `client`, `sender_domain`; `confirm` for all but add |
-| `hostname-list`, `hostname-add`, `hostname-verify`, `hostname-remove` | `cos client hostname …`, never `--adopt` (a cos without the command is refused, saying so) | `client`, `hostname`; `confirm` for verify and remove |
+| `hostname-list`, `hostname-add`, `hostname-verify`, `hostname-remove` | `cos client hostname …`, never `--adopt` (a cos without the command is refused, saying so) | `client`, `hostname`, `hostname_surface` for add (`web`, `staff` or `desk`); `confirm` for verify and remove |
 | `client-preview` | `cos client preview <client>`: a client added before stage 87 gets its builder's preview hostname (a cos without the command is refused, saying so) | `client` |
 | `client-product-set` | `cos client product set <client> <product>` | `client`, `product` (`gym`, `crm`); a dry run first, which prints the client's packs, menu and name before and after; for real, `confirm` = the client's id |
 | `client-setting-list`, `client-setting-set`, `client-setting-unset` | `cos client setting list <client>` (never `--show-email`), `set <client> <NAME> <value>`, `unset <client> <NAME>`; `COS_ADDITIONS` is never unset and `COS_PRODUCT` never set here (`cos client product set`, step 5) | `client`, `setting_name`, `setting_value` for set; `confirm` = the client's id, or **`<client id>:<NAME>`** for an identity or approval setting |
@@ -2270,7 +2281,10 @@ here runs from a laptop):
    - Live the same way, in `fleet-live`, which he approves run by run.
 7. **The first gym** goes straight onto the live fleet on Postgres as a fresh install (decision 11,
    as amended 2026-12-09), never in its own account on D1 first. Its staff use the gym's own domain
-   from day one, which the fleet does not serve yet (the spec, "A client's own staff hostname").
+   from day one: `client-add` with `staff_hostname` (`admin.` on its domain), then
+   `hostname-add` with `hostname_surface=desk` for its TV's desk hostname, the gym adds the printed
+   records, `hostname-verify` for each, and only then `client-first-admin` (the spec, "A client's
+   own staff hostname"; not yet run on a real zone).
 
 ## Manual end-to-end run (needs a human)
 

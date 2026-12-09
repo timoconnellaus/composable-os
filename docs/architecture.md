@@ -235,7 +235,9 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   could name a client, and hands the request to the client's web target (`WebTarget`) with the
   client fixed from the registry; today its one target is a holding page, and stage 75 step 5
   adds the client's published version. Since there is no Public Suffix listing of the fleet's
-  domain, three rules keep clients apart there: client code runs only on a client's own domain;
+  domain, three rules keep clients apart there: client code runs only on a client's own domain
+  (where, since stage 67 step 13, the client's staff and desk hostnames may be too, routed to
+  cos-app; ADR 0619, amended 2026-12-09);
   on a many-client host every state-changing request comes from the exact same origin
   (`apps/app/src/server/same-origin-writes.ts`, with the existing token, allowed-origin and
   callback exceptions); and only `__Host-` cookies are read (`scripts/check-host-cookies.mjs`).

@@ -46,6 +46,7 @@ import { nodeD1 } from "../src/fleet/node-d1.ts";
 import type { Operator } from "../src/fleet/operator-client.ts";
 import { registryMigrations } from "../src/fleet/run.ts";
 import { lazyOperator } from "../src/fleet/session.ts";
+import { firstAdminCommand } from "../src/fleet/settings.ts";
 import { type FleetUpdateInput, fleetUpdate } from "../src/fleet/update.ts";
 import type { Io } from "../src/io.ts";
 
@@ -1633,6 +1634,181 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
       .prepare("SELECT custom_hostname_id AS id FROM registry_hostnames WHERE surface = 'web'")
       .first<{ id: string }>();
     expect(row?.id).toBe(cf.customHostnames[0]?.id);
+  });
+
+  // Stage 67 step 13 (ADR 0619 amended 2026-12-09): a client's staff, and its desk, on its own domain.
+  const SHA = { source: { sha256: "a".repeat(64) } };
+
+  it("serves a client's staff on its own domain: added unverified beside its fallback, the desk following, routed to cos-app once verified, the fallback then gone", async () => {
+    expect(
+      await addClient(edged(), { id: "gym-a", staffHostname: "admin.gym-a.example", desk: true }),
+    ).toBe(0);
+    // The fallback on the fleet's domain is a Custom Domain; the client's own names are custom
+    // hostnames, validated in real time once the client's CNAME exists; nothing is routed yet.
+    expect(cf.domains.map((d) => d.hostname)).toEqual([
+      "gym-a-admin.fleet.example",
+      "gym-a-preview.fleet.example",
+    ]);
+    expect(cf.customHostnames.map((h) => [h.hostname, h.status, h.ssl?.method])).toEqual([
+      ["admin.gym-a.example", "pending", "http"],
+      ["desk.gym-a.example", "pending", "http"],
+    ]);
+    expect(cf.routes).toEqual([]);
+    let snapshot = await readRegistry(registry);
+    expect(snapshot.addresses.get(id("gym-a"))).toMatchObject({
+      staff: "gym-a-admin.fleet.example",
+      desk: null,
+    });
+    expect(snapshot.unverified.has("admin.gym-a.example")).toBe(true);
+    expect(snapshot.unverified.has("desk.gym-a.example")).toBe(true);
+    // What the client adds to its own DNS is printed; nothing is written in its zone.
+    const text = out.lines.join("\n");
+    expect(text).toContain("CNAME admin.gym-a.example  clients.fleet.example");
+    expect(text).toContain("TXT   _cos-client.admin.gym-a.example  cos-client=live:gym-a");
+    expect(text).toContain("CNAME desk.gym-a.example  clients.fleet.example");
+    expect(text).toContain("TXT   _cos-client.desk.gym-a.example  cos-client=live:gym-a");
+    expect(text).toContain("must stay DNS only");
+    expect(text).toContain("cos client hostname verify gym-a admin.gym-a.example");
+    expect(cf.dnsRecords.map((r) => r.name)).not.toContain("admin.gym-a.example");
+    // No first admin until it is served: a passkey is bound to the hostname it is made on.
+    await expect(
+      firstAdminCommand(edged(), "gym-a", "owner@gym-a.example", SHA as never),
+    ).rejects.toThrow(/admin\.gym-a\.example is not verified yet: a passkey is bound/);
+    // Not proved: nothing changes.
+    expect(await hostnameCommand(edged(), "verify", "gym-a", "admin.gym-a.example")).toBe(1);
+    expect(cf.routes).toEqual([]);
+    // Proved and named: routed to cos-app (never cos-front), its staff address, the fallback gone.
+    prove("admin.gym-a.example", "gym-a");
+    expect(await hostnameCommand(edged(), "verify", "gym-a", "admin.gym-a.example")).toBe(0);
+    expect(cf.routes.map((r) => [r.pattern, r.script])).toEqual([
+      ["admin.gym-a.example/*", "demo-app"],
+    ]);
+    snapshot = await readRegistry(registry);
+    expect(snapshot.addresses.get(id("gym-a"))?.staff).toBe("admin.gym-a.example");
+    expect(snapshot.hostnames.get("gym-a-admin.fleet.example")).toBeUndefined();
+    expect(cf.domains.map((d) => d.hostname)).toEqual(["gym-a-preview.fleet.example"]);
+    // The desk hostname follows it, where the client's TV pairs.
+    prove("desk.gym-a.example", "gym-a");
+    expect(await hostnameCommand(edged(), "verify", "gym-a", "desk.gym-a.example")).toBe(0);
+    expect((await readRegistry(registry)).addresses.get(id("gym-a"))).toMatchObject({
+      staff: "admin.gym-a.example",
+      desk: "desk.gym-a.example",
+    });
+    expect(cf.routes.map((r) => [r.pattern, r.script])).toEqual([
+      ["admin.gym-a.example/*", "demo-app"],
+      ["desk.gym-a.example/*", "demo-app"],
+    ]);
+    // Now the first admin is named, and a second verify changes nothing.
+    expect(await firstAdminCommand(edged(), "gym-a", "owner@gym-a.example", SHA as never)).toBe(0);
+    expect(await hostnameCommand(edged(), "verify", "gym-a", "admin.gym-a.example")).toBe(0);
+    expect(cf.routes.length).toBe(2);
+    // Its staff address stays; removing the client takes its routes and custom hostnames.
+    await expect(
+      hostnameCommand(edged({ yes: true }), "remove", "gym-a", "admin.gym-a.example"),
+    ).rejects.toThrow(/staff address: it stays/);
+    expect(await removeClient(edged({ yes: true }), "gym-a")).toBe(0);
+    expect(cf.routes).toEqual([]);
+    expect(cf.customHostnames).toEqual([]);
+    expect(cf.domains).toEqual([]);
+  });
+
+  it("binds a staff hostname on a client's own domain to that client only: another client's add, desk or verify of it refused", async () => {
+    await addClient(edged(), { id: "gym-a", staffHostname: "admin.gym-a.example" });
+    await expect(
+      addClient(edged(), { id: "gym-b", staffHostname: "admin.gym-a.example" }),
+    ).rejects.toThrow(/Taken: admin\.gym-a\.example \(gym-a\)/);
+    await expect(
+      addClient(edged(), { id: "gym-b", staffHostname: "staff.gym-a.example" }),
+    ).rejects.toThrow(/a domain is one client's/);
+    await addClient(edged(), { id: "gym-b" });
+    await expect(
+      hostnameCommand(edged(), "add", "gym-b", "admin.gym-a.example", { surface: "staff" }),
+    ).rejects.toThrow(/Taken/);
+    await expect(hostnameCommand(edged(), "add", "gym-b", "www.gym-a.example")).rejects.toThrow(
+      /a domain is one client's/,
+    );
+    await expect(
+      hostnameCommand(edged(), "add", "gym-b", "desk.gym-a.example", { surface: "desk" }),
+    ).rejects.toThrow(/goes with its staff hostname/);
+    await expect(
+      hostnameCommand(edged(), "verify", "gym-b", "admin.gym-a.example"),
+    ).rejects.toThrow(/not a web hostname of gym-b/);
+    // gym-a's own verify passes only on a TXT that names gym-a: one naming gym-b changes nothing.
+    cf.activateCustomHostname("admin.gym-a.example");
+    txtRecords.set("_cos-client.admin.gym-a.example", ["cos-client=live:gym-b"]);
+    await expect(
+      hostnameCommand(edged(), "verify", "gym-a", "admin.gym-a.example"),
+    ).rejects.toThrow(/names another client or environment \(cos-client=live:gym-b\)/);
+    expect(cf.routes).toEqual([]);
+    expect((await readRegistry(registry)).addresses.get(id("gym-a"))?.staff).toBe(
+      "gym-a-admin.fleet.example",
+    );
+    expect(cf.customHostnames.map((h) => h.hostname)).toEqual(["admin.gym-a.example"]);
+    // Where a staff or desk hostname may be.
+    const fleet = fleetOn();
+    expect(hostnameProblem(fleet, "admin.gym-c.example", "staff")).toBeNull();
+    expect(hostnameProblem(stagingFleet(), "admin.fleet.example", "staff")).toMatch(
+      /on the fleet's domain \(staging\.fleet\.example\).*or on the client's own domain/,
+    );
+    expect(hostnameProblem(fleet, "gym-c.example", "staff")).toMatch(
+      /bare domain: use a subdomain \(admin\.gym-c\.example\)/,
+    );
+    expect(hostnameProblem(fleet, "clients.fleet.example", "staff")).toMatch(
+      /no client's hostname/,
+    );
+    expect(
+      hostnameProblem(fleet, "desk.other.example", "desk", { staffDomain: "gym-c.example" }),
+    ).toMatch(/same domain as the client's staff hostname \(gym-c\.example\)/);
+    expect(
+      hostnameProblem(fleet, "desk.gym-c.example", "desk", { staffDomain: "gym-c.example" }),
+    ).toBeNull();
+    expect(hostnameProblem(fleet, "preview.gym-c.example", "preview")).toMatch(
+      /on the fleet's domain/,
+    );
+  });
+
+  it("adds a staff hostname on its own domain to a client added before, on a wildcard fleet too; an unverified one goes, the fallback staying", async () => {
+    await addClient(edged(), { id: "gym-a" });
+    expect(
+      await hostnameCommand(edged(), "add", "gym-a", "admin.gym-a.example", { surface: "staff" }),
+    ).toBe(0);
+    expect(out.lines.join("\n")).toContain(
+      "a passkey made on gym-a-admin.fleet.example stops working",
+    );
+    await expect(
+      hostnameCommand(edged(), "add", "gym-a", "staff.gym-a.example", { surface: "staff" }),
+    ).rejects.toThrow(/has a staff hostname on its own domain already/);
+    await expect(
+      hostnameCommand(edged(), "add", "gym-a", "gym-a-desk.fleet.example", { surface: "desk" }),
+    ).rejects.toThrow(/attached by cos client add/);
+    await expect(
+      hostnameCommand(edged(), "verify", "gym-a", "admin.gym-a.example", { surface: "staff" }),
+    ).rejects.toThrow(/--surface is given at add only/);
+    await expect(
+      hostnameCommand(edged(), "add", "gym-a", "x.gym-a.example", { surface: "preview" }),
+    ).rejects.toThrow(/--surface is web, staff, desk/);
+    // Removed while unverified: the fallback stays its address.
+    expect(
+      await hostnameCommand(edged({ yes: true }), "remove", "gym-a", "admin.gym-a.example"),
+    ).toBe(0);
+    expect(cf.customHostnames).toEqual([]);
+    expect((await readRegistry(registry)).addresses.get(id("gym-a"))?.staff).toBe(
+      "gym-a-admin.fleet.example",
+    );
+    // A wildcard fleet: the wildcard covers the fleet's domain only, so it gets a route of its own.
+    expect(
+      await addClient(edged({}, "wildcard"), { id: "gym-w", staffHostname: "admin.gym-w.example" }),
+    ).toBe(0);
+    prove("admin.gym-w.example", "gym-w");
+    expect(
+      await hostnameCommand(edged({}, "wildcard"), "verify", "gym-w", "admin.gym-w.example"),
+    ).toBe(0);
+    expect(cf.routes.map((r) => [r.pattern, r.script])).toEqual([
+      ["admin.gym-w.example/*", "demo-app"],
+    ]);
+    expect((await readRegistry(registry)).addresses.get(id("gym-w"))?.staff).toBe(
+      "admin.gym-w.example",
+    );
   });
 
   it("keeps a paused client's hostnames attached (it answers 'being updated'), and detaches every one when the client is removed, the other client's untouched", async () => {

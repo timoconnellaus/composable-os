@@ -4,7 +4,7 @@
 import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { isFanOutQueue, isParkingQueue, isQueue } from "../src/client-entries.ts";
-import { buildClientEnvironment } from "../src/client-environment-build.ts";
+import { buildClientEnvironment, withoutFleetOrigins } from "../src/client-environment-build.ts";
 import { type ClientId, readRegistry } from "../src/registry.ts";
 import {
   GATEKEEPER_HELD_SECRET_NAMES,
@@ -20,13 +20,18 @@ import {
   beginOperation,
   finishOperation,
   hostnamesTaken,
+  listHostnames,
   type NewClient,
   newClientProblems,
+  promoteHostname,
   readClient,
   recordSchemaVersion,
   removeClientRows,
+  removeHostname,
   saveOperation,
+  setClientSetting,
   setClientStatus,
+  staffHostnameOf,
   unfinishedOperation,
   wasRemoved,
 } from "../src/registry-writes.ts";
@@ -110,6 +115,96 @@ describe("adding a client", () => {
     ).rejects.toThrow();
     expect(await readClient(registry, "gym-two" as ClientId)).toBeNull();
     expect(await hostnamesTaken(registry, ["gym-two-admin.composableos.app"])).toEqual([]);
+  });
+});
+
+describe("a staff hostname on the client's own domain (stage 67 step 13)", () => {
+  const one = "gym-one" as ClientId;
+  const own = gym("gym-one", {
+    hostnames: [
+      { hostname: "admin.gym-one.example", surface: "staff", verified: false },
+      { hostname: "gym-one-admin.composableos.app", surface: "staff" },
+      { hostname: "desk.gym-one.example", surface: "desk", verified: false },
+    ],
+  });
+
+  it("is added unverified beside the fleet's one, takes over as the staff address once promoted, and the fleet's one then goes", async () => {
+    expect(newClientProblems(own)).toEqual([]);
+    expect(
+      newClientProblems(
+        gym("gym-two", {
+          hostnames: [
+            { hostname: "a.gym-two.example", surface: "staff", verified: false },
+            { hostname: "b.gym-two.example", surface: "staff", verified: false },
+            { hostname: "gym-two-admin.composableos.app", surface: "staff" },
+          ],
+        }),
+      ),
+    ).toEqual(["two unverified staff hostnames: name one"]);
+    await addClientRows(registry, own);
+    expect(await staffHostnameOf(registry, one)).toBe("gym-one-admin.composableos.app");
+    await expect(removeHostname(registry, one, "gym-one-admin.composableos.app")).rejects.toThrow(
+      /staff hostname stays/,
+    );
+    await promoteHostname(registry, one, "admin.gym-one.example");
+    expect(await staffHostnameOf(registry, one)).toBe("admin.gym-one.example");
+    expect((await readRegistry(registry)).addresses.get(one)).toMatchObject({
+      staff: "admin.gym-one.example",
+      desk: null,
+    });
+    await expect(removeHostname(registry, one, "admin.gym-one.example")).rejects.toThrow(
+      /staff hostname stays/,
+    );
+    expect(await removeHostname(registry, one, "gym-one-admin.composableos.app")).toBe(true);
+    expect(
+      (await listHostnames(registry, one)).map((h) => [
+        h.hostname,
+        h.surface,
+        h.verified,
+        h.primary,
+      ]),
+    ).toEqual([
+      ["admin.gym-one.example", "staff", true, true],
+      ["desk.gym-one.example", "desk", false, false],
+    ]);
+  });
+
+  it("is never an allowed origin of the client's API, in the registry or in its environment", async () => {
+    await addClientRows(registry, own);
+    const deployment = { fleetDomain: "composableos.app" };
+    await expect(
+      setClientSetting(
+        registry,
+        one,
+        "API_ALLOWED_ORIGINS",
+        "https://admin.gym-one.example",
+        deployment,
+      ),
+    ).rejects.toThrow(/the client's own staff, desk or preview hostname, which the host serves/);
+    // Unverified as it is, and its desk hostname too.
+    await expect(
+      setClientSetting(
+        registry,
+        one,
+        "API_ALLOWED_ORIGINS",
+        "https://desk.gym-one.example",
+        deployment,
+      ),
+    ).rejects.toThrow(/staff, desk or preview hostname/);
+    await setClientSetting(
+      registry,
+      one,
+      "API_ALLOWED_ORIGINS",
+      "https://www.gym-one.example",
+      deployment,
+    );
+    expect(
+      withoutFleetOrigins(
+        "https://admin.gym-one.example,https://www.gym-one.example,https://x.composableos.app",
+        "callback.composableos.app",
+        ["admin.gym-one.example", null],
+      ),
+    ).toBe("https://www.gym-one.example");
   });
 });
 

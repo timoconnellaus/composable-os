@@ -72,7 +72,10 @@ beforeAll(async () => {
     ),
   ]);
   await addHostname("www.gym-a.example", "gym-a", "web", true);
+  // A staff and a desk hostname on the client's own domain (stage 67 step 13): cos-app's, never
+  // cos-front's.
   await addHostname("staff.gym-a.example", "gym-a", "staff", true);
+  await addHostname("desk.gym-a.example", "gym-a", "desk", true);
   await addHostname("new.gym-a.example", "gym-a", "web", false);
   await addHostname("www.gym-p.example", "gym-p", "web", true);
   await addHostname("www.gym-s.example", "gym-s", "web", true);
@@ -94,6 +97,7 @@ describe("cos-front's lookup on Postgres", () => {
     for (const hostname of [
       "new.gym-a.example",
       "staff.gym-a.example",
+      "desk.gym-a.example",
       "www.gym-s.example",
       "nobody.example",
     ]) {

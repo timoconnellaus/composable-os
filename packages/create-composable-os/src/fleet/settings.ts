@@ -35,6 +35,7 @@ import {
   validateClientId,
 } from "@composable-os/db/registry";
 import {
+  listHostnames,
   readClient,
   readClientSettings,
   setClientProduct,
@@ -177,9 +178,10 @@ export async function settingCommand(
   if (named) throw new FleetError(named);
   if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
   const fleetDomain = fleetDomainOf(ctx);
-  const ownHostnames = await clientHostnames(ctx, id);
+  const { ownHostnames, appHostnames } = await clientHostnames(ctx, id);
   const problem = operatorSettingProblem(name, next, {
     ownHostnames,
+    appHostnames,
     fleetDomain,
     ...releaseProductContext(catalogue),
   });
@@ -342,12 +344,26 @@ export async function productCommand(
  * A client's verified hostnames in the registry (as #543's registry holds them: canonical, one row
  * each): only a verified one is the client's own to name in a setting.
  */
-async function clientHostnames(ctx: FleetContext, id: ClientId): Promise<string[]> {
-  const { results } = await ctx.registry
-    .prepare("SELECT hostname FROM registry_hostnames WHERE client = ? AND verified = 1")
-    .bind(id)
-    .all<{ hostname: string }>();
-  return results.map((r) => r.hostname);
+async function clientHostnames(
+  ctx: FleetContext,
+  id: ClientId,
+): Promise<{ ownHostnames: string[]; appHostnames: string[] }> {
+  const rows = await listHostnames(ctx.registry, id);
+  return {
+    ownHostnames: rows.filter((h) => h.verified).map((h) => h.hostname),
+    // Every hostname cos-app serves for it, verified or not: never an allowed origin.
+    appHostnames: rows.filter((h) => h.surface !== "web").map((h) => h.hostname),
+  };
+}
+
+/**
+ * The client's staff hostname on its own domain that is not verified yet, or null (stage 67 step
+ * 13). While there is one, its first admin is not named: a passkey is bound to the hostname it is
+ * made on, so the first account is made on the hostname that stays, once it is served.
+ */
+export async function pendingStaffHostname(ctx: FleetContext, id: string): Promise<string | null> {
+  const rows = await listHostnames(ctx.registry, id as ClientId);
+  return rows.find((h) => h.surface === "staff" && !h.verified)?.hostname ?? null;
 }
 
 // --- The first admin ------------------------------------------------------------------------------
@@ -433,6 +449,8 @@ export async function firstAdminCommand(
   const address = email ? firstAdminEmail(email) : null;
   if (!address) throw new FleetError("Name the first admin's email address: --email <address>");
   if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
+  const pending = await pendingStaffHostname(ctx, id);
+  if (pending) throw new FleetError(firstAdminWaits(id, pending));
   const staff = await staffHostnameOf(ctx.registry, id);
   if (!staff) throw new FleetError(`${id} has no verified staff hostname to sign up at`);
   const hashed = "sha256" in options.source;
@@ -461,6 +479,11 @@ export async function firstAdminCommand(
   return 0;
 }
 
+/** Why a client's first admin is not named yet: its own staff hostname is not verified. */
+export function firstAdminWaits(id: string, pending: string): string {
+  return `${id}'s staff hostname ${pending} is not verified yet: a passkey is bound to the hostname it is made on, so its first admin signs up there once it is served. Run cos client hostname verify ${id} ${pending}, then cos client first-admin ${id}.`;
+}
+
 /**
  * `cos client first-admin-token --staff-hostname <host>`: for the owner, on his own machine, never
  * in CI (refused there). No registry and no Cloudflare token: it makes a setup token and prints
@@ -481,7 +504,7 @@ export function firstAdminTokenCommand(
   const host = staffHostname ? canonicalHostname(staffHostname) : null;
   if (!host) {
     throw new FleetError(
-      "--staff-hostname <host>: the client's staff hostname (<id>-admin.<domain>)",
+      "--staff-hostname <host>: the client's staff hostname (<id>-admin.<domain>, or the one on its own domain)",
     );
   }
   io.out("The link, for the client's first admin only (send it to them yourself):");
