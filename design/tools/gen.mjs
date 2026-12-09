@@ -17,7 +17,7 @@
 //        [--native | --web] [--literal] [--words <module exporting t>]
 //        [--shared] [--local] [--press <layer,layer>] [--edit <layer,layer>]
 //        [--phone <layer id>] [--needs <prop,prop>]
-//        [--page] [--states <name=id,name@phone=id>] [--fixture <file.ts>]
+//        [--page] [--unwrap] [--states <name=id,name@phone=id>] [--fixture <file.ts>]
 //   node design/tools/gen.mjs --check [file …]      fails when a marked region differs from what
 //                                                   its design gives now (the drift check; lint)
 //   node design/tools/gen.mjs --write [file …]      writes every marked region again from its
@@ -48,7 +48,11 @@
 //
 // A screen (stage 96, ADR 1220): a frame is a state of a code screen, generated as one region.
 //   --page     the region is the frame's page: what its shell's page slot holds (the slice
-//              shell), or its phone app's screen; the shell is the app's.
+//              shell), or its phone app's screen; the shell is the app's. A sheet, dialog or
+//              toast the frame draws over its shell is drawn open over the page.
+//   --unwrap   (a screen) the product file's own parts on the page (a body, a timetable placed
+//              on many screens) are drawn as the screen's layers, so their rows are its data;
+//              the library's parts stay parts.
 //   --phone    (a screen) the same screen's frame at a phone's width: one region, drawn by the
 //              window's width.
 //   --states   the screen's other frames, each a boolean prop given true (open, refused, undo);

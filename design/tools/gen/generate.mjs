@@ -3,7 +3,16 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { besideBlock, blockImport } from "./blocks.mjs";
-import { addImport, build, buildSet, createContext, DRAWING, merge, pascal } from "./core.mjs";
+import {
+  addImport,
+  build,
+  buildSet,
+  createContext,
+  DRAWING,
+  merge,
+  overlaysOverShell,
+  pascal,
+} from "./core.mjs";
 import { readConnect } from "./links.mjs";
 import { entryJs, printMerged } from "./print.mjs";
 import {
@@ -103,6 +112,7 @@ export function generateFrom(
     local: spec.local,
     edit: spec.edit,
     needs: spec.needs,
+    unwrap: spec.unwrap,
     // Where a frame's words differ from row to row, the layers to name {field} (fields.mjs).
     suggest: spec.suggest,
     partProps: (spec) => partProps(spec, { connect, webRoles, nativeRoles, nativeShadows }),
@@ -253,6 +263,9 @@ export function screenFrames(doc, root, spec) {
   for (const f of out) {
     for (const s of states) f.values[s] = f.state === s ? "true" : "false";
     f.page = spec.page ? pageLayer(doc, f.frame) : f.frame;
+    // A sheet, dialog or toast the frame draws over its shell is drawn open over its page.
+    const over = f.page !== f.frame ? overlaysOverShell(doc, f.frame) : null;
+    if (over) f.page = { ...f.page, overTheShell: over };
   }
   return out;
 }

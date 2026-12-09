@@ -1784,4 +1784,34 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
+  const timetable = {
+    file: "design/apps/gym.figcraft",
+    id: "10150",
+    name: "TimetableView",
+    page: true,
+    literal: true,
+    states: "open=10589,freed=11437",
+    out: "packs/bookings/blocks/bookings-staff-timetable/timetable-view.tsx",
+  };
+  it("draws the sheet and the toast a frame draws over its shell, open over the page", () => {
+    const r = generate({ ...timetable, unwrap: true });
+    expect(r.faults).toEqual([]);
+    // The class sheet (a product part around the library's ItemSheet) is the ItemSheet, opened
+    // by the hand code through its open prop; the toast is drawn in the state that shows it.
+    expect(r.code).toContain("<ItemSheet");
+    expect(r.code).toContain("open={itemSheetOpen}");
+    expect(r.code).not.toContain("ClassSheet");
+    expect(r.code).toContain("place is cancelled");
+    expect(r.code).toContain("{freed && (");
+  });
+  it("draws the product file's own parts on the page as its layers with --unwrap", () => {
+    const wrapped = generate(timetable);
+    expect(wrapped.code).toContain("WeekTimetable");
+    const r = generate({ ...timetable, unwrap: true });
+    expect(r.code).not.toContain("WeekTimetable");
+    expect(r.code).not.toContain("BodyDesktopGap0");
+    // The timetable's chips are rows the screen maps from its data.
+    expect(r.code).toMatch(/\.map\(\(visitChip\) =>/);
+    expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
+  });
 });
