@@ -1,6 +1,8 @@
 {
   "places": {
     "Bookings / A class cancelled by the gym": {
+      "2": "{count}",
+      "5:30 pm · Kai Mercer · Booked": "{line}",
       "60 min · Kai Mercer": "{lengthAndCoach}",
       "60 min · Tess Walker": "{lengthAndCoach}",
       "@Native / Tab: Account": "gym.app.tab.account",
@@ -9,12 +11,13 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Booked": "{status}",
       "Bookings": "gym.app.title",
-      "Cancelled by the gym: Tess is unwell and no coach can cover": "gym.app.class.notice",
       "Coming up": "{day}",
       "Ghetto Movement": "{gymName}",
+      "Handstands": "{className}",
       "Memberships": "gym.bookings.memberships",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
       "Timetable": "gym.bookings.timetable",
+      "Today": "gym.app.bookings.today",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / A class opened": {
@@ -23,7 +26,7 @@
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
-      "Book": "gym.app.class.action",
+      "Book": "gym.app.class.book",
       "Book someone in": "gym.timetable.bookSomeoneIn",
       "Booked with The Athlete.": "gym.bookings.bookedWith",
       "Cancel for free": "gym.bookings.cancelForFree",
@@ -87,7 +90,7 @@
       "Membership": "gym.bookings.membership",
       "Places left": "gym.bookings.placesLeft",
       "SPT - Lift & Build": "{className}",
-      "See memberships": "gym.app.class.action",
+      "See memberships": "gym.app.class.seeMemberships",
       "Tess Walker": "{value}",
       "The floor": "{value}",
       "Where": "gym.bookings.where"
@@ -98,13 +101,11 @@
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
-      "A place that comes free before Wed 3:30 pm is booked for you, and you get an email.": "gym.bookings.aPlaceThatComesFreeBefore",
       "Bodyweight": "{className}",
-      "Bodyweight is full": "gym.bookings.classIsFull",
       "Classes": "gym.bookings.classes",
       "Coach": "gym.bookings.coach",
       "Ghetto Movement": "{gymName}",
-      "Join the waitlist": "gym.app.class.action",
+      "Join the waitlist": "gym.app.class.joinWaitlist",
       "Memberships": "gym.bookings.memberships",
       "None of 14": "{value}",
       "Places left": "gym.bookings.placesLeft",
@@ -116,6 +117,8 @@
       "Where": "gym.bookings.where"
     },
     "Bookings / A place came free": {
+      "2": "{count}",
+      "5:30 pm · Kai Mercer · Booked": "{line}",
       "60 min · Kai Mercer": "{lengthAndCoach}",
       "60 min · Tess Walker": "{lengthAndCoach}",
       "@Native / Tab: Account": "gym.app.tab.account",
@@ -127,7 +130,9 @@
       "Booked · a place came free": "{status}",
       "Bookings": "gym.app.title",
       "Coming up": "{day}",
+      "Handstands": "{className}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
+      "Today": "gym.app.bookings.today",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / A place came free, with undo": {
@@ -184,8 +189,10 @@
       "Week of Monday 7 December": "{title}"
     },
     "Bookings / Bookings": {
+      "2": "{count}",
       "1 Flexi hose 300 mm short": "gym.app.class.notice",
       "2nd on the waitlist": "{status}",
+      "5:30 pm · Kai Mercer · Booked": "{line}",
       "60 min · Kai Mercer": "{lengthAndCoach}",
       "60 min · Tess Walker": "{lengthAndCoach}",
       "@Native / Tab: Account": "gym.app.tab.account",
@@ -195,7 +202,9 @@
       "Booked": "{status}",
       "Bookings": "gym.app.title",
       "Coming up": "{day}",
+      "Handstands": "{className}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
+      "Today": "gym.app.bookings.today",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / Bookings · Ghetto Movement": {
@@ -236,7 +245,6 @@
       "Bodyweight": "{className}",
       "Booked": "gym.bookings.booked",
       "Bookings": "gym.bookings.bookings",
-      "Cancel Bodyweight, Thu 10 Dec, 6:00 am?": "gym.bookings.cancelNamed",
       "Cancel booking": "gym.app.booking.cancel",
       "Cancel for free": "gym.bookings.cancelForFree",
       "Coach": "gym.bookings.coach",
@@ -257,8 +265,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Booked": "gym.bookings.booked",
       "Bookings": "gym.bookings.bookings",
-      "Cancel Handstands, today 5:30 pm?": "gym.bookings.cancelNamed",
-      "Cancel booking late": "gym.app.booking.cancel",
+      "Cancel booking late": "gym.app.booking.cancelLate",
       "Coach": "gym.bookings.coach",
       "Ghetto Movement": "{gymName}",
       "Handstands": "{className}",
@@ -272,13 +279,12 @@
       "Where": "gym.bookings.where"
     },
     "Bookings / Cancel a booking, late · phone": {
-      "Cancel Handstands, today 5:30 pm?": "gym.bookings.cancelNamed",
+      "Cancel booking late": "gym.app.booking.cancelLate",
       "Ghetto Movement": "{gymName}",
       "Less than 4 hours to go, so this is a late cancel. With The Athlete it costs nothing.": "{summary}"
     },
     "Bookings / Cancel a class": {
       "Book someone in": "gym.timetable.bookSomeoneIn",
-      "Cancel Bodyweight, Wed 9 Dec, 5:30 pm?": "gym.bookings.cancelNamed",
       "Home": "gym.shell.menu.home",
       "Next week": "gym.timetable.nextWeek",
       "Previous week": "gym.timetable.previousWeek",
@@ -328,6 +334,8 @@
       "Tom Ferreira": "{title}"
     },
     "Bookings / Class booked, with undo": {
+      "4": "{count}",
+      "6": "{count}",
       "10:30 am · Longevity (60+)": "{title}",
       "3:30 pm · Longevity (60+)": "{title}",
       "45 min · Rosa Delgado": "{lengthAndCoach}",
@@ -348,15 +356,18 @@
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
-      "Booked: Lift & Build, today 6:30 pm": "{message}",
       "Full · you are 2nd on the waitlist": "{status}",
       "Ghetto Movement": "{gymName}",
+      "Handstands": "{className}",
       "Memberships": "gym.bookings.memberships",
       "Timetable": "gym.bookings.timetable",
+      "Today 5:30 pm · Kai Mercer · Booked": "{line}",
       "Today, Tue 8 Dec": "{day}",
       "Tomorrow, Wed 9 Dec": "{day}"
     },
     "Bookings / Class booked, with undo · 320 by 568": {
+      "4": "{count}",
+      "6": "{count}",
       "10:30 am · Longevity (60+)": "{title}",
       "3:30 pm · Longevity (60+)": "{title}",
       "45 min · Rosa Delgado": "{lengthAndCoach}",
@@ -378,13 +389,16 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Booked": "{status}",
-      "Booked: Lift & Build, today 6:30 pm": "{message}",
       "Full · you are 2nd on the waitlist": "{status}",
+      "Handstands": "{className}",
       "Not covered": "{status}",
+      "Today 5:30 pm · Kai Mercer · Booked": "{line}",
       "Today, Tue 8 Dec": "{day}",
       "Tomorrow, Wed 9 Dec": "{day}"
     },
     "Bookings / Class booked, with undo · 430 by 932": {
+      "4": "{count}",
+      "6": "{count}",
       "10:30 am · Longevity (60+)": "{title}",
       "3:30 pm · Longevity (60+)": "{title}",
       "45 min · Rosa Delgado": "{lengthAndCoach}",
@@ -406,17 +420,20 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Booked": "{status}",
-      "Booked: Lift & Build, today 6:30 pm": "{message}",
       "Full · you are 2nd on the waitlist": "{status}",
+      "Handstands": "{className}",
       "Not covered": "{status}",
+      "Today 5:30 pm · Kai Mercer · Booked": "{line}",
       "Today, Tue 8 Dec": "{day}",
       "Tomorrow, Wed 9 Dec": "{day}"
     },
     "Bookings / Class booked, with undo · phone": {
-      "Booked: Lift & Build, today 6:30 pm": "gym.bookings.booked",
+      "Booked": "{status}",
       "Ghetto Movement": "{gymName}"
     },
     "Bookings / Classes": {
+      "4": "{count}",
+      "6": "{count}",
       "10:30 am · Longevity (60+)": "{title}",
       "3:30 pm · Longevity (60+)": "{title}",
       "45 min · Rosa Delgado": "{lengthAndCoach}",
@@ -439,7 +456,9 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Full · you are 2nd on the waitlist": "{status}",
+      "Handstands": "{className}",
       "Not covered": "{status}",
+      "Today 5:30 pm · Kai Mercer · Booked": "{line}",
       "Today, Tue 8 Dec": "{day}",
       "Tomorrow, Wed 9 Dec": "{day}"
     },
@@ -534,6 +553,8 @@
       "Week of 28 Dec": "{title}"
     },
     "Bookings / No signal": {
+      "4": "{count}",
+      "6": "{count}",
       "10:30 am · Longevity (60+)": "{title}",
       "3:30 pm · Longevity (60+)": "{title}",
       "45 min · Rosa Delgado": "{lengthAndCoach}",
@@ -558,8 +579,10 @@
       "Booked": "{status}",
       "Classes": "gym.app.title",
       "Full · you are 2nd on the waitlist": "{status}",
+      "Handstands": "{className}",
       "No signal. Classes as they were at 2:05 pm. Booking needs signal.": "gym.bookings.noSignalClassesAsTheyWere",
       "Not covered": "{status}",
+      "Today 5:30 pm · Kai Mercer · Booked": "{line}",
       "Today, Tue 8 Dec": "{day}",
       "Tomorrow, Wed 9 Dec": "{day}"
     },
@@ -581,8 +604,7 @@
       "Classes": "gym.bookings.classes",
       "Coach": "gym.bookings.coach",
       "Ghetto Movement": "{gymName}",
-      "Leave the Bodyweight waitlist?": "gym.bookings.leaveWaitlist",
-      "Leave the waitlist": "gym.app.class.action",
+      "Leave the waitlist": "gym.app.class.leaveWaitlist",
       "Memberships": "gym.bookings.memberships",
       "None of 14": "{value}",
       "Places left": "gym.bookings.placesLeft",
@@ -787,6 +809,8 @@
       "Wed 9 Dec, 5:30 to 6:30 pm · Tess Walker · The floor": "{description}"
     },
     "Components / Classes list": {
+      "4": "{count}",
+      "6": "{count}",
       "10:30 am · Longevity (60+)": "{title}",
       "3:30 pm · Longevity (60+)": "{title}",
       "45 min · Rosa Delgado": "{lengthAndCoach}",
@@ -886,27 +910,72 @@
     "Components / Website bookings / desktop": {
       "1": "{count}",
       "2": "{count}",
+      "5:30 pm · Handstands": "{title}",
+      "60 min · Kai Mercer": "{lengthAndCoach}",
+      "60 min · Tess Walker": "{lengthAndCoach}",
+      "Coming up": "{day}",
       "My bookings": "gym.website.myBookings",
-      "Nina Kowalski · The Athlete": "{summary}"
+      "Nina Kowalski · The Athlete": "{summary}",
+      "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
+      "Today": "{day}",
+      "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Components / Website bookings / phone": {
       "1": "{count}",
       "2": "{count}",
+      "5:30 pm · Handstands": "{title}",
+      "60 min · Kai Mercer": "{lengthAndCoach}",
+      "60 min · Tess Walker": "{lengthAndCoach}",
+      "Coming up": "{day}",
       "My bookings": "gym.website.myBookings",
-      "Nina Kowalski · The Athlete": "{summary}"
+      "Nina Kowalski · The Athlete": "{summary}",
+      "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
+      "Today": "{day}",
+      "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Components / Website timetable / desktop": {
       "4": "{count}",
       "6": "{count}",
-      "Book": "{label}",
+      "10:30 am · Longevity (60+)": "{title}",
+      "3:30 pm · Longevity (60+)": "{title}",
+      "45 min · Rosa Delgado": "{lengthAndCoach}",
+      "4:30 pm · SPT - Lift & Build": "{title}",
+      "4:30 pm · SPT - Strength x Mobility": "{title}",
+      "5:30 pm · Bodyweight": "{title}",
+      "5:30 pm · Handstands": "{title}",
+      "60 min · Kai Mercer": "{lengthAndCoach}",
+      "60 min · Tess Walker": "{lengthAndCoach}",
+      "6:00 am · Strength x Mobility": "{title}",
+      "6:30 pm · Lift & Build": "{title}",
+      "6:30 pm · Spine and Shoulders": "{title}",
+      "9:30 am · Mobility": "{title}",
+      "Book": "gym.app.class.book",
       "Nina Kowalski · The Athlete": "{summary}",
-      "Timetable": "gym.website.timetable"
+      "Timetable": "gym.website.timetable",
+      "Today, Tue 8 Dec": "{day}",
+      "Tomorrow, Wed 9 Dec": "{day}"
     },
     "Components / Website timetable / phone": {
       "4": "{count}",
       "6": "{count}",
+      "10:30 am · Longevity (60+)": "{title}",
+      "3:30 pm · Longevity (60+)": "{title}",
+      "45 min · Rosa Delgado": "{lengthAndCoach}",
+      "4:30 pm · SPT - Lift & Build": "{title}",
+      "4:30 pm · SPT - Strength x Mobility": "{title}",
+      "5:30 pm · Bodyweight": "{title}",
+      "5:30 pm · Handstands": "{title}",
+      "60 min · Kai Mercer": "{lengthAndCoach}",
+      "60 min · Tess Walker": "{lengthAndCoach}",
+      "6:00 am · Strength x Mobility": "{title}",
+      "6:30 pm · Lift & Build": "{title}",
+      "6:30 pm · Spine and Shoulders": "{title}",
+      "9:30 am · Mobility": "{title}",
+      "Book": "gym.app.class.book",
       "Nina Kowalski · The Athlete": "{summary}",
-      "Timetable": "gym.website.timetable"
+      "Timetable": "gym.website.timetable",
+      "Today, Tue 8 Dec": "{day}",
+      "Tomorrow, Wed 9 Dec": "{day}"
     },
     "Components / Week timetable": {
       "3 classes": "gym.timetable.dayCount",
@@ -7082,8 +7151,7 @@
   },
   "paths": {
     "Bookings / A class cancelled by the gym": {
-      " / A class cancelled by the gym / Gym member app / screen / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nYou were 2nd on the waitlist": "{status}",
-      " / A class cancelled by the gym / Website bookings / desktop / QueueGroup / rows / WorkRow / row / facts\nYou were 2nd on the waitlist": "{state}"
+      " / A class cancelled by the gym / Gym member app / screen / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nYou were 2nd on the waitlist": "{status}"
     },
     "Bookings / A class opened": {
       " / A class opened / Gym shell / Shell / under / SliceSidebar / own / menu / Gym shell desktop · menu / Timetable / content\nTimetable": "gym.shell.menu.timetable",
@@ -7107,9 +7175,7 @@
     },
     "Bookings / Class booked, with undo": {
       " / Class booked, with undo / Gym member app / screen / Classes list / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nBooked": "{status}",
-      " / Class booked, with undo / Gym member app / screen / Classes list / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nNot covered": "{status}",
-      " / Class booked, with undo / Website timetable / desktop / QueueGroup / rows / WorkRow / row\nBooked": "{state}",
-      " / Class booked, with undo / Website timetable / desktop / QueueGroup / rows / WorkRow / row\nNot covered": "{state}"
+      " / Class booked, with undo / Gym member app / screen / Classes list / Native / Screen / body / Native / List / rows / Native / ItemRow / row / words\nNot covered": "{status}"
     },
     "Bookings / Today, a coach": {
       " / Today, a coach / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row / words / meta\nCheck-in opens 5:30 pm": "{line}"
@@ -7197,6 +7263,41 @@
     }
   },
   "ids": {
+    "31268": "{status}",
+    "31291": "{status}",
+    "31315": "{status}",
+    "31337": "{status}",
+    "31367": "{status}",
+    "31390": "{status}",
+    "31413": "{status}",
+    "31436": "{status}",
+    "31460": "{status}",
+    "31482": "{status}",
+    "31547": "{status}",
+    "31570": "{status}",
+    "31594": "{status}",
+    "31616": "{status}",
+    "31646": "{status}",
+    "31669": "{status}",
+    "31692": "{status}",
+    "31715": "{status}",
+    "31739": "{status}",
+    "31761": "{status}",
+    "31831": "{status}",
+    "31861": "{status}",
+    "31884": "{status}",
+    "31949": "{status}",
+    "31979": "{status}",
+    "32002": "{status}",
+    "32828": "{status}",
+    "32919": "{status}",
+    "32920": "{state}",
+    "32942": "{status}",
+    "32943": "{state}",
+    "32965": "{state}",
+    "32966": "{status}",
+    "34278": "{status}",
+    "34279": "{state}",
     "82970": "{status}",
     "82981": "{status}",
     "83158": "{status}",
@@ -7358,6 +7459,8 @@
     "113009": "{fact2}",
     "113032": "{fact2}",
     "113055": "{fact2}",
+    "113287": "{state}",
+    "113288": "{status}",
     "113896": "{status}",
     "114004": "{status}",
     "115701": "{status}"
