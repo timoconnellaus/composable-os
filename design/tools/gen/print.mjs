@@ -356,6 +356,17 @@ function tokensOf(ctx, set, m, present) {
   return { base, conditional: [...cond] };
 }
 
+/** Whether merged elements are drawn by one component (a tag, a part, a slot). */
+function sameKind(els) {
+  const first = els[0];
+  return els.every(
+    (e) =>
+      e.tag === first.tag &&
+      (e.tag !== "part" || e.component === first.component) &&
+      e.slot === first.slot,
+  );
+}
+
 /** One merged element as JSX. present: the variants its parent is drawn in. */
 export function printMerged(ctx, set, m, present, isRoot) {
   const has = new Set(m.per.keys());
@@ -363,6 +374,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
   const first = els[0];
   const conds = set.conditionsFor(has, present);
   let wrapPred = null;
+  let split = false;
   const hide = [];
   if (!(conds.length === 1 && conds[0].pred === null && conds[0].prefix === "")) {
     const preds = [...new Set(conds.map((c) => c.pred))];
@@ -376,6 +388,15 @@ export function printMerged(ctx, set, m, present, isRoot) {
         hide.push("md:hidden");
     } else if (conds.every((c) => c.prefix === ""))
       wrapPred = conds.map((c) => c.pred).join(" || ");
+    else if (
+      ctx.mode === "screen" &&
+      ctx.platform !== "native" &&
+      (first.tag === "part" || first.tag === "list" || !sameKind(els))
+    )
+      // A part drawn in some states at one width and others at the other (a sheet a desk opens
+      // to publish and a phone opens for an item): each way is drawn under its own condition,
+      // hidden at the other width, below.
+      split = true;
     else {
       fault(
         ctx,
@@ -385,12 +406,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
       );
     }
   }
-  const same = els.every(
-    (e) =>
-      e.tag === first.tag &&
-      (e.tag !== "part" || e.component === first.component) &&
-      e.slot === first.slot,
-  );
+  const same = sameKind(els);
   let out;
   if (!same || first.tag === "part" || first.tag === "list") {
     // Alternatives: each group of variants that print the same.
@@ -425,10 +441,11 @@ export function printMerged(ctx, set, m, present, isRoot) {
       groups.clear();
       for (const [jsx, H] of hidden) groups.set(jsx, H);
     }
-    if (groups.size === 1) out = [...groups.keys()][0];
+    if (groups.size === 1 && !split) out = [...groups.keys()][0];
     else {
       const list = [...groups];
-      const conds2 = list.map(([, H]) => set.conditionsFor(H, has));
+      // Split: the conditions are the parent's, as no wrap says when the layer is drawn.
+      const conds2 = list.map(([, H]) => set.conditionsFor(H, split ? present : has));
       // A screen's layer drawn one way on a phone and another on a desk (a header's actions, a
       // list's rows): both, each hidden at the other width.
       const byWidth =
