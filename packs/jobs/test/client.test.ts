@@ -13,8 +13,8 @@ import {
   visitAt,
   visitLengths,
   visitOf,
-  visitTypeOf,
   visitsBetween,
+  visitTypeOf,
   weekByPerson,
   weekDates,
 } from "../client/index.ts";
