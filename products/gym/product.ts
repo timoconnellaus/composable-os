@@ -19,6 +19,7 @@ const OWNER = [
   "payments",
   "team",
   "equipment",
+  "screens",
   "website",
   "reports",
   "settings",
@@ -27,7 +28,8 @@ const OWNER = [
 export const gym = defineProduct({
   id: "gym",
   label: "Gym",
-  // The first client's twelve packs: what is built for it is the gym product (ADR 1002).
+  // The first client's packs: what is built for it is the gym product (ADR 1002). Signage (stage
+  // 83 step 5) is its screens on the wall.
   packs: [
     "bookings",
     "content",
@@ -40,6 +42,7 @@ export const gym = defineProduct({
     "programs",
     "rostering",
     "shop",
+    "signage",
     "ticketing",
   ],
   menu: {
@@ -147,6 +150,13 @@ export const gym = defineProduct({
         label: "Equipment",
         icon: "wrench",
         holds: [{ list: "equipment.item", label: "Equipment" }, { list: "equipment.fault" }],
+      },
+      // The TVs on the wall (stage 83 step 5): what each shows, and the slides they turn through.
+      {
+        key: "screens",
+        label: "Screens",
+        icon: "monitor",
+        holds: [{ screen: "signage/control" }, { screen: "signage/slides" }],
       },
       {
         key: "website",

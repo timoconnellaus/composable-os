@@ -58,6 +58,7 @@ export const COMPONENTS = [
   "toggle",
   "toggle-group",
   "tooltip",
+  "wall",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */

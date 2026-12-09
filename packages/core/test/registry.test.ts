@@ -64,6 +64,7 @@ describe("core registry", () => {
         // grantable permissions among them) is read by whoever writes checklists.
         // Outside practitioners' accounts are listed with practitioners:manage (stage 43, ADR 0581).
         // Screen versions are read with screens:upload (stage 75 step 3, ADR 0961).
+        // The screens on the wall are listed with screens:control (stage 83 step 4, ADR 1032).
         const readsByName: Record<string, string> = {
           "savedReply.list": "inbox:work",
           "savedReply.fill": "inbox:work",
@@ -75,6 +76,7 @@ describe("core registry", () => {
           expect([
             "practitioners:manage",
             "screens:upload",
+            "screens:control",
             "accounting:manage",
             "bookingSystem:manage",
             "invoices:payments",

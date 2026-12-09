@@ -21,7 +21,9 @@ import {
   registrySource,
   resolveScreen,
   resolveScreens,
+  resolveView,
   SCREENS_MODULE,
+  viewsSource,
 } from "../screens-plugin.ts";
 
 const ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -55,6 +57,42 @@ function fixture(files: Record<string, string>): string {
   return root;
 }
 
+describe("the screen's views and page (stage 83 step 5)", () => {
+  it("reads every view and the one screen page, each resolving to its block's export", async () => {
+    const { views, page } = await readPackScreens(ROOT);
+    expect(views.map((v) => v.key)).toEqual([
+      "bookings.classes",
+      "programs.class",
+      "signage.home",
+      "signage.idle",
+      "signage.message",
+      "signage.slides",
+      "signage.timer",
+    ]);
+    expect(page).toMatchObject({ pack: "signage", block: "signage-tv", export: "ScreenPage" });
+    const resolved = views.map((view) => resolveView(ROOT, view));
+    for (const view of resolved) {
+      expect(view.file).toContain(join("packs", view.pack, "blocks", view.block));
+    }
+    const pageFile = page ? resolveView(ROOT, page) : null;
+    const source = viewsSource(resolved, pageFile);
+    // One lazy import per view and one for the page; nothing imported up front.
+    expect(source.match(/import\(/g)).toHaveLength(resolved.length + 1);
+    expect(source).not.toMatch(/^import /m);
+  });
+
+  it("names what is missing: a view whose block has no such export fails", () => {
+    expect(() =>
+      resolveView(ROOT, {
+        pack: "signage",
+        key: "signage.nothing",
+        block: "signage-views",
+        export: "NoSuchView",
+      }),
+    ).toThrow("Screen view signage.nothing: signage-views has no export NoSuchView");
+  });
+});
+
 describe("the screens registry (ADR 0660)", () => {
   it("is read from the shipped packs' declarations, and every screen resolves", async () => {
     const screens = await resolveScreens(ROOT);
@@ -82,6 +120,8 @@ describe("the screens registry (ADR 0660)", () => {
       "rostering/qualifications",
       "rostering/roster",
       "rostering/timeOff",
+      "signage/control",
+      "signage/slides",
     ]);
     for (const screen of screens) {
       expect(screen.file).toContain(join("packs", screen.pack, "blocks", screen.block));

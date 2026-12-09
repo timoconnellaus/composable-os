@@ -31,6 +31,7 @@ import {
   logRemove,
   logUpdate,
   progress,
+  screenClass,
   sessionComplete,
   sessionGet,
   today,
@@ -779,6 +780,7 @@ export default defineExtension({
     progress,
     draft,
     importText,
+    screenClass,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,
@@ -819,6 +821,18 @@ export default defineExtension({
       native: { block: "programs-native-progress", export: "ProgressScreen" },
       order: 50,
       has: ["programs.assignment", "programs.log"],
+    },
+  },
+  // A class's program on a screen on the wall (stage 83 step 5; ADRs 1030 and 1032): about no one
+  // person (only notes written for everyone), so the TV's remote may choose it and page through it.
+  screenViews: {
+    class: {
+      label: "Program",
+      description: "Today's session of a class type, a block at a time, to coach from the wall.",
+      block: "programs-screen-class",
+      export: "ClassProgramView",
+      read: "screenClass",
+      selfSelect: true,
     },
   },
 });

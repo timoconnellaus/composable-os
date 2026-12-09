@@ -10,7 +10,15 @@
 // clear to make that so. Without the secret nobody can work out the next one.
 
 /** What each kind of secret is HMACed as. */
-export type SecretPurpose = "enrol" | "credential" | "code" | "token" | "handover-page";
+export type SecretPurpose =
+  | "enrol"
+  | "credential"
+  | "code"
+  | "token"
+  | "handover-page"
+  | "screen-code"
+  | "screen-pairing"
+  | "screen-address";
 
 const encoder = new TextEncoder();
 const keys = new Map<string, Promise<CryptoKey>>();
@@ -91,6 +99,8 @@ export function normaliseCode(typed: string): string {
   return typed.toUpperCase().replace(/[\s-]+/g, "");
 }
 
+/** The code a TV shows to be paired as a screen: 6 characters, single use, 10 minutes. */
+export const SCREEN_CODE_LENGTH = 6;
 /** The enrolment code an admin is given: 10 characters, single use, 10 minutes. */
 export const ENROL_CODE_LENGTH = 10;
 /** The desk session's code: 8 characters, single use, 2 minutes until claimed. */

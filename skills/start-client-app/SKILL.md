@@ -27,7 +27,7 @@ a live host side by side in one account, `environments` in `product.ts`): each i
 
 1. **New or existing?**
    - **New:** `npm create composable-os <dir> -- --label "<Name>"` (that is `cos create <dir>`;
-     add `--with-mobile` for the Expo app). The id comes from `<dir>`. It writes the repo, runs
+     add `--with-mobile` for the Expo app, `--with-tv` for the Android TV app of step 6a). The id comes from `<dir>`. It writes the repo, runs
      `git init`, and generates each app's typed client.
    - **Existing:** at its root, `pnpm dlx @composable-os/cli init --id <id> --label "<Name>"
      --web <dir> --mobile <dir>` (leave out an app it does not have). Without `--id` and `--label`
@@ -146,6 +146,19 @@ a live host side by side in one account, `environments` in `product.ts`): each i
      The staff session has its own slot; a staff token goes only to the host.
    - **An adopted Expo app** on `expo/tsconfig.base` needs `allowImportingTsExtensions` and
      `noEmit` for the host module's `.ts` imports: `cos init` shows that change as a diff.
+   6a. **The TV app** (`--with-tv`, stage 83): `apps/tv-android`, a Kotlin WebView shell for an
+   Android TV or Google TV that shows the host's desk at `/screen` full screen, where the screen
+   pairs by a code an admin types on the host and then shows what it is set to. It passes the
+   remote's keys to the page (back reaches the page as Escape; holding it closes the app). Its
+   identity is `tv` in `product.ts`: `ids.android` (the company's own, never changed once a TV
+   has it; `cos app check` refuses the template's `com.example`), an optional `name`, and per
+   environment its own `ids` and `name` (`tv.environments.staging`). The address is
+   `https://desk.<the environment's hostname>/screen`, or `tv.desk` /
+   `tv.environments.<name>.desk` when the host's desk is elsewhere. `cos client generate` writes
+   them to `apps/tv-android/tv.properties`, which its Gradle build reads: never write an id or an
+   address in the app. `pnpm tv:build` (`COS_ENV` picks the environment) and `pnpm tv:install`
+   over `adb` after `adb connect <tv>:5555`; the runbook is `apps/tv-android/README.md`. It is
+   never published to a store; a person makes and keeps its release key.
 7. **Regenerate the clients** after changing `packs` or `extensions/`: `pnpm cos client generate`.
    `cos deploy` and `cos upgrade` do it too. `cos upgrade` also brings the host modules
    (`host.ts`, `secure-store.ts`, `secure-random.ts`) to the new template: one nobody edited is

@@ -11,6 +11,9 @@
 //   outside.lists.remove     staff (bookingSystem:manage, a person) remove a list, or both
 //   outside.file.preview     staff (bookingSystem:manage, a person) the dry run of an exported list
 //   outside.file.load        staff (bookingSystem:manage, a person) load it, as the dry run showed
+//   outside.classes          tool-only (a shipped pack's tool)      one day's classes in the loaded
+//                                                                   timetable: times, names, coaches'
+//                                                                   first names (stage 83 step 5)
 //
 // Loading a list (`outside.file.preview`, `outside.file.load`, step 4, ADR 0923) plans through
 // `outside/file.ts` and `outside/ingest.ts`. Removing one (step 10) plans through `outside/remove.ts`. None of these writes to the booking system, a Person's fields,
@@ -20,7 +23,12 @@
 // match for an account that holds bookingSystem:manage, to explain them.
 import { type SqlBool, sql } from "kysely";
 import { z } from "zod";
-import { ConflictError, ForbiddenError, ValidationError } from "../errors.ts";
+import {
+  ConflictError,
+  ForbiddenError,
+  UnknownOperationError,
+  ValidationError,
+} from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import {
   clearMappingStatement,
@@ -47,6 +55,8 @@ import {
 } from "../outside/settings.ts";
 import { holdsPermission } from "../principals.ts";
 import { putEraseLog } from "../records/erase-log.ts";
+import { loadGeneralSettings } from "../settings.ts";
+import { addLocalDays, parseLocalDate, wallClockToInstant } from "../time/local.ts";
 import { visibleTable } from "../visibility/index.ts";
 
 const httpsLink = z
@@ -977,6 +987,122 @@ export const outsideFileLoad = defineOperation({
   },
 });
 
+/** The most classes one day's answer holds (a timetable has tens a day). */
+export const OUTSIDE_CLASSES_DAY_MAX = 100;
+
+/** A coach's first name, as a wall screen shows it ("Sam" of "Sam Lee"). */
+export function firstName(displayName: string | null): string | null {
+  const first = displayName?.trim().split(/\s+/)[0];
+  return first ? first.slice(0, 40) : null;
+}
+
+export const outsideClasses = defineOperation({
+  name: "outside.classes",
+  description:
+    "Tool-only (a shipped pack's tool, a screen's view included): the classes on one day (a " +
+    "local date in the business's zone, today when left out) in the booking system's timetable " +
+    "as last loaded from a file: each one's start and end, its name, its class type, its " +
+    "location and its coach's first name, in order of start. Never who is booked, nor how many " +
+    "places are left. None when the connection is off or no timetable is loaded. Read-only.",
+  input: z
+    .object({
+      date: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/, "a date, YYYY-MM-DD")
+        .optional()
+        .describe("A local date; today in the business's zone when left out"),
+    })
+    .strict(),
+  output: z.object({
+    date: z.string(),
+    zone: z.string(),
+    loaded: z.boolean().describe("A timetable is loaded and the connection is on"),
+    exportedOn: z.string().nullable().describe("The date the loaded timetable was exported"),
+    classes: z.array(
+      z.object({
+        startsAt: z.string(),
+        endsAt: z.string(),
+        title: z.string(),
+        classType: z.string().nullable(),
+        location: z.string().nullable(),
+        coach: z.string().nullable().describe("The coach's first name, where the file has one"),
+      }),
+    ),
+    truncated: z.boolean(),
+  }),
+  permission: "records:read",
+  risk: "read",
+  toolOnly: true,
+  mcp: { expose: false },
+  async handler(input, ctx) {
+    // A shipped, active pack's tool run: whoever started it (staff, or a screen showing its view).
+    const caller = ctx.extension;
+    if (ctx.actor !== "extension" || !caller?.tool) {
+      throw new UnknownOperationError("outside.classes");
+    }
+    const pack = await ctx.db
+      .selectFrom("core_extensions")
+      .select(["source", "status"])
+      .where("id", "=", caller.id)
+      .executeTakeFirst();
+    if (pack?.source !== "shipped" || pack.status !== "active") {
+      throw new UnknownOperationError("outside.classes");
+    }
+    const { timezone } = await loadGeneralSettings(ctx.db);
+    const date = input.date ?? (await businessToday(ctx.db, ctx.now));
+    const day = parseLocalDate(date);
+    if (!day) throw new ValidationError(`${date} is not a date`, { field: "date" });
+    const none = { date, zone: timezone, exportedOn: null, classes: [], truncated: false };
+    const settings = await loadOutsideSettings(ctx.db);
+    const list = (await currentLists(ctx.db)).get("timetable");
+    if (!settings.enabled || !list) return { ...none, loaded: false };
+    const from = new Date(
+      wallClockToInstant({ ...day, hour: 0, minute: 0 }, timezone),
+    ).toISOString();
+    const to = new Date(
+      wallClockToInstant({ ...addLocalDays(day, 1), hour: 0, minute: 0 }, timezone),
+    ).toISOString();
+    const rows = await ctx.db
+      .selectFrom("core_outside_class as c")
+      .leftJoin("core_outside_class_type as t", (j) =>
+        j.onRef("t.ref", "=", "c.class_type_ref").onRef("t.list_id", "=", "c.list_id"),
+      )
+      .leftJoin("core_outside_staff as s", (j) =>
+        j.onRef("s.ref", "=", "c.staff_ref").onRef("s.list_id", "=", "c.list_id"),
+      )
+      .select([
+        "c.starts_at",
+        "c.ends_at",
+        "c.title",
+        "c.location_name",
+        "t.name as type_name",
+        "s.display_name",
+      ])
+      .where("c.list_id", "=", list.id)
+      .where("c.starts_at", ">=", from)
+      .where("c.starts_at", "<", to)
+      .orderBy("c.starts_at")
+      .orderBy("c.title")
+      .limit(OUTSIDE_CLASSES_DAY_MAX + 1)
+      .execute();
+    return {
+      date,
+      zone: timezone,
+      loaded: true,
+      exportedOn: list.exported_on,
+      classes: rows.slice(0, OUTSIDE_CLASSES_DAY_MAX).map((r) => ({
+        startsAt: r.starts_at,
+        endsAt: r.ends_at,
+        title: r.title,
+        classType: r.type_name ?? null,
+        location: r.location_name,
+        coach: firstName(r.display_name ?? null),
+      })),
+      truncated: rows.length > OUTSIDE_CLASSES_DAY_MAX,
+    };
+  },
+});
+
 export const outsideOperations = [
   outsideSettingsGet,
   outsideSettingsUpdate,
@@ -988,4 +1114,5 @@ export const outsideOperations = [
   outsideSuppressionLift,
   outsideFilePreview,
   outsideFileLoad,
+  outsideClasses,
 ];

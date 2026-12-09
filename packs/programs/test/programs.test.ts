@@ -243,6 +243,84 @@ describe("logging and reading, as a coach", () => {
     return { host, assignmentId: out.assignmentId, session: first.id };
   }
 
+  it("screenClass: a screen lists the day's class types, then shows one's session as pages", async () => {
+    const { host, session } = await assigned({ classTypeId: "rec_hand" });
+    const record = { date: String(host.records.get("programs.session")?.get(session)?.date) };
+    const screen = { caller: { kind: "device", deviceId: "dev_tv", name: "Floor" } as never };
+    const list = await host.runTool<{ classTypes: { id: string }[]; session: unknown }>(
+      "screenClass",
+      { date: record.date },
+      screen,
+    );
+    expect(list.classTypes.map((t) => t.id)).toEqual(["rec_hand"]);
+    expect(list.session).toBeNull();
+    const shown = await host.runTool<{
+      session: {
+        classTypeId: string;
+        pages: {
+          label: string;
+          warmup: boolean;
+          rounds: string | null;
+          text: string | null;
+          drills: { name: string; rx: string }[];
+          groups: {
+            kind: string;
+            rows: unknown[];
+            movements: {
+              label: string;
+              kind: string;
+              everyone: { name: string; rx: string }[];
+              levels: {
+                level: number;
+                exercises: { name: string; rx: string; tempo: string }[];
+                alternatives: { name: string }[];
+              }[];
+              notes: string[];
+            }[];
+          }[];
+        }[];
+      } | null;
+      page: number;
+    }>("screenClass", { date: record.date, classTypeId: "rec_hand", page: 30 }, screen);
+    expect(shown.session?.classTypeId).toBe("rec_hand");
+    // The warm-up, then the block: its levels as lanes, the one for everyone as an ALL lane.
+    const [warmup, block] = shown.session?.pages ?? [];
+    expect(warmup).toMatchObject({
+      label: "Warm-up",
+      warmup: true,
+      text: "Wrists",
+      drills: [{ name: "Hollow hold", rx: "30 sec" }],
+    });
+    expect(block).toMatchObject({ label: "A", warmup: false, rounds: "3 rounds" });
+    expect(block?.groups.map((g) => [g.kind, g.movements.map((m) => m.label)])).toEqual([
+      ["levels", ["A1"]],
+      ["all", ["A2"]],
+      ["levels", ["A3"]],
+    ]);
+    const a1 = block?.groups[0]?.movements[0];
+    expect(a1?.levels.map((l) => l.level)).toEqual([1, 5]);
+    expect(a1?.levels[0]?.exercises[0]).toEqual({
+      name: "Pike compression",
+      rx: "5 reps",
+      tempo: "5050",
+      note: "",
+    });
+    expect(a1?.levels[1]?.alternatives.map((e) => e.name)).toEqual(["Hollow hold"]);
+    // Levels 2 to 4 are missing: one stub between 1 and 5.
+    expect(block?.groups[0]?.rows).toEqual([{ level: 1 }, { gap: [2, 3, 4] }, { level: 5 }]);
+    // Only the note written for everyone: the coach's stays off the wall.
+    expect(a1?.notes).toEqual(["Breathe out"]);
+    // A page past the end shows the last.
+    expect(shown.page).toBe((shown.session?.pages.length ?? 1) - 1);
+    // Another day has nothing to choose.
+    const empty = await host.runTool<{ classTypes: unknown[] }>(
+      "screenClass",
+      { date: "2030-01-01" },
+      screen,
+    );
+    expect(empty.classTypes).toEqual([]);
+  });
+
   it("logs a set once however often it is saved, and takes it back", async () => {
     const { host, session } = await assigned({ personId: "per_ada" });
     const set = { sessionId: session, item: "A2", setNumber: 1 };

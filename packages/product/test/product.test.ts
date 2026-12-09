@@ -18,6 +18,7 @@ import {
   LOCAL_PREFIX,
   LOCATION_HINTS,
   mobileRole,
+  tvBuild,
 } from "../src/index.ts";
 import {
   CATALOGUE_MODULE,
@@ -476,5 +477,128 @@ describe("the mobile app's identity in the stores (stage 63, ADR 0900)", () => {
     expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 5);
     expect(contrastRatio("#ffffff", "#ffffff")).toBe(1);
     expect(contrastRatio("#767676", "#ffffff")).toBeGreaterThan(4.5);
+  });
+});
+
+describe("the TV app (stage 83 step 6)", () => {
+  const gym: ClientProductDefinition = {
+    id: "gym",
+    label: "Gym",
+    platform: { version: "1.0.0", release: "crm", repository: "example/platform" },
+    packs: [],
+    tv: {
+      dir: "apps/tv-android",
+      ids: { android: "au.gym.screens" },
+      environments: {
+        staging: { name: "Gym (staging)", ids: { android: "au.gym.screens.staging" } },
+      },
+    },
+    environments: {
+      staging: { live: false, hostname: "admin.staging.gym.example" },
+      live: { hostname: "admin.gym.example" },
+    },
+  };
+  const change = (edit: (p: ClientProductDefinition) => void): ClientProductDefinition => {
+    const copy = structuredClone(gym);
+    edit(copy);
+    return copy;
+  };
+
+  it("loads each environment's desk at /screen, with its own id and name", () => {
+    expect(defineClientProduct(gym)).toBe(gym);
+    expect(tvBuild(gym, "live")).toEqual({
+      environment: "live",
+      name: "Gym",
+      ids: { android: "au.gym.screens" },
+      url: "https://desk.admin.gym.example/screen",
+    });
+    expect(tvBuild(gym, "staging")).toEqual({
+      environment: "staging",
+      name: "Gym (staging)",
+      ids: { android: "au.gym.screens.staging" },
+      url: "https://desk.admin.staging.gym.example/screen",
+    });
+    expect(() => tvBuild(gym)).toThrow(/name the TV app's environment \(live, staging\)/);
+    // A desk elsewhere (a client of the shared host) is named, not derived.
+    const fleet = change((p) => {
+      (p.tv as NonNullable<ClientProductDefinition["tv"]>).environments = {
+        live: { desk: "gym-desk.fleet.example" },
+        staging: {
+          ids: { android: "au.gym.screens.staging" },
+          desk: "gym-staging-desk.fleet.example",
+        },
+      };
+    });
+    expect(tvBuild(fleet, "live").url).toBe("https://gym-desk.fleet.example/screen");
+    // Without environments: tv.desk, or no address until one is given.
+    const single: ClientProductDefinition = {
+      ...gym,
+      environments: undefined,
+      tv: { dir: "apps/tv-android", ids: { android: "au.gym.screens" } },
+    };
+    expect(tvBuild(single)).toMatchObject({ environment: "live", url: null });
+    expect(
+      tvBuild({
+        ...single,
+        tv: {
+          ...(single.tv as NonNullable<ClientProductDefinition["tv"]>),
+          desk: "desk.gym.example",
+        },
+      }).url,
+    ).toBe("https://desk.gym.example/screen");
+    expect(() => tvBuild({ ...gym, tv: undefined })).toThrow(/has no TV app/);
+  });
+
+  it("refuses what would put two apps on one id, or a desk that is not a hostname", () => {
+    const refused = (edit: (p: ClientProductDefinition) => void, message: RegExp) =>
+      expect(() => defineClientProduct(change(edit))).toThrow(message);
+    const tv = (p: ClientProductDefinition) => p.tv as NonNullable<ClientProductDefinition["tv"]>;
+    refused((p) => {
+      tv(p).environments = {};
+    }, /environment live and environment staging have the same TV app id au\.gym\.screens/);
+    refused((p) => {
+      tv(p).ids = { android: "not an id" };
+    }, /the TV app's id "not an id" is not reverse-domain/);
+    refused((p) => {
+      tv(p).environments = { test: {} };
+    }, /tv\.environments\.test is not one of product\.ts's environments \(live, staging\)/);
+    refused((p) => {
+      tv(p).desk = "desk.gym.example";
+    }, /tv\.desk is for a product without environments/);
+    refused((p) => {
+      tv(p).environments = { ...tv(p).environments, live: { desk: "https://desk.gym.example" } };
+    }, /environment live: the TV app's desk "https:\/\/desk\.gym\.example" is not a hostname/);
+    refused((p) => {
+      tv(p).name = "N".repeat(31);
+    }, /environment live: the TV app's name must be 1 to 30 characters/);
+    refused((p) => {
+      tv(p).dir = "../elsewhere";
+    }, /tv\.dir is the TV app's folder/);
+    // Not the phone app's id either.
+    refused((p) => {
+      p.mobile = {
+        dir: "apps/mobile",
+        app: {
+          name: "Gym",
+          version: "1.0.0",
+          ids: { ios: "au.gym.app", android: "au.gym.screens" },
+          icon: "i.png",
+          splash: { image: "s.png", background: "#101010" },
+          colours: { primary: "#e11d48", background: "#ffffff", text: "#18181b" },
+          listing: "store",
+          purchases: "none",
+        },
+      };
+      p.environments = {
+        staging: {
+          ...p.environments?.staging,
+          mobile: {
+            scheme: "gym-staging",
+            app: { ids: { ios: "au.gym.app.s", android: "au.gym.app.s" } },
+          },
+        },
+        live: p.environments?.live ?? {},
+      };
+    }, /environment live: the TV app's id au\.gym\.screens is the phone app's/);
   });
 });

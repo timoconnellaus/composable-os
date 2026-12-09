@@ -105,6 +105,8 @@ export const MODULE_STATE = {
 
   // --- packs ---------------------------------------------------------------------------------
   "packs/forms/client/page.ts#scriptHash": ["independent", ONCE],
+  // The wall screen's sound (stage 83 step 5): the TV page's one audio output.
+  "packs/signage/blocks/signage-tv/beep.ts#context": ["call", BROWSER],
 
   // --- packages/auth -------------------------------------------------------------------------
   "packages/sdk/src/display.ts#digitsByCurrency": [

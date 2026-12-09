@@ -324,7 +324,7 @@ composable-os <dir>` starts one from the release's template, `cos init` adopts a
 place. `product.ts` names the platform release the host is deployed from, its packs and its apps.
 
 ```sh
-npm create composable-os shop -- --label "Shop" [--with-mobile]
+npm create composable-os shop -- --label "Shop" [--with-mobile] [--with-tv]
 cd shop && pnpm install
 CLOUDFLARE_API_TOKEN=... pnpm cos deploy     # checks extensions/ and the apps first, then deploys
 pnpm cos add web-sign-in                     # copies a block; pnpm cos diff web-sign-in later

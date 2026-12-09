@@ -1623,6 +1623,19 @@ As built (stage 22; ADRs [0410](adr/0410-the-seams-first-door-as-built.md),
   declares now (`loadDeviceRole`), and refuses, audited, any operation the role does not reach
   (`deviceRoleReaches`), before the input is looked at. Audited with actor `device` and the
   device's id; the seam gives it nothing, and its tools' own calls run as the extension.
+- **A paired screen** (stage 83 step 4, ADR 1032; ADR 0781's note of 2026-12-09) is a device of
+  use `screen` and holds no role. The same check lets it reach `device.heartbeat`,
+  `screen.current` and `screen.select`, and a pack tool open to `device` only when that tool is
+  the read of the **screen view** it shows (`core_device.showing_view`, migration 1630) and the
+  call's input equals the arguments it shows (`showing_args`, compared as canonical JSON): the one
+  place the device check looks at the input. Staff set what it shows (`screen.show`,
+  `screens:control`); the screen may set a `selfSelect` view itself (`screen.select`), one whose
+  read names no person (the contract check, `screenViewIssues`). A change announces the topic
+  `screen.device=<id>`, which `screen.current` grants. Its settings (home view, quiet hours, the
+  slides' interval) are `core_screen_settings` (migration 1631, `screen.configure`), given back by
+  `screen.current`. The page that draws it is the one pack's `screenPage` (Signage's `signage-tv`,
+  stage 83 step 5), which the app's `/screen` mounts with every declared view's block, found at
+  build time (`virtual:cos-screen-views`).
 - **Its handler has no raw database.** It reads and writes records through `ctx.records`. A core
   operation marked `hostInternal` keeps the database for account and session bookkeeping.
 - **A call by a practitioner** (ADR 0581) takes the customer's path: no role, never queued, the
@@ -4055,7 +4068,15 @@ As built so far (stage 24; ADRs [0420](adr/0420-packs-as-packages-as-built.md),
   `screens:upload`, people only, staff only. `screenVersionFile` is the one way a target finds a
   sealed version's file; the store knows nothing of how a version is served.
 - **The template** (`templates/client`): `apps/web` (TanStack Start, `src/host.ts` framework-free)
-  and `apps/mobile` (Expo, `--with-mobile`; its `src/host.ts` signs in and keeps a device session).
+  and `apps/mobile` (Expo, `--with-mobile`; its `src/host.ts` signs in and keeps a device session),
+  and `apps/tv-android` (`--with-tv`, stage 83 step 6): a Kotlin WebView shell for Android TV and
+  Google TV that shows the desk origin's `/screen` full screen, passes the remote's keys to the
+  page as DOM key events (back as Escape, never leaving the app from the page's top level), keeps
+  the screen on, reloads when the network comes back and shows the last frame it kept while the
+  page cannot load. Its id, name and address are `tv` in `product.ts` (`tvBuild`: the address is
+  `https://desk.<hostname>/screen` unless `tv.desk` names the desk), written to its
+  `tv.properties` by `cos client generate` and checked by `cos app check`; `pnpm tv:build` and
+  `pnpm tv:install` (adb) build and install it. Never published to a store.
 - **The browser-only build** (stage 75 step 2, [ADR 0960](adr/0960-screens-as-published-versions-and-one-desktop-app.md)):
   `apps/web`'s screens build twice from the same routes. `pnpm build` is the server build (the
   Worker, the default deploy); `pnpm build:browser` (`vite.browser.config.ts`) writes static files

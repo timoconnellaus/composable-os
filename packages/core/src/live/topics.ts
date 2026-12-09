@@ -20,6 +20,14 @@ export function liveTopic(object: string, field: string, value: string): string 
   return `${object}.${field}=${value}`;
 }
 
+/**
+ * The topic of a screen's showing (stage 83 step 4, ADR 1032): announced when staff or the screen
+ * change what it shows, granted only by the screen's own `screen.current`.
+ */
+export function screenTopic(deviceId: string): string {
+  return `screen.device=${deviceId}`;
+}
+
 /** The fields `object` declares live (empty for an object that declares none, or unknown). */
 export function liveFieldsOf(object: string): readonly string[] {
   return getObject(object)?.live ?? [];

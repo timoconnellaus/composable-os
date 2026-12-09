@@ -796,6 +796,35 @@ The coaches' day for staff: for each coach (or one, with staffMemberId), their c
 | `staffMembers[].items[].client.id` | string | yes |   |   |
 | `staffMembers[].items[].client.name` | string or null | yes |   |   |
 
+### screenClasses
+
+Today's classes on a screen on the wall, from the booking system's timetable as last loaded from a file (the outside connection, not this pack's classes): each one's start and end, its name, its type, its location and its coach's first name. Never who is booked, nor places left. Called by a screen showing it.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `device` |
+| Permission | `bookings:screen` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `date` | string | yes |   |   |
+| `zone` | string | yes |   |   |
+| `loaded` | boolean | yes |   | A timetable is loaded and the connection is on |
+| `classes` | array of object | yes |   |   |
+| `classes[].startsAt` | string | yes |   |   |
+| `classes[].endsAt` | string | yes |   |   |
+| `classes[].title` | string | yes |   |   |
+| `classes[].classType` | string or null | yes |   |   |
+| `classes[].location` | string or null | yes |   |   |
+| `classes[].coach` | string or null | yes |   |   |
+
 ## Automations
 
 ### bookingConfirmed
@@ -911,5 +940,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`agreement.listHealthNotes`](/reference/operations/agreement/#agreementlisthealthnotes)
 - [`staffing.free`](/reference/operations/staffing/#staffingfree)
 - [`staffing.week`](/reference/operations/staffing/#staffingweek)
+- [`outside.classes`](/reference/operations/outside/#outsideclasses)
 
 Host modules it asks for: `ops`, `routine-mail`, `email-send`, `storage`.

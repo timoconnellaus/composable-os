@@ -92,6 +92,7 @@ import {
   reassignAppointment,
   returnUse,
   roster,
+  screenClasses,
   staffMemberDay,
   timetable,
   undoAttended,
@@ -286,6 +287,8 @@ export default defineExtension({
     // agreement.listHealthNotes: the "health note" mark beside a name on a class list (stage 44,
     // decision 18), a yes or no per Person on the class's bookings (the host reads them) and
     // nothing of the form; the host gives it only when a person called the tool themselves.
+    // outside.classes: the day's classes in the booking system's loaded timetable, for the classes
+    // view on a screen (stage 83 step 5, decision 17): times, names and coaches' first names only.
     operations: [
       "order.startHeld",
       "public.list",
@@ -301,6 +304,8 @@ export default defineExtension({
       "agreement.listHealthNotes",
       "staffing.free",
       "staffing.week",
+      // A wall screen's classes: the booking system's timetable file (stage 83 step 5).
+      "outside.classes",
     ],
     modules: ["ops", "routine-mail", "email-send", "storage"],
   },
@@ -2042,6 +2047,7 @@ export default defineExtension({
     excuseAppointment,
     reassignAppointment,
     staffMemberDay,
+    screenClasses,
   },
   automations: bookingsAutomations,
   dashboards: bookingsDashboards,
@@ -2065,6 +2071,18 @@ export default defineExtension({
       place: { key: "bookings", order: 20 },
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
+    },
+  },
+  // Today's classes on a screen on the wall (stage 83 step 5; decision 17): from the booking
+  // system's loaded timetable, about no one person, so the TV's remote may choose it.
+  screenViews: {
+    classes: {
+      label: "Today's classes",
+      description: "Today's classes from the loaded timetable: times, names and coaches.",
+      block: "bookings-screen-classes",
+      export: "ClassesView",
+      read: "screenClasses",
+      selfSelect: true,
     },
   },
   // Its section of My account (stage 48, ADR 0710): shown to a member with a booking, or whose child

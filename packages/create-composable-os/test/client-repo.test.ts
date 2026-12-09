@@ -22,6 +22,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -161,6 +162,47 @@ describe("cos create", () => {
     expect(existsSync(join(plain, ".github/workflows/app.yml"))).toBe(false);
     expect(read(dir, "apps/mobile/src/client/customer.ts")).toBe(
       read(dir, "apps/web/src/client/customer.ts"),
+    );
+  });
+
+  it("adds the TV app with --with-tv: its folder, its id in product.ts, its scripts (stage 83 step 6)", async () => {
+    // The release carries the Gradle wrapper as bytes, as a real release's tar does.
+    const jarPath = "template/apps/tv-android/gradle/wrapper/gradle-wrapper.jar";
+    const jar = readFileSync(
+      join(root, "templates/client/apps/tv-android/gradle/wrapper/gradle-wrapper.jar"),
+    );
+    await world.github.publish(
+      await buildFixtureRelease({ version: "1.0.0", client: { ...kit(), [jarPath]: jar } }),
+    );
+    const plain = join(scratch(), "plain");
+    expect((await runIn(world, "create", plain)).code).toBe(0);
+    expect(existsSync(join(plain, "apps", "tv-android"))).toBe(false);
+    expect(read(plain, "product.ts")).not.toContain("tv:");
+    expect(JSON.parse(read(plain, "package.json")).scripts["tv:build"]).toBeUndefined();
+
+    const dir = join(scratch(), "my-gym");
+    const made = await runIn(world, "create", dir, "--with-tv", "--label", "My Gym");
+    expect(made.code, made.output).toBe(0);
+    expect(read(dir, "product.ts")).toContain(
+      'tv: { dir: "apps/tv-android", ids: { android: "com.example.my_gym.tv" } },',
+    );
+    const scripts = JSON.parse(read(dir, "package.json")).scripts;
+    expect(scripts["tv:build"]).toBe("node apps/tv-android/tv.mjs build");
+    expect(scripts["tv:install"]).toBe("node apps/tv-android/tv.mjs install");
+    // The wrapper as the template has it, byte for byte, and runnable as ./gradlew.
+    expect(
+      readFileSync(join(dir, "apps/tv-android/gradle/wrapper/gradle-wrapper.jar")).equals(jar),
+    ).toBe(true);
+    expect(statSync(join(dir, "apps/tv-android/gradlew")).mode & 0o111).not.toBe(0);
+    expect(existsSync(join(dir, "apps/tv-android/.gitignore"))).toBe(true);
+    expect(
+      existsSync(
+        join(dir, "apps/tv-android/app/src/main/java/dev/composableos/tv/MainActivity.kt"),
+      ),
+    ).toBe(true);
+    // Its id, name and address from product.ts, written by cos (no desk yet: an empty address).
+    expect(read(dir, "apps/tv-android/tv.properties")).toContain(
+      "environments=live\nlive.applicationId=com.example.my_gym.tv\nlive.name=My Gym\nlive.url=\n",
     );
   });
 

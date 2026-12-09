@@ -191,6 +191,9 @@ export type Role = (typeof ROLES)[number];
  *   load and remove a list and link or unlink an outside person or coach. Admins by default,
  *   grantable one by one (ADR 0449), never to an account with a pack's fixed role. Its settings
  *   stay a human admin's (`settings:manage`).
+ * - `screens:control` put a view on a screen, the TV on the wall (`screen.show`, stage 83 step 4,
+ *   ADR 1032), and list the screens and what each shows. Admins by default, grantable one by one
+ *   (a coach in the gym product). Pairing and revoking a screen stay `users:manage`.
  */
 export const PERMISSIONS = [
   "records:read",
@@ -234,6 +237,7 @@ export const PERMISSIONS = [
   "bookingSystem:manage",
   "practitioners:manage",
   "screens:upload",
+  "screens:control",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -298,6 +302,7 @@ export const GRANTABLE_PERMISSIONS = [
   "bookingSystem:manage",
   "practitioners:manage",
   "screens:upload",
+  "screens:control",
 ] as const;
 
 /**
@@ -443,7 +448,8 @@ export interface PractitionerPrincipal {
 export type OutsidePrincipal = CustomerPrincipal | PublicPrincipal | PractitionerPrincipal;
 
 /**
- * An enrolled device holding a device role (stage 51, ADR 0781): the business's own tablet, signed
+ * An enrolled device holding a device role (stage 51, ADR 0781), or a screen (stage 83, ADR 1032):
+ * the business's own tablet or TV, signed
  * in as nobody. Resolved by the pipeline from the device's credential on the desk origin, never
  * given by an adapter: the adapter says only `{ kind: "device" }` (`DeviceCaller`). It reads no
  * record through the seam, and calls only its role's tools and `device.heartbeat`.
@@ -454,8 +460,10 @@ export interface DevicePrincipal {
   readonly deviceId: string;
   /** The name an admin gave it ("Front door tablet"). */
   readonly name: string;
-  /** The device role it holds (`<pack>.<role>`). */
-  readonly role: string;
+  /** A device holding a device role, or a screen (stage 83 step 4, ADR 1032). */
+  readonly use: "role" | "screen";
+  /** The device role it holds (`<pack>.<role>`); none for a screen. */
+  readonly role: string | null;
 }
 
 /** What the desk origin's handler says of a device call: the pipeline resolves the rest. */

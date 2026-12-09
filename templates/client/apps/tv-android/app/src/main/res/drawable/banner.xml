@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The banner in the TV's apps row (320 by 180 dp). Replace it with the company's own: a
+     drawable-xhdpi/banner.png of 640 by 360 pixels, and delete this file (README.md). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path
+        android:fillColor="#FF18181B"
+        android:pathData="M0,0h320v180h-320z" />
+    <path
+        android:fillColor="#FFFAFAFA"
+        android:pathData="M112,44h96a8,8 0,0 1,8 8v60a8,8 0,0 1,-8 8h-96a8,8 0,0 1,-8 -8v-60a8,8 0,0 1,8 -8zM114,54v56h92v-56z" />
+    <path
+        android:fillColor="#FFFAFAFA"
+        android:pathData="M148,124h24v8h16v6h-56v-6h16z" />
+</vector>
