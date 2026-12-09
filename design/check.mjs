@@ -18,7 +18,8 @@
 // colour, corner radius, gap, padding, font family, weight or size that is not bound.
 //
 // Fails when the cards in a row are not one height (docs/ui-rules.md, U50): instances of the same
-// component, side by side in a horizontal row, with different heights.
+// component, side by side in a horizontal row, with different heights. The cells of a grid row, each
+// holding one card, are compared by height whatever part each is.
 //
 // Fails when a component set's variants are copies of one another (design/README.md, How the design
 // files are laid out): big variants where over 80% of the layers are the same. The state that
@@ -53,6 +54,14 @@ const overlapRun = spawnSync(
   { stdio: "inherit" },
 );
 if (overlapRun.status !== 0) process.exitCode = 1;
+// Then screens cut off by their own edge: design/tools/cutoff.mjs, which needs FigCraft to lay
+// them out, so it runs here and not in pnpm lint.
+const cutRun = spawnSync(
+  process.execPath,
+  [new URL("./tools/cutoff.mjs", import.meta.url).pathname, ...process.argv.slice(2)],
+  { stdio: "inherit" },
+);
+if (cutRun.status !== 0) process.exitCode = 1;
 
 const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const root = new URL(".", import.meta.url).pathname;
@@ -227,6 +236,75 @@ function unevenRows(file) {
   };
   for (const page of pages)
     for (const child of nodes[page].children ?? []) walk(child, nodes[page].name);
+  return found;
+}
+
+/**
+ * Grid rows whose cells are not one height (docs/ui-rules.md, U50): a horizontal row of cells, each
+ * holding at most one card, compares the cards in them by height whatever part each one is, and a
+ * cell with no card counts as a different height. A shift and a day away in one week row are two parts and must still be one height. A row
+ * where a cell stacks several cards is a column of a calendar and grows with what it holds. A layer
+ * an instance brings takes its layout and its height from the component when it has none of its
+ * own. Returns "page / screen / row: grid cells (heights)".
+ */
+function unevenGridRows(file) {
+  const { pages, nodes } = documentOf(file);
+  const found = [];
+  const own = (node, key, depth = 0) => {
+    if (!node || depth > 12) return undefined;
+    if (node[key] !== undefined && node[key] !== null) return node[key];
+    return (
+      own(nodes[node.source], key, depth + 1) ?? own(nodes[node.kind?.component], key, depth + 1)
+    );
+  };
+  const isInstance = (node) => node?.kind?.type === "instance";
+  const boxed = (node) =>
+    [...(own(node, "strokes") ?? []), ...(own(node, "fills") ?? [])].some(
+      (paint) => paint.visible !== false,
+    );
+  // The cards of a cell: the first boxed instances met on the way down.
+  const cardsIn = (id, out = []) => {
+    for (const child of nodes[id]?.children ?? []) {
+      const node = nodes[child];
+      if (!node || node.visible === false) continue;
+      if (isInstance(node) && boxed(node)) out.push(node);
+      else cardsIn(child, out);
+    }
+    return out;
+  };
+  const walk = (id, page, screen) => {
+    const node = nodes[id];
+    if (!node || node.visible === false) return;
+    const cells = (node.children ?? [])
+      .map((child) => nodes[child])
+      .filter((cell) => isInstance(cell) && cell.visible !== false && !boxed(cell));
+    if (own(node, "layout")?.mode === "horizontal" && cells.length > 1) {
+      const sameLine =
+        new Set(cells.map((cell) => Math.round(cell.transform?.[5] ?? 0))).size === 1;
+      const samePart = new Set(cells.map((cell) => cell.kind.component)).size === 1;
+      const cards = cells.map((cell) => cardsIn(cell.id));
+      if (sameLine && samePart && cards.every((held) => held.length < 2)) {
+        // A cell with no card beside cells that hold one is a gap in the grid: it takes the
+        // part's empty kind.
+        const heights = cards.map(([card]) =>
+          card ? Math.round(own(card, "height") ?? 0) : "nothing",
+        );
+        if (cards.flat().length > 0 && new Set(heights).size > 1)
+          found.push(
+            `${page} / ${screen} / ${own(node, "name")}: grid cells (${heights.join(", ")})`,
+          );
+      }
+    }
+    for (const child of node.children ?? []) walk(child, page, screen);
+  };
+  const screensIn = (id, page) => {
+    for (const child of nodes[id].children ?? []) {
+      const node = nodes[child];
+      if (node.type === "section") screensIn(child, page);
+      else walk(child, page, node.name);
+    }
+  };
+  for (const page of pages) screensIn(page, nodes[page].name);
   return found;
 }
 
@@ -563,6 +641,7 @@ for (const file of files) {
     ...plainLayersInScreens(file).map((line) => `${relative(process.cwd(), file)}, ${line}`),
   );
   uneven.push(...unevenRows(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
+  uneven.push(...unevenGridRows(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
   const raw = unboundValues(file);
   if (raw.length > 0) unbound.push({ file: relative(process.cwd(), file), raw });
   const [pages] = run(file, [{ command: "page.list", params: {} }]);
@@ -658,7 +737,7 @@ if (behind.length > 0) {
 if (uneven.length > 0) {
   console.error(uneven.join("\n"));
   console.error(
-    `\n${uneven.length} row${uneven.length === 1 ? "" : "s"} of cards of different heights (U50): the cards fill the row's height.\n`,
+    `\n${uneven.length} row${uneven.length === 1 ? "" : "s"} of cards or grid cells of different heights (U50): the cards fill the row's height, and every kind of cell in a grid is one part with one height.\n`,
   );
 }
 if (copies.length > 0) {
