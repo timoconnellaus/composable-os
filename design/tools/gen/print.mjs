@@ -376,13 +376,19 @@ export function printMerged(ctx, set, m, present, isRoot) {
     // A part drawn at one width only is hidden at the other, as a layer is.
     if (hide.length && ctx.platform !== "native") {
       const hidden = new Map();
-      for (const [jsx, H] of groups)
+      for (const [jsx, H] of groups) {
+        // A part open in a portal is drawn outside the screen, where a class cannot hide it.
+        const portal = OPEN_PART.test(jsx);
+        if (portal) addImport(ctx, "@composable-os/ui/components/at-width", "AtWidth");
         hidden.set(
-          /^<[A-Za-z]/.test(jsx)
-            ? withClass(jsx, hide)
-            : `<div className="contents ${hide.join(" ")}">${jsx}</div>`,
+          portal
+            ? `<AtWidth${hide.includes("md:hidden") ? " phone" : " phone={false}"}>${jsx}</AtWidth>`
+            : /^<[A-Za-z]/.test(jsx)
+              ? withClass(jsx, hide)
+              : `<div className="contents ${hide.join(" ")}">${jsx}</div>`,
           H,
         );
+      }
       groups.clear();
       for (const [jsx, H] of hidden) groups.set(jsx, H);
     }
