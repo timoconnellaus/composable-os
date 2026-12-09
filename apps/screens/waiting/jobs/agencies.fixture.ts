@@ -1,7 +1,7 @@
 // The sample data of AgenciesView's frames (design/apps/trade.figcraft#49242), written by design/tools/gen.mjs
 // --fixture: each frame's rows and data as the design draws them, edited by the step into the
 // operation's output shape. A frames check draws the screen with each (design/frames.json).
-import type { AgenciesViewProps } from "../../../../packs/jobs/blocks/jobs-agencies/view.tsx";
+import type { AgenciesViewProps } from "./agencies.tsx";
 
 export const fixture = {
   /** Frame 49242. */

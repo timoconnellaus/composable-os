@@ -2201,7 +2201,7 @@ describe("a screen from its frame", () => {
       name: "NewPropertyView",
       page: true,
       literal: true,
-      out: "packs/jobs/blocks/jobs-properties/new-property-view.tsx",
+      out: "apps/screens/waiting/jobs/new-property.tsx",
     });
     expect(r.code).toContain("addressInput?: Partial<ComponentProps<typeof Input>>;");
     expect(r.code).toContain("gettingInTextarea?: Partial<ComponentProps<typeof Textarea>>;");
@@ -2523,7 +2523,7 @@ describe("a screen from its frame", () => {
       page: true,
       literal: true,
       states: "askOver=30232,askOver@phone=30785",
-      out: "packs/jobs/blocks/jobs-work-order/view.tsx",
+      out: "apps/screens/waiting/jobs/work-order.tsx",
     });
     expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Dialog\s+open/);
     expect(r.code).toMatch(/<AtWidth phone>\s*<ItemSheet\s/);
@@ -2592,10 +2592,10 @@ describe("a screen from its frame", () => {
       name: "WorkOrderView",
       page: true,
       literal: true,
-      out: "packs/jobs/blocks/jobs-work-order/view.tsx",
+      out: "apps/screens/waiting/jobs/work-order.tsx",
     });
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('import { Tabs, TabsList } from "../ui-tabs/tabs.tsx";');
+    expect(r.code).toContain('import { Tabs, TabsList } from "@composable-os/ui/components/tabs";');
     expect(r.code).toMatch(
       /<Tabs\s+className="contents"\s+value=\{recordTabs\.find\(\(tab\) => tab\.active\)\?\.id\}\s*>\s*<TabsList variant="line" className="contents">/,
     );

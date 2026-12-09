@@ -36,45 +36,45 @@
       "view": "packs/bookings/blocks/bookings-today/today-classes.tsx#TodayClassesView",
       "fixture": "apps/screens/previews/frames/bookings-today.ts"
     },
-    "jobs-agencies": {
+    "waiting-jobs-agencies": {
       "file": "design/apps/trade.figcraft",
-      "view": "packs/jobs/blocks/jobs-agencies/view.tsx#AgenciesView",
-      "fixture": "apps/screens/previews/frames/jobs-agencies.ts"
+      "view": "apps/screens/waiting/jobs/agencies.tsx#AgenciesView",
+      "fixture": "apps/screens/waiting/jobs/agencies.fixture.ts"
     },
-    "jobs-agency": {
+    "waiting-jobs-agency": {
       "file": "design/apps/trade.figcraft",
-      "view": "packs/jobs/blocks/jobs-agencies/agency-view.tsx#AgencyView",
-      "fixture": "apps/screens/previews/frames/jobs-agency.ts"
+      "view": "apps/screens/waiting/jobs/agency.tsx#AgencyView",
+      "fixture": "apps/screens/waiting/jobs/agency.fixture.ts"
     },
     "jobs-customer-jobs": {
       "file": "design/apps/trade.figcraft",
       "view": "packs/jobs/blocks/jobs-work-orders/customer-jobs-view.tsx#CustomerJobsView",
       "fixture": "apps/screens/previews/frames/jobs-customer-jobs.ts"
     },
-    "jobs-new-property": {
+    "waiting-jobs-new-property": {
       "file": "design/apps/trade.figcraft",
-      "view": "packs/jobs/blocks/jobs-properties/new-property-view.tsx#NewPropertyView",
-      "fixture": "apps/screens/previews/frames/jobs-new-property.ts"
+      "view": "apps/screens/waiting/jobs/new-property.tsx#NewPropertyView",
+      "fixture": "apps/screens/waiting/jobs/new-property.fixture.ts"
     },
-    "jobs-properties-empty": {
+    "waiting-jobs-properties-empty": {
       "file": "design/apps/trade.figcraft",
-      "view": "packs/jobs/blocks/jobs-properties/empty-view.tsx#NoPropertiesView",
-      "fixture": "apps/screens/previews/frames/jobs-properties-empty.ts"
+      "view": "apps/screens/waiting/jobs/properties-empty.tsx#NoPropertiesView",
+      "fixture": "apps/screens/waiting/jobs/properties-empty.fixture.ts"
     },
-    "jobs-property": {
+    "waiting-jobs-property": {
       "file": "design/apps/trade.figcraft",
-      "view": "packs/jobs/blocks/jobs-properties/property-view.tsx#PropertyView",
-      "fixture": "apps/screens/previews/frames/jobs-property.ts"
+      "view": "apps/screens/waiting/jobs/property.tsx#PropertyView",
+      "fixture": "apps/screens/waiting/jobs/property.fixture.ts"
     },
-    "jobs-settings": {
+    "waiting-jobs-settings": {
       "file": "design/apps/trade.figcraft",
-      "view": "packs/jobs/blocks/jobs-settings/view.tsx#JobsSettingsView",
-      "fixture": "apps/screens/previews/frames/jobs-settings.ts"
+      "view": "apps/screens/waiting/jobs/settings.tsx#JobsSettingsView",
+      "fixture": "apps/screens/waiting/jobs/settings.fixture.ts"
     },
-    "jobs-work-order": {
+    "waiting-jobs-work-order": {
       "file": "design/apps/trade.figcraft",
-      "view": "packs/jobs/blocks/jobs-work-order/view.tsx#WorkOrderView",
-      "fixture": "apps/screens/previews/frames/jobs-work-order.ts"
+      "view": "apps/screens/waiting/jobs/work-order.tsx#WorkOrderView",
+      "fixture": "apps/screens/waiting/jobs/work-order.fixture.ts"
     },
     "jobs-work-orders": {
       "file": "design/apps/trade.figcraft",
@@ -378,59 +378,59 @@
     },
     {
       "id": "49242",
-      "screen": "jobs-agencies",
+      "screen": "waiting-jobs-agencies",
       "state": "main"
     },
     {
       "id": "51965",
-      "screen": "jobs-agencies",
+      "screen": "waiting-jobs-agencies",
       "state": "newOpen"
     },
     {
       "id": "52344",
-      "screen": "jobs-agencies",
+      "screen": "waiting-jobs-agencies",
       "state": "mainPhone"
     },
     {
       "id": "53553",
-      "screen": "jobs-agencies",
+      "screen": "waiting-jobs-agencies",
       "state": "newOpenPhone"
     },
     {
       "id": "53825",
-      "screen": "jobs-agencies",
+      "screen": "waiting-jobs-agencies",
       "state": "empty"
     },
     {
       "id": "54048",
-      "screen": "jobs-agencies",
+      "screen": "waiting-jobs-agencies",
       "state": "emptyPhone"
     },
     {
       "id": "208555",
-      "screen": "jobs-agencies",
+      "screen": "waiting-jobs-agencies",
       "state": "main",
       "theme": "dark"
     },
     {
       "id": "208851",
-      "screen": "jobs-agencies",
+      "screen": "waiting-jobs-agencies",
       "state": "mainPhone",
       "theme": "dark"
     },
     {
       "id": "49536",
-      "screen": "jobs-agency",
+      "screen": "waiting-jobs-agency",
       "state": "main"
     },
     {
       "id": "50134",
-      "screen": "jobs-agency",
+      "screen": "waiting-jobs-agency",
       "state": "nothingOverdue"
     },
     {
       "id": "52531",
-      "screen": "jobs-agency",
+      "screen": "waiting-jobs-agency",
       "state": "mainPhone"
     },
     {
@@ -457,100 +457,100 @@
     },
     {
       "id": "45652",
-      "screen": "jobs-new-property",
+      "screen": "waiting-jobs-new-property",
       "state": "main"
     },
     {
       "id": "45829",
-      "screen": "jobs-properties-empty",
+      "screen": "waiting-jobs-properties-empty",
       "state": "main"
     },
     {
       "id": "46055",
-      "screen": "jobs-properties-empty",
+      "screen": "waiting-jobs-properties-empty",
       "state": "mainPhone"
     },
     {
       "id": "43372",
-      "screen": "jobs-property",
+      "screen": "waiting-jobs-property",
       "state": "main"
     },
     {
       "id": "43855",
-      "screen": "jobs-property",
+      "screen": "waiting-jobs-property",
       "state": "firstOrder"
     },
     {
       "id": "45283",
-      "screen": "jobs-property",
+      "screen": "waiting-jobs-property",
       "state": "mainPhone"
     },
     {
       "id": "219525",
-      "screen": "jobs-settings",
+      "screen": "waiting-jobs-settings",
       "state": "main"
     },
     {
       "id": "220037",
-      "screen": "jobs-settings",
+      "screen": "waiting-jobs-settings",
       "state": "mainPhone"
     },
     {
       "id": "248023",
-      "screen": "jobs-settings",
+      "screen": "waiting-jobs-settings",
       "state": "main",
       "theme": "dark"
     },
     {
       "id": "248510",
-      "screen": "jobs-settings",
+      "screen": "waiting-jobs-settings",
       "state": "mainPhone",
       "theme": "dark"
     },
     {
       "id": "29265",
-      "screen": "jobs-work-order",
+      "screen": "waiting-jobs-work-order",
       "state": "main"
     },
     {
       "id": "29809",
-      "screen": "jobs-work-order",
+      "screen": "waiting-jobs-work-order",
       "state": "mainPhone"
     },
     {
       "id": "30232",
-      "screen": "jobs-work-order",
+      "screen": "waiting-jobs-work-order",
       "state": "askOver"
     },
     {
       "id": "30785",
-      "screen": "jobs-work-order",
+      "screen": "waiting-jobs-work-order",
       "state": "askOverPhone"
     },
     {
       "id": "32199",
-      "screen": "jobs-work-order",
+      "screen": "waiting-jobs-work-order",
       "state": "approved"
     },
     {
       "id": "33245",
-      "screen": "jobs-work-order",
+      "screen": "waiting-jobs-work-order",
       "state": "history"
     },
     {
       "id": "33654",
-      "screen": "jobs-work-order",
+      "screen": "waiting-jobs-work-order",
       "state": "historyPhone"
     },
     {
       "id": "206052",
-      "screen": "jobs-work-order",
+      "screen": "waiting-jobs-work-order",
       "state": "main",
       "theme": "dark"
     },
     {
       "id": "206599",
-      "screen": "jobs-work-order",
+      "screen": "waiting-jobs-work-order",
       "state": "mainPhone",
       "theme": "dark"
     },

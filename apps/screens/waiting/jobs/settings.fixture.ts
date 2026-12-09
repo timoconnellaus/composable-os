@@ -1,7 +1,7 @@
 // The sample data of JobsSettingsView's frames (design/apps/trade.figcraft#219525), written by design/tools/gen.mjs
 // --fixture: each frame's rows and data as the design draws them, edited by the step into the
 // operation's output shape. A frames check draws the screen with each (design/frames.json).
-import type { JobsSettingsViewProps } from "../../../../packs/jobs/blocks/jobs-settings/view.tsx";
+import type { JobsSettingsViewProps } from "./settings.tsx";
 
 export const fixture = {
   /** Frame 219525. */

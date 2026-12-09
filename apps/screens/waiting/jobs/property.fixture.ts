@@ -1,7 +1,7 @@
 // The sample data of PropertyView's frames (design/apps/trade.figcraft#43372), written by design/tools/gen.mjs
 // --fixture: each frame's rows and data as the design draws them, edited by the step into the
 // operation's output shape. A frames check draws the screen with each (design/frames.json).
-import type { PropertyViewProps } from "../../../../packs/jobs/blocks/jobs-properties/property-view.tsx";
+import type { PropertyViewProps } from "./property.tsx";
 
 export const fixture = {
   /** Frame 43372. */
