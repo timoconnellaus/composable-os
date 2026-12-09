@@ -402,6 +402,9 @@ A staff screen starts from the shell (page App shell), then fills its slots:
   the icon (`library.import` gives the local component an insert or a swap takes).
 - The page: `instance.slotInsert {id: <the shell>, slot: "page", component: <PageHeader>, replace: true}`,
   then the body as a frame made with `parent` set to the slot's `page` frame.
+  A product file with more than one screen of the same body (same padding and gap) makes that body
+  a component with a `content` slot (gym: `Body desktop gap 16` and its kin), never a plain frame
+  per screen; a list's rows are instances made in the list's slot, not pasted-in copies.
 - The parts of a list, a record page, Today, tasks and the roster week are on the page Patterns.
 - **A product with slices** (ADR 1080, stage 86; drawn from PR #650, not on main yet) starts from
   `SliceShell` (`breakpoint=desktop` or `phone`) instead: the nested `TopBar` holds the
