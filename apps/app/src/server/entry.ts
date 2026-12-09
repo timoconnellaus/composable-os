@@ -249,7 +249,7 @@ export async function hostFetch(
     const single = await decideRequest(env, request, APP_SURFACES);
     if ("response" in single) return single.response;
     if (single.surface === "preview") return previewRequest(request, single.env, ctx, parts);
-    // The one client's environment (`singleClientEnv`: the real `env` on D1; on Postgres, `DB`
+    // The one client's environment (`singleClientEnv`: the real `env`, with `DB`
     // its schema's handle, stage 67 step 12), held for the request as a many-client host's is, so
     // what reads `requestEnv()` (TanStack Start's middleware and server functions) reads it too.
     const clientEnv = single.env;

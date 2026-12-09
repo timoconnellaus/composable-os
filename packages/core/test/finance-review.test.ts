@@ -1,7 +1,7 @@
 // Stage 52 step 3, the review of PR #423: each sequence it reproduced, kept as a test. A guest's
 // address never lands in a closed Refunds row the erase cannot reach; an erase between the close's
 // read and its batch fails the close; a member granted finance:read reads figures over an MCP
-// connection with the `read` scope (never the file); a Refunds report naming more staff than D1
+// connection with the `read` scope (never the file); a Refunds report naming more staff than 100
 // binds variables; a late payment staff honoured counts the month they honoured it; an order with
 // no lines keeps its tax. Every clock is injected; orders are written as the order code leaves them.
 import { beforeAll, describe, expect, it } from "vitest";
@@ -232,7 +232,7 @@ describe("the review of PR #423", () => {
     ).toBe("forbidden");
   });
 
-  it("a Refunds report naming more staff than D1 binds variables reads their names", async () => {
+  it("a Refunds report naming more staff than 100 bound variables reads their names", async () => {
     const staff: ActingUser[] = [];
     for (let i = 0; i < 105; i++) staff.push(await createUser("member"));
     for (const [i, who] of staff.entries()) {

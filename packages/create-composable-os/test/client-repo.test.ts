@@ -4,7 +4,7 @@
 // - 1 (deploy part): `cos create` then `cos deploy` yields a host and a web app bound to it. The
 //   sign-in on the web app's hostname is apps/app/test/company-web.test.ts, which runs the
 //   template's own host module against the real host.
-// - 2: `cos init` in an Astro-on-a-Worker repo with its own D1 and an Expo app adds only its
+// - 2: `cos init` in an Astro-on-a-Worker repo with its own database and an Expo app adds only its
 //   files, shows every change to one that exists, and afterwards both apps' calls compile, typed.
 // - 3 (config part): a web app with a database binding of its own is refused.
 // - 7: a product with no packs deploys a host told to install none.
@@ -2037,7 +2037,7 @@ describe("cos init in a repo shaped like the first client's (criterion 2)", () =
     // Both apps' calls now compile against their typed client.
     expect(compiles(dir, ["src/lib/account.ts", "mobile/src/account.ts"])).toEqual([]);
 
-    // Told to, it applies exactly the diffs it showed; the site keeps its own D1.
+    // Told to, it applies exactly the diffs it showed; the site keeps its own database.
     rmSync(join(dir, "product.ts"));
     const second = await cos("init", "--web", ".", "--mobile", "mobile", "--yes");
     expect(second.code, second.output).toBe(0);

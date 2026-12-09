@@ -1,7 +1,7 @@
 import { catalogue } from "@composable-os/db";
 // Stage 65 step 10 (ADR 0926): the third review's scenarios (S1 to S18), each a real test of
 // what an erase does to the booking system's copy, then at the next loads, and on consent.
-// Against real D1.
+// Against real Postgres.
 import {
   directSession,
   FakeBookingSystem,

@@ -1,4 +1,4 @@
-// Stage 41, fast logging: what a phone's logger relies on in the host, with real D1. A set is
+// Stage 41, fast logging: what a phone's logger relies on in the host, with real Postgres. A set is
 // logged once per person however many saves of it arrive (one after another, or at once); a set
 // ticked by mistake is taken back by its own person (`my.delete`, ADR 0414 amended) or their
 // coach, and by nobody else; and the pack's session log, driven as the session screens drive it

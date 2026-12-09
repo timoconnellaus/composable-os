@@ -1,8 +1,8 @@
-// The builder's preview copy on Postgres (stage 67 step 11; ADR 1091 on D1): a client's draft is a
+// The builder's preview copy on Postgres (stage 67 step 11; ADR 1091): a client's draft is a
 // second schema, `d_<client id>`, made as a copy of the client's schema inside Postgres, in one
 // unit, holding the client's lock so no write of the client lands while it is read.
 //
-// A client has one preview copy (on D1 one `draft:<client>` object, `copyObjectName`), so the
+// A client has one preview copy (one schema), so the
 // copy's schema is named by the client, not by a draft: the spec's `d_<draft id>` is this.
 //
 // How a copy is made (`copyClientSchema`):
@@ -17,7 +17,7 @@
 //    the copy waits for a write in progress and every write after waits for the copy); a check
 //    that the client's catalogue is still the one read (a migration or an extension's change in
 //    between fails it with 40001, and the copy is read again); the old copy dropped (a copy that
-//    is there is replaced, as a D1 fill empties the copy first); the schema; functions (bodies
+//    is there is replaced, as a fill empties the copy first); the schema; functions (bodies
 //    not checked until used, as pg_dump makes them); free-standing sequences; tables (columns,
 //    types, collations, defaults, identity, generated columns); the rows (`INSERT … OVERRIDING
 //    SYSTEM VALUE SELECT` of every column but a generated one, which the copy computes again);

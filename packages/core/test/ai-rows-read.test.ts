@@ -41,7 +41,7 @@ function ctx(): InvocationContext {
 }
 
 /**
- * The statements a call runs itself, held to `statements`; on D1, until the switch, its rows read
+ * The statements a call runs itself, held to `statements`; its rows read
  * held to `rows` too. A cold call may read the catalogue once (the schema cache).
  */
 async function measure(
@@ -55,7 +55,7 @@ async function measure(
   expect(meter.statements, name).toBeLessThanOrEqual(budget.statements);
 }
 
-/** seedDatabase's D1 surface over the run's database (D1 or the file's Postgres schema). */
+/** seedDatabase's surface over the file's Postgres schema. */
 const seedTarget = {
   prepare: (sql: string) => rawSql.statement(sql),
   batch: (statements: unknown[]) => rawSql.batch(statements as RawStatement[]),

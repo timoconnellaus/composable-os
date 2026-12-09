@@ -100,7 +100,7 @@ const DAY_MS = 86_400_000;
 /** The most passes read back through the seam: each id is a bound variable. */
 const PASSES_READ = 50;
 
-/** The most holder objects read in one statement, and the most bound variables in it (D1: 100). */
+/** The most holder objects read in one statement, and the most bound variables in it (100). */
 const PASS_COLUMNS = 40;
 const PASS_PARAMETERS = 90;
 
@@ -371,9 +371,9 @@ export async function attentionOf(
   );
   // Through the seam: what the caller may see (their own, a child's only where the object opens
   // to guardians) and the title they may read. Each holder object is a column of one row (its
-  // visible rows as a JSON array), not a term of a compound SELECT, which D1 limits to five: one
+  // visible rows as a JSON array), not a term of a compound SELECT, which SQLite limited to five: one
   // statement for every object in practice, another only past PASS_COLUMNS columns or
-  // PASS_PARAMETERS bound variables (D1 allows 100 of each).
+  // PASS_PARAMETERS bound variables (100 of each).
   const visible = new Map<string, string>();
   const columns: { object: string; query: ReturnType<typeof sql>; parameters: number }[] = [];
   let budget = PASSES_READ;

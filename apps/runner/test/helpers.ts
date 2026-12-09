@@ -1,4 +1,4 @@
-// Helpers for runtime tests: real D1, the real extension workspace DO and Worker Loader.
+// Helpers for runtime tests: real Postgres, the real extension workspace DO and Worker Loader.
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,

@@ -55,7 +55,7 @@ const schemaExists = async (name: string) =>
     )
   )[0]?.found === true;
 
-/** A many-client host on Postgres: the binding, the switch and its environment, no D1. */
+/** A many-client host on Postgres: the binding, the switch and its environment. */
 const host = {
   HYPERDRIVE: env.HYPERDRIVE,
   COS_REGISTRY: "postgres",

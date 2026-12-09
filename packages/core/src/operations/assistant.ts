@@ -1,6 +1,6 @@
 // thread.* operations (ADR 0340): each person's one assistant thread. The thread itself
 // (messages, turns, search, unread) lives in their AssistantAgent Durable Object, reached through
-// `ctx.assistantThreads`; D1 keeps one bookkeeping row per user (`core_assistant_thread`) and the
+// `ctx.assistantThreads`; the database keeps one bookkeeping row per user (`core_assistant_thread`) and the
 // records each thread referenced, for erase. Every operation is scoped to ctx.user. Only
 // `thread.search` is open to the assistant itself (to find older messages); the rest are the
 // person's, through the UI or their thread object acting for them.

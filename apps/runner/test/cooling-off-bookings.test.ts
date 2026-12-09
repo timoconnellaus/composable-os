@@ -4,7 +4,7 @@
 // business's (`cancelled_by_us`), its place freed so the waiting list moves people in as usual, and
 // the member's own place on a waiting list it would pay for goes too (one naming it, or naming
 // nothing when they hold nothing else live). The end's own batch releases none (ADR 0647, rule F):
-// the minute cron's steps do, 15 at a time and one step a minute tick, every batch well under D1's
+// the minute cron's steps do, 15 at a time and one step a minute tick, every batch well under the
 // 1,000 statements. Every name and figure is invented.
 import { env, exports } from "cloudflare:workers";
 import {
@@ -168,7 +168,7 @@ async function givePass(who: CustomerPrincipal, uses = 5, validDays = 60): Promi
 let yoga: string;
 let unlimited: string;
 
-// Every D1 batch the Worker sends, by size, while a probe watches.
+// Every database batch the Worker sends, by size, while a probe watches.
 const batches: number[] = [];
 const failures: string[] = [];
 let watching = false;
@@ -325,7 +325,7 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
     expect(out.endBatch).toBeLessThan(500);
   }, 180_000);
 
-  it("60 ahead: none in the end's batch, all by the steps after; every batch well under D1's limit", async () => {
+  it("60 ahead: none in the end's batch, all by the steps after; every batch well under the limit", async () => {
     const out = await coolOffWith(60);
     expect(out.failures).toEqual([]);
     expect(out.states.every((s) => s === "cancelled_by_us")).toBe(true);
@@ -371,7 +371,7 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
     expect((await get(BOOKING, namedPass)).state).toBe("waiting");
   }, 180_000);
 
-  it("four members cooling off at once, 31 ahead each: every whole minute tick stays under D1's 1,000 statements", async () => {
+  it("four members cooling off at once, 31 ahead each: every whole minute tick stays under 1,000 statements", async () => {
     const subs: string[] = [];
     for (let m = 0; m < 4; m += 1) {
       const who = await member(`tick${m}`);
@@ -413,7 +413,7 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
     const left = await states();
     expect(left.every((r) => !flag(r.release_left))).toBe(true);
     console.log("cooling off: statements a whole minute tick", { ticks, max: Math.max(...ticks) });
-    // Measured 499 (ADR 0647): kept well under D1's 1,000, so a busy minute has room.
+    // Measured 499 (ADR 0647): kept well under 1,000, so a busy minute has room.
     expect(Math.max(...ticks)).toBeLessThan(700);
   }, 600_000);
 });

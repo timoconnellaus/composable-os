@@ -27,7 +27,7 @@ const PLATFORM = {
   AI_PLATFORM_TOKEN: "platform-token-1",
   COS_TENANT_ID: TENANT,
 };
-const KEY = "sk-own-key-NEVER-IN-D1-9d8c7b";
+const KEY = "sk-own-key-NEVER-IN-DB-9d8c7b";
 
 async function setPlan(plan: string, platformAi = true) {
   await rawSql.run("DELETE FROM core_entitlements");

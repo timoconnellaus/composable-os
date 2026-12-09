@@ -659,7 +659,7 @@ export async function runNotificationDelivery(deps: DeliveryDeps): Promise<Deliv
     try {
       await pass();
     } catch (error) {
-      // One pass failing (a D1 hiccup) must not stop the others; its cursor stays where the
+      // One pass failing (a database hiccup) must not stop the others; its cursor stays where the
       // last fully handled row left it.
       console.error(`notification delivery: ${name} pass failed`, error);
       report.problems.push(`${name}: ${error instanceof Error ? error.message : String(error)}`);

@@ -232,8 +232,8 @@ export async function pageQuery<DB, TB extends keyof DB, Row extends { id: strin
   const direction = sql.raw(sort.direction === "asc" ? "ASC" : "DESC");
   if (field.name !== "id") {
     // SQLite's NULL order (first ascending, last descending), which the cursor follows, said
-    // outright where it is not the default (Postgres sorts NULLs last ascending). D1 keeps the
-    // bare form, so its index walk is unchanged.
+    // outright where it is not the default (Postgres sorts NULLs last ascending). Kept as
+    // SQLite ordered them.
     const nulls = sql.raw(sort.direction === "asc" ? " NULLS FIRST" : " NULLS LAST");
     q = q.orderBy(sql`${sortExpression(field, alias)} ${direction}${nulls}`);
   }

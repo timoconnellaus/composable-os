@@ -36,7 +36,7 @@ describe("resolveActingUser's cost", () => {
       name: "Staff",
     });
     expect(user.id).toBe(target.id);
-    // One statement by the primary key; on D1 (for the overlap) its rows read too.
+    // One statement by the primary key.
     expect(meter.statements).toBe(1);
   });
 

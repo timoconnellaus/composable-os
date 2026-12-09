@@ -1,4 +1,4 @@
-// The identity middleware's decisions (src/server/identity.ts), run in workerd against real D1.
+// The identity middleware's decisions (src/server/identity.ts), run in workerd against real Postgres.
 import { env } from "cloudflare:workers";
 import { ACCESS_JWT_HEADER, awaitingFirstUser, type IdentityEnv } from "@composable-os/auth";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";

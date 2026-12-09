@@ -13,7 +13,7 @@
 // which also fills it for what was published before the index existed.
 //
 // One statement writes a record's rows whatever its length: the sections go in as one JSON
-// parameter, so a document of a thousand headings costs what a short one does (D1 runs at most
+// parameter, so a document of a thousand headings costs what a short one does (an invocation runs at most
 // 1,000 statements per invocation and binds at most 100 variables per statement).
 
 import { jsonColumn, jsonColumnOf } from "@composable-os/db";

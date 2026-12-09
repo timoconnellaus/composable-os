@@ -196,7 +196,7 @@ export async function prepareDevPostgres({ url, schema, fresh = false, log = con
 
 /**
  * Runs `sql` (one or more statements) in `schema`, in one transaction: what an e2e spec writes
- * straight into the dev server's database (e2e/local-database.ts), as `wrangler d1 execute` does on D1.
+ * straight into the dev server's database (e2e/local-database.ts).
  */
 export async function runSql({ url, schema, sql }) {
   if (!SCHEMA_NAME.test(schema) || schema.startsWith("pg_")) {

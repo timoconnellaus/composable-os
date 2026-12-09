@@ -2,7 +2,7 @@
 // loaded from a file, for the classes view on a screen. A shipped pack's tool reads them
 // (`outside.classes`, tool-only): each class's start and end, its name, its type, its location and
 // its coach's first name, never who is booked; nothing when no timetable is loaded or the
-// connection is off. Against real D1. Every name here is invented.
+// connection is off. Against real Postgres. Every name here is invented.
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
 import { rawSql } from "./database.ts";

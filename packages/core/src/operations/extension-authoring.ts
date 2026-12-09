@@ -544,7 +544,7 @@ export const extensionPropose = defineOperation({
         source: "runtime",
         version: check.manifest.version,
         message: input.message ?? ctx.reason ?? `Update ${input.id}`,
-        // Capped so the row stays far below D1's 2 MB limit (ADR 0090).
+        // Capped so the row stays far below the 2 MB limit (ADR 0090).
         diff: JSON.stringify(capFileDiffs(diff)),
         impact: JSON.stringify(impact),
         check_result: JSON.stringify({ ok: checkResult.ok, issues, plan: checkResult.plan }),

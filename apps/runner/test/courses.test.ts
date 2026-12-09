@@ -1,5 +1,5 @@
 // Stage 42, build steps 4, 6 and 8 (the assistant's draft): the Courses pack (packs/courses) in
-// the real host, beside Programs, installed as shipped, with real D1, the real payments gatekeeper
+// the real host, beside Programs, installed as shipped, with real Postgres, the real payments gatekeeper
 // and its fake provider, and the fake Stream (the video host, ADR 0475).
 //
 // Acceptance criteria: 1 (without the pack, none of it; it requires Programs), 4 (buying a course

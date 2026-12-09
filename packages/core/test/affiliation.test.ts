@@ -1,4 +1,4 @@
-// affiliation.* and person.changeJob, end to end on real D1.
+// affiliation.* and person.changeJob, end to end on real Postgres.
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, ForbiddenError, invoke, ValidationError } from "../src/index.ts";
 import { rawSql } from "./database.ts";

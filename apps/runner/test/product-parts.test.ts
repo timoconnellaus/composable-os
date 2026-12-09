@@ -3,7 +3,7 @@
 // reach the install through the shipped list (`withParts`), so an addition turns a part on for
 // that client only; a part the product retired stays on where the client has it on and is turned
 // on for none anew. No shipped pack declares a switchable part yet, so a fixture pack does:
-// `ptlists`, whose `waitlist` part is a tool and a field. Real D1 and Worker Loader, through
+// `ptlists`, whose `waitlist` part is a tool and a field. Real Postgres and Worker Loader, through
 // `installShippedExtensions` and `extension.install`.
 import type { ActingUser, ExtensionHost, ShippedExtension } from "@composable-os/core";
 import { installShippedExtensions, invokeByName, shippedFeatures } from "@composable-os/core";

@@ -205,7 +205,7 @@ export async function openClientSecret(
 
 // --- The registry's rows -----------------------------------------------------------------------
 
-/** Bytes as D1 or ClientDb return a BLOB (an ArrayBuffer, a view or an array of 0-255). */
+/** Bytes as a driver returns a BLOB (an ArrayBuffer, a view or an array of 0-255). */
 function bytesOf(value: unknown): Uint8Array<ArrayBuffer> | null {
   if (value instanceof ArrayBuffer) return new Uint8Array(value.slice(0));
   if (ArrayBuffer.isView(value)) {
@@ -255,12 +255,12 @@ export async function readClientSecrets(
   return openClientSecrets(results, keyring, environment, client, importedClient);
 }
 
-/** A client's sealed rows: the same statement on D1 and on Postgres (`$1` there). */
+/** A client's sealed rows: the statement (`$1` on the Postgres registry's own reader). */
 export const SECRET_ROWS_SQL =
   "SELECT name, kind, enc, ciphertext, key_id FROM registry_secrets WHERE client = ?";
 
 /**
- * Opens a client's sealed rows, read from D1 (`readClientSecrets`) or from the Postgres registry
+ * Opens a client's sealed rows, read through the registry's statements (`readClientSecrets`) or from the Postgres registry
  * (postgres-fleet.ts), as `readClientSecrets` says.
  */
 export async function openClientSecrets(

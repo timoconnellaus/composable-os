@@ -6,7 +6,7 @@
 // link drops the child's on the next fetch. The me.calendarFeed.* operations (made by the customer
 // only, the address once, only a hash kept), staff revoking one, and the feed revoked by disabling,
 // deleting and erasing the account. `calendarEntry` refused on a runtime extension and on a path
-// into another pack's field the customer cannot read. And what one fetch runs on D1.
+// into another pack's field the customer cannot read. And what one fetch runs.
 // The route (headers, the one 404, limits, the staff and customer tokens apart) is tested in
 // apps/app/test/customer-feed.test.ts. All names are fixture names.
 import type { ExtensionManifest } from "@composable-os/sdk";
@@ -647,7 +647,7 @@ describe("calendarEntry at the host's check (criterion 6)", () => {
   });
 });
 
-describe("one fetch is bounded (D1's limits)", () => {
+describe("one fetch is bounded (the limits)", () => {
   /** The meter (test/database.ts): what one fetch ran, each statement's bound variables. */
   const meter = meterDatabase();
   const countedDb = () => meter.db;

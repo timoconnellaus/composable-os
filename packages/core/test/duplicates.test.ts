@@ -1,5 +1,5 @@
 // Stage 16 (ADR 0247): duplicate rules, the creation check, the scan, review and bulk merge, end
-// to end on real D1. Storage is shared within this file, so every name is unique() and the scan
+// to end on real Postgres. Storage is shared within this file, so every name is unique() and the scan
 // assertions look only at the records each test made.
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadScanState } from "../src/duplicates/scan.ts";
@@ -53,7 +53,7 @@ async function pair(object: string, x: string, y: string) {
     a,
     b,
   );
-  // rules and details are JSON: text on D1, parsed by the driver on Postgres. Compared as text.
+  // rules and details are JSON: parsed by the driver. Compared as text.
   const text = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
   return row ? { status: row.status, rules: text(row.rules), details: text(row.details) } : null;
 }

@@ -1,11 +1,11 @@
 // Plan entitlements (ADR 0211). The hosted control plane writes one row, key 'plan', into
-// core_entitlements through the D1 REST API; nothing in the deployment writes it (no operation, no
+// core_entitlements directly in the database; nothing in the deployment writes it (no operation, no
 // UI, no AI path). A self-hosted install has no row and no limits at all; a `null` limit is
 // unlimited.
 //
 // Reads are cached per isolate for 60 s, so a hot path pays at most one PK read a minute. Under
 // Workers for Platforms every customer is its own script, so an isolate only ever serves one
-// deployment's D1 and one module-level cache is enough. Counts run only when a limit is set.
+// deployment's database and one module-level cache is enough. Counts run only when a limit is set.
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import type { Kysely } from "kysely";

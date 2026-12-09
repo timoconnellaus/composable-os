@@ -193,7 +193,7 @@ export const quoteReviseAs = defineOperation({
       // A new validity from the day it is sent.
       valid_until: null,
       replaces_quote_id: doc.id,
-      // Read back as text on D1 and as a list on Postgres: written as JSON text on both.
+      // Read back as a list: written as JSON text.
       tax_by_rate: JSON.stringify(jsonColumn(doc.tax_by_rate)),
       acceptance_id: null,
       sent_at: null,

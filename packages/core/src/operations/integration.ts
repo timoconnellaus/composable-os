@@ -2,7 +2,7 @@
 // gatekeeper catalogue an admin enables, connections (personal and org-wide), their resources and
 // sync, calling a connected gatekeeper's session as the caller, and which outbound action kinds
 // may auto-apply. The integration host (cos-runner, one Durable Object per connection) is the
-// authority for accounts and facets; these operations keep the D1 mirror the UI reads.
+// authority for accounts and facets; these operations keep the database mirror the UI reads.
 
 import {
   type CoreDatabase,
@@ -93,7 +93,7 @@ const connectStartSchema = z.object({ url: z.string(), nonce: z.string() }).null
 
 type ConnectionRow = Selectable<CoreIntegrationConnectionTable>;
 
-/** A JSON column's value (text on D1, jsonb as the driver parsed it on Postgres), or `fallback`. */
+/** A JSON column's value (jsonb as the driver parsed it), or `fallback`. */
 function parseJson<T>(value: unknown, fallback: T): T {
   if (value === null || value === undefined || value === "") return fallback;
   try {

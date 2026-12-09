@@ -1,7 +1,7 @@
 // Journey entries (stage 53 step 3, ADR 0800): who may be added to a journey by hand, the
 // statements that add them, stop them and erase them. A handful of statements whatever the
 // number of people: each list of ids is one bound JSON value read with json_each, so 500 people
-// never pass D1's 100 bound variables per statement or 1,000 statements per invocation.
+// never pass 100 bound variables per statement or 1,000 statements per invocation.
 import { type CoreDatabase, flag, jsonRows, typed } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
 import { jsonList } from "../records/common.ts";

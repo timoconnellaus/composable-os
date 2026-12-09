@@ -1,5 +1,5 @@
 // Stage 45 step 4b (ADR 0650, the review of PR #298): the minute cron's new runs are bound in
-// statements of at most RUN_CHUNK_BYTES each, so 200 runs of the largest checklist never pass D1's
+// statements of at most RUN_CHUNK_BYTES each, so 200 runs of the largest checklist never pass the
 // limit on one bound value.
 import { describe, expect, it } from "vitest";
 import {

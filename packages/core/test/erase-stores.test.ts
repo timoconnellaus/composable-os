@@ -1,6 +1,6 @@
 // Erase reaches every store (ADR 0320, amending ADR 0019): a person seeded across sync, R2 bodies,
 // extension data, automation runs, notifications, integration events and the outbox is erased,
-// and then nothing identifying them is left anywhere in D1 or blob storage (outside the audit
+// and then nothing identifying them is left anywhere in the database or blob storage (outside the audit
 // columns ADR 0019 keeps on purpose). Also: the organisation equivalent (which keeps a body a person
 // is still on, rewritten without its terms; ADR 0320 amendment), sync dropping an erased
 // address on re-ingest, the erase log and its re-apply, and the per-store helpers.
@@ -799,7 +799,7 @@ describe("organisation.erase reaches every store", () => {
     // Only the organisation on it: the email is deleted.
     expect(await s.row(s.owned)).toBeNull();
 
-    // R2 holds the kept body and the erase log only; D1 holds none of the terms.
+    // R2 holds the kept body and the erase log only; the database holds none of the terms.
     expect([...blobs.map.keys()].filter((k) => k.startsWith("email-bodies/"))).toEqual([bodyKey]);
     for (const value of blobs.map.values()) {
       for (const term of [s.org.id, s.domain, s.oldDomain, s.street]) {

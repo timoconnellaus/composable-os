@@ -13,7 +13,7 @@
 //   registry's row, and a copy of the request with every header that could name a client (or
 //   another host) taken out (`frontRequest`). What the target does with the client is fixed by
 //   cos-front, not by anything in the request.
-// - **It holds nothing of a client's.** Its bindings are the registry (the host's own D1, holding
+// - **It holds nothing of a client's.** Its bindings are the registry (the host's own, holding
 //   no client's records), its environment's name and the fleet's domain: no client's database, no
 //   secret, no key (packages/release `fleetBindings`).
 // - **Security headers** on everything it answers (`withFrontHeaders`): `X-Content-Type-Options`,

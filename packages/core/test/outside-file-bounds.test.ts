@@ -76,7 +76,7 @@ beforeAll(async () => {
 const ctx = () => ({ ...context(admin), db, clock: () => new Date(NOW) });
 
 describe("the file source's bounds", () => {
-  it("previews and loads within D1's bounds at two sizes, the largest file included", async () => {
+  it("previews and loads within the bounds at two sizes, the largest file included", async () => {
     const cost: { rows: number; preview: number; load: number; plan: number }[] = [];
     for (const [rows, members, linked] of [
       [3_000, 800, 300],
@@ -120,12 +120,12 @@ describe("the file source's bounds", () => {
     }
     for (const c of cost) {
       // The plan within its own bound, and the whole call (its reads, the plan, the audit) under
-      // D1's 1,000.
+      // the 1,000.
       expect(c.plan, `${c.rows}`).toBeLessThanOrEqual(MAX_PLAN_STATEMENTS);
       expect(c.load, `${c.rows}`).toBeLessThan(1_000);
       expect(c.preview, `${c.rows}`).toBeLessThan(60);
       // The reads grow by one per 90 KB of a list read at once (refs, addresses, hashes), never one
-      // statement past D1's limits: the load is its reads, its plan and the audit.
+      // statement past the limits: the load is its reads, its plan and the audit.
       expect(c.load - c.plan, `${c.rows}`).toBeLessThan(60);
     }
     // The 3,000-row fixture is within the spec's 250 (acceptance criterion 11).

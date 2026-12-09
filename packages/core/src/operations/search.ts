@@ -223,7 +223,7 @@ export const searchGlobal = defineOperation({
     const terms = searchTerms(input.query);
     if (!terms.length) return { hits: [] };
     const objects = input.objects ?? listObjects().map((o) => o.name);
-    // Until the switch: FTS5 on D1, the generated words column on Postgres, ranked alike (titles
+    // The generated words column, ranked (titles
     // over bodies, ties by id) with the same snippet marks.
     const matches = await searchDocs({
       words: terms.join(" "),

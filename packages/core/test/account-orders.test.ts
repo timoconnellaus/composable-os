@@ -1,7 +1,7 @@
 // Stage 48 step 1: the Orders section of My account, against the real host. The base headless
 // entry (`loadOrders` in @composable-os/client) reads a page of the customer's orders and then
 // their lines in one `my.list` whose filter names every order of the page: each id is a bound
-// variable, so this counts what each call runs, on either database (D1's local runtime enforces neither 1,000
+// variable, so this counts what each call runs, on either database (the local runtime enforces neither 1,000
 // statements per invocation nor 100 bound variables per statement). It also holds the section to
 // the customer's own orders: never another customer's, never a child's.
 import { type AccountClient, loadOrders, ORDERS_PAGE } from "@composable-os/client";
@@ -84,7 +84,7 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("Orders: the customer's own orders, in a bounded number of statements", () => {
-  it("reads a page of orders with their lines in two calls, each well inside D1's limits", async () => {
+  it("reads a page of orders with their lines in two calls, each well inside the limits", async () => {
     const calls: number[][] = [];
     const api = clientFor(member, calls);
     const first = await loadOrders(api);

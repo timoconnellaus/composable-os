@@ -4,7 +4,7 @@
 // The import is stateless (ADR 0020): `preview` and `commit` take the same CSV text and mapping;
 // commit re-plans against current data, applies per-row overrides, and writes everything in one
 // pipeline batch. Rows are written with json_each statements (one JSON parameter per chunk) so
-// 5k+ rows fit D1's limits on bound parameters and statements per invocation. Writes go straight
+// 5k+ rows fit the limits on bound parameters and statements per invocation. Writes go straight
 // to the core tables with the queued-write pattern, like person.ts, rather than through
 // organisation.* operations, but share organisation.ts's domain normalisation, domain-owner
 // lookup and audit snapshot shape, so imported records look the same in History.

@@ -7,7 +7,7 @@
 //
 // Stateless like import.csv.* (ADR 0020): preview and commit take the same CSV and mapping. A
 // commit creates at most IMPORT_RECORDS_BATCH rows (`start`, `count`) in one batch, because every
-// record adds statements to the operation's single D1 batch; the UI commits in chunks.
+// record adds statements to the operation's single batch; the UI commits in chunks.
 import { sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";

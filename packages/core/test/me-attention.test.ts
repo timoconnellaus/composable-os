@@ -9,7 +9,7 @@
 // order operations and a verified payment; the subscriptions are rows as the provider's verified
 // events leave them (as agreement-erase.test.ts does).
 //
-// It also counts what one call runs on D1 (the local runtime enforces neither 1,000 statements
+// It also counts what one call runs (the local runtime enforces neither 1,000 statements
 // per invocation nor 100 bound variables per statement): a fixed number, the same after another
 // pack with holders and an agreement point is installed.
 
@@ -517,7 +517,7 @@ describe("me.attention is bounded (stage 48 criterion 4)", () => {
   });
 
   // The review of PR #467, F4 and F7: the holder objects were terms of one compound SELECT, which
-  // D1 refuses past five. Six holder objects with a listed pass each: all six listed, with their
+  // SQLite refused past five. Six holder objects with a listed pass each: all six listed, with their
   // titles, in as many statements as one, each under 100 bound variables.
   it("lists passes on six holder objects in the same statements as on one", async () => {
     const six = extId("at6");

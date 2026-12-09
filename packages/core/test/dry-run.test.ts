@@ -281,7 +281,7 @@ async function taskLinkedTo(title: string, personId: string | undefined) {
   );
 }
 
-/** A setting's value as JSON (the column is `jsonb` on Postgres, JSON text on D1), or null. */
+/** A setting's value as JSON (the column is `jsonb`), or null. */
 async function setting(key: string) {
   const row = await rawSql.first<{ value: unknown }>(
     "SELECT value FROM core_settings WHERE key = ?",
@@ -681,11 +681,6 @@ describe("a dry run", () => {
     const results = await rawSql.all("SELECT id FROM core_task WHERE title = ?", title);
     expect(results).toHaveLength(1);
   });
-});
-
-describe("migration 0600", () => {
-  // SQLite's data migration: a Postgres schema starts from the baseline, past it, and no host's
-  // data is carried over (stage 67, decision 11). D1 only; it goes at the switch.
 });
 
 describe("the read-only handle", () => {

@@ -214,7 +214,6 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "capacity/waitlist.ts": [5, WHY.org],
   "dashboards/describe.ts": [5, WHY.sql],
   "dashboards/overview.ts": [12, WHY.sql],
-  "dashboards/overview-postgres.ts": [41, WHY.sql],
   "duplicates/check.ts": [5, WHY.write],
   "duplicates/rules.ts": [9, WHY.write],
   "duplicates/scan.ts": [10, WHY.org],

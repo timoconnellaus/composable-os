@@ -571,7 +571,7 @@ export const locationRelocate = defineOperation({
       );
     }
     // One history entry, on the record, naming what moved with it (at most
-    // RELOCATE_HISTORY_IDS ids of each object, and how many): within D1's limits whatever the
+    // RELOCATE_HISTORY_IDS ids of each object, and how many): within the limits whatever the
     // count, where an entry per moved record would not be.
     ctx.recordChange({
       object: object.name,

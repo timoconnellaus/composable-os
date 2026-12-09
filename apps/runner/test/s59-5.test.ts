@@ -1,7 +1,7 @@
 // Stage 59 step 5 (ADR 0862; spec docs/stages/59-equipment.md, K2 and acceptance criteria 8, 9,
 // 13 and 17): the member's fault report, the members' Out of order list and a member's own
 // reports, in the real host with the Equipment pack installed as shipped, its tools run in the
-// sandbox, real D1. A signed-in member calls the pack's one customer tool (reportFaultAsMember,
+// sandbox, real Postgres. A signed-in member calls the pack's one customer tool (reportFaultAsMember,
 // over my.create) and reads with my.list; nothing is opened to the public.
 
 import {

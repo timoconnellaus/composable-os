@@ -1,7 +1,7 @@
 // Stage 45 step 2 (ADR 0621), what the time claim costs for a coach with a long history: 2,000 past
 // classes. A new class reads a handful of rows (the claims index is by account and end, so past
 // shifts are never read); giving the profile another account is a few queries, not one per class
-// (D1 allows 1,000 per invocation); a reconcile's clash check is one pass per account.
+// (1,000 are allowed per invocation); a reconcile's clash check is one pass per account.
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -14,7 +14,7 @@ import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+/** The meter (test/database.ts): statements and bound values. */
 const meter = meterDatabase();
 const metered = meter.db;
 const db = metered;

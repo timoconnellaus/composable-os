@@ -254,7 +254,7 @@ describe("the builder's extension tools (criteria 1, 3)", () => {
   });
 });
 
-// Filling the preview copy on Postgres copies the whole schema (copySchema): seconds, not D1's
+// Filling the preview copy on Postgres copies the whole schema (copySchema): seconds, not SQLite's
 // moment, on a shared local Postgres.
 describe("an extension in the draft (criteria 1, 4)", { timeout: 90_000 }, () => {
   it("is written, checked, recorded as one change, installed on the copy, and published unqueued", async () => {

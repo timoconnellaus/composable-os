@@ -820,7 +820,7 @@ describe("one operator's command at a time (review of #526, S1)", () => {
           },
         };
       },
-    } as unknown as D1Database;
+    } as unknown as RegistryStatements;
     const a = lazyOperator(slow, opener.open, { command: "client export", heartbeatMs: 10 });
     await a.op("health");
     // A heartbeat is now sent and not yet landed.

@@ -1,6 +1,6 @@
 // Stage 41, build steps 2 and 3: the Programs pack (packs/programs) in the real host. Its
 // source is installed the way a product that lists the pack installs it (a shipped extension,
-// committed to the workspace and run in the sandbox), with real D1.
+// committed to the workspace and run in the sandbox), with real Postgres.
 //
 // Acceptance criteria: 1 (a product without the pack has none of it; with it, its objects and
 // tools), 2 (one layout for a class program with levels and a client program with typed sets; a

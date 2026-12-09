@@ -88,7 +88,7 @@ export async function valueHash(value: unknown): Promise<string> {
 
 type Db = Kysely<CoreDatabase>;
 
-/** Bytes of JSON per marks statement (D1 caps one bound value at 2 MB). */
+/** Bytes of JSON per marks statement (one bound value kept under 2 MB). */
 const MARKS_CHUNK_BYTES = 500_000;
 
 type Pending = Map<string, { h: string; s: Standing }>;
@@ -365,7 +365,7 @@ export async function markStatements(
   const last = new Map<string, Row>();
   for (const row of all) last.set(keyOf(row.o, row.r, row.f), row);
   // One statement for the batch's marks (chunked by bytes, as the audit's changes are written:
-  // D1 caps one bound value at 2 MB), so a bulk write adds one statement, not one per record.
+  // one bound value is kept under 2 MB), so a bulk write adds one statement, not one per record.
   const chunks: string[] = [];
   let chunk: typeof all = [];
   let bytes = 0;

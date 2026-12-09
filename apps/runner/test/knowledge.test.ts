@@ -1,5 +1,5 @@
 // Stage 38 step 5 (ADR 0706): the Knowledge pack (packs/knowledge) in the real host, its tools run
-// in the sandbox, installed the way a product that lists the pack installs it, with real D1.
+// in the sandbox, installed the way a product that lists the pack installs it, with real Postgres.
 // Content is installed beside it (posts are publishable too, and never a procedure's search), and
 // Bookings for a pack-role account: a coach.
 //

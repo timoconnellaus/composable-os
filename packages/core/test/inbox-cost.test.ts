@@ -1,7 +1,7 @@
 // Stage 36 step 1 (ADR 0740, acceptance criterion 15): what the inbox's reads cost. The inbox's
 // list and a conversation's read are each a fixed number of statements however many conversations
 // and messages there are, and an erase of a Person with a long history of conversations stays a
-// handful of statements, each binding one list (D1: 1,000 statements per invocation, 100 bound
+// handful of statements, each binding one list (1,000 statements per invocation, 100 bound
 // variables per statement; the local runtime enforces neither).
 import { jsonList } from "@composable-os/db";
 import { sql } from "kysely";
@@ -12,7 +12,7 @@ import { meterDatabase, rawSql } from "./database.ts";
 import { createPerson } from "./fixtures.ts";
 import { context, createUser, db } from "./helpers.ts";
 
-/** Statements on both runs (a batch counts each of its statements); D1's rows_read on D1 only. */
+/** Statements on both runs (a batch counts each of its statements). */
 const meter = meterDatabase();
 
 let admin: ActingUser;
@@ -38,7 +38,7 @@ async function seed(personId: string, count: number, messages: number) {
     ids.push(created.id);
   }
   for (const id of ids) {
-    // Message i is i minutes old; nine rows a statement keeps under D1's 100 bound values.
+    // Message i is i minutes old; nine rows a statement keeps under the 100 bound values.
     const rows = Array.from({ length: messages }, (_, n) => ({
       id: `act_${id}_${n + 1}`,
       type: "email" as const,

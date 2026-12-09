@@ -194,7 +194,7 @@ export async function feedAccessGuard(
   );
 }
 
-/** A JSON column's value as JSON text (D1 holds it as text already), or null. */
+/** A JSON column's value as JSON text (text already, or `jsonb` as the driver parsed it), or null. */
 const jsonText = (value: unknown): string | null =>
   value === null || value === undefined
     ? null

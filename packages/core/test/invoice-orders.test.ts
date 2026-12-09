@@ -1652,7 +1652,7 @@ describe("the database holds an invoice's order (review item 6)", () => {
   });
 });
 
-describe("issuing stays inside D1's limits (criterion 23)", () => {
+describe("issuing stays inside the limits (criterion 23)", () => {
   it("a 50-line invoice issues in a bounded number of statements, each binding fewer than 100 values", async () => {
     const lines = Array.from({ length: 50 }, (_, i) => ({
       description: `Line ${i}`,
@@ -1669,7 +1669,7 @@ describe("issuing stays inside D1's limits (criterion 23)", () => {
     );
     expect(out.state).toBe("issued");
     // One statement per line written (the order's lines), and some 31 reads and writes besides:
-    // 81 measured on 2026-11-26, well inside D1's 1,000.
+    // 81 measured on 2026-11-26, well inside the 1,000.
     expect(meter.bound.length).toBeLessThanOrEqual(90);
     expect(Math.max(...meter.bound)).toBeLessThan(100);
   });

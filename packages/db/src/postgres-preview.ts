@@ -1,5 +1,5 @@
 // The builder's preview copy on Postgres as a client's environment holds it (stage 67 step 5;
-// ADR 1091 on D1): a schema beside the client's, made by step 11's `copySchema` (the client's
+// ADR 1091): a schema beside the client's, made by step 11's `copySchema` (the client's
 // schema copied inside the database in one unit holding the client's lock) and dropped by
 // `dropSchemaCopy`. The directory hands it to a fleet client's environment (`ClientPart.copy`),
 // and `singleClientEnv` to a single-client deployment's; `previewCopyOf` finds it there. Apart

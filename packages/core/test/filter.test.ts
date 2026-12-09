@@ -1,4 +1,4 @@
-// Filter JSON → parameterised SQL: validation, injection resistance, and real queries on D1.
+// Filter JSON → parameterised SQL: validation, injection resistance, and real queries on Postgres.
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -97,7 +97,7 @@ describe("compileFilter: SQL", () => {
   });
 });
 
-describe("compileFilter on D1", () => {
+describe("compileFilter on Postgres", () => {
   const tag = unique("tag");
   let org = "";
   const ids: Record<string, string> = {};

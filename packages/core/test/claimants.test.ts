@@ -6,6 +6,7 @@
 // before and late until the start), refuses them a staff-only class type, and resolves their
 // "cancel" to on-time or late by the host's clock. Staff are not bound. Orders' claims work as
 // before (their own tests). Every clock is injected.
+import { DatabaseError, type DatabaseFailure } from "@composable-os/db/errors";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -731,18 +732,24 @@ describe("review fixes: places are never held by nobody, and declarations follow
   });
 
   it("names a declared rule's refusal, and keeps the general message for any other unique index", async () => {
-    const declared = toOperationError(
-      new Error(`UNIQUE constraint failed: ${await declaredColumns()}`),
-    );
+    const declared = toOperationError(new DatabaseError(await declaredUnique()));
     expect(declared).toMatchObject({ code: "conflict", details: { rule: "unique" } });
-    const slug = toOperationError(new Error("UNIQUE constraint failed: x_other_post.slug"));
+    const slug = toOperationError(
+      new DatabaseError({
+        kind: "unique",
+        table: "x_other_post",
+        columns: ["slug"],
+        sqlState: "23505",
+        message: "",
+      }),
+    );
     expect(slug.message).toBe("A record with that value already exists");
     expect((slug.details as Record<string, unknown>).rule).toBeUndefined();
   });
 });
 
-/** How D1 names the fixture booking's declared rule's columns in a refusal. */
-async function declaredColumns(): Promise<string> {
+/** The refusal of the fixture booking's declared rule, as the Postgres handle gives it. */
+async function declaredUnique(): Promise<DatabaseFailure> {
   const column = async (name: string) =>
     rawSql.first<{ table_name: string; column_name: string }>(
       "SELECT table_name, column_name FROM core_extension_fields WHERE object = ? AND local_name = ? AND status = 'active'",
@@ -750,5 +757,11 @@ async function declaredColumns(): Promise<string> {
       name,
     );
   const cols = [await column("person"), await column("klass")];
-  return cols.map((c) => `${c?.table_name}.${c?.column_name}`).join(", ");
+  return {
+    kind: "unique",
+    table: String(cols[0]?.table_name),
+    columns: cols.map((c) => String(c?.column_name)),
+    sqlState: "23505",
+    message: "",
+  };
 }

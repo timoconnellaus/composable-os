@@ -1,6 +1,6 @@
 // Stage 65 step 3 (ADR 0922), what a load costs: a `members` list of 3,000 people of whom 800 are
 // members, and a `timetable` list of 28 days of 15 classes with their bookings, each read and
-// written within 250 D1 statements (acceptance criterion 11). D1 allows 1,000 statements an
+// written within 250 statements (acceptance criterion 11). 1,000 are allowed statements an
 // invocation and 100 bound parameters a statement; the local runtime enforces neither, so this
 // counts them: every write is set based, 100 rows to a statement as one JSON parameter.
 import {

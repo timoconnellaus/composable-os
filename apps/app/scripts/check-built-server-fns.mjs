@@ -1,7 +1,7 @@
 // Every server function of a production build, called over HTTP with no session, as a signed-out
 // browser calls it: one in a `*.public.ts` file answers 200, every other one the 401 every
 // unauthorized request gets. The build is `vite build`, run by `vite preview` (the built Worker
-// in workerd, with the local D1 `scripts/dev-setup.mjs` migrates), so the check is of the code a
+// in workerd, with the local Postgres schema `scripts/dev-setup.mjs` builds), so the check is of the code a
 // release ships, not of the dev server.
 //
 // Release v0.1.0-beta.16 refused the sign-in page's own functions (`session.public.ts`) 401 to a

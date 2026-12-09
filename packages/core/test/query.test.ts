@@ -1,4 +1,4 @@
-// query.sql: the ADR 0010 / ADR 0020 guards (stage 1 criterion 8), against real D1.
+// query.sql: the ADR 0010 / ADR 0020 guards (stage 1 criterion 8), against real Postgres.
 import { catalogue } from "@composable-os/db";
 import { OLD_VIEW_PREFIX } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";

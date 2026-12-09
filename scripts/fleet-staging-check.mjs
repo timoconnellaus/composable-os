@@ -299,9 +299,9 @@ export function verdict(results) {
 
 /**
  * Everything in the account named with `prefix`: Workers (their secrets and workers.dev routes go
- * with them), their Durable Object namespaces, Custom Domains (by hostname label or Worker), D1
- * databases, R2 buckets, KV namespaces, queues, Vectorize indexes, Workflows, container
- * applications and AI Gateways. Each kind that cannot be listed is named in `unlisted` (the token
+ * with them), their Durable Object namespaces, Custom Domains (by hostname label or Worker), R2
+ * buckets, KV namespaces, queues, Vectorize indexes, Workflows, container applications, AI
+ * Gateways and Hyperdrive configurations. Each kind that cannot be listed is named in `unlisted` (the token
  * may lack its permission, or the API may refuse): nothing of that kind is known to be gone.
  */
 export async function inventory(api, accountId, prefix, zones = []) {
@@ -344,11 +344,6 @@ export async function inventory(api, accountId, prefix, zones = []) {
       "r2",
       () => api.listR2(accountId),
       (b) => (owned(b.name, prefix) ? { name: b.name, id: b.name } : null),
-    ],
-    [
-      "d1",
-      () => api.listD1(accountId),
-      (d) => (owned(d.name, prefix) ? { name: d.name, id: d.uuid } : null),
     ],
     [
       "kv",
@@ -490,14 +485,13 @@ const ORDER = [
   "queue",
   "workflow",
   "r2",
-  "d1",
   "kv",
   "vectorize",
   "gateway",
 ];
 
 /**
- * The kinds deleted by their name. The others (`d1`, `kv`, `queue`, `domain`) are deleted by an
+ * The kinds deleted by their name. The others (`hyperdrive`, `kv`, `queue`, `domain`) are deleted by an
  * id: only one the account listed just now under the run's name, never one from the ledger, which
  * nothing checks against the name (review of #541, F7).
  */
@@ -542,8 +536,6 @@ async function deleteItem(api, accountId, item) {
       await api.deleteR2(accountId, item.name);
       return objects;
     }
-    case "d1":
-      return api.deleteD1(accountId, item.id);
     case "kv":
       return api.deleteKv(accountId, item.id);
     case "vectorize":
@@ -1558,7 +1550,7 @@ export function exportFacts(dir) {
 /** A Postgres export's format (packages/db postgres-transfer.ts, `SCHEMA_EXPORT_FORMAT`). */
 export const PG_EXPORT_FORMAT = "cos-pg-export/1";
 
-/** A value of a row as a literal, the way the D1 export writes one (`pgPartStatements`). */
+/** A value of a row as a literal, the way an export writes one (`pgPartStatements`). */
 function pgLiteral(value) {
   if (value === null || value === undefined) return "NULL";
   if (typeof value === "number" || typeof value === "boolean") return String(value);
@@ -1569,7 +1561,7 @@ function pgLiteral(value) {
 
 /**
  * A Postgres export's part (stage 67 step 13; packages/db postgres-transfer.ts: each table's rows
- * one jsonb array, the first part's `source`) as the statements a D1 export writes, so the one
+ * one jsonb array, the first part's `source`) as the statements an export writes, so the one
  * comparison (`rowUnits`, `compareExports`) reads both: each row an `INSERT INTO "t" ("c1", …)
  * VALUES (…)` with its columns in name order and each value a literal (NULL, a number or boolean
  * as written, text quoted, hex when it holds a line break, a jsonb object or array its JSON

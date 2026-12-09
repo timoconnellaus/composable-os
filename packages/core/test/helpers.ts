@@ -1,5 +1,5 @@
 // Test helpers: users with each role and invocation contexts over the test run's database
-// (test/database.ts: the D1 binding, or the file's schema on Postgres).
+// (test/database.ts: the file's schema on Postgres).
 import { jsonColumn } from "@composable-os/db";
 import { generateSeed, type SeedOptions } from "@composable-os/db/seed";
 import type { ActingUser, Actor, InvocationContext, Role } from "../src/index.ts";

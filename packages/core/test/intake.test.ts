@@ -1,7 +1,7 @@
 // Stage 29 step 2 (ADRs 0720 to 0722 and 0725): the public-write door. A pack's tool sends answers
 // to one of its published forms through `intake.submit`; the host checks the form, the spam check,
 // the caps and the answers, and keeps one submission with the submitter's Person, as its own
-// change, in one batch. Real D1, real bindings; Cloudflare's Turnstile is a stand-in fetch.
+// change, in one batch. Real Postgres, real bindings; Cloudflare's Turnstile is a stand-in fetch.
 import { catalogue, jsonColumn, tableColumns } from "@composable-os/db";
 import {
   ANSWERS_SCHEMA,
@@ -958,7 +958,7 @@ describe("staff entering answers through their tool", () => {
   });
 });
 
-describe("what one submission costs (D1: 1,000 statements a call, 100 bound values a statement)", () => {
+describe("what one submission costs (1,000 statements a call, 100 bound values a statement)", () => {
   it("is a few dozen statements, each with few bound values, however many came before", async () => {
     const mapped = questions();
     mapped.items.push({

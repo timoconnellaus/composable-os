@@ -179,7 +179,7 @@ export const inboxList = defineOperation({
   risk: "read",
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    // The status and "nobody has it" are tested row by row (on D1 the unary +, which keeps
+    // The status and "nobody has it" are tested row by row (once a unary +, which kept
     // SQLite's planner off their indexes), so the page walks the sort index
     // (core_conversation_activity_idx) and stops at its limit instead of sorting every open
     // conversation. One person's or one assignee's conversations use their own indexes.

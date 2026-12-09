@@ -229,7 +229,7 @@ export interface ClientDirectoryOptions {
   now?: () => number;
   /**
    * The schema version this code expects (tests). By default the registry's database's: on
-   * Postgres the baseline's until the switch (`expectedSchemaVersion`), on D1 `CORE_SCHEMA_VERSION`.
+   * Postgres `CORE_SCHEMA_VERSION` (`expectedSchemaVersion`).
    */
   codeSchemaVersion?: number;
   /** On Postgres: the registry's schema (tests; a deployment's is `registry`). */

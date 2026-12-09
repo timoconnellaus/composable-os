@@ -3,7 +3,7 @@
 // is marked `removed` at once, so it stops counting at once (every read of the copy holds to the
 // current lists, `onCurrentList`), and its rows are deleted in bounded passes in the same batch.
 //
-// In budget on D1 (ADR 0500: 1,000 statements an invocation, 100 bound parameters a statement,
+// In budget (ADR 0500: 1,000 statements an invocation, 100 bound parameters a statement,
 // 5 terms a compound SELECT): one read of the counts (scalar subqueries, no compound SELECT), one
 // read of the current lists, one update of the lists, and at most `REMOVE_MAX_STATEMENTS` deletes,
 // each of at most `REMOVE_PASS_ROWS` rows and binding at most two parameters. A copy larger than
@@ -25,7 +25,7 @@ type Db = Kysely<CoreDatabase>;
 
 /** Rows one delete statement removes. */
 export const REMOVE_PASS_ROWS = 2_000;
-/** Delete statements one call queues: with its reads and the audit, far under D1's 1,000. */
+/** Delete statements one call queues: with its reads and the audit, far under the 1,000. */
 export const REMOVE_MAX_STATEMENTS = 100;
 
 /** The tables a kind's copy is in, in the order a removal empties them. */

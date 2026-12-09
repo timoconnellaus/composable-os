@@ -1,6 +1,6 @@
 // Dashboards in the business's day (stage 60 step 1, ADR 0871, issue #306): date windows, `:today`
 // and the result cache follow the organisation's time zone, across midnight and a change of
-// clocks, on real D1.
+// clocks, on real Postgres.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -159,7 +159,7 @@ describe("date windows in the business's zone", () => {
   });
 });
 
-// --- On real D1: the organisation's zone setting ----------------------------------------------
+// --- On real Postgres: the organisation's zone setting ----------------------------------------------
 
 async function setZone(zone: string | null) {
   if (zone === null) {

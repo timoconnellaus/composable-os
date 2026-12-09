@@ -197,7 +197,7 @@ async function countsOf(
   const rows = await ctx.db
     .selectFrom("core_journey_entry")
     .select(["journey_id", "state", (eb) => eb.fn.countAll<number>().as("n")])
-    // One bound JSON value whatever the number of journeys (D1: 100 bound variables a statement).
+    // One bound JSON value whatever the number of journeys (100 bound variables a statement).
     .where("journey_id", "in", jsonList(ids))
     .groupBy(["journey_id", "state"])
     .execute();

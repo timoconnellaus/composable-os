@@ -161,7 +161,7 @@ type Waiting = {
   origin: string | null;
 };
 
-/** A JSON column's value: D1's text parsed, or Postgres's `jsonb` as the driver parsed it. */
+/** A JSON column's value: Postgres's `jsonb` as the driver parsed it, or text parsed. */
 const parse = <T>(value: unknown, fallback: T): T => {
   if (value === null || value === undefined || value === "") return fallback;
   if (typeof value !== "string") return value as T;

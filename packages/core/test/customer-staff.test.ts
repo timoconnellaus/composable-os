@@ -165,7 +165,7 @@ describe("customer.disable, enable and revokeSessions", () => {
 
   it("disable changes nothing when the batch fails: the status and the sessions go together", async () => {
     const { id } = await account(2);
-    // A batch that fails part-way leaves both as they were (D1 batches are one transaction).
+    // A batch that fails part-way leaves both as they were (a batch is one transaction).
     // Make the status update fail by a trigger, then check the sessions survived.
     const drop = await failingTrigger(
       "test_block_disable",

@@ -30,7 +30,7 @@ product skill (`product-gym`, `product-tradies`). A change to `products/<id>/` u
 - **Operations first.** Anything a user can do is an operation in the registry (`packages/core`)
   with zod schemas, a model-facing description, a permission, a risk class and its audiences
   (`staff` by default; opening one to `customer` or `public` is a reviewed change, ADR 0402). UI,
-  MCP and extension code call operations, never D1.
+  MCP and extension code call operations, never the database.
 - **Schema.** Core tables are `core_*`, changed only by migrations in `packages/db`, which never
   touch `x_*` tables.
 - **No ambient authority.** Dynamic workers run with `globalOutbound: null` and get only host

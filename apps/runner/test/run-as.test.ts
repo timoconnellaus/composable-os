@@ -2,7 +2,7 @@
 // Stage 6b (ADR 0170, 0171, 0173): automation run-as (AC4: binding, consent recorded, revocation
 // pauses and notifies), webhook and sync-event triggers end to end (AC5), the events outbox
 // (exactly once after a failed queue send) and private synced content kept out of triggers.
-// Real D1, the integration host with the fake provider, the real webhook gatekeeper, Workflows
+// Real Postgres, the integration host with the fake provider, the real webhook gatekeeper, Workflows
 // (introspected) and Worker Loader.
 
 import { introspectWorkflow } from "cloudflare:test";

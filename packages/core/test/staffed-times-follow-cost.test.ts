@@ -1,6 +1,6 @@
 // Stage 39 step 2 (ADR 0751), what moving a visit costs: the most crew places that may follow one
 // visit, each a different person, moved by one record.update. The host reads each crew place before
-// the move (its person's other shifts, warnings, notices), so the call must stay far inside D1's
+// the move (its person's other shifts, warnings, notices), so the call must stay far inside the
 // 1,000 queries per invocation; the copy itself is one statement (the visit's triggers).
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";
@@ -9,7 +9,7 @@ import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+/** The meter (test/database.ts): statements and bound values. */
 const meter = meterDatabase();
 const metered = meter.db;
 const db = metered;
@@ -130,7 +130,7 @@ beforeAll(async () => {
 }, 180_000);
 
 describe("moving a visit with its whole crew", () => {
-  it(`moves ${TIMES_FOLLOWERS_MAX} crew places far inside D1's limits`, async () => {
+  it(`moves ${TIMES_FOLLOWERS_MAX} crew places far inside the limits`, async () => {
     meter.reset();
     await invokeByName(
       "record.update",
@@ -141,7 +141,7 @@ describe("moving a visit with its whole crew", () => {
       },
       ctx(),
     );
-    // Measured at about 14 a crew place (360 for 25); D1 allows 1,000 per invocation, and the
+    // Measured at about 14 a crew place (360 for 25); 1,000 are allowed per invocation, and the
     // tool that moves a visit does more in the same call.
     expect(meter.statements).toBeLessThan(450);
     const results = await rawSql.all<{ starts: number }>(

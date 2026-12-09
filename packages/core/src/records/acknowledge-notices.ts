@@ -103,8 +103,8 @@ export function noticeWrites(
   ctx: Pick<HandlerContext, "now" | "actor" | "user"> & Partial<Pick<HandlerContext, "db">>,
   notices: readonly Notice[],
 ): CompiledQuery[] {
-  // One JSON parameter of rows: json_each on D1 (and without a handle), jsonb_array_elements on
-  // Postgres.
+  // One JSON parameter of rows, read with jsonb_array_elements
+  // (one statement a chunk).
   const insert =
     "INSERT INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT j ->> 'id', j ->> 'to', 'system.message', j ->> 'title', j ->> 'body', j ->> 'link', CAST(? AS jsonb), j ->> 'key', true, NULL, CAST(? AS timestamptz) FROM jsonb_array_elements(CAST(? AS jsonb)) AS t(j) ON CONFLICT DO NOTHING";
   const source = JSON.stringify({ actor: ctx.actor, userId: ctx.user.id });

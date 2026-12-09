@@ -1,7 +1,7 @@
 // Stage 45 step 6 (ADR 0627), what a pay period costs for a business with years of shifts: 3,000
 // past duty shifts (three a day for 1,000 days) and a fortnight of 42. A period's totals and its
 // lock read the period's shifts through the start index (never the history) and a few small
-// tables; the lines are written a hundred to a statement (D1 allows 1,000 queries an invocation).
+// tables; the lines are written a hundred to a statement (1,000 are allowed queries an invocation).
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -15,7 +15,7 @@ import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+/** The meter (test/database.ts): statements and bound values. */
 const meter = meterDatabase();
 const metered = meter.db;
 const db = metered;
@@ -237,7 +237,7 @@ describe("a person's own totals at the largest input (the owner's decision of 20
     };
     expect(out.lines).toHaveLength(200);
     expect(out.minutes).toBe(200 * 60);
-    // Far below D1's 1,000 a call (23 when written): their own shifts and a few small tables.
+    // Far below the 1,000 a call (23 when written): their own shifts and a few small tables.
     expect(meter.statements).toBeLessThan(40);
     // Their own shifts (1,655 rows read when written), never the period's other 9,800 shifts or
     // the 3,000 of history.

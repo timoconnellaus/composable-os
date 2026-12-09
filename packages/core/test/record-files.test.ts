@@ -681,7 +681,7 @@ describe("the audit log (criterion 17)", () => {
     );
     await serve(author, stored.id);
     await invoke("file.delete", { id: stored.id }, as(author));
-    // instr on D1, strpos on Postgres; the JSON columns as their text.
+    // strpos; the JSON columns as their text.
     const instr = "strpos";
     const results = await rawSql.all<{ n: number }>(
       `SELECT (SELECT COUNT(*) FROM core_audit WHERE ${instr}(CAST(input AS text) || coalesce(CAST(result AS text), '') || coalesce(CAST(error AS text), ''), ?1) > 0)

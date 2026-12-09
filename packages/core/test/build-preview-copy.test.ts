@@ -3,7 +3,7 @@
 // it is made; Undo rebuilds it without the change; the builder's sample rows are made only on the
 // copy and never published; Publish fills a fresh copy and replays the draft on it before it
 // touches live, then throws the copy away; Discard throws it away too. The copy here is the run's
-// second database (a second D1 database, or a schema copied inside Postgres) behind a port shaped as
+// second database (a schema copied inside Postgres) behind a port shaped as
 // the app's (`buildPreviewFor`).
 import { catalogue } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";

@@ -257,9 +257,9 @@ describe("past sessions", () => {
   });
 });
 
-// --- What one page costs (D1: 1,000 queries a call, 100 bound variables a statement) ------------
+// --- What one page costs (1,000 queries a call, 100 bound variables a statement) ----------------
 
-/** The statements `call` prepares against D1, and the most variables any one of them binds. */
+/** The statements `call` prepares against the database, and the most variables any one of them binds. */
 async function costOf(call: () => Promise<unknown>): Promise<{ queries: number; bound: number }> {
   const statements = await statementsDuring(call);
   const bound = Math.max(0, ...statements.map((s) => s.params.length));
@@ -267,7 +267,7 @@ async function costOf(call: () => Promise<unknown>): Promise<{ queries: number; 
 }
 
 describe("what a page of history costs", () => {
-  it("a full page of 20 sessions with many sets each stays well under D1's limits", async () => {
+  it("a full page of 20 sessions with many sets each stays well under the limits", async () => {
     // Six weeks of four sessions, each with 12 sets of one exercise: 24 sessions, all logged.
     const layout: Layout = {
       weeks: Array.from({ length: 6 }, (_, w) => ({

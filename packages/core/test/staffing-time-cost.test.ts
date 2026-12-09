@@ -3,14 +3,14 @@
 // past entries (one a day) and another with none: starting the clock checks for an overlap by the
 // entries that end after it starts (by account and end), never the history, so the two cost the
 // same. Sixty people left open with no shift: one tick marks at most fifty and stays well under
-// D1's 1,000 statements per invocation (the local runtime does not enforce it).
+// the 1,000 statements per invocation (the local runtime does not enforce it).
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, runStaffingDue } from "../src/index.ts";
 import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
-/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+/** The meter (test/database.ts): statements and bound values. */
 const meter = meterDatabase();
 const metered = meter.db;
 const db = metered;
@@ -104,7 +104,7 @@ describe("recording time with years of entries", () => {
     expect(withHistory.statements).toBeLessThanOrEqual(without.statements);
   });
 
-  it("one cron tick marks at most fifty missing finishes, well under D1's statement limit", async () => {
+  it("one cron tick marks at most fifty missing finishes, well under the statement limit", async () => {
     meter.reset();
     const first = await runStaffingDue(db, { clock: () => new Date(NOW) });
     expect(first.finishMissing).toBe(50);

@@ -667,7 +667,7 @@ describe("races and cost", () => {
       meter.db.query,
     );
     // The trigger finds the service's sessions by the index on it and derives again only the one
-    // not ended: one statement, a bounded read, whatever the history (rows read: D1's meter).
+    // not ended: one statement, a bounded read, whatever the history .
     expect(await claimOf(next.id)).toMatchObject({ margin_after: 900 });
     const widened = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_staff_time WHERE account_id = ? AND margin_after > 0",

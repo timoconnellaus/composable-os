@@ -51,7 +51,7 @@ export type ClientRefusal = "paused" | "moving" | "updating";
  */
 export function clientRefusal(
   client: Pick<ClientRecord, "status" | "schemaVersion">,
-  /** The version the code expects (the directory's `codeSchemaVersion`; D1's by default). */
+  /** The version the code expects (the directory's `codeSchemaVersion`; the baseline's by default). */
   codeVersion?: number,
 ): ClientRefusal | null {
   if (client.status === "paused") return "paused";

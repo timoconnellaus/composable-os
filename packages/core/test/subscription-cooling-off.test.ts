@@ -1713,7 +1713,7 @@ describe("erase and merge", () => {
   });
 });
 
-describe("cost (D1's 1,000 statements per invocation)", () => {
+describe("cost (the 1,000 statements per invocation)", () => {
   it("asking and cooling off are a fixed handful of statements, whatever has been paid", async () => {
     // What a call runs, counted the same on either database (./database-meter.ts).
     const meter = meterDatabase();
@@ -2332,7 +2332,7 @@ describe("the fourth review: what held (rules B, C, E, F)", () => {
   });
 });
 
-describe("the fourth review: the whole minute tick under D1's 1,000 statements", () => {
+describe("the fourth review: the whole minute tick under the 1,000 statements", () => {
   it("A8: five members cooling off at once, each with 31 bookings ahead: every tick until all is done", async () => {
     const { meter, crm } = meteredDb();
     // Nothing else left over from the tests before.

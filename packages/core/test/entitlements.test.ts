@@ -25,7 +25,7 @@ interface PlanRow {
   platformAi: boolean;
 }
 
-/** Writes the control plane's row (as the D1 REST API would), or removes it. */
+/** Writes the control plane's row (as the control plane would), or removes it. */
 async function setPlan(plan: Partial<PlanRow> | null | string) {
   await rawSql.run("DELETE FROM core_entitlements");
   if (plan !== null) {

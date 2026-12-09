@@ -852,7 +852,7 @@ describe("an intro offer: one per Person (onePerPerson, ADR 0512)", () => {
   it("keeps every check to a few bound values however many People share the folded address", async () => {
     const tag = unique("foldmany").toLowerCase();
     const now = new Date().toISOString();
-    // 150 People who are one person: more than D1's 100 bound values, were each named.
+    // 150 People who are one person: more than the 100 bound values, were each named.
     const people = Array.from({ length: 150 }, (_, i) => `per_${tag}_${i}`);
     await rawSql.batch(
       people.flatMap((id, i) => [
@@ -873,7 +873,7 @@ describe("an intro offer: one per Person (onePerPerson, ADR 0512)", () => {
       ]),
     );
     const buyer = await createBuyer(admin, "many", `${tag}@gym.example`);
-    // Each statement's bound values (D1 allows 100 a statement and 1,000 statements a call).
+    // Each statement's bound values (100 are allowed a statement and 1,000 statements a call).
     const meter = meterDatabase();
     const counted = meter.db;
     const order = await startFor(outside(buyer.principal, { db: counted, events }), intro);

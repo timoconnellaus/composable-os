@@ -1,6 +1,6 @@
 // Stage 34, build step 5: the Offers pack (packs/offers) in the real host, beside the packs it
 // takes money off (Ticketing, Bookings with Programs, Memberships), installed the way a product
-// that lists them installs them, with real D1, the real payments gatekeeper and its fake provider's
+// that lists them installs them, with real Postgres, the real payments gatekeeper and its fake provider's
 // page. Step 4's `discount` behaviour does the work; the pack only declares discounts and codes.
 //
 // What is checked: a person makes a 20% code live and a guest's ticket order gets it, paid on the
@@ -760,7 +760,7 @@ describe("approving two requests together (second review, S2)", () => {
         "SELECT simulated FROM core_pending_action WHERE id = ?",
         activateId,
       );
-      // Text on D1, a jsonb value read as an object on Postgres.
+      // A jsonb value, read as an object.
       const simulated =
         typeof row?.simulated === "string" ? row.simulated : JSON.stringify(row?.simulated);
       expect(simulated).toContain(updateId);

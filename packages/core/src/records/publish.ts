@@ -176,7 +176,7 @@ export async function liveContent(
     : null;
 }
 
-/** The most a version's content may be, in bytes of its JSON (a D1 row holds 2 MB). */
+/** The most a version's content may be, in bytes of its JSON (a row is kept under 2 MB). */
 export const VERSION_MAX_BYTES = 1_048_576;
 
 export type PublishableObject = ObjectDefinition & {

@@ -62,7 +62,7 @@ async function log(
 async function auditHolding(text: string): Promise<number> {
   const find = "strpos";
   const rows = await rawSql.first<{ n: number }>(
-    // instr on D1, strpos on Postgres; the JSON columns as their text.
+    // strpos; the JSON columns as their text.
     `SELECT (SELECT COUNT(*) FROM core_audit WHERE ${find}(coalesce(CAST(input AS text), ''), ?1) > 0
         OR ${find}(coalesce(CAST(result AS text), ''), ?1) > 0
         OR ${find}(coalesce(CAST(error AS text), ''), ?1) > 0)

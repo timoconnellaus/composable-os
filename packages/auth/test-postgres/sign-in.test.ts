@@ -2,7 +2,7 @@
 // the real Better Auth configurations, given a client's handle over a schema of its own built from
 // the baseline (packages/db/postgres), as a fleet on Postgres gives them `env.DB`. Better Auth runs
 // through its Kysely adapter over the handle's Kysely, and reads its dates back as Dates
-// (src/database.ts); the D1 path is the rest of this package's suite.
+// (src/database.ts); the rest of this package's suite runs on Postgres too.
 import { env } from "cloudflare:workers";
 import { CORE_SCHEMA_VERSION } from "@composable-os/db";
 import { createPostgresCrmDb, createPostgresPool } from "@composable-os/db/postgres";

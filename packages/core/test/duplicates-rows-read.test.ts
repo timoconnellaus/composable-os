@@ -1,6 +1,6 @@
-// Stage 16 (ADR 0247), acceptance criterion 7: the duplicate paths stay within D1's cost rules on
-// the 3,000-person seed. D1 bills rows scanned, so reads are metered per statement; the statement
-// counts hold on both databases, the rows read on D1 only (meterDatabase, ./database.ts).
+// Stage 16 (ADR 0247), acceptance criterion 7: the duplicate paths stay within the cost rules on
+// the 3,000-person seed. Reads are metered per statement; the statement
+// counts hold (meterDatabase, ./database.ts).
 import { seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, refreshSchemaRegistry } from "../src/index.ts";
@@ -10,11 +10,11 @@ import { createUser, unique } from "./helpers.ts";
 const PEOPLE = 3000;
 const ORGANISATIONS = 600;
 
-/** What each call runs, on either database; D1's rows read on D1 only (`null` on Postgres). */
+/** What each call runs, and its rows read (`null` on Postgres). */
 const meter = meterDatabase();
 const db = meter.db;
 
-/** seedDatabase's D1 surface over the run's database (D1 or the file's Postgres schema). */
+/** seedDatabase's surface over the file's Postgres schema. */
 const seedTarget = {
   prepare: (sql: string) => rawSql.statement(sql),
   batch: (statements: unknown[]) => rawSql.batch(statements as RawStatement[]),

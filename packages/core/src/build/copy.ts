@@ -27,7 +27,7 @@ export interface BuildPreview {
   discard(): Promise<void>;
   /** Puts the copy back to `bookmark`; false where that is not available (fill again instead). */
   restore(bookmark: string): Promise<boolean>;
-  /** The copy's database: a D1 copy's handle, or the copy's schema's on Postgres. */
+  /** The copy's database: the copy's schema's handle. */
   database(): CrmDb;
   /** Runs `operation` in the draft scope (the copy, every store the draft's, nothing sent). */
   invoke(

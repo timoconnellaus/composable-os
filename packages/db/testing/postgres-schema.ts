@@ -28,7 +28,7 @@ export const schema = `t_${crypto.getRandomValues(new Uint32Array(2)).join("")}`
 
 /**
  * Every statement run through the file's handle, counted (database-meter.ts): what
- * `statementsDuring` (postgres-database.ts) reads, as the D1 run's counts what `env.DB` prepares.
+ * `statementsDuring` (postgres-database.ts) reads, as a count of what `env.DB` prepares.
  */
 export const fileMeter = meterPostgres(connection, (metered) =>
   createPostgresCrmDb({ connection: metered, schema }),

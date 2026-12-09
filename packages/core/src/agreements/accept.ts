@@ -348,7 +348,7 @@ export async function planAcceptance(
       db.insertInto("core_agreement_answer").values({
         acceptance_id: id,
         answers: JSON.stringify(answers.answers),
-        // A boolean on Postgres (and 1 or 0 on D1); Kysely's types are SQLite's until the switch.
+        // A boolean; Kysely's types still read it as a number.
         any_yes: answers.anyYes as unknown as 0 | 1,
         entered_by: request.enteredBy ?? null,
       }),

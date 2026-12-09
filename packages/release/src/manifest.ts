@@ -74,7 +74,7 @@ export interface ManifestSecret {
   description?: string;
 }
 
-/** `fleet`: a Worker deployed only on a host of many clients (cos-client-db, cos-operator; stage 66 step 7). */
+/** `fleet`: a Worker deployed only on a host of many clients (cos-operator, cos-front, cos-checks; stage 66 step 7). */
 export type WorkerRole = "app" | "runner" | "gatekeeper" | "fleet";
 
 export interface WorkerEntry {
@@ -229,7 +229,10 @@ export interface ReleaseManifest {
   extensionContract: { version: number; supported: number[] };
   /** CORE_SCHEMA_VERSION of this release. */
   coreSchemaVersion: number;
-  /** Core migrations in order; the bundle stores each at `migrations/<name>`. */
+  /**
+   * SQLite migrations in order, each stored at `migrations/<name>`: a release's from before the
+   * switch to Postgres (stage 67 step 14). Empty since: the Postgres files are `postgres`.
+   */
   migrations: { name: string; sha256: string }[];
   workers: WorkerEntry[];
   resources: ResourceEntry[];

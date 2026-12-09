@@ -309,7 +309,7 @@ describe("one run", () => {
     expect(large.result).toMatchObject({ sent: SENDS_PER_RUN, more: true });
     // The same statements for 30 entries on file as for 200: the backlog adds none.
     expect(large.statements).toBe(small.statements);
-    // Three statements an entry and about a dozen a run: 86 on 2026-11-26, far inside D1's 1,000
+    // Three statements an entry and about a dozen a run: 86 on 2026-11-26, far inside 1,000
     // a Worker invocation (a run of look-ups adds two or three each, at most 25 of them).
     expect(small.statements).toBeLessThanOrEqual(100);
   }, 120_000);

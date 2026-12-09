@@ -231,7 +231,7 @@ export interface StartedEmailChange {
  *
  * 1. The request is reserved at once, on its own: one insert of the row, ended `unsent`, that
  *    runs only while the account's rows in the last hour and the mailbox's in the last 15 minutes
- *    are under their limits. D1 runs one statement at a time, so parallel requests cannot pass.
+ *    are under their limits. Each count is a statement of its own, so the limits hold across isolates.
  * 2. The code is sent. If it does not go out, the row stays `unsent` (still counted) and nothing
  *    else is written; its code can never be confirmed.
  * 3. In the caller's batch the row is reopened and the open change read in step 1 (if any) is

@@ -73,9 +73,9 @@ describe("the folded address", () => {
     expect(await foldedOf(person)).toEqual(cases.map(([, folded]) => folded));
   });
 
-  // D1's query plan, sqlite_master and rows_written: SQLite's own. Postgres's planner reads a small
-  // table without its index, and has no rows written per statement; the baseline makes the same
-  // index (core_person_emails_folded_idx). D1 only; it goes at the switch.
+  // The query plan and rows written were SQLite's checks: Postgres's planner reads a small table
+  // without its index, and has no rows written per statement; the baseline makes the same index
+  // (core_person_emails_folded_idx).
   it("counts every Person sharing one, one in the Trash too, in two bound values", async () => {
     const tag = unique("s").toLowerCase();
     const one = await addPerson([`${tag}+1@x.example`]);

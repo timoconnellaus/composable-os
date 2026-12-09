@@ -90,9 +90,6 @@ describe("the old `assistant` role", () => {
     expect(own["assistant.subagent"].model).toBe("@cf/openai/gpt-oss-120b");
   });
 
-  // SQLite's data migration: a Postgres schema starts from the baseline, past it, and no host's
-  // data is carried over (stage 67, decision 11). D1 only; it goes at the switch.
-
   it("counts old usage rows under assistant.core", async () => {
     const { workspaceUsage } = await import("../src/index.ts");
     const day = new Date().toISOString().slice(0, 10);

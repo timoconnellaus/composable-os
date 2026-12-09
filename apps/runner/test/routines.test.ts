@@ -1,4 +1,4 @@
-// Routines on the engine (ADR 0343), through real D1, the dispatcher and Workflows: a schedule's
+// Routines on the engine (ADR 0343), through real Postgres, the dispatcher and Workflows: a schedule's
 // run, plain and Jev gates before anything is sent, a record trigger's conditions as its owner,
 // the kill switch, snooze, a deactivated owner, and the message queued for cos-app.
 

@@ -1,6 +1,6 @@
 // A client's sender domains in the registry (registry migration 0796; ADR 0616, "Email sending
 // per client"): the operator's writes, over any `RegistryStatements` (the registry's binding in a test,
-// or D1's REST API from `cos`).
+// or the Postgres registry from `cos`).
 //
 // Exported as `@composable-os/db/registry-senders`, never from `@composable-os/db`: packages/core
 // and the packs cannot name `@composable-os/db/registry*` (registry-unreachable), and no Worker of

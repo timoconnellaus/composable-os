@@ -399,7 +399,7 @@ describe("who ticks", () => {
     await tick(person, s, 0, { note: "Two floats short" });
     // The note is the person's and the rosterers': never in the audit log, a tool run or a notice.
     for (const query of [
-      // jsonb on Postgres, text on D1: each read as text.
+      // jsonb, read as text.
       "SELECT CAST(input AS TEXT) || coalesce(CAST(result AS TEXT), '') || coalesce(CAST(error AS TEXT), '') AS t FROM core_audit",
       "SELECT coalesce(CAST(error AS TEXT), '') || CAST(logs AS TEXT) || CAST(operations AS TEXT) AS t FROM core_extension_runs",
       "SELECT title || coalesce(body, '') AS t FROM core_notifications",
@@ -1179,12 +1179,12 @@ describe("a step's ticks are capped (second review, item 6)", () => {
 
 // --- What one call reads -----------------------------------------------------------------------------
 
-/** Well under D1's 1,000 a call, for the largest input each takes. */
+/** Well under 1,000 statements a call, for the largest input each takes. */
 const CEILING = 250;
 const counted: Record<string, number> = {};
 
 describe("what one call reads, at the largest input (ADR 0629)", () => {
-  it("the cron, the week with checklists, a run of 50 steps and the rosterers' list each stay well under D1's limit", async () => {
+  it("the cron, the week with checklists, a run of 50 steps and the rosterers' list each stay well under the limit", async () => {
     const steps = Array.from({ length: 50 }, (_, i) => ({
       text: `Step ${i + 1}`,
       note: i % 10 === 0,

@@ -1,4 +1,4 @@
-// The registry of a host that serves many clients (stage 66 step 3, ADR 0613): the host's own D1
+// The registry of a host that serves many clients (stage 66 step 3, ADR 0613): the host's own
 // database (the REGISTRY binding) of its clients, their hostnames, settings and secrets. Its
 // migrations are `registry-migrations/`, beside the host's. This module reads it; only the
 // operator writes it, through `cos` (stage 66 step 7).

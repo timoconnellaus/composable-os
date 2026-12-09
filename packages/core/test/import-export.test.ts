@@ -1,4 +1,4 @@
-// import.csv.* and export.csv on real D1: parsing, mapping, dedupe, a 5k-row import with an
+// import.csv.* and export.csv on real Postgres: parsing, mapping, dedupe, a 5k-row import with an
 // organisation column, the bulk-write gate, audit, and the export round trip (criterion 10).
 
 import { jsonColumn } from "@composable-os/db";

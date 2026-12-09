@@ -285,8 +285,8 @@ function pendingRows(db: Kysely<CoreDatabase>) {
 }
 
 /**
- * A JSON column's value, or the fallback when it is null or (on D1) not JSON: D1 returns the
- * column's text, Postgres the `jsonb` the driver already parsed.
+ * A JSON column's value, or the fallback when it is null or text that is not JSON: Postgres gives
+ * the `jsonb` the driver already parsed.
  */
 function parse<T>(value: unknown, fallback: T): T {
   if (value === null || value === undefined) return fallback;

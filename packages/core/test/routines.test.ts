@@ -1,4 +1,4 @@
-// Personal routines (ADR 0343): the routine.* operations against real D1 with a scripted judge.
+// Personal routines (ADR 0343): the routine.* operations against real Postgres with a scripted judge.
 // Covers the 15 minute minimum, the judge being off, the read-back, the backtest and its flags,
 // turning one on with a button only, ownership, gates in order and what an erase reaches.
 import { flag } from "@composable-os/db";

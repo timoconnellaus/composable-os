@@ -1,6 +1,6 @@
 // Assistant memory end to end in workerd (ADR 0342, stage 17 acceptance criteria 4, 5 and 14):
 // the person's AssistantAgent Durable Object, its in-process MCP tools and the scripted model, over
-// real D1. The stand-in judge answers `memory.write` and `memory.condition` (AI_FAKE_MODEL).
+// real Postgres. The stand-in judge answers `memory.write` and `memory.condition` (AI_FAKE_MODEL).
 import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";

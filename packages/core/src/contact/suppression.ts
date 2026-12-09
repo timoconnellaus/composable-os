@@ -83,7 +83,7 @@ export async function suppressed(
   return row !== undefined;
 }
 
-/** Hashes per statement in `suppressedAmong`: D1 binds at most 100 values. */
+/** Hashes per statement in `suppressedAmong`: at most 100 bound values. */
 const HASHES_PER_STATEMENT = 90;
 
 /**

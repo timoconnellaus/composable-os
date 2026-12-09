@@ -178,10 +178,9 @@ export const savedReplyList = defineOperation({
   risk: "read",
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    // The filters are tested row by row (on D1 the unary +, which keeps SQLite's planner off
+    // The filters are tested row by row (once a unary +, which kept SQLite's planner off
     // their indexes), so a page walks the title index (core_saved_reply_title_idx) and stops at
-    // its limit. By title without case, then id: the index's key, `lower(title)` on Postgres and
-    // `title COLLATE NOCASE` on D1 (the same order for ASCII titles).
+    // its limit. By title without case, then id: the index's key, `lower(title)`.
     const byTitle = (title: RawBuilder<unknown>) => sql`lower(${title})`;
     const rowByRow = (column: string) => sql.ref(column);
     const archivedAt = rowByRow("r.archived_at");

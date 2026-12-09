@@ -935,7 +935,7 @@ describe("what a count's apply costs", () => {
     return meter.statements;
   }
 
-  it("is the same number of statements for 2 lines as for the limit, well under D1's", async () => {
+  it("is the same number of statements for 2 lines as for the limit, well under the limit", async () => {
     const two = await applyCost(2);
     const most = await applyCost(STOCK_MOVES_MAX_LINES);
     expect(most).toBe(two);

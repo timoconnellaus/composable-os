@@ -1,5 +1,5 @@
 // The Postgres handle (stage 67 step 1, ADR 1101): a CrmDb over `pg` and Kysely's Postgres
-// compiler, made for one client's schema. It sits beside the D1 handle (`handle.ts`) until the
+// compiler, made for one client's schema. It is the one handle since the
 // switch (stage 67, step 14); nothing outside the Postgres tests uses it yet.
 //
 // Every unit of work is one transaction that carries its own schema path, never a path left on a
@@ -857,7 +857,7 @@ const places = new WeakMap<object, PostgresPlace>();
 
 /**
  * The connection and schema a Postgres handle (a CrmDb, its read-only twin, or their Kysely
- * `query`) was made for; undefined for anything else (a D1 handle). Query SQL (query-sql.ts) runs
+ * `query`) was made for; undefined for anything else (another handle). Query SQL (query-sql.ts) runs
  * its own units there.
  */
 export function postgresPlaceOf(handle: object): PostgresPlace | undefined {
@@ -883,7 +883,7 @@ export async function runReadOnlyUnit(
 }
 
 /**
- * The CrmDb for one client's schema on Postgres. Named apart from the D1 `d1` while
+ * The CrmDb for one client's schema on Postgres. Named apart from the old SQLite handle while
  * both exist on the `postgres` branch (the spec's `({ connection, schema })`).
  */
 export function createPostgresCrmDb(options: PostgresCrmDbOptions): CrmDb {

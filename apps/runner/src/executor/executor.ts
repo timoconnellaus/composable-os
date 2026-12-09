@@ -517,7 +517,7 @@ export class Executor {
       operations: run.operations,
     });
     // Most runs succeed on the last good commit with no failures behind them: nothing changes,
-    // so skip the write (a D1 row plus its index entries on every tool and automation step).
+    // so skip the write (a database row plus its index entries on every tool and automation step).
     const unchanged =
       failures === row.failure_count &&
       !quarantined &&

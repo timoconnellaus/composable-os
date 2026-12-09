@@ -452,7 +452,7 @@ describe("judge.test and judge.setKey", () => {
     ).rejects.toBeInstanceOf(ForbiddenError);
   });
 
-  it("judge.setKey stores the key through the AI admin, never in D1, the audit log or a response", async () => {
+  it("judge.setKey stores the key through the AI admin, never in the database, the audit log or a response", async () => {
     const stored: (string | null)[] = [];
     const aiAdmin = {
       status: () => ({

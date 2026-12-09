@@ -1,7 +1,7 @@
 // The integration host (ADR 0050, ADR 0110): the Workshop side of the Cloudflare OS gatekeeper
 // interface. ONE DURABLE OBJECT PER CONNECTION (`INTEGRATION_HOST.getByName(connectionId)`), so
 // no single object carries the deployment's gatekeeper traffic (cost audit U10); listing comes
-// from the D1 mirror.
+// from the database mirror.
 //
 // It owns, in its own storage (the only place persistent RPC stubs can live,
 // allow_irrevocable_stub_storage):
@@ -11,7 +11,7 @@
 //   the class stub `getGatekeeperClassFor(url)` returned (and recreated from it after a restart);
 // - hook controllers and their purpose (sync, webhook, or an agent's request awaiting stage 5);
 // - sync state (backfill and catch-up cursors), driven by alarms.
-// D1 holds only the mirror (core_integration_connection) the UI and operations read.
+// The database holds only the mirror (core_integration_connection) the UI and operations read.
 import { DurableObject, RpcTarget } from "cloudflare:workers";
 import {
   ACCOUNTING_HOST_ONLY,
@@ -155,12 +155,12 @@ interface KindState {
   deleted?: number;
 }
 
-/** Longest sync error kept in the host's state and mirrored to D1. */
+/** Longest sync error kept in the host's state and mirrored to the database. */
 const SYNC_ERROR_MAX = 500;
 
 /**
  * The text a failed sync pass keeps (in the host's storage and mirrored to the connection row in
- * D1). Provider and ingest errors can quote mail addresses; they are replaced so a sync error
+ * database). Provider and ingest errors can quote mail addresses; they are replaced so a sync error
  * never holds an address an erase could not find (ADR 0019 amendment, erase completeness).
  */
 export function syncErrorText(error: unknown): string {

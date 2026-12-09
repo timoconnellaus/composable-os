@@ -6,10 +6,10 @@
 // It never blocks. Every call goes through the pipeline with a grant guard (core's grants.ts):
 // filling an empty field or adding a note or task applies at once, anything else needing review
 // goes into the job's change set, and the work moves on. Something outside the grant comes back as
-// its own card. When it finishes it copies its results to the parent and to D1, then deletes its
+// its own card. When it finishes it copies its results to the parent and to the database, then deletes its
 // storage; while changes still wait for the person, a small row and a reminder alarm stay.
 //
-// Writes to D1 go only through operations: `agent.report`, as its person.
+// Writes to the database go only through operations: `agent.report`, as its person.
 import { DurableObject } from "cloudflare:workers";
 import { type A2uiPart, prepareCard } from "@composable-os/agent-a2ui";
 import {
@@ -180,7 +180,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
     if ((await this.ctx.storage.getAlarm()) === null) await this.ctx.storage.setAlarm(Date.now());
   }
 
-  /** Stops it after its current step. `agent.stop` has already said so in D1. */
+  /** Stops it after its current step. `agent.stop` has already said so in the database. */
   async stop(_jobId: string): Promise<void> {
     this.#abort?.abort();
     if (this.#meta<Phase>("phase") === "running") {
@@ -441,7 +441,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
       .where("id", "=", spec.id)
       .executeTakeFirst();
     if (!row) return this.#cleanUp();
-    // `agent.stop` says so in D1 first.
+    // `agent.stop` says so in the database first.
     if (row.state === "stopped" || row.state === "cancelled") return this.#finish("stopped", {});
     if (row.state !== "running") return;
     const budget = jsonColumn<JobBudget>(row.budget);

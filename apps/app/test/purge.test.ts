@@ -1,4 +1,4 @@
-// The scheduled Trash purge entry (src/server/purge.ts), run in workerd against real D1.
+// The scheduled Trash purge entry (src/server/purge.ts), run in workerd against real Postgres.
 import { env } from "cloudflare:workers";
 import { GateDeniedError } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
@@ -69,7 +69,7 @@ describe("runScheduledMaintenance", () => {
     // The HTTP surface's idempotency keys are purged after 24 hours (stage 23).
     expect(result.idempotencyKeys).toEqual({ deleted: 0, more: false });
     expect(result.storage?.tables.core_extension_runs).toBe(1);
-    // D1 reports the database size (meta.size_after), locally too.
+    // The database reports its size (meta.size_after), locally too.
     expect(result.storage?.sizeBytes).toBeGreaterThan(0);
     const cached = await rawSql.first<{
       tables: string;

@@ -339,10 +339,9 @@ const containing = (term: string) => `%${escapeLike(term)}%`;
 
 /**
  * Does `text` (an SQL expression; a `jsonb` one cast to text by the caller) contain one of the
- * lower-cased terms? Bound as `lower(text) LIKE '%term%' OR …` (both databases run it), not a
- * json_each join, because D1 counts every json_each row it walks as a row read: a join would bill
- * each scanned row once per term. Past INLINE_TERMS, D1's limit on bound values makes it one JSON
- * parameter; Postgres has no such limit, so with `db` given it stays inline there.
+ * lower-cased terms? Bound as `lower(text) LIKE '%term%' OR …`, not a join over the terms, so
+ * each scanned row is matched once. With `db` given it stays inline; without, past INLINE_TERMS
+ * it is one JSON parameter.
  */
 export function mentionsSql(
   terms: readonly string[],

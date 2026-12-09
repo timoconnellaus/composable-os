@@ -67,21 +67,21 @@ export interface StoreCounts {
 
 /**
  * Does `text` (an SQL expression) contain one of the terms, case-insensitively? A `jsonb`
- * column in it is cast to text (`CAST(x AS text)`, which D1 runs too).
+ * column in it is cast to text (`CAST(x AS text)`).
  */
 function mentionsSql(termsJson: string, text: ReturnType<typeof sql>) {
   return termsMentioned(JSON.parse(termsJson) as string[], text);
 }
 
 /**
- * A `jsonb` column's value as the JSON text the scrubbers read and write: D1's text as it is,
+ * A `jsonb` column's value as the JSON text the scrubbers read and write:
  * Postgres's parsed value written out again (stage 67). Only for a `jsonb` column.
  */
 export function jsonText(value: unknown): string | null {
   return value === null || value === undefined ? null : JSON.stringify(value);
 }
 
-/** Where `needle` starts in `text` (1-based, 0 when absent): SQLite's instr, Postgres's strpos. */
+/** Where `needle` starts in `text` (1-based, 0 when absent): Postgres's strpos. */
 function positionOf(text: RawBuilder<unknown>, needle: string) {
   return sql<number>`strpos(${text}, ${needle})`;
 }
@@ -165,7 +165,7 @@ export async function queueEraseSync(ctx: HandlerContext, s: StoreSubject): Prom
     );
     // The list itself: only hashes. Kept until an admin removes an entry (erasure.allowAddress).
     const hashes = await Promise.all(s.addresses.map(erasedAddressHash));
-    // Four values a row: 20 rows keeps a statement under D1's 100 bound variables, however many
+    // Four values a row: 20 rows keeps a statement under 100 bound variables, however many
     // addresses a person had (stage 44 step 8: nobody is un-erasable).
     for (const part of chunk(hashes, 20)) {
       ctx.write(
@@ -288,7 +288,7 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       .filter((f) => f.table_name === table && f.column_name && TEXT_TYPES.has(f.type))
       .map((f) => ({ column: f.column_name as string, type: f.type }));
   // A text column as text on both databases (a rich text one is jsonb on Postgres), under its name,
-  // so the scrubbers read and write the JSON text D1 holds.
+  // so the scrubbers read and write JSON text.
   const textOf = (column: string) => `CAST(${q(column)} AS text) AS ${q(column)}`;
   const handled = new Set<string>();
 

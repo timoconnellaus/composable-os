@@ -1,4 +1,4 @@
-// Native sign-in that answers with tokens (ADR 0455), against the real host routes with real D1,
+// Native sign-in that answers with tokens (ADR 0455), against the real host routes with real Postgres,
 // Better Auth and the operations pipeline. The phone here is the stand-in a React Native app is:
 // no cookie jar, a `fetch` that cannot read `set-cookie`, and the runtime client given what the
 // app passes in. Any request that sends a cookie, and any answer that sets one, fails the test.

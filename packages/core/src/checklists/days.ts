@@ -341,7 +341,7 @@ export function newDayRunValues(id: string, s: Scheduled, date: string, zone: st
 
 /**
  * The statements making day runs, each bound as one JSON value of at most `RUN_CHUNK_BYTES` (well
- * under D1's limit on a bound value: 200 runs of 50 long steps are several), each run only where
+ * under the limits on a bound value: 200 runs of 50 long steps are several), each run only where
  * its day has none (so none fails on one made meanwhile).
  */
 export function makeDayRunsStatements(

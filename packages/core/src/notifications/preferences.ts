@@ -47,7 +47,7 @@ export const DEFAULT_PREFERENCES: UserNotificationPreferences = {
   digestInApp: true,
 };
 
-/** A JSON column holding an object or an array (`jsonb` on Postgres, text on D1). */
+/** A JSON column holding an object or an array (`jsonb`). */
 function parseJson(text: unknown): unknown {
   if (text == null) return undefined;
   try {

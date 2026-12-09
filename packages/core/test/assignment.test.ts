@@ -1,5 +1,5 @@
 // Stage 15 (ADR 0246): assignment rules through the operations, with the real Deals and Leads
-// manifests on real D1. Rules with several conditions, round-robin exactness and deactivated
+// manifests on real Postgres. Rules with several conditions, round-robin exactness and deactivated
 // users, the fallback owner, every create path, assignment.apply, authority, audit, and the
 // rows_read budget. The record's owner is in the record's own insert: the audit row of the create
 // already carries it, and nothing writes the owner afterwards.

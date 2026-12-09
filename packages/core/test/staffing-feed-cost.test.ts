@@ -10,7 +10,7 @@ import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { createUser } from "./helpers.ts";
 
-/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+/** The meter (test/database.ts): statements and bound values. */
 const meter = meterDatabase();
 const metered = meter.db;
 const db = metered;

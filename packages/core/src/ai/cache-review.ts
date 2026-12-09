@@ -1,4 +1,4 @@
-// The compaction review data in D1 (ADR 0341, spec W2 "Review data"): every cache observation, every
+// The compaction review data in the database (ADR 0341, spec W2 "Review data"): every cache observation, every
 // planner decision with what the following turns really cost, and the learned cache lifetime per
 // provider and model with its history. The thread's Durable Object sends these with the turn's one
 // bookkeeping write; `ai.cacheReport` exports them in agent-core's export schema, and
@@ -95,7 +95,7 @@ function readState(raw: unknown): CacheLifetimeState {
   }
 }
 
-/** D1 takes at most 100 bound values a statement, and an observation has nine columns. */
+/** At most 100 bound values a statement, and an observation has nine columns. */
 const INSERT_CHUNK = 9;
 
 /**

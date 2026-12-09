@@ -1,7 +1,7 @@
 // An erase and sync's erased-address check (ADR 0320) on a seeded database: erase runs over the
 // tables free text can hide in (audit, activities, tasks, runs, notifications, events), and the
-// erased-address check finds the erased addresses in a batch against a long list. (D1's rows-read
-// budgets went with D1 at the switch, stage 67 step 14: Postgres has no such count.)
+// erased-address check finds the erased addresses in a batch against a long list. (SQLite's rows-read
+// budgets went with SQLite at the switch, stage 67 step 14: Postgres has no such count.)
 import { seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, erasedAddresses, invokeByName, newId } from "../src/index.ts";
@@ -9,7 +9,7 @@ import { erasedAddressHash } from "../src/records/erase-subject.ts";
 import { db, type RawStatement, rawSql } from "./database.ts";
 import { createUser, unique } from "./helpers.ts";
 
-/** seedDatabase's D1 surface over the run's database (D1 or the file's Postgres schema). */
+/** seedDatabase's surface over the file's Postgres schema. */
 const seedTarget = {
   prepare: (sql: string) => rawSql.statement(sql),
   batch: (statements: unknown[]) => rawSql.batch(statements as RawStatement[]),

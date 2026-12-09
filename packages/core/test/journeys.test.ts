@@ -1,5 +1,5 @@
 // Stage 53 step 3 (ADR 0800): journeys, versions, publish, preview, entries and the starter drafts,
-// against the real D1 binding. A version is never changed; only a person publishes, an AI's publish
+// against the real Postgres binding. A version is never changed; only a person publishes, an AI's publish
 // is a request only a person with journeys:publish approves (never the adjudicator); the reply-to
 // is an address an admin allowed; the words follow routine mail's rules; going live and resuming
 // are a person's; a manual entry of 500 people runs in a handful of statements. Nothing sends.
@@ -611,7 +611,7 @@ describe("entries", () => {
 });
 
 describe("the review of PR #378", () => {
-  it("lists more journeys than D1 binds variables, a page at a time (finding 1)", async () => {
+  it("lists more journeys than 100 bound variables, a page at a time (finding 1)", async () => {
     for (let i = 0; i < 110; i += 10) {
       await Promise.all(
         Array.from({ length: 10 }, () =>
@@ -872,7 +872,7 @@ describe("cost (criterion 16): a manual entry of 500 people", () => {
     );
     expect(out.entered).toHaveLength(500);
     expect(Math.max(...meter.bound)).toBeLessThanOrEqual(100);
-    // Reads, the gate and the audit included: far from D1's 1,000 a call.
+    // Reads, the gate and the audit included: far from the 1,000 a call.
     expect(meter.statements).toBeLessThan(30);
   });
 });

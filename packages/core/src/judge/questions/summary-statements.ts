@@ -245,7 +245,7 @@ export async function checkSummary(input: {
 export function parseSummaryCheck(text: unknown): SummaryCheck | null {
   if (!text) return null;
   try {
-    // Text on D1, parsed jsonb on Postgres (written out: evals/judge compiles this without the db).
+    // Parsed jsonb, or text (written out: evals/judge compiles this without the db).
     const value = (typeof text === "string" ? JSON.parse(text) : text) as SummaryCheck;
     return value && (value.status === "checked" || value.status === "unchecked") ? value : null;
   } catch {

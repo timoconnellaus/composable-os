@@ -264,7 +264,7 @@ export async function runAccountingDue(deps: RunnerDeps): Promise<RunResult | nu
 
 /** Who looks after the books: human admins and the accounts granted `accounting:manage`. */
 async function bookkeepers(db: Db): Promise<string[]> {
-  // Granted `accounting:manage`: a jsonb array on Postgres, JSON text (maybe not valid) on D1.
+  // Granted `accounting:manage`: a jsonb array (or JSON text, maybe not valid).
   const granted = `granted_permissions @> '["accounting:manage"]'`;
   const result = await db.executeQuery<{ id: string }>(
     CompiledQuery.raw(

@@ -1,6 +1,6 @@
 // Stage 27, build steps 2 and 3: the Ticketing pack (packs/ticketing) in the real host. Its
 // source is installed the way a product that lists the pack installs it (a shipped extension,
-// committed to the workspace and run in the sandbox), with real D1, the real payments gatekeeper
+// committed to the workspace and run in the sandbox), with real Postgres, the real payments gatekeeper
 // and its fake provider, and the fake email provider's outbox.
 //
 // Acceptance criteria: 1 (a product without the pack has none of it; with it, its objects), 2
@@ -888,7 +888,7 @@ describe("the host's rules (criterion 3)", () => {
 // --- Criterion 4: never oversold -----------------------------------------------------------------
 
 /**
- * How many of the rush's guests are in flight at once. On D1, all 500. On Postgres each unit of
+ * How many of the rush's guests are in flight at once. Each unit of
  * work opens a session of its own (Hyperdrive's local connection, packages/db/testing/
  * postgres-schema.ts), and the local server's sessions are shared and capped (max_connections 100):
  * 500 at once is refused as "too many clients" before any place is asked for. A deployment's

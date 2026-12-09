@@ -1,6 +1,6 @@
 // Stage 58 step 2 (ADR 0851): what approving and the differences cost. One approval of a hundred
 // entries of a hundred people, each changed (an overlap check, a guarded update and a notice
-// each), stays well under D1's 1,000 statements per invocation and binds at most 100 variables to
+// each), stays well under the 1,000 statements per invocation and binds at most 100 variables to
 // any statement (the local runtime enforces neither). The differences over 62 days for 30 people
 // counted by time, each with a year of entries and a year of shifts, read a fixed number of
 // statements, whatever the people or dates, and only the range's rows.
@@ -10,7 +10,7 @@ import { meterDatabase, type RawStatement, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
-/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+/** The meter (test/database.ts): statements and bound values. */
 const meter = meterDatabase();
 const metered = meter.db;
 const db = metered;
@@ -170,7 +170,7 @@ beforeAll(async () => {
 }, 600_000);
 
 describe("approving and the differences at size", () => {
-  it("one approval of a hundred changed entries stays under D1's limits", async () => {
+  it("one approval of a hundred changed entries stays under the limits", async () => {
     meter.reset();
     const ids = people.map((_, i) => `tme_wait${i}`);
     const day = dateOf(now - 86_400 - 3600);

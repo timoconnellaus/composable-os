@@ -396,7 +396,7 @@ describe("the claim on a room's cost with a long history", () => {
   });
 
   // The review of PR #336, finding 5: the room cost two reads a date; whether it is claimed is
-  // now read once a run, so it costs one read a date (D1 allows 1,000 queries an invocation, and
+  // now read once a run, so it costs one read a date (1,000 are allowed queries an invocation, and
   // a tick makes up to 100 dates, ADR 0500).
   it("a series' dates in the room read one more each than dates on a shared floor", async () => {
     const reads = async (values: Record<string, unknown>) => {

@@ -28,7 +28,6 @@ import {
 import { isGivenSecretName } from "../packages/db/src/registry-sealing.ts";
 import { CloudflareClient } from "../packages/release/src/cloudflare.ts";
 import { FakeCloudflare } from "../packages/release/src/testing/fake-cloudflare.ts";
-import { nodeSqliteEngine } from "../packages/release/src/testing/node-sqlite.ts";
 import {
   ALWAYS,
   adminEmailSecret,
@@ -98,7 +97,6 @@ function harness({
   const cf = new FakeCloudflare({
     token: TOKEN,
     accountId: ACCOUNT,
-    sql: nodeSqliteEngine,
     subdomain: SUBDOMAIN,
   });
   const api = new CloudflareClient({
@@ -649,7 +647,7 @@ test("fleet-install: its dry run says what is installed; for real it needs confi
   // A lookup that fails never lets an install run blind.
   const blind = harness({
     recorded: async () => {
-      throw new Error("D1 read refused");
+      throw new Error("the deployment's state could not be read");
     },
   });
   assert.equal(
@@ -986,7 +984,7 @@ test("confirm takes a domain as long as a hostname can be", async () => {
 test("the workflows: actions pinned by commit, no install script or preloaded code beside the fleet's secrets, the teardown only behind the marker", () => {
   const read = (name) =>
     readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), "utf8");
-  for (const name of ["fleet-operate.yml", "fleet-staging-check.yml", "client-db-proof.yml"]) {
+  for (const name of ["fleet-operate.yml", "fleet-staging-check.yml"]) {
     for (const m of read(name).matchAll(/uses:\s*(\S+)/g)) {
       assert.match(m[1], /@[0-9a-f]{40}$/, `${name}: ${m[1]}`);
     }
@@ -1818,7 +1816,7 @@ test("the fleet's connection string reaches cos alone, as COS_FLEET_DATABASE_URL
       assert.ok(h.written.masked.includes(secret), `${secret} was not masked`);
     }
   }
-  // Without the secret, cos gets no variable (a fleet on D1, until the switch).
+  // Without the secret, cos gets no variable (it asks for one, and refuses where it cannot ask).
   const h = harness();
   await h.run({ ENV: "staging", COMMAND: "client-list" });
   assert.equal(h.calls[0].env.COS_FLEET_DATABASE_URL, undefined);

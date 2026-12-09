@@ -1,5 +1,5 @@
 // Stage 39 step 4 (ADR 0753): the acceptance of a record, with the Jobs pack in the real host, its
-// tools run in the sandbox, real D1 and the fake provider's outbox for the copy.
+// tools run in the sandbox, real Postgres and the fake provider's outbox for the copy.
 //
 // What it shows, by the step's acceptance criteria: with no wording at the point the hand-over is
 // refused, and with it the tool answers a URL on the desk origin ending 15 minutes on (1); a
@@ -369,7 +369,7 @@ describe("starting the hand-over (AC 1, 2, 10, 11)", () => {
       variationId,
     );
     expect(row?.started_by).toBe(crew.id);
-    // A boolean on Postgres, 1 on D1.
+    // A boolean.
     expect(Number(row?.customer_present)).toBe(1);
     expect(row?.token_hash).not.toContain(tokenOf(started.url));
   });

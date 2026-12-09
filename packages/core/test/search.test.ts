@@ -9,7 +9,7 @@ import { context, createUser } from "./helpers.ts";
 
 let user: ActingUser;
 
-/** seedDatabase's D1 surface over the run's database (D1 or the file's Postgres schema). */
+/** seedDatabase's surface over the file's Postgres schema. */
 const seedTarget = {
   prepare: (sql: string) => rawSql.statement(sql),
   batch: (statements: unknown[]) => rawSql.batch(statements as RawStatement[]),

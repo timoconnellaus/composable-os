@@ -138,8 +138,7 @@ export async function loadEnabledAutomations(
       "a.removed_at",
       "a.owner_user_id",
     ])
-    // D1's partial index (core_automations_trigger_idx) is `WHERE enabled = 1 AND …`: SQLite uses
-    // it only for that literal form, which Postgres refuses on a boolean.
+    // The flags as booleans, as the partial index core_automations_trigger_idx writes them.
     .where(sql<boolean>`a.enabled AND a.paused_reason IS NULL AND a.removed_at IS NULL`)
     .where("a.trigger_type", "in", jsonList([...triggerTypes]))
     // A routine has no extension (ADR 0343).

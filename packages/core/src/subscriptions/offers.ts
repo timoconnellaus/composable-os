@@ -913,7 +913,7 @@ export async function listOffers(
     const subs = await ctx.db
       .selectFrom("core_subscription")
       .select(["id", "state", "created_at", "holder_person_id", "plan_object"])
-      // One bound parameter: a page holds up to 200 offers, past D1's 100 a statement.
+      // One bound parameter: a page holds up to 200 offers, past the 100 a statement.
       .where("holder_person_id", "in", jsonList(untaken.map((r) => r.person_id as string)))
       .where("state", "in", [...GIVING_STATES])
       .orderBy("created_at", "desc")

@@ -1,4 +1,4 @@
-// Provider keys never touch D1 (stage 7 AC 2, ADR 0151): ai.setProviderKey sends the key to the
+// Provider keys never touch the database (stage 7 AC 2, ADR 0151): ai.setProviderKey sends the key to the
 // Cloudflare API (Workers secrets or AI Gateway BYOK) and nothing in the database, the audit log
 // or the response holds it afterwards. Usage per role comes from AI Gateway's logs.
 
@@ -14,7 +14,7 @@ import {
 import { db, rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
-const KEY = "sk-live-NEVER-IN-D1-7f3a9c1e5b2d";
+const KEY = "sk-live-NEVER-IN-DB-7f3a9c1e5b2d";
 
 interface ApiCall {
   method: string;
@@ -101,7 +101,7 @@ const adminEnv = {
 };
 
 describe("provider keys", () => {
-  it("are stored as Workers secrets through the Cloudflare API and never written to D1", async () => {
+  it("are stored as Workers secrets through the Cloudflare API and never written to the database", async () => {
     const admin = await createUser("admin");
     const api = fakeCloudflareApi();
     const aiAdmin = cloudflareAiAdmin(adminEnv, { fetch: api.fetch, cache: null });
@@ -123,7 +123,7 @@ describe("provider keys", () => {
     expect(JSON.stringify(out)).not.toContain(KEY);
     const stored = await everyStoredValue();
     expect(stored).not.toContain(KEY);
-    expect(stored).not.toContain("NEVER-IN-D1");
+    expect(stored).not.toContain("NEVER-IN-DB");
     // The audit row records that a key was set, with the input redacted.
     const audit = await rawSql.first<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'ai.setProviderKey' AND user_id = ?",
@@ -135,7 +135,7 @@ describe("provider keys", () => {
     });
   });
 
-  it("go to AI Gateway BYOK by default when there is a gateway; D1 holds only the flag", async () => {
+  it("go to AI Gateway BYOK by default when there is a gateway; the database holds only the flag", async () => {
     const admin = await createUser("admin");
     const api = fakeCloudflareApi([], {
       storeId: "store-1",

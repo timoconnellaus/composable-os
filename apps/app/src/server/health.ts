@@ -1,4 +1,4 @@
-// GET /api/health: version, commit, D1 migration level, a cos-runner ping, and the rate limits.
+// GET /api/health: version, commit, schema version, a cos-runner ping, and the rate limits.
 import { identityProviderKind } from "@composable-os/auth";
 import { PUBLIC_LIMIT_BINDING_NAMES, PUBLIC_LIMIT_DOWN_NOTICE } from "@composable-os/core";
 import { type CrmDb, getMigrationLevel, type MigrationLevel } from "@composable-os/db";
@@ -7,7 +7,7 @@ import { readPostgresRegistryStamp } from "@composable-os/db/postgres-fleet";
 import { runner } from "./runner.ts";
 
 export interface HealthEnv {
-  /** The D1 binding, or the client's handle on a fleet on Postgres (stage 67 step 10). */
+  /** The client's database handle (stage 67 step 10). */
   DB: CrmDb;
   /** The installed release (stage 8); empty for a source deploy. */
   COS_RELEASE_VERSION?: string;

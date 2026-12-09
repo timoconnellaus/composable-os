@@ -226,7 +226,7 @@ describe("matching and writing", () => {
 });
 
 describe("sharing levels", () => {
-  it("full shares a snippet in D1 and the body in blob storage", async () => {
+  it("full shares a snippet in the database and the body in blob storage", async () => {
     const conn = await connection(alice, "full");
     const m = mail();
     const out = await ingest(alice, conn, [m]);
@@ -426,7 +426,7 @@ describe("job-change signals", () => {
 
 describe("rows read", () => {
   const meter = meterDatabase();
-  /** seedDatabase's D1 surface over the run's database (D1 or the file's Postgres schema). */
+  /** seedDatabase's surface over the file's Postgres schema. */
   const seedTarget = {
     prepare: (sql: string) => rawSql.statement(sql),
     batch: (statements: unknown[]) => rawSql.batch(statements as RawStatement[]),

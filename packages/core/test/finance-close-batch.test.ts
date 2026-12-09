@@ -376,7 +376,7 @@ describe("what one close may hold (the review of PR #337)", () => {
     data: { orders: "o".repeat(bytes) },
   });
 
-  it("chunks rows by bytes as well as by count, so no parameter nears D1's 2 MB", async () => {
+  it("chunks rows by bytes as well as by count, so no parameter nears the 2 MB", async () => {
     // 500 rows of 10 KB: by count one statement, by bytes five or more.
     const out = await plan({ ...empty, rows: Array.from({ length: 500 }, () => row(10_000)) });
     const inserts = out.statements.filter((q) =>

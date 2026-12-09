@@ -2,7 +2,7 @@
 // holds the registry as a schema of its own (`registry`) and every client as a schema
 // (`c_<client id>`), reached through one Hyperdrive binding. This module names the schemas, makes
 // the database ready, makes and drops a client's schema, opens a client's handle and reads the
-// registry. Built beside the D1 path (the REGISTRY binding, ClientDb) and chosen by configuration
+// registry. Chosen by configuration
 // (`COS_REGISTRY = "postgres"`, client-environment.ts) until the switch (step 14).
 //
 // - **A schema's name is the registry's rule, never input:** `clientSchemaName` of a client id
@@ -353,7 +353,7 @@ export async function readPostgresWebHostname(
   return result.rows[0] ?? null;
 }
 
-/** A client's record and status, as `readClient` (registry-writes.ts) reads it from D1; null when none. */
+/** A client's record and status, as `readClient` (registry-writes.ts) reads it; null when none. */
 export async function readPostgresClient(
   registry: CrmDb,
   id: ClientId,

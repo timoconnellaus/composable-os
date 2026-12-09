@@ -1,4 +1,4 @@
-// Assistant memory (ADR 0342): the memory.* and teamMemory.* operations against real D1 with a
+// Assistant memory (ADR 0342): the memory.* and teamMemory.* operations against real Postgres with a
 // scripted judge. Covers the judged path, the fallback when the judge is off or cannot answer,
 // customer facts, conditional lines, what a turn sends (block, pending, tail), the fold, agents,
 // team governance and erase.

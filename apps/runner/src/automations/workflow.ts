@@ -37,7 +37,7 @@ import {
 /** A run takes at most this many steps (Workflows allows 10,000 per instance). */
 export const MAX_ADVANCES = 200;
 
-/** Retries for an advance: a transient failure (a D1 hiccup, an isolate restart) is retried. */
+/** Retries for an advance: a transient failure (a database hiccup, an isolate restart) is retried. */
 export const ADVANCE_RETRIES = {
   retries: { limit: 3, delay: "5 seconds", backoff: "exponential" },
   timeout: "2 minutes",

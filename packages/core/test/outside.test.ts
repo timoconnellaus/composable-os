@@ -3,7 +3,7 @@ import { jsonColumn, tableColumns } from "@composable-os/db";
 // (the fake booking system, and the file source) and planned into one batch that replaces the copy
 // of their kind; matching by address, never merged; links by hand kept across loads; erased
 // addresses and refs keeping nothing; who may read and change any of it; and every read empty with
-// no list at all. Against real D1.
+// no list at all. Against real Postgres.
 import {
   directSession,
   FakeBookingSystem,

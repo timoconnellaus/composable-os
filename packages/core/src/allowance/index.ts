@@ -10,8 +10,8 @@
 //      live, its Person is in the Trash, or it is not valid at the spender's time.
 //
 // Either refusal fails the batch, so nothing in it is applied, the spender's own write included.
-// D1 runs one statement at a time per database, so concurrent spends cannot both take the last
-// use. A give-back is two statements (the counter down by what the spender's open use counted,
+// The counter's row is locked by the first spend's UPDATE, so concurrent spends cannot both take
+// the last use. A give-back is two statements (the counter down by what the spender's open use counted,
 // then the use marked returned), idempotent: the second time no open use matches.
 //
 // A holder's terms are derived in SQL from its stored record (`termsSyncStatements`), queued after

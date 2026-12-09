@@ -14,7 +14,6 @@ import { fileURLToPath } from "node:url";
 import { defineHost } from "../packages/product/src/index.ts";
 import { CloudflareClient } from "../packages/release/src/cloudflare.ts";
 import { FakeCloudflare } from "../packages/release/src/testing/fake-cloudflare.ts";
-import { nodeSqliteEngine } from "../packages/release/src/testing/node-sqlite.ts";
 import { databaseUrlSecrets, githubMask, sanitize as operateSanitize } from "./fleet-operate.mjs";
 import {
   CLAIM_SCHEMA,
@@ -79,7 +78,6 @@ function world() {
   const cf = new FakeCloudflare({
     token: TOKEN,
     accountId: ACCOUNT,
-    sql: nodeSqliteEngine,
     subdomain: "secret-subdomain",
     zones: [{ id: ZONE, name: "fleet.example", status: "active" }],
   });
@@ -108,6 +106,16 @@ const ownClass = (className) => ({
   class_name: className,
 });
 
+/** A Hyperdrive configuration's origin, as the fake keeps it (never connected to). */
+const ORIGIN = {
+  scheme: "postgres",
+  host: "db.example.test",
+  port: 5432,
+  database: "cos",
+  user: "owner",
+  password: "not-a-real-password",
+};
+
 /** What an install of the run's fleet makes, and things of another product's beside it. */
 async function seed(cf, api, prefix = PREFIX) {
   // As the first real run left them: the app binds its fan-out queue to send to it, and consumes
@@ -129,10 +137,6 @@ async function seed(cf, api, prefix = PREFIX) {
       },
     ]),
   );
-  cf.scripts.set(
-    `${prefix}-client-db-staging`,
-    script(`${prefix}-client-db-staging`, [ownClass("ClientDb")]),
-  );
   cf.scripts.set(`${prefix}-operator-staging`, script(`${prefix}-operator-staging`));
   // The fleet's email-send gatekeeper (ADR 0618, "A fleet's gatekeepers"), with its own class.
   cf.scripts.set(
@@ -143,9 +147,9 @@ async function seed(cf, api, prefix = PREFIX) {
     ]),
   );
   cf.scripts.set("crm-app", script("crm-app", [ownClass("ParkingLedger")]));
-  await api.createD1(ACCOUNT, `${prefix}-registry-staging`);
-  await api.createD1(ACCOUNT, `${prefix}-staging`);
-  await api.createD1(ACCOUNT, "crm");
+  // The fleet's Hyperdrive configuration, named as its database is, and another product's.
+  await api.createHyperdrive(ACCOUNT, `${prefix}-staging`, ORIGIN);
+  await api.createHyperdrive(ACCOUNT, "crm", ORIGIN);
   await api.createR2(ACCOUNT, `${prefix}-exports-staging`);
   await api.createR2(ACCOUNT, `${prefix}-blobs-staging`);
   await api.createR2(ACCOUNT, "crm-blobs");
@@ -210,7 +214,7 @@ async function seed(cf, api, prefix = PREFIX) {
 
 const others = (cf) => ({
   scripts: [...cf.scripts.keys()].filter((n) => !owned(n, PREFIX)),
-  d1: [...cf.d1.values()].map((d) => d.name).filter((n) => !owned(n, PREFIX)),
+  hyperdrive: [...cf.hyperdrive.values()].map((h) => h.name).filter((n) => !owned(n, PREFIX)),
   r2: [...cf.r2].filter((n) => !owned(n, PREFIX)),
   queues: [...cf.queues.values()].map((q) => q.name).filter((n) => !owned(n, PREFIX)),
   workflows: [...cf.workflows.keys()].filter((n) => !owned(n, PREFIX)),
@@ -388,12 +392,10 @@ test("the inventory lists every kind the run made, its Durable Object namespaces
   assert.deepEqual(unlisted, []);
   assert.deepEqual(items.map((i) => `${i.kind} ${i.name}`).sort(), [
     "container_application cosstg-123-checks-staging-checkscontainer",
-    "d1 cosstg-123-registry-staging",
-    "d1 cosstg-123-staging",
     "domain alpha-admin.cosstg-123.fleet.example",
     "durable_object cosstg-123-app-staging_ParkingLedger",
-    "durable_object cosstg-123-client-db-staging_ClientDb",
     "durable_object cosstg-123-gatekeeper-email-send-staging_EmailSendGatekeeper",
+    "hyperdrive cosstg-123-staging",
     "kv cosstg-123-oauth-staging",
     "queue cosstg-123-app-fanout-staging",
     "queue cosstg-123-app-fanout-staging-dlq",
@@ -401,7 +403,6 @@ test("the inventory lists every kind the run made, its Durable Object namespaces
     "r2 cosstg-123-blobs-staging",
     "r2 cosstg-123-exports-staging",
     "worker cosstg-123-app-staging",
-    "worker cosstg-123-client-db-staging",
     "worker cosstg-123-gatekeeper-email-send-staging",
     "worker cosstg-123-operator-staging",
     "worker cosstg-123-runner-staging",
@@ -446,7 +447,7 @@ test("teardown deletes all of it (buckets emptied first, namespaces with their W
       `${PREFIX}-routine-delivery-staging ← ${PREFIX}-runner-staging`,
     ],
   );
-  assert.equal(result.deleted.filter((d) => d.kind !== "consumer").length, 17);
+  assert.equal(result.deleted.filter((d) => d.kind !== "consumer").length, 15);
   // In order: the consumers, the domain before its Worker, the container application before its
   // Worker, the Workers before what they bound.
   assert.equal(result.deleted[0].kind, "consumer");
@@ -636,7 +637,7 @@ test("a namespace that outlives its Worker's deletion is what is left, and the c
   const { cf, api } = world();
   await seed(cf, api);
   cf.failOn = (method, path) =>
-    method === "DELETE" && path.endsWith(`/scripts/${PREFIX}-client-db-staging`)
+    method === "DELETE" && path.endsWith(`/scripts/${PREFIX}-gatekeeper-email-send-staging`)
       ? refuse(10000, "internal error", 500)
       : undefined;
   let written = "";
@@ -652,15 +653,18 @@ test("a namespace that outlives its Worker's deletion is what is left, and the c
     },
   });
   assert.equal(code, 1);
-  assert.match(written, /durable_object `cosstg-123-client-db-staging_ClientDb`/);
+  assert.match(
+    written,
+    /durable_object `cosstg-123-gatekeeper-email-send-staging_EmailSendGatekeeper`/,
+  );
 });
 
 test("teardown names what it could not delete and what is left, the account cut out, and the command fails (review of #541, F8)", async () => {
   const { cf, api } = world();
   await seed(cf, api);
-  const registry = [...cf.d1].find(([, d]) => d.name === `${PREFIX}-registry-staging`)[0];
+  const config = [...cf.hyperdrive].find(([, h]) => h.name === `${PREFIX}-staging`)[0];
   cf.failOn = (method, path) =>
-    method === "DELETE" && path.endsWith(`/d1/database/${registry}`)
+    method === "DELETE" && path.endsWith(`/hyperdrive/configs/${config}`)
       ? refuse(7500, "internal error", 500)
       : undefined;
   let written = "";
@@ -677,10 +681,10 @@ test("teardown names what it could not delete and what is left, the account cut 
   });
   assert.equal(code, 1);
   assert.match(written, /Could not delete \(1\):/);
-  assert.match(written, /d1 `cosstg-123-registry-staging`: .*internal error/);
-  assert.match(written, /Still there with the prefix \(1\):\*\* d1 `cosstg-123-registry-staging`/);
+  assert.match(written, /hyperdrive `cosstg-123-staging`: .*internal error/);
+  assert.match(written, /Still there with the prefix \(1\):\*\* hyperdrive `cosstg-123-staging`/);
   // Cloudflare's error names the call's path, which names the account: never written.
-  assert.match(written, /\/accounts\/\*\*\*\/d1/);
+  assert.match(written, /\/accounts\/\*\*\*\/hyperdrive/);
   assert.ok(!written.includes(ACCOUNT));
   assert.equal((await inventory(api, ACCOUNT, PREFIX)).items.length, 1);
 });
@@ -717,33 +721,33 @@ test("a kind that cannot be listed fails the teardown, said first, never 'nothin
 test("where a kind cannot be listed, teardown deletes the run's recorded names of a kind deleted by name, never another's, and never by a recorded id (review of #541, F7)", async () => {
   const { cf, api } = world();
   await seed(cf, api);
-  // The token cannot list Workers, Custom Domains or D1 (but could delete them).
+  // The token cannot list Workers, Custom Domains or Hyperdrive (but could delete them).
   cf.failOn = (method, path) =>
     method === "GET" &&
     (path.endsWith("/workers/scripts") ||
       path.endsWith("/workers/domains") ||
-      path.endsWith("/d1/database"))
+      path.endsWith("/hyperdrive/configs"))
       ? refuse(10000, "Authentication error")
       : undefined;
-  const crm = [...cf.d1].find(([, d]) => d.name === "crm")[0];
+  const crm = [...cf.hyperdrive].find(([, h]) => h.name === "crm")[0];
   const runs = cf.domains.find((d) => d.hostname.startsWith(`alpha-admin.${PREFIX}.`));
   const recorded = [
     { kind: "worker", name: "crm-app", id: "crm-app" },
     { kind: "worker", name: `${PREFIX}-app-staging`, id: `${PREFIX}-app-staging` },
     // A run's name with another's id (a damaged ledger): deleting by that id would delete crm.
-    { kind: "d1", name: `${PREFIX}-staging`, id: crm },
+    { kind: "hyperdrive", name: `${PREFIX}-staging`, id: crm },
     { kind: "domain", name: runs.hostname, id: runs.id },
     { kind: "domain", name: `callback.${PREFIX}.fleet.example` },
   ];
   const result = await teardown(api, ACCOUNT, PREFIX, recorded);
   assert.ok(!cf.scripts.has(`${PREFIX}-app-staging`));
   assert.ok(cf.scripts.has("crm-app"));
-  assert.ok([...cf.d1.values()].some((d) => d.name === "crm"));
+  assert.ok([...cf.hyperdrive.values()].some((h) => h.name === "crm"));
   // Those deleted by id are not deleted from the ledger: named, and the teardown is not clean.
   assert.deepEqual(result.failed.map((f) => `${f.kind} ${f.name}`).sort(), [
-    `d1 ${PREFIX}-staging`,
     `domain alpha-admin.${PREFIX}.fleet.example`,
     `domain callback.${PREFIX}.fleet.example`,
+    `hyperdrive ${PREFIX}-staging`,
   ]);
   assert.match(result.failed[0].error, /cannot be checked against its name/);
   assert.ok(cf.domains.some((d) => d.hostname === "crm.fleet.example"));
@@ -838,17 +842,10 @@ test("a run that fails half-way: the later steps are skipped, the summary says w
       return { code: 0, out: "Wrote the staging deployment's keys", ms: 5 };
     }
     if (args[0] === "fleet" && args[1] === "install") {
+      // The seed makes the fleet's Hyperdrive configuration.
       await seed(cf, api);
       for (const schema of ["cos_empty", "deployment", "extensions", "registry"])
         db.schemas.add(schema);
-      await api.createHyperdrive(ACCOUNT, `${PREFIX}-staging`, {
-        scheme: "postgres",
-        host: "db.example",
-        port: 5432,
-        database: "check",
-        user: "owner",
-        password: "not-a-real-password",
-      });
       cf.scripts.set(
         `${PREFIX}-app-staging`,
         script(`${PREFIX}-app-staging`, [
@@ -913,7 +910,7 @@ test("a run that fails half-way: the later steps are skipped, the summary says w
   assert.match(summary, /\| 2\. cos client add, two clients \| \*\*fail\*\* \|/);
   assert.match(summary, /\| 3\. Requests.* \| skipped \| {2}\| needs add \|/);
   const ledger = JSON.parse(readFileSync(join(dir, "ledger.json"), "utf8"));
-  assert.ok(ledger.some((i) => i.kind === "d1" && i.name === `${PREFIX}-registry-staging`));
+  assert.ok(ledger.some((i) => i.kind === "hyperdrive" && i.name === `${PREFIX}-staging`));
   assert.ok(!ledger.some((i) => i.name === "crm"));
   assert.equal(db.claim, PREFIX);
   const before = others(cf);
@@ -1921,7 +1918,9 @@ test("what a failure needed, said plainly; secrets cut out; cos's list and expor
     /zone/,
   );
   assert.match(
-    explainFailure("GET /accounts/x/d1/database failed (HTTP 403): 10000: Authentication error"),
+    explainFailure(
+      "GET /accounts/x/hyperdrive/configs failed (HTTP 403): 10000: Authentication error",
+    ),
     /permission/,
   );
   assert.equal(explainFailure("Error: something else"), null);
@@ -2725,7 +2724,7 @@ test("the database's connection string: out of the environment first, given to c
   assert.ok(!/postgres(ql)?:\/\//.test(logged.find((l) => l.startsWith("$ cos")) ?? ""));
 });
 
-test("a Postgres export reads as a D1 one: each row by its table, the client's own schema name taken out, an import compared row for row", () => {
+test("a Postgres export reads as the statements of an export: each row by its table, the client's own schema name taken out, an import compared row for row", () => {
   const part = (client, notes = "line one\nline two") => ({
     format: PG_EXPORT_FORMAT,
     id: "x",

@@ -1,6 +1,6 @@
 // Record embeddings for semantic search (ADR 0154).
 //
-//   write (pipeline) ──► core_embedding_queue (same D1 batch as the change)
+//   write (pipeline) ──► core_embedding_queue (same batch as the change)
 //                              │  drained after the commit (waitUntil) and by the cron
 //                              ▼
 //   drainEmbeddingQueue: text per record ─► SHA-256 ─► unchanged? skip : embed (batches of ≤100)
@@ -500,7 +500,7 @@ async function embedRows(
         })),
       );
       result.embedded += batch.length;
-      // One JSON parameter, so a batch of any size stays under D1's 100 bound variables.
+      // One JSON parameter, so a batch of any size stays under the 100 bound variables.
       const json = JSON.stringify(batch.map((b) => [b.object, b.id, b.vectorId, b.hash]));
       statements.push(
         sql`INSERT INTO core_embedding (object_type, record_id, vector_id, text_hash, model, embedded_at)

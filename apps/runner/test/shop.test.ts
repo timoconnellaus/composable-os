@@ -1,6 +1,6 @@
 // Stage 37, build step 5: the Shop pack (packs/shop) in the real host. Its source is installed the
 // way a product that lists the pack installs it (a shipped extension, committed to the workspace
-// and run in the sandbox), with real D1, the real payments gatekeeper and its fake provider's
+// and run in the sandbox), with real Postgres, the real payments gatekeeper and its fake provider's
 // page. Steps 1 and 3's host rules do the work; the pack only declares them.
 //
 // What is checked: the pack installs with its seeded delivery options and its stockroom role; the

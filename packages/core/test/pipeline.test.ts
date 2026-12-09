@@ -1,4 +1,4 @@
-// The invocation pipeline against real D1: role and actor checks, gate (preset + floor), audit rows
+// The invocation pipeline against real Postgres: role and actor checks, gate (preset + floor), audit rows
 // with field diffs, timeline-worthy system activities, and atomic commit.
 import { jsonColumn } from "@composable-os/db";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";

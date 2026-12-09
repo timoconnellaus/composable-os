@@ -923,7 +923,7 @@ describe("consent to be contacted", { timeout: 60_000 }, () => {
   });
 
   it("a held reminder the member stopped while it waited is skipped when a person approves it", async () => {
-    // Gatekeeper actions apply in order. D1's storage is reset per test; the Postgres run keeps
+    // Gatekeeper actions apply in order. The Postgres run keeps
     // one schema for the file, where an earlier test's held email still waits on this sender:
     // it is turned down first, so this test's is the first waiting.
     const leftover = await rawSql.all<{ id: string }>(

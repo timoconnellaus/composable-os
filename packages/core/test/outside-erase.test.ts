@@ -1,10 +1,10 @@
 // Stage 65 step 10 (ADR 0926): erase, merge, purge and removal reaching the booking system's copy.
 // A Person with a full outside copy (linked by address and by staff, a coach with their address,
 // an outside person on their address waiting in To match, a candidate in someone else's match,
-// memberships, passes, bookings) is erased, and then nothing of theirs is readable anywhere, in D1
+// memberships, passes, bookings) is erased, and then nothing of theirs is readable anywhere, in the database
 // or blob storage, while a bystander's copy is untouched; no later load, link by address or link by
 // hand brings them back, by ref or by address. Merge moves links without losing, doubling or
-// misattaching one; removal is a person's with bookingSystem:manage, never an AI's. Against real D1.
+// misattaching one; removal is a person's with bookingSystem:manage, never an AI's. Against real Postgres.
 
 import { catalogue, jsonColumn } from "@composable-os/db";
 import {

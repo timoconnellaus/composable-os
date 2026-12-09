@@ -1,5 +1,5 @@
 // Stage 39 step 8 (ADR 0757): `billable`, a job's lines invoiced by stage 35's invoices, with the
-// real Jobs pack installed as a product installs it and real D1.
+// real Jobs pack installed as a product installs it and real Postgres.
 //
 // By step 8's acceptance criteria: "Invoice this job" makes a draft of a fixed-price job's approved
 // estimate and variation lines (a time and materials job's labour and material lines), priced from

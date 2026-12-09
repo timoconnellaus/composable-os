@@ -31,9 +31,9 @@ type Db = Kysely<CoreDatabase>;
 export const LINK_SUBJECT = "Linked to the booking system's list";
 
 /**
- * The most a list of values bound as one JSON text may hold, in bytes: well under D1's 100 KB
+ * The most a list of values bound as one JSON text may hold, in bytes: well under the 100 KB
  * statement and 2 MB string (stage 65 step 4's review, M2), so a large list is read in a few
- * statements, never one too big for D1.
+ * statements, never one too big for the database.
  */
 export const MAX_JSON_PARAM = 90_000;
 
@@ -183,9 +183,9 @@ export async function droppedOf(
     })),
   );
   const hashes = [...refHashes.map((h) => h.hash), ...addressHashes.map((h) => h.hash)];
-  // One JSON parameter a read (D1 binds at most 100), each at most 90 KB. A list too long for a few
+  // One JSON parameter a read (at most 100 bound), each at most 90 KB. A list too long for a few
   // such reads reads the suppressions whole instead, in one statement: the table holds erased
-  // people only (the review, M2: no parameter past D1's limits, and few statements).
+  // people only (the review, M2: no parameter past the limits, and few statements).
   const parts = boundedChunks(hashes);
   const suppressed = new Set(
     (parts.length > WHOLE_TABLE_AFTER
@@ -367,7 +367,7 @@ export async function unlinkedOf(
 
 /**
  * An insert of `rows` (each keyed by column name) as one JSON parameter a statement, at most `count`
- * rows and `max` bytes of JSON each: `INSERT INTO t (cols) SELECT … FROM json_each(?)` on D1; on
+ * rows and `max` bytes of JSON each: through
  * Postgres `jsonb_populate_recordset`, which reads each key as its column's own type (a flag,
  * a number, an instant, a date, JSON), with `fixed` written into every row. A flag is written as a
  * JavaScript boolean, a JSON column's value as the value itself on Postgres (not its text).

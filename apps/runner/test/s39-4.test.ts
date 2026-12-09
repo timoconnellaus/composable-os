@@ -1,5 +1,5 @@
 // Stage 39 step 4 (docs/stages/39-jobs.md, "Step 4: acceptance of a record"): the Jobs pack's
-// hand-over tools and the office's record on the customer's word, in the real host with real D1.
+// hand-over tools and the office's record on the customer's word, in the real host with real Postgres.
 // The page itself (opening the URL, approving, declining, signing off) is the e2e scenario's.
 // All names and text here are fixture text.
 

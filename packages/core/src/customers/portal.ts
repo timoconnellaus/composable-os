@@ -115,7 +115,7 @@ export async function portalOf(
   let paysSubscription = false;
   for (let at = 0; at < checks.length; at += CHECKS_PER_STATEMENT) {
     const part = checks.slice(at, at + CHECKS_PER_STATEMENT);
-    // One row of EXISTS columns, not a compound SELECT: D1 limits a compound's terms.
+    // One row of EXISTS columns, not a compound SELECT: SQLite limited a compound's terms.
     const row = (
       await sql<Record<string, number>>`SELECT ${sql.join(
         part.map((check, i) => sql`${check.query} AS ${sql.ref(`c${i}`)}`),

@@ -47,7 +47,7 @@ import {
 
 /**
  * The most lines a document holds: an order's (an issued invoice is one order line per line,
- * stage 35 step 3), so every draft can be issued, and every write of one stays far inside D1's
+ * stage 35 step 3), so every draft can be issued, and every write of one stays far inside the
  * limits.
  */
 export const DOCUMENT_MAX_LINES = ORDER_MAX_LINES;

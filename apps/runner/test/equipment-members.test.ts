@@ -1,5 +1,5 @@
 // Stage 59 step 5 (ADR 0862, amended): what members see of the Equipment pack and the one thing
-// they write, in the real host with real D1, the pack's tools run in the sandbox.
+// they write, in the real host with real Postgres, the pack's tools run in the sandbox.
 //
 // What it shows: a signed-in member reports a fault on a listed item through reportFaultAsMember
 // (the reviewed customer write): the host sets them as the reporter, the item stays in service, and

@@ -8,7 +8,7 @@
 // sets); a dry run writes nothing; a bad folder stops before any write, each problem with its file
 // and line; a re-run makes nothing twice; a coach's edit since is kept; what the import brings in
 // starts no automation and sends no message; a member reads their own imported training; one
-// batch of 25 sets stays far inside D1's limits.
+// batch of 25 sets stays far inside the limits.
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -465,7 +465,7 @@ describe("cos programs import against the real host", () => {
     expect(made.flatMap((m) => matchNotificationRoutes(m, [route]))).toHaveLength(1);
   });
 
-  it("one call's batch of 25 sets stays far inside D1's statement and bound-value limits", async () => {
+  it("one call's batch of 25 sets stays far inside the statement and bound-value limits", async () => {
     const batches: { statements: number; maxBound: number }[] = [];
     const counting: CrmDb = {
       query: db.query,
@@ -505,7 +505,7 @@ describe("cos programs import against the real host", () => {
     );
     expect(out.results.every((r: { outcome: string }) => r.outcome === "created")).toBe(true);
     const biggest = batches.reduce((a, b) => (b.statements > a.statements ? b : a));
-    // D1 runs at most 1,000 statements an invocation, each with at most 100 bound values. One
+    // A call runs at most 1,000 statements an invocation, each with at most 100 bound values. One
     // call is one batch of about 4 statements a set (105 for 25 when this was written): the door's
     // 25 records a call keep it there whatever the folder's size.
     expect(batches).toHaveLength(1);

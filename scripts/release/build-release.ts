@@ -78,7 +78,6 @@ import { collectClientKit } from "./client-kit.ts";
 import {
   generateManifest,
   readDeployablePackages,
-  readMigrations,
   readPostgresFiles,
   type WorkerBuild,
 } from "./manifest-lib.ts";
@@ -365,7 +364,6 @@ async function buildOne(
     rmSync(scratch, { recursive: true, force: true });
   }
 
-  const migrations = readMigrations(ROOT);
   const manifest = await generateManifest(
     {
       root: ROOT,
@@ -378,7 +376,6 @@ async function buildOne(
       imagesPushed: args["images-pushed"] === true,
     },
     builds,
-    migrations,
   );
   assertUnresolved(manifest);
   // The client kit (stage 24): template, skills, blocks and the API contract. Its packs.json is
@@ -411,8 +408,6 @@ async function buildOne(
   ];
   for (const [sha, bytes] of moduleBlobs) entries.push({ path: `modules/${sha}`, bytes });
   for (const [hash, bytes] of assetBlobs) entries.push({ path: `assets/${hash}`, bytes });
-  for (const [name, sql] of migrations)
-    entries.push({ path: `migrations/${name}`, bytes: enc.encode(sql) });
   for (const [path, bytes] of kit) entries.push({ path: `client/${path}`, bytes });
   for (const [name, sql] of postgres) {
     entries.push({ path: `postgres/${name}`, bytes: enc.encode(sql) });
@@ -434,7 +429,7 @@ async function buildOne(
   writeFileSync(join(out, names.sums), sums);
   console.log(
     `\n${product.label} ${version}: ${manifest.workers.length} Workers, ${moduleBlobs.size} modules, ` +
-      `${assetBlobs.size} assets, ${migrations.length} migrations -> ${relative(process.cwd(), out)}\n${sums}`,
+      `${assetBlobs.size} assets, ${postgres.size} Postgres files -> ${relative(process.cwd(), out)}\n${sums}`,
   );
 }
 

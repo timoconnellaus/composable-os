@@ -92,13 +92,13 @@ export const COOL_OFF_RELEASE_STEP = 15;
 const COOL_OFF_RELEASES_A_TICK = 1;
 /** Uses read per page by a release step; it reads pages until it has a step's worth to release. */
 const RELEASE_PAGE = 200;
-/** The most pages one step reads (its statements stay far under D1's 1,000). */
+/** The most pages one step reads (its statements stay far under the 1,000). */
 const RELEASE_PAGES = 10;
 /** After this many failed release steps admins are told and they stop. */
 const RELEASE_FAILURES_MAX = 3;
 /** A summary email claimed this long ago and not settled is tried again (with its key), once. */
 const MAIL_STUCK_MS = 10 * 60_000;
-/** D1 binds at most 100 values a statement. */
+/** At most 100 bound values a statement. */
 const CHUNK = 90;
 
 /** Why cooling off is not offered for a subscription. */
@@ -1864,7 +1864,7 @@ export interface CoolOffSweepOptions {
  * The minute cron's step: nothing when nothing is due (cheap reads, no operation, no audit row);
  * else at most one `subscription.coolOffRelease` (the cooled-off membership whose bookings ahead
  * have waited longest), then `subscription.coolOffSweep`. One release step a tick keeps the whole
- * scheduled invocation, beside the minute's other work, far under D1's 1,000 statements: a step
+ * scheduled invocation, beside the minute's other work, far under the 1,000 statements: a step
  * is bounded (`COOL_OFF_RELEASE_STEP` bookings), and the sweep is bounded (`COOL_OFF_SWEEP_BATCH`
  * of each kind). A release step that fails `RELEASE_FAILURES_MAX` times in a row tells admins and
  * stops (the summary then says the business will cancel the rest).

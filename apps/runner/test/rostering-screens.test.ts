@@ -623,13 +623,13 @@ describe("who is counted, everyone (x.rostering.payBases)", () => {
   });
 });
 
-// --- What one call reads (ADR 0629: a D1 call runs at most 1,000 queries) -------------------------
+// --- What one call reads (ADR 0629: a call runs at most 1,000 queries) ----------------------------
 
-/** Well under D1's 1,000 a call, for the largest input each takes. */
+/** Well under 1,000 statements a call, for the largest input each takes. */
 const CEILING = 250;
 
 describe("what one call reads, at the largest input (ADR 0629)", () => {
-  it("planCheck, candidates, patterns, week, people and payBases each stay well under D1's limit", async () => {
+  it("planCheck, candidates, patterns, week, people and payBases each stay well under the limit", async () => {
     // A business's worth of staff and patterns, every one on the plans.
     const staffers: ActingUser[] = [];
     for (let i = 0; i < 110; i++) staffers.push(await account(`Load ${i} ${unique("")}`, "member"));

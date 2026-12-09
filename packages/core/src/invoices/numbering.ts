@@ -1,7 +1,7 @@
 // Numbering (stage 35, ADR 0730): one series each for quotes, invoices and credit notes
 // (core_document_counter). A number is given in the batch that sends a quote or issues an invoice
 // or a credit note, by SQL against the series row, never read first and written later: two issues
-// at once are serialised by D1 and get consecutive numbers, and a batch that fails uses none. A
+// at once are serialised by the database and get consecutive numbers, and a batch that fails uses none. A
 // human admin sets a series' prefix and next number (it only goes up) naming the version they read.
 import type { CoreDatabase } from "@composable-os/db";
 import { type Compilable, type Kysely, sql } from "kysely";

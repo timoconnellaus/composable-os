@@ -33,7 +33,7 @@ let reg: CrmDb;
 
 const raw = (text: string, parameters: unknown[] = []) => CompiledQuery.raw(text, parameters);
 
-/** A many-client host on Postgres: the binding and the switch, no D1 registry. */
+/** A many-client host on Postgres: the binding and the switch, no other registry. */
 const host = {
   HYPERDRIVE: env.HYPERDRIVE,
   COS_REGISTRY: "postgres",

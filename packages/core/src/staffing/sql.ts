@@ -41,10 +41,10 @@ import {
 } from "../extensions/triggers.ts";
 
 /**
- * A pack's date-and-time column or expression (ISO text on D1, `timestamptz` on Postgres; the
+ * A pack's date-and-time column or expression (`timestamptz`, or ISO text; the
  * cast reads either) as whole unix seconds, as SQL text, for the staffing reads that hold a
  * handle rather than a StaffedTables (`unixSeconds` in extensions/triggers.ts is the triggers').
- * Until the switch (stage 67 step 14) the SQLite arm stays beside it; the switch keeps Postgres's.
+
  */
 export function epochSeconds(expr: string): string {
   return `CAST(floor(extract(epoch FROM CAST(${expr} AS timestamptz))) AS bigint)`;
@@ -268,7 +268,7 @@ const inLockedPeriod = (expr: string) =>
 /**
  * The pay lock (stage 45 step 6, ADR 0627): a shift whose start is inside a locked pay period
  * keeps its person, its times, its kind and whether it is live (in a live state and out of the
- * Trash), for every writer, so a locked period's lines always agree with the roster. D1 runs with
+ * Trash), for every writer, so a locked period's lines always agree with the roster. SQLite ran with
  * recursive triggers off: a REPLACE (an insert) or an UPDATE OR REPLACE (an id change) that would
  * delete a locked shift's row without a delete trigger is refused before it runs. On the account's
  * table (a coach profile), the account of a profile on a locked shift does not change, and a
@@ -526,8 +526,8 @@ export function createStaffedTriggers(t: StaffedTables): string[] {
  * Trash, in that statement; each shift's own triggers then derive its claim, and core_staff_time's
  * refuse the whole statement when one would overlap another of its person's. On the shift's table:
  * inserted, pointed at another record, or its own copies written by some other path, they are
- * copied from its record again. Only rows that differ are written, so the two never loop (and D1
- * runs with recursive triggers off; Postgres fires the copy's own triggers, which find nothing
+ * copied from its record again. Only rows that differ are written, so the two never loop (Postgres
+ * fires the copy's own triggers, which find nothing
  * left to write).
  */
 function createTimesTriggers(t: StaffedTables): string[] {

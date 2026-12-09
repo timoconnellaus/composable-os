@@ -1,15 +1,11 @@
 // Operation errors from the database's error normal form (stage 67 step 2). errors.ts maps a rule
 // code or a unique key to the operation error it has always given (its table, REFUSALS), so the
-// same failure gives the same code, message and details whether it came from SQLite's message (the
-// D1 run, until the switch) or from the Postgres handle's DatabaseError. This file runs in both runs
-// (vitest.postgres.config.ts): its database cases fail one real write on whichever database it has.
+// same failure gives the code, message and details it gave on SQLite, from the Postgres handle's
+// DatabaseError. Its database cases fail one real write.
 import { DatabaseError, type DatabaseFailure } from "@composable-os/db/errors";
 import { describe, expect, it } from "vitest";
 import { ConflictError, MAPPED_RULE_CODES, ruleRaised, toOperationError } from "../src/errors.ts";
 import { rawSql } from "./database.ts";
-
-const sqlite = (said: string, result = "SQLITE_CONSTRAINT_TRIGGER") =>
-  new Error(`D1_ERROR: ${said}: SQLITE_CONSTRAINT (extended: ${result})`);
 
 const postgres = (failure: DatabaseFailure) => new DatabaseError(failure);
 
@@ -22,12 +18,12 @@ const rule = (code: string, detail = ""): DatabaseFailure => ({
 });
 
 describe("the table", () => {
-  it("gives every mapped rule code's error alike from SQLite's message and from Postgres", () => {
+  it("gives every mapped rule code's error from Postgres, and the same from its message carried", () => {
     expect(MAPPED_RULE_CODES.size).toBeGreaterThan(100);
     for (const code of MAPPED_RULE_CODES) {
       const fromPostgres = toOperationError(postgres(rule(code)));
       expect(fromPostgres.code, code).not.toBe("internal");
-      expect(fromPostgres.toJSON(), code).toEqual(toOperationError(sqlite(code)).toJSON());
+      expect(fromPostgres.toJSON(), code).toEqual(toOperationError(new Error(code)).toJSON());
     }
   });
 
@@ -45,19 +41,14 @@ describe("the table", () => {
       '{"held": 1, "asked": 2, "taken": 1, "object": "x_class", "places": 2, "record": "c1", "available": 0}';
     const error = toOperationError(postgres(rule("core_capacity_refused", detail)));
     expect(error.toJSON()).toEqual(
-      toOperationError(sqlite(`core_capacity_refused ${detail.replace(/ /g, "")}`)).toJSON(),
+      toOperationError(new Error(`core_capacity_refused ${detail.replace(/ /g, "")}`)).toJSON(),
     );
     expect(error.message).toBe("Not enough places: asked for 2, 0 left");
   });
 
-  it("a unique key by its table and leading columns, with the constraint detail SQLite's message gave", () => {
+  it("a unique key by its table and leading columns", () => {
     const unique = (table: string, columns: string[]) =>
       postgres({ kind: "unique", table, columns, sqlState: "23505", message: "" });
-    const keyed = (table: string, columns: string[]) =>
-      sqlite(
-        `UNIQUE constraint failed: ${columns.map((c) => `${table}.${c}`).join(", ")}`,
-        "SQLITE_CONSTRAINT_UNIQUE",
-      );
     for (const [table, columns] of [
       ["core_order_payment", ["reverses"]],
       ["core_time_entry", ["account_id", "start_key"]],
@@ -67,9 +58,8 @@ describe("the table", () => {
       ["core_location", ["name"]],
       ["x_other_post", ["slug"]],
     ] as const) {
-      expect(toOperationError(unique(table, [...columns])).toJSON(), table).toEqual(
-        toOperationError(keyed(table, [...columns])).toJSON(),
-      );
+      const error = toOperationError(unique(table, [...columns])).toJSON();
+      expect(error.code, table).toBe("conflict");
     }
     expect(toOperationError(unique("x_other_post", ["slug"])).toJSON()).toEqual({
       code: "conflict",
@@ -84,9 +74,9 @@ describe("the table", () => {
     expect(toOperationError(check("core_capacity_within_places")).message).toBe(
       "Not enough places",
     );
-    expect(toOperationError(check("core_location_state_check")).details).toEqual(
-      toOperationError(new Error("CHECK constraint failed: state IN ('open', 'closed')")).details,
-    );
+    expect(toOperationError(check("core_location_state_check")).toJSON()).toMatchObject({
+      code: "conflict",
+    });
   });
 
   it("keeps the failure for an operation's explainFailure, off the wire", () => {

@@ -29,7 +29,7 @@ export type ConversationStatus = (typeof CONVERSATION_STATUSES)[number];
 export const MESSAGE_TYPES = ["email", "chat"] as const;
 export type MessageType = (typeof MESSAGE_TYPES)[number];
 
-/** A snippet of a message kept in D1 (the full body of an email lives in R2, as synced mail). */
+/** A snippet of a message kept in the database (the full body of an email lives in R2, as synced mail). */
 export const MESSAGE_SNIPPET_CHARS = 10_000;
 
 export type ConversationRow = Selectable<CoreDatabase["core_conversation"]>;

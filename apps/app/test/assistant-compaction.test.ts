@@ -1,5 +1,5 @@
 // Compaction of the live thread (ADR 0341, spec W2) in workerd: the AssistantAgent Durable Object
-// with the scripted model, real D1 and the real idle alarm. The planner's maths has its own unit
+// with the scripted model, real Postgres and the real idle alarm. The planner's maths has its own unit
 // tests in agent-core; these cover what the object does with it.
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";

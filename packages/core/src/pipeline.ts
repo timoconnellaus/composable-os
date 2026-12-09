@@ -3,7 +3,7 @@
 //   audience → validate input → actor + role (+ token scope) check → gate → handler → timeline → audit
 //
 // The handler's queued writes, the timeline activities and the audit rows commit together in one
-// D1 batch (one transaction). Refusals (role, actor, gate) and failures are audited separately.
+// batch (one transaction). Refusals (role, actor, gate) and failures are audited separately.
 // A gate `review` dry-runs the handler and queues a pending action instead (approvals/queue.ts);
 // reads by an MCP session see its pending actions applied (approvals/simulation.ts).
 
@@ -632,12 +632,12 @@ function auditInsert(db: CrmDb, row: AuditRow): Compilable {
   });
 }
 
-/** Bytes of JSON per audit-changes statement; D1 caps one bound value at 2 MB. */
+/** Bytes of JSON per audit-changes statement; one bound value is kept under 2 MB. */
 const CHANGES_CHUNK_BYTES = 500_000;
 
 /**
  * core_audit_changes rows as few statements as possible: each inserts a chunk from one JSON
- * parameter via json_each, so bulk operations touching thousands of records stay within D1's
+ * parameter via json_each, so bulk operations touching thousands of records stay within the
  * statements-per-invocation and bound-parameter limits. Rows keep their order.
  */
 function auditChangeInserts(

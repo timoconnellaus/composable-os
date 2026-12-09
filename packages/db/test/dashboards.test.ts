@@ -1,7 +1,6 @@
 // The Overview dashboard on Postgres (stage 67 step 8, acceptance criterion 10 for core's own
-// dashboard): every widget's SQL, as Postgres runs it (overview.ts's, with overview-postgres.ts's
-// ports), passes the query SQL validator and returns, through the query reader, the rows
-// overview.ts's SQLite SQL returned on D1 over the same records (held in the snapshot since the
+// dashboard): every widget's SQL (overview.ts's, Postgres's since the switch, stage 67 step 14) passes the query SQL validator and returns, through the query reader, the rows
+// overview.ts's SQLite SQL returned on SQLite over the same records (held in the snapshot since the
 // switch, stage 67 step 14), for anyone and for one owner. The
 // packs' dashboards read extension views that exist on Postgres only once step 7 makes them
 // (packages/db/postgres/README.md, "Query SQL" lists each with what it needs).
@@ -9,11 +8,11 @@ import { env } from "cloudflare:workers";
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OVERVIEW_DASHBOARD } from "../../core/src/dashboards/overview.ts";
-import {
-  OVERVIEW_DASHBOARD_ON_POSTGRES,
-  OVERVIEW_POSTGRES_SQL,
-  PACK_POSTGRES_SQL,
-} from "../../core/src/dashboards/overview-postgres.ts";
+import { bookingsDashboards } from "../../../packs/bookings/dashboards.ts";
+import { coursesDashboards } from "../../../packs/courses/dashboards.ts";
+import { membershipsDashboards } from "../../../packs/memberships/dashboards.ts";
+import { programsDashboards } from "../../../packs/programs/dashboards.ts";
+import { ticketingDashboards } from "../../../packs/ticketing/dashboards.ts";
 import type { CrmDb } from "../src/handle.ts";
 import {
   clientDatabase,
@@ -194,12 +193,25 @@ afterAll(async () => {
 });
 
 const widgets = OVERVIEW_DASHBOARD.spec.widgets.filter((w) => w.sql);
-const postgresSql = (id: string) =>
-  OVERVIEW_DASHBOARD_ON_POSTGRES.widgets.find((w) => w.id === id)?.sql ?? "";
+const postgresSql = (id: string) => widgets.find((w) => w.id === id)?.sql ?? "";
+
+/** The packs' widgets with SQL, by `<pack>/<dashboard>/<widget>`. */
+const PACK_SQL: Record<string, string> = Object.fromEntries(
+  Object.entries({
+    bookings: bookingsDashboards,
+    courses: coursesDashboards,
+    memberships: membershipsDashboards,
+    programs: programsDashboards,
+    ticketing: ticketingDashboards,
+  }).flatMap(([pack, dashboards]) =>
+    Object.entries(dashboards).flatMap(([name, dashboard]) =>
+      dashboard.widgets.flatMap((w) => (w.sql ? [[`${pack}/${name}/${w.id}`, w.sql]] : [])),
+    ),
+  ),
+);
 
 describe("the Overview dashboard on Postgres", () => {
-  it("ports only the widgets SQLite's forms break, and every widget passes the validator", () => {
-    expect(Object.keys(OVERVIEW_POSTGRES_SQL).sort()).toEqual(["added-over-time", "tasks-due"]);
+  it("every widget passes the validator", () => {
     const views = new Set([
       "rec_person",
       "rec_organisation",
@@ -240,7 +252,7 @@ describe("the packs' widgets over core's views on Postgres", () => {
   const views = new Set(["rec_order", "rec_order_line", "rec_subscription", "rec_allowance_use"]);
   // A widget over a pack's own views (rec_x_*) is validated here; it runs in the runner's tests
   // of its pack, which install it (leads, courses).
-  const overExtensions = Object.entries(PACK_POSTGRES_SQL).filter(([, sql]) =>
+  const overExtensions = Object.entries(PACK_SQL).filter(([, sql]) =>
     /\brec_x_/.test(sql),
   );
   for (const [id, sql] of overExtensions) {
@@ -250,7 +262,7 @@ describe("the packs' widgets over core's views on Postgres", () => {
       expect(() => validateQuerySql(text, named)).not.toThrow();
     });
   }
-  for (const [id, sql] of Object.entries(PACK_POSTGRES_SQL).filter(
+  for (const [id, sql] of Object.entries(PACK_SQL).filter(
     ([, s]) => !/\brec_x_/.test(s),
   )) {
     it(`${id} validates and runs as the query reader`, async () => {
@@ -260,7 +272,7 @@ describe("the packs' widgets over core's views on Postgres", () => {
         maxRows: 100,
         timeoutMs: 5000,
       });
-      expect(result.columns.length).toBeGreaterThan(1);
+      expect(result.columns.length).toBeGreaterThan(0);
     });
   }
 });

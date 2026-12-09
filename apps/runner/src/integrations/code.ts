@@ -40,7 +40,7 @@ interface Row {
   owner_user_id: string;
   status: string;
   title: string;
-  /** JSON: text on D1, `jsonb` on Postgres (read with `jsonColumn`). */
+  /** JSON: `jsonb` (read with `jsonColumn`). */
   resources: unknown;
 }
 

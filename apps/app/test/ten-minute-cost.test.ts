@@ -24,7 +24,7 @@ describe("an idle ten minutes", () => {
     // 7 statements today, on either database.
     expect(meter.statements).toBeGreaterThan(0);
     expect(meter.statements).toBeLessThanOrEqual(10);
-    // Rows are D1's to count (stage 67: a cost test holds a path to its statements; the rows
+    // Rows were SQLite's to count (stage 67: a cost test holds a path to its statements; the rows
     // budgets go at the switch). An UPDATE that matches no queued agent is a statement but writes
     // no row.
   });

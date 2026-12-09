@@ -1,5 +1,5 @@
 // A second client in the suite's isolate (stage 66 step 5, ADR 0617): its own database
-// (`secondDatabase("other-client")`: `DB_OTHER_CLIENT`, a second D1 database, or on Postgres a
+// (`secondDatabase("other-client")`: on Postgres a
 // second schema beside the file's own; stage 67 step 5), made ready, with an extension object of its own, a
 // plan of its own and one person, so a module-level cache that is not kept per client shows the
 // suite's own client something of this one's (or the other way round).
@@ -31,13 +31,8 @@ const other = secondDatabase("other-client");
 export const otherDb = other.db;
 export const otherRawSql = other.rawSql;
 
-/**
- * The other client's database as a client scope names it. On D1 it is the `DB_OTHER_CLIENT`
- * binding, which some files still read directly (`.prepare`); on Postgres it is no binding, and
- * such a file reads through `otherRawSql` instead.
- */
-// The cast keeps the D1 binding's type for the files that read it directly, until they move.
-export const otherDatabase = other.database as D1Database;
+/** The other client's database as a client scope names it (read through `otherRawSql`). */
+export const otherDatabase = other.database;
 
 /** The other client's scope: what an entry of a many-client host runs its code in. */
 export const OTHER_CLIENT: ClientScope = { database: other.database, client: "other-client" };

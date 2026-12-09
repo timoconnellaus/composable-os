@@ -45,13 +45,13 @@ export async function queueBulkTags(
             eb
               .selectFrom("core_tags")
               .select("id")
-              // Without case: NOCASE on D1, a lower(name) key on Postgres.
+              // Without case: the lower(name) key.
               .where(sql<string>`lower(name)`, "in", lowerNames(removeNames)),
           ),
       );
     }
     if (addNames.length) {
-      // Ids travel as one JSON parameter (json_each), keeping well under D1's parameter limit.
+      // Ids travel as one JSON parameter (json_each), keeping well under the parameter limit.
       ctx.write(
         ctx.db
           .insertInto("core_record_tags")

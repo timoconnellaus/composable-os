@@ -12,7 +12,7 @@
 //
 // A check reserves its guess before the code is looked up, in one statement (`wrong = wrong + 1
 // ... RETURNING`), so parallel guesses cannot overshoot; a right code gives the reservation back.
-// So every check is one write, and a wrong one a second (the host-wide count). This is D1, so it
+// So every check is one write, and a wrong one a second (the host-wide count). This is the database, so it
 // holds when the rate limiting binding is down.
 //
 // A row's key is a SHA-256 of who (an account id, or an address's key: already a keyed hash, so

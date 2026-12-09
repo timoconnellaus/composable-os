@@ -1,5 +1,5 @@
 // Stage 39 step 5 (ADR 0756): the Jobs pack (packs/jobs) in the real host, its tools run in the
-// sandbox, installed the way a product that lists the pack installs it, with real D1.
+// sandbox, installed the way a product that lists the pack installs it, with real Postgres.
 //
 // What it shows, by the spec's acceptance criteria: a job taken as an enquiry moves through the
 // seeded Trades pipeline, and Accepted, Signed off and Invoiced are refused to every path until

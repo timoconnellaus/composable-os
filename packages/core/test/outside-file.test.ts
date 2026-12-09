@@ -5,7 +5,7 @@ import { catalogue, jsonColumn } from "@composable-os/db";
 // enters the copy through the one ingest, so an erased person stays erased across loads. The file
 // is hostile input; nothing of it but the contract's mapped rows is kept, and nothing of a row is
 // logged. Only a person may preview or load; never an AI, MCP, Code Mode, an extension or an
-// automation, whatever the preset. Against real D1. Every person here is invented.
+// automation, whatever the preset. Against real Postgres. Every person here is invented.
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type Actor, invokeByName } from "../src/index.ts";
 import { decodeFile } from "../src/outside/file.ts";

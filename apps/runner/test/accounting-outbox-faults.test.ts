@@ -505,7 +505,7 @@ describe("one run, with dependencies", () => {
     });
     expect(result.sent).toBe(25);
     // 25 sends, about half of them waiting on the one before and sent right after it: 99 on
-    // 2026-11-26 (86 with no dependencies), far inside D1's 1,000 a Worker invocation.
+    // 2026-11-26 (86 with no dependencies), far inside 1,000 a Worker invocation.
     expect(meter.statements.length).toBeLessThanOrEqual(120);
   }, 120_000);
 });

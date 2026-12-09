@@ -12,7 +12,7 @@ export const MAX_CLOSE_LINES = 100_000;
 /** Rows per insert statement: one JSON parameter each, so a month of 100,000 lines is 200. */
 export const CLOSE_CHUNK = 500;
 /**
- * The most bytes one statement's JSON parameter carries (D1 caps a value at 2 MB; the local
+ * The most bytes one statement's JSON parameter carries (a value is kept under 2 MB; the local
  * runtime enforces nothing): a chunk ends at 500 rows or this many bytes, whichever comes first.
  */
 export const CLOSE_CHUNK_BYTES = 1_000_000;
@@ -20,7 +20,7 @@ export const CLOSE_CHUNK_BYTES = 1_000_000;
 export const MAX_ROW_BYTES = 100_000;
 /** The most guards one close reads and writes (one statement each, before and in the batch). */
 export const MAX_CLOSE_GUARDS = 50;
-/** The most statements one close's batch holds: D1 runs 1,000 an invocation, the rest is the pipeline's. */
+/** The most statements one close's batch holds: 1,000 run an invocation, the rest is the pipeline's. */
 export const MAX_CLOSE_STATEMENTS = 900;
 
 export const REPORTS = [
@@ -354,7 +354,7 @@ export async function closePlan(
       .where("id", "=", args.id)
       .compile(),
   ];
-  // Chunked by bytes too, so the count is checked once built: never more than D1 runs.
+  // Chunked by bytes too, so the count is checked once built: never more than an invocation runs.
   if (statements.length > MAX_CLOSE_STATEMENTS) throw tooLarge();
   return { entries, lines: kept, statements };
 }

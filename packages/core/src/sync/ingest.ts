@@ -1,12 +1,12 @@
 // sync.ingest (ADR 0052, ADR 0112): one batch of normalised mail and calendar items from one
-// connection, written onto CRM timelines in one D1 batch with one audit row.
+// connection, written onto CRM timelines in one batch with one audit row.
 //
 // What it decides:
 // - matching: people by email address, organisations by domain; internal domains never match;
 // - dedupe across mailboxes: one activity per `external_key` ('email:<Message-ID>',
 //   'ical:<UID>'), looked up through its unique index, never by scanning payloads;
 // - threading: `thread_key` from References / In-Reply-To;
-// - disclosure: the connection's sharing level (full: snippet in D1, body in R2; metadata:
+// - disclosure: the connection's sharing level (full: snippet in the database, body in R2; metadata:
 //   subject, participants and time only; none: nothing);
 // - deletes and updates: a key's activity goes to Trash when the last mailbox holding it drops it;
 // - suggested contacts (counted once per distinct message) and job-change signals;
@@ -943,8 +943,7 @@ export const syncIngest = defineOperation({
             .selectFrom("core_person_emails")
             .select(["email", "person_id"])
             .where("email", "in", jsonList(addresses))
-            // A bound 1: Postgres reads it as true, and D1's planner matches it to the partial
-            // index (`WHERE live = 1`), which a bare `live` does not.
+            // A bound 1, which Postgres reads as true (the partial index is `WHERE live`).
             .where("live", "=", 1)
             .execute()
         : [],

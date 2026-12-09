@@ -77,7 +77,7 @@ function runtime(overrides: Partial<UpdaterRuntime> = {}): UpdaterRuntime {
         bookmark: "bm-1",
         finished_at: new Date().toISOString(),
       });
-      return { status: "succeeded", from: "1.0.0", to: version, bookmark: "bm-1", migrations: [] };
+      return { status: "succeeded", from: "1.0.0", to: version, migrations: [] };
     },
     async rollback({ run }) {
       calls.push(`rollback:${run.from_version}`);
@@ -203,7 +203,7 @@ describe("pausing automations (Stage 5 kill switch)", () => {
         seen.push(String(await killSwitch()));
         await automations.resume();
         seen.push(String(await killSwitch()));
-        return { status: outcome, from: "1.0.0", to: version, bookmark: "bm", migrations: [] };
+        return { status: outcome, from: "1.0.0", to: version, migrations: [] };
       },
     });
   }
@@ -355,7 +355,6 @@ describe("preflight and apply", () => {
           status: "succeeded",
           from: "1.0.0",
           to: version,
-          bookmark: "bm-2",
           migrations: [],
         };
       },
@@ -406,7 +405,6 @@ describe("preflight and apply", () => {
             status: "succeeded",
             from: "1.0.0",
             to: version,
-            bookmark: null,
             migrations: [],
           };
         },

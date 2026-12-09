@@ -346,7 +346,7 @@ export function newRunValues(id: string, facts: RecordFacts, template: TemplateC
   };
 }
 
-/** The most bytes of runs one statement binds (well under D1's limit on a bound value). */
+/** The most bytes of runs one statement binds (well under the limits on a bound value). */
 export const RUN_CHUNK_BYTES = 256 * 1024;
 
 /**

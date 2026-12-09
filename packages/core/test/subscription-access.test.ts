@@ -659,7 +659,7 @@ describe("access with no event, and only for live records (review of 32a)", () =
     expect(await held(buyer, undefined, asked)).toEqual([...courses].sort());
   });
 
-  it("answers a page of 200 ids, more than D1 binds in one statement one by one", async () => {
+  it("answers a page of 200 ids, more than 100 bound in one statement one by one", async () => {
     const { buyer } = await member("wholePage");
     const asked = [
       ...courses,

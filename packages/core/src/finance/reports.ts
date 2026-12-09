@@ -66,7 +66,7 @@ const NOTES: Record<BuiltReport, string[]> = {
 async function userNames(ctx: HandlerContext, ids: readonly (string | null | undefined)[]) {
   const unique = [...new Set(ids.filter((id): id is string => typeof id === "string"))];
   if (!unique.length) return new Map<string, string>();
-  // One JSON parameter, however many staff a year of refunds names (D1: 100 variables).
+  // One JSON parameter, however many staff a year of refunds names (100 variables).
   const rows = (
     await sql<{ id: string; name: string }>`
       SELECT id, name FROM core_user WHERE id IN ${jsonList(unique)}

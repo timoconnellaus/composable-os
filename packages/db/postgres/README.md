@@ -287,8 +287,7 @@ Query SQL (a dashboard widget's, a saved query's, the assistant's) runs on Postg
 through `runReadOnlySql` (`packages/core/src/operations/query.ts`), which on Postgres runs
 `runQuerySql` with the `?`/`?NNN` parameters numbered `$N`, its refusals as query.sql's own and
 its timeout as `QueryTimeoutError`; a dashboard's save is checked by `checkQuerySql` (Postgres's
-validator there). `schemaObjectNames` reads the catalogue; the Overview is
-`OVERVIEW_DASHBOARD_ON_POSTGRES` there; `ALL_TIME` starts in year 1. The reconciler gives the
+validator there). `schemaObjectNames` reads the catalogue; `ALL_TIME` starts in year 1. The reconciler gives the
 reader its grants back after it remakes the views (`queryReaderGrantsHere`, a schema with no
 reader left alone), and a test file's schema (`buildSchema`) has a reader, dropped with it.
 
@@ -302,27 +301,27 @@ Every widget's named parameters become `$n` (`dashboards/params.ts` numbers `?NN
 where it is compared with a `timestamptz`. Ported, and run against Postgres:
 
 - **Core's Overview** (9 widgets): `added-over-time` and `tasks-due` rewritten
-  (`packages/core/src/dashboards/overview-postgres.ts`); the other 7 run as written. Every widget
-  returns SQLite's rows on the same records, for anyone and one owner.
+  (`packages/core/src/dashboards/overview.ts`, since the switch); the other 7 run as written. Every
+  widget returns the rows SQLite gave on the same records, for anyone and one owner.
 - **The packs' widgets over core's views only**: courses `revenue`, memberships `trials-ended`,
   `trials-paid`, `revenue`, `uses` run as written; courses `revenue-by-month`, memberships
   `revenue-by-month`, `cancellations-by-month`, `uses-by-week` rewritten
-  (`PACK_POSTGRES_SQL`, same file); each validates and runs as the reader.
+  in their packs at the switch (step 14); each validates and runs as the reader.
 
-Left for step 7, which makes the extension views (`rec_x_*`) and moves the packs' SQL, with what
-each needs (none named needs nothing but `$n`):
+The packs over their extension views (`rec_x_*`, step 7), ported in step 7 or 9 and moved into
+each pack's `dashboards.ts` at the switch (step 14):
 
 - bookings: `by-hour` (`printf` → `lpad`/`to_char`), `misses-by-month` (`substr` of an
   instant → `to_char(x, 'YYYY-MM')`); `full` (`round` of a `double precision` with digits would
   need `::numeric`; as written it rounds to an integer and is fine); 8 others as written.
-- courses: ported in step 7 (`PACK_POSTGRES_SQL`): `done-by-week` (`date_trunc('week', x)`),
+- courses: ported in step 7: `done-by-week` (`date_trunc('week', x)`),
   `quiet` (`CAST(:today AS date) - 14`, grouped by every column it reads, nulls first as SQLite
   orders them); `completed` compares to `TRUE` in the pack, which both run; 3 others as written.
-- deals: ported in step 9 (`DEALS_POSTGRES_SQL`, beside `PACK_POSTGRES_SQL`): `win-rate`
+- deals: ported in step 9: `win-rate`
   (`count(*) FILTER (WHERE …)`), `average-deal` (`round(CAST(… AS numeric), 2)`),
   `weighted-forecast` and `won-by-month` (`date_trunc('month', x)`, `+ interval '1 month'`),
   `stalled` (`CAST(:now AS timestamptz) - interval '14 days'`); 8 others as written.
-- leads: ported in step 7 (`PACK_POSTGRES_SQL`): `converted-this-month` (`date_trunc('month',
+- leads: ported in step 7: `converted-this-month` (`date_trunc('month',
   CAST(:today AS date))`), `per-week` (`date_trunc('week', x)`); 5 others as written.
 - memberships: `active`, `trialing`, `paused`, `failing`, `failing-members` as written (they read
   `rec_x_memberships_*`).

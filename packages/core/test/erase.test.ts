@@ -14,7 +14,7 @@ import { db, rawSql } from "./database.ts";
 import { insertActivity, insertTask } from "./fixtures.ts";
 import { auditChanges, context, createUser, setPreset, timeline, unique } from "./helpers.ts";
 
-/** A JSON column as its value: D1 gives its text, Postgres the parsed `jsonb`. */
+/** A JSON column as its value: the parsed `jsonb`. */
 const json = (value: unknown) => jsonColumnOf(db, value);
 
 let admin: ActingUser;
@@ -335,7 +335,7 @@ describe("person.erase across activity, task, import and search", () => {
     const storedTerms = async () =>
       (
         await rawSql.first<{ n: number }>(
-          // FTS5's own storage on D1; the generated words column on Postgres (stage 67 step 6).
+          // The generated words column (stage 67 step 6).
           "SELECT COUNT(*) AS n FROM core_search_docs WHERE strpos(CAST(words AS text), ?) > 0",
           tag,
         )

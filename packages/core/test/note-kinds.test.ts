@@ -120,7 +120,7 @@ describe("a note written from a kind", () => {
     expect(note.body).toBe(`**Worked on**\n\nFront ${word}\n\n**Next time**\n\nHeavier`);
     // The template's text is in no audit row: the note is kept to the client's coaches.
     const held = await rawSql.first<{ n: number }>(
-      // instr on D1, strpos on Postgres; the JSON columns as their text.
+      // strpos; the JSON columns as their text.
       `SELECT COUNT(*) AS n FROM core_audit
          WHERE ${"strpos"}(coalesce(CAST(input AS text), ''), ?1) > 0
          OR ${"strpos"}(coalesce(CAST(result AS text), ''), ?1) > 0`,

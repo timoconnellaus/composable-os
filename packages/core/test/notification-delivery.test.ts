@@ -1,4 +1,4 @@
-// Notification delivery (stage 6 AC6, ADR 0172) against real D1 with a fake transport: the
+// Notification delivery (stage 6 AC6, ADR 0172) against real Postgres with a fake transport: the
 // preference and admin settings operations (scoped to the caller, admin-only, audited), delivery
 // per preference over email and Slack, exactly once across repeated ticks, pending and failed
 // sends, private activities that never leave the CRM, escalation of unread approvals, the daily
@@ -665,7 +665,7 @@ describe("channel routes", () => {
 const meter = meterDatabase();
 
 /**
- * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, D1's cap), in one
+ * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, the cap), in one
  * batch: the same SQL on both databases, every value computed here.
  */
 async function insertRows(head: string, tuple: string, rows: unknown[][]): Promise<void> {

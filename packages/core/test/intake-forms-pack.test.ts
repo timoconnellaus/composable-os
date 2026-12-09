@@ -1,5 +1,5 @@
 // Stage 29 step 3 (ADR 0726): the Forms pack's own manifest (packs/forms) on the host's door, with
-// real D1. A form is found by its address; a ticked "keep me updated" line is marked on the
+// real Postgres. A form is found by its address; a ticked "keep me updated" line is marked on the
 // submission by the host, and only by it; the deployment's hourly cap is the pack's setting, a
 // person's to change; a submission is titled after its form. Cloudflare's Turnstile is a stand-in
 // fetch. apps/runner/test/forms.test.ts runs the pack's tools in the sandbox.

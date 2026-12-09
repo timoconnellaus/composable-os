@@ -561,7 +561,7 @@ describe("the coach role (ADR 0889)", () => {
       ).code,
     ).toBe("not_found");
     // The list's limit is one subquery: its bound values are the account and the live states,
-    // however many People it looks after (D1 allows 100 a statement).
+    // however many People it looks after (one bound list).
     const where = looksAfterWhere(limit, SESSION, "s");
     expect(where?.compile(db.query).parameters).toEqual([kim.id, "generating", "active"]);
     expect(looksAfterWhere(limit, EXERCISE, "e")).toBeUndefined();

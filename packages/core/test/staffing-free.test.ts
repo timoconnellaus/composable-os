@@ -891,7 +891,7 @@ describe("the customer's check", () => {
 
 // --- What a call costs ---------------------------------------------------------------------------
 
-/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+/** The meter (test/database.ts): statements and bound values. */
 const meter = meterDatabase();
 const metered = meter.db;
 const meteredDb = metered;

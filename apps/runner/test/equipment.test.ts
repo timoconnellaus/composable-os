@@ -1,5 +1,5 @@
 // Stage 59 step 3 (ADR 0862): the Equipment pack (packs/equipment) in the real host, its tools run
-// in the sandbox, installed the way a product that lists the pack installs it, with real D1.
+// in the sandbox, installed the way a product that lists the pack installs it, with real Postgres.
 // Bookings is installed beside it for a pack-role account: a
 // coach granted equipment:report.
 //

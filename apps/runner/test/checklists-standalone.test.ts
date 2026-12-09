@@ -509,7 +509,7 @@ describe("only someone allowed ticks, for every writer", () => {
     // Someone who may do it, for themselves: done.
     expect(await finish(member.id, member.id, null)).toBeNull();
     // The host answers this rule's refusal as one (a race: someone's role changed meanwhile).
-    const mapped = toOperationError(new Error("D1_ERROR: core_checklist_not_allowed: SQLITE"));
+    const mapped = toOperationError(new Error("core_checklist_not_allowed"));
     expect(mapped.code).toBe("forbidden");
     expect((mapped.details as { rule?: string }).rule).toBe("checklist_not_allowed");
     // A day run's who and when are fixed while it is open.
@@ -548,7 +548,7 @@ describe("only someone allowed ticks, for every writer", () => {
     // Missed before its day ends, or by someone: refused, and the host says so as a rule.
     expect(await miss(new Date().toISOString(), null)).toMatch(/core_checklist_window/);
     expect(await miss(at(Number(open?.closes)), person.id)).toMatch(/core_checklist_window/);
-    expect(toOperationError(new Error("D1_ERROR: core_checklist_window")).code).toBe("conflict");
+    expect(toOperationError(new Error("core_checklist_window")).code).toBe("conflict");
     expect((await runRow(id))?.state).toBe("open");
     // Once its day has ended, by nobody: the minute cron's close.
     await cron(new Date((Number(open?.closes) + 1) * 1000));
@@ -922,11 +922,11 @@ describe("with Bookings and Programs installed: one coach role (ADR 0990)", () =
 
 // --- What one call reads -----------------------------------------------------------------------------
 
-/** Well under D1's 1,000 a call, for the largest input each takes. */
+/** Well under 1,000 statements a call, for the largest input each takes. */
 const CEILING = 250;
 
 describe("what one call reads, at the largest input", () => {
-  it("the cron making and closing 200 days of 50 steps, today's list and the history each stay well under D1's limit", async () => {
+  it("the cron making and closing 200 days of 50 steps, today's list and the history each stay well under the limit", async () => {
     const steps = Array.from({ length: 50 }, (_, i) => ({
       text: `Step ${i + 1} ${"of a long day's checklist ".repeat(10)}`.slice(0, 300),
       note: i % 10 === 0,

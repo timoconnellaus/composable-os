@@ -23,7 +23,7 @@ beforeAll(async () => {
   member = await createUser("member");
 });
 
-/** What the control plane inserts through the D1 REST API. */
+/** What the control plane inserts directly. */
 async function requestGrant(
   options: { role?: "admin" | "member" | "viewer"; minutes?: number; email?: string } = {},
 ) {

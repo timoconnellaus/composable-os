@@ -1,5 +1,5 @@
 // plan.get (ADR 0211): the hosted plan's entitlements, read-only, with current usage. There is no
-// plan.set: only the hosted control plane writes core_entitlements (through the D1 REST API).
+// plan.set: only the hosted control plane writes core_entitlements (directly in the database).
 import { z } from "zod";
 import {
   BILLING_URL,

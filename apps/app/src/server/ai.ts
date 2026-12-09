@@ -75,21 +75,21 @@ export function vectorStoreFor(env: AiAppEnv): VectorStore | undefined {
   return undefined;
 }
 
-/** The registry-backed model runner, reading admin overrides from D1 once per runner. */
+/** The registry-backed model runner, reading admin overrides from the database once per runner. */
 export function modelsFor(env: AiAppEnv, db: CrmDb): ModelRunner | undefined {
   return modelRunnerFromEnv(env, {
     loadSettings: () => loadAiSettings(db.query),
     fakes: fakeModels(),
     // Hosted plans (ADR 0211): platform AI only while the plan's allowance lasts; BYOK always.
     platformAi: () => platformAiAllowed(db.query),
-    // Hosted (ADR 0213 amendment): the plan for the tenant tag, and usage counted in D1.
+    // Hosted (ADR 0213 amendment): the plan for the tenant tag, and usage counted in the database.
     ...hostedModelOptions(env, db.query, schedule),
   });
 }
 
 /**
  * The judge (ADR 0230): Jev when a key is reachable (BYOK in AI Gateway, or TYPESAFE_API_KEY),
- * otherwise off with no network call. The placement switches are read from D1 at most once, and
+ * otherwise off with no network call. The placement switches are read from the database at most once, and
  * only when a placement first asks: building it costs nothing.
  */
 export function judgeOf(env: AiAppEnv, db: CrmDb): Judge {
@@ -205,7 +205,7 @@ export async function runEmbeddingCatchUp(env: AiAppEnv, db: CrmDb, now = new Da
   return { backfill, drained };
 }
 
-/** The 10-minute cron's entry: the catch-up over this Worker's D1. Never throws. */
+/** The 10-minute cron's entry: the catch-up over this Worker's database. Never throws. */
 export async function runEmbeddingCron(env: AiAppEnv & { DB: CrmDb }) {
   try {
     const result = await runEmbeddingCatchUp(env, env.DB);

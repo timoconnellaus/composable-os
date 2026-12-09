@@ -1511,8 +1511,8 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   // release's) is found under those and never renamed. Only the live environment (or a product
   // without environments) can be such a host.
   const names = clientNames(product, environment);
-  // On D1 or on Postgres (stage 67 step 12): a host on Postgres is found by its Hyperdrive
-  // configuration's name, the same, and its state read from its database.
+  // On Postgres (stage 67 step 12): a host is found by its Hyperdrive configuration's name, the
+  // same, and its state read from its database.
   const ownHost = await locateState(api, accountId, names.database, deps, flags);
   const mayBeLegacy = environment === undefined || environment === LIVE_ENVIRONMENT;
   const legacyHost =

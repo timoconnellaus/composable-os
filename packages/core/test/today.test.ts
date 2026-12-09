@@ -1,4 +1,4 @@
-// Stage 60 step 3 (ADR 0874): `today.get` and `today.rows` on real D1. The business's day in its
+// Stage 60 step 3 (ADR 0874): `today.get` and `today.rows` on real Postgres. The business's day in its
 // own zone (ten hours ahead of UTC, and across a change of clocks); a pack item's count and its
 // rows agreeing, for an admin and for a narrower reach; a pack role's Today holding nothing beyond
 // what it could already call; the host's items gated by the operations they stand for (takings by
@@ -915,14 +915,14 @@ describe("cost (criterion 13, proof d)", () => {
     const many = await statementsOf(admin);
     expect(many.answer.items.length).toBeGreaterThanOrEqual(few.answer.items.length + 48);
     expect(many.statements).toBe(few.statements);
-    // Bounded: well within D1's thousand a call.
+    // Bounded: well within a thousand a call.
     expect(many.statements).toBeLessThanOrEqual(25);
     for (const id of ids) {
       await rawSql.run("DELETE FROM core_extensions WHERE id = ?", id);
     }
   });
 
-  it("reads many items as columns of few statements, within D1's limits", () => {
+  it("reads many items as columns of few statements, within the limits", () => {
     const item = (i: number) =>
       ({
         key: `p.i${i}`,

@@ -1,8 +1,8 @@
 // The first setup file of an app's suite run on Postgres (stage 67 step 10,
 // `vitest.postgres.config.ts`, postgres-suite.ts): `env.DB` becomes the handle for a schema of the
 // test file's own, as a fleet on Postgres hands an entry its client's handle; the schema is built
-// from the whole baseline before the file and dropped after it. The D1 run's setup (applying the
-// SQLite migrations to `env.DB`) is not run. A test that still reaches `env.DB` as D1
+// from the whole baseline before the file and dropped after it. The old setup (applying the
+// SQLite migrations to `env.DB`) is not run. A test that still reaches `env.DB` as SQLite
 // (`env.DB.prepare`) fails, as it would on a fleet.
 import { env } from "cloudflare:workers";
 import { afterAll, beforeAll } from "vitest";
@@ -17,7 +17,7 @@ const bindings = env as unknown as Record<string, unknown>;
 bindings.DB = db;
 if (bindings.DB !== db) throw new Error("COS_TEST_DB=postgres: env.DB could not be replaced");
 // The builder's preview copy, as singleClientEnv gives a single-client deployment on Postgres: a
-// schema beside the file's (in place of the D1 run's DRAFT_DB).
+// schema beside the file's (the DRAFT_DB of a single-client deployment).
 bindings[PREVIEW_COPY_NAME] = previewCopyOverSchema(
   { connection, source: schema, draft: singleClientDraftSchema(schema) },
   (database) => buildDraftEnvironment(env, { database, client: null }),

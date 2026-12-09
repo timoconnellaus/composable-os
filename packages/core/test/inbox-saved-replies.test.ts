@@ -1,5 +1,5 @@
 // Stage 36 step 3 (ADR 0749): saved replies, Settings → Inbox and a conversation's category,
-// against real D1.
+// against real Postgres.
 import { beforeAll, describe, expect, it } from "vitest";
 import { PendingApprovalError, toOperationError } from "../src/errors.ts";
 import { checkManifest } from "../src/extensions/install.ts";
@@ -164,8 +164,8 @@ describe("saved replies: whose they are", () => {
       ).code,
     ).toBe("conflict");
     // At commit, the stale guards (migrations 1050 and 1051) are conflicts, not internal errors.
-    expect(toOperationError(new Error("D1_ERROR: core_saved_reply_stale")).code).toBe("conflict");
-    expect(toOperationError(new Error("D1_ERROR: core_conversation_stale")).code).toBe("conflict");
+    expect(toOperationError(new Error("core_saved_reply_stale")).code).toBe("conflict");
+    expect(toOperationError(new Error("core_conversation_stale")).code).toBe("conflict");
   });
 
   it("filters by channel", async () => {

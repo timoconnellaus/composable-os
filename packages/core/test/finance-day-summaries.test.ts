@@ -756,7 +756,7 @@ describe("who may", () => {
   });
 
   it("the audit log names the report and version, never a figure", async () => {
-    // `result` is JSON: text on D1, parsed on Postgres.
+    // `result` is JSON: parsed by the driver.
     const results = await rawSql.all<{ operation: string; result: unknown }>(
       "SELECT operation, result FROM core_audit WHERE operation IN ('finance.report', 'finance.export', 'finance.entries')",
     );

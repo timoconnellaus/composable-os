@@ -413,7 +413,7 @@ beforeAll(async () => {
     });
   };
   await duty("D0", "2026-04-14"); // before the switch: the roster, whatever was recorded
-  await duty("D1", "2026-04-15"); // matched: approved by the host
+  await duty("D01", "2026-04-15"); // matched: approved by the host
   await duty("D2", "2026-04-16"); // 20 minutes late, approved as is
   await duty("D3", "2026-04-17"); // approved changed, with a break
   await duty("D4", "2026-04-20"); // nothing recorded
@@ -442,7 +442,7 @@ beforeAll(async () => {
   const duties = (key: string) => ({ object: DUTY, id: shifts[key] as string });
   await entry(di, "2026-04-14T18:00", "2026-04-14T21:30", { against: duties("D0") });
   await entry(di, "2026-04-15T18:00", "2026-04-15T21:00", {
-    against: duties("D1"),
+    against: duties("D01"),
     approvedBy: "host",
   });
   await entry(di, "2026-04-16T18:20", "2026-04-16T21:00", { against: duties("D2") });
@@ -561,10 +561,10 @@ const EXPECTED = [
     notRecorded: false,
     forReview: false,
   },
-  // D1 matched: 180 recorded, no set-up or pack-down added.
+  // D01 matched: 180 recorded, no set-up or pack-down added.
   {
     name: "Cleaner Di",
-    title: "Clean D1",
+    title: "Clean D01",
     kindName: "Cleaning",
     source: "entry",
     countedMinutes: 180,
@@ -707,7 +707,7 @@ describe("pay from recorded hours (criterion 8)", () => {
     expect(out.period).toMatchObject({ locked: false, preview: true });
     expect(out.lines.map(brief)).toEqual(EXPECTED);
     const di = out.lines.filter((l) => l.name === "Cleaner Di");
-    expect(di.find((l) => l.title === "Clean D1")?.approvedBy).toBe("Matched the roster");
+    expect(di.find((l) => l.title === "Clean D01")?.approvedBy).toBe("Matched the roster");
     expect(di.find((l) => l.title === "Clean D2")?.approvedBy).toBe("Owner Oz");
     expect(di.find((l) => l.title === "Other work")).toMatchObject({ object: "core_time_entry" });
     expect(di.find((l) => l.title === "Smith kitchen")).toMatchObject({ object: JOB, id: job });
@@ -1081,8 +1081,8 @@ describe("the export (criterion 8)", () => {
     expect(line("Clean D4")).toBe(
       `"Cleaner Di","${di}","2026-04-20","2026-04-20 18:00","2026-04-20 21:00","Cleaning","Clean D4","",205,"","","","yes","","roster",205,0,0,"yes",""`,
     );
-    expect(line("Clean D1")).toBe(
-      `"Cleaner Di","${di}","2026-04-15","2026-04-15 18:00","2026-04-15 21:00","Cleaning","Clean D1","",180,"","","","","","entry",205,180,0,"","Matched the roster"`,
+    expect(line("Clean D01")).toBe(
+      `"Cleaner Di","${di}","2026-04-15","2026-04-15 18:00","2026-04-15 21:00","Cleaning","Clean D01","",180,"","","","","","entry",205,180,0,"","Matched the roster"`,
     );
     const leaveAt = rows.indexOf('"name","staff email","date","type","paid","unit","amount"');
     expect(leaveAt).toBeGreaterThan(0);

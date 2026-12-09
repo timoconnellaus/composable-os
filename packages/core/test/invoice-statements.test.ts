@@ -1,5 +1,5 @@
 // Stage 35 criterion 23, for the drafts (step 2): the biggest writes of a draft stay well inside
-// D1's limits of 1,000 statements per invocation and 100 bound variables per statement, which
+// the limits of 1,000 statements per invocation and 100 bound variables per statement, which
 // the local runtime does not enforce. A draft has at most DOCUMENT_MAX_LINES lines: starting one
 // with all of them, moving one (every line renumbered) and switching between amounts with and
 // without tax (every line priced again) are the most a call writes.
@@ -34,7 +34,7 @@ async function measure<T>(call: () => Promise<T>): Promise<{ result: T; statemen
 }
 
 describe("a draft's biggest writes, in a bounded number of statements", () => {
-  it("fifty lines, moved and priced again, stay far inside D1's limits", async () => {
+  it("fifty lines, moved and priced again, stay far inside the limits", async () => {
     const lines: Record<string, unknown>[] = Array.from({ length: 50 }, (_, n) =>
       n === 0
         ? { item: { object: TICKET_TYPE, id: ticket }, quantity: 1 + (n % 3) }

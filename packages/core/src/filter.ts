@@ -201,7 +201,7 @@ function comparison(
       const escaped = escapeLike(text);
       const pattern =
         op === "starts_with" ? `${escaped}%` : op === "ends_with" ? `%${escaped}` : `%${escaped}%`;
-      // SQLite's LIKE ignores ASCII case; off D1 both sides are lowered, as Postgres's LIKE does not.
+      // Without case: both sides lowered, as Postgres's LIKE does not.
       const like = sql<SqlBool>`lower(${col}) LIKE lower(${pattern}) ESCAPE '\\'`;
       return op === "not_contains" ? sql<SqlBool>`(${col} IS NULL OR NOT (${like}))` : like;
     }
@@ -289,9 +289,7 @@ function foldedValue(object: ObjectDefinition, name: string, op: string, value: 
 /**
  * Validates `filter` against `object`'s field registry and compiles it to a parameterised SQL
  * condition over the object's list source (aliased `alias`, default the source name). Throws
- * ValidationError on unknown fields, unsupported ops, bad values or oversized filters. `dialect`
- * (`dialectOf(db)`), where the caller knows it, lets D1 compare text through its NOCASE indexes;
- * without it the condition is the form both databases run.
+ * ValidationError on unknown fields, unsupported ops, bad values or oversized filters.
  */
 export function compileFilter(
   object: ObjectDefinition,

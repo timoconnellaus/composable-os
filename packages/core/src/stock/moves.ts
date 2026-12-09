@@ -34,7 +34,7 @@ import { guardStatement } from "../recurring/bookkeeping.ts";
 import { STOCK_PLACE, stockCounterInsertMany } from "./index.ts";
 import { watchLow } from "./low.ts";
 
-/** The most lines one record's move moves (a count's lines): its JSON stays well under D1's limits. */
+/** The most lines one record's move moves (a count's lines): its JSON stays well under the limits. */
 export const STOCK_MOVES_MAX_LINES = 500;
 
 /** Statements one move writes, whatever the number of lines. */

@@ -972,7 +972,7 @@ describe("review of step 4", () => {
 });
 
 describe("the report's bound variables", () => {
-  it("lists a full page of untaken offers within D1's 100 bound variables a statement", async () => {
+  it("lists a full page of untaken offers within the 100 bound variables a statement", async () => {
     // More untaken offers, each its own Person's, than one statement may bind: the report reads
     // their running subscriptions in one statement.
     const now = new Date().toISOString();

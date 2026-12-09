@@ -192,12 +192,12 @@ const amountsInput = z
 
 type TypeRow = import("@composable-os/db").CoreDatabase["core_leave_type"];
 /**
- * A flag written through Kysely: a JavaScript boolean (D1 binds it as 1 or 0, Postgres's column is
+ * A flag written through Kysely: a JavaScript boolean (Postgres's column is
  * boolean), typed as schema.ts's number until the switch (stage 67 step 14), when this goes.
  */
 const asFlag = (value: boolean) => value as unknown as number;
 
-/** A date read from JSON text (`->>`): cast on Postgres, where the column is a date; as it is on D1. */
+/** A date read from JSON text (`->>`): cast on Postgres, where the column is a date. */
 const asDate = (text: RawBuilder<unknown>) => sql`CAST(${text} AS date)`;
 
 type StoredType = Omit<TypeRow, "active" | "position"> & { active: number; position: number };
@@ -794,7 +794,7 @@ async function takeOffShifts(
     }
     answer.offered.push({ ...covered, told: told.length });
   }
-  // Every person offered something told in one statement, however many (D1's 1,000 queries).
+  // Every person offered something told in one statement, however many (the 1,000 queries).
   const notices = [...toldOf].map(([to, offers]) => {
     const first = offers[0] as (typeof offers)[number];
     return {

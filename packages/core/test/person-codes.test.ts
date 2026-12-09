@@ -1,4 +1,4 @@
-// Stage 51 step 3 (ADR 0783): a person's check-in code and PIN, against real D1.
+// Stage 51 step 3 (ADR 0783): a person's check-in code and PIN, against real Postgres.
 //
 // - `me.code` makes a rotating code for this sign-in and one per live dependant; a native app's
 //   sign-in also gets the secret; a code is good for 60 seconds and ends with its sign-in.

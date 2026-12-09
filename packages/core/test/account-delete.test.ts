@@ -1,9 +1,9 @@
 // Stage 48 step 6 (ADR 0713, amending ADR 0402): deleting an account says first what it will do,
-// then does it. Against real D1 and the payments gatekeeper's test double (acceptance criterion
+// then does it. Against real Postgres and the payments gatekeeper's test double (acceptance criterion
 // 10): a subscription they pay is set to end at its period's end at the provider, with nothing
 // refunded or charged; an unpaid order is cancelled; bookings and tickets are counted for staff,
 // never changed; admins are told what was left; a preview that changed meanwhile is a conflict.
-// The statement count holds the confirm to D1's limits with the most it acts on.
+// The statement count holds the confirm to the limits with the most it acts on.
 import { flag } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -315,7 +315,7 @@ describe("the preview (criterion 10)", () => {
       },
     });
     expect(seen.expect).toMatch(/^[0-9a-f]{32}$/);
-    // Asking is read-only: nothing at the provider, nothing in D1.
+    // Asking is read-only: nothing at the provider, nothing in the database.
     expect(gw.changes.length).toBe(calls);
     expect((await orderRow(unpaid.id)).state).toBe("pending");
     const account = await rawSql.first<{ status: string }>(
@@ -553,7 +553,7 @@ describe("confirming (criterion 10)", () => {
 
 // --- Statements ---------------------------------------------------------------------------------
 
-describe("statements (D1's limits)", () => {
+describe("statements (the limits)", () => {
   it("the preview reads a fixed number, and the confirm with the most it acts on stays in bounds", async () => {
     // Statements, the same count on both databases (test/database-meter.ts).
     const meter = meterDatabase();
@@ -597,9 +597,9 @@ describe("statements (D1's limits)", () => {
 });
 
 // The review of PR #467, F7: the preview counts every customer object as a column of one row, not
-// a term of a compound SELECT (D1 refuses a sixth term). Six more customer objects installed at
+// a term of a compound SELECT (SQLite refused a sixth term). Six more customer objects installed at
 // once, the caller holding an open record of each: the preview answers and counts all six.
-describe("many customer objects (D1's compound SELECT limit)", () => {
+describe("many customer objects (SQLite's compound SELECT limit)", () => {
   it("previews with six more objects declaring a customer, counting each", async () => {
     const many = extId("acc6");
     const kinds = ["k1", "k2", "k3", "k4", "k5", "k6"];

@@ -665,7 +665,7 @@ describe("the ledger", () => {
       id,
     );
     const movement = row as Record<string, unknown>;
-    // SQLite's own statement shapes (`OR REPLACE`, `REPLACE INTO`) are tried on D1 only:
+    // SQLite's own statement shapes (`OR REPLACE`, `REPLACE INTO`) were tried on SQLite only:
     // Postgres has none of them.
     const sqliteOnly = /OR REPLACE|^REPLACE/;
     const shapes = [
@@ -727,7 +727,7 @@ describe("what a paid order's confirm costs", () => {
     return meter.statements;
   }
 
-  it("is the same number of statements for 2 lines as for 50, well under D1's limit", async () => {
+  it("is the same number of statements for 2 lines as for 50, well under the limits", async () => {
     const two = await paidCost(2);
     const fifty = await paidCost(50);
     expect(fifty).toBe(two);

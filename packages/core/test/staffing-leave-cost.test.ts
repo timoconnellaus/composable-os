@@ -3,7 +3,7 @@
 // kinds in turn, each kind with 100 qualified colleagues (the most an offer reads, ELIGIBLE_MAX):
 // 400 people offered something. The approval is one batch: each shift's record write
 // and offer, the notices, the balance entry and the unavailability row; it reads the leave's
-// shifts through the claims index (never the history), and stays well inside D1's 1,000 queries
+// shifts through the claims index (never the history), and stays well inside the 1,000 queries
 // an invocation. A request's days are one statement with one bound value, however many.
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -21,7 +21,7 @@ import { createUser } from "./helpers.ts";
 
 let mostBound = 0;
 
-/** The meter (test/database.ts): statements, bound values and, on D1, rows read. */
+/** The meter (test/database.ts): statements and bound values. */
 const meter = meterDatabase();
 const metered = meter.db;
 const db = metered;
@@ -214,7 +214,7 @@ describe("approving leave at its largest", () => {
     expect(meter.statements).toBeLessThan(40);
   });
 
-  it(`taking someone off ${MAX_TAKEN_OFF} shifts of four kinds, each offered to 100 people, stays well inside D1's limits`, async () => {
+  it(`taking someone off ${MAX_TAKEN_OFF} shifts of four kinds, each offered to 100 people, stays well inside the limits`, async () => {
     const asked = (await invokeByName(
       "staffing.leave.request",
       { type: annual, startDate: "2026-06-08", endDate: "2026-06-27" },
@@ -235,7 +235,7 @@ describe("approving leave at its largest", () => {
       "SELECT count(*) AS n, count(DISTINCT user_id) AS people FROM core_notifications WHERE title = '10 shifts offered to you'",
     );
     expect(told).toEqual({ n: 400, people: 400 });
-    // Measured 2026-11-24; D1 allows 1,000 an invocation.
+    // Measured 2026-11-24; 1,000 are allowed an invocation.
     expect(meter.statements).toBeLessThan(800);
     expect(mostBound).toBeLessThan(100);
     // The 1,000 past shifts are never read.

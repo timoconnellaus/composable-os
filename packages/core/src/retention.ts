@@ -1,5 +1,5 @@
 // Storage retention (ADR 0090, docs/research/cloudflare-cost-audit.md decision D3): the audit
-// retention setting, and the daily cron's housekeeping that keeps D1 under its 10 GB cap:
+// retention setting, and the daily cron's housekeeping that keeps the database under its 10 GB cap:
 //
 // - runAuditPurge: deletes write audits older than the retention setting through the sanctioned
 //   purge path (migration 0061), by calling `audit.purge` as an automation, so each round is
@@ -11,7 +11,7 @@
 // - measureStorage: the storage gauge's cached size and row counts.
 //
 // Every delete and update here works in index-ordered chunks (EXPLAIN QUERY PLAN and rows-read
-// budgets in test/retention.test.ts), so no step scans a whole table or nears D1's limits.
+// budgets in test/retention.test.ts), so no step scans a whole table or nears the limits.
 import { type CoreDatabase, type CrmDb, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
@@ -370,7 +370,7 @@ export async function compactPendingActions(
   return { compacted: deleted, more };
 }
 
-/** D1's hard cap on one database (developers.cloudflare.com/d1/platform/limits/). */
+/** The cap a database is measured against (warnings from 60 percent). */
 export const D1_MAX_BYTES = 10_000_000_000;
 /** The gauge warns from here (cost audit D3). */
 export const STORAGE_WARN_BYTES = 6_000_000_000;

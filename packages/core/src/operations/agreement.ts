@@ -365,7 +365,7 @@ export const agreementList = defineOperation({
       ? ((await ctx.db
           .selectFrom("core_agreement_version")
           .selectAll()
-          // Up to 500 documents: one bound parameter, D1 binds at most 100 a statement.
+          // Up to 500 documents: one bound parameter, at most 100 bound a statement.
           .where("document_id", "in", jsonList(ids))
           .orderBy("number")
           .execute()) as VersionRow[])

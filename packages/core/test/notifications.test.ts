@@ -356,7 +356,7 @@ async function plan(query: string, ...params: unknown[]): Promise<string> {
 }
 
 /**
- * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, D1's cap), in one
+ * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, the cap), in one
  * batch: the same SQL on both databases, every value computed here.
  */
 async function insertRows(head: string, tuple: string, rows: unknown[][]): Promise<void> {

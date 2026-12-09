@@ -2,7 +2,7 @@
 // covers the executor): the reconciler's seeds and indexes, seed ids shared with `pnpm db:seed`,
 // the base currency setting, the stage behaviour on the demo dataset, and the cost of the hot deal
 // queries: their statements on both databases (meterDatabase, ./database.ts), their rows read on
-// D1 until the switch (D1 bills rows scanned).
+// SQLite until the switch.
 import { jsonColumn } from "@composable-os/db";
 import { seedRecordId as dbSeedRecordId } from "@composable-os/db/seed";
 import deals from "@composable-os/pack-deals";
@@ -61,7 +61,7 @@ async function read(name: string, input: unknown, user = member): Promise<{ stat
   return { statements: own.length - scans };
 }
 
-/** A call held to `statements` on both databases and, on D1 until the switch, to `rows` read. */
+/** A call held to `statements` on both databases and. */
 function expectCost(cost: { statements: number }, budget: { statements: number }): void {
   expect(cost.statements).toBeLessThanOrEqual(budget.statements);
 }

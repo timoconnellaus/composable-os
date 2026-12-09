@@ -1,5 +1,5 @@
 // Assistant memory (ADR 0342, stage 17 W3): what each person's assistant remembers, and what the
-// team's assistants share, in D1 `core_memory`. This module holds what the operations, the
+// team's assistants share, in the database `core_memory`. This module holds what the operations, the
 // thread and erase share: reading the lines, the memory block the thread puts in its cached
 // prefix, conditional lines matched against the record in context, the condition in words, the
 // deterministic checks used when the judge is off, and the erase index.
@@ -327,7 +327,7 @@ export async function recordMatches(
 //
 // Only one thing is kept between turns: `foldedAt`, when the memory block was last rewritten. A
 // line active since then is pending and rides in the tail; a line active before it is in the block.
-// Both are read live from D1 each turn, so a line that is undone, deleted, erased or paused simply
+// Both are read live from the database each turn, so a line that is undone, deleted, erased or paused simply
 // stops being sent, and the prefix bytes change only when a line in the block does (the person
 // edited memory, which ADR 0342 accepts) or at a fold.
 

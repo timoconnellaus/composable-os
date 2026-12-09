@@ -2,9 +2,9 @@
 // organisations (with domains), activities and tasks, as plain SQL statements with literal values.
 //
 // One generator serves every consumer:
-//   * tests and Workers: `seedDatabase(env.DB, options)` runs the statements in D1 batches;
-//   * local dev and e2e: `pnpm --filter @composable-os/db seed` (scripts/seed.ts) writes them to a file and
-//     runs `wrangler d1 execute DB --local --file …`.
+//   * tests and Workers: `seedDatabase(env.DB, options)` runs the statements in batches;
+//   * local dev and e2e: `pnpm --filter @composable-os/db seed` (scripts/seed.ts) runs them on
+//     local dev's Postgres.
 //
 // The output is the same for the same options (seeded PRNG, fixed clock), ids are valid prefixed
 // ULIDs, and every insert is `ON CONFLICT DO NOTHING`, so seeding twice is harmless. Search triggers
@@ -553,13 +553,13 @@ export function generateSeed(options: SeedOptions = {}): SeedResult {
   return { statements, dealStatements, counts: { ...counts, deals: orgs.length ? dealCount : 0 } };
 }
 
-/** Minimal D1 surface, so this file needs no Workers types at runtime. */
+/** The handle's statement surface, so this file needs no Workers types at runtime. */
 interface SeedTarget {
   prepare(sql: string): unknown;
   batch(statements: unknown[]): Promise<unknown>;
 }
 
-/** Seeds a D1 database (tests, Workers). Returns the record counts. */
+/** Seeds a database (tests, Workers). Returns the record counts. */
 export async function seedDatabase(
   db: SeedTarget,
   options: SeedOptions = {},

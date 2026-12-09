@@ -119,7 +119,7 @@ export const UNLISTED: Record<string, string[]> = {
 
 /**
  * Attaches the `customer` declarations to the reconciled fixture objects. The registry is
- * reloaded from D1 only when the schema changes, so call this after the last `reconcile`.
+ * reloaded from the database only when the schema changes, so call this after the last `reconcile`.
  */
 export async function declareCustomers(
   declarations: Record<string, CustomerDeclaration> = DECLARATIONS,

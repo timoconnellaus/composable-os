@@ -474,7 +474,7 @@ describe("a setup entry that fails", () => {
         upgrade: true,
         record: {
           object: "jobs.stage",
-          values: { name: "D1", pipeline: { $ref: "pipeline:d" }, position: 1, type: "open" },
+          values: { name: "Day one", pipeline: { $ref: "pipeline:d" }, position: 1, type: "open" },
         },
       },
     ] satisfies SetupEntry[];

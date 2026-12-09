@@ -298,7 +298,6 @@ const RESERVED_PREFIXES = [
   "registry",
   "information_schema",
   "extensions",
-  "sqlite_",
 ];
 
 /**

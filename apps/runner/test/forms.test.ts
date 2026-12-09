@@ -1,5 +1,5 @@
 // Stage 29 step 3 (ADR 0726): the Forms pack (packs/forms) in the real host, its tools run in the
-// sandbox, installed the way a product that lists the pack installs it, with real D1. Ticketing is
+// sandbox, installed the way a product that lists the pack installs it, with real Postgres. Ticketing is
 // installed beside it for a pack-role account (its door role).
 //
 // What it shows: a signed-in member finds a form by its address and sends answers, kept as one

@@ -1,5 +1,5 @@
 // Stage 26, the spine (ADR 0430): the counter, the claim rows and the refusing constraint, and the
-// pool claim in the same batch, under concurrency, against the real D1 binding in workerd.
+// pool claim in the same batch, under concurrency, against the real Postgres binding in workerd.
 //
 // Claims are made by a fixture claimant (`fixture.claim`) through the real pipeline, as an order or
 // a booking will make them: the claim statements go into the operation's own batch with its other
@@ -101,7 +101,7 @@ const naiveClaimOp = defineOperation({
       .where("record_id", "=", input.record)
       .executeTakeFirstOrThrow();
     if (row.held >= input.limit) throw new ValidationError("Sold out");
-    // A remote D1 read is a round trip of milliseconds; locally it is nearly instant, which
+    // A remote database read is a round trip of milliseconds; locally it is nearly instant, which
     // hides the race. Widen the window to what production would have.
     await new Promise((resolve) => setTimeout(resolve, 5));
     const { statements } = claimStatements(

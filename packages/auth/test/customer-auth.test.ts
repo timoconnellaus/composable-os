@@ -1,4 +1,4 @@
-// Stage 22 step 4 (ADR 0402): customer sign-in, against real D1 with a fake email-send gatekeeper.
+// Stage 22 step 4 (ADR 0402): customer sign-in, against real Postgres with a fake email-send gatekeeper.
 // Acceptance criteria 7 (sessions apart), 10 (sign-in links, creates, refuses to guess, refuses
 // erased addresses), 11 (invite only answers the same and sends nothing) and the part of 14 that
 // says no client address is stored.

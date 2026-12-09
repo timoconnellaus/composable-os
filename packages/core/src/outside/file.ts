@@ -16,7 +16,7 @@
 //
 // Where the file lives: nowhere but the request. The bytes arrive in the call's input, are held in
 // the Worker's memory while the call runs, and are dropped when it returns; nothing of the file is
-// written to D1, R2, KV, a log or the audit (the input's `file` is redacted). Between the dry run
+// written to the database, R2, KV, a log or the audit (the input's `file` is redacted). Between the dry run
 // and the load the server holds nothing: the person's browser keeps the file and sends it again
 // with the load (ADR 0020's stateless rule), and the load plans again and refuses unless its plan
 // is the one the dry run showed (the fingerprint). So an erase between the two cannot be defeated
@@ -760,7 +760,7 @@ function leftOut(issues: readonly FileIssue[]): number {
   ).size;
 }
 
-/** A flag as one form whichever database read it (D1's 1, Postgres's true) or a plan holds. */
+/** A flag as one form whichever database read it (SQLite's 1, Postgres's true) or a plan holds. */
 const sigValue = (value: unknown) => (typeof value === "boolean" ? Number(value) : (value ?? null));
 const sig = (row: Record<string, unknown>, keys: readonly string[]) =>
   JSON.stringify(keys.map((k) => sigValue(row[k])));

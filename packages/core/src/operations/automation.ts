@@ -68,7 +68,7 @@ function host(ctx: HandlerContext): AutomationHost {
   return ctx.automationHost;
 }
 
-/** A JSON column (text on D1, parsed `jsonb` on Postgres) or JSON text, else the fallback. */
+/** A JSON column (parsed `jsonb`) or JSON text, else the fallback. */
 function parse<T>(value: unknown, fallback: T): T {
   if (value === null || value === undefined) return fallback;
   try {
@@ -334,8 +334,7 @@ export const automationGet = defineOperation({
         .selectFrom("core_automation_runs")
         .select("report")
         .where("automation_id", "=", row.id)
-        // D1's partial index (core_automation_runs_test_idx) is `WHERE test = 1`: SQLite uses it
-        // only for that literal form, which Postgres refuses on a boolean.
+        // The flag as a boolean, as the partial index core_automation_runs_test_idx writes it.
         .where(sql<boolean>`test`)
         .orderBy("started_at", "desc")
         .orderBy("id", "desc")

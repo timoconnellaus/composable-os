@@ -11,7 +11,7 @@
 // the write's value marks do) and whether it was a bulk write, for the journey engine to read.
 //
 // Nothing here reads the database: one statement per batch whatever the number of records, its
-// rows in one bound JSON parameter (D1 allows 100 bound parameters a statement).
+// rows in one bound JSON parameter (at most 100 bound parameters a statement).
 
 import { jsonRows, typed } from "@composable-os/db";
 import { journeySignalFires } from "@composable-os/sdk";

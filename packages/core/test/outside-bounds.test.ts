@@ -1,5 +1,5 @@
-// Stage 65 step 10 (ADR 0926), the bounds on D1: an erase reaching a large booking-system copy,
-// and removing one. D1 allows 1,000 statements an invocation, 100 bound parameters a statement and
+// Stage 65 step 10 (ADR 0926), the bounds: an erase reaching a large booking-system copy,
+// and removing one. 1,000 are allowed statements an invocation, 100 bound parameters a statement and
 // 5 terms a compound SELECT; the local runtime enforces none of them, so this counts statements
 // and parameters at two sizes of copy: an erase costs the same whatever the copy holds, and a
 // removal stays within its bound, in passes that resume when a copy is bigger than one call's.
@@ -164,7 +164,7 @@ describe("an erase over a large copy", () => {
       expect(left?.n).toBe(0);
     }
     // No more statements at 6,000 people than at 20 (the first erase may read the deployment's
-    // salt once more), and far under D1's 1,000.
+    // salt once more), and far under the 1,000.
     expect(cost[1]).toBeLessThanOrEqual(cost[0] as number);
     expect(cost[1]).toBeLessThan(1_000);
   });

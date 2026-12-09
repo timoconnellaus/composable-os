@@ -378,7 +378,7 @@ async function assertEmailsFree(
   }
 }
 
-/** Email rows per insert: seven bound variables each, under D1's 100 per statement. */
+/** Email rows per insert: seven bound variables each, under the 100 per statement. */
 const EMAIL_ROWS_PER_INSERT = 14;
 
 function queueEmails(ctx: HandlerContext, personId: string, emails: Person["emails"]) {

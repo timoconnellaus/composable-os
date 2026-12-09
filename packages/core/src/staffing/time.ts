@@ -300,8 +300,8 @@ export async function inLockedPeriod(db: Kysely<CoreDatabase>, seconds: number):
 /**
  * A guarded write, for the batch: it fails the batch whole (`core_staff_changed`) unless the
  * write changed exactly `expected` rows (one by default), so an answer never reports a change
- * that was not made (an entry finished, approved or changed a moment before). On D1 the write and
- * a guard on its `changes()`; on Postgres, which has no `changes()`, one statement: the write
+ * that was not made (an entry finished, approved or changed a moment before). Postgres has no
+ * `changes()`, so one statement: the write
  * `RETURNING 1` in a data-modifying `WITH`, and the guard on how many rows it returned. Spread
  * into `ctx.write(...guarded(ctx.db, write))`.
  */
@@ -316,8 +316,6 @@ export function guarded(
   }
   const statement =
     "isRawBuilder" in write ? write.compile(db) : "compile" in write ? write.compile() : write;
-  // Until the switch (stage 67 step 14), which keeps the Postgres form.
-
   return [
     CompiledQuery.raw(
       `WITH w AS (${statement.sql} RETURNING 1) INSERT INTO core_staff_guard (expected, actual) SELECT ${expected}, count(*) FROM w`,

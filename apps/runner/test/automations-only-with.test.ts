@@ -2,7 +2,7 @@
 // An automation that runs only with another extension (ADR 0812, stage 54 P3): the extension
 // installs without it, the automation is listed as waiting and starts no run (an event, a button,
 // a queued run), and it runs once the other extension is installed and on, and waits again while
-// that one is disabled. Real D1, Workflows (introspected) and Worker Loader, through
+// that one is disabled. Real Postgres, Workflows (introspected) and Worker Loader, through
 // extension.install.
 import { env } from "cloudflare:workers";
 import {

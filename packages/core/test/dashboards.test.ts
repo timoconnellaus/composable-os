@@ -1,4 +1,4 @@
-// Dashboards on real D1 (stage 4a, ADR 0057): params binding, the widget SQL guard, the Overview
+// Dashboards on real Postgres (stage 4a, ADR 0057): params binding, the widget SQL guard, the Overview
 // dashboard's click-through equality, the result cache, personal/shared permissions, Home and
 // "Describe a widget".
 import { beforeAll, describe, expect, it } from "vitest";

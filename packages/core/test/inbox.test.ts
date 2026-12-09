@@ -1,5 +1,5 @@
 // Stage 36 step 1 (ADR 0740): conversations and their messages, notes, private conversations,
-// the inbox's notices and erase, against real D1.
+// the inbox's notices and erase, against real Postgres.
 
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";

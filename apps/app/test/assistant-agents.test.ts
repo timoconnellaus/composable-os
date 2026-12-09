@@ -1,6 +1,6 @@
 // Agents and approvals end to end in workerd (ADR 0344, ADR 0345, stage 17 acceptance criteria 7, 8
 // and the spoken approval of 12): the person's AssistantAgent, AgentJob objects with their alarms,
-// the in-process tools and the scripted model, over real D1. The stand-in judge answers
+// the in-process tools and the scripted model, over real Postgres. The stand-in judge answers
 // `grant.leastPrivilege` and `approval.intent` (AI_FAKE_MODEL).
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";

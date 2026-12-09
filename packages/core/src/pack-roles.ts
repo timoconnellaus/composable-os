@@ -417,7 +417,7 @@ export async function loadStaffRights(
  * is passed over by a plain substring test before any JSON is read. The key is letters and
  * digits (PACK_ROLE_NAME_RE), so it is a plain step of the JSON path. On Postgres the manifest is
  * `json` (kept as written, in the pack's key order), read with the json functions, and the answer
- * is `jsonb` (read it with `jsonColumn`); on D1 its text.
+ * is `jsonb` (read it with `jsonColumn`).
  */
 export function declaringParts(key: RawBuilder<unknown>): RawBuilder<unknown> {
   // A bound key has no type of its own on Postgres, where `jsonb -> unknown` is ambiguous.
@@ -470,7 +470,7 @@ function partsFrom(
 }
 
 /**
- * The stored grants: a JSON list of permission names (D1's text or Postgres's `jsonb`); anything
+ * The stored grants: a JSON list of permission names (Postgres's `jsonb`); anything
  * else is none (fail closed).
  */
 export function parseGrants(stored: unknown): string[] {

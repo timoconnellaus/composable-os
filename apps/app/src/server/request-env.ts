@@ -9,7 +9,7 @@
 // (scripts/check-module-env.mjs refuses any other).
 //
 // Single-client deployment: the fetch entry holds the one client's environment here too
-// (`singleClientEnv`: the module `env` on D1; on Postgres, the module `env` with `DB` its schema's
+// (`singleClientEnv`: the module `env` with `DB` its schema's
 // handle, stage 67 step 12), or its preview's draft scope on its preview origin (stage 87 step 2);
 // outside a request, `requestEnv()` is that same environment.
 

@@ -1,5 +1,5 @@
 // Stage 32b, build step 6: the Memberships pack (packs/memberships) in the real host, beside
-// Bookings, installed as shipped, with real D1, the real payments gatekeeper and its fake
+// Bookings, installed as shipped, with real Postgres, the real payments gatekeeper and its fake
 // provider. Its holders are spent by a fixture spender with stage 31's ids (`bookings.booking`,
 // packs/memberships/test/fixtures/bookings): when the Bookings pack lands, this test moves to it.
 //

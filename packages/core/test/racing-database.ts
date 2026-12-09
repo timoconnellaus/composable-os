@@ -1,7 +1,7 @@
 // A race landed where it would land, on either run (stage 67 step 5): a handle over the run's
 // database that runs a write of the test's just before the call's first batch commits, or just
 // after a read of the call's whose SQL matches. A test of a guard proves with it that a batch
-// planned from a stale read is refused. It wraps the handle, not D1's binding, so the Postgres run
+// planned from a stale read is refused. It wraps the handle, not a binding, so the Postgres run
 // has it too.
 import type { CrmDb } from "@composable-os/db";
 import type {

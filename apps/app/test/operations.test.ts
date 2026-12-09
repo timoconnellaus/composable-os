@@ -1,4 +1,4 @@
-// The UI adapter for operations (src/server/operations.ts), run in workerd against real D1.
+// The UI adapter for operations (src/server/operations.ts), run in workerd against real Postgres.
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import type { CoreInput, CoreOutput, Person } from "@composable-os/core";

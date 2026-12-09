@@ -258,7 +258,7 @@ describe("a device role (ADR 0781)", () => {
       `x.${PACK}.count`,
       deviceId,
     );
-    // The input is JSON null (D1's text "null", Postgres's jsonb null).
+    // The input is JSON null (Postgres's jsonb null).
     expect({ ...audit, input: jsonColumn(audit?.input) }).toEqual({
       actor: "device",
       outcome: "forbidden",

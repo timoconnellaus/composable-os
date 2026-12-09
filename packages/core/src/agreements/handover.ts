@@ -80,7 +80,7 @@ export async function startHandover(
       record_id: input.recordId,
       point: input.point,
       started_by: input.startedBy,
-      // A boolean on Postgres (and 1 or 0 on D1); Kysely's types are SQLite's until the switch.
+      // A boolean; Kysely's types still read it as a number.
       customer_present: input.customerPresent as unknown as 0 | 1,
       person_id: input.personId,
       email: input.email,

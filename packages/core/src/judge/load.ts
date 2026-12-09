@@ -1,4 +1,4 @@
-// Reading the judge's admin layer from D1 (core_settings `judge_settings`). Apart from the rest of
+// Reading the judge's admin layer from the database (core_settings `judge_settings`). Apart from the rest of
 // the judge so that plain-Node eval runners can import `@composable-os/core/judge` without the
 // database's Worker types.
 import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";

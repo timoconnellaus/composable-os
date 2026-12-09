@@ -325,7 +325,7 @@ beforeAll(async () => {
   await klass("K6", "Cy", strength, "2026-03-30T08:00", "2026-03-30T09:00"); // not counted
   await klass("K7", "Ari", yoga, "2026-04-12T23:30", "2026-04-13T00:30"); // the last evening
   await klass("K8", "Ari", yoga, "2026-04-13T00:30", "2026-04-13T01:30"); // the next period
-  shifts.D1 = await create(DUTY, {
+  shifts.D01 = await create(DUTY, {
     name: "Close-down clean",
     kind: cleaning,
     staff: people.Di?.id,
@@ -450,7 +450,7 @@ const EXPECTED_TOTALS = [
     notWorked: 0,
     flagged: 1,
   },
-  // Di, by time from 6 April: D1 across midnight, 22:00 to 01:10 (190 minutes = 3.17 hours).
+  // Di, by time from 6 April: D01 across midnight, 22:00 to 01:10 (190 minutes = 3.17 hours).
   {
     name: "Cleaner Di",
     basis: "by_time",
@@ -1149,7 +1149,7 @@ describe("the lock (criterion 10)", () => {
     await locked(update(KLASS, k1, { kind: yoga }));
     await locked(update(KLASS, k1, { state: "cancelled" }));
     await locked(invokeByName("record.delete", { object: KLASS, id: k1 }, as(admin)));
-    await locked(update(DUTY, shifts.D1 as string, { staff: null }));
+    await locked(update(DUTY, shifts.D01 as string, { staff: null }));
     // A coach profile on a locked class keeps its account.
     await locked(update(COACH, profile.Ari as string, { user: (await createUser("member")).id }));
     // The not-worked mark and who is counted, for a date in it.

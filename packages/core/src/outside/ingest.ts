@@ -62,7 +62,7 @@ export const MAX_TIMETABLE_DAYS = 92;
 /** The most classes one timetable list holds. */
 export const MAX_LIST_CLASSES = 5_000;
 /**
- * The most statements one load's batch may hold: D1 allows 1,000 an invocation, and the operation
+ * The most statements one load's batch may hold: 1,000 are allowed an invocation, and the operation
  * that runs it (step 4) needs a few of its own (its reads, the audit row).
  */
 export const MAX_PLAN_STATEMENTS = 900;
@@ -157,7 +157,7 @@ function insertJson(
   rows: readonly Record<string, unknown>[],
   fixed: Record<string, unknown> = {},
 ): CompiledQuery[] {
-  // At most 100 rows, and at most 90 KB of JSON, a statement (D1's 100 KB statement, the review M2).
+  // At most 100 rows, and at most 90 KB of JSON, a statement (the 100 KB statement, the review M2).
   return insertJsonRows(db, table, columns, rows, fixed, { count: INGEST_CHUNK });
 }
 

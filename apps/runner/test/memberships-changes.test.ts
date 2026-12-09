@@ -1,5 +1,5 @@
 // Stage 32b, build steps 6 and 7 (ADRs 0530 to 0532): plan changes and pauses of a membership in
-// the real host, with real D1, the real payments gatekeeper and its fake provider, and the
+// the real host, with real Postgres, the real payments gatekeeper and its fake provider, and the
 // Memberships dashboard against this file's own fixture, worked out by hand (criterion 16). Its
 // own file, so the database holds only this fixture and every number is exact.
 //

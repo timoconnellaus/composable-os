@@ -1,5 +1,5 @@
 // Staff invites accepted by an emailed code (ADR 0455), through the real Better Auth staff
-// configuration and D1. Each refusal names the check that makes it, so removing the check fails
+// configuration and the database. Each refusal names the check that makes it, so removing the check fails
 // the test:
 // - bound to its address: `loadPendingInvite`'s and `acceptInvite`'s address condition;
 // - works once: `acceptInvite`'s `accepted_at IS NULL`, and the code is deleted when used;

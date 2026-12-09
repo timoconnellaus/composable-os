@@ -198,7 +198,7 @@ async function reachable(
   return rows.length > 0;
 }
 
-/** At most this many ids in one statement's IN list, well inside D1's 100 bound values. */
+/** At most this many ids in one statement's IN list, well inside the 100 bound values. */
 const IDS_A_STATEMENT = 50;
 
 /**

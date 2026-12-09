@@ -1,5 +1,5 @@
 // s89-5 (stage 89 step 5, ADR 1141): parties, a core record on any object. The owner's
-// examples, as tests against the real D1: core_party, party.add / party.remove / party.list on an
+// examples, as tests against the real Postgres: core_party, party.add / party.remove / party.list on an
 // object that declares `parties: { roles }` with that object's own permissions, every record a
 // person or organisation is on across objects, the Trash, merge and erase carrying parties, and
 // Deals' participants carried onto parties when the pack upgrades (dry run counted first).

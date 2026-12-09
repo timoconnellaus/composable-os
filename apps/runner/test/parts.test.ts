@@ -3,7 +3,7 @@
 // without it and turns on when that pack is installed (its fields, tool, view and permission go
 // live); disabling that pack hides the part and keeps its data, enabling it shows them again; a
 // pack installed after the one it needs has the part at once; a switchable part is on only while
-// the product turns it on. Real D1 and Worker Loader, through extension.install, extension.disable
+// the product turns it on. Real Postgres and Worker Loader, through extension.install, extension.disable
 // and extension.enable.
 import type { ActingUser, ExtensionHost } from "@composable-os/core";
 import { invokeByName } from "@composable-os/core";

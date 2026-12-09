@@ -1,6 +1,6 @@
-// D1 bills rows read, i.e. rows scanned, not rows returned (docs/research/cloudflare-cost-audit.md).
+// SQLite billed rows read (rows scanned, not returned; docs/research/cloudflare-cost-audit.md).
 // These budgets hold the hot read paths to their index plans on a seeded database: their
-// statements on both databases (meterDatabase, ./database.ts), their rows read on D1 until the
+// statements (meterDatabase, ./database.ts), their rows read on SQLite until the
 // switch. Before migration 0050 a 50-row person.list scanned every person about four times over,
 // and search.global's hydration scanned every person once.
 import { beforeAll, describe, expect, it } from "vitest";

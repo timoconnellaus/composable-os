@@ -68,7 +68,7 @@ export async function deskMarks(
   const live = rows.filter((r) => r.personId);
   if (!live.length) return out;
   const people = [...new Set(live.map((r) => r.personId as string))];
-  // One bound value however many people: D1 allows 100 per statement.
+  // One bound value however many people: at most 100 per statement.
   const ids = jsonList(people);
   const times = live.map((r) => Date.parse(r.acceptedAt));
   const from = new Date(Math.min(...times) - WINDOW_MS).toISOString();

@@ -374,10 +374,10 @@ describe("holders read the holders' parts; no one else does (criteria 4, 5 and 7
     expect(await ask(world.lapsed)).toEqual([]);
   });
 
-  it("asks of a page of 200 ids in statements that each bind well under D1's 100 variables", async () => {
+  it("asks of a page of 200 ids in statements that each bind well under the 100 variables", async () => {
     const course = getObject(COURSE);
     if (!course) throw new Error("no course");
-    // The local runtime does not enforce D1's limit, so each statement's bound variables are counted.
+    // The local runtime does not enforce the limit, so each statement's bound variables are counted.
     const meter = meterDatabase();
     const ids = [world.course, ...Array.from({ length: 199 }, (_, i) => `missing_${i}`)];
     const held = await holdsAccess({ db: meter.db.query, principal: world.holder }, course, ids);

@@ -1,6 +1,6 @@
 // query.sql: read-only SQL over the rec_* views (ADR 0010, ADR 0020).
 //
-// D1 has no read-only connections, so this validator is the boundary. It lexes the SQL exactly as
+// The reader runs in the client's own schema, and this validator is the boundary. It lexes the SQL exactly as
 // SQLite does (no backslash escapes, no `#` comments) and then checks, fail-closed:
 //   1. one statement, starting with SELECT or WITH; balanced parentheses;
 //   2. no statement keywords that write or change the connection (INSERT, PRAGMA, ATTACH, …),
@@ -9,7 +9,7 @@
 //      json_tree; no schema-qualified names;
 //   4. no identifier anywhere (bare or quoted) names a non-rec_* schema object or uses a reserved
 //      prefix (sqlite_, pragma_, core_, x_, _cf_, d1_), and no dangerous functions;
-//   5. only `?` / `?NNN` parameters, bound by D1.
+//   5. only `?` / `?NNN` parameters, bound by the reader.
 // The checked SQL then runs wrapped as `SELECT * FROM (\n<sql>\n) LIMIT n+1` under a time limit.
 import { type CoreDatabase, catalogue, numberPlaceholders } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
@@ -196,20 +196,28 @@ const FORBIDDEN_WORDS = new Set([
 ]);
 /** Functions that touch the filesystem, load code, or expose internals. */
 const FORBIDDEN_FUNCTIONS = new Set([
-  "load_extension",
-  "readfile",
-  "writefile",
-  "edit",
-  "fts3_tokenizer",
-  "zipfile",
-  "sqlar_compress",
-  "sqlar_uncompress",
-  "unhex_into",
+  "pg_read_file",
+  "pg_read_binary_file",
+  "pg_ls_dir",
+  "pg_stat_file",
+  "lo_import",
+  "lo_export",
+  "dblink",
+  "pg_sleep",
+  "set_config",
 ]);
-const RESERVED_PREFIXES = ["sqlite_", "pragma_", "core_", "x_", "_cf_", "d1_"];
-const RESERVED_NAMES = new Set(["dbstat", "sqlite_master", "sqlite_schema", "sqlite_temp_master"]);
-/** Table-valued functions allowed in FROM. */
-const TABLE_FUNCTIONS = new Set(["json_each", "json_tree"]);
+const RESERVED_PREFIXES = ["pg_", "core_", "x_", "cos_", "registry", "information_schema"];
+const RESERVED_NAMES = new Set(["extensions"]);
+/** Set-returning functions allowed in FROM (query-sql.ts's). */
+const TABLE_FUNCTIONS = new Set([
+  "generate_series",
+  "unnest",
+  "jsonb_array_elements",
+  "jsonb_array_elements_text",
+  "jsonb_each",
+  "jsonb_each_text",
+  "jsonb_object_keys",
+]);
 /** Words that end a FROM clause's table list at the same depth. */
 const FROM_END = new Set([
   "where",
@@ -238,7 +246,7 @@ export const MAX_SQL_LENGTH = 20_000;
 
 /**
  * The longest SQL the host itself puts together from parts that each passed the guards (Today's
- * items read as columns of one statement, ADR 0874), under D1's 100,000 bytes per statement.
+ * items read as columns of one statement, ADR 0874), under the 100,000 bytes per statement.
  */
 export const MAX_COMBINED_SQL_LENGTH = 90_000;
 
@@ -505,7 +513,7 @@ function postgresQueryText(source: string): string {
 
 /**
  * Step 8's query SQL module, loaded only on Postgres: it reaches `pg` (through the Postgres
- * handle), which a D1 Worker and the docs' extraction of core's operations must not load.
+ * handle), which a Worker without Postgres and the docs' extraction of core's operations must not load.
  */
 type QuerySqlModule = typeof import("@composable-os/db/query-sql");
 function loadQuerySql(): Promise<QuerySqlModule> {
@@ -527,8 +535,8 @@ function asRejected(module: QuerySqlModule, error: unknown): unknown {
 
 /**
  * Checks read-only SQL for the database `db` reaches, without running it: on Postgres the step 8
- * validator (`validateQuerySql`, over the schema's rec_* views in `schemaObjects`), on D1
- * `validateReadOnlySql`. Either refuses with a SqlRejectedError.
+ * validator (`validateQuerySql`, over the schema's rec_* views in `schemaObjects`). It refuses
+ * with a SqlRejectedError.
  */
 export async function checkReadOnlySql(
   source: string,

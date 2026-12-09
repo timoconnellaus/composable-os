@@ -1,5 +1,5 @@
 // Stage 22 steps 7 and 8 (ADR 0402): deleting a customer account, erase requests, limits, and what
-// erase and merge do to customer accounts. Acceptance criteria 12, 13 and 14, against real D1.
+// erase and merge do to customer accounts. Acceptance criteria 12, 13 and 14, against real Postgres.
 //
 // 12: me.deleteAccount disables the account and ends its sessions in one batch with the request;
 //     erase and decline close the request; an overdue one notifies admins once a day.

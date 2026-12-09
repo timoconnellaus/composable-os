@@ -1,5 +1,5 @@
 // Dashboard parameters (ADR 0057): dashboard filter values become named SQL parameters, and
-// named parameters become the positional `?NNN` the query.sql validator and D1 accept.
+// named parameters become the positional `?NNN` the query.sql validator and the reader accept.
 //
 // Date ranges always bind concrete ISO strings (all time is 0001… to 9999…), never NULL, so
 // `created_at >= :date_from AND created_at < :date_to` stays an index range scan. `:now` is

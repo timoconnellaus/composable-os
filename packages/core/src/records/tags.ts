@@ -28,7 +28,7 @@ export async function loadTags(
     .where("rt.object_type", "=", object)
     .where("rt.record_id", "in", jsonList(recordIds))
     // Postgres has no NOCASE (core_tags.name is unique on lower(name) there); SQLite's NOCASE
-    // folded ASCII only, as lower() does. On D1 the NOCASE order walks the name's index.
+    // folded ASCII only, as lower() does.
     .orderBy(sql`lower(t.name), t.name`)
     .execute();
   for (const row of rows) result.get(row.record_id)?.push(row.name);
@@ -78,7 +78,7 @@ export async function queueSetTags(
               sql<string>`${recordId}`.as("record_id"),
               sql<string>`${ctx.now}`.as("created_at"),
             ])
-            // Without case: SQLite's NOCASE column did it on D1; Postgres has a lower(name) key.
+            // Without case: the lower(name) key.
             .where(sql<string>`lower(name)`, "in", lowered(unique)),
         ),
     );
@@ -114,7 +114,7 @@ export async function queueCreateTags(
             created_by: ctx.user.id,
           })),
         )
-        // No target: the name's unique key is NOCASE on D1 and lower(name) on Postgres.
+        // No target: the name's unique key is on lower(name).
         .onConflict((oc) => oc.doNothing()),
     );
   }

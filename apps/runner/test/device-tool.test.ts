@@ -1,7 +1,7 @@
 // Stage 51 step 2 (ADR 0781): a pack's tool called by an enrolled device holding a device role.
 // The tool learns who started it (`ctx.caller` is `{ kind: "device", deviceId, name }`), and its
 // own operation calls run as the extension, as a staff caller's do, never as the device: what it
-// writes is the extension's, and no account is "me" in it. Real D1, the real workspace and the
+// writes is the extension's, and no account is "me" in it. Real Postgres, the real workspace and the
 // real sandbox; the device enrolled and claimed through the host's own operations.
 
 import {

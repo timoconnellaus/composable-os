@@ -508,7 +508,7 @@ export function plan(i) {
       "--version",
       i.version,
       ...(i.modelRoles === "as-installed" ? [] : ["--model-roles", i.modelRoles]),
-      // A fleet on Postgres: the provider's backup was taken (cos ignores it on D1).
+      // The provider's backup of the fleet's database was taken (cos refuses an upgrade without).
       ...(i.backupTaken ? ["--backup-taken"] : []),
     ],
     "client-list": () => ["client", "list"],

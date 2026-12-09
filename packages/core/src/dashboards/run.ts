@@ -41,7 +41,7 @@ export interface WidgetResult {
 }
 
 // The schema's names (its catalogue), read at most once a minute per isolate: the validator needs every schema
-// object name, and reading it on every widget run would cost a D1 query each time. A name
+// object name, and reading it on every widget run would cost a database query each time. A name
 // created in the last minute is caught anyway by the reserved-prefix rule (core_, x_, …). Today's
 // items read it too (ADR 0874).
 // One client's each (stage 66 step 5, ADR 0617): its extensions' views are its own.

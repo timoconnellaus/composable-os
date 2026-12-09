@@ -1,5 +1,5 @@
 // Stage 39 step 3 (ADR 0755): a pack role's "mine" reach holds inside a tool run the account
-// started, and in the runs of the tools that run calls. Real D1, the real workspace and the real
+// started, and in the runs of the tools that run calls. Real Postgres, the real workspace and the real
 // sandbox: a member's call carrying a crew account's limit (as the pipeline gives a tool the role
 // allows) reaches through the tool only the jobs the account has a place on, finds no other,
 // changes no field deciding the reach and runs no operation the limit cannot check.

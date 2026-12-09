@@ -2,7 +2,7 @@
 // cannot be changed and a changed file is refused (criterion 2); every check of the manifest; a
 // sealed version fixed against every operation and every SQL path the host has; the retention
 // rule and the sweep of unsealed uploads; and one client's versions out of another's reach
-// (criterion 7, as far as versions go). Against real D1 and a real local R2 bucket.
+// (criterion 7, as far as versions go). Against real Postgres and a real local R2 bucket.
 import { env } from "cloudflare:workers";
 import { jsonRows, typed } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";

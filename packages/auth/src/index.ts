@@ -89,7 +89,7 @@ export type { IdentityProvider, IdentityProviderKind, Principal } from "./princi
 
 /** The env vars and bindings identity reads. All auth secrets are env-only (ADR 0008). */
 export interface IdentityEnv {
-  /** The client's database: the D1 binding, or on a fleet on Postgres its handle (stage 67). */
+  /** The client's database: its handle (stage 67). */
   DB: AuthDatabase;
   IDENTITY_PROVIDER?: string;
   BETTER_AUTH_SECRET?: string;
@@ -248,7 +248,7 @@ export function signInMethods(env: IdentityEnv) {
 
 /** The env customer sign-in reads (stage 22, ADR 0402). Its secret is env-only (ADR 0008). */
 export interface CustomerIdentityEnv {
-  /** The client's database: the D1 binding, or on a fleet on Postgres its handle (stage 67). */
+  /** The client's database: its handle (stage 67). */
   DB: AuthDatabase;
   /** Signs customer sessions. Must differ from BETTER_AUTH_SECRET. */
   CUSTOMER_AUTH_SECRET?: string;

@@ -140,7 +140,7 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   // The client's preview copy (stage 87 step 2, ADR 1091): set by the builder alone, a second
   // `ClientDb` object reached with the host's proof of the copy, and the draft scope over it.
   COS_PREVIEW_COPY: { use: "client" },
-  // A single-client deployment's preview copy, a second D1 database: never bound on a host of
+  // A single-client deployment's preview copy, a second schema: never bound on a host of
   // many clients, whose copies are `ClientDb` objects.
   DRAFT_DB: HOST("a single-client deployment's preview copy; a client's is COS_PREVIEW_COPY"),
 

@@ -1,5 +1,5 @@
 // Stage 39 step 8 (ADR 0757): `billable` and invoicing a job's lines, in the real host with the
-// Jobs pack installed as shipped and stage 35's invoices, real D1. The examples the owner agreed
+// Jobs pack installed as shipped and stage 35's invoices, real Postgres. The examples the owner agreed
 // (docs/stages/39-jobs.md, "Step 8: `billable` and invoicing a job's lines", criteria 1 to 8).
 import {
   type ActingUser,

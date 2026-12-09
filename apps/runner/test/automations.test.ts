@@ -1,6 +1,6 @@
 // Stage 5 engine (ADR 0130, ADR 0133): triggers per type (AC1), durability (AC2), rails (AC3),
 // idempotency (AC4), review pause (AC5), test mode (AC6), event batching, and the executor's
-// stable worker ids. Real D1, Queues message batches, Workflows (introspected) and Worker Loader.
+// stable worker ids. Real Postgres, Queues message batches, Workflows (introspected) and Worker Loader.
 
 import {
   createExecutionContext,

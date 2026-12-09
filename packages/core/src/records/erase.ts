@@ -529,7 +529,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   // Their copy from the booking system, and its suppression (stage 65, ADR 0926).
   const outsideErased = outside ? await queueEraseOutside(ctx, recordIds, outside) : null;
 
-  // 3f. The erase log outside D1 (R2), so an erasure can be re-applied after a restore. Written
+  // 3f. The erase log outside the database (R2), so an erasure can be re-applied after a restore. Written
   // before the commit: if it cannot be written the erase fails and can be retried.
   if (!ctx.simulation) {
     await writeEraseLog(ctx, {
@@ -581,10 +581,8 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
       ? await queueEraseAgreements(ctx, [...recordIds], subject.addresses)
       : null;
 
-  // 5. FTS5 keeps deleted terms in older index segments until they are merged. Merge now, after
-  // every delete above, so the erased values leave the search index's storage, not just its
-  // results. (Linear in index size; erase is rare.) D1 only: Postgres's words are a generated
-  // column of the row (search.sql), gone with it.
+  // 5. The search index needs no merge: Postgres's words are a generated column of the row
+  // (search.sql), gone with it.
 
   return {
     activities: activityIds.length,

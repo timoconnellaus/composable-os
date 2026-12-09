@@ -1,6 +1,6 @@
 // Stage 52 step 1 (ADR 0790), what the biggest close costs: a month of 100,000 lines (the most
 // one close writes), 1,000 entries, 100,000 report rows and 100,000 counted sources, written as
-// one batch. D1 allows 1,000 statements an invocation and 100 bound parameters a statement (the
+// one batch. 1,000 are allowed statements an invocation and 100 bound parameters a statement (the
 // local runtime enforces neither): the close writes 500 rows to a statement, one JSON parameter
 // each. Listing the months reads a handful of statements whatever has been closed.
 import { beforeAll, describe, expect, it } from "vitest";
@@ -91,7 +91,7 @@ describe("the cost of a close", () => {
       line_count: MAX_CLOSE_LINES,
       row_count: MAX_CLOSE_LINES,
     });
-    // Locally the batch runs in seconds; a Worker's limit is minutes of wall time for D1.
+    // Locally the batch runs in seconds; a Worker's limit is minutes of wall time.
     expect(took).toBeLessThan(120_000);
   }, 180_000);
 

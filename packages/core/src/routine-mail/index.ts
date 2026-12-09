@@ -151,7 +151,7 @@ export const ROUTINE_LOG_MONTHS = 12;
 
 export const routineMailSettingsSchema = z.object({
   /**
-   * Extension id → routine email turned on (ADR 0590, the coordinator's D1): off until a human
+   * Extension id → routine email turned on (ADR 0590, the coordinator's first decision): off until a human
    * admin turns it on once; until then its emails are ordinary sends, decided by the policy.
    */
   packs: z.record(z.string().max(40), z.boolean()).default({}),
@@ -1260,7 +1260,7 @@ export async function prepareRoutineMail(
   const chain = text(trigger.originalRunId) ?? input.runId;
   const settings = await loadRoutineMailSettings(db);
   const on = settings.kinds[kindId] ?? spec.on !== false;
-  // D1: until a human admin turns the extension's routine email on, its emails are ordinary sends.
+  // The first decision: until a human admin turns the extension's routine email on, its emails are ordinary sends.
   const packOn = settings.packs[input.extensionId] === true;
 
   // Why the whole send waits for a person, whoever it goes to.
@@ -2142,7 +2142,7 @@ async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMail> {
         .execute();
     }
   }
-  // Read back in chunks: D1 binds at most 100 values a statement.
+  // Read back in chunks: at most 100 bound values a statement.
   const stored: { id: string; status: string; routine: number; channel: string }[] = [];
   for (let i = 0; i < keys.length; i += 90) {
     stored.push(
@@ -2813,7 +2813,7 @@ export async function releaseWaitingRoutineMessages(
   let expired = 0;
   const kinds = new Map((await routineKinds(db)).map((k) => [k.id, k]));
   const set = async (ids: string[], values: Updateable<CoreDatabase["core_routine_mail"]>) => {
-    // Chunks well under D1's 100 bound values a statement.
+    // Chunks well under 100 bound values a statement.
     for (let i = 0; i < ids.length; i += 90) {
       await db
         .updateTable("core_routine_mail")

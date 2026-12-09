@@ -473,7 +473,7 @@ describe("a class cancelled moves its bookings with it (follows)", () => {
 });
 
 describe("what a booking costs its class's cancel (ADR 0841)", () => {
-  it("at most FOLLOWER_QUERIES_MAX queries each: FOLLOWERS_MAX of them fit in one D1 invocation", async () => {
+  it("at most FOLLOWER_QUERIES_MAX queries each: FOLLOWERS_MAX of them fit in one invocation", async () => {
     const cost = async (paid: number, desk: number) => {
       const id = await klass(5 * 60 * MINUTE);
       for (let i = 0; i < paid; i++) await create(BOOKING, { klass: id, person: personId });
@@ -487,7 +487,7 @@ describe("what a booking costs its class's cancel (ADR 0841)", () => {
       return meter.queries;
     };
     const none = await cost(0, 0);
-    // D1 counts each read and each batch as one query.
+    // Each read and each batch counts as one query.
     const perPaid = ((await cost(3, 0)) - none) / 3;
     const perDesk = ((await cost(0, 3)) - none) / 3;
     expect(Math.max(perPaid, perDesk)).toBeLessThanOrEqual(FOLLOWER_QUERIES_MAX);

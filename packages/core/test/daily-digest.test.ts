@@ -1,4 +1,4 @@
-// The daily digest (stage 7 AC 6, ADR 0206) against real D1, with a fake email transport and a
+// The daily digest (stage 7 AC 6, ADR 0206) against real Postgres, with a fake email transport and a
 // stub model runner (never a real model): its sections (changes others made to my records, tasks
 // due and overdue, approvals for approvers only, unread notices; never activities), in-app and
 // email delivery, the in-app preference, exactly once per person per day across repeated ticks
@@ -395,11 +395,11 @@ describe("the AI overview", () => {
 
 // --- Cost --------------------------------------------------------------------------------------
 
-/** The tick's cost: statements on both runs; D1's rows_read and query plans on D1 only. */
+/** The tick's cost: its statements. */
 const meter = meterDatabase();
 
 /**
- * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, D1's cap), in one
+ * Inserts many rows as multi-row VALUES (at most 99 parameters a statement, the cap), in one
  * batch: the same SQL on both databases, every value computed here.
  */
 async function insertRows(head: string, tuple: string, rows: unknown[][]): Promise<void> {

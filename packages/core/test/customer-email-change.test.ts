@@ -1,7 +1,7 @@
 // Stage 48 steps 2, 3 and 3b (ADR 0712): a recent sign-in, changing the sign-in address, staff
 // starting a change, the payment provider given the new address, and erase taking a former
 // address only while no other identified Person holds it (#302). Acceptance criteria 6 to 9 and
-// 16, against real D1. The host's mail and the payments gatekeeper are a double that applies only
+// 16, against real Postgres. The host's mail and the payments gatekeeper are a double that applies only
 // what the real gatekeepers would apply at once: a send of one of the host's fixed sign-in
 // templates from its sign-in queue (the email gatekeeper's own rule, imported), and the host's
 // own provider calls.
@@ -655,7 +655,7 @@ describe("a recent sign-in at confirm (criterion 8, decision 4)", () => {
   });
 });
 
-describe("the Person's addresses (D1's limits)", () => {
+describe("the Person's addresses (the limits)", () => {
   it("a Person with twenty addresses changes theirs with every statement under 100 variables", async () => {
     const m = await newMember();
     // Twenty in all: the sign-in address, the work one and eighteen more.

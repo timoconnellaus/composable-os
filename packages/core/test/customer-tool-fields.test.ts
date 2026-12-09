@@ -2,7 +2,7 @@
 // its own extension's object that it lists in its customerFields, and only when it makes the
 // caller's record through the seam. Never on a later change through the same tool, never a
 // read-only field it does not list, never a fact a stage waits on; whose record it is (the customer
-// field, read-only here) is the seam's to set, to the caller. Real D1, real bindings; the pack is
+// field, read-only here) is the seam's to set, to the caller. Real Postgres, real bindings; the pack is
 // installed as a shipped one so its tool is open to customers.
 import { beforeAll, describe, expect, it } from "vitest";
 import {

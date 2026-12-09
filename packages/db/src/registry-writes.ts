@@ -1,6 +1,6 @@
 // The operator's writes to the registry (stage 66 step 7, ADR 0618): what `cos client add`, the
 // update, `export`, `import`, `remove`, `pause` and `resume` change, over any `RegistryStatements` (the
-// registry's binding in a test, or D1's REST API from `cos`, packages/release `d1OverRest`).
+// registry's binding in a test, or the Postgres registry from `cos`).
 //
 // Exported as `@composable-os/db/registry-writes`, never from `@composable-os/db`: packages/core
 // and the packs cannot name `@composable-os/db/registry*` (registry-unreachable), and no Worker of
@@ -674,7 +674,7 @@ export async function unfinishedOperation<S>(
     id: row.id,
     kind: row.kind,
     client: row.client,
-    // Text on D1, parsed already on Postgres (`jsonb`).
+    // Parsed already (`jsonb`), or text from an older reader.
     state: (typeof row.state === "string" ? JSON.parse(row.state) : row.state) as S,
     startedAt: row.started_at,
   };

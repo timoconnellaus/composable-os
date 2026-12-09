@@ -378,7 +378,7 @@ describe("sync", () => {
     });
     expect(body).toMatchObject({ body: "Body of recent", full: true });
 
-    // The restricted read reached nothing: D1 (activities, sync items, suggestions, events),
+    // The restricted read reached nothing: the database (activities, sync items, suggestions, events),
     // the search index, or R2.
     for (const sql of [
       "SELECT count(*) AS n FROM core_activity WHERE subject LIKE '%Restricted plans%' OR body LIKE '%classified%'",

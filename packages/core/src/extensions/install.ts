@@ -1,7 +1,7 @@
 // Checking and installing extensions (ADR 0025). `checkExtension` is `extension.check`;
 // `installExtension` is the one path that makes a version live, used by extension.install,
 // extension.rollback and (stage 3b) extension.approve. Both run inside an operation handler: the
-// install's DDL, state rows and audit commit in the operation's single D1 batch.
+// install's DDL, state rows and audit commit in the operation's single batch.
 
 import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import {

@@ -698,11 +698,11 @@ describe("the limit and what a follower costs (ADR 0841)", () => {
     return { queries: meter.queries, statements: meter.batchStatements };
   }
 
-  it("each follower costs at most FOLLOWER_QUERIES_MAX queries, so a move at the limit fits D1's 1,000", async () => {
+  it("each follower costs at most FOLLOWER_QUERIES_MAX queries, so a move at the limit fits the 1,000", async () => {
     const none = await cancelCost(0, 0);
     const crewOnly = await cancelCost(4, 0);
     const usesOnly = await cancelCost(0, 4);
-    // D1 counts each read and each batch as one query: the reads are what grows.
+    // Each read and each batch counts as one query: the reads are what grows.
     const perCrew = (crewOnly.queries - none.queries) / 4;
     const perUse = (usesOnly.queries - none.queries) / 4;
     const per = Math.max(perCrew, perUse);

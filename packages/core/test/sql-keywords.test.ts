@@ -11,7 +11,7 @@ import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
-/** Whether D1 takes `column` bare in every place the platform writes a column name. */
+/** Whether the database takes `column` bare in every place the platform writes a column name. */
 async function takesBare(column: string, n: number): Promise<boolean> {
   const t = `kw_probe_${n}`;
   const steps = [

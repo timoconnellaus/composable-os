@@ -3,11 +3,11 @@
 // these, or both joined by a comma (`migration:<client>,smoke`):
 //
 //   migration:<client>   that client's migrate call of `cos fleet upgrade` also carries one more
-//                        migration, which fails inside its database (on D1 the others are restored
-//                        and nothing is uploaded; on Postgres that client is left as it was, paused,
+//                        migration, which fails inside its database (that client is
+//                        left as it was, paused,
 //                        and the others go on)
 //   smoke                the smoke check of `cos fleet upgrade` fails after the upload (the previous
-//                        Workers are uploaded again and, on D1, every client restored)
+//                        Workers are uploaded again; the migrations stay)
 //
 // Both at once is the check on Postgres (stage 67 step 13): one client left behind while the other
 // is migrated, and the release not taken, so a second upgrade to the same release brings the

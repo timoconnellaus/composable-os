@@ -25,7 +25,7 @@ const db = meter.db;
  * (packages/db/src/query-sql.ts): its settings and `RESET ALL` around the query are not counted.
  */
 const BUDGET = { queries: 2, others: 6 };
-/** A widget's query: D1's wrapper, Postgres's call of the reader's function. */
+/** A widget's query: Postgres's call of the reader's function. */
 const WIDGET_QUERY = /^SELECT \* FROM \(\n|\.cos_query\(/;
 /** A read of the catalogue (the meter's `schemaScans` counts the reader's settings too). */
 const CATALOGUE = /\bsqlite_(master|schema)\b|\bpg_catalog\.pg_\w+|\binformation_schema\./;
@@ -48,7 +48,7 @@ beforeAll(async () => {
   });
 }, 120_000);
 
-/** What one widget's run cost: its queries, the other statements, and on D1 its rows read. */
+/** What one widget's run cost: its queries, the other statements. */
 async function run(
   widgetId: string,
   filters: Record<string, unknown>,

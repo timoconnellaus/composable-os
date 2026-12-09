@@ -1780,7 +1780,7 @@ export async function refreshSchemaRegistry(db: Kysely<CoreDatabase>): Promise<v
   );
   held.cached = { stamp, objects, storage, tables };
   setExtensionObjects(objects);
-  // How D1 names a declared uniqueness rule's columns when it refuses (ADR 0502).
+  // How a refusal names a declared uniqueness rule's columns when it refuses (ADR 0502).
   const keys = new Set<string>();
   for (const object of state.objects) {
     if (object.status !== "active") continue;

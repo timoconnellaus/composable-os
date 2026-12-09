@@ -8,7 +8,7 @@
 // zones. A class whose room is at another location is refused for a person, the assistant once
 // approved, MCP, an import and a series' generation, and by the database for a path that does not
 // read first; a used room's location cannot change. A closed location takes nothing new. Against
-// real D1, in one file whose locations build up test by test (the order matters).
+// real Postgres, in one file whose locations build up test by test (the order matters).
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {

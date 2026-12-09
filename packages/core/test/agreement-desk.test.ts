@@ -176,7 +176,7 @@ describe("enrolling a device (ADR 0780)", () => {
       `%${made.device.id}%`,
     );
     expect(audit).toBeTruthy();
-    // Text on D1, parsed jsonb on Postgres: written out either way.
+    // Parsed jsonb, written out.
     expect(JSON.stringify([audit?.input, audit?.result])).not.toContain(made.code);
   });
 

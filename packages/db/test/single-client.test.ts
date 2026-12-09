@@ -1,7 +1,7 @@
 // A single-client deployment on Postgres (stage 67 step 12): its environment is the real env with
 // `DB` the handle for its one schema (`COS_SCHEMA`) through HYPERDRIVE, the same object for every
 // request and every entry (the app's and runner's requests, queues, crons, Workflows, minted
-// entrypoints and Durable Objects), and refused when it says Postgres and cannot be, or has a D1
+// entrypoints and Durable Objects), and refused when it says Postgres and cannot be, or has another
 // `DB` bound too.
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ import {
 } from "../src/client-environment.ts";
 import { ClientObject } from "../src/client-objects.ts";
 
-// A host's env, of which only these three are read here (HostBindings names the D1 ones too).
+// A host's env, of which only these three are read here.
 const host = {
   HYPERDRIVE: env.HYPERDRIVE,
   COS_DATABASE: "postgres",
@@ -57,7 +57,7 @@ describe("a single client on Postgres", () => {
     expect(one.DB).toBe(db);
   });
 
-  it("leaves a D1 env unchanged", () => {
+  it("leaves an env that does not say Postgres unchanged", () => {
     const d1 = { DB: { prepare() {} } };
     expect(singleClientEnv(d1)).toBe(d1);
   });

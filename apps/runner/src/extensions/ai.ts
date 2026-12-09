@@ -44,7 +44,7 @@ export function runnerModels(env: object): ModelRunner | null {
             loadSettings: () => loadAiSettings(db.query),
             // Hosted plans (ADR 0211): platform AI only while the allowance lasts; BYOK always.
             platformAi: () => platformAiAllowed(db.query),
-            // Hosted: the plan for the tenant tag, and usage counted in D1.
+            // Hosted: the plan for the tenant tag, and usage counted in the database.
             ...hostedModelOptions(e, db.query, schedule),
           }
         : {}),

@@ -119,7 +119,7 @@ export async function importedStateProblems(db: CrmDb): Promise<string[]> {
 }
 
 /**
- * Empties the database `db` reaches: D1's every object; on Postgres the schema's tables and views,
+ * Empties the database `db` reaches: the schema's tables and views,
  * twenty a transaction (dropping a table takes a lock for it and each of its indexes).
  */
 async function emptyAll(db: CrmDb): Promise<void> {

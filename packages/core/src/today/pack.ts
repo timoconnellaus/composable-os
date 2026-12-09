@@ -7,7 +7,7 @@
 // Cost: every visible item is one column of one statement (`json_array` of its value today and,
 // when it compares, at the same time yesterday or a week ago), so the statement count does not
 // grow with the items or the records: a statement holds up to ITEM_COLUMNS items and
-// MAX_COMBINED_SQL_LENGTH characters (D1 allows 100 columns and 100,000 bytes), and binds the
+// MAX_COMBINED_SQL_LENGTH characters (kept to 100 columns and 100,000 bytes), and binds the
 // same nine parameters (the three windows' `:today_from`, `:today_to`, `:now`) whatever it holds.
 // A statement's answer is cached 60 seconds by its SQL (which names exactly the items its caller
 // may see), the windows, the zone and the caller's visibility scope.
@@ -49,7 +49,7 @@ import {
   type Viewer,
 } from "./items.ts";
 
-/** At most this many items in one statement (D1: 100 result columns). */
+/** At most this many items in one statement (100 result columns). */
 export const ITEM_COLUMNS = 90;
 
 /** The windows' parameter slots: `?1`–`?3` today, `?4`–`?6` yesterday, `?7`–`?9` a week ago. */
@@ -305,24 +305,17 @@ function trimmedSql(source: string): string {
 
 const scalarOf = (query: string) => `(SELECT value FROM (\n${query}\n) LIMIT 1)`;
 
-/** An array of a statement's values: `json_array` on D1, `jsonb_build_array` on Postgres. */
-type ArrayOf = "json_array" | "jsonb_build_array";
-
-const arrayOf = (): ArrayOf => "jsonb_build_array";
-
-const columnOf = (item: VisiblePackItem, index: number, array: ArrayOf = "json_array") =>
-  `${array}(${scalarOf(item.today)}${item.compare ? `, ${scalarOf(item.compare.sql)}` : ""}) AS c${index}`;
+/** An item's values as one array column (`jsonb_build_array`). */
+const columnOf = (item: VisiblePackItem, index: number) =>
+  `jsonb_build_array(${scalarOf(item.today)}${item.compare ? `, ${scalarOf(item.compare.sql)}` : ""}) AS c${index}`;
 
 /** The items as statements: at most ITEM_COLUMNS columns and MAX_COMBINED_SQL_LENGTH each. */
-export function chunksOf(
-  items: readonly VisiblePackItem[],
-  array: ArrayOf = "json_array",
-): VisiblePackItem[][] {
+export function chunksOf(items: readonly VisiblePackItem[]): VisiblePackItem[][] {
   const chunks: VisiblePackItem[][] = [];
   let current: VisiblePackItem[] = [];
   let length = 0;
   for (const item of items) {
-    const size = columnOf(item, ITEM_COLUMNS, array).length + 2;
+    const size = columnOf(item, ITEM_COLUMNS).length + 2;
     if (
       current.length &&
       (current.length >= ITEM_COLUMNS || length + size > MAX_COMBINED_SQL_LENGTH - 16)
@@ -350,8 +343,7 @@ async function runChunk(
   names: ReadonlySet<string>,
 ): Promise<[number, number | null][]> {
   const { ctx } = viewer;
-  const array = arrayOf();
-  const sql = `SELECT ${chunk.map((item, i) => columnOf(item, i, array)).join(", ")}`;
+  const sql = `SELECT ${chunk.map((item, i) => columnOf(item, i)).join(", ")}`;
   const uses = Math.max(...chunk.map((i) => i.uses));
   const params = paramsOf(viewer.windows).slice(0, uses);
   const cache = ctx.widgetCache ?? cacheApiWidgetCache();
@@ -376,7 +368,7 @@ async function runChunk(
   const row = result.rows[0] ?? {};
   const values: Stored = chunk.map((item, i) => {
     const raw = row[`c${i}`];
-    // D1 returns the array as JSON text, Postgres as the array the driver parsed.
+    // The array as the driver parsed it.
     let pair: unknown[] = [];
     try {
       const parsed: unknown = raw === null || raw === undefined ? [] : jsonColumn(raw);
@@ -445,7 +437,7 @@ export async function packItemValues(
   const names = await schemaNames(viewer.ctx.db);
   const out: PlacedItem[] = [];
   const results = await Promise.all(
-    chunksOf(items, arrayOf()).map(async (chunk) => {
+    chunksOf(items).map(async (chunk) => {
       try {
         return { chunk, values: await runChunk(viewer, chunk, names) };
       } catch {

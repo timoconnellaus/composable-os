@@ -1,5 +1,5 @@
 // Stage 67 step 4: `rawSql` (test/database.ts), the one way a test runs raw SQL, behaves the same on
-// whichever handle the run has: D1 here (vitest.config.ts), the file's schema on Postgres in
+// whichever handle the run has: the file's schema on Postgres in
 // vitest.postgres.config.ts. Over core_integration_event, a table the Postgres fixture has too.
 import { describe, expect, it } from "vitest";
 import { rawSql } from "./database.ts";

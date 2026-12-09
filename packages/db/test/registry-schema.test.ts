@@ -1,7 +1,7 @@
 // The registry as a Postgres schema (stage 67 step 10; postgres/registry.sql): made once by
 // `prepareFleetDatabase`, every SQLite trigger of the registry ported or replaced, its rules held as
-// on D1 (the stamp, a client's generation and first service, what never changes, the sender
-// domains' trees), and read back through the handle as `readRegistry` reads D1.
+// on SQLite (the stamp, a client's generation and first service, what never changes, the sender
+// domains' trees), and read back through the handle as the fleet reads it.
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
@@ -272,7 +272,7 @@ describe("the registry's schema", () => {
     expect([...(row.ciphertext as Uint8Array)]).toEqual([...ciphertext]);
   });
 
-  it("reads back as the D1 registry reads: clients, settings, verified hostnames, addresses, senders", async () => {
+  it("reads back as the registry reads: clients, settings, verified hostnames, addresses, senders", async () => {
     await addClient("read-a");
     await run(
       "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES ('read-a.fleet.example', 'read-a', 'staff', true, true), ('www.read-a.example', 'read-a', 'web', true, false), ('new.read-a.example', 'read-a', 'web', false, false)",

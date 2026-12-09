@@ -257,7 +257,7 @@ export async function hasLiveGuardian(
   return rows.length > 0;
 }
 
-/** Addresses per statement in `peopleAtAddresses`: D1 binds at most 100 values. */
+/** Addresses per statement in `peopleAtAddresses`: at most 100 bound values. */
 const ADDRESSES_PER_STATEMENT = 90;
 
 /** A live Person who holds an address, and whether they are a live dependant (a child). */

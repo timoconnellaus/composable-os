@@ -1,6 +1,6 @@
 // The schema reconciler (ADR 0024): turns an extension's declared objects and fields into an
 // ordered DDL plan over x_* tables plus the regenerated rec_* views, which can be dry-run
-// (`extension.check`) and is applied atomically in one D1 batch with the state rows.
+// (`extension.check`) and is applied atomically in one batch with the state rows.
 //
 // Rules:
 // - Additive changes (new objects, new fields) apply directly.
@@ -2387,7 +2387,7 @@ function holdPlan(current: SchemaState, next: SchemaState, ext: string, pg: bool
   return { drops, creates };
 }
 
-/** Applies a plan atomically (one D1 batch). Refuses plans with issues. */
+/** Applies a plan atomically (one batch). Refuses plans with issues. */
 export async function applyPlan(
   batch: (statements: CompiledQuery[]) => Promise<void>,
   plan: ReconcilePlan,

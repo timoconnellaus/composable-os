@@ -3,7 +3,7 @@
 // an erase that lands between a load's plan and its batch (S3); the file is never stored, not
 // even where an approval floor would make the load wait (S4); a file whose first row is data, or
 // a mapping that copies a person's data into the copy's own text, is refused (M3, M4). Against
-// real D1. Every person here is invented.
+// real Postgres. Every person here is invented.
 import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type InvocationContext, invokeByName } from "../src/index.ts";

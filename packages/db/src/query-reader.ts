@@ -1,5 +1,5 @@
 // The query reader's SQL that needs no Postgres driver (stage 67 step 8): what the reconciler, which
-// a D1 Worker loads too, runs after it remakes the rec_* views, and the statements that make a
+// a Worker loads too, runs after it remakes the rec_* views, and the statements that make a
 // schema's reader, which scripts/dev-postgres.mjs (Node, no driver loaded through it) runs for a
 // dev or e2e schema too (step 12). The rest is ./query-sql.ts.
 

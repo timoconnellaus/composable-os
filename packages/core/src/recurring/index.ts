@@ -82,7 +82,7 @@ import {
 
 /**
  * The most records one run of one series makes, and one minute tick makes across every series
- * (ADR 0500, "Cost"). A run's records go in one D1 batch, which counts as one query against the
+ * (ADR 0500, "Cost"). A run's records go in one batch, which counts as one query against the
  * 1000 queries a Worker invocation may make on Workers Paid; the reads each record needs (about
  * five) count one each. 25 a run and 100 a tick keep a tick near 500 queries, half the limit,
  * with the rest of the minute cron beside it. A date in a room another record may take (ADR 0765)

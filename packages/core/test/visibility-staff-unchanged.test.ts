@@ -1,12 +1,12 @@
 // Stage 22, acceptance criterion 2: the visibility seam changes nothing for staff. Every read
-// below returns the same rows and costs the same D1 `rows_read` as it did before the seam was
+// below returns the same rows and costs the same statements as it did before the seam was
 // built. The baseline (test/fixtures/visibility-staff-baseline.json) was recorded by this test on
 // the commit before `packages/core/src/visibility/` existed, on the deterministic seed. Stage 67
 // step 9 added each read's statements (meterDatabase, ./database.ts), held on both databases; the
-// rows read are D1's, held on D1 until the switch.
+// rows read were SQLite's and went at the switch.
 //
 // To re-record after a deliberate change to a read: empty the baseline to `{}`, run this file
-// on D1 with `--silent=false`, and copy the JSON after `SEAM_BASELINE` into the fixture. Say why
+// with `--silent=false`, and copy the JSON after `SEAM_BASELINE` into the fixture. Say why
 // in the commit: a changed number here is a changed bill or a changed result for staff.
 import deals from "@composable-os/pack-deals";
 import { toManifest } from "@composable-os/sdk";

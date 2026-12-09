@@ -85,7 +85,7 @@ export function sideTable(extension: string, target: string): string {
 /**
  * The words SQLite (D1) will not take as a bare column name somewhere the platform writes one:
  * in a CREATE TABLE, an ADD COLUMN, or a bare SELECT, WHERE or ORDER BY on a view.
- * test/sql-keywords.test.ts probes every SQLite keyword against D1 and fails when this list and D1
+ * test/sql-keywords.test.ts probes every keyword against the database and fails when this list and it
  * disagree.
  */
 export const SQLITE_RESERVED_COLUMN_WORDS: ReadonlySet<string> = new Set([

@@ -315,8 +315,8 @@ function refusalOf(failure: DatabaseFailure, error: unknown): OperationError {
 const PAYMENT_GUARD = /^core_order_(?:payment|refund)_[a-z]+$/;
 
 /**
- * core_location's `state IN ('open', 'closed')`: Postgres names the CHECK, SQLite (the D1 run, until
- * the switch) says its expression.
+ * core_location's `state IN ('open', 'closed')`: Postgres names the CHECK (SQLite
+ * said its expression).
  */
 const LOCATION_STATE_CHECKS = new Set(["core_location_state_check", "state IN ('open', 'closed')"]);
 

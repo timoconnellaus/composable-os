@@ -7,7 +7,7 @@
 // is disabled, a runtime extension's declaration, and a section on objects nobody holds add
 // nothing; check and install refuse a runtime extension's `portal`.
 //
-// It also counts what one call runs on D1 (the local runtime enforces neither 1,000 statements
+// It also counts what one call runs (the local runtime enforces neither 1,000 statements
 // per invocation nor 100 bound variables per statement): two statements of its own beside the
 // pipeline's, the same after three more packs with sections are installed.
 import type { CrmDb } from "@composable-os/db";

@@ -1,4 +1,4 @@
-// Stage 43 step 3 (ADR 0581): practitioner sign-in, against real D1. A practitioner account is
+// Stage 43 step 3 (ADR 0581): practitioner sign-in, against real Postgres. A practitioner account is
 // made only by a staff invite; its sign-in is a code by email through a third Better Auth
 // configuration with its own tables, cookie and key. Criterion 2 (sign-in by code; ending the
 // account ends its sessions at once; one address holds a staff, a customer and a practitioner

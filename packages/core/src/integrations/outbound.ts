@@ -276,7 +276,7 @@ async function creatorsOf(db: CrmDb, provisional: readonly string[], now: string
     .where("status", "=", "pending")
     .where("expires_at", ">", now)
     .execute();
-  // `provisional` is a JSON list of { object, id } (jsonb on Postgres, text on D1).
+  // `provisional` is a JSON list of { object, id } (jsonb).
   return rows
     .filter((r) => {
       const created = jsonColumn<{ id?: unknown }[] | null>(r.provisional) ?? [];

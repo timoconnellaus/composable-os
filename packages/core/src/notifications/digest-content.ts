@@ -48,7 +48,7 @@ interface ChangeRow {
   object_type: string;
   record_id: string;
   action: string;
-  /** `jsonb` on Postgres, text on D1. */
+  /** `jsonb`. */
   diff: unknown;
   at: string;
 }

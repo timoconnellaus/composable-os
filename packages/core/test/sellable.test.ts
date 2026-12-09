@@ -635,7 +635,7 @@ describe("units per line when a line grants (the paid batch has a size)", () => 
     const one = await paidBatch(1, 1);
     const most = await paidBatch(GRANTS_PER_ORDER_CEILING, GRANTS_PER_ORDER_CEILING);
     expect((most - one) / (GRANTS_PER_ORDER_CEILING - 1)).toBe(5);
-    // Half of D1's 1,000 queries per invocation, with room for holds, audit and the email.
+    // Half of the 1,000 queries per invocation, with room for holds, audit and the email.
     expect(most).toBeLessThanOrEqual(550);
   });
 

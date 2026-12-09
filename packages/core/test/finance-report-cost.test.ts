@@ -1,8 +1,8 @@
 // Stage 52 step 3 (ADR 0796), what a month's report and close cost over 50,000 orders: a report
 // reads the month's own payments, refunds, orders and lines through the date indexes (migration
 // 1153) and nothing of the months either side, in a handful of statements with a few bound
-// parameters each (D1: 100 a statement; the local runtime enforces none); the close of that month
-// is one batch well under D1's 1,000 statements.
+// parameters each (100 a statement; the local runtime enforces none); the close of that month
+// is one batch well under the 1,000 statements.
 import { beforeAll, describe, expect, it } from "vitest";
 import { closePlan, MAX_CLOSE_STATEMENTS, periodBook, readGuards } from "../src/finance/close.ts";
 import { monthRange } from "../src/finance/day.ts";
@@ -15,7 +15,7 @@ const ZONE = "Europe/London";
 const ORDERS = 50_000;
 const NOW = "2026-04-02T12:00:00.000Z";
 
-/** The meter (test/database.ts): statements, the values each binds and, on D1, rows read. */
+/** The meter (test/database.ts): statements and the values each binds. */
 const meter = meterDatabase();
 const metered = meter.db;
 const maxParams = () => Math.max(0, ...meter.bound);

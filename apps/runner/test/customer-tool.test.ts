@@ -1,7 +1,7 @@
 // Stage 22 step 6 (ADR 0414): a pack's tool called by a customer runs as that customer. Its
 // operation calls go through the pipeline's outside path with the same principal, so the tool
 // reaches only the caller's own records, and may set only the object's writable fields plus the
-// ones the tool itself lists. Real D1, the real workspace and the real sandbox.
+// ones the tool itself lists. Real Postgres, the real workspace and the real sandbox.
 
 import {
   type ActingUser,

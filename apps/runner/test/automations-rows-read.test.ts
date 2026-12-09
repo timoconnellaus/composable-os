@@ -15,7 +15,7 @@ import { call, context, createAdmin, install } from "./helpers.ts";
 import { meterStatements } from "./statement-meter.ts";
 
 // Postgres reports no rows read per statement and its planner scans a test's small tables whatever
-// the indexes, so the D1 run's rows budgets and query plan checks went with D1 (stage 67 step 14):
+// the indexes, so the SQLite run's rows budgets and query plan checks went with SQLite (stage 67 step 14):
 // what is checked is each read's result.
 const meter = meterStatements();
 const metered = meter.db;
