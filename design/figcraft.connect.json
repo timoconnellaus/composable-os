@@ -598,7 +598,8 @@
       "language": "react",
       "name": "FieldLabel",
       "source": "packages/ui/src/components/field.tsx",
-      "template": "<FieldLabel htmlFor=\"…\">{label}</FieldLabel>"
+      "template": "<FieldLabel>{label}</FieldLabel>",
+      "supersedes": "<FieldLabel htmlFor=\"…\">{label}</FieldLabel>"
     },
     {
       "component": "FieldLegend",
@@ -1054,14 +1055,15 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/party-card",
       "name": "PartyCard",
-      "template": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} role={role} />",
+      "template": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} partyRole={role} />",
       "source": "packages/ui/src/components/party-card.tsx",
       "values": {
         "frame": {
           "plain": "plain",
           "card": "card"
         }
-      }
+      },
+      "supersedes": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} role={role} />"
     },
     {
       "component": "PersonBand",
@@ -1412,7 +1414,8 @@
       "language": "react",
       "name": "SelectTrigger",
       "source": "packages/ui/src/components/select.tsx",
-      "template": "<Select{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder} />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>"
+      "template": "<Select defaultValue={value}{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder}>{value}</SelectValue>\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>",
+      "supersedes": "<Select{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder} />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>"
     },
     {
       "component": "SelectionBar",

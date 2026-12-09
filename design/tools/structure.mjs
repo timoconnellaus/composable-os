@@ -67,7 +67,7 @@ export function expected(doc, page, { placed = false } = {}) {
       names.unshift(m.name);
     return names.join(" / ");
   };
-  const walk = (n, inPart) => {
+  const walk = (n, inPart, up = new Set()) => {
     if (!n || n.visible === false) return;
     let inside = n.prop_refs?.slot ? false : inPart;
     if (n.type === "instance") {
@@ -87,9 +87,26 @@ export function expected(doc, page, { placed = false } = {}) {
       texts.push({ text: norm(n.characters), path: trail(n), container: n.parent });
     // A part the instance holds that its link leaves to the code (RecordLayout's recordHeader={…}
     // and its RecordHeader) is the screen's to draw, as a slot's content is.
-    const given = new Set([...String(held(n) ?? "").matchAll(/\s(\w+)=\{…\}/g)].map((m) => m[1]));
+    // So is a layer the link fills by its name ({footer}: the Sheet's footer and its buttons).
+    const tpl = String(held(n) ?? "");
+    const given = new Set([...tpl.matchAll(/\s(\w+)=\{…\}/g)].map((m) => m[1]));
+    // (a name the outer part fills reaches the part it is drawn by: ItemSheet's footer, in its Sheet)
+    const named = new Set([
+      ...up,
+      ...[...tpl.matchAll(/>\{(\w+)\}</g)].map((m) => m[1]),
+      ...[...tpl.matchAll(/\s(\w+)=\{(\w+)\}/g)].filter((m) => m[1] === m[2]).map((m) => m[1]),
+    ]);
+    // A part that leaves its children to the code (a Field: >{…}<) draws the parts it holds.
+    const kidsGiven = />\{…\}</.test(String(held(n) ?? ""));
     for (const k of children(doc, n))
-      walk(k, given.has(camelName(k.name)) && k.type === "instance" ? false : inside);
+      walk(
+        k,
+        ((kidsGiven || given.has(camelName(k.name))) && k.type === "instance") ||
+          (named.has(camelName(k.name)) && k.type !== "text")
+          ? false
+          : inside,
+        n.type === "instance" ? named : new Set(),
+      );
   };
   // A part drawn over the screen (a sheet, a dialog) is its own page: the part itself is placed.
   // A page that is an instance itself (a frame's body, a product part the screen draws as its
@@ -162,6 +179,7 @@ export function collect() {
           const owner = c._debugOwner;
           parts.push({
             name,
+            host,
             own: Boolean(view && owner && owner.type === view.type),
             svg: host?.tagName?.toLowerCase() === "svg",
             shown: shows(host),
@@ -181,10 +199,24 @@ export function collect() {
     }
   };
   walk(key ? frame[key].child : null);
+  // An svg is one icon, drawn by the innermost component around it (Select's icon, its Slot and
+  // the chevron are one ChevronDown).
+  const last = new Map();
+  for (const p of parts) if (p.svg) last.set(p.host, p);
+  for (const p of parts) {
+    if (p.svg && last.get(p.host) !== p) p.svg = false;
+    delete p.host;
+  }
   const texts = [];
-  for (const el of frame.querySelectorAll("*")) {
+  // The frame, and what a dialog or sheet over it draws in a portal outside it.
+  const portals = [...document.body.children].filter(
+    (el) => !el.contains(frame) && el.tagName !== "SCRIPT",
+  );
+  for (const el of [frame, ...portals].flatMap((r) => [...r.querySelectorAll("*")])) {
     let own = "";
     for (const t of el.childNodes) if (t.nodeType === 3) own += t.textContent;
+    // A field's placeholder is words it shows.
+    if (!own && el.getAttribute("placeholder") && !el.value) own = el.getAttribute("placeholder");
     own = own.replace(/\s+/g, " ").trim();
     if (own && el.checkVisibility()) texts.push(own);
   }
