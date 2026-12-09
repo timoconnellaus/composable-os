@@ -37,6 +37,7 @@ type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
 /** A record as core's record.list answers it. */
 export interface ListedRecord {
   id: string;
+  title?: string | null;
   values: Record<string, unknown>;
 }
 
@@ -130,6 +131,90 @@ export function visitsBetween(from: string, to: string, zone: string): In<"recor
   };
 }
 
+/** The job object's name on the host, and its pipeline stages'. */
+export const JOB_OBJECT = "jobs.job";
+export const STAGE_OBJECT = "jobs.stage";
+
+/** The open jobs, most recently changed first, as record.list's input. */
+export function openJobs(limit = 200): In<"record.list"> {
+  return {
+    object: JOB_OBJECT,
+    filter: { field: "status", op: "eq", value: "open" },
+    sort: { field: "updatedAt", direction: "desc" },
+    limit,
+  };
+}
+
+/** Every pipeline stage in order, as record.list's input. */
+export function jobStages(): In<"record.list"> {
+  return { object: STAGE_OBJECT, sort: { field: "position", direction: "asc" }, limit: 200 };
+}
+
+/** An open job as the work orders list reads it. */
+export interface WorkOrder {
+  id: string;
+  title: string;
+  stage: string | null;
+  customer: string | null;
+  organisation: string | null;
+  site: string | null;
+}
+
+/** One stage's open jobs on the work orders list. */
+export interface WorkOrderGroup {
+  id: string;
+  label: string;
+  jobs: WorkOrder[];
+}
+
+const refOf = (x: unknown): string | null =>
+  typeof x === "string" && x.length
+    ? x
+    : x && typeof x === "object" && "id" in x && typeof (x as { id: unknown }).id === "string"
+      ? (x as { id: string }).id
+      : null;
+
+/** A job as record.list answers it, read into what the list shows. */
+export function workOrderOf(record: ListedRecord): WorkOrder {
+  const v = record.values;
+  const title = record.title ?? (typeof v.title === "string" ? v.title : "");
+  return {
+    id: record.id,
+    title,
+    stage: refOf(v.stage),
+    customer: refOf(v.customer),
+    organisation: refOf(v.organisation),
+    site: refOf(v.site),
+  };
+}
+
+/**
+ * The open jobs by stage, in the stages' order: a stage with none is left out, and jobs whose
+ * stage the host did not list come last, under the stage's id. The host decides the stages and
+ * which jobs are open; this only arranges its answer.
+ */
+export function workOrderGroups(jobs: ListedRecord[], stages: ListedRecord[]): WorkOrderGroup[] {
+  const byStage = new Map<string, WorkOrder[]>();
+  for (const job of jobs.map(workOrderOf)) {
+    const key = job.stage ?? "";
+    byStage.set(key, [...(byStage.get(key) ?? []), job]);
+  }
+  const out: WorkOrderGroup[] = [];
+  for (const stage of stages) {
+    const listed = byStage.get(stage.id);
+    if (!listed?.length) continue;
+    const name = stage.values.name;
+    out.push({
+      id: stage.id,
+      label: typeof name === "string" ? name : (stage.title ?? ""),
+      jobs: listed,
+    });
+    byStage.delete(stage.id);
+  }
+  for (const [id, listed] of byStage) out.push({ id: id || "none", label: "", jobs: listed });
+  return out;
+}
+
 /** The local dates of a week from its Monday: Monday to Friday unless told. */
 export function weekDates(monday: string, days = 5): string[] {
   return Array.from({ length: days }, (_, i) => addDays(monday, i));
@@ -192,6 +277,8 @@ export type { UseMutation, UseQuery } from "@composable-os/client";
 /** The operations each hook calls (ADR 0453): a client that cannot back one does not get it. */
 export const JOBS_HOOKS_CALL = {
   useVisits: ["record.list"],
+  useOpenJobs: ["record.list"],
+  useJobStages: ["record.list"],
   useJobSummary: ["x.jobs.jobSummary"],
   useBookVisit: ["x.jobs.bookVisit"],
   useMoveVisit: ["x.jobs.moveVisit"],
@@ -220,6 +307,14 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
         ...api.query("record.list", visitsBetween(input.from, input.to, input.zone)),
         enabled,
       });
+    },
+    /** The open jobs, most recently changed first (the work orders list). */
+    useOpenJobs() {
+      return useQuery(api.query("record.list", openJobs()));
+    },
+    /** The pipeline stages in order, which the work orders list groups by. */
+    useJobStages() {
+      return useQuery(api.query("record.list", jobStages()));
     },
     /** One job for the office: its customer, site and visits with their crew. */
     useJobSummary(jobId: string | null) {
@@ -251,4 +346,5 @@ function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, a
   };
 }
 
-export type JobsHooks = ReturnType<typeof createJobsHooks>;
+/** Every hook the pack has, as a block names the ones it uses (a holding client gives those it may call). */
+export type JobsHooks = ReturnType<typeof allJobsHooks>;
