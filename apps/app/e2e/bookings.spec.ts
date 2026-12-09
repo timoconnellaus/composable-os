@@ -250,8 +250,9 @@ test("the front desk sees today's classes still to run on Today", async ({ page 
   const today = page.getByTestId("today");
   const classes = today.locator('[data-screen="bookings/today"]');
   await expect(classes.getByText("Still to run")).toBeVisible();
-  await expect(classes.getByText(klass.name).first()).toBeVisible();
-  await expect(classes.getByText("0 of 6 booked").first()).toBeVisible();
+  // A row draws its facts once for a phone and once for a desk: the one this width shows.
+  await expect(classes.getByText(klass.name).filter({ visible: true }).first()).toBeVisible();
+  await expect(classes.getByText("0 of 6 booked").filter({ visible: true })).toBeVisible();
 });
 
 test("staff book a walk-in into a class only staff book, paid at the desk", async ({ page }) => {
