@@ -252,6 +252,11 @@ one for each flow, stay beside them until the owner removes them.
   of 7 Dec"). A record's tabs fit the width; the rest go under "More". A table fits the width, and
   drops the column the row's marks already say (U46, U48). A reference or a phone number is drawn
   with a non-breaking hyphen or spaces, so it never splits ("WO‑48177", "02 9555 0188").
+- A bar that compares two amounts is drawn to scale: the limit's share of the bar is the limit's
+  share of the cost.
+- An empty period keeps its way out: an empty week still has "Previous week" and "Next week".
+- A row the reader can act on shows the action ("Book" on a class with places). The selected tab is
+  the view the screen shows.
 - A product's shell is one component set on its Components page, with a desktop and a phone variant:
   `Trade shell` and `Gym shell` wrap the library's `SliceShell`, and `Trade app` and `Gym member app`
   are the phone apps' frames. A slice's menu and a place's tabs are sets beside it (`Trade shell
