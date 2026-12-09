@@ -1,8 +1,8 @@
 // The memberships queue (stage 96 step 9): the host's subscriptions that need someone, grouped as
 // the generated view draws them, each row named by the person who holds it.
 import { describe, expect, it } from "vitest";
-import type { MembershipSubscription } from "../client/index.ts";
 import { groupOf, queueGroups } from "../blocks/memberships-queue/queue-rows.ts";
+import type { MembershipSubscription } from "../client/index.ts";
 
 const sub = (id: string, extra: Partial<MembershipSubscription> = {}): MembershipSubscription => ({
   id,
