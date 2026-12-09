@@ -296,6 +296,14 @@ one for each flow, stay beside them until the owner removes them.
   of two, since a wrapping row cannot stretch its cards. `TodayTile` has `twoLineLabel`: set it on
   every tile of a row where one label needs two lines, so the numbers line up. `node
   design/check.mjs` fails on a row of the same card at different heights.
+- The cells of a grid row are one part with one height (U50). A shift, a day away and a day with
+  nothing are states of the same chip (`VisitChip`: `default`, `away`, `empty`), each two lines
+  high, never a shorter part of their own: a day away says what it is and how long ("At TAFE", "All
+  day"). A chip that needs attention in a grid row drops its third line (`hasWhat` off) and carries
+  that fact on its first. A cell with no shift takes `empty`, not a gap. The check compares the
+  cards in the cells of a grid row by height whatever part each is, and fails a cell with none.
+- A screen's shell is as tall as the screen: a shell shorter than its frame cuts the page off
+  inside a frame that looks long enough.
 - A variant exists only where a component's own structure changes, such as desktop and phone. State
   that belongs to a part inside it (which nav item is current, the page title and count, the tabs,
   the main action) is a property of that part's instance or a slot, never a variant of the whole.
