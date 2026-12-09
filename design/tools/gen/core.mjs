@@ -1185,6 +1185,8 @@ function buildPart(ctx, n, el, parentLayout) {
     return null;
   }
   const link = linkOf(doc, info.comp, info.set, ctx.opts.connect);
+  // A part only the design draws (the phone's status bar and home indicator) is no code of ours.
+  if (!link?.template && ctx.opts.connect?.designOnly?.has(info.name)) return null;
   if (!link?.template) {
     fault(ctx, "unlinked-instance", n, `"${info.name}" has no code link`);
     // What the instance's slots hold is the screen's own, however deep: look there too, so every

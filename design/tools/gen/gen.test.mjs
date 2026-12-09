@@ -40,7 +40,7 @@ const STYLE = {
 };
 
 /** A document from layers given as {id, parent, …}; the page is 1. */
-function documentOf(layers, { pageName = "Screens", connect = [] } = {}) {
+function documentOf(layers, { pageName = "Screens", connect = [], designOnly = [] } = {}) {
   const nodes = { 1: { id: 1, type: "page", name: pageName, children: [] } };
   for (const l of layers) {
     nodes[l.id] = { children: [], ...l };
@@ -68,6 +68,7 @@ function documentOf(layers, { pageName = "Screens", connect = [] } = {}) {
   const doc = openDocument(json, "design/test.figcraft");
   const links = new Map(connect.map((l) => [l.component, l]));
   links.regions = new Map();
+  links.designOnly = new Set(designOnly);
   return { doc, links };
 }
 
@@ -385,6 +386,11 @@ describe("instances", () => {
     expect(r.faults).toMatchObject([
       { kind: "unlinked-instance", message: '"Badge" has no code link' },
     ]);
+    expect(r.code).not.toContain("Waiting");
+  });
+  it("of a part only the design draws (parts-checks.json, designOnly) are left out", () => {
+    const r = gen(layers, 2, {}, { designOnly: ["Badge"] });
+    expect(r.faults).toEqual([]);
     expect(r.code).not.toContain("Waiting");
   });
   it("leave what the link leaves to the code as typed props", () => {

@@ -16,6 +16,13 @@ export function readConnect(root = ROOT) {
       out.set(link.component, link.language === "raw" ? { ...link, raw: true } : link);
     }
   }
+  // The parts the design draws that no code draws (the phone's own status bar): parts-checks.json.
+  const checks = join(root, "design/parts-checks.json");
+  out.designOnly = new Set(
+    existsSync(checks)
+      ? Object.keys(JSON.parse(readFileSync(checks, "utf8")).designOnly ?? {})
+      : [],
+  );
   // The parts this tool has written, by the layer they came from.
   out.regions = new Map();
   for (const r of findRegions(null)) {
