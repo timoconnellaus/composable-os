@@ -6571,43 +6571,68 @@
    "Wed 9 Dec · Pull and push": "{title}"
   }
  },
- "ids": {
-  "11641": "gym.timetable.bookSomeoneIn",
-  "12248": "gym.class.bookSomeoneIn",
-  "12475": "gym.timetable.bookSomeoneIn",
-  "12914": "gym.class.bookSomeoneIn",
-  "26973": "gym.bookings.timetable",
-  "158640": "{title}",
-  "158994": "{value}",
-  "158999": "{value}",
-  "168304": "{note}",
-  "168627": "{stopARepShortOfA}",
-  "173243": "{label}",
-  "173247": "{label}",
-  "173249": "{label}",
-  "173550": "{label}",
-  "173554": "{label}",
-  "173556": "{label}",
-  "184244": "{title}",
-  "184308": "{exerciseName}",
-  "184389": "{name}",
-  "190884": "{title}",
-  "190902": "{title}",
-  "190920": "{title}",
-  "195116": "{value}",
-  "208202": "gym.programs.photo",
-  "208218": "gym.programs.photo",
-  "208221": "{value}",
-  "208242": "{value}",
-  "208249": "gym.programs.photo",
-  "208252": "{value}",
-  "208273": "{value}",
-  "208280": "gym.programs.photo",
-  "208283": "{value}",
-  "208304": "{value}",
-  "208311": "gym.programs.photo",
-  "208314": "{value}",
-  "208335": "{value}",
-  "211607": "gym.shell.menu.timetable"
+ "paths": {
+  "Bookings / A class opened": {
+   " / A class opened / Gym shell / Shell / under / SliceSidebar / own / menu / Gym shell desktop · menu / Timetable / content\nTimetable": "gym.shell.menu.timetable",
+   " / A class opened / SiteHeader / desktop\nTimetable": "gym.bookings.timetable"
+  },
+  "Bookings / A place came free, with undo": {
+   " / A place came free, with undo / Gym shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / Button\nBook someone in": "gym.timetable.bookSomeoneIn",
+   " / A place came free, with undo / ItemSheet / Sheet / footer / action\nBook someone in": "gym.class.bookSomeoneIn"
+  },
+  "Bookings / Cancel a place, late": {
+   " / Cancel a place, late / Gym shell / Shell / under / SidebarInset / page / PageHeader / title row / actions / Button\nBook someone in": "gym.timetable.bookSomeoneIn",
+   " / Cancel a place, late / ItemSheet / Sheet / footer / action\nBook someone in": "gym.class.bookSomeoneIn"
+  },
+  "Programs / A phase begins": {
+   " / A phase begins / Gym shell / Shell / under / SidebarInset / page / ProgramPage / contents / ContentsGroup / rows / ContentsRow / text\nWeek 4": "{title}",
+   " / A phase begins / Gym shell / Shell / under / SidebarInset / page / ProgramPage / panel / SidePanel / content / PanelGroup / content / SetLine / box / cells / SetCell / row\nWeek 4": "{value}"
+  },
+  "Programs / A photo item": {
+   " / A photo item / Gym shell / Shell / under / SidebarInset / page / ProgramPage / document / OutlineGroup / rows / OutlineRow / main / line / name / tag\nPhoto": "gym.programs.photo",
+   " / A photo item / Gym shell / Shell / under / SidebarInset / page / ProgramPage / panel / SidePanel / content / PanelGroup / content / SetLine / box / cells / SetCell / row\nPhoto": "{value}"
+  },
+  "Programs / An exercise open": {
+   " / An exercise open / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / OutlineGroup / rows / ProgramLine / name\nChest-to-wall handstand": "{title}",
+   " / An exercise open / Sheet / content / PanelGroup / content / StepTrack / steps / Step\nChest-to-wall handstand": "{name}",
+   " / An exercise open / Sheet / header\nChest-to-wall handstand": "{exerciseName}"
+  },
+  "Programs / Coverage": {
+   " / Coverage / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / Chart pair / content / OutlineGroup / rows / OutlineRow / main / line / name\nHandstands, term 4": "{title}",
+   " / Coverage / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / Chart pair / content / OutlineGroup / rows / OutlineRow / main / line / name\nLower strength, 12 weeks": "{title}",
+   " / Coverage / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / Chart pair / content / OutlineGroup / rows / OutlineRow / main / line / name\nLower strength, 8 weeks": "{title}",
+   " / Coverage / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / OutlineGroup / rows / PlanGrid / rows / PlanTop / cells / PlanColumn\nHandstands, term 4": "{label}",
+   " / Coverage / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / OutlineGroup / rows / PlanGrid / rows / PlanTop / cells / PlanColumn\nLower strength, 12 weeks": "{label}",
+   " / Coverage / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / OutlineGroup / rows / PlanGrid / rows / PlanTop / cells / PlanColumn\nLower strength, 8 weeks": "{label}"
+  },
+  "Programs / Long names": {
+   " / Long names / Gym shell / Shell / under / SidebarInset / page / ProgramPage / document / OutlineGroup / rows / OutlineRow / main / noteLine\nStop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.": "{note}",
+   " / Long names / Gym shell / Shell / under / SidebarInset / page / ProgramPage / panel / SidePanel / content / PanelGroup / content / PanelNote\nStop a rep short of a grind. If the last set moves well, add 2.5 kg next week and tell the member why.": "{stopARepShortOfA}"
+  },
+  "Programs / Weeks": {
+   " / Weeks / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / PlanGrid / rows / PlanRow / cells / PlanCell\nPhoto": "{value}",
+   " / Weeks / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / PlanGrid / rows / PlanRow / lead / tag\nPhoto": "gym.programs.photo"
+  },
+  "Programs / Weeks · 1440": {
+   " / Weeks · 1440 / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / PlanGrid / rows / PlanRow / cells / PlanCell\nPhoto": "{value}",
+   " / Weeks · 1440 / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / PlanGrid / rows / PlanRow / lead / tag\nPhoto": "gym.programs.photo"
+  },
+  "Programs / Weeks · dark": {
+   " / Weeks · dark / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / PlanGrid / rows / PlanRow / cells / PlanCell\nPhoto": "{value}",
+   " / Weeks · dark / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / PlanGrid / rows / PlanRow / lead / tag\nPhoto": "gym.programs.photo"
+  },
+  "Programs / Weeks, a cell open": {
+   " / Weeks, a cell open / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / PlanGrid / rows / PlanRow / cells / PlanCell\nPhoto": "{value}",
+   " / Weeks, a cell open / Gym shell / Shell / under / SidebarInset / page / Body desktop gap 16 / content / PlanGrid / rows / PlanRow / lead / tag\nPhoto": "gym.programs.photo"
+  }
+ },
+ "ids": {},
+ "fills": {
+  "Components / Hero": {
+   " / Hero / image=picture #0": {
+    "image": "bee9d0edb11b05b0ab1fb3e8a0acd38ebe5ba6fc24c5f09ccf92281646dba6d1",
+    "mode": "fill"
+   }
+  }
  }
 }
