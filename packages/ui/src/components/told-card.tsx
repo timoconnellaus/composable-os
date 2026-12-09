@@ -3,14 +3,14 @@ import { cn } from "@composable-os/ui/lib/utils";
 import type { ComponentProps } from "react";
 
 export interface ToldCardProps extends Omit<ComponentProps<"div">, "children"> {
-  told?: "true" | "false";
+  told?: boolean;
   who: string;
   how: string;
   words?: string;
   className?: string;
 }
 
-export function ToldCard({ told = "true", who, how, words, className, ...props }: ToldCardProps) {
+export function ToldCard({ told = true, who, how, words, className, ...props }: ToldCardProps) {
   return (
     <div
       className={cn(
@@ -23,7 +23,7 @@ export function ToldCard({ told = "true", who, how, words, className, ...props }
         <span className="self-stretch text-sm font-medium text-foreground">{who}</span>
         <span className="self-stretch text-xs text-muted-foreground">{how}</span>
       </div>
-      {told === "true" && (
+      {told && (
         <div className="flex flex-col gap-2 px-2.5 py-2 items-start self-stretch bg-muted rounded-sm">
           <span className="self-stretch text-[13px] leading-4.5 text-foreground">{words}</span>
         </div>

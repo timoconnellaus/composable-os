@@ -200,7 +200,7 @@ import { Button } from "@composable-os/ui/components/button";
 import { CircleCheckIcon } from "lucide-react";
 
 export interface RowActionProps extends Omit<ComponentProps<"div">, "children"> {
-  touch?: "false" | "true";
+  touch?: boolean;
   state?: "ready" | "done";
   label?: string;
   result?: string;
@@ -209,7 +209,7 @@ export interface RowActionProps extends Omit<ComponentProps<"div">, "children"> 
 }
 
 export function RowAction({
-  touch = "false",
+  touch = false,
   state = "ready",
   label,
   result,
@@ -221,8 +221,8 @@ export function RowAction({
     <div
       className={cn(
         "flex gap-2 items-center",
-        touch === "false" && "w-fit",
-        touch === "true" && state === "done" && "h-11",
+        !touch && "w-fit",
+        touch && state === "done" && "h-11",
         className,
       )}
       {...props}
@@ -232,8 +232,8 @@ export function RowAction({
         <span
           className={cn(
             "text-[13px] leading-4.5 text-muted-foreground",
-            touch === "false" && "shrink-0",
-            touch === "true" && "min-w-0 flex-1",
+            !touch && "shrink-0",
+            touch && "min-w-0 flex-1",
           )}
         >
           {result}
@@ -245,7 +245,7 @@ export function RowAction({
         </Button>
       )}
       {state === "ready" &&
-        (touch === "false" ? (
+        (!touch ? (
           <Button className="h-8" variant="outline" size="sm">
             {label}
           </Button>

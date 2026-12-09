@@ -1343,8 +1343,12 @@ function wordsExpr(ctx, n, layerName, sample) {
       if (!ctx.dataSeen.has(field)) ctx.dataSeen.set(field, new Set());
       ctx.dataSeen.get(field).add(ctx.variantAt);
     }
+    // Words of a part inside that the link says may be any node (Semantics: Table=props node).
+    const anyNode =
+      ctx.wordsAnyNode && !d?.helper && (d?.shape ?? d?.type ?? "string") === "string";
+    if (anyNode) addImport(ctx, "react", "ReactNode", true);
     const prop = addProp(ctx, k.field, {
-      type: d?.shape ?? d?.type ?? "string",
+      type: anyNode ? "ReactNode" : (d?.shape ?? d?.type ?? "string"),
       // The layer's sources, for a file that draws the layer through another copy of them.
       chain: n?.id != null ? mirrorChain(ctx.doc, n) : [],
       // Data drawn only when a boolean says so need not be given when it is not.
@@ -1465,6 +1469,7 @@ function buildPart(ctx, n, el, parentLayout) {
         ? { bool: mapped === "true" || mapped === true }
         : { literal: String(mapped) };
   }
+  ctx.wordsAnyNode = ctx.mode === "component" && Boolean(el.sem?.node);
   for (const [prop, def] of Object.entries(defs)) {
     const v = given[prop] ?? def.default;
     if (def.type === "boolean") values[prop] = { bool: v === true || v === "true" };
@@ -1695,6 +1700,7 @@ function buildPart(ctx, n, el, parentLayout) {
     return el;
   }
   el.values = values;
+  ctx.wordsAnyNode = false;
   // A part a press lands on (--press) takes the rest of its props from the hand-written export.
   if (ctx.mode === "component" && ctx.press.has(n.name ?? "")) {
     el.press = addProp(ctx, `${n.name}Press`, {

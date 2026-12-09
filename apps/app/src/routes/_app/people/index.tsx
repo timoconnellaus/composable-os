@@ -2,10 +2,12 @@
 // picker) over a virtualised, infinitely scrolling DataTable of person.list, with import/export
 // and bulk merge, tags/owner and delete. Filter, sort and columns live in the URL; hovering a link
 // here preloads the first page and the count.
+
 import { personObject } from "@composable-os/core/client";
 import { Avatar, AvatarFallback } from "@composable-os/ui/components/avatar";
 import { Button } from "@composable-os/ui/components/button";
 import { Kbd } from "@composable-os/ui/components/kbd";
+import { ListToolbar } from "@composable-os/ui/components/page-layout";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { UserPlusIcon, UsersIcon } from "lucide-react";
 import { useCallback } from "react";
@@ -125,23 +127,31 @@ function PeoplePage() {
         </>
       }
       toolbar={
-        <>
-          <FilterBuilder
-            object={personObject}
-            value={view.state.filter}
-            onChange={view.setFilter}
-          />
-          <div className="flex-1" />
-          {info && <ViewTypeSwitcher info={info} view={view} />}
-          {type === "table" && (
-            <ColumnPicker
-              object={personObject}
-              available={PERSON_COLUMNS}
-              value={view.state.columns}
-              onChange={view.setColumns}
-            />
-          )}
-        </>
+        <ListToolbar
+          className="w-full"
+          filters={
+            <>
+              <FilterBuilder
+                object={personObject}
+                value={view.state.filter}
+                onChange={view.setFilter}
+              />
+            </>
+          }
+          views={
+            <>
+              {info && <ViewTypeSwitcher info={info} view={view} />}
+              {type === "table" && (
+                <ColumnPicker
+                  object={personObject}
+                  available={PERSON_COLUMNS}
+                  value={view.state.columns}
+                  onChange={view.setColumns}
+                />
+              )}
+            </>
+          }
+        />
       }
     >
       {type !== "table" ? (

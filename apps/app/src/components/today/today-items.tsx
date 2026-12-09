@@ -5,8 +5,8 @@
 // notice inbox, or the pack screen the host names.
 import { todayCompareWords, todayValueWords } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
-import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import type { PressProps } from "@composable-os/ui/components/pressable";
 import {
   Sheet,
   SheetContent,
@@ -15,83 +15,58 @@ import {
   SheetTitle,
 } from "@composable-os/ui/components/sheet";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { Link } from "@tanstack/react-router";
+import { TileRow, TodayTile } from "@composable-os/ui/components/today";
 import { ListIcon, SunIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useOp } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
+import { HrefLink } from "../href-link.tsx";
 
 export type TodayItem = CoreOutput<"today.get">["items"][number];
-
-/** A tile is one tap target, at least 44px high (U10), with its words on up to four lines. */
-const TILE =
-  "h-full min-h-11 w-full flex-col items-start justify-start gap-0.5 px-4 py-3 text-left whitespace-normal";
 
 /** The id of the section a "Waiting for you" tile goes to. */
 export const WAITING_SECTION_ID = "today-waiting";
 
-function TileWords({ item }: { item: TodayItem }) {
-  const compare = todayCompareWords(item);
-  return (
-    <>
-      <span className="text-sm font-normal text-muted-foreground">{item.label}</span>
-      <span className="text-2xl font-semibold tracking-tight tabular-nums" data-today-value>
-        {todayValueWords(item)}
-      </span>
-      {item.detail && (
-        <span className="text-xs font-normal text-muted-foreground">{item.detail}</span>
-      )}
-      {compare && <span className="text-xs font-normal text-muted-foreground">{compare}</span>}
-      {item.state === "attention" && (
-        <Badge variant="destructive" className="mt-1">
-          Needs attention
-        </Badge>
-      )}
-    </>
-  );
-}
-
+/**
+ * One number of the day: packages/ui's TodayTile (from the design library), one tap target at
+ * least 44px high (U10). It is a link when it opens a page, a button when it opens what is behind
+ * its number or goes to the changes waiting further down.
+ */
 function Tile({ item, onRows }: { item: TodayItem; onRows: (item: TodayItem) => void }) {
-  const words = <TileWords item={item} />;
-  const shared = { variant: "outline" as const, className: TILE, "data-today-item": item.key };
+  const compare = todayCompareWords(item);
   const { target } = item;
-  let tile: ReactNode;
-  if (target.kind === "screen") {
-    tile = (
-      <Button asChild {...shared}>
-        <Link to="/s/$pack/$screen" params={{ pack: target.pack, screen: target.screen }}>
-          {words}
-        </Link>
-      </Button>
-    );
-  } else if (target.kind === "notices") {
-    tile = (
-      <Button asChild {...shared}>
-        <Link to="/notifications">{words}</Link>
-      </Button>
-    );
-  } else if (target.kind === "approvals") {
-    tile = (
-      <Button
-        {...shared}
-        onClick={() => {
-          const section = document.getElementById(WAITING_SECTION_ID);
-          section?.scrollIntoView({ block: "start" });
-          section?.querySelector<HTMLElement>("h2")?.focus();
-        }}
-      >
-        {words}
-      </Button>
-    );
-  } else {
-    tile = (
-      <Button {...shared} onClick={() => onRows(item)}>
-        {words}
-      </Button>
-    );
-  }
-  return <li>{tile}</li>;
+  const press: PressProps =
+    target.kind === "screen"
+      ? { href: `/s/${target.pack}/${target.screen}`, link: HrefLink }
+      : target.kind === "notices"
+        ? { href: "/notifications", link: HrefLink }
+        : target.kind === "approvals"
+          ? {
+              onClick: () => {
+                const section = document.getElementById(WAITING_SECTION_ID);
+                section?.scrollIntoView({ block: "start" });
+                section?.querySelector<HTMLElement>("h2")?.focus();
+              },
+            }
+          : { onClick: () => onRows(item) };
+  return (
+    <li className="grid">
+      <TodayTile
+        className="h-full min-h-11 w-full"
+        rootPress={{ ...press, "data-today-item": item.key }}
+        label={item.label}
+        value={todayValueWords(item)}
+        valueProps={{ "data-today-value": "" }}
+        hasDetail={Boolean(item.detail)}
+        detail={item.detail ?? ""}
+        hasCompare={Boolean(compare)}
+        compare={compare ?? ""}
+        attention={item.state === "attention"}
+        attentionLabel="Needs attention"
+      />
+    </li>
+  );
 }
 
 /** The rows behind one item, read while its sheet is open and kept no longer (they name people). */
@@ -175,11 +150,14 @@ export function TodayItems({ items }: { items: readonly TodayItem[] }) {
   }
   return (
     <>
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="today-items">
-        {items.map((item) => (
-          <Tile key={item.key} item={item} onRows={setOpen} />
-        ))}
-      </ul>
+      {/* The row is packages/ui's TileRow: two tiles to a row on a phone, four on a desktop. */}
+      <TileRow
+        tilesProps={{
+          className: "grid grid-cols-2 items-stretch lg:grid-cols-4",
+          "data-testid": "today-items",
+        }}
+        tiles={items.map((item) => <Tile key={item.key} item={item} onRows={setOpen} />)}
+      />
       {open && <RowsSheet item={open} onClose={() => setOpen(null)} />}
     </>
   );

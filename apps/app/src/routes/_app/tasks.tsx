@@ -4,10 +4,12 @@
 // (filter, sort, type) lives in the URL, so dashboard click-throughs land on a filtered list.
 // The header (title, live count, tabs, filters) stays fixed. Quick-add with `c`, the New task
 // button or the command palette.
+
 import { type Filter, type Sort, taskObject } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { Kbd } from "@composable-os/ui/components/kbd";
+import { ListToolbar } from "@composable-os/ui/components/page-layout";
 import {
   Select,
   SelectContent,
@@ -129,11 +131,15 @@ function TasksPage() {
       }
       toolbar={
         tab === "all" ? (
-          <>
-            <AllTasksFilters state={all} />
-            <div className="flex-1" />
-            {info && <ViewTypeSwitcher info={info} view={view} />}
-          </>
+          <ListToolbar
+            className="w-full"
+            filters={
+              <>
+                <AllTasksFilters state={all} />
+              </>
+            }
+            views={<>{info && <ViewTypeSwitcher info={info} view={view} />}</>}
+          />
         ) : undefined
       }
     >

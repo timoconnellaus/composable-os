@@ -2,6 +2,8 @@ import { cn } from "@composable-os/ui/lib/utils";
 import type {
   AriaAttributes,
   AriaRole,
+  ComponentProps,
+  ElementType,
   FocusEventHandler,
   KeyboardEventHandler,
   MouseEventHandler,
@@ -11,10 +13,18 @@ import type {
 
 /**
  * What a part's hand-written export gives a layer of its generated look (design/tools/gen.mjs
- * --press): the press and what says it to a screen reader. With `onClick` the layer is a button;
- * without, it is the plain layer and takes only what describes it (`aria-current`, `role`).
+ * --press): the press and what says it to a screen reader. With `href` the layer is a link, drawn
+ * with the caller's `link` component (the app's router link; an anchor without); with `onClick`
+ * and no `href` it is a button; with neither, it is the plain layer and takes only what
+ * describes it (`aria-current`, `role`).
  */
 export interface PressProps extends AriaAttributes {
+  /** Where the layer goes: it is a link then. */
+  href?: string | undefined;
+  /** The component a link is drawn with (the app's router link); an anchor when left out. */
+  link?: ElementType<ComponentProps<"a">> | undefined;
+  /** A test id and the like. */
+  [key: `data-${string}`]: string | undefined;
   onClick?: MouseEventHandler<HTMLButtonElement> | undefined;
   onFocus?: FocusEventHandler<HTMLButtonElement> | undefined;
   onBlur?: FocusEventHandler<HTMLButtonElement> | undefined;
@@ -48,6 +58,8 @@ export function Pressable({
   children?: ReactNode;
 }) {
   const {
+    href,
+    link: Link = "a",
     onClick,
     onFocus,
     onBlur,
@@ -57,6 +69,23 @@ export function Pressable({
     className: place,
     ...said
   } = press ?? {};
+  if (href !== undefined) {
+    return (
+      <Link
+        href={href}
+        // The same handler on a link: it reads nothing a button's event has and a link's lacks.
+        onClick={onClick as MouseEventHandler<HTMLElement> | undefined}
+        className={cn(
+          "text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          className,
+          place,
+        )}
+        {...said}
+      >
+        {children}
+      </Link>
+    );
+  }
   if (!onClick) {
     const Layer = inline ? "span" : "div";
     return (

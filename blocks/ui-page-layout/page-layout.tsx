@@ -298,10 +298,10 @@ export interface ListToolbarProps extends Omit<ComponentProps<"div">, "children"
 
 export function ListToolbar({ filters, views, className, ...props }: ListToolbarProps) {
   return (
-    <div className={cn("flex gap-2 items-center", className)} {...props}>
-      <div className="flex gap-2 items-center shrink-0">{filters}</div>
+    <div className={cn("flex flex-wrap gap-2 items-center", className)} {...props}>
+      <div className="flex gap-2 items-center shrink-0 max-w-full">{filters}</div>
       <div className="min-w-0 flex-1 h-px" />
-      <div className="flex gap-2 items-center shrink-0">{views}</div>
+      <div className="flex gap-2 items-center shrink-0 max-w-full">{views}</div>
     </div>
   );
 }

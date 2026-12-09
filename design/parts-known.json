@@ -1,6 +1,8 @@
 {
   "about": "Today's differences between the design library and the code, which pnpm lint (check 1) and the stage's run (checks 2 and 3) allow until they are fixed. Stage 95 is done when this file is empty and deleted.",
   "links": [
+    "PageHeader: code scroll (body|none) has no variant property in the design",
+    "PageHeader: code width (fluid|full|lg|md|sm|xl) has no variant property in the design",
     "SidebarInput: code size (default|touch) has no variant property in the design",
     "SidebarTrigger: code size (default|icon|icon-lg|icon-sm|icon-touch|icon-xs|inline|lg|sm|touch|xs) has no variant property in the design",
     "SidebarTrigger: code variant (default|destructive|ghost|link|outline|secondary) has no variant property in the design"
