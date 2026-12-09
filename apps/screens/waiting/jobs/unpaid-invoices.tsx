@@ -116,7 +116,8 @@ export interface UnpaidInvoicesViewProps {
   workRows4: UnpaidInvoicesViewWorkRow4[];
   count3: number;
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
-  selectTriggerChildren?: ReactNode;
+  dateOptions?: ReactNode;
+  howOptions?: ReactNode;
   dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
@@ -165,7 +166,8 @@ export function UnpaidInvoicesView({
   workRows4,
   count3,
   pageHeaderHref,
-  selectTriggerChildren,
+  dateOptions,
+  howOptions,
   dialogOnOpenChange,
 }: UnpaidInvoicesViewProps) {
   return (
@@ -816,9 +818,13 @@ export function UnpaidInvoicesView({
                           <FieldLabel>{"Date paid" /* TODO-words */}</FieldLabel>
                           <Select defaultValue={"Tue 8 Dec 2026" /* TODO-words */} {...dateSelect}>
                             <SelectTrigger className="h-9 self-stretch" size="default">
-                              <SelectValue>{"Tue 8 Dec 2026" /* TODO-words */}</SelectValue>
+                              <SelectValue>
+                                {dateSelect?.value === undefined
+                                  ? "Tue 8 Dec 2026" /* TODO-words */
+                                  : undefined}
+                              </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
+                            <SelectContent>{dateOptions}</SelectContent>
                           </Select>
                         </>
                       }
@@ -830,9 +836,13 @@ export function UnpaidInvoicesView({
                         <FieldLabel>{"How it was paid" /* TODO-words */}</FieldLabel>
                         <Select defaultValue={"Bank transfer" /* TODO-words */} {...howSelect}>
                           <SelectTrigger className="h-9 self-stretch" size="default">
-                            <SelectValue>{"Bank transfer" /* TODO-words */}</SelectValue>
+                            <SelectValue>
+                              {howSelect?.value === undefined
+                                ? "Bank transfer" /* TODO-words */
+                                : undefined}
+                            </SelectValue>
                           </SelectTrigger>
-                          <SelectContent>{selectTriggerChildren}</SelectContent>
+                          <SelectContent>{howOptions}</SelectContent>
                         </Select>
                       </>
                     }

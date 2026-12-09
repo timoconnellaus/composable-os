@@ -98,7 +98,9 @@ export interface WorkOrderFromEmailViewProps {
   tenantMobileInput?: Partial<ComponentProps<typeof Input>>;
   spendingLimitInput?: Partial<ComponentProps<typeof Input>>;
   itemChildren?: ReactNode;
-  selectTriggerChildren?: ReactNode;
+  agencyOptions?: ReactNode;
+  propertyManagerOptions?: ReactNode;
+  propertyOptions?: ReactNode;
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
 }
 
@@ -117,7 +119,9 @@ export function WorkOrderFromEmailView({
   tenantMobileInput,
   spendingLimitInput,
   itemChildren,
-  selectTriggerChildren,
+  agencyOptions,
+  propertyManagerOptions,
+  propertyOptions,
   itemSheetOnOpenChange,
 }: WorkOrderFromEmailViewProps) {
   return (
@@ -214,9 +218,13 @@ export function WorkOrderFromEmailView({
                     {...agencySelect}
                   >
                     <SelectTrigger className="h-9 self-stretch" size="default">
-                      <SelectValue>{"Inner West Property Co" /* TODO-words */}</SelectValue>
+                      <SelectValue>
+                        {agencySelect?.value === undefined
+                          ? "Inner West Property Co" /* TODO-words */
+                          : undefined}
+                      </SelectValue>
                     </SelectTrigger>
-                    <SelectContent>{selectTriggerChildren}</SelectContent>
+                    <SelectContent>{agencyOptions}</SelectContent>
                   </Select>
                 </>
               }
@@ -228,9 +236,13 @@ export function WorkOrderFromEmailView({
                     <FieldLabel>{"Property manager" /* TODO-words */}</FieldLabel>
                     <Select defaultValue={"Hannah Lim" /* TODO-words */} {...propertyManagerSelect}>
                       <SelectTrigger className="h-9 self-stretch" size="default">
-                        <SelectValue>{"Hannah Lim" /* TODO-words */}</SelectValue>
+                        <SelectValue>
+                          {propertyManagerSelect?.value === undefined
+                            ? "Hannah Lim" /* TODO-words */
+                            : undefined}
+                        </SelectValue>
                       </SelectTrigger>
-                      <SelectContent>{selectTriggerChildren}</SelectContent>
+                      <SelectContent>{propertyManagerOptions}</SelectContent>
                     </Select>
                   </>
                 }
@@ -257,9 +269,13 @@ export function WorkOrderFromEmailView({
                     {...propertySelect}
                   >
                     <SelectTrigger className="h-9 self-stretch" size="default">
-                      <SelectValue>{"17 Albermarle Street, Newtown" /* TODO-words */}</SelectValue>
+                      <SelectValue>
+                        {propertySelect?.value === undefined
+                          ? "17 Albermarle Street, Newtown" /* TODO-words */
+                          : undefined}
+                      </SelectValue>
                     </SelectTrigger>
-                    <SelectContent>{selectTriggerChildren}</SelectContent>
+                    <SelectContent>{propertyOptions}</SelectContent>
                   </Select>
                 </>
               }

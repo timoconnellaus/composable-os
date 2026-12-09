@@ -52,7 +52,7 @@ export interface AgenciesViewProps {
   pmInput?: Partial<ComponentProps<typeof Input>>;
   pmMobileInput?: Partial<ComponentProps<typeof Input>>;
   pmEmailInput?: Partial<ComponentProps<typeof Input>>;
-  selectTriggerChildren?: ReactNode;
+  termsOptions?: ReactNode;
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
 }
 
@@ -75,7 +75,7 @@ export function AgenciesView({
   pmInput,
   pmMobileInput,
   pmEmailInput,
-  selectTriggerChildren,
+  termsOptions,
   itemSheetOnOpenChange,
 }: AgenciesViewProps) {
   return (
@@ -284,9 +284,13 @@ export function AgenciesView({
                           <FieldLabel>{"Payment terms" /* TODO-words */}</FieldLabel>
                           <Select defaultValue={"14 days" /* TODO-words */} {...termsSelect}>
                             <SelectTrigger className="h-9 self-stretch" size="default">
-                              <SelectValue>{"14 days" /* TODO-words */}</SelectValue>
+                              <SelectValue>
+                                {termsSelect?.value === undefined
+                                  ? "14 days" /* TODO-words */
+                                  : undefined}
+                              </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
+                            <SelectContent>{termsOptions}</SelectContent>
                           </Select>
                         </>
                       }
@@ -417,9 +421,13 @@ export function AgenciesView({
                           <FieldLabel>{"Payment terms" /* TODO-words */}</FieldLabel>
                           <Select defaultValue={"14 days" /* TODO-words */} {...termsSelect}>
                             <SelectTrigger className="h-11 self-stretch" size="touch">
-                              <SelectValue>{"14 days" /* TODO-words */}</SelectValue>
+                              <SelectValue>
+                                {termsSelect?.value === undefined
+                                  ? "14 days" /* TODO-words */
+                                  : undefined}
+                              </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
+                            <SelectContent>{termsOptions}</SelectContent>
                           </Select>
                         </>
                       }

@@ -37,11 +37,13 @@ export default defineConfig({
     extensions: [".web.tsx", ".web.ts", ".web.js", ".tsx", ".ts", ".mjs", ".js", ".jsx", ".json"],
   },
   // Bundled together at the start: the dependency scan cannot follow the admin's virtual modules,
-  // so without this a dependency found later (React Native, Radix) is bundled again with React, and
+  // so without this a dependency found later (React Native, Radix, cmdk) is bundled again with React, and
   // the page holds two Reacts (a native preview throws "useContext of null").
   optimizeDeps: {
     include: [
       "@tanstack/react-query",
+      // cmdk (ui-command): a part's own dependency found late re-bundles React the same way.
+      "cmdk",
       "class-variance-authority",
       "clsx",
       "lucide-react",

@@ -225,6 +225,12 @@ export function createContext(doc, opts) {
         .split(",")
         .filter(Boolean),
     ),
+    // The layers on a screen drawn by hand (--draw), by layer name: each is a place, as a drawing is.
+    draw: new Set(
+      String(opts.draw ?? "")
+        .split(",")
+        .filter(Boolean),
+    ),
     // The props of the parts inside that this part cannot leave out (--needs).
     needs: new Set(
       String(opts.needs ?? "")
@@ -1056,6 +1062,9 @@ function drawnPlace(ctx, el, n) {
     design: `drawn by hand: ${pathOf(ctx.doc, n.id)}`,
   });
   addImport(ctx, "react", "ReactNode", true);
+  // A place --draw names is the caller's own (the page a sheet opens over): marked, so the frames
+  // check's structure leaves what the caller draws there out.
+  if (ctx.draw.has(n.name ?? "")) el.callers = true;
   ctx.drawn ??= [];
   ctx.drawn.push({ id: n.id, prop: el.slot, path: pathOf(ctx.doc, n.id) });
   return el;
@@ -1097,6 +1106,11 @@ export function build(
     if (over === "part") return openPart(ctx, { ...n, child_layout: undefined }, key);
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
+  }
+  // A part --draw names (the page a sheet is opened over) is the caller's place, as a drawing is.
+  if (n.type === "instance" && ctx.mode === "screen" && !isRoot && ctx.draw.has(name)) {
+    el.tokens = sizeTokens(ctx, n, parentLayout, isRoot);
+    return drawnPlace(ctx, el, n);
   }
   if (n.type === "instance") return buildPart(ctx, n, el, parentLayout);
   if (SHAPES.has(n.type)) {
@@ -1223,7 +1237,12 @@ export function build(
     (k) => k.visible !== false || (k.prop_refs?.visible && ctx.mode === "component"),
   );
   // A drawing on a screen (a map, a chart) drawn in the design's own layers: the caller's place.
-  if (ctx.mode === "screen" && !isRoot && n.type !== "instance" && DRAWING.test(name))
+  if (
+    ctx.mode === "screen" &&
+    !isRoot &&
+    n.type !== "instance" &&
+    (DRAWING.test(name) || ctx.draw.has(name))
+  )
     return drawnPlace(ctx, el, n);
   // A frame with no auto layout around one layer at its corner (a screen around its shell) holds it.
   const at = (k) => k.transform ?? [1, 0, 0, 1, 0, 0];
@@ -1511,6 +1530,9 @@ export function openPart(ctx, n, key) {
   const part = build(ctx, n, { parentLayout: null, key: `${key}#open` });
   if (!part) return null;
   part.tokens = [];
+  // Its change is given once: a link that takes onOpenChange on its root already (an ItemSheet)
+  // keeps its own.
+  const change = (t) => (/^<[^>]*\sonOpenChange=/.test(t) ? " open" : " open onOpenChange={…}");
   if (
     part.template &&
     /(Sheet|Dialog|Popover|Drawer|DropdownMenu)$/.test(part.link?.name ?? "") &&
@@ -1518,17 +1540,17 @@ export function openPart(ctx, n, key) {
   )
     part.template = part.template.replace(
       /^<([\w.]+)/,
-      /\sonOpenChange=/.test(part.template) ? "<$1 open" : "<$1 open onOpenChange={…}",
+      (_, tag) => `<${tag}${change(part.template)}`,
     );
   // Open is what the frame draws: a link that leaves it to the code (open={…}) is given it; the
   // screen's state that draws the part says when it is.
   else if (part.template && /^<[\w.]+ open=\{…\}/.test(part.template))
     part.template = part.template.replace(
       /^(<[\w.]+) open=\{…\}/,
-      /\sonOpenChange=/.test(part.template) ? "$1 open" : "$1 open onOpenChange={…}",
+      (_, open) => `${open}${change(part.template)}`,
     );
   // A dialog's or a sheet's content draws in its root (its portal needs it): the root, open.
-  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover)Content$/.exec(
+  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover|DropdownMenu|Select)Content$/.exec(
     part.link?.name ?? "",
   )?.[1];
   if (part.template && root && !part.template.startsWith(`<${root} `))
@@ -1858,6 +1880,9 @@ function buildPart(ctx, n, el, parentLayout) {
       !(prop in defs)
     )
       continue;
+    // A variant the link maps to "…" (RadarChart's axes=types, a sample set of names) is data the
+    // code gives: the hole stays, a prop of the screen.
+    if (Object.values(link.values?.[prop] ?? {}).includes("…")) continue;
     const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
     template = template
       .split('"')
