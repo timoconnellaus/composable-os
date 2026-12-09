@@ -979,6 +979,45 @@ describe("layers placed by position", () => {
     );
     expect(r.faults).toMatchObject([{ kind: "drawing" }]);
   });
+  it("inside a screen, a drawing is a place its caller fills with the part drawn by hand", () => {
+    const block = (id, x, y, h) => ({
+      id,
+      parent: 3,
+      kind: { type: "instance", component: 50, props: {} },
+      source: 50,
+      name: "Visit",
+      width: 100,
+      height: h,
+      transform: at(x, y),
+    });
+    const r = gen(
+      [
+        { id: 50, parent: 1, type: "component", name: "Visit", layout: row() },
+        frame(2, 1, { name: "Day", width: 300, height: 400, layout: { mode: "vertical" } }),
+        frame(3, 2, { name: "day", width: 300, height: 300 }),
+        block(4, 0, 10, 40),
+        block(5, 0, 70, 90),
+        block(6, 110, 20, 30),
+        frame(7, 2, { name: "map", width: 300, height: 100 }),
+        { id: 8, parent: 7, type: "rectangle", name: "tiles", width: 300, height: 100 },
+      ],
+      2,
+      {},
+      {
+        connect: [
+          { component: "Visit", importPath: "./visit", name: "Visit", template: "<Visit />" },
+        ],
+      },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/day: ReactNode;/);
+    expect(r.code).toMatch(/map: ReactNode;/);
+    expect(r.code).toMatch(/>\{day\}<\/div>/);
+    expect(r.code).toMatch(/>\{map\}<\/div>/);
+    expect(r.code).toContain('import type { ReactNode } from "react";');
+    // Its parts are the hand part's: none is written here.
+    expect(r.code).not.toContain("<Visit");
+  });
 });
 
 describe("the phone's own parts", () => {
