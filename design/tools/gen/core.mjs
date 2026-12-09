@@ -982,6 +982,24 @@ export const headingLevel = (styleName) => {
  * One layer as an element: {key, id, tag, tokens, when, text, children, part}. Returns null for a
  * layer that is not drawn.
  */
+/**
+ * A drawing on a screen (a day of visits by the clock, a chart, a map): the generator cannot write
+ * it, so its box is a named place, a required ReactNode prop named for the layer (`day`), which
+ * the screen's caller fills with the part written by hand from the design (stage 96). The box keeps
+ * the layer's size and place; what it draws is the hand part's, checked by the frames check.
+ */
+function drawnPlace(ctx, el, n) {
+  el.slot = addProp(ctx, n.name ?? "drawing", {
+    type: "ReactNode",
+    imports: [["react", "ReactNode", true]],
+    design: `drawn by hand: ${pathOf(ctx.doc, n.id)}`,
+  });
+  addImport(ctx, "react", "ReactNode", true);
+  ctx.drawn ??= [];
+  ctx.drawn.push({ id: n.id, prop: el.slot, path: pathOf(ctx.doc, n.id) });
+  return el;
+}
+
 export function build(
   ctx,
   n,
@@ -1143,6 +1161,9 @@ export function build(
   const visibleKids = kids.filter(
     (k) => k.visible !== false || (k.prop_refs?.visible && ctx.mode === "component"),
   );
+  // A drawing on a screen (a map, a chart) drawn in the design's own layers: the caller's place.
+  if (ctx.mode === "screen" && !isRoot && n.type !== "instance" && DRAWING.test(name))
+    return drawnPlace(ctx, el, n);
   // A frame with no auto layout around one layer at its corner (a screen around its shell) holds it.
   const at = (k) => k.transform ?? [1, 0, 0, 1, 0, 0];
   // A sheet, dialog, toast or popover drawn over a screen is the part open over the screen beneath:
@@ -1228,7 +1249,11 @@ export function build(
   }
   if (!n.layout && visibleKids.length) {
     // Parts placed by position and not on a grid (a day of visits by the clock) are a drawing.
-    if (visibleKids.length >= 3 && visibleKids.every((k) => k.type === "instance")) {
+    // On a screen, a drawing inside it is a place the caller fills with the part written by hand.
+    const byPosition = visibleKids.length >= 3 && visibleKids.every((k) => k.type === "instance");
+    if (ctx.mode === "screen" && !isRoot && (byPosition || DRAWING.test(name)))
+      return drawnPlace(ctx, el, n);
+    if (byPosition) {
       fault(
         ctx,
         "drawing",
