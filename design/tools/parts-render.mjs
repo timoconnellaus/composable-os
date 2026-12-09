@@ -1,0 +1,367 @@
+// What checks 2 and 3 share (stage 95, ADR 1210): the parts page (apps/screens/parts.html) on
+// Vite's dev server in Chromium, the props a design variant maps to, and a variant's look as the
+// design gives it.
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { axisPlan, ROOT } from "./parts-lib.mjs";
+
+const SCREENS = join(ROOT, "apps/screens");
+
+/** The page, served and opened. */
+export async function openHarness({ scale = 1, warm = [] } = {}) {
+  const require = createRequire(join(SCREENS, "package.json"));
+  const { createServer } = await import(require.resolve("vite"));
+  const playwright = await import(require.resolve("@playwright/test"));
+  const chromium = playwright.chromium ?? playwright.default.chromium;
+  const server = await createServer({
+    configFile: join(SCREENS, "vite.config.ts"),
+    root: SCREENS,
+    server: { port: 0, strictPort: false, hmr: false, watch: null },
+    resolve: {
+      alias: [{ find: /^#\//, replacement: join(ROOT, "apps/app/src") + "/" }],
+      // One React: packages/ui's Radix parts and the page must share it.
+      dedupe: ["react", "react-dom"],
+    },
+    // The page's own console (React's warnings about a part drawn without handlers) is not the check's.
+    logLevel: "silent",
+  });
+  await server.listen();
+  const address = server.httpServer?.address();
+  const base = "http://localhost:" + address.port;
+  const browser = await chromium.launch();
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    deviceScaleFactor: scale,
+    locale: "en-AU",
+    reducedMotion: "reduce",
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  await page.goto(base + "/parts.html");
+  await page.waitForFunction(() => document.body.dataset.ready === "1", null, { timeout: 120000 });
+  // Load every part once, then start again: Vite bundles what they need on the first load and
+  // reloads the page when it has, which must not happen while a part is measured.
+  if (warm.length) {
+    await page.evaluate((paths) => window.__warm(paths), warm).catch(() => {});
+    await page.waitForTimeout(3000);
+    await page.goto(base + "/parts.html");
+    await page.waitForFunction(() => document.body.dataset.ready === "1", null, {
+      timeout: 120000,
+    });
+  }
+  return {
+    page,
+    async render(spec) {
+      await page.mouse.move(0, 0);
+      return page.evaluate((s) => window.__renderPart(s), spec);
+    },
+    async close() {
+      await browser.close();
+      await server.close();
+    },
+  };
+}
+
+const bool = (v) => (v === "true" ? true : v === "false" ? false : v);
+
+/**
+ * What the code is given for one variant: its props, its words, the browser state, the frame's
+ * width. What cannot be drawn without a preview of the part's own is in why.
+ */
+export function propsFor(part, link, links, variant, code) {
+  const node = variant.node;
+  const props = {};
+  let pseudo = null;
+  let width = Math.round(node?.width ?? 320);
+  let why = null;
+  let empty = false;
+  for (const [axis, value] of Object.entries(variant.values)) {
+    const { rule, prop, values } = axisPlan(part, link, links, axis);
+    if (rule?.as === "width") {
+      width = Number(rule[value] ?? width);
+      continue;
+    }
+    if (rule?.as === "text") {
+      if (value === "empty") empty = true;
+      continue;
+    }
+    if (rule?.as === "pseudo" && rule[value] !== undefined) {
+      if (rule[value] !== "rest") pseudo = rule[value];
+      continue;
+    }
+    if (
+      rule?.as === "data" ||
+      rule?.as === "parent" ||
+      rule?.as === "inside" ||
+      rule?.as === "method"
+    ) {
+      if (value !== "default" && value !== "false")
+        why = axis + "=" + value + " needs a preview of the part's own (" + rule.as + ")";
+      continue;
+    }
+    const target = Object.hasOwn(values, value) ? values[value] : value;
+    if (target === null) continue;
+    if (typeof target === "object") Object.assign(props, target);
+    else if (code.props[prop]) props[prop] = bool(target);
+  }
+  // The words: each text property the code also takes, else the first as the children.
+  let children;
+  for (const [name, def] of Object.entries(part.props ?? {})) {
+    if (def.type !== "text") continue;
+    const text = variant.texts?.[name] ?? def.default;
+    if (empty && /value/i.test(name)) continue;
+    const p = code.props[name];
+    // Words the part takes as a prop: its own (title, label), or a field's value and placeholder.
+    if (p && p.values === null && (p.own || name === "value" || name === "placeholder"))
+      props[name] = text;
+    else if (children === undefined && ["label", "title", "text", "value", "name"].includes(name))
+      children = text;
+  }
+  for (const [name, p] of Object.entries(code.props)) {
+    if (p.optional || name in props) continue;
+    if (/^on[A-Z]/.test(name)) props[name] = undefined;
+  }
+  // A field shown filled is read only: it has no handler here.
+  if ("value" in props && code.props.readOnly) props.readOnly = true;
+  if (
+    code.props.value &&
+    children !== undefined &&
+    !code.props.children?.own &&
+    "value" in code.props &&
+    !("children" in code.props)
+  )
+    children = undefined;
+  return { props, children, pseudo, width, why };
+}
+
+/** A node as drawn: an instance's layer is its main's layer with the instance's overrides. */
+export function effective(nodes, node) {
+  if (!node) return null;
+  if (!node.mirror && node.type) return node;
+  const source = effective(nodes, nodes[node.source]);
+  return { ...source, ...node, type: source?.type, children: node.children ?? source?.children };
+}
+
+const WEIGHTS = {
+  Thin: 100,
+  "Extra Light": 200,
+  Light: 300,
+  Regular: 400,
+  Medium: 500,
+  "Semi Bold": 600,
+  Bold: 700,
+  "Extra Bold": 800,
+  Black: 900,
+};
+
+const hex = (c, opacity = 1) => {
+  const to = (x) =>
+    Math.round(x * 255)
+      .toString(16)
+      .padStart(2, "0");
+  const a = (c.a ?? 1) * opacity;
+  return "#" + to(c.r) + to(c.g) + to(c.b) + (a < 0.999 ? to(a) : "");
+};
+
+/** A variant's look as the design gives it: each value, with the variable it is bound to. */
+export function designLook(lib, nodeId, modes) {
+  const { nodes, varName, resolveVar } = lib;
+  const n = nodes[nodeId];
+  const look = {};
+  const named = (key) => (n.bound?.[key] ? varName(n.bound[key]) : null);
+  const fill = (n.fills ?? []).find((f) => f.visible !== false && f.type === "solid");
+  look.fill = fill
+    ? { value: colorOf(lib, n.bound?.fill, fill, modes), token: named("fill") }
+    : { value: null, token: null };
+  const stroke = (n.strokes ?? []).find((f) => f.visible !== false && f.type === "solid");
+  // A stroke with no weight of its own is 1 wide (FigCraft's default).
+  const weight = n.stroke?.weight ?? 1;
+  look.stroke =
+    stroke && weight > 0
+      ? {
+          value: colorOf(lib, n.bound?.stroke, stroke, modes),
+          token: named("stroke"),
+          weight,
+          sides: n.stroke?.sides ?? null,
+        }
+      : null;
+  const radii = n.corners?.radii;
+  if (radii)
+    look.radius = {
+      value: radii.length === 4 ? radii : [radii[0], radii[0], radii[0], radii[0]],
+      token: named("cornerRadius"),
+    };
+  const layout = n.layout;
+  if (layout && layout.mode && layout.mode !== "none") {
+    const p = layout.padding ?? [0, 0, 0, 0];
+    const pad =
+      p.length === 4 ? p : p.length === 2 ? [p[0], p[1], p[0], p[1]] : [p[0], p[0], p[0], p[0]];
+    look.padding = {
+      value: pad,
+      token:
+        [
+          named("paddingVertical") ?? named("paddingTop"),
+          named("paddingHorizontal") ?? named("paddingRight"),
+        ]
+          .filter(Boolean)
+          .join(" ") || null,
+    };
+    const visible = (n.children ?? [])
+      .map((id) => effective(nodes, nodes[id]))
+      .filter((c) => c && c.visible !== false && !c.child_layout?.absolute);
+    if (
+      (layout.mode === "horizontal" || layout.mode === "vertical") &&
+      visible.length > 1 &&
+      layout.main_align !== "space_between"
+    )
+      look.gap = { value: layout.gap, axis: layout.mode, token: named("gap") };
+  }
+  if (n.child_layout?.sizing_h === "fixed") look.width = Math.round(n.width);
+  if (n.child_layout?.sizing_v === "fixed") look.height = Math.round(n.height);
+  const text = firstText(nodes, n);
+  if (text) {
+    const s = text.style ?? {};
+    const lh = s.line_height;
+    look.text = {
+      characters: text.characters,
+      family: s.font_family,
+      size: s.font_size,
+      weight: s.variations?.wght ?? WEIGHTS[s.font_style?.replace(/ Italic$/, "")] ?? 400,
+      lineHeight:
+        lh?.unit === "pixels"
+          ? lh.value
+          : lh?.unit === "percent"
+            ? (s.font_size * lh.value) / 100
+            : null,
+      color: (() => {
+        const f = (text.fills ?? []).find((x) => x.visible !== false && x.type === "solid");
+        return f
+          ? {
+              value: colorOf(lib, text.bound?.fill, f, modes),
+              token: text.bound?.fill ? varName(text.bound.fill) : null,
+            }
+          : null;
+      })(),
+    };
+  }
+  look.width_ = Math.round(n.width);
+  look.height_ = Math.round(n.height);
+  return look;
+
+  function colorOf(lib, varId, paint, modes) {
+    const resolved = varId ? lib.resolveVar(varId, modes) : null;
+    const c = resolved && typeof resolved === "object" ? resolved : paint.color;
+    return hex(c, paint.opacity ?? 1);
+  }
+}
+
+/** The texts of a variant by the property they show. */
+export function textsOf(nodes, nodeId) {
+  const out = {};
+  const walk = (id) => {
+    const n = effective(nodes, nodes[id]);
+    if (!n) return;
+    if (n.type === "text" && n.prop_refs?.characters && n.characters != null)
+      out[n.prop_refs.characters] ??= n.characters;
+    for (const c of n.children ?? []) walk(c);
+  };
+  walk(nodeId);
+  return out;
+}
+
+function firstText(nodes, n) {
+  for (const id of n.children ?? []) {
+    const c = effective(nodes, nodes[id]);
+    if (!c || c.visible === false) continue;
+    if (c.type === "text" && (c.characters ?? "").trim()) return c;
+    const deeper = firstText(nodes, c);
+    if (deeper) return deeper;
+  }
+  return null;
+}
+
+/** The drawn part's look, measured in the page: its outer element, and its first words. */
+export async function codeLook(page, exportName) {
+  return page.evaluate((name) => {
+    const kebab = name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+    const frame = document.getElementById("frame");
+    let el = document.querySelector('[data-slot="' + kebab + '"]');
+    if (!el) {
+      el = frame?.firstElementChild ?? null;
+      while (el && getComputedStyle(el).display === "contents" && el.firstElementChild)
+        el = el.firstElementChild;
+    }
+    if (!el) return null;
+    const cs = getComputedStyle(el);
+    const box = el.getBoundingClientRect();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let textEl = el.matches("input, textarea") ? el : el.querySelector("input, textarea");
+    while (!textEl && walker.nextNode()) {
+      const t = walker.currentNode;
+      if (
+        t.textContent.trim() &&
+        t.parentElement &&
+        getComputedStyle(t.parentElement).visibility !== "hidden"
+      ) {
+        textEl = t.parentElement;
+        break;
+      }
+    }
+    // An empty field shows its placeholder, in the placeholder's colour.
+    const ts = textEl
+      ? textEl.matches("input, textarea") && !textEl.value
+        ? getComputedStyle(textEl, "::placeholder")
+        : getComputedStyle(textEl)
+      : null;
+    const px = (v) => Number.parseFloat(v) || 0;
+    const hex = window.__hex;
+    return {
+      rect: { x: box.x, y: box.y, width: box.width, height: box.height },
+      fill: hex(cs.backgroundColor),
+      border: [
+        px(cs.borderTopWidth),
+        px(cs.borderRightWidth),
+        px(cs.borderBottomWidth),
+        px(cs.borderLeftWidth),
+      ],
+      borderColor: hex(cs.borderTopColor),
+      radius: [
+        px(cs.borderTopLeftRadius),
+        px(cs.borderTopRightRadius),
+        px(cs.borderBottomRightRadius),
+        px(cs.borderBottomLeftRadius),
+      ],
+      padding: [px(cs.paddingTop), px(cs.paddingRight), px(cs.paddingBottom), px(cs.paddingLeft)],
+      rowGap: px(cs.rowGap),
+      columnGap: px(cs.columnGap),
+      display: cs.display,
+      flexDirection: cs.flexDirection,
+      text: ts
+        ? {
+            family: ts.fontFamily.split(",")[0].replaceAll('"', "").trim(),
+            size: px(ts.fontSize),
+            weight: Number(ts.fontWeight),
+            lineHeight: ts.lineHeight === "normal" ? null : px(ts.lineHeight),
+            color: hex(ts.color),
+          }
+        : null,
+    };
+  }, exportName);
+}
+
+/** Every theme colour the page's CSS defines, by its variable's name. */
+export async function cssTokens(page, names) {
+  return page.evaluate((names) => {
+    const probe = document.createElement("div");
+    document.body.append(probe);
+    const out = {};
+    for (const name of names) {
+      probe.style.backgroundColor = "";
+      probe.style.backgroundColor = "var(--" + name + ")";
+      const v = window.__hex(getComputedStyle(probe).backgroundColor);
+      if (v) out[name] = v;
+    }
+    probe.remove();
+    return out;
+  }, names);
+}

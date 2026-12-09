@@ -1,0 +1,272 @@
+{
+  "about": [
+    "What the parts checks need besides each part's code link (stage 95; ADR 1210). The links themselves are FigCraft's Code Connect: in the library, and in design/figcraft.connect.json and design/figcraft.native.connect.json (codeConnect.export's format), which hold the links of parts not built yet until codeConnect.import loads them into the library.",
+    "axes: how a variant property reaches the code when it is not a prop of the same name. as=width: the frame's width; as=text: the part's words; as=pseudo: a browser state (hover, focus) or the part at rest; as=data: the part with other data, no prop of its own; as=parent: a prop of the part it sits in; as=inside: the part it sits in; as=method: a method of the export (toast.success).",
+    "props: a variant property's prop when the names differ. parts: by a part's name, its own axes, and values that set several props ({prop: value}) or leave the prop out (null), which a code link's values (design value to code value) cannot say.",
+    "designOnly: a part with no code part, and why. codeOnly: a component packages/ui or blocks/native-base exports that has no part of its own in the library, and why."
+  ],
+  "axes": {
+    "breakpoint": {
+      "as": "width",
+      "desktop": 1280,
+      "phone": 390
+    },
+    "content": {
+      "as": "text"
+    },
+    "state": {
+      "as": "pseudo",
+      "default": "rest",
+      "hover": "hover",
+      "focus": "focus"
+    }
+  },
+  "props": {
+    "invalid": "aria-invalid"
+  },
+  "parts": {
+    "AvatarGroup": {
+      "axes": {
+        "size": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/avatar.tsx#Avatar"
+        }
+      }
+    },
+    "Picker": {
+      "axes": {
+        "state": {
+          "as": "data"
+        }
+      }
+    },
+    "TimeZonePicker": {
+      "axes": {
+        "state": {
+          "as": "data"
+        }
+      }
+    },
+    "CountryPicker": {
+      "axes": {
+        "state": {
+          "as": "data"
+        }
+      }
+    },
+    "RegionInput": {
+      "axes": {
+        "state": {
+          "as": "data"
+        }
+      }
+    },
+    "PostcodeInput": {
+      "axes": {
+        "state": {
+          "as": "data"
+        }
+      }
+    },
+    "Toast": {
+      "axes": {
+        "type": {
+          "as": "method"
+        }
+      }
+    },
+    "AvatarFallback": {
+      "axes": {
+        "size": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/avatar.tsx#Avatar"
+        }
+      }
+    },
+    "AvatarBadge": {
+      "axes": {
+        "size": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/avatar.tsx#Avatar"
+        }
+      }
+    },
+    "AvatarGroupCount": {
+      "axes": {
+        "size": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/avatar.tsx#Avatar"
+        }
+      }
+    },
+    "Kbd": {
+      "axes": {
+        "context": {
+          "as": "inside",
+          "default": null,
+          "tooltip": "packages/ui/src/components/tooltip.tsx#TooltipContent"
+        }
+      }
+    },
+    "Native / Button": {
+      "values": {
+        "variant": {
+          "primary": null,
+          "quiet": {
+            "quiet": true
+          }
+        },
+        "state": {
+          "default": null,
+          "disabled": {
+            "disabled": true
+          },
+          "busy": {
+            "busy": true
+          }
+        }
+      }
+    },
+    "Native / Field": {
+      "values": {
+        "state": {
+          "empty": {
+            "value": ""
+          },
+          "filled": {
+            "value": "Filled"
+          },
+          "invalid": {
+            "error": "Error"
+          }
+        }
+      }
+    },
+    "Native / DatePickerField": {
+      "axes": {
+        "set": {
+          "as": "data"
+        }
+      }
+    },
+    "Native / Stepper": {
+      "values": {
+        "size": {
+          "row": null,
+          "large": "large"
+        }
+      },
+      "axes": {
+        "least": {
+          "as": "data"
+        }
+      }
+    },
+    "Native / SearchField": {
+      "values": {
+        "state": {
+          "empty": {
+            "value": ""
+          },
+          "typed": {
+            "value": "Typed"
+          }
+        }
+      }
+    }
+  },
+  "designOnly": {
+    "Native / StatusBar": "the phone's own status bar, drawn by the system",
+    "Native / HomeIndicator": "the phone's own home indicator, drawn by the system",
+    "Native / MapBase": "the map's tiles, drawn by the map provider"
+  },
+  "codeOnly": {
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialog": "no look of its own",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogAction": "drawn inside AlertDialog (its Button)",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogCancel": "drawn inside AlertDialog (its Button)",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogDescription": "drawn inside AlertDialog",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogFooter": "drawn inside AlertDialog",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogHeader": "drawn inside AlertDialog",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogOverlay": "drawn inside AlertDialog",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogPortal": "no look of its own",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogTitle": "drawn inside AlertDialog",
+    "packages/ui/src/components/alert-dialog.tsx#AlertDialogTrigger": "no look of its own",
+    "packages/ui/src/components/alert.tsx#AlertDescription": "drawn inside Alert",
+    "packages/ui/src/components/alert.tsx#AlertTitle": "drawn inside Alert",
+    "packages/ui/src/components/card.tsx#CardAction": "drawn inside Card",
+    "packages/ui/src/components/card.tsx#CardContent": "drawn inside Card",
+    "packages/ui/src/components/card.tsx#CardDescription": "drawn inside Card",
+    "packages/ui/src/components/card.tsx#CardFooter": "drawn inside Card",
+    "packages/ui/src/components/card.tsx#CardHeader": "drawn inside Card",
+    "packages/ui/src/components/card.tsx#CardTitle": "drawn inside Card",
+    "packages/ui/src/components/chart.tsx#ChartLegend": "no look of its own",
+    "packages/ui/src/components/chart.tsx#ChartStyle": "no look of its own",
+    "packages/ui/src/components/chart.tsx#ChartTooltip": "no look of its own",
+    "packages/ui/src/components/command.tsx#CommandList": "drawn inside Command",
+    "packages/ui/src/components/dialog.tsx#Dialog": "no look of its own",
+    "packages/ui/src/components/dialog.tsx#DialogDescription": "drawn inside Dialog",
+    "packages/ui/src/components/dialog.tsx#DialogFooter": "drawn inside Dialog",
+    "packages/ui/src/components/dialog.tsx#DialogHeader": "drawn inside Dialog",
+    "packages/ui/src/components/dialog.tsx#DialogPortal": "no look of its own",
+    "packages/ui/src/components/dialog.tsx#DialogTitle": "drawn inside Dialog",
+    "packages/ui/src/components/dialog.tsx#DialogTrigger": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenu": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuGroup": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuPortal": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuRadioGroup": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuSub": "no look of its own",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuSubContent": "drawn inside DropdownMenu",
+    "packages/ui/src/components/dropdown-menu.tsx#DropdownMenuTrigger": "no look of its own",
+    "packages/ui/src/components/empty.tsx#EmptyContent": "drawn inside Empty",
+    "packages/ui/src/components/empty.tsx#EmptyDescription": "drawn inside Empty",
+    "packages/ui/src/components/empty.tsx#EmptyHeader": "drawn inside Empty",
+    "packages/ui/src/components/empty.tsx#EmptyTitle": "drawn inside Empty",
+    "packages/ui/src/components/field.tsx#FieldContent": "drawn inside Field",
+    "packages/ui/src/components/field.tsx#FieldGroup": "drawn inside Field",
+    "packages/ui/src/components/item.tsx#ItemActions": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemContent": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemDescription": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemFooter": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemGroup": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemHeader": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemSeparator": "drawn inside Item",
+    "packages/ui/src/components/item.tsx#ItemTitle": "drawn inside Item",
+    "packages/ui/src/components/popover.tsx#Popover": "no look of its own",
+    "packages/ui/src/components/popover.tsx#PopoverAnchor": "no look of its own",
+    "packages/ui/src/components/popover.tsx#PopoverDescription": "drawn inside Popover",
+    "packages/ui/src/components/popover.tsx#PopoverHeader": "drawn inside Popover",
+    "packages/ui/src/components/popover.tsx#PopoverTitle": "drawn inside Popover",
+    "packages/ui/src/components/popover.tsx#PopoverTrigger": "no look of its own",
+    "packages/ui/src/components/select.tsx#Select": "no look of its own",
+    "packages/ui/src/components/select.tsx#SelectGroup": "no look of its own",
+    "packages/ui/src/components/select.tsx#SelectValue": "no look of its own",
+    "packages/ui/src/components/sheet.tsx#Sheet": "no look of its own",
+    "packages/ui/src/components/sheet.tsx#SheetDescription": "drawn inside Sheet",
+    "packages/ui/src/components/sheet.tsx#SheetFooter": "drawn inside Sheet",
+    "packages/ui/src/components/sheet.tsx#SheetHeader": "drawn inside Sheet",
+    "packages/ui/src/components/sheet.tsx#SheetTitle": "drawn inside Sheet",
+    "packages/ui/src/components/sheet.tsx#SheetTrigger": "no look of its own",
+    "packages/ui/src/components/sidebar.tsx#SidebarContent": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarFooter": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarGroup": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarGroupContent": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarHeader": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarInset": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarMenu": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarMenuItem": "no look of its own",
+    "packages/ui/src/components/sidebar.tsx#SidebarMenuSub": "drawn inside Sidebar",
+    "packages/ui/src/components/sidebar.tsx#SidebarMenuSubItem": "no look of its own",
+    "packages/ui/src/components/sidebar.tsx#SidebarProvider": "no look of its own",
+    "packages/ui/src/components/sonner.tsx#Toaster": "no look of its own: it places the toasts (Toast)",
+    "packages/ui/src/components/table.tsx#TableBody": "drawn inside Table",
+    "packages/ui/src/components/table.tsx#TableCaption": "drawn inside Table",
+    "packages/ui/src/components/table.tsx#TableCell": "drawn inside Table",
+    "packages/ui/src/components/table.tsx#TableFooter": "drawn inside Table",
+    "packages/ui/src/components/table.tsx#TableHead": "drawn inside Table",
+    "packages/ui/src/components/table.tsx#TableHeader": "drawn inside Table",
+    "packages/ui/src/components/tabs.tsx#TabsContent": "no look of its own",
+    "packages/ui/src/components/tooltip.tsx#Tooltip": "no look of its own",
+    "packages/ui/src/components/tooltip.tsx#TooltipProvider": "no look of its own",
+    "packages/ui/src/components/tooltip.tsx#TooltipTrigger": "no look of its own"
+  }
+}
