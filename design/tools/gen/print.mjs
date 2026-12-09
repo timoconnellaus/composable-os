@@ -39,6 +39,14 @@ function partJsx(ctx, set, el) {
       };
     } else values[k] = v;
   }
+  // A call, not an element (a toast): the screen says it where the design draws it, as a note
+  // for the action that raises it. Nothing is drawn and nothing imported.
+  if (el.link.raw) {
+    const call = fill(el.template ?? el.link.template, values)
+      .replace(/"\{([^{}]+)\}"/g, "$1")
+      .replace(/\*\//g, "* /");
+    return `{/* On the action that raises it: ${call} */}`;
+  }
   let jsx = fill(el.template ?? el.link.template, values);
   jsx = fillHoles(jsx, (h) => {
     const base = `${camel(el.name)}${pascal(h.attr ?? "children")}`;
@@ -56,28 +64,19 @@ function partJsx(ctx, set, el) {
     });
   });
   const from = importFrom(ctx, el.link);
-  addImport(ctx, from, el.link.name);
-  // The elements the filled template draws come from the part's module (one a false property
-  // leaves out is not imported); what fills a slot imports itself.
-  const own = fill(el.template ?? el.link.template, {
-    ...values,
-    ...Object.fromEntries(
-      Object.entries(values)
-        .filter(([, v]) => v.expr)
-        .map(([k]) => [k, { literal: "" }]),
-    ),
-  });
-  for (const name of elements(own)) {
+  // A part in the file being written is there already: a module does not import itself.
+  const here = Boolean(ctx.opts.out && el.link.source && el.link.source === ctx.opts.out);
+  if (!here) addImport(ctx, from, el.link.name);
+  // The template's own elements come from the part's module; what fills a slot imports itself.
+  for (const name of elements(el.template ?? el.link.template)) {
     if (name === el.link.name) continue;
     if (/Icon$/.test(name))
       addImport(ctx, ctx.platform === "native" ? "lucide-react-native" : "lucide-react", name);
-    else addImport(ctx, from, name);
+    else if (!here) addImport(ctx, from, name);
   }
   if (el.tokens.length) {
     const attr = ctx.platform === "native" ? null : ` className="${el.tokens.join(" ")}"`;
-    // The classes go on the part itself: a link may wrap it (a Select around its SelectTrigger).
-    const named = new RegExp(`(<${el.link.name})(?![\\w.])`);
-    if (attr) jsx = jsx.replace(named.test(jsx) ? named : /^(<[A-Za-z][\w.]*)/, `$1${attr}`);
+    if (attr) jsx = jsx.replace(/^(<[A-Za-z][\w.]*)/, `$1${attr}`);
   }
   return jsx;
 }
@@ -196,6 +195,13 @@ export function printMerged(ctx, set, m, present, isRoot) {
       if (!groups.has(jsx)) groups.set(jsx, new Set());
       groups.get(jsx).add(vi);
     }
+    // A part drawn at one width only is hidden at the other, as a layer is.
+    if (hide.length && first.tag === "part" && ctx.platform !== "native") {
+      const hidden = new Map();
+      for (const [jsx, H] of groups) hidden.set(withClass(jsx, hide), H);
+      groups.clear();
+      for (const [jsx, H] of hidden) groups.set(jsx, H);
+    }
     if (groups.size === 1) out = [...groups.keys()][0];
     else {
       const list = [...groups];
@@ -222,7 +228,14 @@ export function printMerged(ctx, set, m, present, isRoot) {
     base.push(...hide);
     const native = ctx.platform === "native";
     const isText = first.tag === "text";
-    const tag = native ? (isText ? "Text" : "View") : isText ? "span" : "div";
+    // Words with somewhere to go are a link; the one the part's `current` names is the page.
+    const href = !native && isText ? first.href : null;
+    const tag = native ? (isText ? "Text" : "View") : href ? "a" : isText ? "span" : "div";
+    const now =
+      href && set.props?.find((a) => a.prop === "current" && a.values.includes(first.hrefOf));
+    const link = href
+      ? ` href={${href}}${now ? ` aria-current={current === ${JSON.stringify(first.hrefOf)} ? "page" : undefined}` : ""}`
+      : "";
     if (native) addImport(ctx, "react-native", tag);
     const saveClass = ctx.className;
     ctx.className = isRoot && ctx.mode === "component" && !native;
@@ -255,7 +268,9 @@ export function printMerged(ctx, set, m, present, isRoot) {
         inner = `{${expr}}`;
       }
     } else inner = m.children.map((c) => printMerged(ctx, set, c, has, false)).join("\n");
-    out = inner ? `<${tag}${attrs}${lines}>${inner}</${tag}>` : `<${tag}${attrs}${lines} />`;
+    out = inner
+      ? `<${tag}${link}${attrs}${lines}>${inner}</${tag}>`
+      : `<${tag}${link}${attrs}${lines} />`;
   }
   // A boolean property that shows the layer: one for every variant, or only where the variant binds it.
   const whens = new Map();
@@ -281,6 +296,17 @@ export function printMerged(ctx, set, m, present, isRoot) {
   if (when) out = `{${when} && (${unwrap(out)})}`;
   if (wrapPred) out = `{${paren(wrapPred)} && (${unwrap(out)})}`;
   return out;
+}
+
+/** A part's JSX with more classes on its first element. */
+function withClass(jsx, classes) {
+  const open = jsx.match(/^<[A-Za-z][\w.]*/);
+  if (!open) return jsx;
+  const rest = jsx.slice(open[0].length);
+  const has = rest.match(/^ className="([^"]*)"/);
+  if (has)
+    return `${open[0]} className="${has[1]} ${classes.join(" ")}"${rest.slice(has[0].length)}`;
+  return `${open[0]} className="${classes.join(" ")}"${rest}`;
 }
 
 /** A condition, in parentheses only when it needs them before &&. */

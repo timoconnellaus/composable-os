@@ -56,12 +56,20 @@ export function importedAbove(spec) {
   const path = resolve(ROOT, spec.out);
   if (!existsSync(path)) return above;
   const own = `${spec.file}#${spec.id}`;
-  for (const r of regionsIn(readFileSync(path, "utf8"))) {
-    if (`${r.spec.file}#${r.spec.id}` === own || (spec.name && r.spec.name === spec.name)) break;
-    for (const [from, names] of importsOf(r.body)) {
-      if (!above.has(from)) above.set(from, new Set());
-      for (const n of names) above.get(from).add(n);
-    }
+  const text = readFileSync(path, "utf8");
+  // Everything over the region counts: the regions above it and the file's own imports.
+  const mine = regionsIn(text).find(
+    (r) => `${r.spec.file}#${r.spec.id}` === own || (spec.name && r.spec.name === spec.name),
+  );
+  const over = mine
+    ? text
+        .split("\n")
+        .slice(0, mine.line - 1)
+        .join("\n")
+    : text;
+  for (const [from, names] of importsOf(over)) {
+    if (!above.has(from)) above.set(from, new Set());
+    for (const n of names) above.get(from).add(n);
   }
   return above;
 }
@@ -192,9 +200,9 @@ function assemble(ctx, set, name, body, _spec) {
     const def = set.variants[0].values[a.axis];
     props.push({
       name: a.prop,
-      type: a.boolean ? "boolean" : a.values.map((v) => JSON.stringify(v)).join(" | "),
+      type: a.bool ? "boolean" : a.values.map((v) => JSON.stringify(v)).join(" | "),
       optional: true,
-      default: a.boolean ? String(def === "true") : JSON.stringify(def),
+      default: a.bool ? String(def === "true") : JSON.stringify(def),
     });
   }
   for (const [n, p] of ctx.props) {

@@ -411,6 +411,14 @@
           "as": "data"
         }
       }
+    },
+    "DataTableRow": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "hover": "hover"
+        }
+      }
     }
   },
   "designOnly": {
