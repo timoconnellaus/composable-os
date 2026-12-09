@@ -98,6 +98,7 @@ for (const { part, link } of linked) {
         children: plan.children,
         values: variant.values,
         width: plan.width,
+        viewport: plan.viewport,
         native,
       })
       .catch((error) => ({ ok: false, error: String(error) }));
