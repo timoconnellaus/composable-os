@@ -57,6 +57,9 @@
 //              window's width.
 //   --states   the screen's other frames, each a boolean prop given true (open, refused, undo);
 //              name@phone=id is that state's phone frame.
+//   A drawing on the screen (parts placed by position, a day by the clock; a map or chart frame)
+//              is a place: a required ReactNode prop named for its layer (day), which the
+//              caller fills with the part written by hand from the design.
 //   --fixture  writes each frame's sample data (its rows, its {field} data, its state) to this
 //              file, once, for the step to edit into the operation's output shape. A list's rows
 //              (the instances of one part side by side) are mapped over an array prop.
