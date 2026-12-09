@@ -156,6 +156,11 @@
       "view": "apps/screens/waiting/bookings/door.tsx#DoorView",
       "fixture": "apps/screens/waiting/bookings/door.fixture.ts"
     },
+    "waiting-bookings-kiosk": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/kiosk.tsx#KioskView",
+      "fixture": "apps/screens/waiting/bookings/kiosk.fixture.ts"
+    },
     "waiting-bookings-scan": {
       "file": "design/apps/gym.figcraft",
       "view": "apps/screens/waiting/bookings/scan.tsx#ScanCodeView",
@@ -1095,6 +1100,16 @@
       "screen": "waiting-bookings-door",
       "state": "mainPhone",
       "theme": "dark"
+    },
+    {
+      "id": "89971",
+      "screen": "waiting-bookings-kiosk",
+      "state": "main"
+    },
+    {
+      "id": "89972",
+      "screen": "waiting-bookings-kiosk",
+      "state": "notFound"
     },
     {
       "id": "86724",
