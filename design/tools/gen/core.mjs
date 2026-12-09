@@ -263,7 +263,7 @@ function addScreenProp(ctx, wanted, def) {
 }
 
 /** Builds a frame's children in order, each knowing the props its build added (for lists). */
-function buildKids(ctx, kids, each) {
+function buildKids(ctx, kids, each, slot = null) {
   const out = [];
   for (const [i, k] of kids.entries()) {
     const mark = ctx.propLog.length;
@@ -275,7 +275,7 @@ function buildKids(ctx, kids, each) {
       out.push(child);
     }
   }
-  return groupRows(ctx, out);
+  return groupRows(ctx, out, slot);
 }
 
 const RESERVED = new Set([
@@ -1686,6 +1686,7 @@ function buildPart(ctx, n, el, parentLayout) {
             inSlot: true,
           });
         },
+        prop,
       );
       if (!kids.length) continue;
       if (!(prop in placed))
@@ -1800,6 +1801,7 @@ function buildPart(ctx, n, el, parentLayout) {
           inSlot: true,
         });
       },
+      p.prop,
     );
     if (kids.length) values[p.prop] = { elements: kids, slotFrame: frame };
   }
