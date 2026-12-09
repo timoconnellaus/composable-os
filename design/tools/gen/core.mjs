@@ -219,6 +219,12 @@ export function createContext(doc, opts) {
         .filter((p) => p.includes("="))
         .map((p) => p.split("=")),
     ),
+    // The layers drawn by hand (--draw), by name or id: each is a place the caller fills.
+    draw: new Set(
+      String(opts.draw ?? "")
+        .split(",")
+        .filter(Boolean),
+    ),
     // The text layers a person types in (--edit), by layer name: each takes its field from a prop.
     edit: new Set(
       String(opts.edit ?? "")
@@ -1049,6 +1055,12 @@ export const headingLevel = (styleName) => {
  * the screen's caller fills with the part written by hand from the design (stage 96). The box keeps
  * the layer's size and place; what it draws is the hand part's, checked by the frames check.
  */
+/** A layer the command names a drawing (--draw), by its name or its id. */
+const namedDrawing = (ctx, n) => ctx.draw.has(n.name ?? "") || ctx.draw.has(String(n.id));
+
+/** A drawing on a screen: a map, a chart (by its name), or a layer --draw names. */
+const isDrawing = (ctx, n) => DRAWING.test(n.name ?? "") || namedDrawing(ctx, n);
+
 function drawnPlace(ctx, el, n) {
   el.slot = addProp(ctx, n.name ?? "drawing", {
     type: "ReactNode",
@@ -1099,6 +1111,11 @@ export function build(
     return null;
   }
   if (n.type === "instance") return buildPart(ctx, n, el, parentLayout);
+  // A layer the command names a drawing (--draw: a code's pattern) is a place, drawn by hand.
+  if (ctx.mode === "screen" && !isRoot && namedDrawing(ctx, n)) {
+    el.tokens = sizeTokens(ctx, n, parentLayout, isRoot);
+    return drawnPlace(ctx, el, n);
+  }
   if (SHAPES.has(n.type)) {
     if (n.type === "ellipse" && !n.children?.length) {
       el.tokens = [...sizeTokens(ctx, n, parentLayout, isRoot), ...surfaceTokens(ctx, n)];
@@ -1223,7 +1240,7 @@ export function build(
     (k) => k.visible !== false || (k.prop_refs?.visible && ctx.mode === "component"),
   );
   // A drawing on a screen (a map, a chart) drawn in the design's own layers: the caller's place.
-  if (ctx.mode === "screen" && !isRoot && n.type !== "instance" && DRAWING.test(name))
+  if (ctx.mode === "screen" && !isRoot && n.type !== "instance" && isDrawing(ctx, n))
     return drawnPlace(ctx, el, n);
   // A frame with no auto layout around one layer at its corner (a screen around its shell) holds it.
   const at = (k) => k.transform ?? [1, 0, 0, 1, 0, 0];
@@ -1312,7 +1329,7 @@ export function build(
     // Parts placed by position and not on a grid (a day of visits by the clock) are a drawing.
     // On a screen, a drawing inside it is a place the caller fills with the part written by hand.
     const byPosition = visibleKids.length >= 3 && visibleKids.every((k) => k.type === "instance");
-    if (ctx.mode === "screen" && !isRoot && (byPosition || DRAWING.test(name)))
+    if (ctx.mode === "screen" && !isRoot && (byPosition || isDrawing(ctx, n)))
       return drawnPlace(ctx, el, n);
     if (byPosition) {
       fault(

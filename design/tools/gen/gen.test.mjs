@@ -7,7 +7,7 @@ import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
-import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
+import { importsOf, parseSpec as parseSpecFor, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate } from "./template.mjs";
 
 const THEME = "C:theme";
@@ -2434,5 +2434,29 @@ describe("a queue's groups (stage 96 step 9)", () => {
     const r = queue("empty=96671,pause=95309,pauseTooLong=95763");
     expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open>/);
     expect(r.code).not.toMatch(/<AtWidth className=/);
+  });
+});
+
+describe("a drawing the command names (--draw)", () => {
+  it("draws a code's pattern as a place the caller fills, where a shape would be refused", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "82871",
+      name: "MyCodeView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      draw: "pattern",
+      out: "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/\n {2}pattern: ReactNode;/);
+    expect(r.code).toContain("{pattern}");
+  });
+
+  it("keeps --draw in the region's line, so the drift check draws it again", () => {
+    const spec = parseSpecFor("design/apps/gym.figcraft#82871 --page --draw pattern");
+    expect(spec.draw).toBe("pattern");
+    expect(specLine(spec)).toContain("--draw pattern");
   });
 });
