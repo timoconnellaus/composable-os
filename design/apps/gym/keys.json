@@ -18,7 +18,7 @@
       "Memberships": "gym.bookings.memberships",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
       "Timetable": "gym.bookings.timetable",
-      "Today": "gym.app.bookings.today",
+      "Today": "{when}",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / A class opened": {
@@ -29,7 +29,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Book": "gym.app.class.book",
       "Book someone in": "gym.timetable.bookSomeoneIn",
-      "Booked with The Athlete.": "gym.bookings.bookedWith",
+      "Booked with The Athlete.": "gym.bookings.bookedWith: Booked with {membershipName}.",
       "Cancel for free": "gym.bookings.cancelForFree",
       "Classes": "gym.bookings.classes",
       "Coach": "gym.bookings.coach",
@@ -135,7 +135,7 @@
       "Coming up": "{day}",
       "Handstands": "{className}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
-      "Today": "gym.app.bookings.today",
+      "Today": "{when}",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / A place came free, with undo": {
@@ -207,7 +207,7 @@
       "Coming up": "{day}",
       "Handstands": "{className}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
-      "Today": "gym.app.bookings.today",
+      "Today": "{when}",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / Bookings · Ghetto Movement": {
@@ -931,7 +931,9 @@
       "5:30 pm · Handstands": "{title}",
       "60 min · Kai Mercer": "{lengthAndCoach}",
       "60 min · Tess Walker": "{lengthAndCoach}",
+      "Cancel booking": "gym.app.booking.cancel",
       "Coming up": "{day}",
+      "Leave the waitlist": "gym.app.class.leaveWaitlist",
       "My bookings": "gym.website.myBookings",
       "Nina Kowalski · The Athlete": "{summary}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
@@ -944,7 +946,9 @@
       "5:30 pm · Handstands": "{title}",
       "60 min · Kai Mercer": "{lengthAndCoach}",
       "60 min · Tess Walker": "{lengthAndCoach}",
+      "Cancel booking": "gym.app.booking.cancel",
       "Coming up": "{day}",
+      "Leave the waitlist": "gym.app.class.leaveWaitlist",
       "My bookings": "gym.website.myBookings",
       "Nina Kowalski · The Athlete": "{summary}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
