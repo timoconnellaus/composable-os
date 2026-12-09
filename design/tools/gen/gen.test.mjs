@@ -506,3 +506,194 @@ describe("code connect templates", () => {
     expect(holes("<Field label=… onSave={…} />").map((h) => h.attr)).toEqual(["label", "onSave"]);
   });
 });
+
+describe("parts and overlays", () => {
+  const card = {
+    component: "Card",
+    importPath: "./card",
+    name: "Card",
+    template: "<Card hasNote={hasNote} body={body} empty={empty} />",
+  };
+  const cardParts = [
+    { id: 20, parent: 1, type: "componentSet", name: "Card" },
+    {
+      id: 21,
+      parent: 20,
+      type: "component",
+      name: "size=one",
+      layout: row(),
+      props: {
+        hasNote: { type: "boolean", default: false },
+        body: { type: "slot" },
+        empty: { type: "text", default: "Nothing here yet." },
+      },
+    },
+    frame(22, 21, {
+      name: "noteWrap",
+      visible: false,
+      prop_refs: { visible: "hasNote" },
+      layout: row(),
+    }),
+    frame(23, 22, { name: "body", prop_refs: { slot: "body" }, layout: row() }),
+  ];
+  const instance = (props, name = "Card") => [
+    frame(2, 1, { layout: row() }),
+    { id: 30, parent: 2, kind: { type: "instance", component: 21, props }, source: 21, name },
+    { id: 31, parent: 30, mirror: true, source: 22, visible: false },
+    { id: 32, parent: 31, mirror: true, source: 23, overrides: ["slot"] },
+    text(33, 32, "label", "All jobs"),
+  ];
+  it("hold nothing to key in a slot their boolean hides", () => {
+    const r = gen([...cardParts, ...instance({ hasNote: false })], 2, {}, { connect: [card] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("<Card hasNote={false} />");
+  });
+  it("leave words they do not draw to the part, unless the design changed them", () => {
+    expect(
+      gen([...cardParts, ...instance({ empty: "No jobs" })], 2, {}, { connect: [card] }).faults,
+    ).toMatchObject([{ kind: "text-not-key" }]);
+    const keyed = gen(
+      [...cardParts, ...instance({ empty: "No jobs" }, "trade.jobs.empty")],
+      2,
+      {},
+      { connect: [card] },
+    );
+    expect(keyed.faults).toEqual([]);
+    expect(keyed.code).toContain('empty={t("trade.jobs.empty")}');
+  });
+
+  const sheet = {
+    component: "Sheet",
+    importPath: "@composable-os/ui/components/sheet",
+    name: "Sheet",
+    template: "<Sheet side={side} />",
+  };
+  const sheetParts = [
+    { id: 40, parent: 1, type: "componentSet", name: "Sheet" },
+    { id: 41, parent: 40, type: "component", name: "side=right", layout: row() },
+    { id: 42, parent: 40, type: "component", name: "side=left", layout: row() },
+    { id: 45, parent: 1, type: "component", name: "DialogOverlay", width: 10, height: 10 },
+  ];
+  it("drawn over a screen are the screen beneath and the part open", () => {
+    const r = gen(
+      [
+        ...sheetParts,
+        frame(2, 1, { width: 400, height: 800 }),
+        frame(3, 2, { name: "screen", width: 400, height: 900, layout: row() }),
+        {
+          id: 4,
+          parent: 2,
+          kind: { type: "instance", component: 45, props: {} },
+          source: 45,
+          name: "scrim",
+          transform: [1, 0, 0, 1, 0, 0],
+        },
+        {
+          id: 5,
+          parent: 2,
+          kind: { type: "instance", component: 41, props: {} },
+          source: 41,
+          name: "Sheet",
+          transform: [1, 0, 0, 1, 0, 400],
+        },
+      ],
+      2,
+      {},
+      { connect: [sheet] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('<Sheet open side="right" />');
+    expect(r.code).not.toContain("DialogOverlay");
+  });
+  it("placed by position in a layout are the part open", () => {
+    const r = gen(
+      [
+        ...sheetParts,
+        frame(2, 1, { layout: row() }),
+        {
+          id: 5,
+          parent: 2,
+          kind: { type: "instance", component: 42, props: {} },
+          source: 42,
+          name: "Sheet",
+          child_layout: { absolute: true },
+        },
+      ],
+      2,
+      {},
+      { connect: [sheet] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('<Sheet open side="left" />');
+  });
+});
+
+describe("layers placed by position", () => {
+  const at = (x, y) => [1, 0, 0, 1, x, y];
+  it("on a regular grid are a CSS grid", () => {
+    const cell = (id, x, y) =>
+      frame(id, 2, { width: 50, height: 50, transform: at(x, y), layout: row() });
+    const r = gen(
+      [
+        frame(2, 1, { width: 108, height: 108 }),
+        cell(3, 0, 0),
+        cell(4, 58, 0),
+        cell(5, 0, 58),
+        cell(6, 58, 58),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('className="grid grid-cols-2 gap-x-2 gap-y-2"');
+  });
+  it("off a grid (a day by the clock) are a drawing", () => {
+    const block = (id, x, y, h) => ({
+      id,
+      parent: 2,
+      kind: { type: "instance", component: 50, props: {} },
+      source: 50,
+      name: "Visit",
+      width: 100,
+      height: h,
+      transform: at(x, y),
+    });
+    const r = gen(
+      [
+        { id: 50, parent: 1, type: "component", name: "Visit", layout: row() },
+        frame(2, 1, { name: "day", width: 300, height: 300 }),
+        block(3, 0, 10, 40),
+        block(4, 0, 70, 90),
+        block(5, 110, 20, 30),
+      ],
+      2,
+      {},
+      {
+        connect: [
+          { component: "Visit", importPath: "./visit", name: "Visit", template: "<Visit />" },
+        ],
+      },
+    );
+    expect(r.faults).toMatchObject([{ kind: "drawing" }]);
+  });
+});
+
+describe("the phone's own parts", () => {
+  it("are known by the native theme's roles they are painted with", () => {
+    const r = gen(
+      [
+        {
+          id: 2,
+          parent: 1,
+          type: "component",
+          name: "AppFrame",
+          layout: row(),
+          fills: solid(),
+          bound: { fill: "V:nbg" },
+        },
+      ],
+      2,
+    );
+    expect(r.platform).toBe("native");
+    expect(r.faults).toEqual([]);
+  });
+});
