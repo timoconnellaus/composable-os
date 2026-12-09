@@ -29,6 +29,13 @@ export function readDocument(path) {
     }
   }
   const doc = openDocument(JSON.parse(text), relative(ROOT, abs));
+  // A library is named by its path from the file. A file saved in another checkout can name that
+  // checkout's library (../../../Users/…): its parts then match none of this repository's links.
+  for (const l of doc.libraries.values())
+    if (l.path.startsWith("..") || l.path.startsWith("/"))
+      throw new Error(
+        `${path}: its library "${l.name}" is ${l.path}, outside this repository; set its path to the library beside it (../library.figcraft) and save it again`,
+      );
   cache.set(abs, doc);
   return doc;
 }
