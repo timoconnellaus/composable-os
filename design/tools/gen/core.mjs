@@ -1222,7 +1222,8 @@ function buildPart(ctx, n, el, parentLayout) {
     );
     const icon = layer ? componentOf(doc, layer) : null;
     const iconLink = icon ? linkOf(doc, icon.comp, icon.set, ctx.opts.connect) : null;
-    if (!iconLink?.name || !/Icon$/.test(iconLink.name) || p.yes === `<${iconLink.name} />`) continue;
+    if (!iconLink?.name || !/Icon$/.test(iconLink.name) || p.yes === `<${iconLink.name} />`)
+      continue;
     template = template.replace(
       `${p.prop} ? ${JSON.stringify(p.yes)}`,
       `${p.prop} ? ${JSON.stringify(`<${iconLink.name} />`)}`,

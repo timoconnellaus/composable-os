@@ -45,7 +45,12 @@ export function linkOf(doc, comp, set, connect) {
     );
     // A part that has moved out of the app: the library still names it in apps/ until the
     // repository's links are loaded into it (stage 95 step 9), and the repository's link is right.
-    if (own?.name && own.source?.startsWith("apps/") && linked && !linked.source?.startsWith("apps/"))
+    if (
+      own?.name &&
+      own.source?.startsWith("apps/") &&
+      linked &&
+      !linked.source?.startsWith("apps/")
+    )
       return linked;
     if (own?.name) return { ...fromNode(own), component: name };
   }
