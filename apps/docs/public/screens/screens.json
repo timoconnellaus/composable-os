@@ -195,19 +195,25 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "c3d97a890136880d"
+    "fingerprint": "6168d010db100808"
   },
   "jobs-parts": {
     "skin": "web",
     "width": 640,
     "height": 350,
-    "fingerprint": "360d8f8e6b950457"
+    "fingerprint": "24ac84d3785c0ea5"
+  },
+  "jobs-schedule": {
+    "skin": "web",
+    "width": 1280,
+    "height": 923,
+    "fingerprint": "cd197490929d785e"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "82658fb9d3fe9454"
+    "fingerprint": "1699e99629e3152c"
   },
   "knowledge-help-centre": {
     "skin": "web",
