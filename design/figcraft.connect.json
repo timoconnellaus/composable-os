@@ -349,6 +349,14 @@
       "template": "<CountryPicker countries={COUNTRY_CODES} value={country} onValueChange={setCountry} businessCountry={businessCountry} />"
     },
     {
+      "component": "Crew week",
+      "importPath": "@composable-os/ui/components/week",
+      "language": "react",
+      "name": "CrewWeek",
+      "source": "packages/ui/src/components/week.tsx",
+      "template": "<CrewWeek content={content} />"
+    },
+    {
       "component": "DataTable",
       "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
@@ -2077,6 +2085,30 @@
           "empty": "empty"
         }
       }
+    },
+    {
+      "component": "Week day",
+      "importPath": "@composable-os/ui/components/week",
+      "language": "react",
+      "name": "WeekDay",
+      "source": "packages/ui/src/components/week.tsx",
+      "template": "<WeekDay content={content} />"
+    },
+    {
+      "component": "Week days",
+      "importPath": "@composable-os/ui/components/week",
+      "language": "react",
+      "name": "WeekDays",
+      "source": "packages/ui/src/components/week.tsx",
+      "template": "<WeekDays content={content} />"
+    },
+    {
+      "component": "Week head",
+      "importPath": "@composable-os/ui/components/week",
+      "language": "react",
+      "name": "WeekHead",
+      "source": "packages/ui/src/components/week.tsx",
+      "template": "<WeekHead content={content} />"
     },
     {
       "component": "WeekCalendar",
