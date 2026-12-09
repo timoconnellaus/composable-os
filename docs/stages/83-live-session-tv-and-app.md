@@ -772,7 +772,7 @@ Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONT
 
 - **Step 5** — not built — needs: step 4 — The Screens pack and the views
 
-- **Step 6** — in progress — branch `stage-83-step-6` — The TV shell in the template
+- **Step 6** — built — PR #850 — The TV shell in the template: `templates/client/apps/tv-android` (Kotlin WebView on Android TV and Google TV: leanback banner, landscape, screen kept on, full screen, reload when the network comes back, the last frame kept and shown instead of a blank page; the remote's arrows, OK and media keys passed to the page, Back sent as Escape and never leaving the app from the page's top level), loading the desk's `/screen`; `tv` in `product.ts` (`tvBuild`: `https://desk.<hostname>/screen` or `tv.desk`), written to `tv.properties` by `cos client generate` and checked by `cos app check`; `cos create --with-tv`; `pnpm tv:build` and `pnpm tv:install` with the adb runbook (its README). ADR 1032's note of this date. Not run on a TV here (no TV on this machine): the APKs were built locally.
 
 - **Step 7** — not built — needs: step 2, step 3 — The coach's screens in the app
 
