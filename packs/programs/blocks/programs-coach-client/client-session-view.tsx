@@ -8,6 +8,7 @@ import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 import { DetailItem } from "../ui-record/record.tsx";
 import { SetCell, SetLine } from "../ui-set-line/set-line.tsx";
 import {
+  Sheet,
   SheetBody,
   SheetClose,
   SheetContent,
@@ -296,72 +297,74 @@ export function ClientSessionView({
         />
       </>
       {log && (
-        <SheetContent className="max-md:hidden" side="right" showCloseButton>
-          <SheetHeader>
-            <SheetTitle>{setTitle}</SheetTitle>
-            <SheetDescription>{"For Nina Kowalski" /* TODO-words */}</SheetDescription>
-          </SheetHeader>
-          <SheetBody>
-            {
-              <>
-                <SetLine
-                  className="self-stretch"
-                  cells={
-                    <>
-                      <SetCell
-                        className="min-w-0 flex-1"
-                        state="editing"
-                        hasLabel
-                        hasUnit={false}
-                        label={"Reps" /* TODO-words */}
-                        value="5"
-                      />
-                      <SetCell
-                        className="min-w-0 flex-1"
-                        state="rest"
-                        hasLabel
-                        hasUnit
-                        label={"Load" /* TODO-words */}
-                        unit={unit}
-                        value={value}
-                      />
-                      <SetCell
-                        className="min-w-0 flex-1"
-                        state="rest"
-                        hasLabel
-                        hasUnit={false}
-                        label={"RPE" /* TODO-words */}
-                        value="8"
-                      />
-                    </>
-                  }
-                  hasSet={false}
-                />
-                <DetailItem
-                  className="self-stretch"
-                  label={"Planned" /* TODO-words */}
-                  value={value2}
-                />
-                <DetailItem
-                  className="self-stretch"
-                  label={"Last time" /* TODO-words */}
-                  value={value3}
-                />
-                <DetailItem
-                  className="self-stretch"
-                  label={"Shown to Nina as" /* TODO-words */}
-                  value={value4}
-                />
-              </>
-            }
-          </SheetBody>
-          <SheetFooter>
-            <Button>Apply</Button>
-            <SheetClose asChild>
-              <Button variant="outline">Clear</Button>
-            </SheetClose>
-          </SheetFooter>
-        </SheetContent>
+        <Sheet className="max-md:hidden" open>
+          <SheetContent side="right" showCloseButton>
+            <SheetHeader>
+              <SheetTitle>{setTitle}</SheetTitle>
+              <SheetDescription>{"For Nina Kowalski" /* TODO-words */}</SheetDescription>
+            </SheetHeader>
+            <SheetBody>
+              {
+                <>
+                  <SetLine
+                    className="self-stretch"
+                    cells={
+                      <>
+                        <SetCell
+                          className="min-w-0 flex-1"
+                          state="editing"
+                          hasLabel
+                          hasUnit={false}
+                          label={"Reps" /* TODO-words */}
+                          value="5"
+                        />
+                        <SetCell
+                          className="min-w-0 flex-1"
+                          state="rest"
+                          hasLabel
+                          hasUnit
+                          label={"Load" /* TODO-words */}
+                          unit={unit}
+                          value={value}
+                        />
+                        <SetCell
+                          className="min-w-0 flex-1"
+                          state="rest"
+                          hasLabel
+                          hasUnit={false}
+                          label={"RPE" /* TODO-words */}
+                          value="8"
+                        />
+                      </>
+                    }
+                    hasSet={false}
+                  />
+                  <DetailItem
+                    className="self-stretch"
+                    label={"Planned" /* TODO-words */}
+                    value={value2}
+                  />
+                  <DetailItem
+                    className="self-stretch"
+                    label={"Last time" /* TODO-words */}
+                    value={value3}
+                  />
+                  <DetailItem
+                    className="self-stretch"
+                    label={"Shown to Nina as" /* TODO-words */}
+                    value={value4}
+                  />
+                </>
+              }
+            </SheetBody>
+            <SheetFooter>
+              <Button>Apply</Button>
+              <SheetClose asChild>
+                <Button variant="outline">Clear</Button>
+              </SheetClose>
+            </SheetFooter>
+          </SheetContent>
+        </Sheet>
       )}
     </div>
   );
