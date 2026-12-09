@@ -83,6 +83,7 @@ cast and the model are in [`README.md`](README.md); the options are in [`OPTIONS
 66. Is a shift refused on a day the person is away (TAFE, leave), or only warned about? The design refuses it and names the reason under the day. (`team-roster-refused-liam-is-at-tafe-that-day`)
 67. When the office adds time off for someone, is it approved at once with no request to answer, and is the person told? The design says yes to both. (`team-time-off-add-time-off`)
 68. Does time off say what happens to the person's van ("Van 1 off the road") and count the visits booked on those days? The form has a Cover field for it. (`team-time-off-add-time-off`)
+69. Is one total wanted beside the title of Transfers and of Stocktakes, and of what? A page count counts the rows shown (U51), and these pages are groups that each carry their own count (3 vans to restock, 2 transfers not received), so the design has no count beside the title. (`transfers`, `stocktakes`)
 
 ## Invented for the pictures
 
