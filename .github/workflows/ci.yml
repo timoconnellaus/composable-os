@@ -377,7 +377,7 @@ jobs:
       # waiting on a lock, refused connections), which the job's log, cut short, does not hold.
       - if: failure()
         run: |
-          docker logs cos-postgres 2>&1 | grep -E "FATAL|PANIC|ERROR|terminated by signal|too many clients|deadlock|out of memory" | sort | uniq -c | sort -rn | head -40 || true
+          docker logs cos-postgres 2>&1 | grep -E "FATAL|PANIC|ERROR|terminated by signal|too many clients|deadlock|out of memory|still waiting" | sort | uniq -c | sort -rn | head -40 || true
           docker exec cos-postgres psql -U postgres -d cos -c "SELECT pid, state, wait_event_type, wait_event, now() - xact_start AS in_transaction, left(query, 200) AS query FROM pg_stat_activity WHERE datname = 'cos' AND pid <> pg_backend_pid() ORDER BY xact_start NULLS LAST" || true
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -386,6 +386,7 @@ jobs:
           path: |
             apps/app/playwright-report
             apps/app/test-results
+            apps/app/e2e/.dev-server
           retention-days: 7
 
   # Passes only if every shard passed (a failed, cancelled or skipped one

@@ -26,7 +26,9 @@ export const URL = `postgres://postgres:postgres@127.0.0.1:${PORT}/cos`;
  * shared memory segment ... No space left on device"): the backend dies, the server restarts in
  * recovery mode and every file then running fails (CI run 48075291265). Durability is turned off:
  * nothing is flushed or written twice, as nothing outlives the run. More connections for the
- * suites' pools; no JIT, which only costs on catalogue-heavy statements.
+ * suites' pools; no JIT, which only costs on catalogue-heavy statements. A session waiting on a
+ * lock longer than deadlock_timeout (1 s) is logged ("still waiting for"), so a run that hangs on
+ * one says which.
  */
 export const THROWAWAY = {
   docker: ["--shm-size=1g"],
@@ -41,6 +43,7 @@ export const THROWAWAY = {
     checkpoint_timeout: "30min",
     max_connections: "300",
     jit: "off",
+    log_lock_waits: "on",
   },
 };
 

@@ -14,6 +14,12 @@ import { DEV_SCHEMA_VARIABLE, devPostgresUrl, devSchemaName } from "../dev-datab
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const CRASH_LOG = join(here, ".dev-server", "crashes.jsonl");
+/**
+ * Everything the dev server printed, each line with its time: Playwright drops a web server's
+ * stdout, where workerd's console goes, so a request that never answers left nothing in CI's log.
+ * CI keeps it with a failed shard's report.
+ */
+export const SERVER_LOG = join(here, ".dev-server", "server.log");
 const CRASH =
   /The Workers runtime crashed unexpectedly|\[vite\] Internal server error: fetch failed/;
 
@@ -58,6 +64,7 @@ async function postgresSchema() {
 async function main() {
   mkdirSync(dirname(CRASH_LOG), { recursive: true });
   writeFileSync(CRASH_LOG, "");
+  writeFileSync(SERVER_LOG, "");
   const database = await postgresSchema();
   const vite = spawn("pnpm", ["exec", "vite", "dev"], {
     stdio: ["ignore", "pipe", "pipe"],
@@ -71,6 +78,7 @@ async function main() {
   ]) {
     createInterface({ input: stream }).on("line", (line) => {
       out.write(`${line}\n`);
+      appendFileSync(SERVER_LOG, `${new Date().toISOString()} ${line}\n`);
       if (!CRASH.test(line)) return;
       const at = Date.now();
       // One crash prints both lines; record it once.
