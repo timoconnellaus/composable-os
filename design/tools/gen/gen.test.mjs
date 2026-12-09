@@ -758,6 +758,45 @@ describe("an icon-only part", () => {
   });
 });
 
+describe("words another variant draws", () => {
+  it("are not keyed where the instance's variant does not draw them", () => {
+    const row2 = {
+      component: "CountRow",
+      importPath: "./count-row",
+      name: "CountRow",
+      template: "<CountRow state={state} count={count} />",
+    };
+    const r = gen(
+      [
+        { id: 70, parent: 1, type: "componentSet", name: "CountRow" },
+        {
+          id: 71,
+          parent: 70,
+          type: "component",
+          name: "state=waiting",
+          layout: row(),
+          props: { count: { type: "text", default: "5" } },
+        },
+        { id: 72, parent: 70, type: "component", name: "state=counted", layout: row() },
+        text(73, 72, "count", "5", { prop_refs: { characters: "count" } }),
+        frame(2, 1, { layout: row() }),
+        {
+          id: 3,
+          parent: 2,
+          kind: { type: "instance", component: 71, props: { count: "30 s" } },
+          source: 71,
+          name: "CountRow",
+        },
+      ],
+      2,
+      {},
+      { connect: [row2] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('<CountRow state="waiting" />');
+  });
+});
+
 describe("layers placed by position", () => {
   const at = (x, y) => [1, 0, 0, 1, x, y];
   it("on a regular grid are a CSS grid", () => {
