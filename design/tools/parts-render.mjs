@@ -53,12 +53,16 @@ export async function openHarness({ scale = 1, warm = [] } = {}) {
   return {
     page,
     async render(spec) {
-      // A breakpoint is the window's width: the part's md: classes follow it.
-      const wide = spec.viewport ?? 1440;
-      if (page.viewportSize()?.width !== wide)
-        await page.setViewportSize({ width: wide, height: 1000 });
+      // A breakpoint is the window's width: the part's md: classes follow it. A part that fills
+      // the window (a sheet, a dialog's overlay) names the window the design draws it in: [width, height].
+      const [wide, high] = Array.isArray(spec.viewport)
+        ? spec.viewport
+        : [spec.viewport ?? 1440, 1000];
+      const now = page.viewportSize();
+      if (now?.width !== wide || now?.height !== high)
+        await page.setViewportSize({ width: wide, height: high });
       // The pointer rests in the window's far corner, off the part: one at the top left would hover it.
-      await page.mouse.move(wide - 1, 999);
+      await page.mouse.move(wide - 1, high - 1);
       return page.evaluate((s) => window.__renderPart(s), spec);
     },
     async close() {
@@ -193,7 +197,8 @@ const hex = (c, opacity = 1) => {
 /** A variant's look as the design gives it: each value, with the variable it is bound to. */
 export function designLook(lib, nodeId, modes) {
   const { nodes, varName, resolveVar } = lib;
-  const n = nodes[nodeId];
+  // A box that is an instance (parts-checks.json's box) is its main's layer with its overrides.
+  const n = effective(nodes, nodes[nodeId]);
   const look = {};
   const named = (key) => (n.bound?.[key] ? varName(n.bound[key]) : null);
   const fill = (n.fills ?? []).find((f) => f.visible !== false && f.type === "solid");
@@ -210,6 +215,7 @@ export function designLook(lib, nodeId, modes) {
           token: named("stroke"),
           weight,
           sides: n.stroke?.sides ?? null,
+          align: n.stroke?.align ?? "inside",
         }
       : null;
   const radii = n.corners?.radii;
@@ -280,6 +286,19 @@ export function designLook(lib, nodeId, modes) {
     const c = resolved && typeof resolved === "object" ? resolved : paint.color;
     return hex(c, paint.opacity ?? 1);
   }
+}
+
+/**
+ * The layer that draws a part's box: the variant itself, or the child parts-checks.json names
+ * (box) where the variant is a frame around the part (SidebarInput's frame around its Input).
+ */
+export function boxOf(nodes, variantId, entry) {
+  if (!entry?.box) return variantId;
+  for (const id of nodes[variantId]?.children ?? []) {
+    const child = effective(nodes, nodes[id]);
+    if (child?.name === entry.box) return id;
+  }
+  return variantId;
 }
 
 /** The texts of a variant by the property they show. */
@@ -395,6 +414,16 @@ export async function codeLook(page, exportName, { wordsInOrder = false, slot } 
         border = [px(ring[2]), px(ring[2]), px(ring[2]), px(ring[2])];
         borderColor = hex(ring[1]);
       }
+      // A stroke drawn outside the box (the design's align outside) is a ring in code: a shadow
+      // with no offset and no blur, outside (Tailwind's ring-2).
+      let outerRing = null;
+      for (const m of cs.boxShadow.matchAll(
+        /([a-z-]+\([^)]*\)|#[0-9a-f]+) 0px 0px 0px ([\d.]+)px(?! inset)/gi,
+      ))
+        if (px(m[2]) > 0 && hex(m[1])) {
+          outerRing = { width: px(m[2]), color: hex(m[1]) };
+          break;
+        }
       return {
         rect: { x: box.x, y: box.y, width: box.width, height: box.height },
         // A box a part names (slot) that has no fill or padding and holds one element is drawn by
@@ -409,6 +438,7 @@ export async function codeLook(page, exportName, { wordsInOrder = false, slot } 
             : hex(cs.backgroundColor),
         border,
         borderColor,
+        outerRing,
         radius: [
           px(cs.borderTopLeftRadius),
           px(cs.borderTopRightRadius),

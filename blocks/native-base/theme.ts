@@ -128,6 +128,8 @@ export const theme = {
     /** The camera's ground, and what is drawn over its view: the same whatever the theme. */
     black: "#000000",
     white: "#ffffff",
+    /** Words and marks over a picture (the design's native/onImage): light whatever the theme. */
+    onImage: "#ffffff",
     /**
      * The app's chrome (its header and tab bar; the design's native/chrome roles, the web's top
      * bar): the background's own colours until a brand gives the bar its own.

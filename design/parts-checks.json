@@ -135,7 +135,8 @@
       "values": {
         "state": {
           "empty": {
-            "value": ""
+            "value": "",
+            "placeholder": "4471920"
           },
           "filled": {
             "value": "Filled"
@@ -144,7 +145,8 @@
             "error": "Error"
           }
         }
-      }
+      },
+      "words": "in order"
     },
     "Native / DatePickerField": {
       "axes": {
@@ -291,7 +293,8 @@
           "desktop": 440,
           "phone": 390
         }
-      }
+      },
+      "box": "Sheet"
     },
     "Paper": {
       "axes": {
@@ -542,6 +545,63 @@
     },
     "DataTableNumberCell": {
       "alone": true
+    },
+    "CommandInput": {
+      "slot": "command-input-wrapper"
+    },
+    "EmptyMedia": {
+      "slot": "empty-icon"
+    },
+    "Sheet": {
+      "viewport": [
+        800,
+        640
+      ]
+    },
+    "DialogOverlay": {
+      "viewport": [
+        640,
+        400
+      ]
+    },
+    "CommandDialog": {
+      "slot": "dialog-content"
+    },
+    "SidebarInput": {
+      "box": "Input"
+    },
+    "SidebarSeparator": {
+      "box": "Separator"
+    },
+    "CommandSeparator": {
+      "box": "Separator"
+    },
+    "DropdownMenuSeparator": {
+      "box": "Separator"
+    },
+    "SelectSeparator": {
+      "box": "Separator"
+    },
+    "Tooltip": {
+      "box": "content"
+    },
+    "SidebarMenuSubButton": {
+      "alone": true
+    },
+    "SidebarRail": {
+      "viewport": [
+        1440,
+        120
+      ]
+    },
+    "FieldSet": {
+      "words": "in order"
+    },
+    "Native / Row": {
+      "box": "row"
+    },
+    "Native / Scrim": {
+      "slot": "[aria-label=Close]"
     }
   },
   "designOnly": {
@@ -662,6 +722,8 @@
     "blocks/native-base/photo.tsx#PhotoFigure": "drawn inside Photo and Camera (the subject's figure)",
     "packages/ui/src/components/alert.tsx#AlertAction": "drawn inside Alert (its action's place)",
     "packages/ui/src/components/sheet.tsx#SheetBody": "drawn inside Sheet (its content's place)",
-    "blocks/native-base/tab-bar.tsx#TabBarTab": "drawn inside TabBar (one tab; Native / Tab links to TabBar as an entry of its tabs)"
+    "blocks/native-base/tab-bar.tsx#TabBarTab": "drawn inside TabBar (one tab; Native / Tab links to TabBar as an entry of its tabs)",
+    "packages/ui/src/components/page-layout.tsx#PageLayout": "the page's frame: PageHeader, which is its part, over the scrolling body; it has no look of its own",
+    "blocks/native-base/sheet.tsx#Sheet": "a SheetPanel over a Scrim in a Modal: its look is those two parts'"
   }
 }
