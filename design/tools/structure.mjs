@@ -57,7 +57,7 @@ const pascal = (s) =>
  * A part is the page's own: what a part draws inside itself is its own code's (the parts checks
  * check that), but for what its slots hold and the icons it shows.
  */
-export function expected(doc, page, { placed = false } = {}) {
+export function expected(doc, page, { placed = false, drawn = new Set() } = {}) {
   connect ??= readConnect();
   const held = (n) => {
     if (n.type !== "instance") return null;
@@ -76,6 +76,9 @@ export function expected(doc, page, { placed = false } = {}) {
   // its slots and holes are that code's, not the screen's.
   const walk = (n, inPart, up = new Set(), nested = false) => {
     if (!n || n.visible === false) return;
+    // A layer the screen's region names with --draw is the caller's place (the page a sheet is
+    // opened over): what it holds is not this screen's.
+    if (drawn.has(n.name)) return;
     let inside = n.prop_refs?.slot && !nested ? false : inPart;
     const drawnByPart = n.type === "instance" && inPart;
     if (n.type === "instance") {
@@ -185,6 +188,12 @@ export function collect() {
         if (name === "Boundary") view = c.child;
         else if (name && c !== view) {
           const host = hostOf(c);
+          // What the caller draws in a place of its own (data-callers: the page a sheet opens
+          // over) is not the screen's.
+          if (host?.closest?.("[data-callers]")) {
+            walk(c.child);
+            continue;
+          }
           const owner = c._debugOwner;
           parts.push({
             name,

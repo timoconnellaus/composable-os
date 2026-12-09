@@ -1062,6 +1062,9 @@ function drawnPlace(ctx, el, n) {
     design: `drawn by hand: ${pathOf(ctx.doc, n.id)}`,
   });
   addImport(ctx, "react", "ReactNode", true);
+  // A place --draw names is the caller's own (the page a sheet opens over): marked, so the frames
+  // check's structure leaves what the caller draws there out.
+  if (ctx.draw.has(n.name ?? "")) el.callers = true;
   ctx.drawn ??= [];
   ctx.drawn.push({ id: n.id, prop: el.slot, path: pathOf(ctx.doc, n.id) });
   return el;
