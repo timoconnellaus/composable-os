@@ -2253,6 +2253,19 @@ describe("a screen from its frame", () => {
     expect(fixture).toContain('"name": "Dale Nguyen"');
     expect(fixture).toContain("satisfies Record<string, Partial<RosterWeekViewProps>>");
   });
+  it("takes a hole a link names by its prop inside a quoted piece as the hole it was (BackHeader's line)", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "25553",
+      name: "BookingView",
+      literal: true,
+      page: true,
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('bookingsLine: ComponentProps<typeof BackHeader>["line"];');
+    expect(r.code).toContain("line={bookingsLine}");
+  });
+
   it("lists a phone screen's groups and their rows, with a count as the part takes it", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
