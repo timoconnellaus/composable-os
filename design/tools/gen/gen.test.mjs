@@ -2204,6 +2204,23 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/nativeButtonOnPress/);
   });
 
+  it("draws a sheet a desk opens in one state and a phone in another, each at its width", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "152300",
+      name: "BuilderView",
+      page: true,
+      literal: true,
+      phone: "177074",
+      states: "publishCheck=162555,selected=152752,selected@phone=177076",
+      out: "packs/programs/blocks/programs-builder/builder-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    // Publishing opens a sheet on a desk; an item opens one on a phone (a side panel on a desk).
+    expect(r.code).toMatch(/\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open>/);
+    expect(r.code).toMatch(/\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open>/);
+  });
+
   it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
