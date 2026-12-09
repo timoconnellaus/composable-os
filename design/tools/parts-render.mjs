@@ -332,6 +332,8 @@ export async function codeLook(page, exportName, { wordsInOrder = false, slot } 
       // a box that clips (a collapsed sidebar's labels, beside its icons).
       const shown = (node) => {
         const r = node.getBoundingClientRect();
+        // Words kept for a screen reader alone are a dot on the page.
+        if (r.width <= 1 || r.height <= 1) return false;
         for (let up = node; up && up !== el.parentElement; up = up.parentElement) {
           const s = getComputedStyle(up);
           if (Number(s.opacity) === 0) return false;
