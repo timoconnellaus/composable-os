@@ -12,6 +12,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
+| `home` | Team home | [rostering-home](/reference/blocks/rostering-home/) (`TeamHome`) | `team`, 5 | [timeWaiting](/packs/rostering/tools/#timewaiting), [leavePending](/packs/rostering/tools/#leavepending) |   |
 | `roster` | Roster | [rostering-week](/reference/blocks/rostering-week/) (`RosterWeek`) | `team`, 10 | [week](/packs/rostering/tools/#week) |   |
 | `myShifts` | My shifts | [rostering-checklist](/reference/blocks/rostering-checklist/) (`MyShiftsWithChecklist`) | `team`, 20 | [mine](/packs/rostering/tools/#mine), [offer](/packs/rostering/tools/#offer) |   |
 | `offers` | Offers | [rostering-offers](/reference/blocks/rostering-offers/) (`OffersToMe`) | `team`, 30 | [offers](/packs/rostering/tools/#offers), [take](/packs/rostering/tools/#take) |   |

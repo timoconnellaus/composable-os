@@ -82,7 +82,6 @@ export function TimesheetsView({
         className="self-stretch"
         title={"Week to Sunday 6 December" /* TODO-words */}
         count={false}
-        back={false}
       />
       <div className="flex flex-col gap-6 md:px-6 md:pt-5 md:pb-8 items-start self-stretch max-md:px-4 max-md:pt-4 max-md:pb-6">
         <>

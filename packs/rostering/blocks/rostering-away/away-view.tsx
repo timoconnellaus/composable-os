@@ -78,7 +78,6 @@ export function TimeOffView({
           className="self-stretch max-md:hidden"
           title={"Time off" /* TODO-words */}
           count={false}
-          back={false}
           actions={
             <Button className="h-9" variant="default" size="default" {...addTimeOffPress}>
               <PlusIcon />
@@ -90,7 +89,6 @@ export function TimeOffView({
           className="self-stretch md:hidden"
           title={"Time off" /* TODO-words */}
           count={false}
-          back={false}
           actions={
             <Button
               className="w-11 shrink-0 h-11"
