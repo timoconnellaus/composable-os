@@ -26,8 +26,10 @@ import type {
   TimetableClass,
 } from "@composable-os/pack-bookings/client";
 import {
+  bookedAtLabel,
   bookingFor,
   byDay,
+  cancelByLabel,
   classTime,
   lengthAndCoach,
   placesLabel,
@@ -227,9 +229,8 @@ export function TimetableScreen({
         bookingsBack={back}
         value={opened.staffMember?.name ?? ""}
         value2={opened.room?.name ?? ""}
-        // When it was booked and until when a cancel is free are not given by the host yet.
-        value3=""
-        value4=""
+        value3={bookedAtLabel(booking)}
+        value4={cancelByLabel(booking)}
         cancelPress={() => void askCancel(opened, booking)}
       />
     );
@@ -244,7 +245,8 @@ export function TimetableScreen({
         value3={
           opened.places.status === "sold_out" ? "Full" : String(opened.places.available ?? "")
         }
-        // Until when a cancel is free is not given by the host yet.
+        // Until when a cancel would be free: the host answers it for a booking only, not for a
+        // class not yet booked (stage 96 step 8's Status, waiting data).
         value4=""
         bookPress={() => void bookIt(opened)}
       />

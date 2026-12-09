@@ -183,6 +183,44 @@ export function dayHeading(date: string, zone: string | null, locale?: string): 
   return day;
 }
 
+/** A moment's day near today in a zone: "Today", "Tomorrow", "Yesterday", else "Thu 10 Dec". */
+function nearDay(iso: string, zone: string | null, locale?: string): string {
+  const date = dateIn(iso, zone);
+  const today = todayIn(zone);
+  if (date === today) return "Today";
+  if (date === addDays(today, 1)) return "Tomorrow";
+  if (date === addDays(today, -1)) return "Yesterday";
+  return formatDay(date, { weekday: "short", year: false, locale });
+}
+
+/** When a booking was made, in its class's zone: "Today, 2:06 pm", "Mon 7 Dec, 9:15 am". */
+export function bookedAtLabel(
+  booking: { bookedAt: string | null; timeZone: string | null },
+  locale?: string,
+): string {
+  if (!booking.bookedAt) return "";
+  const day = nearDay(booking.bookedAt, booking.timeZone, locale);
+  return `${day}, ${formatClock(booking.bookedAt, booking.timeZone)}`;
+}
+
+/**
+ * Until when cancelling a booking gives the class back, as the host said (`cancelBy`): "Until
+ * 2:30 pm today", "Until 2:00 am tomorrow", "Until Thu 10 Dec, 2:00 am"; "Late cancellation now"
+ * once a cancel keeps the class. Empty for a booking that is not booked.
+ */
+export function cancelByLabel(
+  booking: { state: string | null; cancelBy: string | null; timeZone: string | null },
+  locale?: string,
+): string {
+  if (booking.state !== "booked") return "";
+  if (!booking.cancelBy) return "Late cancellation now";
+  const zone = booking.timeZone;
+  const clock = formatClock(booking.cancelBy, zone);
+  const day = nearDay(booking.cancelBy, zone, locale);
+  if (day === "Today" || day === "Tomorrow") return `Until ${clock} ${day.toLowerCase()}`;
+  return `Until ${day}, ${clock}`;
+}
+
 /** A place in a queue: 1st, 2nd, 3rd, 4th, 11th, 21st. */
 export function ordinal(n: number): string {
   const rest = n % 100;

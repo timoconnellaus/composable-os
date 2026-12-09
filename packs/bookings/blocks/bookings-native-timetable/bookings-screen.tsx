@@ -7,6 +7,8 @@
 // does not give yet.
 import type { BookingsHooks, MyBooking } from "@composable-os/pack-bookings/client";
 import {
+  bookedAtLabel,
+  cancelByLabel,
   classTime,
   lengthAndCoach,
   refusalMessage,
@@ -138,9 +140,8 @@ export function BookingsScreen({
         }}
         value={opened.staffMember ?? ""}
         value2={opened.room ?? ""}
-        // When it was booked and until when a cancel is free are not given by the host yet.
-        value3=""
-        value4=""
+        value3={bookedAtLabel(opened)}
+        value4={cancelByLabel(opened)}
         cancelPress={() => void askCancel(opened)}
       />
     );

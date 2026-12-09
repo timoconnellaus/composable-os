@@ -52,7 +52,7 @@ Native. A member's code to check in at the door: the code to scan, its digits to
 
 ### bookings-native-timetable
 
-Native. The timetable in the gym's app (stage 31a, decision 9): book and cancel with the membership or pass a member already holds. [The block](/reference/blocks/bookings-native-timetable/).
+Native. The timetable in the gym's app (stage 31a, decision 9; drawn by ClassesView, ClassView and BookingView, stage 96 step 8): book and cancel with the membership or pass a member already holds. [The block](/reference/blocks/bookings-native-timetable/).
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-timetable.png" alt="bookings-native-timetable, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
@@ -70,9 +70,9 @@ Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the b
 
 ### bookings-timetable
 
-Web. The timetable for a gym's site (stage 31a): the week's classes, and for a signed-in member a Book or Cancel button on each. [The block](/reference/blocks/bookings-timetable/).
+Web. The timetable for a gym's site (stage 31a; drawn by TimetableView, stage 96 step 8): the week's classes, and for a signed-in member a Book or Cancel button on each. [The block](/reference/blocks/bookings-timetable/).
 
-<img class="cos-screen" src="/screens/bookings-timetable.png" alt="bookings-timetable, drawn with dummy data" width="720" height="775" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-timetable.png" alt="bookings-timetable, drawn with dummy data" width="1280" height="850" loading="lazy" decoding="async" />
 
 ### bookings-today
 

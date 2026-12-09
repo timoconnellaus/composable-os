@@ -755,12 +755,31 @@ describe("bookings pack (test host)", () => {
         input.object === "bookings.booking"
           ? {
               items: [
-                { id: "bkg_1", values: { class: "cls_1", state: "booked", holder: "pass_1" } },
+                {
+                  id: "bkg_1",
+                  values: { class: "cls_1", state: "booked", holder: "pass_1" },
+                  createdAt: "2098-12-30T09:00:00.000Z",
+                },
+                {
+                  id: "bkg_2",
+                  values: { class: "cls_1", state: "booked", holder: "pass_1" },
+                  createdAt: "2098-12-31T09:00:00.000Z",
+                },
               ],
             }
           : {
               items: [{ id: "cls_1", values: { ...CLASS, startsAt: "2099-01-01T00:00:00.000Z" } }],
             },
+      // The host's answer of until when a cancel is in time: the first in time, the second late.
+      "state.resolve": (input) =>
+        input.id === "bkg_1"
+          ? {
+              state: "cancelled",
+              label: "Cancelled",
+              from: "booked",
+              until: "2098-12-31T23:00:00.000Z",
+            }
+          : { state: "late_cancelled", label: "Cancelled late", from: "booked", until: null },
     });
     const out = await h.runTool<{ bookings: Record<string, unknown>[] }>(
       "mine",
@@ -777,7 +796,10 @@ describe("bookings pack (test host)", () => {
         staffMember: "Robin",
         room: "Main room",
         classState: "scheduled",
+        bookedAt: "2098-12-30T09:00:00.000Z",
+        cancelBy: "2098-12-31T23:00:00.000Z",
       }),
+      expect.objectContaining({ id: "bkg_2", cancelBy: null }),
     ]);
     expect(h.calls.some((c) => c.operation === "record.list")).toBe(false);
     // Their own by default; a child's with personId (the seam decides whether they may).

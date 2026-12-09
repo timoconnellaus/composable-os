@@ -623,6 +623,18 @@ describe("state.resolve", () => {
       ),
     ).toMatchObject({ code: "forbidden" });
   });
+
+  it("says until when the move it would make is open: the class's start less its late-cancel time", async () => {
+    const id = await deskBooking(await klass(5 * 60 * MINUTE, { lateMinutes: 120 }));
+    expect(
+      await invoke("state.resolve", { object: BOOKING, id, request: "cancel" }, at(T)),
+    ).toEqual({
+      state: "cancelled",
+      label: "cancelled",
+      from: "booked",
+      until: new Date(T + 3 * 60 * MINUTE).toISOString(),
+    });
+  });
 });
 
 describe("create-only customer fields", () => {
