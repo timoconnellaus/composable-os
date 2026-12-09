@@ -9,7 +9,9 @@ document field), [0446](../adr/0446-publishable-without-its-public-half.md) (ver
 [0889](../adr/0889-a-pack-role-limited-to-the-people-its-holder-looks-after.md) and
 [1001](../adr/1001-a-pack-role-that-makes-or-changes-records-itself.md) (the coach role),
 [0402](../adr/0402-staff-and-customers.md) (audiences), [0404](../adr/0404-behaviours-are-the-vocabulary.md)
-(rules live in the host), [1032](../adr/1032-screens-as-built.md) (screens); the screens documents
+(rules live in the host), [0834](../adr/0834-record-files.md) (record files: the private store, the
+serve check) and [0320](../adr/0320-erase-reaches-every-store.md) (erase and the blob deletion queue)
+for progress photos, [1032](../adr/1032-screens-as-built.md) (screens); the screens documents
 [`ui-rules.md`](../ui-rules.md), [`screen-standards.md`](../screen-standards.md) and
 [`screen-patterns.md`](../screen-patterns.md); the skills `write-extension` and
 `add-automations-tools-dashboards`; code: `packs/programs` (`index.ts`, `tools.ts`, `layout.ts`,
@@ -19,7 +21,9 @@ are in `.kim/mockups/program-building-*.html` (A to H below).
 Status: **spec agreed (2026-12-09)**. The owner agreed the plan in that day's interview, then the
 spec the same day, taking the recommended answer to each of its five questions (decisions 14 to
 18). It waits on the pull request that removes the program text
-form (branch `programs-no-text`) and, for the TV, on stage 83 step 5 (PR #852).
+form (branch `programs-no-text`) and, for the TV, on stage 83 step 5 (PR #852). *Amended
+2026-12-09:* the owner added progress photos the same day (decisions 19 to 22, step 3a); one point
+of it waits for his confirmation (Questions for the owner).
 
 ## Goal
 
@@ -107,6 +111,25 @@ His answers when he agreed the spec (2026-12-09), each the spec's recommendation
     light, some or main.
 18. **The coaches view (H) is for admins,** and for staff an admin grants it to.
 
+### Amended 2026-12-09: progress photos (the owner, that day)
+
+After the spec was agreed, the owner added progress photos to the stage as step 3a, after
+assessments. Nothing above changes except where this section says so.
+
+19. **Progress photos are a step of this stage, after assessments.** A photo (a split in week 1
+    against week 10, a body before and after) is a kind of assessment result, beside reps, time,
+    weight, the step reached and centimetres, linked to an exercise or an assessment. A member
+    compares two of their photos side by side, with a pose guide, and a program can prompt for one.
+20. **A photo is seen by the member only.** The member shares it with their coach one photo at a
+    time, and can take a share back.
+21. **A coach can take one for a member** through the app. It is uploaded straight away and nothing
+    is kept on the coach's phone: not in the camera roll, not in a cache, ideally no local copy at
+    all. *To confirm:* this spec reads it as "the photo belongs to the member and is shared with the
+    coach who took it, until the member unshares it; the member sees who took it" (Questions for the
+    owner).
+22. **A photo is never shown on the TV, in a chart, or in the assistant's reports or MCP reads for
+    staff,** and deleting one removes it for good: the stored file as well as its record.
+
 ## The design in one page
 
 ```
@@ -115,7 +138,9 @@ His answers when he agreed the spec (2026-12-09), each the spec's recommendation
    ├── progression: ordered steps, each a bank exercise
    │        └── position: one per person and progression (current step) ── moves (history)
    ├── assessment: what is tested (an exercise or a progression) and what it records
-   │        └── result: one per person, session and item
+   │        ├── result: one per person, session and item
+   │        └── photo (records: photo): the person's, in core, never a Programs record (step 3a)
+   │                 └── shares: one staff account per row, given by the member photo by photo
    │
  program layout (one document, versioned)
    phases (weeks from..to) · aims (assessments, progression steps, types)
@@ -141,6 +166,10 @@ His answers when he agreed the spec (2026-12-09), each the spec's recommendation
   percentage of the person's one-rep max.
 - **A goal** is a person's: a target on an assessment, a step on a progression, or a training type
   to do more of. **The intended balance** is the gym's, with optional ones per class type.
+- **A progress photo** (step 3a) is the result of an assessment that records `photo`, or a
+  photo of a bank exercise. It is kept by the platform's private photos (new, in core, built on
+  record files), not as a Programs record, so no view, chart, search or AI read reaches it. Its
+  readers are the member and the staff accounts the member shared that one photo with.
 - **Charts are answers of read operations,** staff only, worked out in the host each time from the
   records; blocks draw them with shared chart parts. A chart never stores a number.
 
@@ -150,8 +179,11 @@ His answers when he agreed the spec (2026-12-09), each the spec's recommendation
   layout as data.
 - **Moving a person's step from a result.** An assessment measures and records (decision 4); a
   coach or the member moves the step.
-- **Measurements other than reps, time, weight, distance and the step reached** (body measurements,
-  heart rate, wearables).
+- **Measurements other than reps, time, weight, distance, the step reached and a photo** (body
+  measurements, heart rate, wearables).
+- **Anything worked out from a photo** (pose detection, body measurements, an AI's comment on it),
+  **video**, and a photo shared with anyone but a staff account that coaches the member (no link,
+  no other member, no export of photos).
 - **The uses of decision 12** beyond the steps that plan them (steps 13 to 18): each is specified in
   this stage's later steps and built only after the charts are in use.
 - **A member's training profile or anyone else's results for members.** Members see their own step,
@@ -234,6 +266,90 @@ message files (U32), so a product may rename one but cannot add or remove one.
 - **What a result is not:** it moves no step and changes no plan. A result of kind `step` says the
   step a person reached on the day; their position stays where a person put it.
 
+### Progress photos (step 3a, amended 2026-12-09)
+
+A progress photo is the most private thing the stage keeps: it shows the person's body. So it is
+not a Programs record. It is kept by **private photos**, a new platform piece in core built on
+record files (ADR 0834), which no `rec_*` view, dashboard, chart, search, embedding,
+`query.sql`, automation event, TV view or AI read reaches. Programs names a photo only through the
+photo operations (ADR 0405: platform work, not a pack workaround).
+
+- **A photo is a kind of assessment result** (decision 19). `programs.assessment.records` gains
+  `photo`. A photo assessment tests an exercise or a progression like any other assessment, and
+  adds `pose`: the gym's guide in words ("Side on, front leg straight, hands on the floor") and an
+  optional guide picture (an `image` field, from the media library: a model's picture, never a
+  member's). `better` does not apply to it. A member can also take a photo of a bank exercise
+  outside any assessment ("my split today"), linked to the exercise.
+- **Its result is the photo, not a `programs.result` row.** A result row is read by coaches and
+  counted by the charts, so a photo assessment writes none. Its result for a person is the photo
+  itself, which names the assessment, session and item it answers and has no value. So no staff
+  read, view, chart or export learns that a photo was taken. There is one photo per person, session
+  and item, as there is one result: a retake replaces the photo and deletes the old one for good
+  (below).
+
+| Table (core, a migration) | What | Notes |
+| --- | --- | --- |
+| `core_photo` | `id`; `owner` (the Person it is of and belongs to); `key` (`photos/<id>` in the bucket the host already binds, its own prefix: never `media/` or `files/`); `type`, `bytes`, `width`, `height`, `sha256` (integrity only); `taken_by` (the account that took it: the member's own, or a staff account) and `taken_at`; `about`: the object and id it is of (`programs.assessment` or `programs.exercise`), and the session and item it answers when it answers one | Not a record: no `rec_*` view, no Trash, no history, no search entry, no embedding, nothing in `query.sql`. Its readers are the owner and the staff accounts it is shared with now. Unique on owner, `about`, session and item when a session is named |
+| `core_photo_share` | `photo`, `user` (a staff account), `granted_by` (the owner, or `taken` for a photo the coach took), `at` | One row per photo and account. Deleted in the same batch as its photo, and when its account is removed |
+
+- **The photo scope in the visibility seam** (new, `packages/core/src/visibility/photos.ts`, like
+  the note scope of stage 56): a caller reads a photo only when it is the caller's own (`owner` is
+  the signed-in member's Person) or a share row names the caller's staff account now. Every read of
+  `core_photo` goes through it, and a test holds that nothing else selects from the table. No
+  permission widens it: no admin, owner of the business, grant or pack role reads a photo that is
+  not shared with them, and no AI actor reads one at all.
+- **Sharing is one photo at a time** (decision 20). The member shares a photo with one staff account
+  that coaches them (stage 83 decision 8's coach reach: their own coach and the coaches of their
+  classes), and can take the share back at any time. A share takes effect at once and ends at once.
+  There is no "share all", no share with another member, and no link. The coach gets an in-app
+  notice naming the member and the test, never the picture.
+- **A photo a coach takes** (decision 21, the reading to confirm): it belongs to the member, as one
+  they took. It is shared with the coach who took it from the moment it is stored (`granted_by:
+  taken`) until the member unshares it. The member sees "Taken by <coach>, <date>" on it. The coach
+  who took it may delete it while it is still shared with them (a wrong shot). A coach can take a
+  photo only of a member they coach.
+- **Comparing two photos** (decision 19): the member picks two of their own photos of the same
+  assessment or exercise (the first and the latest by default) and sees them side by side, or one
+  over the other with a slider, with the pose guide beside them. The comparison is drawn on the
+  phone from two reads and nothing is stored. A coach compares two only when both are shared with
+  them.
+- **The pose guide at capture:** the camera shows the guide picture faintly over the view. On the
+  member's own phone it may show their previous photo of the same test instead, because it is
+  theirs, on their phone. On a coach's phone it shows only the gym's guide, never the member's
+  earlier photos (unless those are shared with that coach).
+- **A program prompts for one** (decision 19): a session's assessment item whose assessment records
+  `photo` shows "Take your photo" in the member's session, with the guide, and in the coach's
+  class list as something a coach can take for a member. The charts leave photo assessments out
+  entirely: no ◆, no aim, no goal, no ladder (decision 22).
+- **Deleting is for good** (decision 22): `photo.delete` removes the row and its shares in one
+  batch, and a trigger queues the stored object on `core_blob_deletion` in the same batch. It is
+  deleted after the commit, and the 10-minute cron retries (ADR 0320). There is no Trash, no restore
+  and no undo. A retake deletes the photo it replaces the same way.
+- **Erasing a person deletes every photo they own,** with its shares and objects, in the erase's
+  batch and through the blob deletion path. The erase log records it, so `erasure.reapply` after a
+  restore deletes them again. A removed staff account loses its shares. Nothing of an erased
+  person's photos is left readable.
+
+### Private photos: what the platform reuses and what it adds
+
+| Need | Reused (exists on `main`) | New (step 3a, platform work in core) |
+| --- | --- | --- |
+| Private storage, never a public URL | Record files' store (ADR 0834): a prefix of its own in the bucket the host binds (`BLOBS`), no new binding or bucket; the bytes go in only through a route, never an operation's input; stored after the row commits, so no object is left that no row names | `core_photo`, `core_photo_share` and the `photos/` prefix |
+| What a photo may be | `sniffRecordFile` (`packages/sdk/src/media.ts`): JPEG, PNG or WebP by the first bytes (no PDF for a photo); the whole-file check and the metadata removal (`records/files.ts`: location, camera, times gone, orientation kept); the 10 MB picture limit; HEIC converted to JPEG on the phone before it is sent | none |
+| Reads checked per viewer | `file.serve`'s shape: decided on every request, one not-found for every refusal, the serving headers (`private, no-store`, `nosniff`, the sandboxing policy, `same-origin`, `no-referrer`) | `photo.serve` through the photo scope. The picture's address is a **read ticket** signed for that viewer and that photo, good for 60 seconds, with an HMAC key derived per client under its own purpose (as live tickets are, `live/ticket.ts`), and checked again when it is used (the share still stands, the photo still exists, the session is not revoked). Never cached by the host, the browser or the app |
+| Per-photo visibility in the seam | The seam's scopes (`visibility/`), the customer scope for the member's own (`customer: person`) | The photo scope (owner, or a share row now) and `photo.share` / `photo.unshare` |
+| Hard delete with the stored object | The blob deletion queue (`core_blob_deletion` by trigger, drained after the commit, the 10-minute cron; ADR 0320) | A trigger on `core_photo`; `photo.delete` with no Trash |
+| Erasing a person | `person.erase` and its stores (`records/erase.ts`, as `deleteFilesOfNotes`), the erase log and `erasure.reapply` | Erase deletes the person's photos and shares; the erase preview counts them |
+| A member's upload | The HTTP surface and the typed client (ADR 0403) | The first customer upload door on the host (reviewed, ADR 0402), for photos only: the member's own, to `/api/v1/photos`. Stage 56 step 6 (a customer's upload to a note) is not built; whichever is built second reuses the other's route checks |
+| Upload-only capture on staff devices | The native camera the ticketing scanner uses; the staff app's device sign-in | A shared native capture part (`packages/ui`, native skin) that holds the picture in memory, or in a file it deletes as soon as the upload answers, and sends it at once. It never writes to the photo library, never offers the library picker on a staff device, never queues (the staff app's upload queue is not used for photos), and sweeps any leftover capture from the app's cache when it starts. Pictures show with no cache (`cachePolicy: "none"`) and are dropped when the screen closes. `pnpm lint` refuses `expo-media-library` in a staff block |
+| A photo kind of assessment result | `programs.assessment` (step 3) | `records: photo` and `pose` on the assessment; the session blocks' photo item |
+| Storage limit | The file storage cap (`file.storage.*`, ADR 0834) | Photos count towards the same cap, and `file.storage.get` shows them as their own line |
+
+**An ADR is needed:** ADR 1191, "Private photos: owned by a person, shared one at a time, deleted
+for good", written with step 3a. It records the photo scope, the read ticket, the customer upload
+door, upload-only capture and why a photo is not a record. ADR 1190 (Programs' second ADR) records
+the `photo` kind of assessment.
+
 ### Phases, aims and intensity on a program
 
 - **Phases** (mockup B): the layout gains `phases: [{ name, from, to, intent }]`, weeks
@@ -304,7 +420,7 @@ goes through the approval policy as every MCP write does.
 | --- | --- | --- | --- |
 | `exercisesUpsert { exercises[] }` | staff, `programs:bank` (coaches) | bulk-write | Adds or updates bank exercises by name or key, with types, areas and measure; answers each as made, changed or unchanged; `dryRun` |
 | `progressionWrite { id?, name, steps[] }` | staff, `programs:bank` | write | A progression; steps name bank exercises by id or name |
-| `assessmentWrite { id?, name, exercise \| progression, records, better?, protocol? }` | staff, `programs:bank` | write | An assessment |
+| `assessmentWrite { id?, name, exercise \| progression, records, better?, protocol?, pose? }` | staff, `programs:bank` | write | An assessment; one that records `photo` takes `pose` (step 3a) |
 | `programWrite { id?, title, kind, guidance?, layout, dryRun? }` | staff, `programs:build` (coaches) | write | The working copy, whole. Every exercise, progression and assessment is given by id or by `{ name }`, matched exactly, case and spaces ignored, then by the bank's other names; nothing is made by it. Answers faults by path and every name it could not match or found twice, and writes nothing when there is one. Never publishes |
 | `picture { programId, version? \| layout }` | staff, `programs:build` | read | Charts A to E for a saved program, a version, or an unsaved layout, with flags |
 | `check { programId }` | staff, `programs:build` | read | The picture's flags plus checks against the layout (a week with no sets, an aim never tested, an assessment never aimed at, items with no type), as a list an assistant or a person reads before publishing |
@@ -315,11 +431,32 @@ goes through the approval policy as every MCP write does.
 | `steps { personId? }` | staff and customer (their own) | read | Positions with their moves |
 | `resultAdd { sessionId, item, value, note?, personId? }` | staff (`programs:coach`) and customer (their own) | write | One result; the same person, session and item changes it |
 | `resultUpdate`, `resultRemove` | staff any; customer their own | write | A member corrects their own; a coach anyone's; a removal goes to the Trash |
-| `results { assessmentId?, personId? }` | staff and customer (their own) | read | Results over time, with bests |
+| `results { assessmentId?, personId? }` | staff and customer (their own) | read | Results over time, with bests. Never a photo |
 | `goalSet { personId?, … }`, `goalUpdate` | staff (`programs:coach`) and customer (their own) | write | A member's goals; one a member sets counts at once, marked as theirs (decision 14) |
 | `goals { personId? }` | staff and customer (their own) | read | Goals with their worked-out progress |
 | `profile { personId }` | staff, `programs:coach` | read | Chart G |
 | `capability { }` | staff, `programs:capability` | read | Chart H (decision 18) |
+
+**Progress photos (step 3a)** are core operations (`photo.*`), not Programs tools, because their
+reads must not pass through any Programs read. Every one has `actors: ["human"]` and `mcp: { expose:
+false }`: no AI actor, for staff or a member, lists, reads, takes, shares or deletes a photo, and
+none is on MCP (decision 22). Their audiences are the member (their own) and staff only for photos
+shared with them.
+
+| Operation | Who (audiences, permission) | Risk | What |
+| --- | --- | --- | --- |
+| `photo.checkUpload { size, about, sessionId?, item?, personId? }` | customer (their own); staff, `photos:take`, for a member they coach | read | May this upload go ahead: asked with the size before the bytes are read |
+| `photo.upload { about, sessionId?, item?, personId? }` | customer (their own); staff, `photos:take`, for a member they coach | write | Stores a photo from the route's bytes. A staff upload is the member's, shared with its taker (decision 21). The same person, session and item replaces the photo |
+| `photo.list { about?, personId? }` | customer (their own); staff: only photos shared with them, of a member they name | read | Photos with who took them, when, what they are of, and (for the owner) who each is shared with. Never the key |
+| `photo.serve { photoId }` | customer (their own); staff (shared with them) | read | A 60-second read ticket for this viewer, or the one not-found. A serve to staff is audited, ids only |
+| `photo.share { photoId, userId }`, `photo.unshare { photoId, userId }` | customer (their own photo only) | write | One photo with one coach; taking it back ends the coach's reads at once |
+| `photo.delete { photoId }` | customer (their own); staff: the coach who took it, while it is shared with them | write | For good: the row, its shares and the stored object (decision 22) |
+
+- `photos:take` is a new core permission. No one holds it by default; Programs' coach role
+  (ADRs 0889 and 1001) grants it. It allows taking a photo, never reading one: reading needs a
+  share.
+- **Opening the photo operations to customers** is a reviewed change (ADR 0402), and so is the upload
+  door. The pull request says so.
 
 - **Opening tools to customers** (`stepMove`, `steps`, `resultAdd` and the rest, `goalSet`,
   `goals`) is a reviewed change (ADR 0402); each is limited to the caller's own rows by the seam, as
@@ -345,6 +482,8 @@ helpers.
 | Assessments | (Library pattern) | Library and editor | Programs → Assessments; a binding |
 | The intended balance | none yet | Set-up page (S1 to S4) | Settings → Your business → Programs; a mockup before its step |
 | A member's own step and results | none yet | In the app: the session's progression item, and their progress | `programs-native-session`, `programs-native-progress`; a mockup before its step |
+| A member's photos: take, see, compare, share, delete | none yet | In the app: the session's photo item (the capture part with the pose guide), and "Photos" in their progress (a library of their own, by test; a photo's page with who took it and who it is shared with; compare two) | `programs-native-session`, `programs-native-progress`; a mockup before step 3a |
+| A coach takes a photo; photos shared with a coach | none yet | Staff app: "Take a photo" on a member in the class list (the capture part, upload only). Person page: a "Shared photos" section, only the photos shared with the viewer, and nothing at all when there are none | Staff native session block, the Person page; a mockup before step 3a |
 | Bank: types and areas | (existing) | Library and editor (E1: the new fields; L1: filters by type and area) | `programs-bank` |
 
 - **No explainer text on screens.** The mockups' captions ("From each exercise's type …") are for the
@@ -364,14 +503,25 @@ helpers.
   moves, results and goals, as their logged sets are (ADR 0448's erase); the charts lose them.
 - **Coaches see every change,** members' own moves included; nothing a member does to their step is
   hidden from the gym.
+- **Progress photos are the member's** (decisions 20 to 22, step 3a). Only the member sees all of
+  them. A staff account sees exactly the photos shared with it, one by one, while the share stands,
+  and nothing else, not even that others exist. No admin, grant, pack role, AI actor, MCP client,
+  device, TV view, chart, dashboard, `rec_*` view, search, export, digest or summary reads a photo
+  or learns of one. The training profile (G) and every chart leave photos out.
+- **Nothing is kept on a coach's phone:** upload-only capture, no photo library, no cache, no queue
+  (decision 21).
+- **Deleting is for good, and so is erasing:** the stored object goes with the row, through the
+  blob deletion path. Metadata (location, camera, times) is removed before the photo is stored. The
+  audit log holds a photo's id, type and size, and the ids of a share or a serve, never the picture.
 
 ## The TV
 
 - **A progression shows its name and all its steps** on the class view (decision 3): the step
   exercises in order, with their demo pictures where the bank has them. The TV never shows anyone's
   step.
-- **The class TV never shows one person's data:** no positions, no results, no goals. An assessment
-  item shows what is tested and how (its protocol), not who scored what.
+- **The class TV never shows one person's data:** no positions, no results, no goals, no photos. An
+  assessment item shows what is tested and how (its protocol), not who scored what; a photo
+  assessment shows its name and pose guide picture only, never a member's photo (decision 22).
 - This changes Programs' class view from stage 83 step 5 (PR #852), so it waits for it.
 
 ## Acceptance criteria
@@ -393,6 +543,22 @@ helpers.
    Assessments library and editor (a binding); logging a result in the session blocks. Tests: one
    result per person, session and item under retries; a member logs and corrects only their own; a
    coach corrects anyone's and the row says who; a `step` result moves no position.
+3a. **Step 3a, progress photos.** `core_photo`, `core_photo_share`, the `photos/` prefix and its
+    deletion trigger (a core migration); the photo scope in the seam; `photo.*` and the read
+    ticket; the member's upload door; `photos:take`; `records: photo` and `pose` on an
+    assessment; the shared capture part; the member's photos, compare and share, and the coach's
+    "Take a photo" and "Shared photos", from agreed mockups; ADR 1191. Tests: a staff account with
+    no share, an admin, an AI actor, an MCP client, a device and the public each get the one
+    not-found, and `photo.list` shows them nothing; a shared coach reads that photo and no other;
+    an unshare ends the coach's reads, and a ticket used after it or after 60 seconds is refused; a
+    coach-taken photo is the member's, shared with its taker, and shows who took it; a coach cannot
+    take a photo of a member they do not coach; a delete, a retake and an erase leave no row, no
+    share and no object in the bucket once the queue drains (the test reads the bucket);
+    `erasure.reapply` deletes them again; one photo per person, session and item under retries;
+    location and camera metadata are gone from the stored bytes; no `rec_*` view, `query.sql`
+    table, search entry, embedding, chart answer (`picture`, `profile`, `coverage`,
+    `capability`), TV view answer or AI read holds a photo or its id; no staff block imports
+    `expo-media-library`, and the capture part leaves no file behind after an upload or a failure.
 4. **Step 4, loading a program as data.** Phases, aims and `percent` in the layout and the session
    plan; `programWrite` with name matching and `dryRun`; the builder edits phases and aims.
    Proof: an assistant, given only the MCP tools and a coach's sample program document (in the
@@ -418,19 +584,25 @@ helpers.
 13. **Each step** passes `cos ext check packs/programs`, `cos ext test packs/programs`, `pnpm lint`,
     `typecheck` and `test`, updates the pack's overview, the generated docs and screen pictures,
     `CONTEXT.md` (Progression, Step, Position, Assessment, Result, Training type, Body area, Goal,
-    Intended balance, Phase, Aim) and the site where it describes Programs.
+    Intended balance, Phase, Aim, Progress photo, Share) and the site where it describes Programs.
 
 ## Dependencies
 
 - **The text form removed** (branch `programs-no-text`): steps 4 and after write programs only as
   data. Steps 1 to 3 change the layout schema the removal also touches, so they start after it too.
 - **Stage 83 step 5** (PR #852): step 12 changes Programs' class view that it adds.
+- **Stage 56 step 3** (record files, built, PR #506): step 3a builds private photos on its store,
+  typing, metadata removal, serving rules and cap. Stage 56 step 6 (a customer's upload) is not a
+  need: step 3a opens its own photo upload door, and whichever of the two is built second reuses the
+  other's checks.
 - Stage 41 and ADR 0448 (built), stage 83 step 2's coach reach (decision 8) for the coach's writes.
 
 ## Migrations and numbers
 
-No core migration expected: the new objects are the pack's and come from the reconciler. If a
-platform change needs one, it takes the next free number at build time. ADR 1190 (training types,
+No core migration expected for steps other than 3a: the new objects are the pack's and come from the
+reconciler. *Amended 2026-12-09:* step 3a needs one core migration (`core_photo`,
+`core_photo_share`, the deletion trigger and the share's index), which takes the next free number
+at build time. ADR 1191 is step 3a's (private photos). ADR 1190 (training types,
 progressions, assessments and the picture: Programs' second ADR, amending 0448), and 1191 to 1194 if
 a step needs its own.
 
@@ -444,6 +616,7 @@ builds with.
 | 1 | Training types and body areas | Programs, bank block |
 | 2 | Progressions and each person's step | Programs, session blocks |
 | 3 | Assessments and results | Programs, session blocks |
+| 3a | Progress photos (private photos, a photo kind of assessment) | `packages/core` (photos, seam, route, erase), `packages/db`, `packages/ui` capture part, Programs, session blocks, Person page |
 | 4 | Loading a program as data (phases, aims, intensity, `programWrite`) | Programs, builder |
 | 5 | The intended balance | Programs, settings |
 | 6 | The program's picture (A to E) | Programs, `packages/ui` chart parts, builder |
@@ -460,7 +633,9 @@ builds with.
 | 17 | Planned: coach development and hiring | Programs |
 | 18 | Planned: the assistant checks a draft before publishing | Programs, approvals |
 
-Steps 1 to 3 touch the layout and the session blocks: one after the other. Step 5 can run beside
+Steps 1 to 3 touch the layout and the session blocks: one after the other. Step 3a follows step 3
+(it adds a kind of assessment and the session blocks' photo item) and can run beside step 4 and
+after it. Step 5 can run beside
 2 to 4. Step 12 can run as soon as step 2 and stage 83 step 5 are built.
 
 ### The planned uses (steps 13 to 18)
@@ -494,6 +669,15 @@ mockup and the owner's agreement. What each is, from the decisions above:
 - **A position is one row per person and progression, and its history is its moves.**
 - **A member moves their own step up one, or back one;** any other change is a coach's.
 - **A result never moves a step** (decision 4: it only measures).
+- **A photo is in core, not a Programs record, and a photo assessment writes no result row,** so
+  that nothing which reads records or results can reach a photo (decision 22).
+- **A coach-taken photo is the member's, shared with its taker until the member unshares it,** and
+  the taker may delete it while shared (decision 21; the reading the owner is asked to confirm).
+- **A share is with a staff account that coaches the member,** and the coach is told by a notice
+  with no picture.
+- **No photo for or by an AI,** for staff or members alike, and none on MCP: stricter than decision
+  22, which names staff.
+- **A photo read is a 60-second ticket for one viewer;** photos count towards the file storage cap.
 - **Intensity as a percentage of the person's latest 1RM result,** worked out for them in the
   session, kept as a percentage in the plan.
 - **Charts are read operations, not dashboards,** because a program's plan is inside its layout and
@@ -512,16 +696,28 @@ mockup and the owner's agreement. What each is, from the decisions above:
 - **Percent-of-1RM without a 1RM result** shows a percentage only; members see no kilograms until
   they are tested.
 - **Comparing coaches** is sensitive; the capability view is behind its own permission.
+- **A phone can keep what an app shows it** (a screenshot, an operating system's own caches). The
+  app keeps no copy and asks the system not to cache; a screenshot is the person's own act, and
+  is not prevented.
+- **The first customer upload door** widens what the host takes from the public internet; it takes
+  only pictures of a signed-in member's own, typed from the bytes and with metadata removed, within
+  the cap.
 
 ## Status
 
 Spec agreed (2026-12-09). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
+
+Amended 2026-12-09: the owner added progress photos as step 3a, after assessments (decisions 19
+to 22); no other step's number or needs changed.
 
 - **Step 1** — not built — needs: the program text form removed (branch `programs-no-text`) — Training types and body areas
 
 - **Step 2** — not built — needs: step 1 — Progressions and each person's step
 
 - **Step 3** — not built — needs: step 2 — Assessments and results
+
+- **Step 3a** — not built — needs: step 3, stage 56 step 3 — Progress photos (private photos in
+  core, a photo kind of assessment, upload-only capture): added 2026-12-09, decisions 19 to 22
 
 - **Step 4** — not built — needs: step 3 — Loading a program as data
 
@@ -555,4 +751,10 @@ Spec agreed (2026-12-09). Each build step changes its own line here (CONTRIBUTIN
 
 ## Questions for the owner
 
-None open. His answers are decisions 14 to 18 under "Decided by the owner".
+His answers to the first five are decisions 14 to 18 under "Decided by the owner". One is open,
+from the 2026-12-09 amendment:
+
+1. **A photo a coach takes** (decision 21): it belongs to the member and is shared with the coach
+   who took it until the member unshares it, and the member sees who took it. The coach who took it
+   may delete it while it is still shared with them. Is that right? Step 3a builds it this way unless
+   he says otherwise.
