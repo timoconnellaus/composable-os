@@ -1,0 +1,13 @@
+{
+  "name": "bookings-native-check-in",
+  "pack": "bookings",
+  "skin": "native",
+  "operations": ["me.code", "x.bookings.mine", "me.pin.set"],
+  "files": ["my-code-view.tsx", "pin-view.tsx", "LICENSE"],
+  "dependsOn": ["bookings-native-parts", "native-base"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*"
+  },
+  "noPurchase": true
+}
