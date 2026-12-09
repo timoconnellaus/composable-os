@@ -2,7 +2,7 @@
   "about": [
     "What the parts checks need besides each part's code link (stage 95; ADR 1210). The links themselves are FigCraft's Code Connect: in the library, and in design/figcraft.connect.json and design/figcraft.native.connect.json (codeConnect.export's format), which hold the links of parts not built yet until codeConnect.import loads them into the library.",
     "axes: how a variant property reaches the code when it is not a prop of the same name. as=width: the frame's width; as=text: the part's words; as=pseudo: a browser state (hover, focus) or the part at rest; as=data: the part with other data, no prop of its own; as=parent: a prop of the part it sits in; as=inside: the part it sits in; as=method: a method of the export (toast.success).",
-    "props: a variant property's prop when the names differ. parts: by a part's name, its own axes, and values that set several props ({prop: value}) or leave the prop out (null), which a code link's values (design value to code value) cannot say. alone: true for a part that is drawn alone though its name starts with another export of its file (BarCell beside Bar), which the parts page would otherwise draw it inside. viewport: the window's width for a part drawn for one width (ToCheckItem / phone). words: \"in order\" for a part whose words sit before its field (a cell's label over the number typed under it): its first words are then the first of the two, where a field's own words otherwise come first.",
+    "props: a variant property's prop when the names differ. parts: by a part's name, its own axes, and values that set several props ({prop: value}) or leave the prop out (null), which a code link's values (design value to code value) cannot say. alone: true for a part that is drawn alone though its name starts with another export of its file (BarCell beside Bar), which the parts page would otherwise draw it inside. viewport: the window's width for a part drawn for one width (ToCheckItem / phone). words: \"in order\" for a part whose words sit before its field (a cell's label over the number typed under it): its first words are then the first of the two, where a field's own words otherwise come first. slot: the data-slot of the element that draws the part's box, when it is not the one named for the part (Sidebar's box is its sidebar-container, inside the element that keeps its place in the page).",
     "designOnly: a part with no code part, and why. codeOnly: a component packages/ui or blocks/native-base exports that has no part of its own in the library, and why."
   ],
   "axes": {
@@ -114,6 +114,9 @@
           "primary": null,
           "quiet": {
             "quiet": true
+          },
+          "destructive": {
+            "destructive": true
           }
         },
         "state": {
@@ -468,6 +471,43 @@
           "as": "width",
           "desktop": 1024,
           "phone": 390
+        }
+      }
+    },
+    "Native / Text": {
+      "values": {
+        "weight": {
+          "regular": null,
+          "semibold": "semibold"
+        },
+        "fit": {
+          "fill": null,
+          "hug": "hug"
+        }
+      }
+    },
+    "Sidebar": {
+      "axes": {
+        "state": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/sidebar.tsx#SidebarProvider"
+        }
+      },
+      "props": {
+        "state": "open"
+      },
+      "values": {
+        "state": {
+          "expanded": true,
+          "collapsed": false
+        }
+      },
+      "slot": "sidebar-container"
+    },
+    "ShiftCard": {
+      "axes": {
+        "state": {
+          "as": "prop"
         }
       }
     }
