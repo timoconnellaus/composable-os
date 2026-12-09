@@ -28,6 +28,9 @@ are laid out). An area is a page, with the office and the crew app together.
 Each flow is a section. Inside it, **Options** holds the main screen as two or three options
 (frames "A · …", "B · …") and **Flow** the recommended option with its states.
 
+Each office flow also has **Dark**: its main state in dark, desktop and phone ("… · dark",
+pictures ending `-dark.png` and `-dark-phone.png`). The crew app has no dark yet.
+
 Each frame's picture is in the area's folder as `<area>/<flow>-<frame-name-in-kebab>.png`; a crew
 app flow's pictures start with `crew-`.
 

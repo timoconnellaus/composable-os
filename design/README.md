@@ -198,6 +198,11 @@ one for each flow, stay beside them until the owner removes them.
   difference.
 - A cell that holds a value or a dash is its own small part (`SheetCell`, `empty`), so a row is one
   component whatever its cells hold.
+- A component carries no brand and no theme of its own: a mode set on a component goes with every
+  copy and beats the screen's. The member's shell was set to Gym, so the member's app drew in the
+  product's navy and lime whatever the screen said. On the Components page the section a part sits in
+  sets the brand it is shown in ("Staff parts" Gym, "Member app parts" and "Website parts" the
+  customer's), so one mode on a screen's frame restyles everything in it.
 - A variable mode is set on a screen's frame and nowhere inside it. A mode left on an inner layer,
   even the same mode, makes two copies of one part look different to the tool.
 - A hand-drawn copy of a library part is swapped for the part: a switch between views is
@@ -254,6 +259,10 @@ one for each flow, stay beside them until the owner removes them.
   action in its header and the item's in its pane.
 - Dark is a mode of the same components. The library's "Components · Dark" page is made by script:
   an instance of every component on "Components", in a frame set to Dark. Nothing is drawn there.
+  A product's office flows each have a section **Dark**: the flow's main state, desktop and phone,
+  duplicated by script and set to Theme Dark (frames "… · dark"). Nothing is changed in the copy,
+  and it is made again when the light frame changes. A `Paper` in it stays Light: it is the
+  document the customer receives, which has no dark.
 - A product has one sample story, `apps/<product>/story.md`: its people, places, days and
   numbers. Every screen shows that story. A flow drawn for staff and for the customer shows one
   event: the same class, time, reason and people. The screen behind a dialog shows the state before
