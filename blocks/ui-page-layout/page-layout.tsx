@@ -19,6 +19,7 @@ import { ChevronLeftIcon as BackIcon } from "lucide-react";
 import { Slot } from "radix-ui";
 import {
   type ComponentProps,
+  type CSSProperties,
   createContext,
   type ReactNode,
   type RefObject,
@@ -34,6 +35,15 @@ const WIDTHS = {
   full: "max-w-7xl",
   /** Edge to edge, for tables. */
   fluid: "",
+} as const;
+/** The same widths as a length, for the header's padding (it centres its rows in that width). */
+const MAX_WIDTHS = {
+  sm: "42rem",
+  md: "48rem",
+  lg: "56rem",
+  xl: "64rem",
+  full: "80rem",
+  fluid: "100%",
 } as const;
 export type PageWidth = keyof typeof WIDTHS;
 
@@ -93,33 +103,21 @@ export function PageLayout({
   const ownRef = useRef<HTMLDivElement>(null);
   const max = WIDTHS[width];
   return (
-    <div className={cn("flex h-full min-h-0 flex-col", className)} data-testid="page">
-      <header className="z-10 shrink-0 border-b bg-background" data-testid="page-header">
-        <div className={cn("mx-auto grid w-full gap-2 px-4 pt-3 pb-3 sm:px-6", max)}>
-          {back}
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
-            <h1
-              className="min-w-0 truncate text-xl font-semibold tracking-tight outline-none sm:text-2xl"
-              tabIndex={-1}
-              data-page-title
-            >
-              {title}
-            </h1>
-            {count}
-            {titleAddon}
-            {actions && (
-              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{actions}</div>
-            )}
-          </div>
-          {description && <div className="text-sm text-muted-foreground">{description}</div>}
-          {tabs}
-          {toolbar && (
-            <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="page-toolbar">
-              {toolbar}
-            </div>
-          )}
-        </div>
-      </header>
+    <div
+      className={cn("flex h-full min-h-0 flex-col", className)}
+      style={{ "--page-max": MAX_WIDTHS[width] } as CSSProperties}
+      data-testid="page"
+    >
+      <PageHeader
+        title={title}
+        count={count}
+        description={description}
+        titleAddon={titleAddon}
+        back={back}
+        actions={actions}
+        tabs={tabs}
+        toolbar={toolbar}
+      />
       {scroll === "body" ? (
         <ScrollingBody ref={bodyRef ?? ownRef} className={bodyClassName} max={max}>
           {children}
@@ -131,6 +129,80 @@ export function PageLayout({
       )}
       {footer}
     </div>
+  );
+}
+
+export interface PageHeaderProps {
+  title: ReactNode;
+  /** A live total next to the title (see PageCount). */
+  count?: ReactNode;
+  /** A line under the title. */
+  description?: ReactNode;
+  /** Elements right after the title, e.g. the saved views menu. */
+  titleAddon?: ReactNode;
+  /** A back link above the title: a PageBack. */
+  back?: ReactNode;
+  /** Right-aligned header actions. */
+  actions?: ReactNode;
+  /** A header row under the title: tabs. */
+  tabs?: ReactNode;
+  /** The last header row: filters, column picker, quick filters. */
+  toolbar?: ReactNode;
+  className?: string;
+}
+
+/**
+ * The page's head (the library's PageHeader): back link, title with its count and addon, actions,
+ * a line under the title, then tabs and toolbar rows. It never scrolls away. Its rows are centred
+ * in the page's width (PageLayout's `--page-max`) by its own padding, so its box is the design's:
+ * the fill, the line under it, the padding and the gap. A long title wraps beside the actions,
+ * which stay at the top.
+ */
+export function PageHeader({
+  title,
+  count,
+  description,
+  titleAddon,
+  back,
+  actions,
+  tabs,
+  toolbar,
+  className,
+}: PageHeaderProps) {
+  return (
+    <header
+      data-slot="page-header"
+      className={cn(
+        "z-10 grid shrink-0 gap-2 border-b bg-background px-[max(1rem,calc((100%-var(--page-max,80rem))/2))] py-3 sm:px-[max(1.5rem,calc((100%-var(--page-max,80rem))/2))]",
+        className,
+      )}
+      data-testid="page-header"
+    >
+      {back}
+      <div className="flex min-w-0 items-center gap-2">
+        <h1
+          className="min-w-0 text-xl font-semibold tracking-tight break-words outline-none sm:text-2xl"
+          tabIndex={-1}
+          data-page-title
+        >
+          {title}
+        </h1>
+        {count}
+        {titleAddon}
+        {actions && (
+          <div className="ml-auto flex shrink-0 items-center justify-end gap-2 self-start">
+            {actions}
+          </div>
+        )}
+      </div>
+      {description && <div className="text-sm text-muted-foreground">{description}</div>}
+      {tabs}
+      {toolbar && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="page-toolbar">
+          {toolbar}
+        </div>
+      )}
+    </header>
   );
 }
 
@@ -206,14 +278,13 @@ export function SaveBar({
   if (!dirty) return null;
   return (
     <section
-      className="shrink-0 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      data-slot="save-bar"
+      className="flex shrink-0 flex-wrap items-center gap-2 border-t bg-background px-[max(1rem,calc((100%-64rem)/2))] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-[max(1.5rem,calc((100%-64rem)/2))]"
       aria-label="Unsaved changes"
       data-testid="save-bar"
     >
-      <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-2 px-4 py-3 sm:px-6">
-        <span className="text-sm text-muted-foreground">{message}</span>
-        <div className="ml-auto flex items-center gap-2">{children}</div>
-      </div>
+      <span className="text-sm text-muted-foreground">{message}</span>
+      <div className="ml-auto flex items-center gap-2">{children}</div>
     </section>
   );
 }

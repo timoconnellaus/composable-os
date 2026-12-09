@@ -15,14 +15,14 @@ export interface TradeAppProps {
 export function TradeApp({ tabs = "crew", screen, tabBarOnChange, tabBarCurrent }: TradeAppProps) {
   return (
     <View style={styles.root}>
-      {/* The phone draws its own status bar. */}
+      {/* On the action that raises it: The phone draws its own status bar. */}
       <View style={styles.screen}>{screen}</View>
       {tabs === "crew" ? (
         <TabBar tabs={tradeAppTabs.crew} current={tabBarCurrent} onChange={tabBarOnChange} />
       ) : (
         <TabBar tabs={tradeAppTabs.store} current={tabBarCurrent} onChange={tabBarOnChange} />
       )}
-      {/* The phone draws its own home indicator. */}
+      {/* On the action that raises it: The phone draws its own home indicator. */}
     </View>
   );
 }
