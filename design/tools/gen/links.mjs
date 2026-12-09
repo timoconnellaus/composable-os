@@ -19,8 +19,16 @@ export function readConnect(root = ROOT) {
   // The parts this tool has written, by the layer they came from.
   out.regions = new Map();
   for (const r of findRegions(null)) {
-    const name = r.spec.name ?? r.body.match(/export function (\w+)/)?.[1];
-    if (name) out.regions.set(`${r.spec.file}#${r.spec.id}`, { name, file: r.file, spec: r.spec });
+    // A list part (the tabs of a tab bar) is a constant, not a function.
+    const list = r.body.match(/export const (\w+) = /)?.[1];
+    const name = list ?? r.spec.name ?? r.body.match(/export function (\w+)/)?.[1];
+    if (name)
+      out.regions.set(`${r.spec.file}#${r.spec.id}`, {
+        name,
+        file: r.file,
+        spec: r.spec,
+        list: Boolean(list),
+      });
   }
   return out;
 }
@@ -109,6 +117,7 @@ function generatedLink(doc, region, comp, set) {
     source: region.file,
     generated: true,
     spec: region.spec,
+    ...(region.list ? { list: true } : {}),
   };
 }
 

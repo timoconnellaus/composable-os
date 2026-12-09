@@ -1206,6 +1206,12 @@ function buildPart(ctx, n, el, parentLayout) {
   el.tag = "part";
   el.link = link;
   el.component = info.name;
+  // A part that is a list of entries (the tabs of a tab bar) is data: its variant's list.
+  if (link.list) {
+    el.list = { name: link.name, pick: Object.values(info.variant)[0] ?? null };
+    el.values = {};
+    return el;
+  }
   const defs = info.comp.props ?? {};
   const given = n.kind?.props ?? {};
   const values = {};
@@ -1370,6 +1376,37 @@ function buildPart(ctx, n, el, parentLayout) {
   }
   if (values.ariaLabel && !/\saria-label=/.test(el.template))
     el.template = el.template.replace(/^<([\w.]+)/, "<$1 aria-label={ariaLabel}");
+  // An entry of a list (a tab bar's tab) is an object, not an element: its words are keyed by the
+  // instance's name, and its key, where the design gives none, is that name's last part (else the
+  // words, as one name).
+  if (link.entry) {
+    for (const [prop, def] of Object.entries(defs)) {
+      if (def.type !== "text") continue;
+      const said = given[prop] ?? def.default;
+      if (KEY.test(n.name ?? "")) values[prop] = wordsExpr(ctx, n, n.name, said);
+      else if (ctx.opts.literal) values[prop] = { literal: String(said), todo: true };
+      else
+        fault(
+          ctx,
+          "text-not-key",
+          n,
+          `"${String(said).slice(0, 40)}" is the ${info.name}'s ${prop}: name the instance by its word key`,
+        );
+    }
+    delete values.ariaLabel;
+    if (!values.key) {
+      const said = Object.entries(defs).find(([, d]) => d.type === "text");
+      const words = said ? String(given[said[0]] ?? said[1].default ?? "") : "";
+      values.key = {
+        literal: KEY.test(n.name ?? "")
+          ? n.name.split(".").at(-1)
+          : camel(words || n.name || "entry"),
+      };
+    }
+    el.values = values;
+    el.tokens = [];
+    return el;
+  }
   el.values = values;
   // A part a press lands on (--press) takes the rest of its props from the hand-written export.
   if (ctx.mode === "component" && ctx.press.has(n.name ?? "")) {

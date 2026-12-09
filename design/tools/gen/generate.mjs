@@ -5,7 +5,7 @@ import { join, relative, resolve } from "node:path";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { addImport, build, buildSet, createContext, DRAWING, merge, pascal } from "./core.mjs";
 import { readConnect } from "./links.mjs";
-import { printMerged } from "./print.mjs";
+import { entryJs, printMerged } from "./print.mjs";
 import { componentOf, find, node, pageOf, pathOf, ROOT, readDocument, variable } from "./read.mjs";
 import { importsOf, regionsIn } from "./regions.mjs";
 
@@ -147,12 +147,51 @@ export function generateFrom(
     set = { trees: [tree], variants: [{ values: {} }], props: [], axes: [] };
   }
   if (set.trees.some((t) => !t)) return { code: null, faults: ctx.faults, name };
+  // A part that holds only entries (a tab bar's tabs, one list for each variant) is data.
+  if (
+    isComponent &&
+    set.trees.every((t) => t.children?.length && t.children.every((k) => k.link?.entry))
+  ) {
+    const code = assembleList(ctx, set, name, spec);
+    const out = code && format ? formatTsx(code, spec.out) : code;
+    return { code: out, faults: ctx.faults, name, platform, words: ctx.words, props: ctx.props };
+  }
   set.conditionsFor = (H, P) => conditions(set, H, P);
   const merged = merge(new Map(set.trees.map((t, i) => [i, t])));
   const body = printMerged(ctx, set, merged, new Set(set.trees.map((_, i) => i)), true);
   const code = assemble(ctx, set, name, body, spec);
   const out = format ? formatTsx(code, spec.out) : code;
   return { code: out, faults: ctx.faults, name, platform, words: ctx.words, props: ctx.props };
+}
+
+/**
+ * A list part as a constant: its entries, or for a set of one property each value's entries
+ * (tradeAppTabs.crew). Words come from the words module, so the list is read where it is drawn.
+ */
+function assembleList(ctx, set, name, spec) {
+  const constant = `${name[0].toLowerCase()}${name.slice(1)}`;
+  const list = (tree) => `[${tree.children.map((k) => entryJs(ctx, k)).join(", ")}]`;
+  const axes = Object.keys(set.variants[0]?.values ?? {});
+  if (axes.length > 1) {
+    ctx.faults.push({
+      kind: "variant-mismatch",
+      id: spec.id,
+      file: ctx.doc.file,
+      message: `"${name}" is a list with ${axes.length} properties: a list part has one, or none`,
+    });
+    return null;
+  }
+  const value = axes.length
+    ? `{\n${set.trees.map((t, i) => `  ${JSON.stringify(String(set.variants[i].values[axes[0]]))}: ${list(t)},`).join("\n")}\n}`
+    : list(set.trees[0]);
+  const lines = [];
+  for (const from of spec.shared ? [] : [...ctx.imports.keys()].sort()) {
+    const names = [...ctx.imports.get(from)].sort();
+    if (names.length) lines.push(`import { ${names.join(", ")} } from ${JSON.stringify(from)};`);
+  }
+  if (lines.length) lines.push("");
+  lines.push(`${spec.local ? "" : "export "}const ${constant} = ${value} as const;`, "");
+  return lines.join("\n");
 }
 
 const partCache = new Map();

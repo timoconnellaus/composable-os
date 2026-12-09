@@ -59,6 +59,8 @@ export function TabBar<K extends string>({
 
 const styles = StyleSheet.create({
   bar: {
+    // The bar spans its place, whatever the view that holds it aligns to.
+    alignSelf: "stretch",
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: theme.color.border,
     backgroundColor: theme.color.background,

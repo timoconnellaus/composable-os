@@ -171,7 +171,8 @@
       "name": "HomeIndicator",
       "notes": "The phone draws its own home indicator: there is no code for it.",
       "source": "",
-      "template": "the phone's own home indicator"
+      "template": "The phone draws its own home indicator.",
+      "drawnBy": "phone"
     },
     {
       "component": "Native / Icon / arrow-down",
@@ -556,7 +557,8 @@
       "name": "StatusBar",
       "notes": "The phone draws its own status bar: there is no code for it.",
       "source": "",
-      "template": "the phone's own status bar"
+      "template": "The phone draws its own status bar.",
+      "drawnBy": "phone"
     },
     {
       "component": "Native / Step",
@@ -635,9 +637,11 @@
       "importPath": "./native-base/tab-bar.tsx",
       "language": "react",
       "name": "TabBar",
-      "notes": "One entry of TabBar's tabs. icon (lucide) is optional and is not drawn in the designs.",
+      "notes": "One entry of TabBar's tabs, an object: its key is the design's, or the last part of the instance's word key. icon (lucide) is optional and is not drawn in the designs.",
       "source": "blocks/native-base/tab-bar.tsx",
-      "template": "{ key: …, label: {label} }"
+      "template": "{ key: {key}, label: {label} }",
+      "entry": true,
+      "supersedes": "{ key: …, label: {label} }"
     },
     {
       "component": "Native / TabBar",
