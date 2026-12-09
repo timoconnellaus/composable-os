@@ -771,6 +771,25 @@ describe("parts and overlays", () => {
     expect(keyed.code).toContain('empty={t("trade.jobs.empty")}');
   });
 
+  it("key words with no layer by their value when it is written as its key and words", () => {
+    const plain = gen(
+      [...cardParts, ...instance({ empty: "trade.jobs.empty: No jobs" })],
+      2,
+      {},
+      { connect: [card] },
+    );
+    expect(plain.faults).toEqual([]);
+    expect(plain.code).toContain('empty={t("trade.jobs.empty")}');
+    const withValues = gen(
+      [...cardParts, ...instance({ empty: "trade.jobs.emptyIn: No jobs in {place}" })],
+      2,
+      {},
+      { connect: [card] },
+    );
+    expect(withValues.faults).toEqual([]);
+    expect(withValues.code).toContain('empty={t("trade.jobs.emptyIn", { place })}');
+  });
+
   it("leave a slot of a part in a library part to its caller, the sample a picture of a use", () => {
     const layers = [
       ...cardParts,
