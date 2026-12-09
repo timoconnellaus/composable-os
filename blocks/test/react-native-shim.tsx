@@ -17,6 +17,7 @@ type Props = {
   disabled?: boolean;
   visible?: boolean;
   accessibilityValue?: { text?: string };
+  accessibilityState?: { checked?: boolean | "mixed"; selected?: boolean; expanded?: boolean };
   onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
   [key: string]: unknown;
 };
@@ -40,6 +41,15 @@ export const presses: { text: string; onPress: () => void; disabled: boolean }[]
 /** Each adjustable element last drawn, by its label: its value in words, and its actions. */
 export const adjustables = new Map<string, { value: string; act: (actionName: string) => void }>();
 
+/** What a screen reader hears of an element's state: ticked (or partly), selected, open. */
+function stateOf(state: Props["accessibilityState"]): Record<string, string> {
+  const said: Record<string, string> = {};
+  if (state?.checked !== undefined) said["data-checked"] = String(state.checked);
+  if (state?.selected !== undefined) said["data-selected"] = String(state.selected);
+  if (state?.expanded !== undefined) said["data-expanded"] = String(state.expanded);
+  return said;
+}
+
 function Host({ name, props }: { name: string; props: Props }) {
   const { testID, accessibilityRole, accessibilityLabel, accessibilityValue, children, onPress } =
     props;
@@ -57,6 +67,7 @@ function Host({ name, props }: { name: string; props: Props }) {
       ...(accessibilityRole ? { "data-role": accessibilityRole } : {}),
       ...(accessibilityLabel ? { "data-label": accessibilityLabel } : {}),
       ...(accessibilityValue?.text ? { "data-value": accessibilityValue.text } : {}),
+      ...stateOf(props.accessibilityState),
       ...(onPress && !props.disabled ? { onClick: () => onPress() } : {}),
     },
     children,
@@ -70,6 +81,10 @@ export const SafeAreaView = (props: Props) => <Host name="safe-area" props={prop
 export const Modal = (props: Props) =>
   props.visible === false ? null : <Host name="modal" props={props} />;
 export const ActivityIndicator = () => <Host name="spinner" props={{}} />;
+export const Image = (props: Props) => {
+  const source = props.source as { uri?: string } | undefined;
+  return createElement("rn-image", { "data-uri": source?.uri ?? "" });
+};
 export const TextInput = (props: Props) => (
   <Host name="input" props={{ ...props, children: String(props.value ?? "") }} />
 );
