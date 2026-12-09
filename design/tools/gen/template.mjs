@@ -83,7 +83,10 @@ export function fill(template, values, { deep = false } = {}) {
       out += p.text;
       continue;
     }
-    const v = values[p.prop];
+    let v = values[p.prop];
+    // Words that only look like a number ("04", a phone number's start) are words, not a literal JS
+    // would read as octal.
+    if (v?.expr !== undefined && /^0\d+$/.test(v.expr)) v = { literal: v.expr };
     if (p.yes !== undefined) {
       out += v?.bool ? p.yes : p.no;
       continue;
@@ -110,6 +113,11 @@ export function fill(template, values, { deep = false } = {}) {
       continue;
     }
     if (v === undefined) continue;
+    // A hole already in braces (placeholder={placeholder}): words are a string there.
+    if (/=\{\s*$/.test(out) && v.expr === undefined && v.literal !== undefined) {
+      out += JSON.stringify(v.literal);
+      continue;
+    }
     if (v.literal !== undefined && SAFE_TEXT.test(v.literal)) out += v.literal;
     else if (v.expr !== undefined || v.literal !== undefined)
       out += `{${v.expr ?? JSON.stringify(v.literal)}}`;

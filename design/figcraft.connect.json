@@ -574,7 +574,8 @@
       "language": "react",
       "name": "Field",
       "source": "packages/ui/src/components/field.tsx",
-      "template": "<Field orientation={orientation}{invalid ? \" data-invalid='true'\" : \"\"}>\n  <FieldLabel htmlFor=\"…\">Name</FieldLabel>\n  <Input id=\"…\" />\n  <FieldDescription>What members see on the class.</FieldDescription>\n  <FieldError>Enter a number of seconds.</FieldError>\n</Field>"
+      "template": "<Field orientation={orientation}{invalid ? \" data-invalid='true'\" : \"\"}>{…}</Field>",
+      "supersedes": "<Field orientation={orientation}{invalid ? \" data-invalid='true'\" : \"\"}>\n  <FieldLabel htmlFor=\"…\">Name</FieldLabel>\n  <Input id=\"…\" />\n  <FieldDescription>What members see on the class.</FieldDescription>\n  <FieldError>Enter a number of seconds.</FieldError>\n</Field>"
     },
     {
       "component": "FieldDescription",
@@ -954,7 +955,7 @@
       "name": "PageHeader",
       "notes": "The page's head; PageLayout draws it above the page's body.",
       "source": "packages/ui/src/components/page-layout.tsx",
-      "template": "<PageHeader title={title} description={description} count={…} titleAddon={titleAddon} back={…} actions={…} tabs={tabs} toolbar={toolbar} />"
+      "template": "<PageHeader title={title} description={description} count={…} titleAddon={titleAddon} back={<PageBack href={…}><PageBackMark />{backLabel}</PageBack>} actions={…} tabs={tabs} toolbar={toolbar} />"
     },
     {
       "component": "PaneActions",
@@ -1473,9 +1474,9 @@
       "component": "Sheet",
       "importPath": "@composable-os/ui/components/sheet",
       "language": "react",
-      "name": "SheetContent",
+      "name": "Sheet",
       "source": "packages/ui/src/components/sheet.tsx",
-      "template": "<SheetContent side={side} showCloseButton={closeButton}>\n  <SheetHeader>\n    <SheetTitle>{title}</SheetTitle>\n    <SheetDescription>{description}</SheetDescription>\n  </SheetHeader>\n  <SheetBody>{content}</SheetBody>\n  <SheetFooter>\n    <Button>Apply</Button>\n    <SheetClose asChild><Button variant=\"outline\">Clear</Button></SheetClose>\n  </SheetFooter>\n</SheetContent>"
+      "template": "<Sheet open={…}>\n  <SheetContent side={side} showCloseButton={closeButton}>\n    <SheetHeader>\n      <SheetTitle>{title}</SheetTitle>\n      <SheetDescription>{description}</SheetDescription>\n    </SheetHeader>\n    <SheetBody>{content}</SheetBody>\n    <SheetFooter>{footer}</SheetFooter>\n  </SheetContent>\n</Sheet>"
     },
     {
       "component": "SheetClose",
