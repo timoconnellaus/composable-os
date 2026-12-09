@@ -521,7 +521,11 @@ not at all; each step prints its result (a created layer's id) as a line of JSON
 - A new app file adds the library first: `library.add {path: "design/library.figcraft"}`, then
   `library.place` or `library.import` for each component, and `library.setVariableMode` for dark.
 - After a change to the library: `codeConnect.export {path: "design/figcraft.connect.json"}` and
-  `library.publish`. App files take the change with `library.acceptUpdates`. A product's shell
+  `library.publish`. App files take the change with `library.acceptUpdates`, which gives the layers
+  of each changed part their library names back: put the product's word keys back with
+  `node design/tools/keys.mjs <file>` (or do both with `keys.mjs --accept <file>`). The names are
+  kept in `design/apps/<product>/keys.json`; after naming a new layer, `keys.mjs --save <file>`. An
+  icon button's label has no layer, so its instance carries the key. A product's shell
   file takes it first and is published again, then every flow file. `codeConnect.export` writes every
   link in the file: the `Native / …` ones go to `design/figcraft.native.connect.json` and the rest
   to `design/figcraft.connect.json`. Other files use the component, property and slot names, so

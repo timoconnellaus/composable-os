@@ -753,7 +753,7 @@ if (problems.length > 0) {
 if (behind.length > 0) {
   console.error(behind.join("\n"));
   console.error(
-    "\nAccept the library's updates in each file (library.acceptUpdates), or mend the link.",
+    "\nAccept the library's updates in each file and put its word keys back (node design/tools/keys.mjs --accept <file>), or mend the link.",
   );
 }
 if (uneven.length > 0) {
