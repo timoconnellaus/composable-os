@@ -2,7 +2,7 @@
   "about": [
     "What the parts checks need besides each part's code link (stage 95; ADR 1210). The links themselves are FigCraft's Code Connect: in the library, and in design/figcraft.connect.json and design/figcraft.native.connect.json (codeConnect.export's format), which hold the links of parts not built yet until codeConnect.import loads them into the library.",
     "axes: how a variant property reaches the code when it is not a prop of the same name. as=width: the frame's width; as=text: the part's words; as=pseudo: a browser state (hover, focus) or the part at rest; as=data: the part with other data, no prop of its own; as=parent: a prop of the part it sits in; as=inside: the part it sits in; as=method: a method of the export (toast.success).",
-    "props: a variant property's prop when the names differ. parts: by a part's name, its own axes, and values that set several props ({prop: value}) or leave the prop out (null), which a code link's values (design value to code value) cannot say.",
+    "props: a variant property's prop when the names differ. parts: by a part's name, its own axes, and values that set several props ({prop: value}) or leave the prop out (null), which a code link's values (design value to code value) cannot say. alone: true for a part that is drawn alone though its name starts with another export of its file (BarCell beside Bar), which the parts page would otherwise draw it inside.",
     "designOnly: a part with no code part, and why. codeOnly: a component packages/ui or blocks/native-base exports that has no part of its own in the library, and why."
   ],
   "axes": {
@@ -173,6 +173,43 @@
           }
         }
       }
+    },
+    "RadarChart": {
+      "axes": {
+        "axes": {
+          "as": "data"
+        }
+      }
+    },
+    "BarCell": {
+      "alone": true
+    },
+    "BarChart": {
+      "alone": true
+    },
+    "BarColumn": {
+      "alone": true
+    },
+    "HeatCell": {
+      "values": {
+        "level": {
+          "0": {
+            "level": 0
+          },
+          "1": {
+            "level": 1
+          },
+          "2": {
+            "level": 2
+          },
+          "3": {
+            "level": 3
+          },
+          "4": {
+            "level": 4
+          }
+        }
+      }
     }
   },
   "designOnly": {
@@ -267,6 +304,7 @@
     "packages/ui/src/components/tabs.tsx#TabsContent": "no look of its own",
     "packages/ui/src/components/tooltip.tsx#Tooltip": "no look of its own",
     "packages/ui/src/components/tooltip.tsx#TooltipProvider": "no look of its own",
-    "packages/ui/src/components/tooltip.tsx#TooltipTrigger": "no look of its own"
+    "packages/ui/src/components/tooltip.tsx#TooltipTrigger": "no look of its own",
+    "packages/ui/src/components/radar-chart.tsx#RadarMark": "drawn inside LegendKey (a radar line's mark in the chart's key)"
   }
 }

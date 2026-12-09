@@ -100,6 +100,7 @@ for (const { part, link } of linked) {
         width: plan.width,
         viewport: plan.viewport,
         native,
+        alone: plan.alone,
       })
       .catch((error) => ({ ok: false, error: String(error) }));
     if (!result.ok) {

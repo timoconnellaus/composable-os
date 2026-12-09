@@ -171,6 +171,11 @@ describe("auto layout", () => {
     );
     expect(r.code).toBeNull();
     expect(r.faults[0].kind).toBe("drawing");
+    // Every chart part is one, whatever its layers: its marks sit on a scale its code works out.
+    for (const name of ["MeasureRow", "HeatCell", "Tick", "LegendKey"]) {
+      const part = gen([{ id: 2, parent: 1, type: "component", name, width: 10, height: 10 }], 2);
+      expect(part.faults.map((f) => f.kind)).toEqual(["drawing"]);
+    }
   });
 });
 

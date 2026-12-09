@@ -50,6 +50,18 @@ app, a hand-written `<select>`, `<textarea>`, `<table>`, `<input>` or `<button>`
 error line (`role="alert"`, or words in the destructive colour) or an `aria-pressed` button
 (`scripts/check-shared-parts.mjs`), and a block whose `dependsOn` does not match its imports (`scripts/check-blocks.mjs`).
 
+## Charts
+
+A chart on a screen is drawn from the chart parts, as the design library draws it
+([`design/README.md`](../../design/README.md), Charts): `bar-chart` (`Bar`, `Tick`,
+`MeasureRow`, `LegendKey`, `BarColumn`, `BarChart`, `BarCell`), `heat-map` (`HeatCell`) and
+`radar-chart` (`RadarChart`, with `RadarMark` for its key). The screen works out each value's
+share of the scale (the value over the largest) and passes it as `share`, so every bar starts at
+zero; the parts draw it and say it: each figure is also there in words, a `BarChart` is a named
+list, and a `RadarChart` (up to three shapes: `current`, `earlier`, `intended`) carries its
+figures as a table for a screen reader. They are plain elements and SVG, with no chart library;
+`chart` (shadcn's, on Recharts) stays for the dashboards' charts.
+
 Money, dates and clock times are written with the display helpers (`formatMinor`, `formatDay`,
 `formatClock` and the rest, `packages/sdk/src/display.ts`, from `@composable-os/client`), never a
 formatter of the screen's own: `pnpm lint` refuses one (`scripts/check-display.mjs`).

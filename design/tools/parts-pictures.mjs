@@ -38,6 +38,7 @@ const code = readCode(linked.map((l) => l.link.ref).filter((r) => r && r !== "de
 
 const todo = [];
 const problems = [];
+let nothing = 0;
 for (const { part, link } of linked) {
   if (only.length && !only.includes(part.name)) continue;
   if (!link.ref || link.ref === "design-only" || link.ref.startsWith("npm:")) continue;
@@ -49,6 +50,12 @@ for (const { part, link } of linked) {
       node: library.nodes[variant.id],
       texts: textsOf(library.nodes, variant.id),
     };
+    // A part that is only its slots (BarChart) draws nothing until they are filled: there is no
+    // picture to take or to compare. Check 2 still measures it.
+    if (!(v.node?.width > 0 && v.node?.height > 0)) {
+      nothing++;
+      continue;
+    }
     const plan = propsFor(part, link, links, v, c);
     const label = part.name + labelOf(variant.values);
     if (plan.why) {
@@ -87,6 +94,7 @@ for (const t of todo) {
       width: t.plan.width,
       viewport: t.plan.viewport,
       native: t.part.platform === "native",
+      alone: t.plan.alone,
     })
     .catch((error) => ({ ok: false, error: String(error) }));
   if (!result.ok) {
@@ -199,6 +207,7 @@ console.log(
   "\n" +
     passed +
     " variants match, " +
+    (nothing ? nothing + " draw nothing of their own, " : "") +
     sorted.length +
     " fail (" +
     ((Date.now() - started) / 1000).toFixed(0) +
