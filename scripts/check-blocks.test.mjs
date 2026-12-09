@@ -35,6 +35,7 @@ test("a block that shows what the host worked out passes, words in its copy incl
 });
 
 test("a capacity check and a permission check fail too", () => {
+  assert.equal(lintSource("<div data-avatar={avatar} aria-total={n} />").length, 0);
   assert.equal(lintSource("if (event.placesLeft > 0) buy();")[0]?.rule, "capacity-check");
   assert.equal(lintSource("const canBuy = available >= quantity;")[0]?.rule, "capacity-check");
   assert.equal(lintSource('if (user.role === "admin") show();')[0]?.rule, "permission-check");

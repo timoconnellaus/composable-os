@@ -23,6 +23,7 @@
     "programs-progress/*.tsx",
     "programs-coach-client/*.tsx",
     "programs-history/*.tsx",
+    "programs-parts/*.tsx",
     "programs-screen-class/*.tsx"
   ]
 }

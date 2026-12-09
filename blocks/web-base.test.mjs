@@ -42,10 +42,15 @@ test("a component that imports one outside the base layer is refused", () => {
 
 test("an import a client app cannot have is refused", () => {
   assert.throws(
-    () =>
-      asBlock('import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";', { versions }),
+    () => asBlock('import { useThing } from "@composable-os/ui/hooks/use-thing";', { versions }),
     /which a client app does not have/,
   );
+  // A hook of the base layer is in the ui-hooks block.
+  const made = asBlock('import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";', {
+    versions,
+  });
+  assert.equal(made.text, 'import { useIsMobile } from "../ui-hooks/use-mobile.ts";');
+  assert.deepEqual(made.dependsOn, ["ui-hooks"]);
   assert.throws(
     () => asBlock('import { toast } from "sonner";', { versions }),
     /which packages\/ui does not depend on/,
@@ -63,7 +68,8 @@ test("every base-layer block is written whole, with what it needs", () => {
   // The select is drawn with Radix and lucide's icons: `cos add` says to install both.
   const select = JSON.parse(out.get("ui-select/block.json"));
   assert.deepEqual(Object.keys(select.packages), ["lucide-react", "radix-ui"]);
-  assert.deepEqual(select.dependsOn, ["ui-utils"]);
+  // It takes its id from the Field it is in (a label paired with its control).
+  assert.deepEqual(select.dependsOn, ["ui-field", "ui-utils"]);
 });
 
 test("the parts a screen is built from are all in the base layer", () => {

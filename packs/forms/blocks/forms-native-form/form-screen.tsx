@@ -58,7 +58,7 @@ function Choice({
   return (
     <Pressable
       accessibilityRole={several ? "checkbox" : "radio"}
-      accessibilityState={{ checked }}
+      aria-checked={checked}
       accessibilityLabel={label}
       onPress={onPress}
       style={[styles.option, checked ? styles.optionOn : null, invalid ? styles.invalid : null]}

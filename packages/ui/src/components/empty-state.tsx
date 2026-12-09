@@ -36,8 +36,8 @@ function EmptyState({
     >
       <EmptyHeader>
         {Icon ? (
-          <EmptyMedia variant="icon">
-            <Icon aria-hidden />
+          <EmptyMedia variant="icon" className="mb-0">
+            <Icon aria-hidden className="size-4" />
           </EmptyMedia>
         ) : null}
         <EmptyTitle className="text-base">{title}</EmptyTitle>

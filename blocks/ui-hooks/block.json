@@ -4,7 +4,9 @@
   "skin": "web",
   "operations": [],
   "files": [
+    "use-edit-in-place.ts",
     "use-forget-on-leave.ts",
+    "use-mobile.ts",
     "LICENSE"
   ],
   "dependsOn": [],

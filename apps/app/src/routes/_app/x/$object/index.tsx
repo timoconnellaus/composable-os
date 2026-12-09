@@ -1,6 +1,7 @@
 // Generic list page for an extension object (`/x/<extension>.<object>`): the same fixed header,
 // live count, virtualised DataTable, FilterBuilder, ColumnPicker and saved views as core lists,
 // driven by the field registry (schema.objects) and fed by record.list.
+
 import type { ObjectDefinition } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -9,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
+import { ListToolbar } from "@composable-os/ui/components/page-layout";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { BoxIcon, DownloadIcon, EllipsisIcon, PlusIcon, UploadIcon } from "lucide-react";
@@ -213,20 +215,32 @@ function ObjectList({ info }: { info: ObjectInfo }) {
         </>
       }
       toolbar={
-        <>
-          <FilterBuilder object={definition} value={view.state.filter} onChange={view.setFilter} />
-          <div className="flex-1" />
-          <ViewTypeSwitcher info={info} view={view} />
-          {type === "table" && (
-            <ColumnPicker
-              object={definition}
-              available={available}
-              value={view.state.columns}
-              onChange={view.setColumns}
-              required={[titleField]}
-            />
-          )}
-        </>
+        <ListToolbar
+          className="w-full"
+          filters={
+            <>
+              <FilterBuilder
+                object={definition}
+                value={view.state.filter}
+                onChange={view.setFilter}
+              />
+            </>
+          }
+          views={
+            <>
+              <ViewTypeSwitcher info={info} view={view} />
+              {type === "table" && (
+                <ColumnPicker
+                  object={definition}
+                  available={available}
+                  value={view.state.columns}
+                  onChange={view.setColumns}
+                  required={[titleField]}
+                />
+              )}
+            </>
+          }
+        />
       }
     >
       {type !== "table" ? (

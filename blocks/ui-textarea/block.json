@@ -8,6 +8,7 @@
     "LICENSE"
   ],
   "dependsOn": [
+    "ui-field",
     "ui-utils"
   ],
   "packages": {}

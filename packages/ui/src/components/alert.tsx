@@ -8,11 +8,9 @@ const alertVariants = cva(
     variants: {
       variant: {
         default: "bg-card text-card-foreground",
-        destructive:
-          "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 [&>svg]:text-current",
+        destructive: "bg-card text-destructive [&>svg]:text-current",
         // Ours, not shadcn's: something to look at before going on, not an error.
-        warning:
-          "border-amber-300 bg-amber-50 text-amber-900 *:data-[slot=alert-description]:text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200 dark:*:data-[slot=alert-description]:text-amber-200",
+        warning: "bg-card text-warning-foreground [&>svg]:text-current",
       },
     },
     defaultVariants: {
@@ -51,7 +49,7 @@ function AlertDescription({ className, ...props }: React.ComponentProps<"div">) 
     <div
       data-slot="alert-description"
       className={cn(
-        "col-start-2 grid justify-items-start gap-1 text-sm text-muted-foreground [&_p]:leading-relaxed",
+        "col-start-2 grid justify-items-start gap-1 text-sm leading-relaxed text-muted-foreground",
         className,
       )}
       {...props}
@@ -59,4 +57,15 @@ function AlertDescription({ className, ...props }: React.ComponentProps<"div">) 
   );
 }
 
-export { Alert, AlertDescription, AlertTitle };
+// Ours, not shadcn's: what a person can do about it, under the words (the library's Alert, action).
+function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-action"
+      className={cn("col-start-2 flex gap-2 pt-2", className)}
+      {...props}
+    />
+  );
+}
+
+export { Alert, AlertAction, AlertDescription, AlertTitle };

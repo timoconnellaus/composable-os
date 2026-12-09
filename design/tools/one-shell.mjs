@@ -63,7 +63,7 @@ function run(target, steps) {
   const failed = lines.find((line) => line.ok === false || line.error);
   if (failed)
     throw new Error(
-      String(failed.command) + " (step " + failed.step + "): " + String(failed.error).slice(0, 300),
+      `${String(failed.command)} (step ${failed.step}): ${String(failed.error).slice(0, 300)}`,
     );
   return lines.map((line) => line.result);
 }
@@ -172,7 +172,7 @@ function renderAll(target, state, dir) {
     }
     steps.push({
       command: "file.export",
-      params: { ids: [String(screen)], format: "png", scale: 1, path: join(dir, screen + ".png") },
+      params: { ids: [String(screen)], format: "png", scale: 1, path: join(dir, `${screen}.png`) },
     });
   }
   const copy = join(scratch, "render.figcraft");
@@ -183,7 +183,7 @@ function renderAll(target, state, dir) {
 function differs(a, b) {
   if (!existsSync(a) || !existsSync(b)) return "no picture";
   try {
-    execFileSync("magick", ["compare", "-metric", "AE", "-fuzz", fuzz + "%", a, b, "null:"], {
+    execFileSync("magick", ["compare", "-metric", "AE", "-fuzz", `${fuzz}%`, a, b, "null:"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -204,7 +204,7 @@ const set = Object.values(nodes).find(
   (node) => node.type === "componentSet" && node.name === setName && pageOf(node.id) != null,
 );
 if (!set || !componentsPage)
-  throw new Error('no component set "' + setName + '" or no page "Components"');
+  throw new Error(`no component set "${setName}" or no page "Components"`);
 const variants = set.children;
 const named = (id) => state.from(id, "name");
 const labels = (variant) =>
@@ -224,7 +224,7 @@ const struct = (slot) =>
     ? slot.children
         .map(
           (child) =>
-            named(child) + ":" + (nodes[nodes[nodes[child].kind?.component]?.parent]?.name ?? ""),
+            `${named(child)}:${nodes[nodes[nodes[child].kind?.component]?.parent]?.name ?? ""}`,
         )
         .join("|")
     : "";
@@ -248,8 +248,8 @@ for (const path of slotPaths) {
 }
 const mapPath = (path) => {
   for (const slot of contentSlots.keys()) {
-    if (path !== slot && (path + ".").startsWith(slot + "."))
-      return slot + "." + contentSlots.get(slot).index + path.slice(slot.length);
+    if (path !== slot && `${path}.`.startsWith(`${slot}.`))
+      return `${slot}.${contentSlots.get(slot).index}${path.slice(slot.length)}`;
   }
   return path;
 };
@@ -257,7 +257,7 @@ const at = (all, root, path) => {
   let id = root;
   for (const index of path === "" ? [] : path.split(".")) {
     id = all[id]?.children?.[Number(index)];
-    if (id == null) throw new Error("no layer at " + path);
+    if (id == null) throw new Error(`no layer at ${path}`);
   }
   return id;
 };
@@ -367,7 +367,7 @@ for (const [path, slot] of contentSlots) {
       users,
       common,
       across: hugs,
-      label: common[0] ?? "content " + (made.length + 1),
+      label: common[0] ?? `content ${made.length + 1}`,
       source,
     });
     for (const user of users) slot.component.set(user, frame);
@@ -382,13 +382,13 @@ for (const [path, slot] of contentSlots) {
   }
   for (const one of made) {
     let label = one.label;
-    for (let n = 2; seen.has(label); n++) label = one.label + " " + n;
+    for (let n = 2; seen.has(label); n++) label = `${one.label} ${n}`;
     seen.add(label);
     steps.push({
       command: "node.set",
       params: {
         id: String(one.frame),
-        name: made.length > 1 ? "for=" + label : product + " · " + slotName,
+        name: made.length > 1 ? `for=${label}` : `${product} · ${slotName}`,
       },
     });
   }
@@ -405,7 +405,7 @@ for (const [path, slot] of contentSlots) {
         command: "node.set",
         params: {
           id: String(combined.id ?? combined.set ?? combined.ids?.[0]),
-          name: product + " · " + slotName,
+          name: `${product} · ${slotName}`,
         },
       },
     ]);
@@ -430,7 +430,7 @@ const main = run(work, [
 run(work, [
   select(componentsPage),
   { command: "node.reparent", params: { ids: [String(main)], parent: String(componentsPage) } },
-  { command: "node.set", params: { id: String(main), name: setName + " (one)", x, y: 0 } },
+  { command: "node.set", params: { id: String(main), name: `${setName} (one)`, x, y: 0 } },
 ]);
 {
   const now = read(work).nodes;
@@ -463,8 +463,8 @@ run(work, [
       params: { component: String(component), parent: String(target) },
     });
   }
-  const made = run(work, steps).filter((result, i) => steps[i].command === "instance.create");
-  const fills = made.filter((result, i) => ![...contentSlots.values()][i].made[0].across);
+  const made = run(work, steps).filter((_result, i) => steps[i].command === "instance.create");
+  const fills = made.filter((_result, i) => ![...contentSlots.values()][i].made[0].across);
   run(work, [
     select(componentsPage),
     ...fills.map((result) => ({
@@ -522,7 +522,7 @@ const boxes = keep
 const fresh = keep
   ? placed
   : run(work, createSteps)
-      .filter((result, i) => createSteps[i].command === "instance.create")
+      .filter((_result, i) => createSteps[i].command === "instance.create")
       .map((result) => result.id);
 if (keep)
   run(
@@ -622,8 +622,8 @@ placed.forEach((old, n) => {
   const swapped = [];
   const inSlot = (path) =>
     [...contentSlots.keys()].some(
-      (slot) => (path + ".").startsWith(slot + ".") && !mine.slots.has(slot),
-    ) || screenSlots.some((slot) => !contentSlots.has(slot) && (path + ".").startsWith(slot + "."));
+      (slot) => `${path}.`.startsWith(`${slot}.`) && !mine.slots.has(slot),
+    ) || screenSlots.some((slot) => !contentSlots.has(slot) && `${path}.`.startsWith(`${slot}.`));
   const apply = (path, wanted, was) => {
     // A slot one variant fills and another leaves as the library has it: nothing below it is state.
     if (inSlot(path)) return;
@@ -644,7 +644,7 @@ placed.forEach((old, n) => {
         wanted: { ...wanted, component: undefined },
         was,
       });
-    } else if (swapped.some((top) => (path + ".").startsWith(top + ".")))
+    } else if (swapped.some((top) => `${path}.`.startsWith(`${top}.`)))
       third.push({ below: true, instance, path, wanted: { ...wanted, component: undefined }, was });
     else setOn(second, at(now, root, path), wanted, was);
     // A swap gives the layers below new ids: what is set on them, and the swapped layer's own values, waits a pass.
@@ -700,13 +700,13 @@ placed.forEach((old, n) => {
     const wanted = mine.slots.get(path).children;
     const was = base.slots.get(path).children;
     wanted.forEach((child, i) => {
-      stateOf(at(now, root, path + "." + i), nodes[child], nodes[was[i]], second);
+      stateOf(at(now, root, `${path}.${i}`), nodes[child], nodes[was[i]], second);
     });
   }
   for (const [path, slot] of contentSlots) {
     if (owned.has(path) || !mine.slots.has(path)) continue;
     const component = slot.component.get(variant);
-    const holder = at(now, root, path + "." + slot.index);
+    const holder = at(now, root, `${path}.${slot.index}`);
     if (component !== slot.inMain)
       second.push({
         command: "instance.swap",
@@ -735,7 +735,7 @@ for (const step of third) {
     inner.push(step);
     continue;
   }
-  const holder = at(now, rootOf2(now, step.instance), step.path + "." + step.index);
+  const holder = at(now, rootOf2(now, step.instance), `${step.path}.${step.index}`);
   step.wanted.forEach((child, i) => {
     const target = now[holder].children[i];
     const wanted = nodes[child];
@@ -776,16 +776,16 @@ const gone = run(work, [
   { command: "node.set", params: { id: String(main), name: setName } },
 ])[1];
 if ((gone?.orphaned ?? []).length > 0)
-  throw new Error(gone.orphaned.length + " instances would lose their component");
+  throw new Error(`${gone.orphaned.length} instances would lose their component`);
 
 renderAll(work, state, join(scratch, "after"));
 const changed = [];
 for (const screen of state.screens) {
   const said = differs(
-    join(scratch, "before", screen + ".png"),
-    join(scratch, "after", screen + ".png"),
+    join(scratch, "before", `${screen}.png`),
+    join(scratch, "after", `${screen}.png`),
   );
-  if (said) changed.push(nodes[screen].name + " (" + said + ")");
+  if (said) changed.push(`${nodes[screen].name} (${said})`);
 }
 if (changed.length > 0) {
   if (process.env.SHELL_KEEP) {

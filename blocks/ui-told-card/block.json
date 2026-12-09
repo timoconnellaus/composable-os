@@ -1,0 +1,14 @@
+{
+  "name": "ui-told-card",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "told-card.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

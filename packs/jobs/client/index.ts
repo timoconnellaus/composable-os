@@ -1,0 +1,350 @@
+// The Jobs pack's headless entry (stage 96 step 3): hooks over the typed client and plain functions
+// that arrange what the host gave, no markup. A client app imports it as
+// `@composable-os/pack-jobs/client` and hands it its client; the Jobs blocks render what it returns.
+// Web and native share this logic, not their screens (ADR 0403).
+//
+// As every pack's entry: the operations are typed from the pack's own tool schemas, it takes the
+// client and the app's `useQuery` and `useMutation` as arguments (no React or TanStack import),
+// and it holds no rules. Whether a visit can be booked or moved (nobody in two places at once, who
+// is qualified, who may roster) is the host's: a block shows the host's answer and its refusal,
+// never works one out. Who works when is Rostering's roster (a crew place is a shift on it, ADR
+// 0621), read through Rostering's own hooks.
+import {
+  addDays,
+  type ClientHolding,
+  dateIn,
+  momentAt,
+  type PackClient,
+  packHooks,
+  type UseMutation,
+  type UseQuery,
+} from "@composable-os/client";
+import type { z } from "@composable-os/sdk";
+import type {
+  assignCrew,
+  bookVisit,
+  cancelVisit,
+  jobSummary,
+  moveVisit,
+  removeCrew,
+} from "../tools.ts";
+
+type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
+  input: z.input<T["input"]>;
+  output: z.output<T["output"]>;
+};
+
+/** A record as core's record.list answers it. */
+export interface ListedRecord {
+  id: string;
+  title?: string | null;
+  values: Record<string, unknown>;
+}
+
+/** The operations this entry calls, as the generated client types them. */
+export type JobsOperations = {
+  "record.list": {
+    kind: "query";
+    input: {
+      object: string;
+      filter?: unknown;
+      sort?: { field: string; direction?: "asc" | "desc" };
+      limit?: number;
+      cursor?: string;
+      fields?: string[];
+    };
+    output: { items: ListedRecord[]; nextCursor: string | null };
+  };
+  "x.jobs.jobSummary": { kind: "query" } & Io<typeof jobSummary>;
+  "x.jobs.bookVisit": { kind: "mutation" } & Io<typeof bookVisit>;
+  "x.jobs.moveVisit": { kind: "mutation" } & Io<typeof moveVisit>;
+  "x.jobs.cancelVisit": { kind: "mutation" } & Io<typeof cancelVisit>;
+  "x.jobs.assignCrew": { kind: "mutation" } & Io<typeof assignCrew>;
+  "x.jobs.removeCrew": { kind: "mutation" } & Io<typeof removeCrew>;
+};
+
+type Name = keyof JobsOperations & string;
+type In<N extends Name> = JobsOperations[N]["input"];
+type Out<N extends Name> = JobsOperations[N]["output"];
+
+export type JobsClient = PackClient<JobsOperations>;
+export type BookVisitInput = In<"x.jobs.bookVisit">;
+export type BookVisitAnswer = Out<"x.jobs.bookVisit">;
+export type MoveVisitInput = In<"x.jobs.moveVisit">;
+export type MoveVisitAnswer = Out<"x.jobs.moveVisit">;
+export type JobSummary = Out<"x.jobs.jobSummary">;
+
+/** The visit object's name on the host. */
+export const VISIT_OBJECT = "jobs.visit";
+
+/** A visit's states that still happen (booked, on the way, on site). */
+export const VISIT_OPEN_STATES = ["booked", "on_the_way", "on_site"] as const;
+
+// --- Plain functions ---------------------------------------------------------------------------------
+
+/** A visit record's values as the schedule reads them. */
+export interface Visit {
+  id: string;
+  title: string | null;
+  starts: string | null;
+  ends: string | null;
+  zone: string | null;
+  arrivalWindow: string | null;
+  state: string | null;
+  job: string | null;
+}
+
+/** A visit as record.list answers it, read into its fields. */
+export function visitOf(record: ListedRecord): Visit {
+  const v = record.values;
+  const str = (x: unknown) => (typeof x === "string" && x.length ? x : null);
+  const ref = (x: unknown) =>
+    str(x) ?? (x && typeof x === "object" && "id" in x ? str((x as { id: unknown }).id) : null);
+  return {
+    id: record.id,
+    title: str(v.title),
+    starts: str(v.starts),
+    ends: str(v.ends),
+    zone: str(v.zone),
+    arrivalWindow: str(v.arrivalWindow),
+    state: str(v.state),
+    job: ref(v.job),
+  };
+}
+
+/**
+ * The visits that start between two local dates in a zone (from inclusive, to exclusive), the
+ * cancelled left out, as record.list's input.
+ */
+export function visitsBetween(from: string, to: string, zone: string): In<"record.list"> {
+  return {
+    object: VISIT_OBJECT,
+    filter: {
+      and: [
+        { field: "starts", op: "gte", value: momentAt(from, 0, 0, zone) },
+        { field: "starts", op: "lt", value: momentAt(to, 0, 0, zone) },
+        { field: "state", op: "neq", value: "cancelled" },
+      ],
+    },
+    sort: { field: "starts", direction: "asc" },
+    limit: 200,
+  };
+}
+
+/** The job object's name on the host, and its pipeline stages'. */
+export const JOB_OBJECT = "jobs.job";
+export const STAGE_OBJECT = "jobs.stage";
+
+/** The open jobs, most recently changed first, as record.list's input. */
+export function openJobs(limit = 200): In<"record.list"> {
+  return {
+    object: JOB_OBJECT,
+    filter: { field: "status", op: "eq", value: "open" },
+    sort: { field: "updatedAt", direction: "desc" },
+    limit,
+  };
+}
+
+/** Every pipeline stage in order, as record.list's input. */
+export function jobStages(): In<"record.list"> {
+  return { object: STAGE_OBJECT, sort: { field: "position", direction: "asc" }, limit: 200 };
+}
+
+/** An open job as the work orders list reads it. */
+export interface WorkOrder {
+  id: string;
+  title: string;
+  stage: string | null;
+  customer: string | null;
+  organisation: string | null;
+  site: string | null;
+}
+
+/** One stage's open jobs on the work orders list. */
+export interface WorkOrderGroup {
+  id: string;
+  label: string;
+  jobs: WorkOrder[];
+}
+
+const refOf = (x: unknown): string | null =>
+  typeof x === "string" && x.length
+    ? x
+    : x && typeof x === "object" && "id" in x && typeof (x as { id: unknown }).id === "string"
+      ? (x as { id: string }).id
+      : null;
+
+/** A job as record.list answers it, read into what the list shows. */
+export function workOrderOf(record: ListedRecord): WorkOrder {
+  const v = record.values;
+  const title = record.title ?? (typeof v.title === "string" ? v.title : "");
+  return {
+    id: record.id,
+    title,
+    stage: refOf(v.stage),
+    customer: refOf(v.customer),
+    organisation: refOf(v.organisation),
+    site: refOf(v.site),
+  };
+}
+
+/**
+ * The open jobs by stage, in the stages' order: a stage with none is left out, and jobs whose
+ * stage the host did not list come last, under the stage's id. The host decides the stages and
+ * which jobs are open; this only arranges its answer.
+ */
+export function workOrderGroups(jobs: ListedRecord[], stages: ListedRecord[]): WorkOrderGroup[] {
+  const byStage = new Map<string, WorkOrder[]>();
+  for (const job of jobs.map(workOrderOf)) {
+    const key = job.stage ?? "";
+    byStage.set(key, [...(byStage.get(key) ?? []), job]);
+  }
+  const out: WorkOrderGroup[] = [];
+  for (const stage of stages) {
+    const listed = byStage.get(stage.id);
+    if (!listed?.length) continue;
+    const name = stage.values.name;
+    out.push({
+      id: stage.id,
+      label: typeof name === "string" ? name : (stage.title ?? ""),
+      jobs: listed,
+    });
+    byStage.delete(stage.id);
+  }
+  for (const [id, listed] of byStage) out.push({ id: id || "none", label: "", jobs: listed });
+  return out;
+}
+
+/** The local dates of a week from its Monday: Monday to Friday unless told. */
+export function weekDates(monday: string, days = 5): string[] {
+  return Array.from({ length: days }, (_, i) => addDays(monday, i));
+}
+
+/** A roster shift, as far as the schedule reads one (Rostering's RosterShift). */
+export interface ScheduleShift {
+  id: string;
+  title: string;
+  startsAt: string;
+  endsAt: string | null;
+  place: string | null;
+  account: string | null;
+  name: string | null;
+  uncovered: boolean;
+}
+
+/** One person's week on the schedule: their shifts on each date, in time order. */
+export interface PersonWeek<S extends ScheduleShift = ScheduleShift> {
+  account: string;
+  name: string;
+  days: { date: string; shifts: S[] }[];
+}
+
+/**
+ * The week by person: everyone on the roster in the dates given, with their shifts on each date
+ * (by its start in the roster's zone), people in name order. A shift nobody is on is left out:
+ * the schedule shows who goes; what is uncovered is the roster's.
+ */
+export function weekByPerson<S extends ScheduleShift>(
+  roster: { shifts: S[]; zone: string },
+  dates: string[],
+): PersonWeek<S>[] {
+  const people = new Map<string, PersonWeek<S>>();
+  for (const shift of roster.shifts) {
+    if (shift.uncovered || !shift.account) continue;
+    const date = dateIn(shift.startsAt, roster.zone);
+    if (!dates.includes(date)) continue;
+    let person = people.get(shift.account);
+    if (!person) {
+      person = {
+        account: shift.account,
+        name: shift.name ?? "",
+        days: dates.map((d) => ({ date: d, shifts: [] })),
+      };
+      people.set(shift.account, person);
+    }
+    person.days.find((d) => d.date === date)?.shifts.push(shift);
+  }
+  const out = [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
+  for (const p of out)
+    for (const d of p.days) d.shifts.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  return out;
+}
+
+// --- Hooks -------------------------------------------------------------------------------------------
+
+export type { UseMutation, UseQuery } from "@composable-os/client";
+
+/** The operations each hook calls (ADR 0453): a client that cannot back one does not get it. */
+export const JOBS_HOOKS_CALL = {
+  useVisits: ["record.list"],
+  useOpenJobs: ["record.list"],
+  useJobStages: ["record.list"],
+  useJobSummary: ["x.jobs.jobSummary"],
+  useBookVisit: ["x.jobs.bookVisit"],
+  useMoveVisit: ["x.jobs.moveVisit"],
+  useCancelVisit: ["x.jobs.cancelVisit"],
+  useAssignCrew: ["x.jobs.assignCrew"],
+  useRemoveCrew: ["x.jobs.removeCrew"],
+} as const;
+
+/**
+ * Hooks for a React or React Native app: `const jobs = createJobsHooks({ useQuery, useMutation },
+ * api)`. `api` is the client the screen's user holds; the hooks it cannot back are not there.
+ */
+export function createJobsHooks<C extends ClientHolding>(
+  react: { useQuery: UseQuery; useMutation: UseMutation },
+  client: C,
+) {
+  return packHooks(client, JOBS_HOOKS_CALL, (api: JobsClient) => allJobsHooks(react, api));
+}
+
+function allJobsHooks(react: { useQuery: UseQuery; useMutation: UseMutation }, api: JobsClient) {
+  const { useQuery, useMutation } = react;
+  return {
+    /** The visits that start between two local dates (from inclusive, to exclusive) in a zone. */
+    useVisits(input: { from: string; to: string; zone: string }, enabled = true) {
+      return useQuery({
+        ...api.query("record.list", visitsBetween(input.from, input.to, input.zone)),
+        enabled,
+      });
+    },
+    /** The open jobs, most recently changed first (the work orders list). */
+    useOpenJobs() {
+      return useQuery(api.query("record.list", openJobs()));
+    },
+    /** The pipeline stages in order, which the work orders list groups by. */
+    useJobStages() {
+      return useQuery(api.query("record.list", jobStages()));
+    },
+    /** One job for the office: its customer, site and visits with their crew. */
+    useJobSummary(jobId: string | null) {
+      return useQuery({
+        ...api.query("x.jobs.jobSummary", { jobId: jobId ?? "" }),
+        enabled: Boolean(jobId),
+      });
+    },
+    /** Book a visit with its crew; refused whole when anyone would be in two places at once. */
+    useBookVisit() {
+      return useMutation(api.mutation("x.jobs.bookVisit"));
+    },
+    /** Move a visit and its crew to another time. */
+    useMoveVisit() {
+      return useMutation(api.mutation("x.jobs.moveVisit"));
+    },
+    /** Cancel a visit that has not happened (a booking's undo). */
+    useCancelVisit() {
+      return useMutation(api.mutation("x.jobs.cancelVisit"));
+    },
+    /** Put someone on a visit. */
+    useAssignCrew() {
+      return useMutation(api.mutation("x.jobs.assignCrew"));
+    },
+    /** Take someone off a visit. */
+    useRemoveCrew() {
+      return useMutation(api.mutation("x.jobs.removeCrew"));
+    },
+  };
+}
+
+/** Every hook the pack has, as a block names the ones it uses (a holding client gives those it may call). */
+export type JobsHooks = ReturnType<typeof allJobsHooks>;

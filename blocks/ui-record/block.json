@@ -1,0 +1,18 @@
+{
+  "name": "ui-record",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "record.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-avatar",
+    "ui-tabs",
+    "ui-utils"
+  ],
+  "packages": {
+    "lucide-react": "1.67.0"
+  }
+}

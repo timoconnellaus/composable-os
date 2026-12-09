@@ -982,6 +982,102 @@ export const myPay: Out<"x.rostering.myPay"> = {
   hours: "7.50",
 };
 
+// --- Time and leave waiting -------------------------------------------------------------------------
+
+type Waiting = Out<"x.rostering.timeWaiting">["items"][number];
+function waiting(
+  account: Account,
+  id: string,
+  day: string,
+  start: string,
+  end: string,
+  minutes: number,
+  late = 0,
+): Waiting {
+  return {
+    account,
+    name: nameOf(account),
+    shift: {
+      object: DUTY,
+      id: `sh_${id}`,
+      title: "Front desk",
+      startsAt: at(start, day),
+      endsAt: at(end, day),
+    },
+    startMinutes: 0,
+    finishMinutes: late,
+    matches: late === 0,
+    notRecorded: false,
+    unrostered: false,
+    long: false,
+    entry: {
+      id: `te_${id}`,
+      account,
+      state: "waiting",
+      how: "clocked",
+      startsAt: at(start, day),
+      endsAt: at(end, day),
+      breakMinutes: 0,
+      minutes,
+      zone: TIME_ZONE,
+      localDate: day,
+      against: { object: DUTY, id: `sh_${id}`, title: "Front desk", shift: true },
+      finishMissing: false,
+      note: null,
+      rejectedWhy: null,
+      approval: null,
+      recorded: null,
+      reopenedWhy: null,
+    },
+  };
+}
+
+export const timeWaiting: Out<"x.rostering.timeWaiting"> = {
+  from: dayAfter(-7),
+  to: dayAfter(-1),
+  tolerance: 10,
+  items: [
+    waiting("acc_alex", "w1", dayAfter(-3), "06:00", "14:00", 480),
+    waiting("acc_alex", "w2", dayAfter(-2), "06:00", "14:30", 510, 30),
+    waiting("acc_priya", "w3", dayAfter(-2), "14:00", "21:00", 420),
+    waiting("acc_maya", "w4", dayAfter(-1), "09:00", "17:00", 480),
+  ],
+};
+
+export const leavePending: Out<"x.rostering.leavePending"> = {
+  items: [
+    {
+      id: "lr_1",
+      account: "acc_jordan",
+      name: nameOf("acc_jordan"),
+      type: { id: "lt_annual", name: "Annual leave", unit: "days" },
+      startDate: dayAfter(10),
+      endDate: dayAfter(11),
+      startTime: null,
+      endTime: null,
+      zone: TIME_ZONE,
+      startsAt: at("00:00", dayAfter(10)),
+      endsAt: at("23:59", dayAfter(11)),
+      state: "requested",
+      note: null,
+      askedBy: "acc_jordan",
+      askedAt: at("08:15", dayAfter(-1)),
+      decidedBy: null,
+      decidedByName: null,
+      decidedAt: null,
+      why: null,
+      days: [
+        { date: dayAfter(10), asked: 1, approved: null },
+        { date: dayAfter(11), asked: 1, approved: null },
+      ],
+      total: 2,
+      balanceAfter: 12,
+      shifts: [],
+      shiftCount: 3,
+    },
+  ],
+};
+
 // --- Every answer -----------------------------------------------------------------------------------
 
 /** What the host answers each rostering query with (and the calendar address, once made). */
@@ -992,6 +1088,8 @@ export const answers: Answers<RosteringOperations> = {
   "x.rostering.offers": offers,
   "x.rostering.myAway": myAway,
   "x.rostering.awayList": awayList,
+  "x.rostering.timeWaiting": timeWaiting,
+  "x.rostering.leavePending": leavePending,
   "x.rostering.people": people,
   "x.rostering.patterns": patterns,
   "x.rostering.qualifications": qualifications,

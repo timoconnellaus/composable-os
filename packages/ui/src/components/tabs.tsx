@@ -4,13 +4,28 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { cva, type VariantProps } from "class-variance-authority";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import type * as React from "react";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  cloneElement,
+  createContext,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
 // A trigger names its panel (`aria-controls`) only while that panel is drawn. Tabs used as a
 // page's navigation (the page below changes, no TabsContent) would otherwise point at an element
 // that does not exist, which assistive technology and the accessibility checks refuse.
 type Panels = { drawn: ReadonlySet<string>; draw: (value: string) => () => void };
 const PanelsContext = createContext<Panels | null>(null);
+
+// A trigger is drawn as its list's variant says: a line trigger carries its own underline.
+type TabsVariant = "default" | "line";
+const VariantContext = createContext<TabsVariant>("default");
 
 function Tabs({
   className,
@@ -62,31 +77,93 @@ function TabsList({
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> & VariantProps<typeof tabsListVariants>) {
   return (
-    <TabsPrimitive.List
-      data-slot="tabs-list"
-      data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
-      {...props}
-    />
+    <VariantContext.Provider value={variant ?? "default"}>
+      <TabsPrimitive.List
+        data-slot="tabs-list"
+        data-variant={variant}
+        className={cn(tabsListVariants({ variant }), className)}
+        {...props}
+      />
+    </VariantContext.Provider>
   );
 }
 
-function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+// What a trigger's words sit in: 29 high in a list (39 at `size="touch"`, so a line trigger with
+// its underline is 44), with the focus ring.
+const TRIGGER =
+  "inline-flex items-center justify-center gap-1.5 rounded-md border border-transparent px-2 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all dark:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+
+function TabsTrigger({
+  className,
+  size = "default",
+  asChild,
+  children,
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Trigger> & {
+  /** Not shadcn's: `touch` is 44 high with its underline, for tabs pressed on a phone. */
+  size?: "default" | "touch";
+}) {
   const panels = useContext(PanelsContext);
+  const variant = useContext(VariantContext);
   const unpanelled = panels && !panels.drawn.has(props.value);
+  if (variant === "line") {
+    // The words, then the line under them (beside them when the tabs run down the page): the
+    // line is part of the trigger, so the trigger's box is all of what is drawn.
+    const drawn = (words: ReactNode) => (
+      <>
+        <span
+          data-slot="tabs-trigger-label"
+          className={cn(
+            TRIGGER,
+            // A trigger given no padding (a record's tabs, spaced by their bar) has none round its words.
+            "h-[29px] group-[.p-0]/tabs-trigger:px-0 group-[.px-0]/tabs-trigger:px-0 group-hover/tabs-trigger:text-foreground group-focus-visible/tabs-trigger:border-ring group-focus-visible/tabs-trigger:ring-[3px] group-focus-visible/tabs-trigger:ring-ring/50 group-data-[size=touch]/tabs-trigger:h-[39px] group-data-[state=active]/tabs-trigger:text-foreground group-data-[orientation=vertical]/tabs:flex-1 group-data-[orientation=vertical]/tabs:justify-start dark:group-hover/tabs-trigger:text-foreground dark:group-data-[state=active]/tabs-trigger:text-foreground",
+          )}
+        >
+          {words}
+        </span>
+        <span
+          data-slot="tabs-trigger-line"
+          aria-hidden
+          className="h-0.5 w-full shrink-0 bg-foreground opacity-0 transition-opacity group-data-[state=active]/tabs-trigger:opacity-100 group-data-[orientation=vertical]/tabs:h-auto group-data-[orientation=vertical]/tabs:w-0.5"
+        />
+      </>
+    );
+    // With asChild the caller's element (a link) is the trigger: its own words are drawn inside it.
+    const child =
+      asChild && isValidElement(children)
+        ? (children as ReactElement<{ children?: ReactNode }>)
+        : null;
+    return (
+      <TabsPrimitive.Trigger
+        data-slot="tabs-trigger"
+        data-size={size}
+        asChild={child !== null}
+        {...(unpanelled ? { "aria-controls": undefined } : {})}
+        className={cn(
+          "group/tabs-trigger inline-flex shrink-0 flex-col gap-0.75 outline-none group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:flex-row disabled:pointer-events-none disabled:opacity-50",
+          className,
+        )}
+        {...props}
+      >
+        {child ? cloneElement(child, undefined, drawn(child.props.children)) : drawn(children)}
+      </TabsPrimitive.Trigger>
+    );
+  }
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
+      data-size={size}
+      asChild={asChild}
       {...(unpanelled ? { "aria-controls": undefined } : {})}
       className={cn(
-        "relative inline-flex h-[calc(100%-1px)] flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm font-medium whitespace-nowrap text-foreground/60 transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent",
-        "data-[state=active]:bg-background data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",
-        "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100",
+        TRIGGER,
+        "h-[29px] flex-1 group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[size=touch]:h-[39px] data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm dark:hover:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </TabsPrimitive.Trigger>
   );
 }
 

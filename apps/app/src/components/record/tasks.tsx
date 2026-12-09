@@ -8,9 +8,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { cn } from "@composable-os/ui/lib/utils";
+import {
+  TaskList as TaskListPart,
+  TaskRow as TaskRowPart,
+} from "@composable-os/ui/components/tasks";
 import { CheckSquareIcon, PlusIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
@@ -31,24 +33,83 @@ export function formatDue(dueAt: string): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(dueAt) ? formatDate(dueAt) : formatDateTime(dueAt);
 }
 
-export interface TaskListProps {
+interface TaskRowsProps {
   tasks: TaskItem[];
+  /** Completes or reopens a task; null renders read-only checkboxes. */
+  onToggle?: ((id: string, done: boolean) => Promise<void>) | null | undefined;
+  /** Show the records each task is about (the Tasks page). */
+  showLinks?: boolean | undefined;
+  /** Show the assignee (lists with other people's tasks). */
+  showAssignee?: boolean | undefined;
+  /** Rows a thumb can tick: each at least 44px high, the tick box's target as large (U10). */
+  touch?: boolean | undefined;
+}
+
+export interface TaskListProps extends TaskRowsProps {
   isPending?: boolean;
   error?: Error | null;
-  /** Completes or reopens a task; null renders read-only checkboxes. */
-  onToggle?: ((id: string, done: boolean) => Promise<void>) | null;
   /** Hide done tasks (the card does; the tab shows all). */
   openOnly?: boolean;
-  /** Show the records each task is about (the Tasks page). */
-  showLinks?: boolean;
-  /** Show the assignee (lists with other people's tasks). */
-  showAssignee?: boolean;
   emptyTitle?: string;
   emptyDescription?: ReactNode;
   /** Accessible name of the list. */
   label?: string;
-  /** Rows a thumb can tick: each at least 44px high, the tick box's target as large (U10). */
-  touch?: boolean;
+  /** Draw the list's own box (a page); a card that holds the list is its box already. */
+  boxed?: boolean;
+}
+
+/**
+ * The rows of a list of tasks, each packages/ui's TaskRow (from the design library): the tick box
+ * named for its task, when it is due, and who and what it is about. They sit in a TaskList.
+ */
+export function TaskRows({ tasks, onToggle, showLinks, showAssignee, touch }: TaskRowsProps) {
+  async function toggle(id: string, done: boolean) {
+    try {
+      await onToggle?.(id, done);
+    } catch (caught) {
+      toast.error(errorMessage(caught));
+    }
+  }
+
+  return tasks.map((task) => {
+    const links = showLinks
+      ? task.links.filter((l) => l.object === "person" || l.object === "organisation")
+      : [];
+    const assignee = showAssignee ? task.assigneeName : null;
+    return (
+      <TaskRowPart
+        key={task.id}
+        data-task-status={task.status}
+        className="break-words"
+        state={task.status === "done" ? "done" : isOverdue(task) ? "overdue" : "open"}
+        touch={Boolean(touch)}
+        checkboxProps={{
+          checked: task.status === "done",
+          disabled: !onToggle,
+          onCheckedChange: (checked) => void toggle(task.id, checked === true),
+          "aria-label": `Done: ${task.title}`,
+          // The box stays 16px; on a phone its target grows to 44px around it.
+          ...(touch
+            ? { className: "relative size-4 shrink-0 after:absolute after:-inset-3.5" }
+            : {}),
+        }}
+        title={task.title}
+        hasDue={Boolean(task.dueAt)}
+        due={task.dueAt ? `Due ${formatDue(task.dueAt)}` : ""}
+        hasAbout={Boolean(assignee) || links.length > 0}
+        about={
+          <span className="flex flex-wrap gap-x-2">
+            {assignee && <span>{assignee}</span>}
+            {links.map((link) => (
+              <RecordLink key={`${link.object}:${link.id}`} object={link.object} id={link.id}>
+                {link.title ?? link.id}
+              </RecordLink>
+            ))}
+          </span>
+        }
+      />
+    );
+  });
 }
 
 export function TaskList({
@@ -63,6 +124,7 @@ export function TaskList({
   emptyDescription,
   label = "Tasks",
   touch,
+  boxed,
 }: TaskListProps) {
   if (isPending) return <Skeleton className="h-16" />;
   if (error) {
@@ -80,62 +142,21 @@ export function TaskList({
     );
   }
 
-  async function toggle(id: string, done: boolean) {
-    try {
-      await onToggle?.(id, done);
-    } catch (caught) {
-      toast.error(errorMessage(caught));
-    }
-  }
-
   return (
-    <ul className="grid gap-2" aria-label={label}>
-      {shown.map((task) => (
-        <li
-          key={task.id}
-          className={cn(
-            "flex gap-2 text-sm",
-            touch ? "min-h-11 items-center gap-3" : "items-start",
-          )}
-          data-task-status={task.status}
-        >
-          <Checkbox
-            checked={task.status === "done"}
-            disabled={!onToggle}
-            onCheckedChange={(checked) => void toggle(task.id, checked === true)}
-            aria-label={`Done: ${task.title}`}
-            // The box stays 16px; its target grows to 44px around it.
-            className={touch ? "relative after:absolute after:-inset-3.5" : "mt-0.5"}
-          />
-          <div className="grid min-w-0 flex-1">
-            <span
-              className={cn(
-                "break-words",
-                task.status === "done" && "text-muted-foreground line-through",
-              )}
-            >
-              {task.title}
-            </span>
-            <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-              {task.dueAt && (
-                <span className={cn(isOverdue(task) && "text-destructive")}>
-                  Due {formatDue(task.dueAt)}
-                </span>
-              )}
-              {showAssignee && task.assigneeName && <span>{task.assigneeName}</span>}
-              {showLinks &&
-                task.links
-                  .filter((l) => l.object === "person" || l.object === "organisation")
-                  .map((link) => (
-                    <RecordLink key={`${link.object}:${link.id}`} object={link.object} id={link.id}>
-                      {link.title ?? link.id}
-                    </RecordLink>
-                  ))}
-            </span>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <TaskListPart
+      touch={Boolean(touch)}
+      className={boxed ? undefined : "border-0 p-0"}
+      tasksProps={{ "aria-label": label }}
+      tasks={
+        <TaskRows
+          tasks={shown}
+          onToggle={onToggle}
+          showLinks={showLinks}
+          showAssignee={showAssignee}
+          touch={touch}
+        />
+      }
+    />
   );
 }
 

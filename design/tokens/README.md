@@ -63,13 +63,13 @@ light then dark. "brand" is a value the app's `brand.ts` supplies.
 | `background` | brand | #ffffff | brand | #0a0a0a | `background` |
 | `surface` | #f4f4f5 | #f4f4f5 | #18181b | #18181b | `light/native/surface` |
 | `text` | brand | #0a0a0a | brand | #fafafa | `foreground` |
-| `muted` | #63636b | #686868 | #a1a1aa | #a1a1a1 | `muted-foreground` |
+| `muted` | #686868 | #686868 | #a1a1a1 | #a1a1a1 | `muted-foreground` |
 | `primary` | brand | #171717 | brand | #e5e5e5 | `primary` |
 | `onPrimary` | brand | #fafafa | brand | #171717 | `primary-foreground` |
-| `border` | #e4e4e7 | #e5e5e5 | #27272a | #ffffff@10 | `border` |
-| `danger` | #dc2626 | #c9000a | #ef4444 | #ff6467 | `destructive` |
+| `border` | #e5e5e5 | #e5e5e5 | rgba(255,255,255,0.1) | #ffffff@10 | `border` |
+| `danger` | #c9000a | #c9000a | #ff6467 | #ff6467 | `destructive` |
 | `dangerText` | #b91c1c | #b91c1c | #fca5a5 | #fca5a5 | `red/600` |
-| `success` | #10b981 | #16a34a | #10b981 | #26c55f | `success` |
+| `success` | #16a34a | #16a34a | #26c55f | #26c55f | `success` |
 | `successSurface` | #dcfce7 | #dcfce7 | #052e16 | #052e16 | `green/200` |
 | `dangerSurface` | #fee2e2 | #fee2e2 | #450a0a | #450a0a | `red/100` |
 | `info` | #0ea5e9 | #0ea5e9 | #0ea5e9 | #0ea5e9 | `sky/500` |
@@ -78,10 +78,13 @@ light then dark. "brand" is a value the app's `brand.ts` supplies.
 | `codeBackground` | brand | #ffffff | brand | #ffffff | `white` |
 
 - **Names that match:** all 16 colours.
-- **Values that differ, since themes became shared (design/README.md, Themes):** `muted`, `border`,
-  `danger` and `success` now take the web's values, and `brand.ts`'s default `text` and `primary`
-  are zinc (#18181b) where the web's are neutral (#0a0a0a and #171717). The code has not followed yet.
-- **What the code lacks:** `native/transparent`, `native/chrome`, `native/chromeText`, `native/chromeMuted`, `native/chromeBorder`, `native/chromeCurrent`, `native/buttonBorder`, `native/primaryText`; the `map/*` roles; a brand's
+- **Values that differ:** none since stage 95 step 7: `muted`, `border`, `danger` and `success` take
+  the library's values, and `brand.ts`'s default `text` and `primary` are the library's (#0a0a0a
+  and #171717).
+- **What the code has besides (stage 95):** `popover`, `primaryText`, `black`, `white` and the
+  chrome roles in `theme.color`; the `map/*` roles as `theme.map`; the parts' four shadows as
+  `theme.shadow`.
+- **What the code lacks:** `native/transparent`, `native/buttonBorder`; a brand's
   dark set (`brand.ts` holds four colours, with no dark values and no title face or button corner).
 - **What the library lacks:** nothing among the colours. `theme.space` (xs 4, sm 8, md 16, lg 24) is
   `space/1`, `2`, `4` and `6`; `theme.radius` 8 is `corner/8`; `theme.font` (body 16, small 13,

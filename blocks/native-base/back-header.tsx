@@ -63,7 +63,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     minHeight: 44,
-    marginLeft: -theme.space.xs - 2,
     paddingRight: theme.space.sm,
     flexShrink: 1,
   },
@@ -75,11 +74,13 @@ const styles = StyleSheet.create({
     color: theme.color.primary,
     fontFamily: theme.font.family,
   },
+  // The brand's heading face, weight and case, as a screen's title (the design binds it to them).
   title: {
     fontSize: theme.font.title,
-    fontWeight: "600",
+    fontWeight: theme.font.headingWeight,
+    textTransform: theme.font.headingCase,
     color: theme.color.text,
-    fontFamily: theme.font.family,
+    fontFamily: theme.font.headingFamily,
   },
   line: { fontSize: theme.font.body, color: theme.color.muted, fontFamily: theme.font.family },
 });

@@ -241,6 +241,21 @@ test("a member books a class from the timetable and cancels it in time", async (
 
 // Stage 47: the desk in the admin, opened from its navigation (no `/blocks`); and the class's list
 // as a tab on the class's own page.
+test("the owner sees today's classes still to run on Today", async ({ page }) => {
+  await open(page, "/");
+  await setUp(page);
+  // Started ten minutes ago and not ended: still to run, today in any zone after ten past midnight.
+  const klass = await oneOff(page, -10 * 60_000);
+  await open(page, "/");
+  const today = page.getByTestId("today");
+  const classes = today.locator('[data-screen="bookings/today"]');
+  // An admin's Today is the owner's: today's classes still to run, not those done.
+  await expect(classes.getByText("Still to run today")).toBeVisible();
+  // A row draws its facts once for a phone and once for a desk: the one this width shows.
+  await expect(classes.getByText(klass.name).filter({ visible: true }).first()).toBeVisible();
+  await expect(classes.getByText("0 of 6 booked").filter({ visible: true })).toBeVisible();
+});
+
 test("staff book a walk-in into a class only staff book, paid at the desk", async ({ page }) => {
   test.setTimeout(120_000);
   await setUp(page);

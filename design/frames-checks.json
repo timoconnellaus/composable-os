@@ -1,0 +1,4 @@
+{
+  "$comment": "Frames a code screen draws otherwise on purpose, each with why (design/tools/frames.mjs counts them apart), as parts-checks.json's intended. One line a frame, sorted by id.",
+  "intended": {}
+}

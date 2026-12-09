@@ -10,7 +10,7 @@ Its files say nothing about what it shows.
 | Skin | web |
 | Pack | the base layer |
 | Add it | `cos add ui-hooks` |
-| Files | `use-forget-on-leave.ts`, `LICENSE` |
+| Files | `use-edit-in-place.ts`, `use-forget-on-leave.ts`, `use-mobile.ts`, `LICENSE` |
 | Depends on | nothing |
 | Packages | none |
 

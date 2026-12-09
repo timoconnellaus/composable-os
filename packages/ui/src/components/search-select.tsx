@@ -107,28 +107,32 @@ function SearchSelect({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          type="button"
-          variant="outline"
-          role="combobox"
-          aria-expanded={open}
-          aria-invalid={invalid || undefined}
-          aria-label={`${label}: ${current?.label ?? value ?? placeholder}`}
-          disabled={disabled}
-          data-slot="search-select"
-          className={cn("w-full justify-between font-normal", className)}
-        >
-          <span className={cn("truncate", value === null && "text-muted-foreground")}>
-            {current ? current.label : (value ?? placeholder)}
-            {current?.detail ? (
-              <span className="pl-2 text-muted-foreground">{current.detail}</span>
-            ) : null}
-          </span>
-          <ChevronsUpDownIcon className="opacity-50" aria-hidden />
-        </Button>
-      </PopoverTrigger>
+      <div
+        data-slot="search-select"
+        className={cn("flex w-full items-center rounded-md", className)}
+      >
+        <PopoverTrigger asChild>
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            aria-invalid={invalid || undefined}
+            aria-label={`${label}: ${current?.label ?? value ?? placeholder}`}
+            disabled={disabled}
+            className="w-full justify-between px-3 font-normal"
+          >
+            <span className={cn("truncate", value === null && "text-muted-foreground")}>
+              {current ? current.label : (value ?? placeholder)}
+              {current?.detail ? (
+                <span className="pl-2 text-muted-foreground">{current.detail}</span>
+              ) : null}
+            </span>
+            <ChevronsUpDownIcon className="opacity-50" aria-hidden />
+          </Button>
+        </PopoverTrigger>
+      </div>
       <PopoverContent className="w-[min(24rem,calc(100vw-2rem))] p-0" align="start">
         <Command shouldFilter={false} loop>
           <CommandInput
