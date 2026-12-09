@@ -1223,6 +1223,23 @@ describe("a slot on the phone", () => {
   });
 });
 
+describe("padding an instance changes", () => {
+  it("is the instance's own, not a part it holds (a Field's Textarea pads itself)", () => {
+    const pad = (p) => ({ ...row(), padding: p });
+    const layers = [
+      { id: 50, parent: 1, type: "component", name: "Inner", layout: pad([0, 0, 0, 0]) },
+      { id: 40, parent: 1, type: "component", name: "Box", layout: row() },
+      { id: 41, parent: 40, kind: { type: "instance", component: 50, props: {} }, source: 50, name: "Inner", layout: pad([0, 0, 0, 0]) },
+      frame(2, 1, { layout: row() }),
+      { id: 30, parent: 2, kind: { type: "instance", component: 40, props: {} }, source: 40, name: "Box", layout: row() },
+      { id: 31, parent: 30, mirror: true, source: 41, overrides: ["padding"], layout: pad([8, 12, 8, 12]) },
+    ];
+    const link = (name) => ({ component: name, importPath: `./${name.toLowerCase()}`, name, template: `<${name} />` });
+    const r = gen(layers, 2, {}, { connect: [link("Box"), link("Inner")] });
+    expect(r.code).not.toMatch(/<Box className="[^"]*px-/);
+  });
+});
+
 describe("what a part's link leaves to the caller", () => {
   const bar = (template) => ({
     component: "Masthead",
@@ -2187,6 +2204,23 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/nativeButtonOnPress/);
   });
 
+  it("draws a sheet a desk opens in one state and a phone in another, each at its width", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "152300",
+      name: "BuilderView",
+      page: true,
+      literal: true,
+      phone: "177074",
+      states: "publishCheck=162555,selected=152752,selected@phone=177076",
+      out: "packs/programs/blocks/programs-builder/builder-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    // Publishing opens a sheet on a desk; an item opens one on a phone (a side panel on a desk).
+    expect(r.code).toMatch(/\{publishCheck &&\s*\(\s*<AtWidth phone=\{false\}>\s*<Sheet open>/);
+    expect(r.code).toMatch(/\{selected &&\s*\(\s*<AtWidth phone>\s*<Sheet open>/);
+  });
+
   it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
@@ -2398,8 +2432,10 @@ describe("a screen from its frame", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('import { Tabs, TabsList } from "../ui-tabs/tabs.tsx";');
     expect(r.code).toMatch(
-      /<Tabs className="contents">\s*<TabsList variant="line" className="contents">/,
+      /<Tabs\s+className="contents"\s+value=\{recordTabs\.find\(\(tab\) => tab\.active\)\?\.id\}\s*>\s*<TabsList variant="line" className="contents">/,
     );
+    // Each trigger is valued by its tab, so the one drawn active shows chosen.
+    expect(r.code).toMatch(/<RecordTab\s+tabsTriggerValue=\{recordTab\.id\}/);
   });
 });
 

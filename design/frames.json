@@ -81,10 +81,20 @@
       "view": "packs/jobs/blocks/jobs-work-orders/view.tsx#WorkOrdersView",
       "fixture": "apps/screens/previews/frames/jobs-work-orders.ts"
     },
+    "rostering-away": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-away/away-view.tsx#TimeOffView",
+      "fixture": "apps/screens/previews/frames/rostering-away.ts"
+    },
     "rostering-home": {
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-home/home-view.tsx#TeamHomeView",
       "fixture": "apps/screens/previews/frames/rostering-home.ts"
+    },
+    "rostering-time": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-time/time-view.tsx#TimesheetsView",
+      "fixture": "apps/screens/previews/frames/rostering-time.ts"
     },
     "rostering-week": {
       "file": "design/apps/trade.figcraft",
@@ -507,6 +517,38 @@
       "theme": "dark"
     },
     {
+      "id": "242757",
+      "screen": "rostering-away",
+      "state": "main"
+    },
+    {
+      "id": "243183",
+      "screen": "rostering-away",
+      "state": "mainPhone"
+    },
+    {
+      "id": "246797",
+      "screen": "rostering-away",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "247199",
+      "screen": "rostering-away",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "256186",
+      "screen": "rostering-away",
+      "state": "added"
+    },
+    {
+      "id": "256588",
+      "screen": "rostering-away",
+      "state": "addedPhone"
+    },
+    {
       "id": "220436",
       "screen": "rostering-home",
       "state": "main"
@@ -525,6 +567,28 @@
     {
       "id": "227013",
       "screen": "rostering-home",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "236402",
+      "screen": "rostering-time",
+      "state": "main"
+    },
+    {
+      "id": "236828",
+      "screen": "rostering-time",
+      "state": "mainPhone"
+    },
+    {
+      "id": "240607",
+      "screen": "rostering-time",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "240985",
+      "screen": "rostering-time",
       "state": "mainPhone",
       "theme": "dark"
     },
@@ -812,6 +876,16 @@
       "id": "15904",
       "screen": "waiting-jobs-work-order-from-email",
       "state": "main"
+    },
+    {
+      "id": "244998",
+      "screen": "rostering-away",
+      "state": "empty"
+    },
+    {
+      "id": "245424",
+      "screen": "rostering-away",
+      "state": "emptyPhone"
     }
   ]
 }

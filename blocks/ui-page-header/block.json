@@ -1,0 +1,14 @@
+{
+  "name": "ui-page-header",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "page-header.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-skeleton"
+  ],
+  "packages": {}
+}

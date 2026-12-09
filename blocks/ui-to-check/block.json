@@ -1,0 +1,16 @@
+{
+  "name": "ui-to-check",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "to-check.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-page-header",
+    "ui-pressable",
+    "ui-utils"
+  ],
+  "packages": {}
+}

@@ -75,9 +75,12 @@ export function expected(doc, page, { placed = false } = {}) {
       names.unshift(m.name);
     return names.join(" / ");
   };
-  const walk = (n, inPart, up = new Set()) => {
+  // nested: the nearest part holding n is drawn by another part's code (TileRow in AgencyTilesPhone):
+  // its slots and holes are that code's, not the screen's.
+  const walk = (n, inPart, up = new Set(), nested = false) => {
     if (!n || n.visible === false) return;
-    let inside = n.prop_refs?.slot ? false : inPart;
+    let inside = n.prop_refs?.slot && !nested ? false : inPart;
+    const drawnByPart = n.type === "instance" && inPart;
     if (n.type === "instance") {
       const info = componentOf(doc, n);
       const link = info ? linkOf(doc, info.comp, info.set, connect) : null;
@@ -100,7 +103,7 @@ export function expected(doc, page, { placed = false } = {}) {
     // A part the instance holds that its link leaves to the code (RecordLayout's recordHeader={…}
     // and its RecordHeader) is the screen's to draw, as a slot's content is.
     // So is a layer the link fills by its name ({footer}: the Sheet's footer and its buttons).
-    const tpl = String(held(n) ?? "");
+    const tpl = drawnByPart ? "" : String(held(n) ?? "");
     const given = new Set([...tpl.matchAll(/\s(\w+)=\{…\}/g)].map((m) => m[1]));
     // (a name the outer part fills reaches the part it is drawn by: ItemSheet's footer, in its Sheet)
     const named = new Set([
@@ -109,7 +112,7 @@ export function expected(doc, page, { placed = false } = {}) {
       ...[...tpl.matchAll(/\s(\w+)=\{(\w+)\}/g)].filter((m) => m[1] === m[2]).map((m) => m[1]),
     ]);
     // A part that leaves its children to the code (a Field: >{…}<) draws the parts it holds.
-    const kidsGiven = />\{…\}</.test(String(held(n) ?? ""));
+    const kidsGiven = />\{…\}</.test(tpl);
     for (const k of children(doc, n))
       walk(
         k,
@@ -118,6 +121,7 @@ export function expected(doc, page, { placed = false } = {}) {
           ? false
           : inside,
         n.type === "instance" ? named : new Set(),
+        n.type === "instance" ? drawnByPart : nested,
       );
   };
   // A part drawn over the screen (a sheet, a dialog) is its own page: the part itself is placed.
