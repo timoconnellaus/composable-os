@@ -979,6 +979,25 @@ describe("layers placed by position", () => {
     );
     expect(r.faults).toMatchObject([{ kind: "drawing" }]);
   });
+  it("draws a layer --draw names by hand, as a place: a van's run on a phone", () => {
+    const spec = {
+      file: "design/apps/trade.figcraft",
+      id: "64881",
+      phone: "65955",
+      name: "DayByVanView",
+      page: true,
+      literal: true,
+      draw: "run",
+      out: "packs/jobs/blocks/jobs-schedule/day-view.tsx",
+    };
+    const r = generate(spec);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("run: ReactNode;");
+    expect(r.code).toContain("{run}</div>");
+    expect(r.code).not.toContain("DriveSegment");
+    expect(specLine(spec)).toContain("--draw run");
+  });
+
   it("inside a screen, a drawing is a place its caller fills with the part drawn by hand", () => {
     const block = (id, x, y, h) => ({
       id,

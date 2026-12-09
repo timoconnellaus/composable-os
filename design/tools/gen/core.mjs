@@ -216,6 +216,12 @@ export function createContext(doc, opts) {
         .split(",")
         .filter(Boolean),
     ),
+    // The layers on a screen drawn by hand (--draw), by layer name: each is a place, as a drawing is.
+    draw: new Set(
+      String(opts.draw ?? "")
+        .split(",")
+        .filter(Boolean),
+    ),
     // The props of the parts inside that this part cannot leave out (--needs).
     needs: new Set(
       String(opts.needs ?? "")
@@ -1214,7 +1220,12 @@ export function build(
     (k) => k.visible !== false || (k.prop_refs?.visible && ctx.mode === "component"),
   );
   // A drawing on a screen (a map, a chart) drawn in the design's own layers: the caller's place.
-  if (ctx.mode === "screen" && !isRoot && n.type !== "instance" && DRAWING.test(name))
+  if (
+    ctx.mode === "screen" &&
+    !isRoot &&
+    n.type !== "instance" &&
+    (DRAWING.test(name) || ctx.draw.has(name))
+  )
     return drawnPlace(ctx, el, n);
   // A frame with no auto layout around one layer at its corner (a screen around its shell) holds it.
   const at = (k) => k.transform ?? [1, 0, 0, 1, 0, 0];
