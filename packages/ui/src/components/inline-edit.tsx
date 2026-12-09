@@ -148,5 +148,7 @@ export interface InsertPointProps extends Omit<InsertPointLookProps, "rootPress"
 
 /** The place a new row goes in a document: pressed to add one. */
 export function InsertPoint({ onPress, ...look }: InsertPointProps) {
-  return <InsertPointLook {...look} rootPress={{ "data-slot": "insert-point", onClick: onPress }} />;
+  return (
+    <InsertPointLook {...look} rootPress={{ "data-slot": "insert-point", onClick: onPress }} />
+  );
 }

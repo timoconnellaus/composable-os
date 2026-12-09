@@ -60,7 +60,7 @@ export function Pressable({
   if (!onClick) {
     const Layer = inline ? "span" : "div";
     return (
-      <Layer className={cn(className, place)} {...said}>
+      <Layer className={cn(className, place) || undefined} {...said}>
         {children}
       </Layer>
     );
