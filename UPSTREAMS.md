@@ -148,7 +148,7 @@ only be fixed inside vendored code, so we propose them upstream instead of patch
 
   Until then (our side): the host stores nothing from mail itself (sync state holds cursors, and
   its error text has mail addresses replaced, `syncErrorText` in `apps/runner`); the mirrored
-  outbound actions in D1 (`core_pending_action`) are redacted by erase; and the windows above are
+  outbound actions in the database (`core_pending_action`) are redacted by erase; and the windows above are
   documented in ADR 0019's amendment. Disconnecting a connection deletes all of its facets and
   their storage (`IntegrationHost.disconnect`), which is the complete remedy an admin can apply
   today when an erasure request must reach these stores.

@@ -8,8 +8,6 @@ automations are code that AI writes, you approve, and the CRM runs safely. Websi
 
 > Early development. See [`docs/roadmap.md`](docs/roadmap.md).
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/timoconnellaus/composable-os/tree/main/apps/app)
-
 ## Install
 
 ```sh
@@ -18,15 +16,15 @@ pnpm install && pnpm --filter create-composable-os build
 node packages/create-composable-os/dist/cli.js install
 ```
 
-The CLI asks for a scoped Cloudflare API token, your account and hostname (`workers.dev` or your own
-domain) and the sign-in method, downloads a release, **verifies its sha256 and its GitHub build
-attestation**, then provisions D1, R2 and KV, uploads the Workers, sets secrets, runs migrations and
-prints the URL. Re-running it repairs an install. Update from **Settings → Platform → Updates** (with an optional
-stored token) or with `npx @composable-os/cli upgrade`; roll back from either. Requires Workers Paid.
-
-The Deploy button above is the developer path: it forks the repository and deploys from source.
-Deploying from a checkout for the first time: [`docs/first-deploy.md`](docs/first-deploy.md). Details,
-token permissions, rollback and the other routes: [`docs/deploying.md`](docs/deploying.md).
+You need a Postgres database (Neon, or any other the Workers can reach) as well as Cloudflare. The
+CLI asks for a scoped Cloudflare API token, your account and hostname (`workers.dev` or your own
+domain), the sign-in method and the database's connection string (`COS_DATABASE_URL`, or asked
+hidden), downloads a release, **verifies its sha256 and its GitHub build attestation**, then makes a
+Hyperdrive configuration for the database, builds the schema, provisions R2 and KV, uploads the
+Workers, sets secrets and prints the URL. Re-running it repairs an install. Update from **Settings → Platform → Updates** (with an optional
+stored token) or with `npx @composable-os/cli upgrade`, after taking a backup of the database with
+its provider; roll back from either. Requires Workers Paid. Details, token permissions, rollback and
+the other routes: [`docs/deploying.md`](docs/deploying.md).
 
 ## Privacy: no telemetry
 
@@ -38,15 +36,15 @@ Workers AI in your own account unless you configure another provider. See ADR 01
 
 ## Develop
 
-Needs Node 24 (`.nvmrc`) and pnpm 10.
+Needs Node 24 (`.nvmrc`), pnpm 10 and Docker (for the local Postgres).
 
 ```sh
 pnpm i
-pnpm dev          # cos-app on http://localhost:5173, with cos-runner and local D1
+pnpm dev          # cos-app on http://localhost:5173, with cos-runner and a local Postgres
 ```
 
-`pnpm dev` creates `apps/*/.dev.vars` from the examples on first run and applies migrations to the
-local database. Sign up at `/sign-in` (open locally), and see `/status` for health. For a
+`pnpm dev` creates `apps/*/.dev.vars` from the examples on first run, starts the local Postgres
+container (`scripts/postgres.mjs`) and builds this checkout's schema in it from the baseline. Sign up at `/sign-in` (open locally), and see `/status` for health. For a
 lived-in app, load the demo gym from Settings → Your business → General (a few minutes; Clear
 removes it): local development is a test environment (`COS_TEST_ENVIRONMENT` in `.dev.vars`),
 where demo data may be loaded.
@@ -57,7 +55,7 @@ where demo data may be loaded.
 | `pnpm typecheck` | `wrangler types --check` + `tsc` in every package |
 | `pnpm test` | Vitest in workerd (`@cloudflare/vitest-plugin`) for every Worker and package |
 | `pnpm test:e2e` | Playwright smoke test against `vite dev` |
-| `pnpm run deploy` | Deploy both Workers and apply migrations ([`docs/deploying.md`](docs/deploying.md)) |
+| `pnpm run deploy` | A dry run of a deploy from a checkout; a real install is `cos install` ([`docs/deploying.md`](docs/deploying.md)) |
 | `node scripts/release/build-release.ts --version X.Y.Z` | Build a release bundle locally ([`scripts/release`](scripts/release/README.md)) |
 
 ## Layout

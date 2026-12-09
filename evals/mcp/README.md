@@ -60,8 +60,8 @@ EVAL_MODEL=deepseek-flash      # DeepSeek V4.1 Flash; deepseek-v4-pro also avail
 
 ## Running it
 
-1. Start the app. `pnpm dev` creates `apps/app/.dev.vars` (with `AUTH_ALLOW_SIGNUP=true`) and
-   applies migrations to the local D1 database:
+1. Start the app. `pnpm dev` creates `apps/app/.dev.vars` (with `AUTH_ALLOW_SIGNUP=true`), starts the
+   local Postgres container and builds this checkout's schema in it:
 
    ```sh
    pnpm dev                      # http://localhost:5173

@@ -681,7 +681,7 @@ each carries, and what waits on them.
 
 - **Nothing on a read path calls Jev.** Every placement runs on an explicit action (a check, a
   propose, a click, a send) or in the background.
-- **No new D1 writes on hot paths.** Verdicts are stored on rows that are already written in the
+- **No new database writes on hot paths.** Verdicts are stored on rows that are already written in the
   same batch: the proposal row, the adjudication row, the summary row, the pending action, the
   suggestion. Nothing is written per call for logging: one structured log line goes to Workers
   logs instead.
@@ -762,7 +762,7 @@ interface Judge {
 - The 7b adjudicator's `judgePendingItem` and `JudgeResult` were renamed `reviewPendingItem` and
   `ReviewResult`, and its `Judge` interface is now the adjudicator's `Reviewer`, so "judge"
   means one thing in this codebase.
-- `judgeFor(env, { loadSettings })` reads the placement switches from D1 at most once, and only
+- `judgeFor(env, { loadSettings })` reads the placement switches from the database at most once, and only
   when a switchable placement first asks. `devJudge` is a keyword stand-in for `authoring.intent`
   in local dev and e2e (`AI_FAKE_MODEL` only).
 
