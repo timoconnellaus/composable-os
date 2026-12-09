@@ -36,6 +36,8 @@ export const COMPONENTS = [
   "input",
   "item",
   "label",
+  "paper",
+  "photo",
   "picker",
   "radio-group",
   "select",

@@ -476,7 +476,7 @@ describe("variants", () => {
 });
 
 describe("a true/false property", () => {
-  it("is a boolean prop, tested as it is", () => {
+  it("is a boolean prop, tested as it is, when the part's link maps it to true and false", () => {
     const r = gen(
       [
         { id: 2, parent: 1, type: "componentSet", name: "DayHead" },
@@ -500,6 +500,18 @@ describe("a true/false property", () => {
         },
       ],
       2,
+      {},
+      {
+        connect: [
+          {
+            component: "DayHead",
+            importPath: "@composable-os/ui/components/schedule",
+            name: "DayHead",
+            template: "<DayHead today={today} />",
+            values: { today: { true: true, false: false } },
+          },
+        ],
+      },
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("today?: boolean;");
@@ -764,6 +776,45 @@ describe("an icon-only part", () => {
   });
 });
 
+describe("words another variant draws", () => {
+  it("are not keyed where the instance's variant does not draw them", () => {
+    const row2 = {
+      component: "CountRow",
+      importPath: "./count-row",
+      name: "CountRow",
+      template: "<CountRow state={state} count={count} />",
+    };
+    const r = gen(
+      [
+        { id: 70, parent: 1, type: "componentSet", name: "CountRow" },
+        {
+          id: 71,
+          parent: 70,
+          type: "component",
+          name: "state=waiting",
+          layout: row(),
+          props: { count: { type: "text", default: "5" } },
+        },
+        { id: 72, parent: 70, type: "component", name: "state=counted", layout: row() },
+        text(73, 72, "count", "5", { prop_refs: { characters: "count" } }),
+        frame(2, 1, { layout: row() }),
+        {
+          id: 3,
+          parent: 2,
+          kind: { type: "instance", component: 71, props: { count: "30 s" } },
+          source: 71,
+          name: "CountRow",
+        },
+      ],
+      2,
+      {},
+      { connect: [row2] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('<CountRow state="waiting" />');
+  });
+});
+
 describe("layers placed by position", () => {
   const at = (x, y) => [1, 0, 0, 1, x, y];
   it("on a regular grid are a CSS grid", () => {
@@ -831,6 +882,52 @@ describe("the phone's own parts", () => {
     );
     expect(r.platform).toBe("native");
     expect(r.faults).toEqual([]);
+  });
+});
+
+describe("what a layer's own size and lines say", () => {
+  it("words on several lines of their own keep their line breaks", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row() }),
+        text(3, 2, "trade.paper.from", "ABN 51 824 753 556\n02 9555 0142"),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("whitespace-pre-line");
+  });
+  it("an icon drawn at a size of its own says the size", () => {
+    const r = gen(
+      [
+        { id: 60, parent: 1, type: "component", name: "icon/check", width: 24, height: 24 },
+        frame(2, 1, { layout: row() }),
+        {
+          id: 3,
+          parent: 2,
+          kind: { type: "instance", component: 60, props: {} },
+          source: 60,
+          name: "icon",
+          width: 16,
+          height: 16,
+          overrides: ["size"],
+        },
+      ],
+      2,
+      {},
+      {
+        connect: [
+          {
+            component: "icon/check",
+            importPath: "lucide-react",
+            name: "CheckIcon",
+            template: "<CheckIcon />",
+          },
+        ],
+      },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('<CheckIcon className="size-4 shrink-0" />');
   });
 });
 
@@ -972,6 +1069,65 @@ describe("what a part's link leaves to the caller", () => {
   it("is refused when the design has no layer of that name", () => {
     const r = gen(layers, 2, {}, { connect: [bar("<Masthead search={…} bell={…} />")] });
     expect(r.faults).toMatchObject([{ kind: "link-incomplete" }]);
+  });
+});
+
+describe("a part written into a block", () => {
+  const parts = [
+    { id: 40, parent: 1, type: "component", name: "Field", layout: row() },
+    { id: 41, parent: 1, type: "component", name: "Input", layout: row() },
+    frame(2, 1, { type: "component", name: "Pair", layout: row(), props: {} }),
+    {
+      id: 3,
+      parent: 2,
+      kind: { type: "instance", component: 40, props: {} },
+      source: 40,
+      name: "Field",
+    },
+  ];
+  const connect = [
+    {
+      component: "Field",
+      importPath: "@composable-os/ui/components/field",
+      name: "Field",
+      template: "<Field><Input /></Field>",
+    },
+    {
+      component: "Input",
+      importPath: "@composable-os/ui/components/input",
+      name: "Input",
+      template: "<Input />",
+    },
+  ];
+  it("imports the base layer's blocks beside it, as a pack's blocks do", () => {
+    const r = gen(parts, 2, { out: "packs/jobs/blocks/jobs-parts/pair.tsx" }, { connect });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('import { Field } from "../ui-field/field.tsx";');
+    expect(r.code).toContain('import { cn } from "../ui-utils/utils.ts";');
+    expect(r.code).not.toContain("@composable-os/ui");
+  });
+  it("takes an element that is another part from that part's module", () => {
+    const r = gen(parts, 2, { out: "packs/jobs/blocks/jobs-parts/pair.tsx" }, { connect });
+    expect(r.code).toContain('import { Input } from "../ui-input/input.tsx";');
+  });
+  it("is refused when it needs a part the base layer does not have", () => {
+    const r = gen(
+      parts,
+      2,
+      { out: "packs/jobs/blocks/jobs-parts/pair.tsx" },
+      {
+        connect: [
+          { ...connect[0], importPath: "@composable-os/ui/components/not-a-block" },
+          connect[1],
+        ],
+      },
+    );
+    expect(r.faults).toMatchObject([{ kind: "not-in-base-layer" }]);
+  });
+  it("outside a block imports packages/ui", () => {
+    const r = gen(parts, 2, {}, { connect });
+    expect(r.code).toContain('import { Field } from "@composable-os/ui/components/field";');
+    expect(r.code).toContain('import { Input } from "@composable-os/ui/components/input";');
   });
 });
 

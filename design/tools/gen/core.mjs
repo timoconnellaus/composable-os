@@ -26,6 +26,8 @@ export const FAULTS = {
     "the code link's template has no place for what the design puts in the part: add it to the link",
   "word-mismatch": "one word key shows two texts: rename the layer that shows the other words",
   "native-token": "the native theme has no value for this design token",
+  "not-in-base-layer":
+    "a block imports the base layer's blocks: add the packages/ui component to blocks/web-base.mjs",
 };
 
 const PSEUDO = { hover: "hover:", focus: "focus-visible:" };
@@ -763,6 +765,9 @@ export function build(
       if (n.max_lines === 1 || n.auto_resize === "truncate") el.tokens.push("truncate");
       else if (n.max_lines > 1) el.tokens.push(`line-clamp-${n.max_lines}`);
       else if (n.auto_resize === "width") el.tokens.push("whitespace-nowrap");
+      // Words drawn on several lines of their own keep their line breaks.
+      if (n.max_lines !== 1 && n.auto_resize !== "truncate" && /\n/.test(n.characters ?? ""))
+        el.tokens.push("whitespace-pre-line");
       const align = { center: "text-center", right: "text-right", justified: "text-justify" }[
         n.align_h
       ];
@@ -1255,7 +1260,10 @@ function buildPart(ctx, n, el, parentLayout) {
       // A layer the instance hides draws no words: nothing to key.
       if (bound && !shownIn(doc, bound, n, given, defs)) continue;
       if (!bound) {
-        if (v === def.default) continue;
+        if (v === def.default || String(v) === "") continue;
+        // A prop another variant draws (a short mark, a count) is not drawn in this one: the
+        // variant says what the row is, so there are no words to key.
+        if (placed[prop] === "attr" && drawnByAnotherVariant(doc, info, prop)) continue;
         // Changed words with no layer in the instance are keyed by the instance's layer name. A
         // prop the part takes as an attribute (an empty state) gets them; words the part shows
         // as its content (a label), with no layer for them (an icon-only button), are its
@@ -1440,6 +1448,16 @@ function shownIn(doc, layer, inst, given, defs) {
     if (k.visible === false) return false;
   }
   return true;
+}
+
+/** Whether a variant of the instance's set other than its own has a text layer for the prop. */
+function drawnByAnotherVariant(doc, info, prop) {
+  if (!info.set) return false;
+  const has = (n) =>
+    children(doc, n).some(
+      (k) => k.prop_refs?.characters === prop || (k.type !== "instance" && has(k)),
+    );
+  return children(doc, info.set).some((v) => v.id !== info.comp.id && has(v));
 }
 
 /** The slot frames inside an instance, through the instances it holds, with what fills them. */

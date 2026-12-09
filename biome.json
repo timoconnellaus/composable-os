@@ -84,6 +84,7 @@
         "packs/memberships/blocks/memberships-passes/**",
         "packs/memberships/blocks/memberships-mine/**",
         "packs/memberships/blocks/memberships-staff-holdings/**",
+        "packs/jobs/blocks/jobs-parts/**",
         "packs/rostering/blocks/rostering-week/**",
         "packs/rostering/blocks/rostering-my-shifts/**",
         "packs/rostering/blocks/rostering-offers/**",
