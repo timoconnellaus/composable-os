@@ -1,0 +1,503 @@
+// The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
+// it gives, and the faults it refuses with.
+import { classifyText } from "./core.mjs";
+import { generateFrom } from "./generate.mjs";
+import { node, openDocument } from "./read.mjs";
+import { regionsIn, specLine, splice } from "./regions.mjs";
+import { fill, holes, parseTemplate } from "./template.mjs";
+
+const THEME = "C:theme";
+const BASE = "C:base";
+const RADIUS = "C:radius";
+const variables = [
+  ["V:bg", "background", THEME, "#ffffff"],
+  ["V:fg", "foreground", THEME, "#0a0a0a"],
+  ["V:muted", "muted", THEME, "#f5f5f5"],
+  ["V:muted50", "muted-50", THEME, "#f5f5f580"],
+  ["V:ink", "primary-ink", THEME, "#123456"],
+  ["V:nbg", "native/background", THEME, "#ffffff"],
+  ["V:s2", "space/2", BASE, 8],
+  ["V:s3", "space/3", BASE, 12],
+  ["V:s4", "space/4", BASE, 16],
+  ["V:c8", "corner/8", BASE, 8],
+  ["V:rmd", "radius-md", RADIUS, 8],
+  ["V:t14", "text/14", BASE, 14],
+  ["V:l20", "leading/20", BASE, 20],
+];
+const ROLES = new Set(["background", "foreground", "muted", "border"]);
+const NATIVE = new Set(["background", "text", "surface"]);
+
+const fixed = { sizing_h: "fixed", sizing_v: "fixed" };
+const solid = (r = 1, g = 1, b = 1) => [{ type: "solid", color: { r, g, b, a: 1 }, visible: true }];
+const STYLE = {
+  font_family: "Inter",
+  font_style: "Regular",
+  font_size: 14,
+  line_height: { unit: "pixels", value: 20 },
+  letter_spacing: { unit: "percent", value: 0 },
+  case: "original",
+  variations: { wght: 400 },
+};
+
+/** A document from layers given as {id, parent, …}; the page is 1. */
+function documentOf(layers, { pageName = "Screens", connect = [] } = {}) {
+  const nodes = { 1: { id: 1, type: "page", name: pageName, children: [] } };
+  for (const l of layers) {
+    nodes[l.id] = { children: [], ...l };
+    const parent = nodes[l.parent ?? 1];
+    parent.children = [...(parent.children ?? []), l.id];
+  }
+  const json = {
+    pages: [1],
+    nodes,
+    styles: [],
+    variables: {
+      collections: [
+        { id: THEME, name: "Theme" },
+        { id: BASE, name: "Base" },
+        { id: RADIUS, name: "Radius" },
+      ],
+      variables: variables.map(([id, name, collection, value]) => ({
+        id,
+        name,
+        collection,
+        values: { m: { type: "value", value } },
+      })),
+    },
+  };
+  const doc = openDocument(json, "design/test.figcraft");
+  const links = new Map(connect.map((l) => [l.component, l]));
+  links.regions = new Map();
+  return { doc, links };
+}
+
+function gen(layers, rootId, spec = {}, opts = {}) {
+  const { doc, links } = documentOf(layers, opts);
+  const root = doc.resolved.get(rootId) ?? Object.assign({}, doc.nodes[rootId]);
+  return generateFrom(
+    doc,
+    root,
+    { file: doc.file, id: String(rootId), words: "#/words", ...spec },
+    { connect: links, format: false, webRoles: ROLES, nativeRoles: NATIVE },
+  );
+}
+
+const frame = (id, parent, extra = {}) => ({
+  id,
+  parent,
+  type: "frame",
+  name: `f${id}`,
+  width: 200,
+  height: 40,
+  ...extra,
+});
+const text = (id, parent, name, characters, extra = {}) => ({
+  id,
+  parent,
+  type: "text",
+  name,
+  characters,
+  style: STYLE,
+  fills: solid(0, 0, 0),
+  bound: { fill: "V:fg" },
+  child_layout: { sizing_h: "hug", sizing_v: "hug" },
+  ...extra,
+});
+const row = (extra = {}) => ({
+  mode: "horizontal",
+  gap: 16,
+  cross_gap: 0,
+  padding: [8, 16, 8, 16],
+  main_align: "min",
+  cross_align: "center",
+  ...extra,
+});
+
+describe("auto layout", () => {
+  it("is flex with gap, padding and alignment from the bound steps", () => {
+    const r = gen(
+      [
+        frame(2, 1, {
+          layout: row({ main_align: "spaceBetween" }),
+          bound: { paddingHorizontal: "V:s4", paddingVertical: "V:s2" },
+        }),
+        frame(3, 2, { child_layout: fixed }),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('className="flex px-4 py-2 justify-between items-center"');
+  });
+  it("sizes children: fill, hug, fixed, min and max", () => {
+    const r = gen(
+      [
+        frame(2, 1, {
+          layout: row({ mode: "vertical", gap: 8, padding: [0, 0, 0, 0], cross_align: "min" }),
+          bound: { gap: "V:s2" },
+        }),
+        frame(3, 2, { child_layout: { sizing_h: "fill", sizing_v: "hug", min_w: 24 } }),
+        frame(4, 2, { child_layout: { sizing_h: "fixed", sizing_v: "fill" }, width: 152 }),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('className="flex flex-col gap-2 items-start"');
+    expect(r.code).toContain('className="self-stretch min-w-6"');
+    expect(r.code).toContain('className="min-h-0 flex-1 w-38"');
+  });
+  it("refuses a layer placed by position, and a frame without auto layout", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row() }),
+        frame(3, 2, { child_layout: { absolute: true } }),
+        frame(4, 2, {}),
+        frame(5, 4, { transform: [1, 0, 0, 1, 10, 10] }),
+        frame(6, 4, {}),
+      ],
+      2,
+    );
+    expect(r.faults.map((f) => f.kind).sort()).toEqual(["absolute-position", "not-auto-layout"]);
+    expect(r.faults.find((f) => f.kind === "absolute-position").path).toBe("Screens / f2 / f3");
+  });
+  it("takes a frame with no auto layout around one layer at its corner as its holder", () => {
+    const r = gen([frame(2, 1, {}), frame(3, 2, { layout: row(), child_layout: fixed })], 2);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/<div className="flex flex-col">\s*<div className="flex/);
+  });
+  it("refuses a drawing part, to be written by hand", () => {
+    const r = gen(
+      [{ id: 2, parent: 1, type: "component", name: "BarChart", width: 10, height: 10 }],
+      2,
+    );
+    expect(r.code).toBeNull();
+    expect(r.faults[0].kind).toBe("drawing");
+  });
+});
+
+describe("variables", () => {
+  it("are the theme's classes: a role, a role at an opacity, a radius", () => {
+    const r = gen(
+      [
+        frame(2, 1, {
+          layout: row(),
+          fills: solid(),
+          bound: { fill: "V:muted50", cornerRadius: "V:rmd" },
+          corners: { radii: [8, 8, 8, 8] },
+        }),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("bg-muted/50 rounded-md");
+  });
+  it("take a raw value only when it is a step of the scale", () => {
+    const ok = gen([frame(2, 1, { layout: row({ gap: 12, padding: [0, 0, 0, 0] }) })], 2);
+    expect(ok.code).toContain("gap-3");
+    const bad = gen([frame(2, 1, { layout: row({ gap: 13, padding: [0, 0, 0, 0] }) })], 2);
+    expect(bad.faults).toMatchObject([
+      {
+        kind: "raw-value",
+        message: "gap: raw spacing 13 matches no Base space step",
+        path: "Screens / f2",
+      },
+    ]);
+  });
+  it("refuse a raw colour and a role the code's theme lacks", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row(), fills: solid(1, 0, 0) }),
+        frame(3, 2, { fills: solid(), bound: { fill: "V:ink" }, child_layout: fixed }),
+      ],
+      2,
+    );
+    expect(r.faults.map((f) => [f.kind, f.message])).toEqual([
+      ["raw-value", "fill: raw colour #ff0000: bind a Theme role"],
+      ["missing-role", 'fill: Theme role "primary-ink" has no colour in packages/ui (globals.css)'],
+    ]);
+  });
+});
+
+describe("text", () => {
+  it("named by its word key is t(key)", () => {
+    const r = gen(
+      [frame(2, 1, { layout: row() }), text(3, 2, "trade.queue.title", "Work orders")],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('{t("trade.queue.title")}');
+    expect(r.code).toContain('import { t } from "#/words";');
+    expect(r.code).toContain('className="shrink-0 text-sm text-foreground"');
+  });
+  it("not named by a key is refused, with its path", () => {
+    const r = gen([frame(2, 1, { layout: row() }), text(3, 2, "title", "Work orders")], 2);
+    expect(r.faults).toMatchObject([{ kind: "text-not-key", path: "Screens / f2 / title" }]);
+  });
+  it("with --literal is written as it is, marked TODO-words", () => {
+    const r = gen([frame(2, 1, { layout: row() }), text(3, 2, "title", "Work orders")], 2, {
+      literal: true,
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('{"Work orders" /* TODO-words */}');
+  });
+  it("money, dates and times in sample text go through the display helpers", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row() }),
+        text(3, 2, "{total}", "$1,240.00"),
+        text(4, 2, "due", "Mon 7 Dec"),
+        text(5, 2, "at", "9:30 am"),
+        text(6, 2, "dot", "·"),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("{formatMinor(total, currency)}");
+    expect(r.code).toContain("{formatDay(due)}");
+    expect(r.code).toContain("{formatClock(at)}");
+    expect(r.code).toContain(">·</span>");
+    expect(r.code).toContain(
+      'import { formatClock, formatDay, formatMinor } from "@composable-os/client";',
+    );
+  });
+  it("with one key showing two texts is refused", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row() }),
+        text(3, 2, "trade.queue.title", "Work orders"),
+        text(4, 2, "trade.queue.title", "Jobs"),
+      ],
+      2,
+    );
+    expect(r.faults).toMatchObject([
+      { kind: "word-mismatch", path: "Screens / f2 / trade.queue.title" },
+    ]);
+  });
+  it("in a row that wraps may wrap", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row({ wrap: true }) }),
+        text(3, 2, "trade.queue.title", "Work orders"),
+      ],
+      2,
+    );
+    expect(r.code).toContain('className="shrink-0 max-w-full text-sm text-foreground"');
+  });
+  it("classifies words, data and marks", () => {
+    expect(classifyText("shop.orders.markSent", "Mark sent").kind).toBe("key");
+    expect(classifyText("{name}", "Jack").kind).toBe("data");
+    expect(classifyText("label", "–").kind).toBe("mark");
+    expect(classifyText("label", "Mark sent").kind).toBe("words");
+  });
+});
+
+describe("instances", () => {
+  const badge = {
+    component: "Badge",
+    importPath: "@composable-os/ui/components/badge",
+    name: "Badge",
+    template: "<Badge variant={variant}>{label}</Badge>",
+    values: { variant: { quiet: "secondary" } },
+  };
+  const layers = [
+    frame(2, 1, { layout: row() }),
+    { id: 10, parent: 1, type: "componentSet", name: "Badge" },
+    {
+      id: 11,
+      parent: 10,
+      type: "component",
+      name: "variant=quiet",
+      props: { label: { type: "text", default: "Badge" } },
+    },
+    text(12, 11, "label", "Badge", { prop_refs: { characters: "label" } }),
+    {
+      id: 3,
+      parent: 2,
+      kind: { type: "instance", component: 11, props: { label: "Waiting" } },
+      source: 11,
+      name: "Badge",
+    },
+    {
+      id: 4,
+      parent: 3,
+      mirror: true,
+      source: 12,
+      name: "trade.queue.waiting",
+      overrides: ["name"],
+    },
+  ];
+  it("are our part, imported through its code link, values mapped", () => {
+    const r = gen(layers, 2, {}, { connect: [badge] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('<Badge variant="secondary">{t("trade.queue.waiting")}</Badge>');
+    expect(r.code).toContain('import { Badge } from "@composable-os/ui/components/badge";');
+  });
+  it("show the text a layer inside them was given", () => {
+    const own = [
+      ...layers.slice(0, 5),
+      {
+        id: 4,
+        parent: 3,
+        mirror: true,
+        source: 12,
+        name: "label",
+        overrides: ["characters"],
+        kind: { type: "text", characters: "Waiting" },
+      },
+    ];
+    const { doc } = documentOf(own);
+    expect(node(doc, 4).characters).toBe("Waiting");
+    expect(node(doc, 4).prop_refs).toEqual({ characters: "label" });
+  });
+  it("with no link are refused, never inlined", () => {
+    const r = gen(layers, 2);
+    expect(r.faults).toMatchObject([
+      { kind: "unlinked-instance", message: '"Badge" has no code link' },
+    ]);
+    expect(r.code).not.toContain("Waiting");
+  });
+  it("leave what the link leaves to the code as typed props", () => {
+    const button = {
+      component: "Badge",
+      importPath: "./native-base/button.tsx",
+      name: "Button",
+      template: "<Button label={label} onPress={…} />",
+    };
+    const r = gen(layers, 2, {}, { connect: [button] });
+    expect(r.code).toContain("onPress={badgeOnPress}");
+    expect(r.code).toContain('badgeOnPress?: ComponentProps<typeof Button>["onPress"];');
+  });
+});
+
+describe("variants", () => {
+  const layers = [
+    { id: 2, parent: 1, type: "componentSet", name: "Chip" },
+    {
+      id: 3,
+      parent: 2,
+      type: "component",
+      name: "breakpoint=desktop, state=default",
+      layout: row(),
+      fills: solid(),
+      bound: { fill: "V:bg" },
+      props: { hasNote: { type: "boolean", default: false } },
+    },
+    {
+      id: 4,
+      parent: 2,
+      type: "component",
+      name: "breakpoint=desktop, state=hover",
+      layout: row(),
+      fills: solid(),
+      bound: { fill: "V:muted" },
+    },
+    {
+      id: 5,
+      parent: 2,
+      type: "component",
+      name: "breakpoint=desktop, state=open",
+      layout: row(),
+      fills: solid(),
+      bound: { fill: "V:muted" },
+    },
+    {
+      id: 6,
+      parent: 2,
+      type: "component",
+      name: "breakpoint=phone, state=default",
+      layout: row({ mode: "vertical" }),
+      fills: solid(),
+      bound: { fill: "V:bg" },
+    },
+    {
+      id: 7,
+      parent: 2,
+      type: "component",
+      name: "breakpoint=phone, state=open",
+      layout: row({ mode: "vertical" }),
+      fills: solid(),
+      bound: { fill: "V:muted" },
+    },
+    frame(8, 3, {
+      name: "note",
+      visible: false,
+      prop_refs: { visible: "hasNote" },
+      child_layout: fixed,
+    }),
+  ];
+  it("become props and classes: state a prop, breakpoint md:, hover hover:", () => {
+    const r = gen(layers, 2);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('state?: "default" | "open";');
+    expect(r.code).toContain("max-md:flex-col");
+    expect(r.code).not.toContain("null");
+    // Hover is drawn at the desktop width only, so it is md:hover:.
+    expect(r.code).toContain('state === "default" && "bg-background md:hover:bg-muted"');
+    expect(r.code).toContain('state === "open" && "bg-muted"');
+    expect(r.code).toMatch(/hasNote && \(?<div className="[^"]*max-md:hidden/);
+  });
+});
+
+describe("the phone", () => {
+  it("is React Native views styled from native-base's theme", () => {
+    const r = gen(
+      [
+        frame(2, 1, {
+          layout: row({ padding: [16, 16, 16, 16] }),
+          fills: solid(),
+          bound: { fill: "V:nbg" },
+        }),
+        text(3, 2, "trade.app.title", "Today"),
+      ],
+      2,
+      {},
+      { pageName: "Native · Screens" },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.platform).toBe("native");
+    expect(r.code).toContain("<View style={styles.root}>");
+    expect(r.code).toContain(
+      'root: { flexDirection: "row", gap: theme.space.md, padding: theme.space.md, alignItems: "center", backgroundColor: theme.color.background }',
+    );
+    expect(r.code).toContain("fontSize: 14");
+  });
+});
+
+describe("regions", () => {
+  const spec = { file: "design/library.figcraft", id: "13327", name: "WorkRow" };
+  it("are marked with what regenerates them", () => {
+    expect(specLine(spec)).toBe(
+      "// @generated by design/tools/gen.mjs: design/library.figcraft#13327 --name WorkRow",
+    );
+    const text = `import x from "y";\n${specLine(spec)}\nconst a = 1;\n// @end generated\nconst handWritten = 2;\n`;
+    const [r] = regionsIn(text);
+    expect(r.spec).toMatchObject(spec);
+    expect(r.body).toBe("const a = 1;");
+  });
+  it("are replaced in place, leaving hand code alone", () => {
+    const before = `${specLine(spec)}\nold\n// @end generated\nconst hand = 1;\n`;
+    const after = splice(before, spec, `${specLine(spec)}\nnew\n// @end generated\n`);
+    expect(after).toBe(`${specLine(spec)}\nnew\n// @end generated\nconst hand = 1;\n`);
+    expect(splice("const hand = 1;\n", spec, "R\n")).toBe("R\n\nconst hand = 1;\n");
+  });
+});
+
+describe("code connect templates", () => {
+  it("are filled: values, conditions and holes", () => {
+    const pieces = parseTemplate(
+      '<Button variant={variant}{disabled ? " disabled" : ""}>{label}</Button>',
+    );
+    expect(pieces.filter((p) => p.prop).map((p) => p.prop)).toEqual([
+      "variant",
+      "disabled",
+      "label",
+    ]);
+    expect(
+      fill('<Button variant={variant}{disabled ? " disabled" : ""}>{label}</Button>', {
+        variant: { literal: "outline" },
+        disabled: { bool: true },
+        label: { expr: 't("a.b")' },
+      }),
+    ).toBe('<Button variant="outline" disabled>{t("a.b")}</Button>');
+    expect(holes("<Field label=… onSave={…} />").map((h) => h.attr)).toEqual(["label", "onSave"]);
+  });
+});
