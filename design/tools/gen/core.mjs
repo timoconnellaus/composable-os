@@ -705,6 +705,9 @@ export function build(
       if (n.max_lines === 1 || n.auto_resize === "truncate") el.tokens.push("truncate");
       else if (n.max_lines > 1) el.tokens.push(`line-clamp-${n.max_lines}`);
       else if (n.auto_resize === "width") el.tokens.push("whitespace-nowrap");
+      // Words drawn on several lines of their own keep their line breaks.
+      if (n.max_lines !== 1 && n.auto_resize !== "truncate" && /\n/.test(n.characters ?? ""))
+        el.tokens.push("whitespace-pre-line");
       const align = { center: "text-center", right: "text-right", justified: "text-justify" }[
         n.align_h
       ];
@@ -1154,6 +1157,16 @@ function buildPart(ctx, n, el, parentLayout) {
         (t) => t && !(t === "shrink-0" && sizingOf(n).h !== "fixed"),
       )
     : [];
+  // An icon drawn at a size of its own (not its component's) says the size: a button sizes the
+  // icons it holds, a bare one would be drawn at the icon's own 24.
+  if (
+    ctx.platform !== "native" &&
+    !n.child_layout &&
+    info.name?.startsWith("icon/") &&
+    n.overrides?.includes("size") &&
+    n.width === n.height
+  )
+    el.tokens.push(sizeCls("size", n.width), "shrink-0");
   return el;
 }
 
