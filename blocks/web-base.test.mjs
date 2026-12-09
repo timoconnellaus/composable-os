@@ -68,7 +68,8 @@ test("every base-layer block is written whole, with what it needs", () => {
   // The select is drawn with Radix and lucide's icons: `cos add` says to install both.
   const select = JSON.parse(out.get("ui-select/block.json"));
   assert.deepEqual(Object.keys(select.packages), ["lucide-react", "radix-ui"]);
-  assert.deepEqual(select.dependsOn, ["ui-utils"]);
+  // It takes its id from the Field it is in (a label paired with its control).
+  assert.deepEqual(select.dependsOn, ["ui-field", "ui-utils"]);
 });
 
 test("the parts a screen is built from are all in the base layer", () => {
