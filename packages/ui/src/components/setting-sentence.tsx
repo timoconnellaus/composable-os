@@ -7,9 +7,9 @@ import {
 } from "@composable-os/ui/components/select";
 import { Switch } from "@composable-os/ui/components/switch";
 import { cn } from "@composable-os/ui/lib/utils";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
-export interface SettingSentenceProps {
+export interface SettingSentenceProps extends Omit<ComponentProps<"div">, "children"> {
   control?: "pick" | "switch";
   before: string;
   hasAfter?: boolean;
@@ -29,9 +29,10 @@ export function SettingSentence({
   says,
   selectTriggerChildren,
   className,
+  ...props
 }: SettingSentenceProps) {
   return (
-    <div className={cn("flex flex-col gap-1 py-1 items-start", className)}>
+    <div className={cn("flex flex-col gap-1 py-1 items-start", className)} {...props}>
       <div
         className={cn(
           "flex items-center self-stretch",

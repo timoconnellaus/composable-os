@@ -83,6 +83,12 @@ Two shadcn parts gain a place of ours for a slot the library draws: `AlertAction
 can do about an alert, under its words) and `SheetBody` (a sheet's content between its header and
 footer, which scrolls).
 
+A generated part's own element takes the rest of its element's props (an `id`, a `data-testid`, an
+`aria-label`), and its headings, landmarks, roles and links follow the design's conventions
+([`design/README.md`](../../design/README.md), What a part's layers mean). A part with a link takes
+the link component in its `link` prop (the app gives its router's; an anchor without), so nothing
+here imports a router.
+
 `pressable` (`Pressable`, `PressProps`) is the pressed layer of a generated part
 (`design/tools/gen.mjs --press`), and `useEditInPlace` (`src/hooks`) the typing in place; a
 screen uses the parts, not these. `page-header` holds `PageCount`, a page's count beside its title.

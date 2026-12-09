@@ -4,11 +4,12 @@
 // (filter, sort, type) lives in the URL, so dashboard click-throughs land on a filtered list.
 // The header (title, live count, tabs, filters) stays fixed. Quick-add with `c`, the New task
 // button or the command palette.
+
 import { type Filter, type Sort, taskObject } from "@composable-os/core/client";
-import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { Kbd } from "@composable-os/ui/components/kbd";
+import { ListToolbar } from "@composable-os/ui/components/page-layout";
 import {
   Select,
   SelectContent,
@@ -18,6 +19,7 @@ import {
 } from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
+import { TaskBucket } from "@composable-os/ui/components/tasks";
 import { cn } from "@composable-os/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -30,7 +32,7 @@ import { EmptyState, ErrorState } from "#/components/empty-state";
 import { FilterBuilder } from "#/components/filter-builder/filter-builder";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { toTaskItem, useTaskActions } from "#/components/record/adapters";
-import { formatDue, isOverdue, TaskList } from "#/components/record/tasks";
+import { formatDue, isOverdue, TaskRows } from "#/components/record/tasks";
 import { RecordLink } from "#/components/record/timeline";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
@@ -129,11 +131,15 @@ function TasksPage() {
       }
       toolbar={
         tab === "all" ? (
-          <>
-            <AllTasksFilters state={all} />
-            <div className="flex-1" />
-            {info && <ViewTypeSwitcher info={info} view={view} />}
-          </>
+          <ListToolbar
+            className="w-full"
+            filters={
+              <>
+                <AllTasksFilters state={all} />
+              </>
+            }
+            views={<>{info && <ViewTypeSwitcher info={info} view={view} />}</>}
+          />
         ) : undefined
       }
     >
@@ -203,26 +209,22 @@ function MyTasks() {
   return (
     <div className="grid gap-6" data-testid="my-tasks">
       {BUCKETS.filter((b) => mine.data.counts[b.key] > 0).map((bucket) => (
-        <section key={bucket.key} className="grid gap-2" aria-labelledby={`bucket-${bucket.key}`}>
-          <h2
-            id={`bucket-${bucket.key}`}
-            className={cn(
-              "flex items-center gap-2 text-sm font-medium",
-              bucket.key === "overdue" && "text-destructive",
-            )}
-          >
-            {bucket.label}
-            <Badge variant="secondary">{mine.data.counts[bucket.key]}</Badge>
-          </h2>
-          <div className="rounded-md border p-3">
-            <TaskList
-              label={bucket.label}
+        <TaskBucket
+          key={bucket.key}
+          aria-labelledby={`bucket-${bucket.key}`}
+          overdue={bucket.key === "overdue"}
+          label={bucket.label}
+          labelProps={{ id: `bucket-${bucket.key}` }}
+          count={mine.data.counts[bucket.key]}
+          taskListProps={{ tasksProps: { "aria-label": bucket.label } }}
+          tasks={
+            <TaskRows
               tasks={mine.data.buckets[bucket.key].map(toTaskItem)}
               onToggle={actions.setDone}
               showLinks
             />
-          </div>
-        </section>
+          }
+        />
       ))}
       {mine.data.truncated && (
         <p className="text-sm text-muted-foreground">

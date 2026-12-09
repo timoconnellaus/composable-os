@@ -49,7 +49,8 @@ test("a contact's page shows the preset's tabs, joined sections and old links", 
   await dialog.getByRole("button", { name: "Add task" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId("person-attention")).toContainText(`Call back ${token}`);
-  await expect(page.getByRole("tab", { name: /Overview/ })).toContainText("1");
+  // The tab is named with its count, which sits beside its word.
+  await expect(page.getByRole("tab", { name: "Overview 1" })).toBeVisible();
 
   // Links from before named tabs open the tab that holds what they opened.
   await open(page, `/people/${id}?tab=history`);

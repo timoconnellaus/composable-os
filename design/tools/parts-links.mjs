@@ -209,9 +209,21 @@ function checkAxes(part, link, links, c, code, say) {
     if (!vals || vals.length < 2) continue;
     const isBool = vals.length === 2 && vals.includes("true") && vals.includes("false");
     const reached = hit.get(name);
+    // A heading's level is the page's to choose, not a variant (the link's Semantics: =heading).
+    const notes = [link.codeLink?.notes, links.connect?.[part.name]?.notes].join("\n");
+    if (/Level$/.test(name) && /Semantics:[^\n]*=[^;\n]*\bheading\b/.test(notes)) continue;
     if (!reached) {
       if (isBool) continue; // a true/false prop is a component property, not a variant
-      say(part, `code ${name} (${vals.join("|")}) has no variant property in the design`);
+      // Sorted: the compiler lists a union's values in the order it met them, which another file
+      // can change.
+      say(
+        part,
+        "code " +
+          name +
+          " (" +
+          [...vals].sort().join("|") +
+          ") has no variant property in the design",
+      );
       continue;
     }
     for (const v of vals) {

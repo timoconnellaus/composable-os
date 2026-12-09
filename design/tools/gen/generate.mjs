@@ -266,6 +266,11 @@ function assemble(ctx, set, name, body, spec) {
     if ([...ctx.styles.values()].some((toks) => toks.some((t) => t.includes("theme."))))
       addImport(ctx, themeImport(ctx), "theme");
   }
+  // The part's own element takes the rest of its element's props (print.mjs, ctx.rest).
+  if (ctx.rest) {
+    if (!ctx.typeImports.has("react")) ctx.typeImports.set("react", new Set());
+    ctx.typeImports.get("react").add("ComponentProps");
+  }
   const imports = [...ctx.imports.keys(), ...ctx.typeImports.keys()]
     .filter((v, i, a) => a.indexOf(v) === i)
     .sort();
@@ -305,20 +310,35 @@ function assemble(ctx, set, name, body, spec) {
       optional: p.optional ?? false,
       default: p.default !== undefined ? JSON.stringify(p.default) : undefined,
       design: p.design,
+      alias: p.alias,
     });
   }
   if (ctx.mode === "component" && ctx.platform === "web")
     props.push({ name: "className", type: "string", optional: true });
   if (props.length) {
-    lines.push(`${exported}interface ${name}Props {`);
+    // The element's own props the part takes too, but for those it names itself (a title that
+    // is its words, not a tooltip) and children, which a part takes through its slots.
+    const taken = [
+      "children",
+      ...props.map((p) => p.name).filter((n) => ELEMENT_PROPS.has(n) || /^(on|aria)[A-Z]/.test(n)),
+    ];
+    const rest = ctx.rest
+      ? ` extends Omit<ComponentProps<"${ctx.rest}">, ${taken.map((n) => JSON.stringify(n)).join(" | ")}>`
+      : "";
+    lines.push(`${exported}interface ${name}Props${rest} {`);
     for (const p of props) lines.push(`  ${p.name}${p.optional ? "?" : ""}: ${p.type};`);
     lines.push("}");
     lines.push("");
   }
-  const args = props.map((p) => (p.default !== undefined ? `${p.name} = ${p.default}` : p.name));
+  const args = props.map((p) => {
+    const named = p.alias ? `${p.name}: ${p.alias}` : p.name;
+    return p.default !== undefined ? `${named} = ${p.default}` : named;
+  });
+  if (ctx.rest && props.length) args.push("...props");
   lines.push(
     `${exported}function ${name}(${props.length ? `{ ${args.join(", ")} }: ${name}Props` : ""}) {`,
   );
+  for (const line of ctx.statements ?? []) lines.push(`  ${line}`);
   lines.push(`  return (${body.startsWith("{") ? `<>${body}</>` : body});`);
   lines.push("}");
   if (ctx.platform === "native" && ctx.styles.size) {
@@ -348,6 +368,66 @@ function themeImport(ctx) {
   if (!rel.startsWith(".")) rel = `./${rel}`;
   return rel;
 }
+
+/**
+ * The props of an HTML element a part's own prop can share a name with (React's HTMLAttributes):
+ * the part's meaning of the name holds, so the element's is left out of its type.
+ */
+const ELEMENT_PROPS = new Set([
+  "about",
+  "accessKey",
+  "autoCapitalize",
+  "autoFocus",
+  "color",
+  "content",
+  "contentEditable",
+  "contextMenu",
+  "datatype",
+  "defaultChecked",
+  "defaultValue",
+  "dir",
+  "draggable",
+  "hidden",
+  "id",
+  "inert",
+  "inlist",
+  "inputMode",
+  "is",
+  "itemID",
+  "itemProp",
+  "itemRef",
+  "itemScope",
+  "itemType",
+  "lang",
+  "nonce",
+  "popover",
+  "prefix",
+  "property",
+  "radioGroup",
+  "rel",
+  "resource",
+  "results",
+  "rev",
+  "role",
+  "security",
+  "slot",
+  "spellCheck",
+  "style",
+  "tabIndex",
+  "title",
+  "translate",
+  "typeof",
+  "unselectable",
+  "vocab",
+  "href",
+  "target",
+  "download",
+  "media",
+  "ping",
+  "type",
+  "referrerPolicy",
+  "hrefLang",
+]);
 
 const BIOME = join(ROOT, "node_modules/.bin/biome");
 

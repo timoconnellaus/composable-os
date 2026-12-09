@@ -222,6 +222,8 @@ export function fontOf(doc, n) {
     tracking: s.letter_spacing?.unit === "percent" ? s.letter_spacing.value : 0,
     upper: s.case === "upper",
     italic: /italic/i.test(s.font_style ?? ""),
+    strike: s.decoration === "strikethrough",
+    underline: s.decoration === "underline",
     tabular: Boolean(n.features?.tnum),
   };
 }
@@ -271,6 +273,8 @@ export function webFont(doc, f) {
   }
   if (f.upper) classes.push("uppercase");
   if (f.italic) classes.push("italic");
+  if (f.strike) classes.push("line-through");
+  if (f.underline) classes.push("underline");
   if (f.tabular) classes.push("tabular-nums");
   return { classes, faults };
 }
@@ -291,6 +295,8 @@ export function nativeFont(_doc, f) {
   if (f.weight && f.weight !== 400) style.fontWeight = JSON.stringify(String(f.weight));
   if (f.tracking) style.letterSpacing = String(Math.round(f.size * f.tracking) / 100);
   if (f.upper) style.textTransform = '"uppercase"';
+  if (f.strike) style.textDecorationLine = '"line-through"';
+  if (f.underline) style.textDecorationLine = '"underline"';
   if (f.tabular) style.fontVariant = '["tabular-nums"]';
   return { style, faults };
 }

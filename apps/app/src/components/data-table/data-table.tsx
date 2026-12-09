@@ -15,13 +15,14 @@ import type { FieldDefinition, Filter, ObjectDefinition, Sort } from "@composabl
 import { getField } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { DataTableHead, SelectionBar } from "@composable-os/ui/components/data-table";
 import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Table } from "@composable-os/ui/components/table";
 import { cn } from "@composable-os/ui/lib/utils";
 import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, SearchXIcon } from "lucide-react";
+import { SearchXIcon } from "lucide-react";
 import {
   type CSSProperties,
   memo,
@@ -404,44 +405,43 @@ export function DataTable<Row extends { id: string }>({
       {...pointAt({ kind: "list", object: object.name, label: `${label} table` })}
     >
       {selectable && selectedCount > 0 && (
-        <div
-          className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/60 px-4 py-2 text-sm sm:px-6"
-          role="toolbar"
+        // The bar is packages/ui's SelectionBar (from the design library).
+        <SelectionBar
+          className="shrink-0 flex-wrap max-sm:px-4"
           aria-label="Bulk actions"
           data-testid="bulk-actions"
-        >
-          <span className="font-medium" data-testid="selected-count">
-            {allMatching
+          count={
+            allMatching
               ? `All ${selectedCount.toLocaleString()} matching selected`
-              : `${selectedCount.toLocaleString()} selected`}
-          </span>
-          {canSelectMore && (
-            <Button
-              variant="link"
-              size="sm"
-              className="h-auto px-1"
-              onClick={() => void selectAllMatching()}
-              disabled={selectingAll}
-              data-testid="select-all-matching"
-            >
-              {selectingAll
-                ? "Selecting…"
-                : matching !== undefined && matching <= SELECT_ALL_CAP && !total?.capped
-                  ? `Select all ${matching.toLocaleString()} matching`
-                  : `Select the first ${SELECT_ALL_CAP.toLocaleString()} matching`}
-            </Button>
-          )}
-          <div className="flex-1" />
-          <AskAboutSelected object={object.name} ids={[...selected]} />
-          {bulkActions?.({
-            selected: loadedSelected,
-            ids: [...selected],
-            clear: clearSelection,
-          })}
-          <Button variant="ghost" size="sm" onClick={clearSelection}>
-            Clear
-          </Button>
-        </div>
+              : `${selectedCount.toLocaleString()} selected`
+          }
+          countProps={{ "data-testid": "selected-count" }}
+          selectAll={canSelectMore}
+          selectAllLabel={
+            selectingAll
+              ? "Selecting…"
+              : matching !== undefined && matching <= SELECT_ALL_CAP && !total?.capped
+                ? `Select all ${matching.toLocaleString()} matching`
+                : `Select the first ${SELECT_ALL_CAP.toLocaleString()} matching`
+          }
+          selectAllProps={{
+            onClick: () => void selectAllMatching(),
+            disabled: selectingAll,
+            "data-testid": "select-all-matching",
+          }}
+          actions={
+            <>
+              <AskAboutSelected object={object.name} ids={[...selected]} />
+              {bulkActions?.({
+                selected: loadedSelected,
+                ids: [...selected],
+                clear: clearSelection,
+              })}
+            </>
+          }
+          clearLabel="Clear"
+          clearProps={{ onClick: clearSelection }}
+        />
       )}
       <div
         ref={scrollRef}
@@ -487,35 +487,25 @@ export function DataTable<Row extends { id: string }>({
                       sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined
                     }
                     className={cn(
-                      "flex h-10 min-w-0 items-center px-3 text-left font-medium whitespace-nowrap text-muted-foreground",
+                      "flex min-w-0 items-center text-left font-normal whitespace-nowrap",
                       column === 0 && "sticky z-[2] bg-background shadow-[1px_0_0_var(--border)]",
-                      column === 0 && !selectable && "pl-4 sm:pl-6",
                     )}
                     style={column === 0 ? { left: firstLeft } : undefined}
                   >
-                    {field.sortable ? (
-                      <Button
-                        variant="ghost"
-                        size="inline"
-                        type="button"
-                        className="-mx-2 inline-flex min-w-0 items-center gap-1 rounded px-2 py-1 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none h-auto justify-start whitespace-normal font-normal"
-                        onClick={() => onHeaderClick(field)}
-                      >
-                        <span className="truncate">{field.label}</span>
-                        {sorted === "asc" ? (
-                          <ArrowUpIcon className="size-3.5 shrink-0" aria-hidden />
-                        ) : sorted === "desc" ? (
-                          <ArrowDownIcon className="size-3.5 shrink-0" aria-hidden />
-                        ) : (
-                          <ArrowUpDownIcon className="size-3.5 shrink-0 opacity-40" aria-hidden />
-                        )}
-                        <span className="sr-only">
-                          {sorted ? `, sorted ${sorted}ending` : ", sortable"}
-                        </span>
-                      </Button>
-                    ) : (
-                      <span className="truncate">{field.label}</span>
-                    )}
+                    {/* The head is packages/ui's DataTableHead (from the design library): a button
+                        when the column sorts. */}
+                    <DataTableHead
+                      className={cn(
+                        "max-w-full min-w-0",
+                        column === 0 && !selectable && "pl-4 sm:pl-6",
+                      )}
+                      sort={!field.sortable ? "off" : (sorted ?? "none")}
+                      label={field.label}
+                      labelProps={{ className: "min-w-0 shrink truncate" }}
+                      rootPress={
+                        field.sortable ? { onClick: () => onHeaderClick(field) } : undefined
+                      }
+                    />
                   </th>
                 );
               })}

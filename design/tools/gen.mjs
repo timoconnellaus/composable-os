@@ -19,6 +19,8 @@
 //        [--phone <layer id>] [--needs <prop,prop>]
 //   node design/tools/gen.mjs --check [file …]      fails when a marked region differs from what
 //                                                   its design gives now (the drift check; lint)
+//   node design/tools/gen.mjs --write [file …]      writes every marked region again from its
+//                                                   design (after a change to this tool's rules)
 //   node design/tools/gen.mjs --faults <file.figcraft …> [--json]
 //                                                   every part and screen's refusals, by kind
 //
@@ -112,6 +114,37 @@ if (flag("--check")) {
   console.log(
     `${regions.length} generated region${regions.length === 1 ? "" : "s"} match their designs.`,
   );
+} else if (flag("--write")) {
+  // Every marked region again, in place, from its own marker: file by file and top to bottom, so
+  // a region sees the imports the regions above it now make.
+  const files = args.filter((a) => !a.startsWith("--"));
+  const regions = findRegions(files.length ? files : null);
+  let written = 0;
+  const refused = [];
+  for (const region of regions) {
+    let fresh;
+    try {
+      fresh = generate({ ...region.spec, out: region.file });
+    } catch (error) {
+      refused.push(`${region.file}: ${region.line}: cannot regenerate (${error.message})`);
+      continue;
+    }
+    if (!fresh.code) {
+      refused.push(
+        `${region.file}: ${region.spec.file}#${region.spec.id}: ${fresh.faults.length} faults`,
+      );
+      continue;
+    }
+    if (fresh.code.trim() === region.body.trim()) continue;
+    const path = resolve(ROOT, region.file);
+    const text = `${specLine(region.spec)}\n${fresh.code.trim()}\n\n// @end generated\n`;
+    writeFileSync(path, splice(readFileSync(path, "utf8"), region.spec, text));
+    written += 1;
+    console.log(`${region.file}: ${fresh.name}`);
+  }
+  if (refused.length) console.error(refused.join("\n"));
+  console.log(`${written} of ${regions.length} regions written again.`);
+  if (refused.length) process.exit(1);
 } else if (flag("--faults")) {
   const files = args.filter((a) => !a.startsWith("--"));
   const report = faultsOf(files, { literal: flag("--literal"), all: flag("--all") });

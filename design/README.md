@@ -503,6 +503,52 @@ in `blocks/native-base`.
 | `Bar`, `Tick`, `MeasureRow`, `LegendKey`, `BarColumn`, `BarChart`, `BarCell` | The chart parts (Rules, Charts) |
 | `Native / SessionItem`, `Native / SetRow`, `Native / StepTrack`, `Native / Step` | The member's session in the app: an item that opens, a set to log, a ladder |
 
+## What a part's layers mean
+
+The generator (`tools/gen.mjs`) writes a part's elements from its design, and takes what a picture
+cannot show (a heading's level, a landmark, a role, where a link goes) from these conventions. A
+part that follows them is drawn by the app as it is, with no hand-written copy beside it.
+
+- **A heading is a text in a heading text style.** `Heading 1` to `Heading 4` become `<h1>` to
+  `<h4>`, in a part and in a screen. Inside a layer that is pressed the words stay a `<span>`: a
+  button holds no heading.
+- **What else a layer is, is said in the part's own code link,** on a line of its notes that starts
+  `Semantics:`. FigCraft keeps a link's notes, so the line lives in the library and in
+  `figcraft.connect.json` alike:
+
+  ```
+  Semantics: root=section; title=h2 props; count=props; tasks=ul; about=node
+  ```
+
+  One entry for each layer, by the layer's name (`root` is the part itself), entries apart by `;`,
+  each a list of:
+
+  | Word | What the layer becomes |
+  | --- | --- |
+  | `nav`, `header`, `footer`, `main`, `aside`, `section`, `article` | That landmark element |
+  | `ul`, `ol`, `li`, `dl`, `dt`, `dd`, `p` | That element (a list, its item, a term and its value) |
+  | `h1` to `h6` | A heading of that level, whatever its text style |
+  | `heading` | A heading whose level the page chooses: the part takes `<layer>Level` (1 to 6; left out, the text style's level, else 2) |
+  | `role:<role>` | The ARIA role (`role:alert`, `role:toolbar`, `role:status`) |
+  | `props` | The layer's element takes the prop `<layer>Props`: an id, a test id (`data-*`), a handler, `aria-*`, and classes, which join the design's own. On a layer that is another part (a `Checkbox`, a `Badge`), that part's props; on a part the caller gives whole (a `RecordLayout`'s `RecordTabsBar`), the box it sits in (where it sticks) |
+  | `node` | The layer's words may be any node (links, a mark), not only a string |
+
+  A name the design has no layer for, or a word that is none of these, is refused
+  (`link-incomplete`).
+- **A part's own element takes every other prop of its element** (`id`, `data-testid`, `aria-label`,
+  `role`, a ref), after its own, as a `packages/ui` part does. So an id or a test id needs no
+  entry: `<TodaySection id="today-tasks" data-testid="today-tasks" … />`.
+- **A link is a layer the part's link gives somewhere to go:** `<layer>Href={…}` in the link's
+  template (`link1Href={…}` for the words `link1`, `backHref={…}` for the frame `back`). The layer is
+  drawn with the link component the caller gives in the part's `link` prop (the app's router link),
+  and with an anchor when the caller gives none, so `packages/ui` holds no router.
+- **Words struck through or underlined in the design** are so in the code (`line-through`,
+  `underline`; on a phone, `textDecorationLine`).
+- These are the web's. A phone part takes its press and its accessibility from `--press`.
+
+After a change to the generator's rules, `node design/tools/gen.mjs --write` writes every marked
+region again from its design; `--check` (in `pnpm lint`) fails while one differs.
+
 ## Working on a file
 
 Agents work headless with FigCraft's CLI (`/Applications/FigCraft.app/Contents/MacOS/figcraft-cli`)

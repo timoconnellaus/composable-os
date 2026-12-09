@@ -7,6 +7,7 @@
 import type { ObjectViewType } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { ViewTypeSwitcher as ViewTypeSwitcherPart } from "@composable-os/ui/components/data-table";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
 import {
@@ -16,16 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@composable-os/ui/components/select";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@composable-os/ui/components/tooltip";
 import { cn } from "@composable-os/ui/lib/utils";
-import {
-  CalendarIcon,
-  KanbanIcon,
-  LayoutGridIcon,
-  type LucideIcon,
-  Settings2Icon,
-  TableIcon,
-} from "lucide-react";
+import { Settings2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FieldInfo, ObjectInfo } from "#/lib/schema";
 import { BoardView } from "./board-view.tsx";
@@ -46,12 +39,14 @@ const cardCandidates = (info: ObjectInfo) =>
     (f) => f.name !== "id" && f.name !== info.titleField && !f.multi && f.type !== "json",
   );
 
-const TYPES: { type: ObjectViewType; label: string; icon: LucideIcon }[] = [
-  { type: "table", label: "Table", icon: TableIcon },
-  { type: "board", label: "Board", icon: KanbanIcon },
-  { type: "calendar", label: "Calendar", icon: CalendarIcon },
-  { type: "gallery", label: "Gallery", icon: LayoutGridIcon },
-];
+/** The types a list can be shown as, in the switch's order, and each one's word. */
+const TYPES: ObjectViewType[] = ["table", "board", "calendar", "gallery"];
+const TYPE_LABELS: Record<ObjectViewType, string> = {
+  table: "Table",
+  board: "Board",
+  calendar: "Calendar",
+  gallery: "Gallery",
+};
 
 /** Settings for a type the object supports, or null when it cannot show that type. */
 export function defaultLayout(
@@ -137,9 +132,25 @@ export function ViewTypeSwitcher({ info, view }: { info: ObjectInfo; view: ViewS
     }
   }, [info, current, view]);
   const offered = TYPES.filter(
-    ({ type }) =>
+    (type) =>
       type === "table" || defaultLayout(info, type, view.state.layout, view.state.columns) !== null,
   );
+  const offers = (type: ObjectViewType) => offered.includes(type);
+  const words = (type: ObjectViewType) => (
+    <span className="max-lg:sr-only">{TYPE_LABELS[type]}</span>
+  );
+  const pick = (type: ObjectViewType) => ({
+    role: "radio" as const,
+    "aria-checked": current === type,
+    "aria-label": TYPE_LABELS[type],
+    title: TYPE_LABELS[type],
+    "data-testid": `view-type-${type}`,
+    onClick: () => {
+      const layout = defaultLayout(info, type, view.state.layout, view.state.columns);
+      askedFor.delete(info.name);
+      if (layout) view.setType(type, type === "table" ? {} : layout);
+    },
+  });
   return (
     <div className="flex items-center gap-1">
       {shownAsTable && current === "table" && (
@@ -148,40 +159,23 @@ export function ViewTypeSwitcher({ info, view }: { info: ObjectInfo; view: ViewS
         </p>
       )}
       {offered.length > 1 && (
-        <div
-          className="flex items-center rounded-md border p-0.5"
-          role="radiogroup"
+        // The switch is packages/ui's ViewTypeSwitcher (from the design library): its words show
+        // from a wide window up, and are each button's name and hint at every width.
+        <ViewTypeSwitcherPart
           aria-label="View type"
-        >
-          {offered.map(({ type, label, icon: Icon }) => {
-            const layout = defaultLayout(info, type, view.state.layout, view.state.columns);
-            return (
-              <Tooltip key={type}>
-                <TooltipTrigger asChild>
-                  <span>
-                    <Button
-                      variant={current === type ? "secondary" : "ghost"}
-                      size="sm"
-                      className="h-7 px-2"
-                      role="radio"
-                      aria-checked={current === type}
-                      aria-label={label}
-                      data-testid={`view-type-${type}`}
-                      onClick={() => {
-                        askedFor.delete(info.name);
-                        if (layout) view.setType(type, type === "table" ? {} : layout);
-                      }}
-                    >
-                      <Icon />
-                      <span className="max-lg:sr-only">{label}</span>
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>{label}</TooltipContent>
-              </Tooltip>
-            );
-          })}
-        </div>
+          current={current}
+          tableLabel={words("table")}
+          tableProps={pick("table")}
+          hasBoard={offers("board")}
+          boardLabel={words("board")}
+          boardProps={pick("board")}
+          hasCalendar={offers("calendar")}
+          calendarLabel={words("calendar")}
+          calendarProps={pick("calendar")}
+          hasGallery={offers("gallery")}
+          galleryLabel={words("gallery")}
+          galleryProps={pick("gallery")}
+        />
       )}
       {current !== "table" && <LayoutSettings info={info} view={view} />}
     </div>

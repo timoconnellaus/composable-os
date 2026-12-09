@@ -542,6 +542,24 @@
         }
       }
     },
+    "RecordTabsBar": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "RecordLayout": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
     "AppHeader": {
       "axes": {
         "breakpoint": {
