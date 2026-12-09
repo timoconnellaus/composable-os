@@ -717,6 +717,19 @@ describe("code connect templates", () => {
       "<Button onClick={() => {}}>Go</Button>",
     );
   });
+
+  it("fills a placeholder in a condition's words, and leaves it to the caller with no value", () => {
+    const t = '<BackHeader title={title}{hasLine ? " line={line}" : ""} />';
+    const on = { title: { literal: "My code" }, hasLine: { bool: true } };
+    expect(fill(t, { ...on, line: { expr: "line" } })).toBe(
+      '<BackHeader title="My code" line={line} />',
+    );
+    expect(fill(t, { ...on, line: { literal: "5:30 pm" } })).toBe(
+      '<BackHeader title="My code" line="5:30 pm" />',
+    );
+    expect(fill(t, on)).toBe('<BackHeader title="My code" line=… />');
+    expect(fill(t, { ...on, hasLine: { bool: false } })).toBe('<BackHeader title="My code" />');
+  });
 });
 
 describe("parts and overlays", () => {
