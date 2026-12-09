@@ -10,7 +10,7 @@
 //
 // state.after is the minute cron's only, as the host: the automation actor, never on MCP, refused
 // from any origin but `system`, and never queued for approval from it (`hostStep`, ADR 0520).
-import { type CrmDb, type Dialect, dialectOf } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { z } from "zod";
 import type { EventSink } from "../automations/types.ts";
@@ -99,7 +99,6 @@ function planOf(object: ObjectDefinition, index: number): RulePlan | null {
  * with `ifAnyIn`, another live record on the same related record in one of those states.
  */
 function dueQuery(
-  dialect: Dialect,
   plan: RulePlan,
   now: number,
   limit: number,
@@ -119,8 +118,7 @@ function dueQuery(
   const moment = plan.relationColumn ? `a.${ident(plan.atColumn)}` : `r.${ident(plan.atColumn)}`;
   // An instant as the database compares it: SQLite's julianday reads any ISO form; Postgres's
   // timestamptz (the cast is a no-op on a typed column).
-  const instant = (value: string) =>
-    dialect === "postgres" ? `CAST(${value} AS timestamptz)` : `julianday(${value})`;
+  const instant = (value: string) => `CAST(${value} AS timestamptz)`;
   const params: unknown[] = [...states];
   let sql = `SELECT r.id AS id, r.${ident(plan.stateColumn)} AS state FROM ${r} r ${at} WHERE r.${ident(plan.stateColumn)} IN (${states.map(() => "?").join(", ")}) AND ${moment} IS NOT NULL AND ${instant(moment)} <= ${instant("?")} AND ${instant(moment)} > ${instant("?")}`;
   params.push(latest, earliest);
@@ -187,9 +185,7 @@ export const stateAfter = defineOperation({
     const stored = await loadRecord(ctx, object, input.id);
     if (!stored) throw new NotFoundError(object.name, input.id);
     // Due now, as this read sees it (the sweep read it a moment ago): or not at all.
-    const { rows } = await ctx.db.executeQuery(
-      dueQuery(dialectOf(ctx.db), plan, Date.parse(ctx.now), 1, input.id),
-    );
+    const { rows } = await ctx.db.executeQuery(dueQuery(plan, Date.parse(ctx.now), 1, input.id));
     if (!rows.length) {
       throw new ConflictError(`${object.label} is no longer due to move`, {
         rule: "timed_move",
@@ -276,7 +272,7 @@ export async function runTimedMovesDue(
       try {
         rows = (
           await db.query.executeQuery<{ id: string; state: string }>(
-            dueQuery(dialectOf(db), plan, now, asked, undefined, skip),
+            dueQuery(plan, now, asked, undefined, skip),
           )
         ).rows;
       } catch (error) {
@@ -351,8 +347,6 @@ export async function timedMovesDue(
   const object = getObject(objectName);
   const plan = object ? planOf(object, rule) : null;
   if (!plan) return [];
-  const { rows } = await ctx.db.executeQuery<{ id: string }>(
-    dueQuery(dialectOf(ctx.db), plan, at.getTime(), 500),
-  );
+  const { rows } = await ctx.db.executeQuery<{ id: string }>(dueQuery(plan, at.getTime(), 500));
   return rows.map((r) => String(r.id));
 }

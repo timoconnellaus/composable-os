@@ -1,12 +1,3 @@
-// Stage 38 step 5 (ADR 0706): what the host adds to read and understood for the Knowledge pack.
-// The notices are the pack's words and the host's recipients: a version that asks everyone tells
-// exactly who must read it (when it goes live, a scheduled one too); the day's run reminds who
-// still has it to read once, tells the owner each week who has not (names only to one who
-// manages), and welcomes a new account once. More fields are guarded as who must read is
-// (`managed`). A formula of a publishable object reads when its version went live, and a
-// date-relative trigger may name a date formula.
-
-import { dialectValue } from "@composable-os/db";
 import {
   defineAutomation,
   defineExtension,
@@ -407,10 +398,7 @@ describe("the day's notices", () => {
     expect((await runAckDue(db, { clock: () => at })).more).toBe(false);
     // Every person who must read each new procedure is reminded of it exactly once.
     // A JSON list of text as one parameter, as each database reads one.
-    const list = dialectValue(db, {
-      postgres: "(SELECT v FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS v)",
-      sqlite: "(SELECT value FROM json_each(?))",
-    });
+    const list = "(SELECT v FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS v)";
     const reminded = await rawSql.all<{ n: number }>(
       `SELECT dedupe_key, count(*) AS n FROM core_notifications
        WHERE dedupe_key IN ${list} AND user_id IN ${list}

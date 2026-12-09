@@ -15,7 +15,7 @@
 //   whose record was the subject, a notification that links to them, an extension row related to
 //   them, an assistant conversation that looked them up). Never across the database.
 
-import { type CoreDatabase, type CrmDb, flag, jsonColumn, onPostgres } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type SqlBool, sql } from "kysely";
 import { scrubPattern } from "../assistant/scrub.ts";
 import { escapeLike } from "../filter.ts";
@@ -334,9 +334,6 @@ export function aboutPattern(terms: readonly string[], names: readonly string[])
   return scrubPattern({ terms: [...terms], names: [...names] });
 }
 
-/** Terms bound one by one; past this many, one json_each parameter (D1 binds 100 per query). */
-const INLINE_TERMS = 60;
-
 /** `%term%` for `LIKE … ESCAPE '\'`: the term's own `%`, `_` and `\` match only themselves. */
 const containing = (term: string) => `%${escapeLike(term)}%`;
 
@@ -350,15 +347,10 @@ const containing = (term: string) => `%${escapeLike(term)}%`;
 export function mentionsSql(
   terms: readonly string[],
   text: RawBuilder<unknown> | ReturnType<typeof sql>,
-  // biome-ignore lint/suspicious/noExplicitAny: any Kysely, of core's tables or of none.
-  db?: CrmDb | Kysely<any>,
 ): RawBuilder<SqlBool> {
   if (!terms.length) return sql<SqlBool>`1 = 0`;
   const lowered = sql`lower(CAST(${text} AS text))`;
-  if (terms.length > INLINE_TERMS && !(db && onPostgres(db))) {
-    return sql<SqlBool>`EXISTS (SELECT 1 FROM json_each(${JSON.stringify(terms.map(containing))}) t
-      WHERE ${lowered} LIKE t.value ESCAPE '\\')`;
-  }
+
   return sql<SqlBool>`(${sql.join(
     terms.map((t) => sql`${lowered} LIKE ${containing(t)} ESCAPE '\\'`),
     sql` OR `,

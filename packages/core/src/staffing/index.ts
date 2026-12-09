@@ -1,24 +1,3 @@
-// The `staffed` behaviour (stage 45 step 2, ADRs 0621 and 0622): a record that is a shift, a time
-// someone works, and the host's rules over it.
-//
-// - **The time claim** (ADR 0621). Every live, covered shift whose person has a staff account
-//   holds one row in core_staff_time, and the database refuses a second that overlaps one
-//   account's time (migration 0811). The claims are kept by triggers the reconciler builds on the
-//   staffed object's table (staffing/sql.ts), so every statement that writes a shift writes its
-//   claim, whatever wrote it. What is here only reads before the write: it names the other shift
-//   in the common case (the trigger's refusal is generic), keeps what this batch queued, makes a
-//   series' generation leave a clashing date uncovered rather than fail, and refuses a series
-//   change that would double-book someone on any date, naming the dates.
-// - **Warnings** (ADR 0622): a write is made with its warnings, never refused for them. A person
-//   away over the shift (`unavailable`), not qualified for its kind (`not_qualified`), or a live
-//   shift left with nobody on it within the uncovered window (`uncovered`). The write's answer and
-//   its audit row carry them; `staffing.check` gives the same answer before the write.
-// - **Times that follow** (ADR 0751): a shift whose time is another record's (`staffed.timesFrom`,
-//   a crew place on a visit) takes its start, end, zone and kind from that record. Triggers copy
-//   them in the database (staffing/sql.ts); what is here fills them in a create's values, and reads
-//   before a write of the record that every shift following it stays free, naming whoever would be
-//   on two shifts at once, with each shift's warnings and notices.
-import { dialectOf, onPostgres } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
@@ -196,7 +175,7 @@ async function marginsOf(
   // SQLite's scalar MAX/MIN, Postgres's greatest/least (staffing/sql.ts).
   const row = await sql
     .raw<{ before: number; after: number }>(
-      `SELECT ${marginSeconds(column(def.claimBefore), onPostgres(ctx.db))} AS before, ${marginSeconds(column(def.claimAfter), onPostgres(ctx.db))} AS after FROM ${table} m WHERE m.id = ${literal(kind)}`,
+      `SELECT ${marginSeconds(column(def.claimBefore))} AS before, ${marginSeconds(column(def.claimAfter))} AS after FROM ${table} m WHERE m.id = ${literal(kind)}`,
     )
     .execute(ctx.db);
   return {
@@ -1057,11 +1036,7 @@ export async function holderWritten(
       if (def.account === "required") await assertNoRequiredShifts(ctx, object, staffed, t, id);
       continue;
     }
-    const mine = selectClaims(
-      { ...t, pg: onPostgres(ctx.db) },
-      `r.${t.who} = ${literal(id)}`,
-      literal(account),
-    );
+    const mine = selectClaims({ ...t, pg: true }, `r.${t.who} = ${literal(id)}`, literal(account));
     const outside = await sql
       .raw<{
         shift: string;
@@ -1167,7 +1142,7 @@ async function assertNoRequiredShifts(
     .raw<{ n: number }>(
       `SELECT count(*) AS n FROM ${t.table} r WHERE r.${t.who} = ${literal(id)} ` +
         `AND r.deleted_at IS NULL AND r.${t.state} IN (${t.live.map(literal).join(", ")}) ` +
-        `AND (${epochSeconds(`r.${t.ends}`, dialectOf(ctx.db))} IS NULL OR ${epochSeconds(`r.${t.ends}`, dialectOf(ctx.db))} > ${now})`,
+        `AND (${epochSeconds(`r.${t.ends}`)} IS NULL OR ${epochSeconds(`r.${t.ends}`)} > ${now})`,
     )
     .execute(ctx.db);
   const n = Number(row.rows[0]?.n ?? 0);
@@ -1200,7 +1175,7 @@ export async function assertHolderTrashable(
       .raw<{ n: number }>(
         `SELECT count(*) AS n FROM ${t.table} r WHERE r.${t.who} = ${literal(id)} ` +
           `AND r.deleted_at IS NULL AND r.${t.state} IN (${t.live.map(literal).join(", ")}) ` +
-          `AND (${epochSeconds(`r.${t.ends}`, dialectOf(ctx.db))} IS NULL OR ${epochSeconds(`r.${t.ends}`, dialectOf(ctx.db))} > ${now})`,
+          `AND (${epochSeconds(`r.${t.ends}`)} IS NULL OR ${epochSeconds(`r.${t.ends}`)} > ${now})`,
       )
       .execute(ctx.db);
     const n = Number(row.rows[0]?.n ?? 0);
@@ -1545,8 +1520,8 @@ async function bookedWarnings(
   const endsCol = column(def.ends);
   const stateCol = column(object.states?.field);
   if (shift.client && table && clientCol && startsCol && endsCol && stateCol) {
-    const s = epochSeconds(startsCol, dialectOf(ctx.db));
-    const e = epochSeconds(endsCol, dialectOf(ctx.db));
+    const s = epochSeconds(startsCol);
+    const e = epochSeconds(endsCol);
     const busy = await sql
       .raw<{ id: string }>(
         `SELECT id FROM ${table} WHERE ${clientCol} = ${literal(shift.client)} AND deleted_at IS NULL ` +

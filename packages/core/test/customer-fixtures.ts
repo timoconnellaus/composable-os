@@ -1,11 +1,3 @@
-// Fixtures for the stage 22 customer tests (ADR 0402, ADR 0412): objects that declare a customer,
-// two customers with records in each, and operations open to customers and the public.
-//
-// The SDK's `customer` key and the real `my.*` and `me.*` operations come in later steps. Until
-// then the declaration is attached to reconciled fixture objects in the field registry, and the
-// operations below stand in. They live in a registry of their own: nothing here is ever in the
-// core registry or in open-operations.json.
-import { onPostgres } from "@composable-os/db";
 import { CompiledQuery, sql } from "kysely";
 import { z } from "zod";
 import { fieldStorage, objectTableOf } from "../src/extensions/schema.ts";
@@ -44,23 +36,15 @@ export async function failingTrigger(
   event: "INSERT" | "UPDATE OF status",
   when?: string,
 ): Promise<() => Promise<void>> {
-  if (onPostgres(db)) {
-    await rawSql.run(
-      `CREATE FUNCTION ${name}_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '${name}'; END $$`,
-    );
-    await rawSql.run(
-      `CREATE TRIGGER ${name} BEFORE ${event} ON ${table} FOR EACH ROW ${when ? `WHEN (${when}) ` : ""}EXECUTE FUNCTION ${name}_fn()`,
-    );
-    return async () => {
-      await rawSql.run(`DROP TRIGGER ${name} ON ${table}`);
-      await rawSql.run(`DROP FUNCTION ${name}_fn()`);
-    };
-  }
   await rawSql.run(
-    `CREATE TRIGGER ${name} BEFORE ${event} ON ${table} ${when ? `WHEN ${when} ` : ""}BEGIN SELECT RAISE(ABORT, '${name}'); END`,
+    `CREATE FUNCTION ${name}_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION '${name}'; END $$`,
+  );
+  await rawSql.run(
+    `CREATE TRIGGER ${name} BEFORE ${event} ON ${table} FOR EACH ROW ${when ? `WHEN (${when}) ` : ""}EXECUTE FUNCTION ${name}_fn()`,
   );
   return async () => {
-    await rawSql.run(`DROP TRIGGER ${name}`);
+    await rawSql.run(`DROP TRIGGER ${name} ON ${table}`);
+    await rawSql.run(`DROP FUNCTION ${name}_fn()`);
   };
 }
 

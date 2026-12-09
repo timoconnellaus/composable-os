@@ -3,7 +3,7 @@
 // gets its Kysely adapter over the handle's own Kysely, so every statement it runs is one unit of
 // the client's schema (packages/db/src/postgres.ts), with no transaction of its own (the handle
 // refuses interactive ones, ADR 0014).
-import { type CrmDb, createCrmDb, databaseOf, onPostgres } from "@composable-os/db";
+import { type CrmDb, createCrmDb } from "@composable-os/db";
 import type { BetterAuthOptions as LibraryOptions } from "better-auth";
 
 /** What a sign-in is given: the client's handle, or (until the switch) the D1 binding it wraps. */
@@ -61,6 +61,5 @@ export const authDatesPlugin: KyselyPlugin = {
  * Kysely adapter over the handle's Kysely (dates read back as Dates), with no transactions.
  */
 export function betterAuthDatabase(db: CrmDb): NonNullable<LibraryOptions["database"]> {
-  if (!onPostgres(db)) return databaseOf(db) as D1Database;
   return { db: db.query.withPlugin(authDatesPlugin), type: "postgres", transaction: false };
 }

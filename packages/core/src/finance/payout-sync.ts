@@ -29,7 +29,7 @@
 //   longer bound is retired, so it is not due every minute.
 // - **Told once.** A payout whose lines do not sum to it, or with lines the gatekeeper could not
 //   read, tells whoever may close the books (`finance:close` holders), once per payout.
-import { type CoreDatabase, dialectValue, flag, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { type Compilable, CompiledQuery, type Kysely } from "kysely";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -229,7 +229,6 @@ function linePage(value: unknown): LinePage | Unavailable {
 
 /** The lines of one page, each written once, never onto a payout already recorded. */
 export function lineInserts(
-  db: Db,
   provider: string,
   payoutRef: string,
   lines: readonly ProviderPayoutLine[],
@@ -251,16 +250,8 @@ export function lineInserts(
       `INSERT INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency,
          payment_ref, refund_ref, reversal_of, occurred_at)
        SELECT ?1, j.r, ?2, j.k, j.a, j.f, j.c, j.pr, j.rr, j.rv, j.o
-       FROM ${dialectValue(db, {
-         // Each key as its column's type.
-         postgres: `jsonb_to_recordset(CAST(?3 AS jsonb)) AS j(r text, k text, a bigint, f bigint,
-           c text, pr text, rr text, rv text, o timestamptz)`,
-         sqlite: `(SELECT json_extract(value, '$.r') AS r, json_extract(value, '$.k') AS k,
-           json_extract(value, '$.a') AS a, json_extract(value, '$.f') AS f,
-           json_extract(value, '$.c') AS c, json_extract(value, '$.pr') AS pr,
-           json_extract(value, '$.rr') AS rr, json_extract(value, '$.rv') AS rv,
-           json_extract(value, '$.o') AS o FROM json_each(?3)) j`,
-       })}
+       FROM ${`jsonb_to_recordset(CAST(?3 AS jsonb)) AS j(r text, k text, a bigint, f bigint,
+           c text, pr text, rr text, rv text, o timestamptz)`}
        WHERE NOT EXISTS (SELECT 1 FROM core_payout_line l WHERE l.provider = ?1 AND l.ref = j.r)
          AND NOT EXISTS (SELECT 1 FROM core_payout p WHERE p.provider = ?1 AND p.ref = ?2)`,
       [provider, payoutRef, JSON.stringify(rows)],
@@ -309,11 +300,7 @@ function failureInsert(provider: string, ref: string, date: string, now: string)
 async function closers(db: Db): Promise<string[]> {
   const rows = await CompiledQuery.raw(
     `SELECT id FROM core_user WHERE kind = 'human' AND (role = 'admin' OR (pack_role IS NULL
-       AND ${dialectValue(db, {
-         postgres: `granted_permissions @> '["finance:close"]'`,
-         sqlite: `EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(granted_permissions)
-         THEN granted_permissions ELSE '[]' END) g WHERE g.value = 'finance:close')`,
-       })}))
+       AND ${`granted_permissions @> '["finance:close"]'`}))
      ORDER BY id`,
     [],
   );
@@ -521,7 +508,7 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
         return false;
       }
       if (page.next && page.next === asked) throw new StuckCursor("lines");
-      statements.push(...lineInserts(ctx.db, provider, payout.ref, page.lines));
+      statements.push(...lineInserts(provider, payout.ref, page.lines));
       out.lines += page.lines.length;
       payout.unreadable += page.unreadable;
       const read = readNow.get(payout.ref) ?? new Map<string, number>();
@@ -571,10 +558,7 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
       if (page.next && page.next === asked) throw new StuckCursor("payouts");
       const refs = page.payouts.map((p) => p.ref);
       const list = JSON.stringify(refs);
-      const refList = dialectValue(ctx.db, {
-        postgres: "(SELECT jsonb_array_elements_text(CAST(? AS jsonb)))",
-        sqlite: "(SELECT value FROM json_each(?))",
-      });
+      const refList = "(SELECT jsonb_array_elements_text(CAST(? AS jsonb)))";
       const [recorded, failed] = refs.length
         ? await Promise.all([
             ctx.db.executeQuery<{ ref: string }>(

@@ -8,7 +8,7 @@
 // or scrubbed after. Merge moves acceptances and changes nothing in them. All text here is fixture
 // text, not wording anyone should use.
 
-import { dialectValue, jsonColumn, jsonColumnOf } from "@composable-os/db";
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { agreementsDue } from "../src/agreements/due.ts";
 import { agreementAddresses } from "../src/agreements/people.ts";
@@ -1721,12 +1721,7 @@ describe("the scrub asks every gatekeeper the copy reached (round 2, finding 1)"
       ).rejects.toThrow(/core_agreement_copy_fixed/);
     }
     await rawSql.run(
-      dialectValue(db, {
-        postgres:
-          "UPDATE core_agreement_copy SET via = via || to_jsonb('x y'::text) WHERE acceptance_id = ?",
-        sqlite:
-          "UPDATE core_agreement_copy SET via = json_insert(via, '$[#]', 'x y') WHERE acceptance_id = ?",
-      }),
+      "UPDATE core_agreement_copy SET via = via || to_jsonb('x y'::text) WHERE acceptance_id = ?",
       done.id,
     );
     expect(

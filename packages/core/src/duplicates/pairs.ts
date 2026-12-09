@@ -1,7 +1,3 @@
-// core_duplicate_pair writes (stage 16, ADR 0247). One row per pair (a_id < b_id). The scan
-// upserts open pairs and never reopens a dismissed or merged one; a merge closes its pair and
-// drops the merged record's other open pairs (the survivor is scanned again, since it changed).
-import { dialectSql } from "@composable-os/db";
 import { sql } from "kysely";
 import type { HandlerContext } from "../operation.ts";
 import { chunk, jsonList } from "../records/common.ts";
@@ -58,21 +54,12 @@ export function queueUpsertPairs(ctx: Writer, object: DuplicateObject, pairs: Fo
           rules = excluded.rules, details = excluded.details, updated_at = excluded.updated_at
         WHERE core_duplicate_pair.status = 'open'`;
     ctx.write(
-      dialectSql(ctx.db, {
-        postgres:
-          () => sql`INSERT INTO core_duplicate_pair (object, a_id, b_id, rules, details, status, created_at, updated_at)
+      sql`INSERT INTO core_duplicate_pair (object, a_id, b_id, rules, details, status, created_at, updated_at)
           SELECT ${object}, j.value ->> 'a', j.value ->> 'b', CAST(j.value ->> 'r' AS jsonb),
                  CAST(j.value ->> 'd' AS jsonb), 'open', CAST(${ctx.now} AS timestamptz),
                  CAST(${ctx.now} AS timestamptz)
           FROM jsonb_array_elements(CAST(${json} AS jsonb)) AS j(value)
-          ${upsert}`,
-        sqlite:
-          () => sql`INSERT INTO core_duplicate_pair (object, a_id, b_id, rules, details, status, created_at, updated_at)
-          SELECT ${object}, json_extract(value, '$.a'), json_extract(value, '$.b'),
-                 json_extract(value, '$.r'), json_extract(value, '$.d'), 'open', ${ctx.now}, ${ctx.now}
-          FROM json_each(${json}) WHERE true
-          ${upsert}`,
-      }).compile(ctx.db),
+          ${upsert}`.compile(ctx.db),
     );
   }
 }

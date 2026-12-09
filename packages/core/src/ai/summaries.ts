@@ -8,7 +8,7 @@
 // request (a button, or a batch for the visible part of a timeline), never per keystroke.
 // Private activities are never summarised or used as input; synced email bodies are read from R2
 // only when their mailbox shares full content.
-import { type CoreDatabase, dialectSql, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -541,11 +541,8 @@ export async function storeSummaryStatement(
  * of summaries already made, which `summary.get` would otherwise serve stale.
  */
 /** A summary's sources (a JSON array of ids) as rows, each id `s.value`. */
-function sourceRows(db: Kysely<CoreDatabase>) {
-  return dialectSql(db, {
-    postgres: () => sql`jsonb_array_elements_text(core_ai_summary.sources) s`,
-    sqlite: () => sql`json_each(core_ai_summary.sources) s`,
-  });
+function sourceRows() {
+  return sql`jsonb_array_elements_text(core_ai_summary.sources) s`;
 }
 
 export function deleteConversationSummariesStatement(
@@ -555,7 +552,7 @@ export function deleteConversationSummariesStatement(
   const ids = sql`(SELECT a.id FROM core_activity a WHERE a.conversation_id = ${conversationId})`;
   return db.deleteFrom("core_ai_summary").where(
     sql<boolean>`subject_id IN ${ids}
-        OR EXISTS (SELECT 1 FROM ${sourceRows(db)} WHERE s.value IN ${ids})`,
+        OR EXISTS (SELECT 1 FROM ${sourceRows()} WHERE s.value IN ${ids})`,
   );
 }
 
@@ -563,6 +560,6 @@ export function deleteSummariesStatement(db: Kysely<CoreDatabase>, ids: readonly
   const list = [...new Set(ids)];
   return db.deleteFrom("core_ai_summary").where(
     sql<boolean>`subject_id IN ${jsonList(list)}
-        OR EXISTS (SELECT 1 FROM ${sourceRows(db)} WHERE s.value IN ${jsonList(list)})`,
+        OR EXISTS (SELECT 1 FROM ${sourceRows()} WHERE s.value IN ${jsonList(list)})`,
   );
 }

@@ -10,7 +10,7 @@
 // 3. Incremental scan (nightly, and after an import): only records changed since the cursor
 //    (updated_at), each looked up against the name-key index, phone numbers and domains. Reads
 //    follow the number of changed records, not the table size.
-import { type CoreDatabase, dialectSql, jsonColumnOf } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import { type Kysely, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { zonedTime } from "../automations/cron.ts";
@@ -97,10 +97,7 @@ export function queueScanAfterImport(ctx: ScanContext): void {
     ctx.db
       .updateTable("core_settings")
       .set({
-        value: dialectSql(ctx.db, {
-          postgres: () => sql<string>`jsonb_set(value, '{incrementalMore}', 'true')`,
-          sqlite: () => sql<string>`json_set(value, '$.incrementalMore', json('true'))`,
-        }),
+        value: sql<string>`jsonb_set(value, '{incrementalMore}', 'true')`,
         updated_at: ctx.now,
       })
       .where("key", "=", DUPLICATE_SCAN_KEY),
@@ -305,12 +302,9 @@ async function backfillChunk(
   if (keyed.length) {
     const table = object === "person" ? "core_person" : "core_organisation";
     ctx.write(
-      dialectSql(ctx.db, {
-        postgres: () =>
-          sql`${sql.raw(`UPDATE ${table} SET name_key = j.value ->> 'key' FROM jsonb_array_elements(CAST(`)}${JSON.stringify(keyed)}${sql.raw(` AS jsonb)) AS j(value) WHERE ${table}.id = j.value ->> 'id'`)}`,
-        sqlite: () =>
-          sql`${sql.raw(`UPDATE ${table} SET name_key = j.k FROM (SELECT json_extract(value, '$.id') AS id, json_extract(value, '$.key') AS k FROM json_each(`)}${JSON.stringify(keyed)}${sql.raw(`)) AS j WHERE ${table}.id = j.id`)}`,
-      }).compile(ctx.db),
+      sql`${sql.raw(`UPDATE ${table} SET name_key = j.value ->> 'key' FROM jsonb_array_elements(CAST(`)}${JSON.stringify(keyed)}${sql.raw(` AS jsonb)) AS j(value) WHERE ${table}.id = j.value ->> 'id'`)}`.compile(
+        ctx.db,
+      ),
     );
   }
   const last = rows.at(-1);

@@ -1,16 +1,3 @@
-// Stage 49 step 2 (ADR 0765): the `occupies` behaviour on a fixture of classes and sessions in
-// rooms (a room marked "one booking at a time" is claimed, a shared one never), sessions whose
-// service keeps a gap before and after, and events taking several rooms at once. Two live records
-// in one claimed room at once are refused by the database for every writer and every statement
-// shape, across objects, with exactly one winner of twenty at once; back-to-back is allowed; the
-// Trash and a cancel claim nothing; a restore into a taken time is refused; marking a room
-// exclusive over a clash still to come is refused and over a past one is not; installing over
-// records that already clash is refused, naming them; a series' generation makes a date whose
-// room is taken with no room, kept as its own, and tells the rosterers.
-//
-// The triggers read the database's clock (a claim that has ended is history), so the records
-// here are years ahead ("to come") or years back ("past") of any real clock.
-import { dialectValue, onPostgres } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { databaseName } from "../src/extensions/triggers.ts";
@@ -27,11 +14,7 @@ import { context, createUser, db } from "./helpers.ts";
 
 /** The triggers whose names match one bound LIKE pattern, as `name`, from either catalogue. */
 const triggersLike = () =>
-  dialectValue(db, {
-    postgres:
-      "SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND NOT t.tgisinternal AND t.tgname LIKE ?",
-    sqlite: "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE ?",
-  });
+  "SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND NOT t.tgisinternal AND t.tgname LIKE ?";
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
   value,
@@ -313,7 +296,7 @@ describe("the declaration", () => {
         `${S}__occupies_upd`,
       ]
         // As the database keeps each name (Postgres cuts one past 63 bytes and adds a hash).
-        .map((name) => databaseName(name, onPostgres(db)).replaceAll('"', ""))
+        .map((name) => databaseName(name).replaceAll('"', ""))
         .sort(),
     );
   });
@@ -622,11 +605,6 @@ describe("every statement shape", () => {
   }
   const run = (sql: string, ...binds: unknown[]) => rawSql.run(sql, ...binds);
   const fails = (p: Promise<unknown>) => expect(p).rejects.toThrow(/core_thing_double_booked/);
-  // SQLite's REPLACE shapes have no Postgres statement: there the upserts and plain updates
-  // beside them are the same attack.
-  const onSqlite = async (attack: () => Promise<unknown>) => {
-    if (!onPostgres(db)) await attack();
-  };
 
   it("refuses an overlap written to the occupant's own table, whatever the statement", async () => {
     const { studio, a, b } = await fixture();
@@ -645,15 +623,9 @@ describe("every statement shape", () => {
         from,
         to,
       );
-    // A plain update, and UPDATE OR REPLACE.
+    // A plain update.
     await fails(run(`UPDATE ${T} SET ${starts} = ? WHERE id = ?`, at("12", "09:30"), b));
-    await onSqlite(() =>
-      fails(run(`UPDATE OR REPLACE ${T} SET ${starts} = ? WHERE id = ?`, at("12", "09:30"), b)),
-    );
-    // INSERT OR REPLACE over an existing row, an upsert, and a new row.
-    await onSqlite(() =>
-      fails(insert("INSERT OR REPLACE", b, at("12", "09:30"), at("12", "10:30"))),
-    );
+    // An upsert over an existing row, and a new row.
     await fails(
       insert(
         "INSERT",
@@ -698,19 +670,6 @@ describe("every statement shape", () => {
         e,
       ),
     );
-    await onSqlite(() =>
-      fails(
-        run(
-          `INSERT OR REPLACE INTO core_thing_time ${cols} VALUES (?, ?, ?, ?, ?, ?)`,
-          KLASS,
-          b,
-          ROOM,
-          studio,
-          s,
-          e,
-        ),
-      ),
-    );
     await fails(
       run(
         `INSERT INTO core_thing_time ${cols} VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (object_type, record_id, thing_object, thing_record) DO UPDATE SET starts = excluded.starts`,
@@ -728,16 +687,6 @@ describe("every statement shape", () => {
         s,
         KLASS,
         b,
-      ),
-    );
-    await onSqlite(() =>
-      fails(
-        run(
-          "UPDATE OR REPLACE core_thing_time SET record_id = 'y1', starts = ? WHERE object_type = ? AND record_id = ?",
-          s,
-          KLASS,
-          b,
-        ),
       ),
     );
     // Its own row, rewritten in place, is never its own clash; another thing is free.
@@ -764,10 +713,7 @@ describe("every statement shape", () => {
     expect((await claims(studio)).map((c) => c.record_id)).toEqual([a, b]);
     // A REPLACE of the room row (an insert) derives its claims again; Postgres's upsert is an update.
     await run(
-      dialectValue(db, {
-        postgres: `INSERT INTO ${R} (id, created_at, updated_at, ${column(ROOM, "name")}, ${flag}) VALUES (?, ?, ?, 'Shapes', true) ON CONFLICT (id) DO UPDATE SET ${flag} = excluded.${flag}`,
-        sqlite: `INSERT OR REPLACE INTO ${R} (id, created_at, updated_at, ${column(ROOM, "name")}, ${flag}) VALUES (?, ?, ?, 'Shapes', 1)`,
-      }),
+      `INSERT INTO ${R} (id, created_at, updated_at, ${column(ROOM, "name")}, ${flag}) VALUES (?, ?, ?, 'Shapes', true) ON CONFLICT (id) DO UPDATE SET ${flag} = excluded.${flag}`,
       studio,
       NOW,
       NOW,
@@ -880,7 +826,7 @@ describe("a time that is not a real time", () => {
     // In a shared room nothing is claimed, so nothing is refused there.
     const floor = await room("Clock floor", false);
     await rawSql.run(
-      `INSERT INTO ${T} (id, created_at, updated_at, ${column(KLASS, "room")}, ${column(KLASS, "startsAt")}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES ('unread3', ?, ?, ?, ?, ${dialectValue(db, { postgres: "NULL", sqlite: "''" })}, 'scheduled')`,
+      `INSERT INTO ${T} (id, created_at, updated_at, ${column(KLASS, "room")}, ${column(KLASS, "startsAt")}, ${column(KLASS, "endsAt")}, ${column(KLASS, "state")}) VALUES ('unread3', ?, ?, ?, ?, ${"NULL"}, 'scheduled')`,
       NOW,
       NOW,
       floor,

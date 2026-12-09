@@ -6,7 +6,7 @@
 // agreements:health, every read audited, and reach no bulk path, AI or log. All text here is
 // fixture text, not wording anyone should use.
 
-import { catalogue, dialectValue, jsonColumn, onPostgres } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { planAcceptance } from "../src/agreements/accept.ts";
 import { agreementsDue, requireNothingDue } from "../src/agreements/due.ts";
@@ -26,9 +26,6 @@ import { outside } from "./customer-fixtures.ts";
 import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
-
-/** Statements only SQLite has (`INSERT OR REPLACE` and the like): none on Postgres. */
-const sqliteOnly = (statements: string[]) => (onPostgres(db) ? [] : statements);
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -194,29 +191,19 @@ describe("an acceptance cannot be changed", () => {
       `UPDATE core_agreement_acceptance SET agent_person_id = '${b}' WHERE id = ?`,
       "UPDATE core_agreement_acceptance SET account_id = 'cus_other' WHERE id = ?",
       "UPDATE core_agreement_acceptance SET email = 'someone@example.test' WHERE id = ?",
-      // A key change, plain and as an UPDATE OR REPLACE onto another acceptance's id (which would
-      // otherwise delete that one without firing its delete trigger).
+      // A key change.
       "UPDATE core_agreement_acceptance SET id = 'aga_moved' WHERE id = ?",
-      // SQLite's own form: Postgres has no UPDATE OR REPLACE (the plain key change above is its).
-      ...sqliteOnly([
-        `UPDATE OR REPLACE core_agreement_acceptance SET id = '${second.id}' WHERE id = ?`,
-      ]),
       "DELETE FROM core_agreement_acceptance WHERE id = ?",
     ]) {
       await expect(rawSql.run(statement, first.id), statement).rejects.toThrow(
         /core_agreement_acceptance_immutable/,
       );
     }
-    // An insert over an existing id, as INSERT OR REPLACE, INSERT OR IGNORE and an upsert.
+    // An insert over an existing id, as an upsert.
     const columns =
       "id, document_id, version_id, shown_hash, person_id, by, how, typed_name, channel, accepted_at";
     const values = `SELECT id, document_id, version_id, shown_hash, person_id, by, how, 'Forged', channel, accepted_at FROM core_agreement_acceptance WHERE id = ?`;
     for (const statement of [
-      // SQLite's own forms; the two upserts below are both databases'.
-      ...sqliteOnly([
-        `INSERT OR REPLACE INTO core_agreement_acceptance (${columns}) ${values}`,
-        `INSERT OR IGNORE INTO core_agreement_acceptance (${columns}) ${values}`,
-      ]),
       `INSERT INTO core_agreement_acceptance (${columns}) ${values} ON CONFLICT (id) DO UPDATE SET typed_name = 'Forged'`,
       `INSERT INTO core_agreement_acceptance (${columns}) ${values} ON CONFLICT DO NOTHING`,
     ]) {
@@ -329,23 +316,13 @@ describe("an acceptance cannot be changed", () => {
       ["UPDATE core_agreement_signature SET strokes = '{}' WHERE acceptance_id = ?", signed.id],
       ["DELETE FROM core_agreement_signature WHERE acceptance_id = ?", signed.id],
       [
-        dialectValue(db, {
-          postgres:
-            "INSERT INTO core_agreement_signature (acceptance_id, strokes) VALUES (?, '{}') ON CONFLICT (acceptance_id) DO UPDATE SET strokes = excluded.strokes",
-          sqlite:
-            "INSERT OR REPLACE INTO core_agreement_signature (acceptance_id, strokes) VALUES (?, '{}')",
-        }),
+        "INSERT INTO core_agreement_signature (acceptance_id, strokes) VALUES (?, '{}') ON CONFLICT (acceptance_id) DO UPDATE SET strokes = excluded.strokes",
         signed.id,
       ],
       ["UPDATE core_agreement_answer SET any_yes = true WHERE acceptance_id = ?", answered.id],
       ["DELETE FROM core_agreement_answer WHERE acceptance_id = ?", answered.id],
       [
-        dialectValue(db, {
-          postgres:
-            "INSERT INTO core_agreement_answer (acceptance_id, answers, any_yes) VALUES (?, '[]', false) ON CONFLICT (acceptance_id) DO UPDATE SET answers = excluded.answers",
-          sqlite:
-            "INSERT OR REPLACE INTO core_agreement_answer (acceptance_id, answers, any_yes) VALUES (?, '[]', false)",
-        }),
+        "INSERT INTO core_agreement_answer (acceptance_id, answers, any_yes) VALUES (?, '[]', false) ON CONFLICT (acceptance_id) DO UPDATE SET answers = excluded.answers",
         answered.id,
       ],
       // Answers on an acceptance of a document that is not a health form.
@@ -1392,18 +1369,8 @@ describe("the review of PR #274", () => {
       rawSql.run("UPDATE core_agreement_minor SET person_id = ? WHERE person_id = ?", b, a),
     ).rejects.toThrow(/core_agreement_minor_fixed/);
     for (const statement of [
-      dialectValue(db, {
-        postgres:
-          "INSERT INTO core_person (id, display_name, created_at, updated_at, deleted_at) VALUES (?, 'X', 'now', 'now', 'now') ON CONFLICT (id) DO UPDATE SET deleted_at = excluded.deleted_at",
-        sqlite:
-          "INSERT OR REPLACE INTO core_person (id, display_name, created_at, updated_at, deleted_at) VALUES (?, 'X', 'now', 'now', 'now')",
-      }),
-      dialectValue(db, {
-        postgres:
-          "INSERT INTO core_person (id, display_name, created_at, updated_at) VALUES (?, 'X', 'now', 'now') ON CONFLICT DO NOTHING",
-        sqlite:
-          "INSERT OR IGNORE INTO core_person (id, display_name, created_at, updated_at) VALUES (?, 'X', 'now', 'now')",
-      }),
+      "INSERT INTO core_person (id, display_name, created_at, updated_at, deleted_at) VALUES (?, 'X', 'now', 'now', 'now') ON CONFLICT (id) DO UPDATE SET deleted_at = excluded.deleted_at",
+      "INSERT INTO core_person (id, display_name, created_at, updated_at) VALUES (?, 'X', 'now', 'now') ON CONFLICT DO NOTHING",
     ]) {
       await expect(rawSql.run(statement, b), statement).rejects.toThrow(/core_person_exists/);
     }

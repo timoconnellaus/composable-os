@@ -23,7 +23,7 @@
 // on at the next tick (what was sent is found and skipped); the day's marker is written with the
 // run that finishes it. Nothing here is read by an extension: the pack declares the words and
 // never learns who was told.
-import { type CoreDatabase, dialectSql, onPostgres } from "@composable-os/db";
+import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
@@ -106,9 +106,7 @@ export function noticeWrites(
   // One JSON parameter of rows: json_each on D1 (and without a handle), jsonb_array_elements on
   // Postgres.
   const insert =
-    ctx.db && onPostgres(ctx.db)
-      ? "INSERT INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT j ->> 'id', j ->> 'to', 'system.message', j ->> 'title', j ->> 'body', j ->> 'link', CAST(? AS jsonb), j ->> 'key', true, NULL, CAST(? AS timestamptz) FROM jsonb_array_elements(CAST(? AS jsonb)) AS t(j) ON CONFLICT DO NOTHING"
-      : "INSERT OR IGNORE INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT json_extract(value, '$.id'), json_extract(value, '$.to'), 'system.message', json_extract(value, '$.title'), json_extract(value, '$.body'), json_extract(value, '$.link'), ?, json_extract(value, '$.key'), 1, NULL, ? FROM json_each(?)";
+    "INSERT INTO core_notifications (id, user_id, type, title, body, link, source, dedupe_key, human_only, read_at, created_at) SELECT j ->> 'id', j ->> 'to', 'system.message', j ->> 'title', j ->> 'body', j ->> 'link', CAST(? AS jsonb), j ->> 'key', true, NULL, CAST(? AS timestamptz) FROM jsonb_array_elements(CAST(? AS jsonb)) AS t(j) ON CONFLICT DO NOTHING";
   const source = JSON.stringify({ actor: ctx.actor, userId: ctx.user.id });
   const out: CompiledQuery[] = [];
   for (let i = 0; i < notices.length; i += PER_STATEMENT) {
@@ -211,10 +209,7 @@ async function sentAt(
     const chunk = JSON.stringify(wanted.slice(i, i + LOOKUP_CHUNK));
     const rows = await sql<{ user_id: string; dedupe_key: string; created_at: string }>`
       SELECT n.user_id, n.dedupe_key, n.created_at
-      FROM ${dialectSql(db, {
-        postgres: () => sql`jsonb_array_elements(CAST(${chunk} AS jsonb)) AS j(value)`,
-        sqlite: () => sql`json_each(${chunk}) j`,
-      })}
+      FROM ${sql`jsonb_array_elements(CAST(${chunk} AS jsonb)) AS j(value)`}
       JOIN core_notifications n
         ON n.user_id = j.value ->> 'u' AND n.dedupe_key = j.value ->> 'k'
     `.execute(db);

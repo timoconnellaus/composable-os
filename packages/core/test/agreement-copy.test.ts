@@ -1,17 +1,3 @@
-// Stage 44 step 4 (ADR 0645): the copy and the signed PDF (acceptance criterion 10, and the
-// download rules of steps 2 and 4). Each acceptance by a person is emailed to them once, as the
-// host's own mail (`callAsHost`, purpose `agreements`), to the address the host's records hold,
-// with the signed PDF the email gatekeeper makes from checked values: under a retry, a crash, two
-// senders at once and a refusal, it goes once. Every path sends its copy: one's own, a guardian's
-// for a child, a guest's once its purchase settles, paper when staff ask. Health answers are never
-// in the copy, a log, the audit or an error. Who may download which PDF follows the seam: the
-// person and their guardian, staff (a person) with answers only for agreements:health; never
-// another customer, the public or an AI. A download and the attachment are the same bytes for the
-// same values. All text here is fixture text, not wording anyone should use.
-// The email gatekeeper's own check and PDF writer, as it runs them on the copy (relative paths, as
-// cos-runner's fake outbox imports its rules: core holds no copy of either).
-
-import { dialectValue, onPostgres } from "@composable-os/db";
 import { type AgreementPdf, agreementPdf } from "@composable-os/pdf";
 import { beforeAll, describe, expect, it } from "vitest";
 import { parseMessage } from "../../gatekeeper-email-send/src/validate.ts";
@@ -1163,12 +1149,7 @@ describe("exactly once", () => {
     );
     // The sender's own check, apart from the erase trigger: a copy row still open whose
     // acceptance is erased (the trigger dropped, as a future migration might).
-    await rawSql.run(
-      dialectValue(db, {
-        postgres: "DROP TRIGGER core_agreement_copy_on_erase ON core_agreement_acceptance",
-        sqlite: "DROP TRIGGER core_agreement_copy_on_erase",
-      }),
-    );
+    await rawSql.run("DROP TRIGGER core_agreement_copy_on_erase ON core_agreement_acceptance");
     try {
       await run("person.erase", { id: buyer.principal.personId }, staff());
       expect(await copyRow(done.id)).toMatchObject({ state: "queued" });
@@ -1178,20 +1159,9 @@ describe("exactly once", () => {
     } finally {
       // On Postgres the trigger's function stays: the trigger is made again over it.
       await rawSql.run(
-        dialectValue(db, {
-          postgres: `CREATE TRIGGER core_agreement_copy_on_erase AFTER UPDATE OF erased_at ON core_agreement_acceptance
+        `CREATE TRIGGER core_agreement_copy_on_erase AFTER UPDATE OF erased_at ON core_agreement_acceptance
             FOR EACH ROW WHEN (OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL)
             EXECUTE FUNCTION core_agreement_copy_on_erase()`,
-          sqlite: `CREATE TRIGGER core_agreement_copy_on_erase
-         AFTER UPDATE OF erased_at ON core_agreement_acceptance
-         WHEN OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL
-         BEGIN
-           UPDATE core_agreement_copy
-           SET to_address = NULL, next_at = NULL, error = NULL, pending_action_id = NULL,
-             state = CASE WHEN state IN ('sent', 'failed') THEN state ELSE 'cancelled' END
-           WHERE acceptance_id = NEW.id;
-         END`,
-        }),
       );
     }
   });
@@ -1213,12 +1183,7 @@ describe("where a copy goes is the host's", () => {
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     await expect(
       rawSql.run(
-        dialectValue(db, {
-          postgres:
-            "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at) VALUES (?, 'x@evil.test', 'queued', ?, 0, ?) ON CONFLICT (acceptance_id) DO UPDATE SET to_address = excluded.to_address",
-          sqlite:
-            "INSERT OR REPLACE INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at) VALUES (?, 'x@evil.test', 'queued', ?, 0, ?)",
-        }),
+        "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at) VALUES (?, 'x@evil.test', 'queued', ?, 0, ?) ON CONFLICT (acceptance_id) DO UPDATE SET to_address = excluded.to_address",
         done.id,
         `agreement-copy:${done.id}`,
         new Date().toISOString(),
@@ -1395,12 +1360,7 @@ describe("where a copy goes is the host's", () => {
     }
     await expect(
       rawSql.run(
-        dialectValue(db, {
-          postgres:
-            "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at, guardian_id) VALUES (?, ?, 'queued', ?, 0, ?, ?, ?) ON CONFLICT (acceptance_id) DO UPDATE SET to_address = excluded.to_address, guardian_id = excluded.guardian_id",
-          sqlite:
-            "INSERT OR REPLACE INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at, guardian_id) VALUES (?, ?, 'queued', ?, 0, ?, ?, ?)",
-        }),
+        "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at, guardian_id) VALUES (?, ?, 'queued', ?, 0, ?, ?, ?) ON CONFLICT (acceptance_id) DO UPDATE SET to_address = excluded.to_address, guardian_id = excluded.guardian_id",
         paper.id,
         stranger.email,
         `agreement-copy:${paper.id}`,
@@ -1606,29 +1566,16 @@ describe("the blank PDF of a version", () => {
 
 describe("the backlog (after the review of PR #283)", () => {
   it("each open state's due rows are read in index order, and the read stops at its limit", async () => {
-    const read =
-      "SELECT acceptance_id FROM core_agreement_copy WHERE state = ? AND next_at <= ? ORDER BY next_at LIMIT 25";
     for (const state of ["queued", "sending", "waiting"]) {
-      if (onPostgres(db)) {
-        // Postgres's planner picks by the table's statistics: over this file's handful of rows a
-        // scan and a sort is cheaper, whatever the index. What makes the read an index walk at
-        // size is the index on (state, next_at), whose order is the read's: it is checked here.
-        const index = await rawSql.first<{ indexdef: string }>(
-          "SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'core_agreement_copy_due_idx'",
-        );
-        expect(index?.indexdef, state).toMatch(
-          /ON \S*core_agreement_copy USING btree \(state, next_at\)$/,
-        );
-        continue;
-      }
-      const plan = await rawSql.all<{ detail: string }>(
-        `EXPLAIN QUERY PLAN ${read}`,
-        state,
-        "2099-01-01",
+      // Postgres's planner picks by the table's statistics: over this file's handful of rows a
+      // scan and a sort is cheaper, whatever the index. What makes the read an index walk at
+      // size is the index on (state, next_at), whose order is the read's: it is checked here.
+      const index = await rawSql.first<{ indexdef: string }>(
+        "SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'core_agreement_copy_due_idx'",
       );
-      const details = plan.map((r) => r.detail).join(" | ");
-      expect(details, state).toContain("core_agreement_copy_due_idx");
-      expect(details, state).not.toContain("TEMP B-TREE");
+      expect(index?.indexdef, state).toMatch(
+        /ON \S*core_agreement_copy USING btree \(state, next_at\)$/,
+      );
     }
   });
 

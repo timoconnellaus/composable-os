@@ -1,9 +1,3 @@
-// Every sender asks (stage 30, ADR 0678): `checkSend`, the host's one check on an email or a text
-// that is not a routine message, `mintStopLinks`, the stop links of a stoppable one as it goes, and
-// `peopleSendOf`, which actions send to people.
-// The runner's tests (apps/runner/test/consent-senders.test.ts) prove it at the integration host,
-// where every caller's send passes; these pin the rule for each kind of sender and message.
-import { onPostgres } from "@composable-os/db";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -197,19 +191,15 @@ describe("the mailbox an address reaches (B3)", () => {
     for (const address of addresses) {
       const row = await sql<{
         key: string;
-      }>`SELECT ${mailboxSql("t.email", db.query)} AS key FROM (SELECT CAST(${address} AS text) AS email) t`.execute(
+      }>`SELECT ${mailboxSql("t.email")} AS key FROM (SELECT CAST(${address} AS text) AS email) t`.execute(
         db.query,
       );
       expect(row.rows[0]?.key, address).toBe(recipientKey("email", address));
     }
-    const lookup = sql`SELECT e.person_id FROM core_person_emails e WHERE ${mailboxSql("e.email", db.query)} IN ('a@gmail.com')`;
-    const plan = onPostgres(db.query)
-      ? (await sql<Record<string, string>>`EXPLAIN ${lookup}`.execute(db.query)).rows
-          .map((r) => Object.values(r).join(" "))
-          .join(" ")
-      : (await sql<{ detail: string }>`EXPLAIN QUERY PLAN ${lookup}`.execute(db.query)).rows
-          .map((r) => r.detail)
-          .join(" ");
+    const lookup = sql`SELECT e.person_id FROM core_person_emails e WHERE ${mailboxSql("e.email")} IN ('a@gmail.com')`;
+    const plan = (await sql<Record<string, string>>`EXPLAIN ${lookup}`.execute(db.query)).rows
+      .map((r) => Object.values(r).join(" "))
+      .join(" ");
     expect(plan).toContain("core_person_emails_mailbox_idx");
   });
 });

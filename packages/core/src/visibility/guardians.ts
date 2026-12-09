@@ -12,7 +12,7 @@
 // their own batch (`linkGuardStatement`), so a link ended a moment before cannot be written
 // through. One hop only: a dependant's own dependants are not their guardian's, and the link has a
 // direction: a dependant never acts for their guardian.
-import { type CoreDatabase, type CrmDb, flag, onPostgres } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { CompiledQuery, type Kysely, type RawBuilder, sql } from "kysely";
 import { listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
@@ -274,9 +274,9 @@ export interface AddressHolder {
  * `instr` is Postgres's `strpos` (the baseline's index is written with it); with no `db`,
  * SQLite's (until the switch, when `db` goes and the form is `strpos`).
  */
-export function mailboxSql(column: string, db?: CrmDb | Kysely<CoreDatabase>) {
+export function mailboxSql(column: string) {
   const e = sql.ref(column);
-  const instr = sql.raw(db && onPostgres(db) ? "strpos" : "instr");
+  const instr = sql.raw("strpos");
   const local = sql`CASE WHEN ${instr}(${e}, '+') > 1 AND ${instr}(${e}, '+') < ${instr}(${e}, '@') THEN substr(${e}, 1, ${instr}(${e}, '+') - 1) ELSE substr(${e}, 1, ${instr}(${e}, '@') - 1) END`;
   const tagless = sql`CASE WHEN ${instr}(${e}, '+') > 1 AND ${instr}(${e}, '+') < ${instr}(${e}, '@') THEN substr(${e}, 1, ${instr}(${e}, '+') - 1) || substr(${e}, ${instr}(${e}, '@')) ELSE ${e} END`;
   return sql<string>`(CASE WHEN substr(${e}, ${instr}(${e}, '@') + 1) IN ('gmail.com', 'googlemail.com') THEN replace(${local}, '.', '') || '@gmail.com' ELSE ${tagless} END)`;
@@ -294,7 +294,7 @@ export async function peopleAtAddresses(
 ): Promise<Map<string, AddressHolder[]>> {
   const out = new Map<string, AddressHolder[]>();
   const all = [...new Set(mailboxes)];
-  const form = mailboxSql("e.email", db);
+  const form = mailboxSql("e.email");
   for (let i = 0; i < all.length; i += ADDRESSES_PER_STATEMENT) {
     const chunk = all.slice(i, i + ADDRESSES_PER_STATEMENT);
     const { rows } = await sql<{

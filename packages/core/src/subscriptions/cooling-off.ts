@@ -38,7 +38,6 @@ import {
   type CoreDatabase,
   type CoreSubscriptionCoolOffTable,
   type CrmDb,
-  dialectSql,
   flag,
   typed,
 } from "@composable-os/db";
@@ -864,7 +863,7 @@ async function recordAsk(
   if (answer.actionId) {
     await db
       .insertInto("core_subscription_cool_off_action")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .values({ subscription_id: row.id, action_id: answer.actionId, ask, created_at: now })
       .execute();
   }
@@ -1027,7 +1026,7 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
       : sql<boolean>`(${PAID_AT} > ${bounds.from} AND ${PAID_AT} <= ${bounds.to})`;
   return db
     .insertInto("core_sellable_refund_due")
-    .orIgnore()
+    .onConflict((oc) => oc.doNothing())
     .columns([
       "id",
       "order_id",
@@ -1047,10 +1046,7 @@ function oweRefundsQuery(db: Db, subscriptionId: string, bounds: OwedBounds, now
         .where(sql<boolean>`o.paid > o.refunded`)
         .where(sql<boolean>`(${inWindow} OR ${after})`)
         .select([
-          dialectSql(db, {
-            postgres: () => sql<string>`'rdu_' || substr(o.id, strpos(o.id, '_') + 1)`,
-            sqlite: () => sql<string>`'rdu_' || substr(o.id, instr(o.id, '_') + 1)`,
-          }).as("id"),
+          sql<string>`'rdu_' || substr(o.id, strpos(o.id, '_') + 1)`.as("id"),
           "o.id as order_id",
           sql<string>`'subscription'`.as("object_type"),
           sql<string>`${subscriptionId}`.as("record_id"),
@@ -1751,12 +1747,7 @@ async function anythingDue(db: Db, now: string): Promise<boolean> {
     dueOpen(db, now),
     dueFinish(db, now),
     // The partial index's own predicate on each database (SQLite matches it as written).
-    followUp(
-      dialectSql(db, {
-        postgres: () => sql<boolean>`release_left`,
-        sqlite: () => sql<boolean>`release_left = 1`,
-      }),
-    ),
+    followUp(sql<boolean>`release_left`),
     followUp(sql<boolean>`mail_state IN ('due', 'sending')`),
   ]);
   return open.length > 0 || finishing.length > 0 || release.length > 0 || mail.length > 0;

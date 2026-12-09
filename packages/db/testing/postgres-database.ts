@@ -3,8 +3,8 @@
 // run (postgres-env-db.ts). `rawSql` takes the SQL a test wrote for D1, with `?` and `?NNN`
 // placeholders, and numbers them `$1…`; the SQL itself is not translated.
 import { CompiledQuery } from "kysely";
-import { numberPlaceholders } from "../src/overlap.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
+import { numberPlaceholders } from "../src/postgres-forms.ts";
 import { type DatabaseMeter, meterPostgres } from "./database-meter.ts";
 import { connection, db, fileMeter, schema } from "./postgres-schema.ts";
 import type { RawSql, RawStatement } from "./raw-sql.ts";

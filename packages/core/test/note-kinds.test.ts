@@ -1,13 +1,6 @@
-// Stage 56 step 2 (ADR 0833): note kinds and their templates. Every staff account reads the kinds;
-// a person holding notes:manage keeps them. A note has a kind (Note when none is given, and every
-// note held before kinds), starts at its kind's level and is never below its lowest, for every
-// writer (the operations, and migration 1232's triggers behind them). A kind's template fills the
-// note's body from its sections. An AI may draft a kind's name and template, which waits for a
-// person who holds notes:manage, and never sets its levels or retires one.
-import { onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, type Actor, invoke, PendingApprovalError } from "../src/index.ts";
-import { db, rawSql } from "./database.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -129,8 +122,8 @@ describe("a note written from a kind", () => {
     const held = await rawSql.first<{ n: number }>(
       // instr on D1, strpos on Postgres; the JSON columns as their text.
       `SELECT COUNT(*) AS n FROM core_audit
-         WHERE ${onPostgres(db) ? "strpos" : "instr"}(coalesce(CAST(input AS text), ''), ?1) > 0
-         OR ${onPostgres(db) ? "strpos" : "instr"}(coalesce(CAST(result AS text), ''), ?1) > 0`,
+         WHERE ${"strpos"}(coalesce(CAST(input AS text), ''), ?1) > 0
+         OR ${"strpos"}(coalesce(CAST(result AS text), ''), ?1) > 0`,
       word,
     );
     expect(Number(held?.n)).toBe(0);

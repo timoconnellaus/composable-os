@@ -110,7 +110,7 @@ export function agreeTriggerNames(t: AgreeTables): string[] {
 
 /** DROP TRIGGER statements for an object's agree triggers (safe when they do not exist). */
 export function dropAgreeTriggers(t: AgreeTables): string[] {
-  return agreeTriggerNames(t).map((name) => dropTrigger(name, t.pg === true));
+  return agreeTriggerNames(t).map((name) => dropTrigger(name));
 }
 
 /** The columns of the declaring table an index helps the other tables' triggers find it by. */
@@ -120,12 +120,11 @@ export function agreeIndexColumns(t: AgreeTables): string[] {
 
 /** CREATE TRIGGER statements keeping an object's rules (run after its columns exist). */
 export function createAgreeTriggers(t: AgreeTables): string[] {
-  const pg = t.pg === true;
   const [ins, upd, ...vias] = agreeTriggerNames(t) as [string, string, ...string[]];
   const refuse = (where: string, raise = LOCATION_MISMATCH) => ({
     raise,
     from: `${ident(t.table)} r`,
-    where: `${where} AND r.deleted_at IS NULL AND (${disagrees(t)})${pg ? "" : " LIMIT 1"}`,
+    where: `${where} AND r.deleted_at IS NULL AND (${disagrees(t)})${""}`,
   });
   const columns = [
     ...new Set([
@@ -135,42 +134,33 @@ export function createAgreeTriggers(t: AgreeTables): string[] {
     ]),
   ].map(ident);
   const out = [
-    createTrigger(
-      {
-        name: ins,
-        timing: "AFTER",
-        event: "INSERT",
-        table: t.table,
-        steps: [refuse("r.id = NEW.id")],
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: upd,
-        timing: "AFTER",
-        event: "UPDATE",
-        of: columns,
-        table: t.table,
-        steps: [refuse("r.id = NEW.id")],
-      },
-      pg,
-    ),
+    createTrigger({
+      name: ins,
+      timing: "AFTER",
+      event: "INSERT",
+      table: t.table,
+      steps: [refuse("r.id = NEW.id")],
+    }),
+    createTrigger({
+      name: upd,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: columns,
+      table: t.table,
+      steps: [refuse("r.id = NEW.id")],
+    }),
   ];
   agreeVias(t).forEach((via, i) => {
     const naming = via.links.map((c) => `r.${ident(c)} = NEW.id`).join(" OR ");
     out.push(
-      createTrigger(
-        {
-          name: vias[i] as string,
-          timing: "AFTER",
-          event: "UPDATE",
-          of: via.columns.map(ident),
-          table: via.table,
-          steps: [refuse(`(${naming})`, LOCATION_IN_USE)],
-        },
-        pg,
-      ),
+      createTrigger({
+        name: vias[i] as string,
+        timing: "AFTER",
+        event: "UPDATE",
+        of: via.columns.map(ident),
+        table: via.table,
+        steps: [refuse(`(${naming})`, LOCATION_IN_USE)],
+      }),
     );
   });
   return out.flat();

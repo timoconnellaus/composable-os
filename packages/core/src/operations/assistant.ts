@@ -176,11 +176,11 @@ export const threadFinishTurn = defineOperation({
       ctx.write(
         ctx.db
           .insertInto("core_assistant_thread_refs")
-          .orIgnore()
+          .onConflict((oc) => oc.doNothing())
           .columns(["thread_id", "ref"])
           .expression(
             ctx.db
-              .selectFrom(textRows(ctx.db, input.refs).as("j"))
+              .selectFrom(textRows(input.refs).as("j"))
               .select([sql<string>`${input.id}`.as("thread_id"), "j.value as ref"]),
           ),
       );

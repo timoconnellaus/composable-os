@@ -12,7 +12,7 @@
 // - **The daily summary of time waiting** (stage 58 step 5, ADR 0851): once a local day, from
 //   07:00, each approver hears how many time entries wait for them and whose, in one notice, not
 //   one per entry. No time, note or reason is in it.
-import { type CoreDatabase, dialectOf } from "@composable-os/db";
+import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { ident } from "../extensions/naming.ts";
 import { objectTableOf } from "../extensions/schema.ts";
@@ -80,7 +80,7 @@ export async function uncoveredShifts(
     const state = column(object, object.states?.field);
     if (!def || !table || !who || !starts || !ends || !state) continue;
     const title = column(object, object.titleField);
-    const startSeconds = sql.raw(epochSeconds(ident(starts), dialectOf(ctx.db)));
+    const startSeconds = sql.raw(epochSeconds(ident(starts)));
     const rows = await sql<{
       id: string;
       title: string | null;
@@ -294,7 +294,7 @@ async function finishMissingDue(db: Kysely<CoreDatabase>, nowIso: string): Promi
     .selectFrom("core_time_entry")
     .select("id")
     .where("ends", "is", null)
-    .where(finishNotMissing(db))
+    .where(finishNotMissing())
     .where("starts", "<=", now - 3600)
     .limit(1)
     .executeTakeFirst();

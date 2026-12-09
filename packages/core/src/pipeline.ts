@@ -7,15 +7,7 @@
 // A gate `review` dry-runs the handler and queues a pending action instead (approvals/queue.ts);
 // reads by an MCP session see its pending actions applied (approvals/simulation.ts).
 
-import {
-  type AuditChangeAction,
-  type CrmDb,
-  databaseOf,
-  dialectSql,
-  jsonColumn,
-  onPostgres,
-  type ReviewSource,
-} from "@composable-os/db";
+import { type CrmDb, databaseOf, jsonColumn, type ReviewSource } from "@composable-os/db";
 import { ruleCode } from "@composable-os/db/errors";
 import { checkGrant } from "@composable-os/sdk";
 import { type Compilable, type CompiledQuery, sql } from "kysely";
@@ -542,11 +534,8 @@ function readCaller(ctx: InvocationContext): string {
  * A read count's later `last_at`, the row's or the new one: SQLite's scalar `max`, Postgres's
  * `greatest` (Postgres has no scalar `max`).
  */
-function laterOf(db: CrmDb) {
-  return dialectSql(db, {
-    postgres: () => sql<string>`greatest(core_audit_read_counts.last_at, excluded.last_at)`,
-    sqlite: () => sql<string>`max(core_audit_read_counts.last_at, excluded.last_at)`,
-  });
+function laterOf() {
+  return sql<string>`greatest(core_audit_read_counts.last_at, excluded.last_at)`;
 }
 
 /** Counts one successful non-human read (an upsert of one row). Never throws. */
@@ -575,7 +564,7 @@ async function countRead(
           oc.columns(["hour", "actor", "user_id", "caller", "operation"]).doUpdateSet((eb) => ({
             count: eb("core_audit_read_counts.count", "+", 1),
             simulated: eb("core_audit_read_counts.simulated", "+", eb.ref("excluded.simulated")),
-            last_at: laterOf(ctx.db),
+            last_at: laterOf(),
           })),
         ),
     ]);
@@ -663,40 +652,18 @@ function auditChangeInserts(
   const flush = () => {
     if (!chunk.length) return;
     const json = JSON.stringify(chunk);
-    if (onPostgres(db)) {
-      statements.push(
-        sql`
+    statements.push(
+      sql`
         INSERT INTO core_audit_changes (audit_id, object_type, record_id, action, diff, at)
         SELECT ${auditId}, j.value ->> 'o', j.value ->> 'r', j.value ->> 'a',
           CAST(j.value ->> 'd' AS jsonb), CAST(${at} AS timestamptz)
         FROM jsonb_array_elements(CAST(${json} AS jsonb)) WITH ORDINALITY AS j(value, n)
         ORDER BY j.n
       `.compile(db.query),
-      );
-      chunk = [];
-      bytes = 0;
-      return;
-    }
-    statements.push(
-      db.query
-        .insertInto("core_audit_changes")
-        .columns(["audit_id", "object_type", "record_id", "action", "diff", "at"])
-        .expression(
-          db.query
-            .selectFrom(sql<{ value: string }>`json_each(${json})`.as("j"))
-            .select([
-              sql<string>`${auditId}`.as("audit_id"),
-              sql<string>`json_extract(j.value, '$.o')`.as("object_type"),
-              sql<string>`json_extract(j.value, '$.r')`.as("record_id"),
-              sql<AuditChangeAction>`json_extract(j.value, '$.a')`.as("action"),
-              sql<string>`json_extract(j.value, '$.d')`.as("diff"),
-              sql<string>`${at}`.as("at"),
-            ])
-            .orderBy(sql`j.key`),
-        ),
     );
     chunk = [];
     bytes = 0;
+    return;
   };
   for (const row of rows) {
     const size = row.d.length + row.r.length + 64;
@@ -3121,7 +3088,7 @@ async function countOutsideRead(
         .onConflict((oc) =>
           oc.columns(["hour", "actor", "user_id", "caller", "operation"]).doUpdateSet((eb) => ({
             count: eb("core_audit_read_counts.count", "+", 1),
-            last_at: laterOf(db),
+            last_at: laterOf(),
           })),
         ),
     ]);

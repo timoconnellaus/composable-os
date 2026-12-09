@@ -1,15 +1,3 @@
-// Stage 49 step 1 (ADRs 0760 and 0761): claim margins, a required account, and a shift whose title
-// may name a client. On a fixture of one-to-one sessions (each a service with a buffer before and
-// after, a coach profile that must hold an account, the client's name as the title) beside classes
-// (no margins, a profile with no account allowed). A buffer is in the claim, refused by the
-// database for every writer, followed when the service's minutes change (every statement shape on
-// the service's table), never in the shift's own times (the feed); two classes back to back stay
-// allowed. A session naming a profile with no account is refused at write and by the trigger, and
-// the profile keeps its account while such a session has not ended; history is never refused. The
-// roster shows a session as its service to anyone but its coach and those who roster; a clash
-// answer names it by its service; it is never offered. The database's own clock decides what has
-// ended, so the dates here are years ahead of it (2031) or behind it (2020).
-import { onPostgres } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -307,9 +295,7 @@ describe("the declaration", () => {
   it("builds the triggers on the service's table and the session's index by service", async () => {
     // The catalogue: SQLite's, or Postgres's triggers and indexes.
     const results = await rawSql.all<{ name: string }>(
-      onPostgres(db)
-        ? 'SELECT name FROM (SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?) UNION SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?) AS n ORDER BY name COLLATE "C"'
-        : "SELECT name FROM sqlite_master WHERE (type = 'trigger' AND (tbl_name = ? OR tbl_name = ?)) OR (type = 'index' AND tbl_name = ?) ORDER BY name",
+      'SELECT name FROM (SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?) UNION SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?) AS n ORDER BY name COLLATE "C"',
       table(SERVICE),
       table(COACH),
       table(SESSION),

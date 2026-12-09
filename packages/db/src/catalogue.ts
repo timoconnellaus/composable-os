@@ -14,7 +14,6 @@
 // no sequential scan left in the plan (the rest is `pg_get_viewdef` and `pg_get_indexdef`).
 import { type Kysely, sql } from "kysely";
 import type { CrmDb } from "./handle.ts";
-import { onPostgres } from "./overlap.ts";
 
 // biome-ignore lint/suspicious/noExplicitAny: any Kysely, of core's tables or of none.
 type AnyKysely = Kysely<any>;
@@ -45,11 +44,10 @@ export async function catalogue(
 ): Promise<CatalogueEntry[]> {
   const kysely = "batch" in db ? db.query : db;
   if (kinds.length === 0) return [];
-  if (onPostgres(kysely)) {
-    const relkinds = kinds.map((kind) => (kind === "table" ? "r" : kind === "view" ? "v" : "i"));
-    // The schema's tables and views by its namespace oid through pg_depend; its indexes through
-    // their tables (the top of this file says why).
-    const { rows } = await sql<{ name: string; kind: string; table: string; sql: string | null }>`
+  const relkinds = kinds.map((kind) => (kind === "table" ? "r" : kind === "view" ? "v" : "i"));
+  // The schema's tables and views by its namespace oid through pg_depend; its indexes through
+  // their tables (the top of this file says why).
+  const { rows } = await sql<{ name: string; kind: string; table: string; sql: string | null }>`
       WITH ns AS (SELECT to_regnamespace(current_schema())::oid AS oid),
       rel AS (
         SELECT c.oid, c.relname, c.relkind
@@ -75,40 +73,18 @@ export async function catalogue(
       WHERE t.relkind = 'r' AND 'i' IN (${sql.join(relkinds)})
       ORDER BY 1
     `.execute(kysely);
-    return rows.map((row) => ({
-      name: row.name,
-      type: row.kind === "r" ? "table" : row.kind === "v" ? "view" : "index",
-      table: row.table,
-      sql: row.kind === "r" ? null : row.sql,
-    }));
-  }
-  const { rows } = await sql<{
-    name: string;
-    type: CatalogueKind;
-    tbl_name: string;
-    sql: string | null;
-  }>`
-    SELECT name, type, tbl_name, sql FROM sqlite_master
-    WHERE type IN (${sql.join(kinds)}) AND substr(name, 1, 7) <> 'sqlite_'
-      AND substr(name, 1, 4) <> '_cf_'
-  `.execute(kysely);
-  // Ordered here, not by SQLite: a sort there reads sqlite_master's rows a second time (D1's
-  // rows_read, which the cost tests hold to one scan).
-  return rows
-    .map((row) => ({
-      name: row.name,
-      type: row.type,
-      table: row.tbl_name,
-      sql: row.type === "table" ? null : row.sql,
-    }))
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return rows.map((row) => ({
+    name: row.name,
+    type: row.kind === "r" ? "table" : row.kind === "v" ? "view" : "index",
+    table: row.table,
+    sql: row.kind === "r" ? null : row.sql,
+  }));
 }
 
 /** The columns of `table` in the schema, in their order; none when there is no such table. */
 export async function tableColumns(db: CrmDb | AnyKysely, table: string): Promise<string[]> {
   const kysely = "batch" in db ? db.query : db;
-  if (onPostgres(kysely)) {
-    const { rows } = await sql<{ name: string }>`
+  const { rows } = await sql<{ name: string }>`
       SELECT a.attname AS name
       FROM pg_catalog.pg_attribute a
       JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
@@ -116,10 +92,5 @@ export async function tableColumns(db: CrmDb | AnyKysely, table: string): Promis
         AND a.attnum > 0 AND NOT a.attisdropped
       ORDER BY a.attnum
     `.execute(kysely);
-    return rows.map((row) => row.name);
-  }
-  const { rows } = await sql<{
-    name: string;
-  }>`SELECT name FROM pragma_table_info(${table})`.execute(kysely);
   return rows.map((row) => row.name);
 }

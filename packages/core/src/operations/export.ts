@@ -1,6 +1,6 @@
 // export.csv: a list (object + filter JSON + sort + columns) as CSV. Headers are field names, and
 // people/organisation exports re-import with import.csv.* (the importer recognises the headers).
-import { dialectOf, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
@@ -88,11 +88,8 @@ export const exportCsv = defineOperation({
 
     const { sort, field } = resolveSort(object, input.sort ?? undefined);
     const alias = object.source;
-    const dialect = dialectOf(ctx.db);
-    const order = sql`${sortExpression(field, alias, dialect)} ${sql.raw(sort.direction === "asc" ? "ASC" : "DESC")}, ${sql.ref(`${alias}.id`)} ${sql.raw(sort.direction === "asc" ? "ASC" : "DESC")}`;
-    const where = input.filter
-      ? sql`WHERE ${compileFilter(object, input.filter, alias, dialect)}`
-      : sql``;
+    const order = sql`${sortExpression(field, alias)} ${sql.raw(sort.direction === "asc" ? "ASC" : "DESC")}, ${sql.ref(`${alias}.id`)} ${sql.raw(sort.direction === "asc" ? "ASC" : "DESC")}`;
+    const where = input.filter ? sql`WHERE ${compileFilter(object, input.filter, alias)}` : sql``;
     const select = sql.join(fields.map((f) => sql.ref(`${alias}.${f.column}`)));
     const result = await sql<Record<string, unknown>>`
       SELECT ${select} FROM ${visibleSource(ctx, object)} ${where} ORDER BY ${order} LIMIT ${input.maxRows + 1}

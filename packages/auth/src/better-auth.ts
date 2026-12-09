@@ -18,7 +18,6 @@ import {
   recordInviteAccount,
   staffMayGetCode,
 } from "@composable-os/core";
-import { onPostgres } from "@composable-os/db";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
@@ -412,7 +411,7 @@ export function createBetterAuth(options: BetterAuthOptions) {
           model === "user" || model === "core_user" ? newId("user") : randomId(),
         // On Postgres its check would read every client's tables on every request (an instance
         // lives for one request): the baseline is the migrations' schema, checked by its tests.
-        ...(onPostgres(db) ? { validateSchema: false } : {}),
+        ...{ validateSchema: false },
       },
     },
     hooks: {

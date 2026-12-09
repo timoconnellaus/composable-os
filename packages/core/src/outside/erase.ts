@@ -50,7 +50,7 @@
 //
 // Every statement binds at most a few parameters (lists go as one JSON parameter), and their
 // number does not grow with the copy, but for the free-text scrub (at most 100 rows a statement).
-import { type CoreDatabase, dialectSql, jsonColumn, jsonRows } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn, jsonRows } from "@composable-os/db";
 import { CompiledQuery, type Kysely, type SqlBool, sql } from "kysely";
 import { foldedSql, normaliseCustomerEmail } from "../customers/accounts.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -80,23 +80,13 @@ const list = (values: readonly string[]) => jsonList([...new Set(values)]);
  * (an erase's, a purge's): the candidates are a JSON array, read and written back in order.
  */
 function dropCandidates(db: Db, ids: readonly string[]): CompiledQuery {
-  return dialectSql(db, {
-    postgres: () =>
-      sql`UPDATE core_outside_match SET candidates = (
+  return sql`UPDATE core_outside_match SET candidates = (
          SELECT coalesce(jsonb_agg(c.value ORDER BY c.key), CAST('[]' AS jsonb))
          FROM jsonb_array_elements_text(core_outside_match.candidates) WITH ORDINALITY AS c(value, key)
          WHERE c.value NOT IN ${list(ids)})
        WHERE kind = 'person' AND EXISTS (
          SELECT 1 FROM jsonb_array_elements_text(core_outside_match.candidates) AS c(value)
-         WHERE c.value IN ${list(ids)})`,
-    sqlite: () =>
-      sql`UPDATE core_outside_match SET candidates = (
-         SELECT json_group_array(c.value) FROM json_each(core_outside_match.candidates) c
-         WHERE c.value NOT IN ${list(ids)})
-       WHERE kind = 'person' AND EXISTS (
-         SELECT 1 FROM json_each(core_outside_match.candidates) c
-         WHERE c.value IN ${list(ids)})`,
-  }).compile(db);
+         WHERE c.value IN ${list(ids)})`.compile(db);
 }
 
 /** Full names scrubbed from the copy's free text (class titles, class types). */
@@ -230,7 +220,7 @@ export async function outsideOf(
       ? db
           .selectFrom("core_customer")
           .select(["email", "person_id"])
-          .where(foldedSql("email", db), "in", jsonList(candidateFolded))
+          .where(foldedSql("email"), "in", jsonList(candidateFolded))
           .execute()
       : [],
   ]);
@@ -639,13 +629,7 @@ export async function queueMergeOutside(
     .where("m.kind", "=", "person")
     // Not a removed list's rows waiting for removal: they are no copy.
     .where(onCurrentList("o.list_id"))
-    .where(
-      dialectSql(ctx.db, {
-        postgres: () => sql<SqlBool>`jsonb_exists(m.candidates, CAST(${mergedId} AS text))`,
-        sqlite: () =>
-          sql<SqlBool>`EXISTS (SELECT 1 FROM json_each(m.candidates) WHERE value = ${mergedId})`,
-      }),
-    )
+    .where(sql<SqlBool>`jsonb_exists(m.candidates, CAST(${mergedId} AS text))`)
     .execute();
   if (!waiting.length) return;
   const nobody = await unlinkedOf(

@@ -12,7 +12,7 @@
 // are open, and any other operation naming the object is still refused. Bookings' coach reads
 // every day's classes and lists and books anyone in, and ticks names on today's classes only.
 // Nobody but the role's holder is limited.
-import { type CoreDatabase, dialectValue } from "@composable-os/db";
+import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { healthListOf } from "./agreements/health-list.ts";
 import { ForbiddenError, NotFoundError } from "./errors.ts";
@@ -126,8 +126,7 @@ async function reachableIds(db: Kysely<CoreDatabase>, plan: Plan, now: number): 
   );
   const at = ident(plan.atColumn);
   // A datetime in any ISO-8601 form, offsets included, compared as an instant.
-  const instant = (x: string) =>
-    dialectValue(db, { postgres: `CAST(${x} AS timestamptz)`, sqlite: `julianday(${x})` });
+  const instant = (x: string) => `CAST(${x} AS timestamptz)`;
   const { rows } = await db.executeQuery<Record<string, unknown>>(
     CompiledQuery.raw(
       `SELECT id, ${cols.map(ident).join(", ")} FROM ${ident(plan.target.source)} WHERE ${at} IS NOT NULL AND ${instant(at)} >= ${instant("?")} AND ${instant(at)} <= ${instant("?")} LIMIT 2000`,

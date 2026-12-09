@@ -1,6 +1,3 @@
-// Plan entitlements (ADR 0211): the control plane's one core_entitlements row limits users,
-// records (live people + organisations) and platform AI; no row means no limits at all.
-import { onPostgres } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -75,10 +72,7 @@ describe("no entitlements row (self-hosted)", () => {
 
   it("treats an unparseable or invalid row as no row", async () => {
     // A row that is not JSON: Postgres's `jsonb` column refuses it, so it cannot occur there.
-    if (!onPostgres(db.query)) {
-      await setPlan("{not json");
-      expect(await loadEntitlements(db.query)).toBeNull();
-    }
+
     await setPlan(JSON.stringify({ plan: "gold", maxUsers: 1 }));
     expect(await loadEntitlements(db.query)).toBeNull();
     await invoke("person.create", newPerson(), context(admin));

@@ -14,7 +14,7 @@
 // What is kept from the audit log, notices and errors: every note, reason, amount and balance.
 // The audit rows say which request or type, whose, and what moved.
 
-import { dialectSql, flag, jsonRows, typed } from "@composable-os/db";
+import { flag, jsonRows, typed } from "@composable-os/db";
 import { CompiledQuery, type RawBuilder, sql } from "kysely";
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -198,8 +198,7 @@ type TypeRow = import("@composable-os/db").CoreDatabase["core_leave_type"];
 const asFlag = (value: boolean) => value as unknown as number;
 
 /** A date read from JSON text (`->>`): cast on Postgres, where the column is a date; as it is on D1. */
-const asDate = (ctx: HandlerContext, text: RawBuilder<unknown>) =>
-  dialectSql(ctx.db, { postgres: () => sql`CAST(${text} AS date)`, sqlite: () => text });
+const asDate = (text: RawBuilder<unknown>) => sql`CAST(${text} AS date)`;
 
 type StoredType = Omit<TypeRow, "active" | "position"> & { active: number; position: number };
 type RequestRow = import("@composable-os/db").CoreDatabase["core_leave_request"];
@@ -594,7 +593,7 @@ function writeAsk(
   const days = [...plan.amounts].map(([date, amount]) => ({ date, amount }));
   ctx.write(
     sql`INSERT INTO core_leave_day (request_id, date, asked, approved)
-      SELECT ${id}, ${asDate(ctx, sql`j.value ->> 'date'`)}, CAST(j.value ->> 'amount' AS bigint), NULL
+      SELECT ${id}, ${asDate(sql`j.value ->> 'date'`)}, CAST(j.value ->> 'amount' AS bigint), NULL
       FROM ${jsonRows(ctx.db, days)}`.compile(ctx.db),
   );
   return row;
@@ -863,7 +862,7 @@ async function approve(
   const decided = [...approved].map(([date, amount]) => ({ date, amount }));
   ctx.write(
     sql`UPDATE core_leave_day SET approved = coalesce((SELECT CAST(j.value ->> 'amount' AS bigint)
-      FROM ${jsonRows(ctx.db, decided)} WHERE ${asDate(ctx, sql`j.value ->> 'date'`)} = core_leave_day.date), asked)
+      FROM ${jsonRows(ctx.db, decided)} WHERE ${asDate(sql`j.value ->> 'date'`)} = core_leave_day.date), asked)
       WHERE request_id = ${request.id}`.compile(ctx.db),
   );
   ctx.write(

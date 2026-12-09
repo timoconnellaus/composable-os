@@ -10,7 +10,7 @@
 // out of the Trash), or nothing (other work). The host's clock is the record of a clocked entry:
 // its start and finish are `ctx.now`, never a time the request carries. No finish is ever
 // invented: an entry left open is marked finish missing and its person told.
-import { type CoreDatabase, dialectSql, flag, onPostgres } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import {
   type Compilable,
   CompiledQuery,
@@ -250,10 +250,7 @@ export async function overlapOf(
 ): Promise<{ id: string; starts: number; ends: number | null } | undefined> {
   // An open entry's end read as the far future, written as each database's index
   // core_time_entry_account_end has it (SQLite matches an index expression by its text).
-  const end = dialectSql(db, {
-    postgres: () => sql`coalesce(ends, 9223372036854775807)`,
-    sqlite: () => sql`ifnull(ends, 9223372036854775807)`,
-  });
+  const end = sql`coalesce(ends, 9223372036854775807)`;
   return (
     await sql<{ id: string; starts: number; ends: number | null }>`
       SELECT id, starts, ends FROM core_time_entry
@@ -320,14 +317,7 @@ export function guarded(
   const statement =
     "isRawBuilder" in write ? write.compile(db) : "compile" in write ? write.compile() : write;
   // Until the switch (stage 67 step 14), which keeps the Postgres form.
-  if (!onPostgres(db)) {
-    return [
-      statement,
-      CompiledQuery.raw(
-        `INSERT INTO core_staff_guard (expected, actual) VALUES (${expected}, changes())`,
-      ),
-    ];
-  }
+
   return [
     CompiledQuery.raw(
       `WITH w AS (${statement.sql} RETURNING 1) INSERT INTO core_staff_guard (expected, actual) SELECT ${expected}, count(*) FROM w`,
@@ -347,12 +337,9 @@ export const flagValue = (value: boolean) => sql<number>`${sql.raw(value ? "true
  * partial index core_time_entry_open_starts writes it: SQLite matches a partial index by its
  * terms' text (`finish_missing = 0`), Postgres's is `NOT finish_missing`. Until the switch.
  */
-export const finishNotMissing = (db: Kysely<CoreDatabase>, alias?: string) => {
+export const finishNotMissing = (alias?: string) => {
   const column = sql.ref(alias ? `${alias}.finish_missing` : "finish_missing");
-  return dialectSql(db, {
-    postgres: () => sql<SqlBool>`NOT ${column}`,
-    sqlite: () => sql<SqlBool>`${column} = 0`,
-  });
+  return sql<SqlBool>`NOT ${column}`;
 };
 
 /** One entry as the person and the screens read it. */
@@ -501,7 +488,7 @@ export async function missingFinishes(
       SELECT e.id, e.account_id, e.starts, e.zone FROM core_time_entry e
       LEFT JOIN core_staff_time c
         ON c.object_type = e.against_object AND c.record_id = e.against_record
-      WHERE e.ends IS NULL AND ${finishNotMissing(db, "e")} AND e.starts <= ${now - 3600}
+      WHERE e.ends IS NULL AND ${finishNotMissing("e")} AND e.starts <= ${now - 3600}
         AND ((c.ends IS NOT NULL AND c.ends + ${hours * 3600} <= ${now})
           OR (c.ends IS NULL AND e.starts + ${NO_SHIFT_MISSING_HOURS * 3600} <= ${now}))
       ORDER BY e.starts, e.id LIMIT ${limit}`.execute(db)
@@ -526,7 +513,7 @@ export async function finishMissing(ctx: HandlerContext, hours: number): Promise
           .set({ finish_missing: flagValue(true), updated_at: ctx.now })
           .where("id", "=", entry.id)
           .where("ends", "is", null)
-          .where(finishNotMissing(ctx.db)),
+          .where(finishNotMissing()),
       ),
     );
     await queueNotice(ctx, {

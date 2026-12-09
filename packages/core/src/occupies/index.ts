@@ -6,7 +6,7 @@
 // `conflict`, `rule: "room_taken"`, naming no other record. What is here only reads before a
 // write the host makes itself: a series' generation makes a date whose room is taken with no
 // room rather than fail, and tells the rosterers.
-import { dialectSql, jsonRows } from "@composable-os/db";
+import { jsonRows } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject } from "../fields/index.ts";
@@ -130,10 +130,7 @@ export async function thingsTaken(
   // Claims on one thing never overlap, so the one that starts last before `to` is the only one
   // that can overlap [from, to): one row per thing through the index by thing and start.
   // Each id of the list as text: SQLite's json_each gives it so, Postgres's element is jsonb.
-  const thing = dialectSql(ctx.db, {
-    postgres: () => sql<string>`(t.value #>> '{}')`,
-    sqlite: () => sql<string>`t.value`,
-  });
+  const thing = sql<string>`(t.value #>> '{}')`;
   const held = await sql<{ thing: string }>`
     SELECT ${thing} AS thing FROM ${jsonRows(ctx.db, things, "t")}
     WHERE (SELECT c.ends FROM core_thing_time c

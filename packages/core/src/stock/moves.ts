@@ -20,7 +20,7 @@
 // "stock"`, migration 0440's trigger). Once a record has moved stock, the fields that fed the
 // movement cannot change, and a moved record's lines cannot be added or changed
 // (`assertStockMovesKept`): the ledger keeps what moved.
-import { type CoreDatabase, flag, onPostgres } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { ValidationError } from "../errors.ts";
@@ -146,13 +146,10 @@ export function stockMoveStatements(input: {
   const at = (key: string) =>
     key === "q" || key === "c" ? `CAST(j.value ->> '${key}' AS bigint)` : `j.value ->> '${key}'`;
   // The lines as rows (`j.value`, one line's JSON): until the switch each database's own.
-  const lines = (alias: string) =>
-    onPostgres(db)
-      ? `jsonb_array_elements(CAST(? AS jsonb)) AS ${alias}(value)`
-      : `json_each(?) AS ${alias}`;
+  const lines = (alias: string) => `jsonb_array_elements(CAST(? AS jsonb)) AS ${alias}(value)`;
   const records = `SELECT r.value ->> 'r' FROM ${lines("r")}`;
   // A bound time an INSERT … SELECT writes: text on Postgres unless named.
-  const time = onPostgres(db) ? "CAST(? AS timestamptz)" : "?";
+  const time = "CAST(? AS timestamptz)";
   const counters = stockCounterInsertMany(db, object, json, now);
   if (input.move === "set") {
     return [

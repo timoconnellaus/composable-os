@@ -1,9 +1,3 @@
-// Personal links (stage 29 step 5, ADR 0723), at the database: migration 1010's triggers keep a
-// link used once (two batches racing for it: exactly one commits), before it expires, naming what
-// it was made for for good, its expiry only sooner and its Person only the one it was merged into;
-// a token is the SHA-256 of 32 random bytes; a token's lookup answers null for anything wrong;
-// erase deletes links and tokens with their Person.
-import { onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -183,11 +177,7 @@ describe("never replaced (the review of PR #458)", () => {
     await expect(
       rawSql.run(
         // SQLite's replace, and Postgres's (an upsert on what the link is about, emptying the use).
-        `${onPostgres(db.query) ? "INSERT" : "INSERT OR REPLACE"} INTO core_intake_link (id, person_id, form_object, form_id, record_object, record_id, made_for, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 'again', '2999-01-01T00:00:00.000Z', ?)${
-          onPostgres(db.query)
-            ? " ON CONFLICT (form_object, (coalesce(form_id, '')), person_id, record_object, record_id) WHERE record_id IS NOT NULL DO UPDATE SET used_at = NULL, submission_id = NULL, used_by = NULL, used_with = NULL"
-            : ""
-        }`,
+        `${"INSERT"} INTO core_intake_link (id, person_id, form_object, form_id, record_object, record_id, made_for, expires_at, created_at) VALUES (?, ?, ?, ?, ?, ?, 'again', '2999-01-01T00:00:00.000Z', ?)${" ON CONFLICT (form_object, (coalesce(form_id, '')), person_id, record_object, record_id) WHERE record_id IS NOT NULL DO UPDATE SET used_at = NULL, submission_id = NULL, used_by = NULL, used_with = NULL"}`,
         unique("ilk_"),
         who,
         row?.form_object,
@@ -209,11 +199,7 @@ describe("never replaced (the review of PR #458)", () => {
     );
     await expect(
       rawSql.run(
-        `${onPostgres(db.query) ? "INSERT" : "INSERT OR REPLACE"} INTO core_intake_link_token (token_hash, link_id, sent_to, created_at) VALUES (?, ?, ?, ?)${
-          onPostgres(db.query)
-            ? " ON CONFLICT (token_hash) DO UPDATE SET link_id = excluded.link_id"
-            : ""
-        }`,
+        `${"INSERT"} INTO core_intake_link_token (token_hash, link_id, sent_to, created_at) VALUES (?, ?, ?, ?)${" ON CONFLICT (token_hash) DO UPDATE SET link_id = excluded.link_id"}`,
         hash?.token_hash,
         other.id,
         who,

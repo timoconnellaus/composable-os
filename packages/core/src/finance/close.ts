@@ -1,14 +1,3 @@
-// Closing a month (stage 52, ADR 0790): one batch writes a version of the month `closing`, its book
-// entries and their lines, its report rows and every source it counted, then `closed`. Before it,
-// the close reads what its figures came from (`guards`: integer SQL) and guards each value in the
-// batch (`core_finance_guard`): a write in between fails the close whole (`finance_changed`), so a
-// closed version is exactly what it read. A month too big to close in one batch is refused, never
-// cut short. The tables' triggers keep a closed version as it was, for every writer.
-//
-// What a month holds is `periodBook`'s: the reports each add their entries, rows, sources and
-// guards there. Step 3 adds the day summaries, Sales, Tax and Refunds (`finance/book.ts`), step 4
-// the payout entries and Payouts (`finance/payouts.ts`); steps 5, 6 and 8 add theirs.
-import { dialectValue } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { ConflictError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -140,22 +129,15 @@ type ColumnType = "text" | "bigint" | "date" | "jsonb";
 
 /** Rows inserted from one JSON array parameter, `CLOSE_CHUNK` rows or `CLOSE_CHUNK_BYTES` to a statement. */
 function jsonInserts(
-  db: HandlerContext["db"],
   table: string,
   cols: readonly (readonly [column: string, key: string, type: ColumnType])[],
   rows: readonly Record<string, unknown>[],
 ): CompiledQuery[] {
   const names = cols.map(([c]) => c).join(", ");
-  const statement = dialectValue(db, {
-    // Each key read as its column's type; a JSON column's value comes as its text.
-    postgres:
-      `INSERT INTO ${table} (${names}) SELECT ` +
-      `${cols.map(([, k, t]) => (t === "jsonb" ? `CAST(j.${k} AS jsonb)` : `j.${k}`)).join(", ")} ` +
-      `FROM jsonb_to_recordset(CAST(? AS jsonb)) AS j(${cols.map(([, k, t]) => `${k} ${t === "jsonb" ? "text" : t}`).join(", ")})`,
-    sqlite:
-      `INSERT INTO ${table} (${names}) SELECT ` +
-      `${cols.map(([, k]) => `json_extract(value, '$.${k}')`).join(", ")} FROM json_each(?)`,
-  });
+  const statement =
+    `INSERT INTO ${table} (${names}) SELECT ` +
+    `${cols.map(([, k, t]) => (t === "jsonb" ? `CAST(j.${k} AS jsonb)` : `j.${k}`)).join(", ")} ` +
+    `FROM jsonb_to_recordset(CAST(? AS jsonb)) AS j(${cols.map(([, k, t]) => `${k} ${t === "jsonb" ? "text" : t}`).join(", ")})`;
   const out: CompiledQuery[] = [];
   let part: string[] = [];
   let bytes = 2;
@@ -177,7 +159,6 @@ function jsonInserts(
 
 /** A version's period row, entries, lines, rows and counted sources, in insert statements. */
 export function closeInserts(
-  db: HandlerContext["db"],
   periodId: string,
   month: string,
   entries: readonly SealedEntry[],
@@ -226,7 +207,6 @@ export function closeInserts(
   );
   return [
     ...jsonInserts(
-      db,
       "core_finance_entry",
       [
         ["period_id", "p", "text"],
@@ -240,7 +220,6 @@ export function closeInserts(
       entryRows,
     ),
     ...jsonInserts(
-      db,
       "core_finance_entry_line",
       [
         ["period_id", "p", "text"],
@@ -257,7 +236,6 @@ export function closeInserts(
       lineRows,
     ),
     ...jsonInserts(
-      db,
       "core_finance_row",
       [
         ["period_id", "p", "text"],
@@ -271,7 +249,6 @@ export function closeInserts(
       rowRows,
     ),
     ...jsonInserts(
-      db,
       "core_finance_counted",
       [
         ["source_kind", "k", "text"],
@@ -365,7 +342,7 @@ export async function closePlan(
         reopen_reason: null,
       })
       .compile(),
-    ...closeInserts(ctx.db, args.id, args.month, entries, book.rows, book.counted),
+    ...closeInserts(args.id, args.month, entries, book.rows, book.counted),
     ctx.db
       .updateTable("core_finance_period")
       .set({

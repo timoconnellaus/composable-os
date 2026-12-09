@@ -1,17 +1,8 @@
-// Stage 39 step 2 (ADR 0751): times that follow. On a fixture of visits and crew places (a crew
-// member's place on a visit is a shift, `staffed.timesFrom: "visit"`) beside duties (shifts with
-// times of their own). A crew place takes its visit's start, end, zone and kind when made and when
-// pointed at another visit, and nobody writes them; a visit moved by record.update moves all its
-// crew places in the same batch, or, when any would put its person on two overlapping shifts, the
-// whole move is refused naming that person and nothing changes. The database copies the times for
-// every statement shape on either table, and refuses a clash a raw write makes. Two people putting
-// one person on two overlapping visits at once: exactly one succeeds.
-import { onPostgres } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, getObject, invoke, objectTableOf } from "../src/index.ts";
 import { TIMES_FOLLOWERS_MAX } from "../src/staffing/index.ts";
-import { db, rawSql } from "./database.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 import { insertOrReplace } from "./replace-shapes.ts";
@@ -255,9 +246,7 @@ describe("the declaration", () => {
   it("builds the triggers on both tables and the crew places' index by visit", async () => {
     const results = await rawSql.all<{ name: string }>(
       // The catalogue: SQLite's, or Postgres's triggers and indexes.
-      onPostgres(db)
-        ? 'SELECT name FROM (SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?) UNION SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?) AS n ORDER BY name COLLATE "C"'
-        : "SELECT name FROM sqlite_master WHERE (type = 'trigger' AND tbl_name IN (?, ?)) OR (type = 'index' AND tbl_name = ?) ORDER BY name",
+      'SELECT name FROM (SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?) UNION SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?) AS n ORDER BY name COLLATE "C"',
       table(VISIT),
       table(PLACE),
       table(PLACE),

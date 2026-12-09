@@ -1,7 +1,7 @@
 // audit.* operations: the admin Audit page (audit.list) and a record's History tab
 // (audit.listForRecord), both views over core_audit + core_audit_changes (ADR 0017, ADR 0018).
 
-import { dialectSql, jsonColumn, jsonColumnOf } from "@composable-os/db";
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { VERDICT_OPERATION } from "../adjudicator/review.ts";
@@ -119,12 +119,7 @@ export const auditList = defineOperation({
       // A tool's row is listed only while an installed pack still has the tool and it is not a
       // person's only: a pack since removed, or upgraded without the tool, keeps its rows hidden.
       query = query.where(
-        dialectSql(ctx.db, {
-          postgres: () =>
-            sql<boolean>`(a.operation NOT LIKE 'x.%' OR a.operation IN (SELECT 'x.' || e.id || '.' || t.key FROM core_extensions e, json_each(CASE WHEN json_typeof(e.manifest -> 'tools') = 'object' THEN e.manifest -> 'tools' ELSE '{}'::json END) t WHERE coalesce(t.value ->> 'humanOnly', 'false') <> 'true'))`,
-          sqlite: () =>
-            sql<boolean>`(a.operation NOT LIKE 'x.%' OR a.operation IN (SELECT 'x.' || e.id || '.' || t.key FROM core_extensions e, json_each(e.manifest, '$.tools') t WHERE coalesce(json_extract(t.value, '$.humanOnly'), 0) != 1))`,
-        }),
+        sql<boolean>`(a.operation NOT LIKE 'x.%' OR a.operation IN (SELECT 'x.' || e.id || '.' || t.key FROM core_extensions e, json_each(CASE WHEN json_typeof(e.manifest -> 'tools') = 'object' THEN e.manifest -> 'tools' ELSE '{}'::json END) t WHERE coalesce(t.value ->> 'humanOnly', 'false') <> 'true'))`,
       );
     }
     // A change to a note kept from the caller says it exists (stage 56, ADR 0830): no AI actor

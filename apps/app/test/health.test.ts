@@ -1,14 +1,11 @@
 import { env } from "cloudflare:workers";
-import { createCrmDb, expectedSchemaVersion, onPostgres } from "@composable-os/db";
+import { createCrmDb, expectedSchemaVersion } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { getHealth, healthResponse } from "../src/server/health.ts";
 import { rawSql } from "./database.ts";
 
-// The newest migration a database of this run records: D1's last file, or on Postgres the
-// baseline's own row (createClientSchema's).
-const postgres = onPostgres(createCrmDb(env.DB));
-const schemaVersion = expectedSchemaVersion(postgres ? "postgres" : "d1");
-const latest = postgres ? `${schemaVersion}_baseline.sql` : env.TEST_MIGRATIONS.at(-1)?.name;
+const schemaVersion = expectedSchemaVersion("postgres");
+const latest = `${schemaVersion}_baseline.sql`;
 
 describe("GET /api/health", () => {
   it("reports version, commit, migration level and a successful runner ping", async () => {

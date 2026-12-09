@@ -8,7 +8,7 @@
 // kind, and a class of a coach profile. Every operation is called as a shipped pack's tool run
 // would call it (the extension's account as `ctx.user`, the person as the verified caller). Every
 // clock is injected.
-import { type CrmDb, flag, onPostgres } from "@composable-os/db";
+import { type CrmDb, flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, invokeByName } from "../src/index.ts";
 import { db, rawSql } from "./database.ts";
@@ -936,9 +936,7 @@ describe("who sees what (criterion 12)", () => {
 
   it("no leave table is in a rec_* view", async () => {
     const results = await rawSql.all<{ name: string; sql: string }>(
-      onPostgres(db)
-        ? "SELECT viewname AS name, definition AS sql FROM pg_views WHERE schemaname = current_schema() AND viewname LIKE 'rec_%'"
-        : "SELECT name, sql FROM sqlite_master WHERE type = 'view' AND name LIKE 'rec_%'",
+      "SELECT viewname AS name, definition AS sql FROM pg_views WHERE schemaname = current_schema() AND viewname LIKE 'rec_%'",
     );
     for (const v of results) expect(v.sql, v.name).not.toMatch(/core_leave|core_staff_away/);
   });

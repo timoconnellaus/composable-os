@@ -43,7 +43,7 @@ import {
   isPostgresError,
 } from "./database-error.ts";
 import { type CrmDb, ReadOnlyDatabaseError, reaches } from "./handle.ts";
-import { overlapPlugin, overlapStatement } from "./overlap.ts";
+import { placeholdersOf } from "./postgres-forms.ts";
 import type { CoreDatabase } from "./schema.ts";
 
 /** The schema every Postgres extension is installed in, on every unit's path after the client's. */
@@ -743,7 +743,7 @@ class PostgresUnitConnection implements DatabaseConnection {
   }
 
   async executeQuery<R>(compiled: CompiledQuery): Promise<KyselyQueryResult<R>> {
-    const statement = { sql: overlapStatement(compiled.sql), parameters: compiled.parameters };
+    const statement = { sql: placeholdersOf(compiled.sql), parameters: compiled.parameters };
     if (this.readOnly) {
       try {
         return toKyselyResult<R>(await this.units.read(statement));
@@ -824,7 +824,7 @@ class PostgresUnitDialect implements Dialect {
 
 function compile(statement: Parameters<CrmDb["batch"]>[0][number]): Statement {
   const { sql, parameters } = "compile" in statement ? statement.compile() : statement;
-  return { sql: overlapStatement(sql), parameters };
+  return { sql: placeholdersOf(sql), parameters };
 }
 
 /**
@@ -894,7 +894,6 @@ export function createPostgresCrmDb(options: PostgresCrmDbOptions): CrmDb {
     const query = reaches(
       new Kysely<CoreDatabase>({
         dialect: new PostgresUnitDialect(units, readOnly),
-        plugins: [overlapPlugin],
       }),
       identity,
     );

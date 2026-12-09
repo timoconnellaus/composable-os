@@ -287,7 +287,7 @@ export async function enforceEntry(
 async function agreementManagers(ctx: HandlerContext): Promise<string[]> {
   const { rows } = await sql<{ id: string }>`SELECT id FROM core_user
     WHERE kind = 'human' AND deactivated_at IS NULL AND pack_role IS NULL
-      AND (role = 'admin' OR ${grantedSql(ctx.db, "agreements:manage")})
+      AND (role = 'admin' OR ${grantedSql("agreements:manage")})
     ORDER BY id`.execute(ctx.db);
   return rows.map((r) => r.id);
 }

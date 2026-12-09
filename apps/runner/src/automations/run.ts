@@ -16,7 +16,7 @@ import {
   type RunStepRecord,
   TERMINAL_RUN_STATUSES,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb, dialectSql } from "@composable-os/db";
+import { createCrmDb } from "@composable-os/db";
 import type {
   AutomationAdvance,
   AutomationEvent,
@@ -289,13 +289,10 @@ export async function advanceRun(
   return { advance, pending };
 }
 
-/** A run's `steps` with `step` appended: SQLite's `json_insert`, Postgres's `jsonb` concatenation. */
-function stepsWith(db: CrmDb | CrmDb["query"], step: RunStepRecord) {
+/** A run's `steps` with `step` appended (`jsonb` concatenation). */
+function stepsWith(step: RunStepRecord) {
   const json = JSON.stringify(step);
-  return dialectSql<string>(db, {
-    postgres: () => sql`steps || jsonb_build_array(${json}::jsonb)`,
-    sqlite: () => sql`json_insert(steps, '$[#]', json(${json}))`,
-  });
+  return sql<string>`steps || jsonb_build_array(${json}::jsonb)`;
 }
 
 function appendStep(
@@ -308,7 +305,7 @@ function appendStep(
   return db
     .updateTable("core_automation_runs")
     .set((eb) => ({
-      steps: stepsWith(db, step),
+      steps: stepsWith(step),
       writes: eb("writes", "+", writes),
       updated_at: now,
     }))
@@ -340,7 +337,7 @@ export async function markWaiting(
         ...(input.changeSetId ? { change_set_id: input.changeSetId } : {}),
         ...(input.step
           ? {
-              steps: stepsWith(crm, {
+              steps: stepsWith({
                 name: input.step.name,
                 kind: input.step.kind,
                 status: "waiting",

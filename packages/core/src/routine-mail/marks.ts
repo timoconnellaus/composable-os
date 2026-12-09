@@ -9,7 +9,7 @@
 // a merged person's addresses), the fields it came from, and the copy's mark is the weakest of
 // theirs. A field the host filled with no source named is the host's (not routine), except a
 // declared default (`default`).
-import { type CoreDatabase, onPostgres, rawQuery } from "@composable-os/db";
+import { type CoreDatabase, rawQuery } from "@composable-os/db";
 import type { Compilable, Kysely } from "kysely";
 import { sha256Hex } from "../digest.ts";
 
@@ -382,9 +382,10 @@ export async function markStatements(
   if (chunk.length) chunks.push(JSON.stringify(chunk));
   for (const json of chunks) {
     // The JSON's keys in SQL both databases run (`->>`); the rows from it each its own way.
-    const [rows, at] = onPostgres(db)
-      ? ["jsonb_array_elements(CAST(? AS jsonb)) AS j(value)", "CAST(? AS timestamptz)"]
-      : ["json_each(?) j", "?"];
+    const [rows, at] = [
+      "jsonb_array_elements(CAST(? AS jsonb)) AS j(value)",
+      "CAST(? AS timestamptz)",
+    ];
     out.push(
       rawQuery(
         db,

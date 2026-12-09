@@ -1,16 +1,3 @@
-// The roster read (stage 45 step 4, ADR 0626): every live shift of every object declaring
-// `staffed`, in a range, with only what a roster shows: the kind's name, the title, the times and
-// zone, the place, the person's name (and whether it is the reader), whether it has nobody on it,
-// its open offer, and, for a rosterer only, its warnings. Never a class's bookings, places taken,
-// its list or any Person: so a coach whose role reaches class lists only today sees the whole
-// future roster through Rostering's grant, and nothing the role protects. A shift whose title may
-// name a client (`staffed.private`, an appointment, ADR 0761) shows its kind's name (the service)
-// as its title to anyone but its own person and those who roster.
-//
-// Read as the host, set-based: one read per staffed object for its shifts, then one each for the
-// people, the kinds' names, the places and the open offers; the warnings from one read of the
-// qualifications and one of the unavailabilities of the people on it. A range is at most 62 days.
-import { dialectOf } from "@composable-os/db";
 import { type RawBuilder, sql } from "kysely";
 import { declaredOf, recordFacts, templateCopies, usable } from "../checklists/index.ts";
 import { ident } from "../extensions/naming.ts";
@@ -150,7 +137,7 @@ export async function rosterRange(
         whose = sql`${sql.ref(who)} IN ${jsonList([...accountOf.keys()])}`;
       }
     }
-    const startSeconds = sql.raw(epochSeconds(ident(starts), dialectOf(ctx.db)));
+    const startSeconds = sql.raw(epochSeconds(ident(starts)));
     const rows = await sql<{
       id: string;
       who: string | null;

@@ -6,7 +6,7 @@
 // suppressed refs and addresses of erased Persons, and the links already held. Nothing here
 // writes a Person: a link by address changes no name, address or phone, touches no customer
 // account and sends nothing.
-import { type CoreDatabase, dialectValue, flag, rawQuery } from "@composable-os/db";
+import { type CoreDatabase, flag, rawQuery } from "@composable-os/db";
 import {
   type HeldLink,
   type MatchOutcome,
@@ -79,9 +79,9 @@ export async function personsByFolded(
       boundedChunks([...new Set(folded)]).map((part) =>
         db
           .selectFrom("core_person_emails as e")
-          .select([foldedSql("e.email", db).as("folded"), "e.person_id"])
+          .select([foldedSql("e.email").as("folded"), "e.person_id"])
           .where(sql<SqlBool>`e.live`)
-          .where(foldedSql("e.email", db), "in", jsonList(part))
+          .where(foldedSql("e.email"), "in", jsonList(part))
           .execute(),
       ),
     )
@@ -383,18 +383,9 @@ export function insertJsonRows(
   const fixedCols = Object.keys(fixed);
   const all = [...fixedCols, ...columns];
   const parts = boundedChunks(rows, bounds.max ?? MAX_JSON_PARAM, bounds.count);
-  const text = dialectValue(db, {
-    postgres: `INSERT INTO ${table} (${all.join(", ")}) SELECT ${all.map((c) => `j.${c}`).join(", ")} FROM jsonb_populate_recordset(CAST(NULL AS ${table}), CAST(? AS jsonb)) AS j`,
-    sqlite: `INSERT INTO ${table} (${all.join(", ")}) SELECT ${[
-      ...fixedCols.map(() => "?"),
-      ...columns.map((c) => `json_extract(value, '$.${c}')`),
-    ].join(", ")} FROM json_each(?)`,
-  });
+  const text = `INSERT INTO ${table} (${all.join(", ")}) SELECT ${all.map((c) => `j.${c}`).join(", ")} FROM jsonb_populate_recordset(CAST(NULL AS ${table}), CAST(? AS jsonb)) AS j`;
   return parts.map((part) =>
-    dialectValue(db, {
-      postgres: () => rawQuery(db, text, [JSON.stringify(part.map((r) => ({ ...r, ...fixed })))]),
-      sqlite: () => rawQuery(db, text, [...Object.values(fixed), JSON.stringify(part)]),
-    })(),
+    (() => rawQuery(db, text, [JSON.stringify(part.map((r) => ({ ...r, ...fixed })))]))(),
   );
 }
 
@@ -425,35 +416,15 @@ export function linkActivityStatements(
     updated_at: author.now,
   };
   return [
-    ...dialectValue(db, {
-      // A JSON column's value goes in as the value: Postgres reads each key as its column's type.
-      postgres: () =>
-        insertJsonRows(
-          db,
-          "core_activity",
-          ["id"],
-          rows.map((a) => ({ id: a.id })),
-          { ...each, payload },
-          { count: 100 },
-        ),
-      sqlite: () =>
-        chunk(rows, 100).map((part) =>
-          rawQuery(
-            db,
-            "INSERT INTO core_activity (id, type, subject, body, payload, occurred_at, author_user_id, author_actor, created_at, updated_at) SELECT json_extract(value, '$.id'), 'system', ?, NULL, ?, ?, ?, ?, ?, ? FROM json_each(?)",
-            [
-              LINK_SUBJECT,
-              JSON.stringify(payload),
-              author.now,
-              author.userId,
-              actor,
-              author.now,
-              author.now,
-              JSON.stringify(part.map((a) => ({ id: a.id }))),
-            ],
-          ),
-        ),
-    })(),
+    ...(() =>
+      insertJsonRows(
+        db,
+        "core_activity",
+        ["id"],
+        rows.map((a) => ({ id: a.id })),
+        { ...each, payload },
+        { count: 100 },
+      ))(),
     ...chunk(rows, 100).flatMap((part) =>
       insertJsonRows(
         db,

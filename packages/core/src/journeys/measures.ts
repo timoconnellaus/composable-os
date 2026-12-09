@@ -15,7 +15,7 @@
 // Merge adds the duplicate's tallies to the survivor's and keeps the later answer, then deletes the
 // duplicate's rows in the same batch, so nothing is counted twice. Erase deletes a Person's rows.
 
-import { type CoreDatabase, dialectSql, jsonColumnOf, jsonRows, typed } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf, jsonRows, typed } from "@composable-os/db";
 import type { Answers, Questions } from "@composable-os/sdk";
 import { journeySignalFires, journeySignalLeaves } from "@composable-os/sdk";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
@@ -140,10 +140,7 @@ export async function tallyStatements(
   );
   return [
     sql`WITH r (p, s, day, d) AS (
-        SELECT j.value ->> 0, j.value ->> 1, ${dialectSql(db, {
-          postgres: () => sql`CAST(j.value ->> 2 AS date)`,
-          sqlite: () => sql`j.value ->> 2`,
-        })}, CAST(j.value ->> 3 AS bigint)
+        SELECT j.value ->> 0, j.value ->> 1, ${sql`CAST(j.value ->> 2 AS date)`}, CAST(j.value ->> 3 AS bigint)
         FROM ${jsonRows(db, json)}),
       x (p, s, d, day) AS (
         SELECT p, s, d, coalesce(day, (SELECT max(t.day) FROM core_person_tally t

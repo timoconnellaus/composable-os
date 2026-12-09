@@ -24,7 +24,6 @@ import {
   type CrmDb,
   jsonList,
   jsonRows,
-  onPostgres,
   type StockMovementKind,
   typed,
 } from "@composable-os/db";
@@ -165,8 +164,7 @@ export function backfillStockCounters(input: {
   /** Or, where the caller has no handle (the reconciler's plan), whether it is Postgres. */
   pg?: boolean;
 }): CompiledQuery {
-  const pg = input.pg ?? (input.db ? onPostgres(input.db) : false);
-  const at = pg ? "CAST(? AS timestamptz)" : "?";
+  const at = "CAST(? AS timestamptz)";
   return CompiledQuery.raw(
     `INSERT INTO core_capacity (object_type, record_id, places, updated_at) SELECT CAST(? AS text), t.id, 0, ${at} FROM ${input.table} t WHERE true ON CONFLICT (object_type, record_id) DO NOTHING`,
     [input.object, input.now],

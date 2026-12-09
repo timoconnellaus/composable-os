@@ -4,7 +4,7 @@
 // refused, not queued); the assistant may write the working copy, through the gate; every change
 // to what is due bumps the counter step 2's guard reads; nothing reaches query.sql or the views.
 // The document text here is fixture text, not wording anyone should use.
-import { catalogue, dialectValue, jsonColumn } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -745,47 +745,29 @@ describe("raw SQL cannot forge or rewind (review A2)", () => {
     const { version } = await publish(id, hash);
     await expect(
       rawSql.run(
-        dialectValue(db, {
-          // Postgres has no REPLACE: the same overwrite is an upsert.
-          postgres: `INSERT INTO core_agreement_version (id, document_id, number, title, body,
+        `INSERT INTO core_agreement_version (id, document_id, number, title, body,
            tick_label, how, who, for_whom, change, effective_from, published_at, published_by,
            draft_rev, hash)
          SELECT id, document_id, number, 'forged', body, tick_label, how, who, for_whom, change,
            effective_from, published_at, published_by, draft_rev, hash
          FROM core_agreement_version WHERE id = ?
          ON CONFLICT (id) DO UPDATE SET title = excluded.title`,
-          sqlite: `INSERT OR REPLACE INTO core_agreement_version (id, document_id, number, title, body,
-           tick_label, how, who, for_whom, change, effective_from, published_at, published_by,
-           draft_rev, hash)
-         SELECT id, document_id, number, 'forged', body, tick_label, how, who, for_whom, change,
-           effective_from, published_at, published_by, draft_rev, hash
-         FROM core_agreement_version WHERE id = ?`,
-        }),
         version.id,
       ),
     ).rejects.toThrow(/immutable/);
     await expect(
       rawSql.run(
-        dialectValue(db, {
-          postgres:
-            "INSERT INTO core_agreement_rev (id, rev) VALUES (1, 0) ON CONFLICT (id) DO UPDATE SET rev = excluded.rev",
-          sqlite: "INSERT OR REPLACE INTO core_agreement_rev (id, rev) VALUES (1, 0)",
-        }),
+        "INSERT INTO core_agreement_rev (id, rev) VALUES (1, 0) ON CONFLICT (id) DO UPDATE SET rev = excluded.rev",
       ),
     ).rejects.toThrow(/rev_back/);
     await invoke("agreement.retire", { documentId: id }, context(admin));
     await expect(
       rawSql.run(
-        dialectValue(db, {
-          postgres: `INSERT INTO core_agreement_document (id, kind, state, draft_title,
+        `INSERT INTO core_agreement_document (id, kind, state, draft_title,
            draft_updated_at, draft_updated_by, created_at, created_by, agree_from)
          VALUES (?, 'waiver', 'live', 'revived', 'now', 'usr', 'now', 'usr', 0)
          ON CONFLICT (id) DO UPDATE SET state = excluded.state, draft_title = excluded.draft_title,
            agree_from = excluded.agree_from`,
-          sqlite: `INSERT OR REPLACE INTO core_agreement_document (id, kind, state, draft_title,
-           draft_updated_at, draft_updated_by, created_at, created_by, agree_from)
-         VALUES (?, 'waiver', 'live', 'revived', 'now', 'usr', 'now', 'usr', 0)`,
-        }),
         id,
       ),
     ).rejects.toThrow(/immutable/);
@@ -1095,14 +1077,7 @@ describe("raw SQL gaps (review B2)", () => {
     await publish(live.id, live.hash);
     const draft = await draftDocument();
     await expect(
-      rawSql.run(
-        dialectValue(db, {
-          postgres: "UPDATE core_agreement_document SET id = ? WHERE id = ?",
-          sqlite: "UPDATE OR REPLACE core_agreement_document SET id = ? WHERE id = ?",
-        }),
-        live.id,
-        draft.id,
-      ),
+      rawSql.run("UPDATE core_agreement_document SET id = ? WHERE id = ?", live.id, draft.id),
     ).rejects.toThrow(/document_fixed/);
     await expect(
       rawSql.run("UPDATE core_agreement_document SET id = 'agd_moved' WHERE id = ?", draft.id),

@@ -16,7 +16,7 @@
 // Settings → Inbox and saved replies are step 3's: operations/inbox-settings.ts and
 // operations/saved-reply.ts.
 
-import { dialectSql, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { enqueueConversationEmbeddings, enqueueEmbeddings } from "../ai/embedding.ts";
@@ -183,11 +183,7 @@ export const inboxList = defineOperation({
     // SQLite's planner off their indexes), so the page walks the sort index
     // (core_conversation_activity_idx) and stops at its limit instead of sorting every open
     // conversation. One person's or one assignee's conversations use their own indexes.
-    const rowByRow = (column: string) =>
-      dialectSql(ctx.db, {
-        postgres: () => sql.ref(column),
-        sqlite: () => sql`+${sql.ref(column)}`,
-      });
+    const rowByRow = (column: string) => sql.ref(column);
     let query = conversationQuery(ctx.db)
       .where(sql<boolean>`${rowByRow("c.status")} IN ${jsonList(input.status)}`)
       .where(conversationReadable(viewer(ctx), "c"));

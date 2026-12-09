@@ -4,7 +4,7 @@
 // duplicate's id replaced by the survivor's (once). Found from the schema's own metadata, so it
 // covers Deals, Leads and any AI-written extension alike.
 
-import { catalogue, jsonColumn, onPostgres } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import type { HandlerContext } from "../operation.ts";
 
@@ -58,12 +58,11 @@ export async function queueRepointRelations(
       ctx.write(CompiledQuery.raw(`UPDATE ${t} SET ${c} = ? WHERE ${c} = ?`, [toId, fromId]));
       continue;
     }
-    if (onPostgres(ctx.db)) {
-      // The many-relation's JSON array of ids (jsonb, as the reconciler makes it; a text column takes
-      // the jsonb by assignment), the duplicate's id replaced by the survivor's once, in the array's order.
-      ctx.write(
-        CompiledQuery.raw(
-          `UPDATE ${t} SET ${c} = (
+    // The many-relation's JSON array of ids (jsonb, as the reconciler makes it; a text column takes
+    // the jsonb by assignment), the duplicate's id replaced by the survivor's once, in the array's order.
+    ctx.write(
+      CompiledQuery.raw(
+        `UPDATE ${t} SET ${c} = (
              SELECT jsonb_agg(v ORDER BY k) FROM (
                SELECT CASE WHEN j.value = $1 THEN $2 ELSE j.value END AS v, min(j.k) AS k
                FROM jsonb_array_elements_text(CAST(${t}.${c} AS jsonb)) WITH ORDINALITY AS j(value, k)
@@ -75,21 +74,6 @@ export async function queueRepointRelations(
              THEN jsonb_exists(CAST(${c} AS jsonb), $1)
              ELSE false
            END`,
-          [fromId, toId],
-        ),
-      );
-      continue;
-    }
-    ctx.write(
-      CompiledQuery.raw(
-        `UPDATE ${t} SET ${c} = (
-           SELECT json_group_array(v) FROM (
-             SELECT CASE WHEN j.value = ?1 THEN ?2 ELSE j.value END AS v, min(j.key) AS k
-             FROM json_each(${t}.${c}) j GROUP BY v ORDER BY k
-           )
-         )
-         WHERE ${c} GLOB '[[]*' AND json_valid(${c})
-           AND EXISTS (SELECT 1 FROM json_each(${t}.${c}) j WHERE j.value = ?1)`,
         [fromId, toId],
       ),
     );

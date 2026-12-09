@@ -18,7 +18,6 @@
 import {
   type CoreDatabase,
   type CrmDb,
-  dialectSql,
   jsonColumn,
   jsonColumnOf,
   jsonRows,
@@ -469,10 +468,7 @@ async function embedRows(
     // Only rows not re-queued meanwhile (queued_at unchanged).
     statements.push(
       sql`DELETE FROM core_embedding_queue WHERE (object_type, record_id, queued_at) IN
-        (SELECT j.value ->> 0, j.value ->> 1, ${dialectSql(db.query, {
-          postgres: () => sql`CAST(j.value ->> 2 AS timestamptz)`,
-          sqlite: () => sql`j.value ->> 2`,
-        })}
+        (SELECT j.value ->> 0, j.value ->> 1, ${sql`CAST(j.value ->> 2 AS timestamptz)`}
          FROM ${jsonRows(
            db.query,
            list.map((r) => [r.object_type, r.record_id, r.queued_at]),

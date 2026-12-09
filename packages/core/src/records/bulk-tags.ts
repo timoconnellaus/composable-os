@@ -55,12 +55,12 @@ export async function queueBulkTags(
       ctx.write(
         ctx.db
           .insertInto("core_record_tags")
-          .orIgnore()
+          .onConflict((oc) => oc.doNothing())
           .columns(["tag_id", "object_type", "record_id", "created_at"])
           .expression(
             ctx.db
               .selectFrom("core_tags as t")
-              .innerJoin(textRows(ctx.db, part).as("r"), (j) => j.onTrue())
+              .innerJoin(textRows(part).as("r"), (j) => j.onTrue())
               .select([
                 "t.id",
                 sql<string>`${object}`.as("object_type"),

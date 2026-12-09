@@ -4,8 +4,7 @@
 // the preview; another runtime or a direct write is refused and the call runs on approval; a
 // nested call that needs its own approval leaves the outer one waiting on it; approving runs it
 // all once.
-import { env } from "cloudflare:workers";
-import { isReadOnlySql, jsonColumn, jsonColumnOf, onPostgres } from "@composable-os/db";
+import { isReadOnlySql, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -687,45 +686,6 @@ describe("a dry run", () => {
 describe("migration 0600", () => {
   // SQLite's data migration: a Postgres schema starts from the baseline, past it, and no host's
   // data is carried over (stage 67, decision 11). D1 only; it goes at the switch.
-  it.skipIf(onPostgres(db))(
-    "marks the tool actions pending at upgrade as having run, and rejects nothing",
-    async () => {
-      const queue = async () => {
-        const queued = await invokeByName(
-          "dryRunTest.nestedCreate",
-          { title: unique("Old tool") },
-          mcp(),
-        ).catch((e: unknown) => e);
-        return details(queued).actionId;
-      };
-      const [tool, other] = [await queue(), await queue()];
-      const fixed = await queue();
-      // A tool action queued before the fix (no `notRun` marker), and one the fixed code queued
-      // (it writes the marker): Workers live before the migration ran must not be flagged.
-      await rawSql.run(
-        "UPDATE core_pending_action SET operation = 'x.demo.wipe' WHERE id = ?",
-        tool,
-      );
-      await rawSql.run(
-        "UPDATE core_pending_action SET operation = 'x.demo.wipe', simulated = json_set(simulated, '$.notRun', json('true')) WHERE id = ?",
-        fixed,
-      );
-      const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith("0600_"));
-      expect(migration).toBeTruthy();
-      for (const query of migration?.queries ?? []) await rawSql.run(query);
-      const view = async (actionId: string) =>
-        (
-          (await invokeByName("approval.status", { actionId }, context(admin))) as {
-            changeSets: { actions: { id: string; status: string; toolRanAtQueue: boolean }[] }[];
-          }
-        ).changeSets
-          .flatMap((s) => s.actions)
-          .find((a) => a.id === actionId);
-      expect(await view(tool)).toMatchObject({ status: "pending", toolRanAtQueue: true });
-      expect(await view(other)).toMatchObject({ status: "pending", toolRanAtQueue: false });
-      expect(await view(fixed)).toMatchObject({ status: "pending", toolRanAtQueue: false });
-    },
-  );
 });
 
 describe("the read-only handle", () => {

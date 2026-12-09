@@ -16,7 +16,7 @@
 // list); staff's "nobody here" decisions (`core_outside_unlinked`: a keyed hash of a ref, no
 // person); the timeline's "Linked to the booking system's list" activities (a Person's history,
 // naming no address); the audit.
-import { type CoreDatabase, type CrmDb, dialectValue } from "@composable-os/db";
+import type { CoreDatabase, CrmDb } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, type RawBuilder, type SqlBool, sql } from "kysely";
 import { jsonList } from "../records/common.ts";
 import { LIST_KINDS, type ListKind } from "./settings.ts";
@@ -101,7 +101,7 @@ export async function planRemoval(
     parts.map((p, i) => [key(p), Number(counted.rows[0]?.[`n${i}`] ?? 0)] as const),
   );
   // A row's own address in its table: SQLite's rowid, Postgres's ctid.
-  const rowId = sql.raw(dialectValue(db, { postgres: "ctid", sqlite: "rowid" }));
+  const rowId = sql.raw("ctid");
 
   const statements: CompiledQuery[] = [];
   if (lists.length) {

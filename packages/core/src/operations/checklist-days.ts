@@ -454,8 +454,8 @@ const runOfDay = (template: string, date: string) =>
   sql<string>`(SELECT id FROM core_checklist_run WHERE object_type = ${DAY_OBJECT} AND record_id = ${dayRecord(template, date)})`;
 
 /** The SQL that every step of the run `core_checklist_run` has a latest tick that is not a clear. */
-const everyStepTicked = (ctx: HandlerContext, requiredOnly: boolean) => {
-  const s = runStepRows(ctx.db);
+const everyStepTicked = (requiredOnly: boolean) => {
+  const s = runStepRows();
   return sql<boolean>`NOT EXISTS (SELECT 1 FROM ${s.from}
     WHERE ${requiredOnly ? sql`${s.required} AND ` : sql``}coalesce((SELECT k.state FROM core_checklist_tick k
       WHERE k.run_id = core_checklist_run.id AND k.position = ${s.position}
@@ -596,7 +596,7 @@ export const checklistDayTick = defineOperation({
         })
         .where("id", "=", runId)
         .where("state", "=", "open")
-        .where(everyStepTicked(ctx, false)),
+        .where(everyStepTicked(false)),
     );
     // Read back what was committed: the run may be the one the minute cron made meanwhile, and
     // someone else's tick in the same moment may have been the last.
@@ -658,7 +658,7 @@ export const checklistDayDone = defineOperation({
     if (p.make) ctx.write(...p.make);
     ctx.write(
       // Still open, and every required step still ticked (a clear meanwhile fails it whole).
-      sql`INSERT INTO core_staff_guard (expected, actual) SELECT 1, count(*) FROM core_checklist_run WHERE object_type = ${DAY_OBJECT} AND record_id = ${dayRecord(input.template, p.standing.date)} AND state = 'open' AND ${everyStepTicked(ctx, true)}`.compile(
+      sql`INSERT INTO core_staff_guard (expected, actual) SELECT 1, count(*) FROM core_checklist_run WHERE object_type = ${DAY_OBJECT} AND record_id = ${dayRecord(input.template, p.standing.date)} AND state = 'open' AND ${everyStepTicked(true)}`.compile(
         ctx.db,
       ),
       ctx.db

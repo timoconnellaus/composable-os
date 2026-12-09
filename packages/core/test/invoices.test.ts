@@ -1,14 +1,3 @@
-// Stage 35 step 2 (ADRs 0730 and 0732): quotes', invoices' and credit notes' records, their
-// numbering, the invoice settings, drafts and the document event log.
-//
-// Drafts are written by staff with invoices:write (the assistant for them, through the gate);
-// a member without it, a customer, the public and an extension's own account are refused. A
-// number is given only in the batch that issues (stage 35 step 3 calls `numberStatements`; these
-// tests queue it themselves): twenty issues at once take twenty consecutive numbers, and a failed
-// batch takes none. Once issued, the database refuses any change to what a document says, raw SQL
-// included. The event log only grows. Only a person who is an admin changes the settings, and a
-// change of bank details is told to every admin.
-import { onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -475,13 +464,7 @@ describe("numbering", () => {
     ).rejects.toThrow(/core_document_counter_back/);
     // SQLite's REPLACE deletes the row it conflicts with; Postgres has no such conflict resolution,
     // so there the plain UPDATE and DELETE above are the whole of it.
-    if (!onPostgres(db)) {
-      await expect(
-        rawSql.run(
-          "INSERT OR REPLACE INTO core_document_counter (series, prefix, next_number) VALUES ('invoice', 'X', 1)",
-        ),
-      ).rejects.toThrow(/core_document_counter_back/);
-    }
+
     // The next issue takes the raised number.
     const issued = await issueRaw((await draftInvoice()).id as string);
     expect(issued.number_seq).toBe(now.nextNumber);
@@ -526,15 +509,7 @@ describe("an issued document is never changed", () => {
     }
     // A REPLACE is an insert: it cannot get round the delete trigger (SQLite's alone: Postgres has
     // no REPLACE).
-    if (!onPostgres(db)) {
-      await expect(
-        rawSql.run(
-          `INSERT OR REPLACE INTO core_invoice (id, currency, tax_mode, payment_terms_days,
-             created_at, created_by, updated_at, updated_by) VALUES (?, 'AUD', 'inclusive', 14, 'now', 'u', 'now', 'u')`,
-          invoice.id,
-        ),
-      ).rejects.toThrow(/core_document_immutable/);
-    }
+
     // Without its version moving, nothing changes at all (a write from an old read).
     await expect(
       rawSql.run("UPDATE core_invoice SET reminders_paused = true WHERE id = ?", invoice.id),
@@ -621,12 +596,7 @@ describe("the document event log", () => {
       "UPDATE core_invoice_event SET amount = 1 WHERE seq = ?",
       "DELETE FROM core_invoice_event WHERE seq = ?",
       // SQLite's REPLACE (a delete, then an insert); Postgres has none.
-      ...(onPostgres(db)
-        ? []
-        : [
-            `INSERT OR REPLACE INTO core_invoice_event (seq, document_kind, document_id, event, at)
-       VALUES (?, 'invoice', 'inv_x', 'voided', 'now')`,
-          ]),
+      ...[],
     ]) {
       await expect(rawSql.run(statement, first.seq), statement).rejects.toThrow(
         /core_invoice_event_immutable/,
@@ -894,7 +864,7 @@ describe("the database's rules hold for any writer", () => {
       rawSql.run(
         // SQLite's OR REPLACE would delete the quote holding the number; Postgres has no such
         // conflict resolution, so its plain UPDATE is the same attempt.
-        `UPDATE ${onPostgres(db) ? "" : "OR REPLACE "}core_quote SET state = 'sent', number = ?, number_seq = ?, version = version + 1 WHERE id = ?`,
+        `UPDATE ${""}core_quote SET state = 'sent', number = ?, number_seq = ?, version = version + 1 WHERE id = ?`,
         sent.number,
         sent.number_seq,
         draft,

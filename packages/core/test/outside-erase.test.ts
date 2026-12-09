@@ -6,7 +6,7 @@
 // hand brings them back, by ref or by address. Merge moves links without losing, doubling or
 // misattaching one; removal is a person's with bookingSystem:manage, never an AI's. Against real D1.
 
-import { catalogue, jsonColumn, onPostgres } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import {
   directSession,
   FakeBookingSystem,
@@ -1164,9 +1164,7 @@ describe("removing the copy", () => {
 
   it("is not held by anything: no trigger or write guard sits on the copy's tables", async () => {
     const results = await rawSql.all<{ name: string }>(
-      onPostgres(db)
-        ? "SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND NOT t.tgisinternal AND c.relname LIKE 'core_outside%'"
-        : "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name LIKE 'core_outside%'",
+      "SELECT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = current_schema() AND NOT t.tgisinternal AND c.relname LIKE 'core_outside%'",
     );
     expect(results).toEqual([]);
   });

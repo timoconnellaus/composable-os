@@ -1,11 +1,3 @@
-// Stage 37 step 1: the `stock` behaviour (ADR 0680). The declaration and its checks, a counter
-// for every record, opening stock and corrections written in the ledger at the default place,
-// stock.get for staff, customers and the public, an order's lines holding stock while unpaid and
-// selling it when paid (refused by the database past what is available, on every path), a refund
-// changing nothing in stock, a ledger nobody changes, an AI's change waiting for a person, and
-// the statements a paid order's confirm costs. Acceptance criteria 1, 3, 4 (as far as orders go),
-// 10 (order.start refuses), 16, 17 (stock.adjust), 19 (the runtime refusal) and 20 (the confirm).
-import { onPostgres } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -706,7 +698,7 @@ describe("the ledger", () => {
       ),
     ];
     for (const shape of shapes) {
-      if (onPostgres(db.query) && sqliteOnly.test(shape.sql)) continue;
+      if (sqliteOnly.test(shape.sql)) continue;
       await expect(rawSql.run(shape)).rejects.toThrow(/core_stock_movement_immutable/);
     }
     const after = await rawSql.first("SELECT * FROM core_stock_movement WHERE id = ?", movement.id);

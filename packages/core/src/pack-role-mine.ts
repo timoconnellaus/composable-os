@@ -22,7 +22,7 @@
 //   - a tool runs (its own calls are held in turn), and so do the account's own core operations
 //     (`screens.mine`, `ack.*`); every other operation is refused, whatever it names.
 // Nobody else is limited, and nothing is cached: the reach follows the records on the next call.
-import { type CoreDatabase, type CrmDb, dialectSql } from "@composable-os/db";
+import type { CoreDatabase, CrmDb } from "@composable-os/db";
 import { type Kysely, type RawBuilder, type SqlBool, sql } from "kysely";
 import { ForbiddenError, NotFoundError } from "./errors.ts";
 import { getObject } from "./fields/index.ts";
@@ -108,9 +108,7 @@ type Reached = CrmDb | Kysely<CoreDatabase>;
  */
 function instant(db: Reached | undefined, value: RawBuilder<unknown>) {
   const sqlite = () => sql`julianday(${value})`;
-  return db
-    ? dialectSql(db, { postgres: () => sql`CAST(${value} AS timestamptz)`, sqlite })
-    : sqlite();
+  return db ? sql`CAST(${value} AS timestamptz)` : sqlite();
 }
 
 /**

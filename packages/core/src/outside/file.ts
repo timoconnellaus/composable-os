@@ -24,7 +24,7 @@
 // Nor is the file kept by an approval: both operations are `neverQueued`, refused where a preset
 // or the deploy floor would make them wait (a pending action would keep the input whole). And an
 // erase landing between a load's plan and its write fails the write (`guardStatement`).
-import { type CoreDatabase, dialectSql, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import {
   type BookingSystemBookingState,
   type BookingSystemMemberStatus,
@@ -1182,22 +1182,16 @@ export async function saveMappingStatement(
     ...(mapping.dateFormat ? { dateFormat: mapping.dateFormat } : {}),
     shape: await shapeOf(db, headers),
   };
-  return dialectSql(db, {
-    postgres: () =>
-      sql`UPDATE core_outside_settings SET mappings = (CASE WHEN jsonb_typeof(mappings) = 'object' THEN mappings ELSE CAST('{}' AS jsonb) END) || jsonb_build_object(CAST(${kind} AS text), CAST(${JSON.stringify(saved)} AS jsonb)) WHERE id = 1`,
-    sqlite: () =>
-      sql`UPDATE core_outside_settings SET mappings = json_set(CASE WHEN json_valid(mappings) THEN mappings ELSE '{}' END, ${`$.${kind}`}, json(${JSON.stringify(saved)})) WHERE id = 1`,
-  }).compile(db);
+  return sql`UPDATE core_outside_settings SET mappings = (CASE WHEN jsonb_typeof(mappings) = 'object' THEN mappings ELSE CAST('{}' AS jsonb) END) || jsonb_build_object(CAST(${kind} AS text), CAST(${JSON.stringify(saved)} AS jsonb)) WHERE id = 1`.compile(
+    db,
+  );
 }
 
 /** The statement that forgets a kind's saved mapping (`outside.settings.update`, a human admin). */
 export function clearMappingStatement(db: Db, kind: ListKind): CompiledQuery {
-  return dialectSql(db, {
-    postgres: () =>
-      sql`UPDATE core_outside_settings SET mappings = (CASE WHEN jsonb_typeof(mappings) = 'object' THEN mappings ELSE CAST('{}' AS jsonb) END) - CAST(${kind} AS text) WHERE id = 1`,
-    sqlite: () =>
-      sql`UPDATE core_outside_settings SET mappings = json_remove(CASE WHEN json_valid(mappings) THEN mappings ELSE '{}' END, ${`$.${kind}`}) WHERE id = 1`,
-  }).compile(db);
+  return sql`UPDATE core_outside_settings SET mappings = (CASE WHEN jsonb_typeof(mappings) = 'object' THEN mappings ELSE CAST('{}' AS jsonb) END) - CAST(${kind} AS text) WHERE id = 1`.compile(
+    db,
+  );
 }
 
 /** The copy's version now (migration 1413's view): counts, rowids and times, never a value. */

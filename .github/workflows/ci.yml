@@ -193,6 +193,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
+      # The generated-files check runs core's API contract test, which needs the Postgres every
+      # workerd suite reaches (stage 67).
+      - run: node scripts/postgres.mjs --throwaway
       - run: pnpm lint
       # The docs site (ADR 0930): every generated page current, every pack, block, core operation
       # and gatekeeper with its page, every pack with its overview, every internal link whole.
@@ -270,6 +273,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
+      # The client repo's `cos product test` runs the products suite, on Postgres (stage 67).
+      - run: node scripts/postgres.mjs --throwaway
       - name: The release bundle (for the client repo the check makes)
         run: node scripts/release/build-release.ts --version 0.0.0-beta.0 --out release-out
       - name: The npm packages, and a fresh client repo built from them

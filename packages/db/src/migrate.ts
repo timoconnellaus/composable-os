@@ -6,7 +6,6 @@ import { CompiledQuery } from "kysely";
 import { catalogue } from "./catalogue.ts";
 import { CORE_SCHEMA_VERSION, POSTGRES_SCHEMA_VERSION } from "./generated/schema-version.ts";
 import type { CrmDb } from "./handle.ts";
-import { onPostgres } from "./overlap.ts";
 
 /** One migration file: its file name and its SQL split into statements. */
 export interface Migration {
@@ -195,7 +194,7 @@ function handleLevelSource(db: CrmDb): LevelSource {
 export async function getMigrationLevel(db: D1Database | CrmDb): Promise<MigrationLevel> {
   const d1 = typeof (db as Partial<D1Database>).prepare === "function";
   const source = d1 ? d1LevelSource(db as D1Database) : handleLevelSource(db as CrmDb);
-  const expected = expectedSchemaVersion(!d1 && onPostgres(db as CrmDb) ? "postgres" : "d1");
+  const expected = expectedSchemaVersion("postgres");
   const names = await source.tables();
 
   let latest: string | null = null;

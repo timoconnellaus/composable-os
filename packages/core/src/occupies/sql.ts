@@ -64,22 +64,20 @@ export interface OccupiesTables {
 /** The database's clock, unix seconds (a claim that has ended is history). */
 export const DB_NOW = "CAST(strftime('%s', 'now') AS INTEGER)";
 
-const seconds = (column: string, pg = false) => unixSeconds(`r.${ident(column)}`, pg);
+const seconds = (column: string) => unixSeconds(`r.${ident(column)}`);
 
 /** A margin in whole seconds, as SQL over the row `r` (never negative; empty is none). */
-function marginExpr(m: MarginColumn | undefined, pg = false): string {
+function marginExpr(m: MarginColumn | undefined): string {
   if (!m) return "0";
   const value = m.via
     ? `(SELECT m.${ident(m.column)} FROM ${ident(m.via.table)} m WHERE m.id = r.${ident(m.via.column)})`
     : `r.${ident(m.column)}`;
-  return pg
-    ? `CAST(trunc(greatest(0, coalesce(${value}, 0)) * 60) AS bigint)`
-    : `CAST(max(0, coalesce(${value}, 0)) * 60 AS INTEGER)`;
+  return `CAST(trunc(greatest(0, coalesce(${value}, 0)) * 60) AS bigint)`;
 }
 
 /** The thing's flag set (`only`), over its row `h`: SQLite's 1, Postgres's `true`. */
 const onlyFlag = (t: OccupiesTables) =>
-  t.holder.only ? ` AND h.${ident(t.holder.only)}${t.pg ? "" : " = 1"}` : "";
+  t.holder.only ? ` AND h.${ident(t.holder.only)}${""}` : "";
 
 /** The relation columns a margin is read through (each gets its own triggers and index). */
 export function marginVias(
@@ -114,12 +112,12 @@ function thingsJoin(t: OccupiesTables): string {
  */
 export function selectClaims(t: OccupiesTables, where: string): string {
   const only = onlyFlag(t);
-  const s = (column: string) => seconds(column, t.pg);
+  const s = (column: string) => seconds(column);
   return (
     `SELECT DISTINCT ${literal(t.object)} AS object_type, r.id AS record_id, ` +
     `${literal(t.holder.object)} AS thing_object, h.id AS thing_record, ` +
-    `${s(t.starts)} - ${marginExpr(t.before, t.pg)} AS starts, ` +
-    `${s(t.ends)} + ${marginExpr(t.after, t.pg)} AS ends ` +
+    `${s(t.starts)} - ${marginExpr(t.before)} AS starts, ` +
+    `${s(t.ends)} + ${marginExpr(t.after)} AS ends ` +
     `FROM ${ident(t.table)} r${thingsJoin(t)} ` +
     `WHERE (${where}) AND r.deleted_at IS NULL${only} ` +
     `AND r.${ident(t.state)} IN (${t.live.map(literal).join(", ")}) ` +
@@ -154,13 +152,9 @@ const HELD_END =
  * reconcile's clashQuery refuses it). Used inside triggers, so no WITH clause (SQLite allows none
  * there).
  */
-export function deriveClaims(
-  t: OccupiesTables,
-  where: string,
-  now = nowSeconds(t.pg === true),
-): string {
+export function deriveClaims(t: OccupiesTables, where: string, now = nowSeconds()): string {
   const live = `CASE WHEN ends > ${now} THEN`;
-  const no = t.pg ? "false" : "0";
+  const no = "false";
   return (
     "INSERT INTO core_thing_time (object_type, record_id, thing_object, thing_record, starts, ends) " +
     "SELECT object_type, record_id, thing_object, thing_record, starts, ends FROM " +
@@ -200,7 +194,7 @@ export function occupiesTriggerNames(t: OccupiesTables): string[] {
 
 /** DROP statements for an object's triggers (safe when they do not exist). */
 export function dropOccupiesTriggers(t: OccupiesTables): string[] {
-  return occupiesTriggerNames(t).map((name) => dropTrigger(name, t.pg === true));
+  return occupiesTriggerNames(t).map((name) => dropTrigger(name));
 }
 
 /** The columns of the occupant's table an index helps the triggers find it by. */
@@ -210,7 +204,6 @@ export function occupiesIndexColumns(t: OccupiesTables): string[] {
 
 /** CREATE TRIGGER statements keeping an object's claims (run after its columns exist). */
 export function createOccupiesTriggers(t: OccupiesTables): string[] {
-  const pg = t.pg === true;
   const object = literal(t.object);
   const table = ident(t.table);
   const names = occupiesTriggerNames(t);
@@ -237,7 +230,7 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
       ...[t.before, t.after].flatMap((m) => (m ? [m.via?.column ?? m.column] : [])),
     ]),
   ].map(ident);
-  const s = (column: string) => seconds(column, pg);
+  const s = (column: string) => seconds(column);
   // A live record in a claimed thing whose time would claim nothing is refused, whoever writes
   // it, or it could sit inside another's time in the room: an end at or before its start, or a
   // start or end missing or not a time the database can read (`T99:00` passes a pattern check).
@@ -258,31 +251,28 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
     },
   ];
   const out = [
-    createTrigger(
-      {
-        name: ins,
-        timing: "AFTER",
-        event: "INSERT",
-        table: t.table,
-        steps: [...backwards, clear("NEW.id"), deriveClaims(t, "r.id = NEW.id")],
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: upd,
-        timing: "AFTER",
-        event: "UPDATE",
-        of: columns,
-        table: t.table,
-        steps: [...backwards, clear("OLD.id, NEW.id"), deriveClaims(t, "r.id = NEW.id")],
-      },
-      pg,
-    ),
-    createTrigger(
-      { name: del, timing: "AFTER", event: "DELETE", table: t.table, steps: [clear("OLD.id")] },
-      pg,
-    ),
+    createTrigger({
+      name: ins,
+      timing: "AFTER",
+      event: "INSERT",
+      table: t.table,
+      steps: [...backwards, clear("NEW.id"), deriveClaims(t, "r.id = NEW.id")],
+    }),
+    createTrigger({
+      name: upd,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: columns,
+      table: t.table,
+      steps: [...backwards, clear("OLD.id, NEW.id"), deriveClaims(t, "r.id = NEW.id")],
+    }),
+    createTrigger({
+      name: del,
+      timing: "AFTER",
+      event: "DELETE",
+      table: t.table,
+      steps: [clear("OLD.id")],
+    }),
   ];
   // The thing: its claims derived again when it comes, goes, changes id or its flag changes.
   const thingObject = literal(t.holder.object);
@@ -294,37 +284,28 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
   const holderColumns = ["id", ...(t.holder.only ? [t.holder.only] : [])].map(ident);
   const holder = t.holder.table;
   out.push(
-    createTrigger(
-      {
-        name: holderIns,
-        timing: "AFTER",
-        event: "INSERT",
-        table: holder,
-        steps: rederiveThing("NEW.id"),
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: holderUpd,
-        timing: "AFTER",
-        event: "UPDATE",
-        of: holderColumns,
-        table: holder,
-        steps: rederiveThing("OLD.id, NEW.id"),
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: holderDel,
-        timing: "AFTER",
-        event: "DELETE",
-        table: holder,
-        steps: rederiveThing("OLD.id"),
-      },
-      pg,
-    ),
+    createTrigger({
+      name: holderIns,
+      timing: "AFTER",
+      event: "INSERT",
+      table: holder,
+      steps: rederiveThing("NEW.id"),
+    }),
+    createTrigger({
+      name: holderUpd,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: holderColumns,
+      table: holder,
+      steps: rederiveThing("OLD.id, NEW.id"),
+    }),
+    createTrigger({
+      name: holderDel,
+      timing: "AFTER",
+      event: "DELETE",
+      table: holder,
+      steps: rederiveThing("OLD.id"),
+    }),
   );
   // The margins' records (a service): a changed margin re-derives the records naming it.
   vias.forEach((v, i) => {
@@ -338,25 +319,28 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
     ];
     const watched = ["id", ...v.fields].map(ident);
     out.push(
-      createTrigger(
-        { name: vIns, timing: "AFTER", event: "INSERT", table: v.table, steps: rederive("NEW.id") },
-        pg,
-      ),
-      createTrigger(
-        {
-          name: vUpd,
-          timing: "AFTER",
-          event: "UPDATE",
-          of: watched,
-          table: v.table,
-          steps: rederive("OLD.id, NEW.id"),
-        },
-        pg,
-      ),
-      createTrigger(
-        { name: vDel, timing: "AFTER", event: "DELETE", table: v.table, steps: rederive("OLD.id") },
-        pg,
-      ),
+      createTrigger({
+        name: vIns,
+        timing: "AFTER",
+        event: "INSERT",
+        table: v.table,
+        steps: rederive("NEW.id"),
+      }),
+      createTrigger({
+        name: vUpd,
+        timing: "AFTER",
+        event: "UPDATE",
+        of: watched,
+        table: v.table,
+        steps: rederive("OLD.id, NEW.id"),
+      }),
+      createTrigger({
+        name: vDel,
+        timing: "AFTER",
+        event: "DELETE",
+        table: v.table,
+        steps: rederive("OLD.id"),
+      }),
     );
   });
   return out.flat();
@@ -422,6 +406,6 @@ export function clashQuery(t: OccupiesTables, now: number, limit = 5): string {
     "AND (b.starts < f.starts OR (b.starts = f.starts AND (b.object_type, b.record_id) < (f.object_type, f.record_id)))) " +
     "SELECT object_type, record_id, starts, ends, other_object, other, other_starts, other_ends, " +
     `count(*) OVER () AS total FROM p WHERE n = 1 AND (object_type = ${object} OR other_object = ${object}) ` +
-    `ORDER BY ${t.pg ? "greatest" : "max"}(ends, other_ends) > ${Math.floor(now)} DESC, starts LIMIT ${limit}`
+    `ORDER BY ${"greatest"}(ends, other_ends) > ${Math.floor(now)} DESC, starts LIMIT ${limit}`
   );
 }

@@ -20,7 +20,7 @@
 //   and naming the month it belongs to.
 // - **Currency**: one currency, the organisation's; a source in another is listed apart in Sales
 //   and summed nowhere.
-import { type CoreDatabase, dialectValue, jsonList } from "@composable-os/db";
+import { type CoreDatabase, jsonList } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { listObjects } from "../fields/index.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
@@ -140,11 +140,10 @@ const uncounted = (kind: string, id: ReturnType<typeof sql>) =>
 // planner off the primary key's provider prefix, which would read every payment the provider made
 // for each refund (the review of PR #423).
 // Postgres has no unary `+` on text, and its planner takes no such hint: plain `q.provider` there.
-const providerHint = (db: Db) =>
-  dialectValue(db, { postgres: "q.provider", sqlite: "+q.provider" });
-const refundOfASale = (db: Db) =>
+const providerHint = () => "q.provider";
+const refundOfASale = () =>
   sql`NOT EXISTS (SELECT 1 FROM core_order_payment q
-  WHERE q.order_id = r.order_id AND ${sql.raw(providerHint(db))} = r.provider
+  WHERE q.order_id = r.order_id AND ${sql.raw(providerHint())} = r.provider
   AND q.payment_ref = r.payment_ref
   AND q.outcome != 'applied' AND q.resolved IS DISTINCT FROM 'honoured')`;
 
@@ -171,7 +170,7 @@ async function readSources(db: Db, span: Span, late: boolean): Promise<SourceRow
         NULL, r.requested_by, pa.decided_by
       FROM core_order_refund r LEFT JOIN core_pending_action pa ON pa.id = r.pending_action_id
       WHERE r.status = 'confirmed' AND r.confirmed_at >= ${a} AND r.confirmed_at < ${b}
-        AND ${refundOfASale(db)} AND ${refunds}
+        AND ${refundOfASale()} AND ${refunds}
     `.execute(db)
   ).rows;
 }
@@ -180,7 +179,7 @@ async function readSources(db: Db, span: Span, late: boolean): Promise<SourceRow
  * The guards of a span (ADR 0790): integer SQL over every value its figures came from, read
  * before the close's batch and checked in it. Inlined instants are the host's own ISO strings.
  */
-function spanGuards(span: Span, late: boolean, db: Db): string[] {
+function spanGuards(span: Span, late: boolean): string[] {
   const a = `'${iso(span.starts)}'`;
   const b = `'${iso(span.ends)}'`;
   const notCounted = (kind: string, id: string) =>
@@ -190,7 +189,7 @@ function spanGuards(span: Span, late: boolean, db: Db): string[] {
   const paymentsIn =
     `(SELECT p.order_id, p.amount, p.tax_amount FROM core_order_payment p WHERE p.outcome = 'applied' AND p.received_at >= ${a} AND p.received_at < ${b}${notCounted("payment", "p.provider || ':' || p.event_id")}` +
     ` UNION ALL SELECT p.order_id, p.amount, p.tax_amount FROM core_order_payment p WHERE p.outcome = 'late' AND p.resolved = 'honoured' AND p.resolved_at >= ${a} AND p.resolved_at < ${b}${notCounted("payment", "p.provider || ':' || p.event_id")})`;
-  const refundsIn = `(SELECT r.order_id, r.amount, r.tax_amount FROM core_order_refund r WHERE r.status = 'confirmed' AND r.confirmed_at >= ${a} AND r.confirmed_at < ${b} AND NOT EXISTS (SELECT 1 FROM core_order_payment q WHERE q.order_id = r.order_id AND ${providerHint(db)} = r.provider AND q.payment_ref = r.payment_ref AND q.outcome != 'applied' AND q.resolved IS DISTINCT FROM 'honoured')${notCounted("refund", "r.id")})`;
+  const refundsIn = `(SELECT r.order_id, r.amount, r.tax_amount FROM core_order_refund r WHERE r.status = 'confirmed' AND r.confirmed_at >= ${a} AND r.confirmed_at < ${b} AND NOT EXISTS (SELECT 1 FROM core_order_payment q WHERE q.order_id = r.order_id AND ${providerHint()} = r.provider AND q.payment_ref = r.payment_ref AND q.outcome != 'applied' AND q.resolved IS DISTINCT FROM 'honoured')${notCounted("refund", "r.id")})`;
   const orders = `(SELECT order_id FROM ${paymentsIn} UNION SELECT order_id FROM ${refundsIn})`;
   return [
     `SELECT count(*) FROM ${paymentsIn}`,
@@ -482,10 +481,7 @@ export async function moneyBook(
   ].sort((a, b) => a.at.localeCompare(b.at) || a.k.localeCompare(b.k) || a.id.localeCompare(b.id));
   const currency = setCurrency ?? sources[0]?.currency ?? null;
   const counted: CountedSource[] = sources.map((s) => ({ kind: s.k, id: s.id }));
-  const guards = [
-    ...spanGuards(range, false, db),
-    ...(lateSpan ? spanGuards(lateSpan, true, db) : []),
-  ];
+  const guards = [...spanGuards(range, false), ...(lateSpan ? spanGuards(lateSpan, true) : [])];
 
   const inCurrency = sources.filter((s) => s.currency.toUpperCase() === currency);
   const elsewhere = sources.filter((s) => s.currency.toUpperCase() !== currency);

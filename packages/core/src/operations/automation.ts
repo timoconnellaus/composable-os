@@ -7,7 +7,7 @@
 // replaying and cancelling runs is `records:write`; the kill switch is human admins only and
 // never reachable over MCP. Runs execute in cos-runner, reached through `ctx.automationHost`.
 
-import { type CoreDatabase, dialectSql, flag, jsonColumn, jsonRows } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, jsonRows } from "@composable-os/db";
 import { host as activeHost } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import type { AutomationManifest, ExtensionManifest } from "@composable-os/sdk";
@@ -189,10 +189,7 @@ async function runStats(db: Kysely<CoreDatabase>, ids: readonly string[], now: s
         .select(["automation_id", "status", "started_at"])
         .where(
           // Each automation's latest run: (id, instant) pairs as one bound JSON array.
-          sql<boolean>`(automation_id, started_at) IN (SELECT j.value ->> 0, ${dialectSql(db, {
-            postgres: () => sql`CAST(j.value ->> 1 AS timestamptz)`,
-            sqlite: () => sql`j.value ->> 1`,
-          })} FROM ${jsonRows(
+          sql<boolean>`(automation_id, started_at) IN (SELECT j.value ->> 0, ${sql`CAST(j.value ->> 1 AS timestamptz)`} FROM ${jsonRows(
             db,
             rows.map((r) => [r.automation_id, r.last]),
           )})`,
@@ -339,12 +336,7 @@ export const automationGet = defineOperation({
         .where("automation_id", "=", row.id)
         // D1's partial index (core_automation_runs_test_idx) is `WHERE test = 1`: SQLite uses it
         // only for that literal form, which Postgres refuses on a boolean.
-        .where(
-          dialectSql(ctx.db, {
-            postgres: () => sql<boolean>`test`,
-            sqlite: () => sql<boolean>`test = 1`,
-          }),
-        )
+        .where(sql<boolean>`test`)
         .orderBy("started_at", "desc")
         .orderBy("id", "desc")
         .limit(1)

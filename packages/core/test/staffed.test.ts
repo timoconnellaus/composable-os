@@ -6,7 +6,7 @@
 // series' generation leaves a clashing date uncovered and a series change that would double-book
 // is refused whole, naming the dates. Writes answer their warnings, which the audit row records,
 // and staffing.check gives the same answer first. Every clock is injected.
-import { jsonColumn, onPostgres } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -33,9 +33,7 @@ import { insertOrReplace, updateOrReplace } from "./replace-shapes.ts";
 /** The triggers on two tables by name, in code-unit order: SQLite's catalogue, or Postgres's. */
 const triggersOn = (a: string, b: string) =>
   rawSql.all<{ name: string }>(
-    onPostgres(db)
-      ? 'SELECT name FROM (SELECT DISTINCT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?)) AS n ORDER BY name COLLATE "C"'
-      : "SELECT name FROM sqlite_master WHERE type = 'trigger' AND (tbl_name = ? OR tbl_name = ?) ORDER BY name",
+    'SELECT name FROM (SELECT DISTINCT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?)) AS n ORDER BY name COLLATE "C"',
     a,
     b,
   );

@@ -34,7 +34,7 @@
 //   a few statements each, whatever the backlog; the next minute carries on.
 // - **Audited.** The integration host audits each write as the system's; the runner audits what it
 //   decides alone: an entry found by its reference, held, or whose outcome is not known.
-import { type CoreDatabase, dialectValue, flag, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { newId } from "../ids.ts";
 import type { IntegrationCallResult, IntegrationRuntime } from "../integrations/runtime.ts";
@@ -265,12 +265,7 @@ export async function runAccountingDue(deps: RunnerDeps): Promise<RunResult | nu
 /** Who looks after the books: human admins and the accounts granted `accounting:manage`. */
 async function bookkeepers(db: Db): Promise<string[]> {
   // Granted `accounting:manage`: a jsonb array on Postgres, JSON text (maybe not valid) on D1.
-  const granted = dialectValue(db, {
-    postgres: `granted_permissions @> '["accounting:manage"]'`,
-    sqlite: `EXISTS (SELECT 1 FROM json_each(CASE
-           WHEN json_valid(granted_permissions) THEN granted_permissions ELSE '[]' END) g
-           WHERE g.value = 'accounting:manage')`,
-  });
+  const granted = `granted_permissions @> '["accounting:manage"]'`;
   const result = await db.executeQuery<{ id: string }>(
     CompiledQuery.raw(
       `SELECT id FROM core_user WHERE kind = 'human' AND deactivated_at IS NULL

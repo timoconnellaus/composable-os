@@ -4,7 +4,7 @@
 // one at a time, each opening audited. Both are out of every bulk path (timelines of those who may
 // not read them, search, query.sql, exports, the Trash, counts, embeddings, summaries, the audit
 // log an AI reads), no AI actor reads either with any grant, and the audit holds none of the text.
-import { jsonColumn, onPostgres } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { embeddingTexts } from "../src/ai/embedding.ts";
 import {
@@ -60,7 +60,7 @@ async function log(
 
 /** Every audit row and change that holds `text`, anywhere. */
 async function auditHolding(text: string): Promise<number> {
-  const find = onPostgres(db.query) ? "strpos" : "instr";
+  const find = "strpos";
   const rows = await rawSql.first<{ n: number }>(
     // instr on D1, strpos on Postgres; the JSON columns as their text.
     `SELECT (SELECT COUNT(*) FROM core_audit WHERE ${find}(coalesce(CAST(input AS text), ''), ?1) > 0

@@ -15,8 +15,8 @@
 // - **Who manages checklists** (an admin, or an account granted checklists:write, never a pack
 //   role) reads how every day went and may tick or finish one for someone who may do it, with why.
 // - A finished or missed run never changes (migration 0815's triggers hold for these as for any).
-import { type CoreDatabase, dialectSql, jsonColumn, jsonRows } from "@composable-os/db";
-import { type CompiledQuery, type Kysely, sql } from "kysely";
+import { type CoreDatabase, jsonColumn, jsonRows } from "@composable-os/db";
+import { type CompiledQuery, type Kysely, type SqlBool, sql } from "kysely";
 import { packRoleKey, parseGrants, samePackRole } from "../pack-roles.ts";
 import { jsonList } from "../records/common.ts";
 import {
@@ -219,10 +219,7 @@ export async function doersOf(
         // By its key, exactly (case and all), as migration 1550's triggers compare it.
         key === null
           ? eb("pack_role", "=", value)
-          : sql<boolean>`substr(pack_role, ${dialectSql(db, {
-              postgres: () => sql`strpos(pack_role, '.')`,
-              sqlite: () => sql`instr(pack_role, '.')`,
-            })} + 1) = ${key}`,
+          : sql<boolean>`substr(pack_role, ${sql`strpos(pack_role, '.')`} + 1) = ${key}`,
         eb.and([eb("pack_role", "is", null), eb("role", "=", value as never)]),
       ]),
     );
@@ -260,11 +257,7 @@ export async function checklistManagers(db: Kysely<CoreDatabase>): Promise<strin
     .where((eb) =>
       eb.or([
         eb("role", "=", "admin"),
-        dialectSql<boolean>(db, {
-          postgres: () => sql`granted_permissions @> CAST('["checklists:write"]' AS jsonb)`,
-          sqlite: () =>
-            sql`json_valid(granted_permissions) AND EXISTS (SELECT 1 FROM json_each(granted_permissions) g WHERE g.value = 'checklists:write')`,
-        }),
+        sql<SqlBool>`granted_permissions @> CAST('["checklists:write"]' AS jsonb)`,
       ]),
     )
     .orderBy("id")
@@ -367,7 +360,7 @@ export function makeDayRunsStatements(
         SELECT (j.value ->> 'id'), ${sql.lit(DAY_OBJECT)}, (j.value ->> 'record'),
           (j.value ->> 'checklist'), CAST(j.value ->> 'version' AS bigint), (j.value ->> 'name'),
           (j.value -> 'steps'), NULL, CAST(j.value ->> 'opens' AS bigint),
-          CAST(j.value ->> 'closes' AS bigint), 'open', ${instantOf(db, sql`(j.value ->> 'madeAt')`)},
+          CAST(j.value ->> 'closes' AS bigint), 'open', ${instantOf(sql`(j.value ->> 'madeAt')`)},
           (j.value ->> 'doersKind'), (j.value ->> 'doersValue'), CAST(j.value ->> 'dueAt' AS bigint)
         FROM ${jsonRows(db, `[${chunk.join(",")}]`)}
         WHERE NOT EXISTS (SELECT 1 FROM core_checklist_run r
@@ -424,15 +417,9 @@ export async function dayRunsEnded(
     db
       .selectFrom("core_checklist_run")
       .selectAll()
-      // core_checklist_run_open's predicate written out, and `+` so the planner does not walk the
-      // (object_type, ...) key instead: that read every day run ever made, every minute.
+      // core_checklist_run_open's predicate written out.
       .where(sql<boolean>`state = 'open'`)
-      .where(
-        dialectSql<boolean>(db, {
-          postgres: () => sql`object_type = ${DAY_OBJECT}`,
-          sqlite: () => sql`+object_type = ${DAY_OBJECT}`,
-        }),
-      )
+      .where(sql<SqlBool>`object_type = ${DAY_OBJECT}`)
       .where("closes", "<=", now)
       .orderBy("closes")
       .limit(limit)

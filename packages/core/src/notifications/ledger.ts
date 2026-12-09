@@ -31,7 +31,7 @@ export async function claimDelivery(
 ): Promise<boolean> {
   const result = await db
     .insertInto("core_notification_delivery")
-    .orIgnore()
+    .onConflict((oc) => oc.doNothing())
     .values({
       key: entry.key,
       kind: entry.kind,

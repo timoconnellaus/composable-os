@@ -2,7 +2,7 @@
 // the append-only triggers, run history purge, pending action compaction and caps, the storage
 // gauge, and that the retention queries keep to their indexes (EXPLAIN QUERY PLAN, rows read).
 import { env } from "cloudflare:workers";
-import { createCrmDb, dialectValue, jsonColumn, jsonColumnOf } from "@composable-os/db";
+import { createCrmDb, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   capFileDiffs,
@@ -174,10 +174,7 @@ async function insertOldAudits(tag: string, n: number, start = "2019-01-01") {
        gate_decision, outcome)
      WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ?)
      SELECT 'aud_old' || ? || '_' || substr(CAST(1000000 + i AS text), 2),
-       ${dialectValue(db, {
-         postgres: "CAST(? AS timestamptz) + i * interval '1 minute'",
-         sqlite: "strftime('%Y-%m-%dT%H:%M:%fZ', ?, '+' || i || ' minutes')",
-       })},
+       ${"CAST(? AS timestamptz) + i * interval '1 minute'"},
        'person.update', 'write', 'human', ?, '{"surface":"ui"}', '{}', NULL, 'auto', 'ok' FROM k`,
     n,
     tag,
@@ -413,10 +410,7 @@ describe("run history purge", () => {
       `INSERT INTO core_extension_runs (id, extension_id, kind, started_at, duration_ms, outcome)
        WITH RECURSIVE k(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM k WHERE i < ?)
        SELECT 'xrn_' || ? || '_' || substr(CAST(1000000 + i AS text), 2), 'example', 'tool',
-         ${dialectValue(db, {
-           postgres: "CAST(? AS timestamptz) - i * interval '1 second'",
-           sqlite: "strftime('%Y-%m-%dT%H:%M:%fZ', ?, '-' || i || ' seconds')",
-         })}, 5, ? FROM k`,
+         ${"CAST(? AS timestamptz) - i * interval '1 second'"}, 5, ? FROM k`,
       n,
       tag,
       daysAgo(age),

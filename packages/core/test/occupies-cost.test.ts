@@ -1,12 +1,3 @@
-// Stage 49 step 2 (ADR 0765), what the claim on a room costs for a room with a long history:
-// 2,000 past classes, and 2,000 still to come. A new class reads a handful of rows (claims on one
-// thing never overlap, so the check reads the one claim that starts last before the new one ends,
-// through the index by thing and start); marking the room "one booking at a time" again is one
-// statement that derives its 2,000 claims in order of start, a few rows each; a service's buffer
-// changed reads its live records only; a series' date reads one more query for its room; a
-// reconcile's clash check is one pass per room (D1 allows 1,000 queries per invocation, and the
-// local runtime does not enforce it).
-import { dialectValue } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -222,7 +213,7 @@ describe("the claim on a room's cost with a long history", () => {
   it("a new class in a room with 2,000 past claims reads a handful of claims", async () => {
     // The plan's lines: SQLite's `detail`, Postgres's `QUERY PLAN`.
     const explained = await rawSql.all<Record<string, string>>(
-      `${dialectValue(db, { postgres: "EXPLAIN", sqlite: "EXPLAIN QUERY PLAN" })} SELECT 1 FROM core_thing_time c WHERE c.thing_object = ? AND c.thing_record = ? AND c.ends > ? AND c.starts < ?`,
+      `${"EXPLAIN"} SELECT 1 FROM core_thing_time c WHERE c.thing_object = ? AND c.thing_record = ? AND c.ends > ? AND c.starts < ?`,
       ROOM,
       room,
       1,

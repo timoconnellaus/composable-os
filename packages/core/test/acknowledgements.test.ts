@@ -7,7 +7,7 @@
 // permission) reads who has confirmed; no AI actor does, and none confirms, lists or changes who
 // must read. An AI's publish request carries a suggestion and the approver chooses.
 
-import { dialectValue, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import {
   defineExtension,
   defineTool,
@@ -558,12 +558,7 @@ describe("the review of PR #340", () => {
     await confirm(admin, id, version);
     await expect(
       rawSql.run(
-        dialectValue(db, {
-          postgres:
-            "INSERT INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '1999-01-01') ON CONFLICT (object_type, record_id, version, account_id) DO UPDATE SET confirmed_at = excluded.confirmed_at",
-          sqlite:
-            "INSERT OR REPLACE INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '1999-01-01')",
-        }),
+        "INSERT INTO core_publish_ack (object_type, record_id, version, account_id, confirmed_at) VALUES (?, ?, ?, ?, '1999-01-01') ON CONFLICT (object_type, record_id, version, account_id) DO UPDATE SET confirmed_at = excluded.confirmed_at",
         PROC,
         id,
         version,

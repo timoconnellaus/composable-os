@@ -11,7 +11,7 @@
 // - `{ managerOf, record }`: that user's manager. Core users have no manager field (stage 5), so
 //   this always resolves to the admins, with a note saying so (the Deals README documents it).
 // Recipients are deduplicated; with a `dedupeKey`, a repeat for the same (user, key) is ignored
-// by `ON CONFLICT DO NOTHING` on core_notifications_dedupe_idx (Kysely's `.orIgnore()`).
+// by `ON CONFLICT DO NOTHING` on core_notifications_dedupe_idx (Kysely's `.onConflict((oc) => oc.doNothing())`).
 //
 // The field registry must be current (the pipeline refreshes it at the start of every
 // invocation); callers outside the pipeline call refreshSchemaRegistry first.
@@ -244,7 +244,7 @@ export async function notifyStatements(
   const statements = userIds.map((userId) =>
     db
       .insertInto("core_notifications")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .values({
         id: newId("notification"),
         user_id: userId,

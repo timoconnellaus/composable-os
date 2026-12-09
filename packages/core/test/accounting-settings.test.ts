@@ -2,7 +2,7 @@
 // The books are an org connection of a gatekeeper the catalogue marks `implements: "accounting"`
 // (the fake books here); nothing is sent in this step, so the tests read the settings, the mapping,
 // who may change them, and the outbox's own guards in the database.
-import { dialectValue, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -44,8 +44,7 @@ async function failureKind(promise: Promise<unknown>): Promise<string> {
 }
 
 /** SQLite's REPLACE, which deletes the row it conflicts with; Postgres has none: the plain write. */
-const orReplace = (verb: "INSERT" | "UPDATE") =>
-  dialectValue(db, { postgres: verb, sqlite: `${verb} OR REPLACE` });
+const orReplace = (verb: "INSERT" | "UPDATE") => verb;
 
 const AI_ACTORS: { actor: Actor; origin: InvocationContext["origin"] }[] = [
   { actor: "assistant", origin: { surface: "assistant", sessionId: "ath_accounting" } },

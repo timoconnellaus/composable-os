@@ -6,7 +6,7 @@
 // none takes it, the limits are held before and after the bytes arrive, the cap, erase. Against a
 // real local R2 bucket.
 import { env } from "cloudflare:workers";
-import { jsonColumn, onPostgres } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { RECORD_FILES_PER_NOTE } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -682,7 +682,7 @@ describe("the audit log (criterion 17)", () => {
     await serve(author, stored.id);
     await invoke("file.delete", { id: stored.id }, as(author));
     // instr on D1, strpos on Postgres; the JSON columns as their text.
-    const instr = onPostgres(db) ? "strpos" : "instr";
+    const instr = "strpos";
     const results = await rawSql.all<{ n: number }>(
       `SELECT (SELECT COUNT(*) FROM core_audit WHERE ${instr}(CAST(input AS text) || coalesce(CAST(result AS text), '') || coalesce(CAST(error AS text), ''), ?1) > 0)
         + (SELECT COUNT(*) FROM core_audit_changes WHERE ${instr}(CAST(diff AS text), ?1) > 0) AS n`,

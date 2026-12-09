@@ -12,13 +12,7 @@
 //
 // Every delete and update here works in index-ordered chunks (EXPLAIN QUERY PLAN and rows-read
 // budgets in test/retention.test.ts), so no step scans a whole table or nears D1's limits.
-import {
-  type CoreDatabase,
-  type CrmDb,
-  dialectSql,
-  jsonColumn,
-  jsonColumnOf,
-} from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { GateFloor } from "./gate.ts";
@@ -333,8 +327,7 @@ export async function compactPendingActions(
       await db
         .updateTable("core_extension_proposals")
         .set({
-          diff: dialectSql(db, {
-            postgres: () => sql<string>`(SELECT coalesce(jsonb_agg(jsonb_build_object(
+          diff: sql<string>`(SELECT coalesce(jsonb_agg(jsonb_build_object(
                 'path', f.value -> 'path',
                 'status', f.value -> 'status',
                 'additions', f.value -> 'additions',
@@ -342,21 +335,8 @@ export async function compactPendingActions(
                 'hunks', '[]'::jsonb,
                 'truncated', true) ORDER BY f.n), '[]'::jsonb)
               FROM jsonb_array_elements(core_extension_proposals.diff) WITH ORDINALITY AS f(value, n))`,
-            sqlite: () => sql<string>`(SELECT coalesce(json_group_array(json_object(
-                'path', json_extract(f.value, '$.path'),
-                'status', json_extract(f.value, '$.status'),
-                'additions', json_extract(f.value, '$.additions'),
-                'deletions', json_extract(f.value, '$.deletions'),
-                'hunks', json('[]'),
-                'truncated', json('true'))), json('[]'))
-              FROM json_each(core_extension_proposals.diff) f)`,
-          }),
-          check_result: dialectSql(db, {
-            postgres: () => sql<string>`jsonb_build_object(
+          check_result: sql<string>`jsonb_build_object(
                 'ok', coalesce(check_result -> 'ok', 'null'::jsonb), 'compacted', true)`,
-            sqlite: () => sql<string>`json_object(
-                'ok', json(coalesce(check_result -> '$.ok', 'null')), 'compacted', json('true'))`,
-          }),
         })
         .where("action_id", "in", jsonList(ids))
         .execute();
@@ -364,8 +344,7 @@ export async function compactPendingActions(
         .updateTable("core_pending_action")
         .set({
           // On Postgres the sizes are of the `jsonb`'s text, which Postgres writes in its own form.
-          summary: dialectSql(db, {
-            postgres: () => sql<string>`jsonb_build_object(
+          summary: sql<string>`jsonb_build_object(
                 'records', jsonb_array_length(preview)
                   + coalesce(CAST(simulated #>> '{truncated,previewOmitted}' AS bigint), 0),
                 'actions', (SELECT coalesce(jsonb_object_agg(a, n), '{}'::jsonb) FROM (
@@ -375,16 +354,6 @@ export async function compactPendingActions(
                 'inputBytes', octet_length(CAST(input AS text)),
                 'previewBytes', octet_length(CAST(preview AS text)),
                 'simulatedBytes', octet_length(CAST(simulated AS text)))`,
-            sqlite: () => sql<string>`json_object(
-                'records', json_array_length(preview)
-                  + coalesce(json_extract(simulated, '$.truncated.previewOmitted'), 0),
-                'actions', (SELECT coalesce(json_group_object(a, n), json('{}')) FROM (
-                  SELECT json_extract(p.value, '$.action') AS a, count(*) AS n
-                  FROM json_each(preview) p GROUP BY a)),
-                'inputBytes', length(input),
-                'previewBytes', length(preview),
-                'simulatedBytes', length(simulated))`,
-          }),
           input: "null",
           preview: "[]",
           simulated: JSON.stringify({ output: null, records: [] }),

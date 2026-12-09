@@ -8,7 +8,7 @@
 //
 // Nothing here puts a typed name, a signature or an answer in an error, a log or the audit: the
 // operations redact them (`redact`), and every message names the rule only.
-import { type CoreDatabase, dialectSql, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
 import { sha256Hex } from "../digest.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
@@ -83,20 +83,15 @@ export interface PlannedAcceptance {
 }
 
 /** Whether a core_user row's granted permissions (a JSON list) name `permission`. */
-export function grantedSql(db: Db, permission: string) {
-  return dialectSql<boolean>(db, {
-    postgres: () =>
-      sql`coalesce(granted_permissions @> CAST(${JSON.stringify([permission])} AS jsonb), false)`,
-    sqlite: () =>
-      sql`EXISTS (SELECT 1 FROM json_each(coalesce(granted_permissions, '[]')) WHERE value = ${permission})`,
-  });
+export function grantedSql(permission: string) {
+  return sql<boolean>`coalesce(granted_permissions @> CAST(${JSON.stringify([permission])} AS jsonb), false)`;
 }
 
 /** The staff users who may read health answers: admins, and anyone granted agreements:health. */
 async function healthReaders(db: Db): Promise<string[]> {
   const { rows } = await sql<{ id: string }>`SELECT id FROM core_user
     WHERE kind = 'human' AND deactivated_at IS NULL AND pack_role IS NULL
-      AND (role = 'admin' OR ${grantedSql(db, "agreements:health")})
+      AND (role = 'admin' OR ${grantedSql("agreements:health")})
     ORDER BY id`.execute(db);
   return rows.map((r) => r.id);
 }

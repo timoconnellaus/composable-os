@@ -29,7 +29,6 @@
 // derive their claims and core_staff_time refuses the whole statement if one person would be on
 // two shifts at once; on the shift's table, an insert or a write of its link or its own times
 // copies them from the record again (a path that wrote them some other way is put right).
-import type { Dialect } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { fitName, ident } from "../extensions/naming.ts";
 import {
@@ -47,10 +46,8 @@ import {
  * handle rather than a StaffedTables (`unixSeconds` in extensions/triggers.ts is the triggers').
  * Until the switch (stage 67 step 14) the SQLite arm stays beside it; the switch keeps Postgres's.
  */
-export function epochSeconds(expr: string, dialect: Dialect): string {
-  return dialect === "postgres"
-    ? `CAST(floor(extract(epoch FROM CAST(${expr} AS timestamptz))) AS bigint)`
-    : `CAST(strftime('%s', ${expr}) AS INTEGER)`;
+export function epochSeconds(expr: string): string {
+  return `CAST(floor(extract(epoch FROM CAST(${expr} AS timestamptz))) AS bigint)`;
 }
 
 /** The columns and tables one staffed object's claim is derived from. */
@@ -93,22 +90,20 @@ export interface StaffedTables {
   pg?: boolean | undefined;
 }
 
-const seconds = (column: string, pg = false) => unixSeconds(`r.${ident(column)}`, pg);
+const seconds = (column: string) => unixSeconds(`r.${ident(column)}`);
 
 /** Whether the shift `r` has not ended (or has no end the database can read). */
 const notEnded = (t: Pick<StaffedTables, "ends" | "pg">) =>
-  `(${seconds(t.ends, t.pg)} IS NULL OR ${seconds(t.ends, t.pg)} > ${nowSeconds(t.pg === true)})`;
+  `(${seconds(t.ends)} IS NULL OR ${seconds(t.ends)} > ${nowSeconds()})`;
 
 /**
  * A kind's minutes (over its row `m`) as seconds: a whole number from 0 to 1,440, as pay reads
  * its own minutes (anything else counts as none).
  */
-export const marginSeconds = (column: string | undefined, pg = false) =>
+export const marginSeconds = (column: string | undefined) =>
   !column
     ? "0"
-    : pg
-      ? `(greatest(0, least(1440, CAST(trunc(COALESCE(m.${ident(column)}, 0)) AS bigint))) * 60)`
-      : `(MAX(0, MIN(1440, CAST(COALESCE(m.${ident(column)}, 0) AS INTEGER))) * 60)`;
+    : `(greatest(0, least(1440, CAST(trunc(COALESCE(m.${ident(column)}, 0)) AS bigint))) * 60)`;
 
 /**
  * The margins a shift's claim takes, by the database's clock (the review of PR #360): only while
@@ -120,11 +115,11 @@ export const marginSeconds = (column: string | undefined, pg = false) =>
 const aheadBefore = (t: Pick<StaffedTables, "starts" | "pg">, margin: string) =>
   margin === "0"
     ? "0"
-    : `(CASE WHEN ${seconds(t.starts, t.pg)} > ${nowSeconds(t.pg === true)} THEN ${margin} ELSE 0 END)`;
+    : `(CASE WHEN ${seconds(t.starts)} > ${nowSeconds()} THEN ${margin} ELSE 0 END)`;
 const aheadAfter = (t: Pick<StaffedTables, "ends" | "pg">, margin: string) =>
   margin === "0"
     ? "0"
-    : `(CASE WHEN ${seconds(t.ends, t.pg)} + ${margin} > ${nowSeconds(t.pg === true)} THEN ${margin} ELSE 0 END)`;
+    : `(CASE WHEN ${seconds(t.ends)} + ${margin} > ${nowSeconds()} THEN ${margin} ELSE 0 END)`;
 
 /** The columns a claim is written with, in this order. */
 const CLAIM_COLUMNS =
@@ -150,9 +145,9 @@ export function selectClaims(t: StaffedTables, where: string, account = accountE
   const margins = t.margins
     ? ` LEFT JOIN ${ident(t.margins.table)} m ON m.id = r.${ident(t.margins.kind)}`
     : "";
-  const before = aheadBefore(t, marginSeconds(t.margins?.before, t.pg));
-  const after = aheadAfter(t, marginSeconds(t.margins?.after, t.pg));
-  const s = (column: string) => seconds(column, t.pg);
+  const before = aheadBefore(t, marginSeconds(t.margins?.before));
+  const after = aheadAfter(t, marginSeconds(t.margins?.after));
+  const s = (column: string) => seconds(column);
   return (
     `SELECT ${literal(t.object)} AS object_type, r.id AS record_id, ${account} AS account_id, ` +
     `${s(t.starts)} - ${before} AS starts, ${s(t.ends)} + ${after} AS ends, ` +
@@ -265,10 +260,10 @@ function payLockTriggerNames(t: Pick<StaffedTables, "table" | "account">): strin
 }
 
 /** Whether the datetime `expr` falls in a locked pay period (by its start, half-open). */
-const inLockedPeriod = (expr: string, pg: boolean) =>
+const inLockedPeriod = (expr: string) =>
   `EXISTS (SELECT 1 FROM core_pay_period pp WHERE pp.state IN ('locking', 'locked') ` +
-  `AND pp.ends > ${unixSeconds(expr, pg)} ` +
-  `AND pp.starts <= ${unixSeconds(expr, pg)})`;
+  `AND pp.ends > ${unixSeconds(expr)} ` +
+  `AND pp.starts <= ${unixSeconds(expr)})`;
 
 /**
  * The pay lock (stage 45 step 6, ADR 0627): a shift whose start is inside a locked pay period
@@ -280,17 +275,15 @@ const inLockedPeriod = (expr: string, pg: boolean) =>
  * profile that is not in the Trash is not deleted (one in the Trash may be purged).
  */
 function createPayLockTriggers(t: StaffedTables): string[] {
-  const pg = t.pg === true;
   const [ins, upd, del, mark, holderIns, holderUpd, holderDel] = payLockTriggerNames(t);
   const table = ident(t.table);
   const col = (alias: string, c: string) => `${alias}.${ident(c)}`;
   const states = t.live.map(literal).join(", ");
   const live = (alias: string) =>
     `(${alias}.deleted_at IS NULL AND ${col(alias, t.state)} IN (${states}))`;
-  const lockedRow = (alias: string) =>
-    `${live(alias)} AND ${inLockedPeriod(col(alias, t.starts), pg)}`;
+  const lockedRow = (alias: string) => `${live(alias)} AND ${inLockedPeriod(col(alias, t.starts))}`;
   const raise = "core_pay_period_locked";
-  const not = (a: string, b: string) => differs(a, b, pg);
+  const not = (a: string, b: string) => differs(a, b);
   const changed = [
     not("OLD.id", "NEW.id"),
     not(col("OLD", t.who), col("NEW", t.who)),
@@ -303,56 +296,44 @@ function createPayLockTriggers(t: StaffedTables): string[] {
   const replaced = (id: string) =>
     `EXISTS (SELECT 1 FROM ${table} r WHERE r.id = ${id} AND ${lockedRow("r")})`;
   const out = [
-    createTrigger(
-      {
-        name: ins as string,
-        timing: "BEFORE",
-        event: "INSERT",
-        table: t.table,
-        steps: [{ raise, where: `(${lockedRow("NEW")}) OR ${replaced("NEW.id")}` }],
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: upd as string,
-        timing: "BEFORE",
-        event: "UPDATE",
-        table: t.table,
-        steps: [
-          {
-            raise,
-            where: `((${live("OLD")} OR ${live("NEW")}) AND (${changed}) AND (${inLockedPeriod(col("OLD", t.starts), pg)} OR ${inLockedPeriod(col("NEW", t.starts), pg)})) OR (${not("OLD.id", "NEW.id")} AND ${replaced("NEW.id")})`,
-          },
-        ],
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: del as string,
-        timing: "BEFORE",
-        event: "DELETE",
-        table: t.table,
-        steps: [{ raise, where: lockedRow("OLD") }],
-      },
-      pg,
-    ),
+    createTrigger({
+      name: ins as string,
+      timing: "BEFORE",
+      event: "INSERT",
+      table: t.table,
+      steps: [{ raise, where: `(${lockedRow("NEW")}) OR ${replaced("NEW.id")}` }],
+    }),
+    createTrigger({
+      name: upd as string,
+      timing: "BEFORE",
+      event: "UPDATE",
+      table: t.table,
+      steps: [
+        {
+          raise,
+          where: `((${live("OLD")} OR ${live("NEW")}) AND (${changed}) AND (${inLockedPeriod(col("OLD", t.starts))} OR ${inLockedPeriod(col("NEW", t.starts))})) OR (${not("OLD.id", "NEW.id")} AND ${replaced("NEW.id")})`,
+        },
+      ],
+    }),
+    createTrigger({
+      name: del as string,
+      timing: "BEFORE",
+      event: "DELETE",
+      table: t.table,
+      steps: [{ raise, where: lockedRow("OLD") }],
+    }),
     // A not-worked mark follows its shift: its start (and id) kept current when the shift moves,
     // so the mark's own lock and a lock's fingerprint read where the shift is now.
-    createTrigger(
-      {
-        name: mark as string,
-        timing: "AFTER",
-        event: "UPDATE",
-        of: ["id", ident(t.starts)],
-        table: t.table,
-        steps: [
-          `UPDATE core_staff_not_worked SET record_id = NEW.id, starts = coalesce(${unixSeconds(col("NEW", t.starts), pg)}, starts) WHERE object_type = ${literal(t.object)} AND record_id = OLD.id`,
-        ],
-      },
-      pg,
-    ),
+    createTrigger({
+      name: mark as string,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: ["id", ident(t.starts)],
+      table: t.table,
+      steps: [
+        `UPDATE core_staff_not_worked SET record_id = NEW.id, starts = coalesce(${unixSeconds(col("NEW", t.starts))}, starts) WHERE object_type = ${literal(t.object)} AND record_id = OLD.id`,
+      ],
+    }),
   ];
   if (t.account && holderIns && holderUpd && holderDel) {
     const holder = ident(t.account.table);
@@ -360,51 +341,42 @@ function createPayLockTriggers(t: StaffedTables): string[] {
     const lockedOf = (where: string) =>
       `EXISTS (SELECT 1 FROM ${holder} h JOIN ${table} r ON ${col("r", t.who)} = h.id WHERE (${where}) AND ${lockedRow("r")})`;
     out.push(
-      createTrigger(
-        {
-          name: holderIns,
-          timing: "BEFORE",
-          event: "INSERT",
-          table: t.account.table,
-          steps: [
-            {
-              raise,
-              where: lockedOf(
-                `(h.id = NEW.id AND ${not(`h.${account}`, `NEW.${account}`)}) OR (h.id != NEW.id AND NEW.${account} IS NOT NULL AND h.${account} = NEW.${account})`,
-              ),
-            },
-          ],
-        },
-        pg,
-      ),
-      createTrigger(
-        {
-          name: holderUpd,
-          timing: "BEFORE",
-          event: "UPDATE",
-          table: t.account.table,
-          when: `${not("OLD.id", "NEW.id")} OR ${not(`OLD.${account}`, `NEW.${account}`)}`,
-          steps: [
-            {
-              raise,
-              where: lockedOf(
-                `h.id = OLD.id OR h.id = NEW.id OR (NEW.${account} IS NOT NULL AND h.${account} = NEW.${account})`,
-              ),
-            },
-          ],
-        },
-        pg,
-      ),
-      createTrigger(
-        {
-          name: holderDel,
-          timing: "BEFORE",
-          event: "DELETE",
-          table: t.account.table,
-          steps: [{ raise, where: `OLD.deleted_at IS NULL AND ${lockedOf("h.id = OLD.id")}` }],
-        },
-        pg,
-      ),
+      createTrigger({
+        name: holderIns,
+        timing: "BEFORE",
+        event: "INSERT",
+        table: t.account.table,
+        steps: [
+          {
+            raise,
+            where: lockedOf(
+              `(h.id = NEW.id AND ${not(`h.${account}`, `NEW.${account}`)}) OR (h.id != NEW.id AND NEW.${account} IS NOT NULL AND h.${account} = NEW.${account})`,
+            ),
+          },
+        ],
+      }),
+      createTrigger({
+        name: holderUpd,
+        timing: "BEFORE",
+        event: "UPDATE",
+        table: t.account.table,
+        when: `${not("OLD.id", "NEW.id")} OR ${not(`OLD.${account}`, `NEW.${account}`)}`,
+        steps: [
+          {
+            raise,
+            where: lockedOf(
+              `h.id = OLD.id OR h.id = NEW.id OR (NEW.${account} IS NOT NULL AND h.${account} = NEW.${account})`,
+            ),
+          },
+        ],
+      }),
+      createTrigger({
+        name: holderDel,
+        timing: "BEFORE",
+        event: "DELETE",
+        table: t.account.table,
+        steps: [{ raise, where: `OLD.deleted_at IS NULL AND ${lockedOf("h.id = OLD.id")}` }],
+      }),
     );
   }
   return out.flat();
@@ -414,12 +386,11 @@ function createPayLockTriggers(t: StaffedTables): string[] {
 export function dropStaffedTriggers(
   t: Pick<StaffedTables, "table" | "account" | "margins" | "required" | "times" | "pg">,
 ): string[] {
-  return staffedTriggerNames(t).map((name) => dropTrigger(name, t.pg === true));
+  return staffedTriggerNames(t).map((name) => dropTrigger(name));
 }
 
 /** CREATE TRIGGER statements keeping an object's claims (run after its columns exist). */
 export function createStaffedTriggers(t: StaffedTables): string[] {
-  const pg = t.pg === true;
   const object = literal(t.object);
   const [ins, upd, del, holderIns, holderUpd, holderDel] = staffedTriggerNames({
     table: t.table,
@@ -440,7 +411,7 @@ export function createStaffedTriggers(t: StaffedTables): string[] {
       ...(t.margins ? [t.margins.kind] : []),
     ]),
   ].map(ident);
-  const s = (column: string) => seconds(column, pg);
+  const s = (column: string) => seconds(column);
   const liveRow =
     `r.id = NEW.id AND r.deleted_at IS NULL ` +
     `AND r.${ident(t.state)} IN (${t.live.map(literal).join(", ")})`;
@@ -482,42 +453,33 @@ export function createStaffedTriggers(t: StaffedTables): string[] {
         ]
       : [];
   const out = [
-    createTrigger(
-      {
-        name: ins as string,
-        timing: "AFTER",
-        event: "INSERT",
-        table: t.table,
-        steps: [...backwards, ...noAccount, clear("NEW.id"), deriveClaims(t, "r.id = NEW.id")],
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: upd as string,
-        timing: "AFTER",
-        event: "UPDATE",
-        of: columns,
-        table: t.table,
-        steps: [
-          ...backwards,
-          ...noAccount,
-          clear("OLD.id, NEW.id"),
-          deriveClaims(t, "r.id = NEW.id"),
-        ],
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: del as string,
-        timing: "AFTER",
-        event: "DELETE",
-        table: t.table,
-        steps: [clear("OLD.id")],
-      },
-      pg,
-    ),
+    createTrigger({
+      name: ins as string,
+      timing: "AFTER",
+      event: "INSERT",
+      table: t.table,
+      steps: [...backwards, ...noAccount, clear("NEW.id"), deriveClaims(t, "r.id = NEW.id")],
+    }),
+    createTrigger({
+      name: upd as string,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: columns,
+      table: t.table,
+      steps: [
+        ...backwards,
+        ...noAccount,
+        clear("OLD.id, NEW.id"),
+        deriveClaims(t, "r.id = NEW.id"),
+      ],
+    }),
+    createTrigger({
+      name: del as string,
+      timing: "AFTER",
+      event: "DELETE",
+      table: t.table,
+      steps: [clear("OLD.id")],
+    }),
   ];
   if (t.account && holderIns && holderUpd && holderDel) {
     const who = `r.${ident(t.who)}`;
@@ -525,37 +487,28 @@ export function createStaffedTriggers(t: StaffedTables): string[] {
       `SELECT r.id FROM ${ident(t.table)} r WHERE ${who} IN (${ids}) AND r.deleted_at IS NULL`;
     const rederive = (ids: string) => [clear(shiftsOf(ids)), deriveClaims(t, `${who} IN (${ids})`)];
     out.push(
-      createTrigger(
-        {
-          name: holderIns,
-          timing: "AFTER",
-          event: "INSERT",
-          table: t.account.table,
-          steps: rederive("NEW.id"),
-        },
-        pg,
-      ),
-      createTrigger(
-        {
-          name: holderUpd,
-          timing: "AFTER",
-          event: "UPDATE",
-          of: ["id", ident(t.account.column)],
-          table: t.account.table,
-          steps: rederive("OLD.id, NEW.id"),
-        },
-        pg,
-      ),
-      createTrigger(
-        {
-          name: holderDel,
-          timing: "AFTER",
-          event: "DELETE",
-          table: t.account.table,
-          steps: rederive("OLD.id"),
-        },
-        pg,
-      ),
+      createTrigger({
+        name: holderIns,
+        timing: "AFTER",
+        event: "INSERT",
+        table: t.account.table,
+        steps: rederive("NEW.id"),
+      }),
+      createTrigger({
+        name: holderUpd,
+        timing: "AFTER",
+        event: "UPDATE",
+        of: ["id", ident(t.account.column)],
+        table: t.account.table,
+        steps: rederive("OLD.id, NEW.id"),
+      }),
+      createTrigger({
+        name: holderDel,
+        timing: "AFTER",
+        event: "DELETE",
+        table: t.account.table,
+        steps: rederive("OLD.id"),
+      }),
     );
   }
   return [
@@ -579,7 +532,6 @@ export function createStaffedTriggers(t: StaffedTables): string[] {
  */
 function createTimesTriggers(t: StaffedTables): string[] {
   if (!t.times) return [];
-  const pg = t.pg === true;
   const [ins, upd, parentIns, parentUpd] = timesTriggerNames(t) as [string, string, string, string];
   const shift = ident(t.table);
   const record = ident(t.times.table);
@@ -587,7 +539,7 @@ function createTimesTriggers(t: StaffedTables): string[] {
   const columns = t.times.columns.map(([mine, theirs]) => [ident(mine), ident(theirs)] as const);
   const set = (from: string) => columns.map(([m, r]) => `${m} = ${from}.${r}`).join(", ");
   const differ = (row: string, from: string) =>
-    columns.map(([m, r]) => differs(`${row}${m}`, `${from}.${r}`, pg)).join(" OR ");
+    columns.map(([m, r]) => differs(`${row}${m}`, `${from}.${r}`)).join(" OR ");
   const toShifts = `UPDATE ${shift} SET ${set("NEW")} WHERE ${link} = NEW.id AND (${differ("", "NEW")})`;
   // A shift naming no record (a raw insert, or a link to one deleted for good) has no times to
   // take: refused, rather than left with whatever times it was given (the review of PR #419).
@@ -602,42 +554,36 @@ function createTimesTriggers(t: StaffedTables): string[] {
   const watched = [...new Set([t.times.link, ...t.times.columns.map(([m]) => m)])].map(ident);
   const theirs = [...new Set(["id", ...t.times.columns.map(([, r]) => r)])].map(ident);
   return [
-    createTrigger(
-      { name: ins, timing: "AFTER", event: "INSERT", table: t.table, steps: fromRecord },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: upd,
-        timing: "AFTER",
-        event: "UPDATE",
-        of: watched,
-        table: t.table,
-        steps: fromRecord,
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: parentIns,
-        timing: "AFTER",
-        event: "INSERT",
-        table: t.times.table,
-        steps: [toShifts],
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: parentUpd,
-        timing: "AFTER",
-        event: "UPDATE",
-        of: theirs,
-        table: t.times.table,
-        steps: [toShifts],
-      },
-      pg,
-    ),
+    createTrigger({
+      name: ins,
+      timing: "AFTER",
+      event: "INSERT",
+      table: t.table,
+      steps: fromRecord,
+    }),
+    createTrigger({
+      name: upd,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: watched,
+      table: t.table,
+      steps: fromRecord,
+    }),
+    createTrigger({
+      name: parentIns,
+      timing: "AFTER",
+      event: "INSERT",
+      table: t.times.table,
+      steps: [toShifts],
+    }),
+    createTrigger({
+      name: parentUpd,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: theirs,
+      table: t.times.table,
+      steps: [toShifts],
+    }),
   ].flat();
 }
 
@@ -655,7 +601,7 @@ export function syncTimes(t: StaffedTables): CompiledQuery[] {
   return [
     CompiledQuery.raw(
       `UPDATE ${shift} SET ${columns.map(([m, r]) => `${m} = (SELECT p.${r} FROM ${record} p WHERE p.id = ${link})`).join(", ")} ` +
-        `WHERE EXISTS (SELECT 1 FROM ${record} p WHERE p.id = ${link} AND (${columns.map(([m, r]) => differs(`${shift}.${m}`, `p.${r}`, t.pg === true)).join(" OR ")}))`,
+        `WHERE EXISTS (SELECT 1 FROM ${record} p WHERE p.id = ${link} AND (${columns.map(([m, r]) => differs(`${shift}.${m}`, `p.${r}`)).join(" OR ")}))`,
     ),
   ];
 }
@@ -668,7 +614,6 @@ export function syncTimes(t: StaffedTables): CompiledQuery[] {
  */
 function createMarginTriggers(t: StaffedTables): string[] {
   if (!t.margins) return [];
-  const pg = t.pg === true;
   const [ins, upd, del] = marginTriggerNames(t) as [string, string, string];
   const object = literal(t.object);
   const of = (ids: string) =>
@@ -682,25 +627,28 @@ function createMarginTriggers(t: StaffedTables): string[] {
   ].map(ident);
   const kind = t.margins.table;
   return [
-    createTrigger(
-      { name: ins, timing: "AFTER", event: "INSERT", table: kind, steps: rederive("NEW.id") },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: upd,
-        timing: "AFTER",
-        event: "UPDATE",
-        of: watched,
-        table: kind,
-        steps: rederive("OLD.id, NEW.id"),
-      },
-      pg,
-    ),
-    createTrigger(
-      { name: del, timing: "AFTER", event: "DELETE", table: kind, steps: rederive("OLD.id") },
-      pg,
-    ),
+    createTrigger({
+      name: ins,
+      timing: "AFTER",
+      event: "INSERT",
+      table: kind,
+      steps: rederive("NEW.id"),
+    }),
+    createTrigger({
+      name: upd,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: watched,
+      table: kind,
+      steps: rederive("OLD.id, NEW.id"),
+    }),
+    createTrigger({
+      name: del,
+      timing: "AFTER",
+      event: "DELETE",
+      table: kind,
+      steps: rederive("OLD.id"),
+    }),
   ].flat();
 }
 
@@ -711,7 +659,6 @@ function createMarginTriggers(t: StaffedTables): string[] {
  */
 function createRequiredTriggers(t: StaffedTables): string[] {
   if (!t.required || !t.account) return [];
-  const pg = t.pg === true;
   const [ins, upd, del] = requiredTriggerNames(t) as [string, string, string];
   const account = ident(t.account.column);
   const named = (id: string) =>
@@ -722,42 +669,33 @@ function createRequiredTriggers(t: StaffedTables): string[] {
   const raise = "core_staff_time_no_account";
   const holder = t.account.table;
   return [
-    createTrigger(
-      {
-        name: ins,
-        timing: "AFTER",
-        event: "INSERT",
-        table: holder,
-        steps: [{ raise, where: `${none} AND ${named("NEW.id")}` }],
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: upd,
-        timing: "AFTER",
-        event: "UPDATE",
-        of: ["id", account],
-        table: holder,
-        steps: [
-          {
-            raise,
-            where: `(${none} AND ${named("NEW.id")}) OR (${differs("OLD.id", "NEW.id", pg)} AND ${named("OLD.id")})`,
-          },
-        ],
-      },
-      pg,
-    ),
-    createTrigger(
-      {
-        name: del,
-        timing: "AFTER",
-        event: "DELETE",
-        table: holder,
-        steps: [{ raise, where: named("OLD.id") }],
-      },
-      pg,
-    ),
+    createTrigger({
+      name: ins,
+      timing: "AFTER",
+      event: "INSERT",
+      table: holder,
+      steps: [{ raise, where: `${none} AND ${named("NEW.id")}` }],
+    }),
+    createTrigger({
+      name: upd,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: ["id", account],
+      table: holder,
+      steps: [
+        {
+          raise,
+          where: `(${none} AND ${named("NEW.id")}) OR (${differs("OLD.id", "NEW.id")} AND ${named("OLD.id")})`,
+        },
+      ],
+    }),
+    createTrigger({
+      name: del,
+      timing: "AFTER",
+      event: "DELETE",
+      table: holder,
+      steps: [{ raise, where: named("OLD.id") }],
+    }),
   ].flat();
 }
 
@@ -833,6 +771,6 @@ export function clashQuery(t: StaffedTables, now: number, limit = 5): string {
     "AND (b.starts < f.starts OR (b.starts = f.starts AND (b.object_type, b.record_id) < (f.object_type, f.record_id)))) " +
     "SELECT object_type, record_id, starts, ends, other_object, other, other_starts, other_ends, " +
     `count(*) OVER () AS total FROM p WHERE n = 1 AND (object_type = ${object} OR other_object = ${object}) ` +
-    `ORDER BY ${t.pg ? "greatest" : "max"}(ends, other_ends) > ${Math.floor(now)} DESC, starts LIMIT ${limit}`
+    `ORDER BY ${"greatest"}(ends, other_ends) > ${Math.floor(now)} DESC, starts LIMIT ${limit}`
   );
 }

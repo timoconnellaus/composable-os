@@ -548,7 +548,7 @@ async function digest(
         const message = digestMarkdown(input);
         await deps.db
           .insertInto("core_notifications")
-          .orIgnore()
+          .onConflict((oc) => oc.doNothing())
           .values({
             id: newId("notification"),
             user_id: userId,

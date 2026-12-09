@@ -38,7 +38,7 @@
 // tool, else the pack role. The role's limits (today's records only, ADR 0553; the People its
 // holder looks after, ADR 0889; the records that name its holder, ADR 0755) bind what the role
 // gives and nothing else, and the pipeline carries them only on a call the role allowed.
-import { type CoreDatabase, type CrmDb, dialectSql, jsonColumn } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonColumn } from "@composable-os/db";
 import type { DeviceRoleManifest, ExtensionManifest, RoleManifest } from "@composable-os/sdk";
 import { type Kysely, type RawBuilder, sql } from "kysely";
 import { allowsAudience, audiencesOf } from "./audiences.ts";
@@ -385,17 +385,14 @@ export async function loadStaffRights(
   db: Kysely<CoreDatabase>,
   userId: string,
 ): Promise<StaffRights> {
-  const key = dialectSql(db, {
-    postgres: () => sql`substr(u.pack_role, strpos(u.pack_role, '.') + 1)`,
-    sqlite: () => sql`substr(u.pack_role, instr(u.pack_role, '.') + 1)`,
-  });
+  const key = sql`substr(u.pack_role, strpos(u.pack_role, '.') + 1)`;
   const result = await sql<{
     pack_role: string | null;
     granted_permissions: unknown;
     declared: unknown;
   }>`
     SELECT u.pack_role, u.granted_permissions,
-      CASE WHEN u.pack_role IS NULL THEN NULL ELSE (${declaringParts(db, key)}) END AS declared
+      CASE WHEN u.pack_role IS NULL THEN NULL ELSE (${declaringParts(key)}) END AS declared
     FROM core_user u
     WHERE u.id = ${userId}
   `.execute(db);
@@ -422,14 +419,10 @@ export async function loadStaffRights(
  * `json` (kept as written, in the pack's key order), read with the json functions, and the answer
  * is `jsonb` (read it with `jsonColumn`); on D1 its text.
  */
-export function declaringParts(
-  db: Kysely<CoreDatabase>,
-  key: RawBuilder<unknown>,
-): RawBuilder<unknown> {
+export function declaringParts(key: RawBuilder<unknown>): RawBuilder<unknown> {
   // A bound key has no type of its own on Postgres, where `jsonb -> unknown` is ambiguous.
   const name = sql`CAST((${key}) AS text)`;
-  return dialectSql<unknown>(db, {
-    postgres: () => sql`
+  return sql`
     SELECT jsonb_agg(jsonb_build_object(
       'id', e.id,
       'role', e.manifest -> 'roles' -> ${name},
@@ -448,28 +441,7 @@ export function declaringParts(
     WHERE e.status = 'active' AND e.source = 'shipped'
       AND strpos(e.manifest::text, '"' || ${name} || '"') > 0
       AND json_typeof(e.manifest -> 'roles' -> ${name}) = 'object'
-  `,
-    sqlite: () => sql`
-    SELECT json_group_array(json_object(
-      'id', e.id,
-      'role', json(json_extract(e.manifest, '$.roles.' || ${key})),
-      'objects', json(coalesce((
-        SELECT json_group_object(o.key, json_object(
-          'team', json(json_extract(o.value, '$.team')),
-          'states', CASE WHEN json_type(o.value, '$.states') = 'object'
-            THEN json_object('field', json_extract(o.value, '$.states.field')) END
-        ))
-        FROM json_each(e.manifest, '$.objects') o
-        WHERE json_type(o.value, '$.team') = 'object' OR json_type(o.value, '$.states') = 'object'
-      ), '{}'))
-    ))
-    FROM core_extensions e
-    WHERE e.status = 'active' AND e.source = 'shipped'
-      AND instr(e.manifest, '"' || ${key} || '"') > 0
-      AND json_valid(e.manifest)
-      AND json_type(e.manifest, '$.roles.' || ${key}) = 'object'
-  `,
-  });
+  `;
 }
 
 /** `declaringParts`' answer as the rows `declaredOf` reads. */

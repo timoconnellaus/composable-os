@@ -362,7 +362,7 @@ describe("a part never widens another part (review of #571, M1)", () => {
 describe("the role's read (review of #571, L3)", () => {
   it("reads only what the role is held by, not whole manifests", async () => {
     const { rows } = await sql<{ declared: unknown }>`
-      SELECT (${declaringParts(db.query, sql`${"staffmember"}`)}) AS declared
+      SELECT (${declaringParts(sql`${"staffmember"}`)}) AS declared
     `.execute(db.query);
     const parts = jsonColumn<{ id: string }[]>(rows[0]?.declared ?? "[]");
     const declared = JSON.stringify(parts);

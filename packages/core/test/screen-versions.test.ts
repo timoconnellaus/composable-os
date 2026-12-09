@@ -4,7 +4,7 @@
 // rule and the sweep of unsealed uploads; and one client's versions out of another's reach
 // (criterion 7, as far as versions go). Against real D1 and a real local R2 bucket.
 import { env } from "cloudflare:workers";
-import { jsonRows, onPostgres, typed } from "@composable-os/db";
+import { jsonRows, typed } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
 import {
   repositoryProblem,
@@ -565,48 +565,6 @@ describe("a sealed version never changes", () => {
   });
 
   // INSERT OR REPLACE is SQLite's own statement: Postgres has none, so the case is SQLite's.
-  it.skipIf(onPostgres(db.query))(
-    "is not replaced by INSERT OR REPLACE, which fires no delete trigger (review M2)",
-    async () => {
-      const { id } = await store3("replace");
-      const replaced = await attempt(
-        rawSql.run(
-          "INSERT OR REPLACE INTO core_screen_version (id, kind, state, created_at, created_by, expires_at) VALUES (?, 'web', 'open', ?, 'u', '2999-01-01')",
-          id,
-          new Date().toISOString(),
-        ),
-      );
-      expect(replaced.ok).toBe(false);
-      if (!replaced.ok) expect(replaced.error.message).toMatch(/core_screen_version_open_first/);
-      const file = await screenVersionFile(db.query, id, "index.html");
-      const before = await rawSql.first(
-        "SELECT * FROM core_screen_blob WHERE sha256 = ?",
-        file?.sha256,
-      );
-      // A held file's row is kept as it is: the replace is ignored, not applied.
-      await rawSql.run(
-        "INSERT OR REPLACE INTO core_screen_blob (sha256, size, object_key, stored_at, last_put_at) VALUES (?, 999, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
-        file?.sha256,
-        `screens/${file?.sha256}/scv_${"Z".repeat(26)}`,
-      );
-      expect(
-        await rawSql.first("SELECT * FROM core_screen_blob WHERE sha256 = ?", file?.sha256),
-      ).toEqual(before);
-      // Nor is another file's row taken out by reusing its key.
-      const other = await screenVersionFile(db.query, id, "assets/app.js");
-      await rawSql.run(
-        "INSERT OR REPLACE INTO core_screen_blob (sha256, size, object_key, stored_at, last_put_at) VALUES (?, 1, ?, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')",
-        "d".repeat(64),
-        other?.objectKey,
-      );
-      expect(await screenVersionFile(db.query, id, "assets/app.js")).toEqual(other);
-      const versionRow = await rawSql.first(
-        "SELECT state, manifest IS NOT NULL AS m FROM core_screen_version WHERE id = ?",
-        id,
-      );
-      expect(versionRow).toEqual({ state: "sealed", m: 1 });
-    },
-  );
 
   it("keeps a file's key to its own hash and version, whatever inserts the row (review B1)", async () => {
     for (const key of [

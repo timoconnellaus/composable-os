@@ -1,8 +1,7 @@
-// Formulas on both databases (stage 67 step 7): every formula here is compiled for SQLite and for
-// Postgres (packages/sdk/src/formula/compile.ts) and run over the same rows on D1 and on the local
-// Postgres, and the two answers compared row by row. What differs by design is listed in
-// POSTGRES_DIFFERENCES, and checked here as a difference.
-import { env } from "cloudflare:workers";
+// Formulas on Postgres: every formula here is compiled (packages/sdk/src/formula/compile.ts) and run
+// over the same rows, and its answers held in the snapshot. Stage 67 step 7 proved these answers
+// equal SQLite's row by row before the switch; what differed by design is listed in
+// POSTGRES_DIFFERENCES, and checked here.
 import {
   compileFormula,
   type FormulaEnvironment,
@@ -24,7 +23,7 @@ const fields: FormulaEnvironment = {
   },
 };
 
-/** The rows, as each database stores them (SQLite: booleans 0/1, times ISO-8601 text). */
+/** The rows. */
 const ROWS: [
   number,
   string | null,
@@ -141,23 +140,6 @@ beforeAll(async () => {
   for (const row of ROWS) {
     await client.query("INSERT INTO f VALUES ($1, $2, $3, $4, $5, $6, $7)", row);
   }
-  await env.DB.prepare("DROP TABLE IF EXISTS f").run();
-  await env.DB.prepare(
-    "CREATE TABLE f (id INTEGER PRIMARY KEY, name TEXT, a REAL, b REAL, ok INTEGER, d TEXT, starts_at TEXT)",
-  ).run();
-  await env.DB.batch(
-    ROWS.map(([id, name, a, b, ok, d, at]) =>
-      env.DB.prepare("INSERT INTO f VALUES (?, ?, ?, ?, ?, ?, ?)").bind(
-        id,
-        name,
-        a,
-        b,
-        ok === null ? null : ok ? 1 : 0,
-        d,
-        at,
-      ),
-    ),
-  );
 });
 
 afterAll(async () => {
@@ -166,48 +148,29 @@ afterAll(async () => {
   await pool?.end();
 });
 
-async function both(expression: string) {
-  const lite = compileFormula(expression, fields);
-  const pg = compileFormula(expression, fields, undefined, { dialect: "postgres" });
-  expect(pg.type).toBe(lite.type);
-  const sqlite = await env.DB.prepare(`SELECT id, ${lite.sql} AS v FROM f t ORDER BY id`).all<{
-    id: number;
-    v: unknown;
-  }>();
-  const postgres = await client.query<{ id: number; v: unknown }>(
-    `SELECT id, ${pg.sql} AS v FROM f t ORDER BY id`,
+async function answers(expression: string) {
+  const formula = compileFormula(expression, fields);
+  const { rows } = await client.query<{ id: number; v: unknown }>(
+    `SELECT id, ${formula.sql} AS v FROM f t ORDER BY id`,
   );
-  return {
-    sqlite: sqlite.results.map((r) => normal(lite.type, r.v)),
-    postgres: postgres.rows.map((r) => normal(pg.type, r.v)),
-  };
+  return rows.map((r) => normal(formula.type, r.v));
 }
 
-describe("a formula gives the same answers on SQLite and on Postgres", () => {
+describe("a formula gives the answers SQLite gave, on Postgres", () => {
   it.each(FORMULAS)("%s", async (expression) => {
-    const { sqlite, postgres } = await both(expression);
-    // The message shows both lists whole.
-    expect(postgres, JSON.stringify({ sqlite, postgres })).toEqual(sqlite);
+    expect(await answers(expression)).toMatchSnapshot();
   });
 
-  it("a number 15 digits do not hold is written shortest on Postgres, with 17 digits on SQLite (a listed difference)", async () => {
+  it("a number 15 digits do not hold is written shortest (a listed difference: SQLite wrote 17 digits)", async () => {
     expect(POSTGRES_DIFFERENCES[2]).toMatch(/17 digits/);
-    const { sqlite, postgres } = await both("(b + 0.7) & ''");
-    expect(sqlite[3]).toBe("0.89999999999999991");
+    const postgres = await answers("(b + 0.7) & ''");
     expect(postgres[3]).toBe("0.8999999999999999");
-    expect(Number(postgres[3])).toBe(Number(sqlite[3]));
-    // Every other row (15 digits enough, or a whole number) agrees.
-    expect(postgres.filter((_, i) => i !== 3)).toEqual(sqlite.filter((_, i) => i !== 3));
+    expect(Number(postgres[3])).toBe(0.89999999999999991);
   });
 
-  it("a date branch beside a date-and-time is that day's midnight UTC on Postgres (a listed difference)", async () => {
+  it("a date branch beside a date-and-time is that day's midnight UTC (a listed difference)", async () => {
     expect(POSTGRES_DIFFERENCES[0]).toMatch(/midnight UTC/);
-    const { sqlite, postgres } = await both("if(ok, d, at)");
-    // Row 1 takes the date: SQLite gives its text, Postgres the instant at its midnight UTC, the
-    // same instant once read.
+    const postgres = await answers("if(ok, d, at)");
     expect(postgres[0]).toBe("2026-01-31T00:00:00.000Z");
-    expect(sqlite[0]).toBe(postgres[0]);
-    // A row that takes the date-and-time agrees.
-    expect(postgres[1]).toEqual(sqlite[1]);
   });
 });

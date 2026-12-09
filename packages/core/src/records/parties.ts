@@ -1,10 +1,3 @@
-// Parties carried by the host's own changes (stage 89 step 5, ADR 1141): a merge moves the merged
-// person's or organisation's parties to the one kept, an erase takes the erased subject's
-// parties and the parties on records it deletes, and a pack's data step (`parties.carry`) makes
-// parties of a retired object's records as its upgrade hides it. The operations are
-// operations/party.ts; the table is migration 1830.
-
-import { onPostgres } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { CompiledQuery, type Kysely, type SqlBool, sql } from "kysely";
 import type { HandlerContext } from "../operation.ts";
@@ -77,7 +70,7 @@ export async function queueEraseParties(
       .selectFrom("core_party")
       .select("id")
       .where("note", "is not", null)
-      .where(mentionsSql(subject.terms, sql`note`, ctx.db))
+      .where(mentionsSql(subject.terms, sql`note`))
       .execute();
     rows += mentioned.length;
     for (const party of mentioned) {
@@ -125,8 +118,6 @@ export async function partiesCarries(
   },
 ): Promise<{ carries: PartiesCarry[]; problems: { path: string; message: string }[] }> {
   const raw = db_(db);
-  // Postgres's names where SQLite's have none in common (strpos, a typed created_at).
-  const pg = onPostgres(raw);
   const carries: PartiesCarry[] = [];
   const problems: { path: string; message: string }[] = [];
   for (const [local, object] of Object.entries(manifest.objects)) {
@@ -190,10 +181,10 @@ export async function partiesCarries(
       statement: CompiledQuery.raw(
         `INSERT INTO core_party
            (id, object_type, record_id, person_id, organisation_id, role, note, added_by, created_at)
-         SELECT 'pty_' || substr(id, ${pg ? "strpos" : "instr"}(id, '_') + 1), ?, ${q(record)},
+         SELECT 'pty_' || substr(id, ${"strpos"}(id, '_') + 1), ?, ${q(record)},
            ${person ? q(person) : "NULL"}, ${organisation ? q(organisation) : "NULL"}, ${q(role)},
            ${note ? `nullif(trim(substr(${q(note)}, 1, 1000)), '')` : "NULL"}, created_by,
-           ${pg ? "CAST(created_at AS timestamptz)" : "created_at"}
+           ${"CAST(created_at AS timestamptz)"}
          FROM ${q(table)} WHERE ${live}
          ORDER BY created_at, id
          ON CONFLICT DO NOTHING`,

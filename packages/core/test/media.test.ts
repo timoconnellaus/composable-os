@@ -2,7 +2,6 @@
 // hold (the type read from the bytes); a picture no published content shows is not served to the
 // public; the Trash purge deletes the R2 object. Against a real local R2 bucket.
 import { env } from "cloudflare:workers";
-import { onPostgres } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -458,38 +457,4 @@ describe("serving follows the reader's fields, and every use (issue #181)", () =
   });
 
   // Migration 0500 is SQLite's: a Postgres database starts at the baseline, with nothing to fill.
-  it.skipIf(onPostgres(db.query))(
-    "migration 0500's backfill finds what publishing writes",
-    async () => {
-      const one = await upload(png(10, 10));
-      const two = await upload(png(10, 10));
-      const post = await invoke(
-        "record.create",
-        {
-          object: POST,
-          values: { title: "Backfilled", body: doc(one.id), cover: { media: two.id, alt: "c" } },
-        },
-        context(admin),
-      );
-      await invoke("record.publish", { object: POST, id: post.id }, context(admin));
-      const written = await rawSql.all<{ media_id: string; field: string }>(
-        "SELECT media_id, field FROM core_published_media WHERE record_id = ? ORDER BY field",
-        post.id,
-      );
-      const backfill = await rawSql.all<{ media_id: string; field: string }>(
-        `SELECT j.value AS media_id,
-         substr(substr(j.fullkey, 3), 1, instr(substr(j.fullkey, 3) || '.', '.') - 1) AS field
-       FROM core_publish_version v, json_tree(v.content) j
-       WHERE v.current = 1 AND v.record_id = ? AND j.key = 'media' AND j.type = 'text'
-         AND j.value LIKE 'med\\_%' ESCAPE '\\'
-       ORDER BY field`,
-        post.id,
-      );
-      expect(written).toEqual([
-        { media_id: one.id, field: "body" },
-        { media_id: two.id, field: "cover" },
-      ]);
-      expect(backfill).toEqual(written);
-    },
-  );
 });

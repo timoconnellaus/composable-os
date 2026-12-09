@@ -24,7 +24,7 @@
 //   end settled: one figure, with the sources it came from. A payment recorded by hand (a
 //   transfer, cash) never reaches the provider and is in no payout and not in this figure.
 // - **Currency**: one, the organisation's; a payout in another is listed apart and summed nowhere.
-import { type CoreDatabase, dialectValue, flag } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import type { CountedSource, ReportRow } from "./close.ts";
 import { type BookEntry, type EntryLine, entryKey } from "./entries.ts";
@@ -111,11 +111,7 @@ export interface PayoutBook {
 }
 
 /** A JSON array parameter's text elements, as a raw statement's `IN` list. */
-const textList = (db: Db) =>
-  dialectValue(db, {
-    postgres: "(SELECT jsonb_array_elements_text(CAST(? AS jsonb)))",
-    sqlite: "(SELECT value FROM json_each(?))",
-  });
+const textList = () => "(SELECT jsonb_array_elements_text(CAST(? AS jsonb)))";
 
 const run = async <T>(db: Db, query: string, params: unknown[]) =>
   (await db.executeQuery<T>(CompiledQuery.raw(query, params))).rows;
@@ -186,7 +182,7 @@ async function readLines(db: Db, payouts: readonly PayoutRow[]): Promise<Map<str
            THEN ${PAYMENT_MATCH} END AS payment,
          CASE WHEN l.kind = 'refund' AND l.refund_ref IS NOT NULL THEN ${REFUND_MATCH} END AS refund
        FROM core_payout_line l
-       WHERE l.provider = ? AND l.payout_ref IN ${textList(db)}
+       WHERE l.provider = ? AND l.payout_ref IN ${textList()}
        ORDER BY l.payout_ref, l.occurred_at, l.ref`,
       [provider, JSON.stringify(refs)],
     );

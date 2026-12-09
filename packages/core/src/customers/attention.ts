@@ -30,7 +30,7 @@
 // of the documents; the orders and passes read at most 50 ids each. Personal links: one statement
 // for the family's live links (soonest to expire, at most ten), then their forms together.
 
-import { dialectSql, flag, jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { versionIntact } from "../agreements/documents.ts";
 import {
@@ -387,11 +387,7 @@ export async function attentionOf(
       .slice(0, budget);
     budget -= ids.length;
     const title = listable.titleColumn ? sql.ref(listable.titleColumn) : sql`NULL`;
-    const rowsOf = dialectSql(ctx.db, {
-      postgres: () =>
-        sql`coalesce(jsonb_agg(jsonb_build_array(id, ${title})), CAST('[]' AS jsonb))`,
-      sqlite: () => sql`json_group_array(json_array(id, ${title}))`,
-    });
+    const rowsOf = sql`coalesce(jsonb_agg(jsonb_build_array(id, ${title})), CAST('[]' AS jsonb))`;
     const query = sql`SELECT ${rowsOf}
         FROM ${visibleSource(ctx, definition)} WHERE id IN (${sql.join(ids)})`;
     columns.push({ object, query, parameters: query.compile(ctx.db).parameters.length });

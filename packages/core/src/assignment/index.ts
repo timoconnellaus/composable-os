@@ -11,7 +11,7 @@
 // another create advanced it meanwhile the guard writes -1, the CHECK fails the batch, and the
 // pipeline runs the call again (`isAssignmentConflict`). So assignment is exact in sequence,
 // one statement per rule per call (an import chunk adds one state read and one write).
-import { dialectSql, flag, jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
 import { type Compilable, CompiledQuery, sql } from "kysely";
 import { z } from "zod";
@@ -254,10 +254,7 @@ export async function loadRules(
     FROM core_assignment_rule
     WHERE object_type = ${object} ${options.enabledOnly ? sql`AND enabled` : sql``}
     UNION ALL
-    SELECT 'fallback', '', object_type, '', 0, true, '[]', 'user', ${dialectSql(db, {
-      postgres: () => sql`jsonb_build_array(user_id)`,
-      sqlite: () => sql`coalesce(json_array(user_id), '[]')`,
-    })}
+    SELECT 'fallback', '', object_type, '', 0, true, '[]', 'user', ${sql`jsonb_build_array(user_id)`}
     FROM core_assignment_fallback WHERE object_type = ${object}
     ORDER BY kind DESC, position
   `.execute(db);

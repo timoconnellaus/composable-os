@@ -23,15 +23,7 @@
 //
 // Every read here is set-based: one read per declaring object for its records, one for the runs,
 // one for the ticks, one for the names; nothing is read per step or per record.
-import {
-  type CoreDatabase,
-  dialectSql,
-  dialectValue,
-  flag,
-  jsonColumn,
-  jsonRows,
-  typed,
-} from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, jsonRows, typed } from "@composable-os/db";
 import { CompiledQuery, type Kysely, type RawBuilder, sql } from "kysely";
 import { ConflictError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
@@ -272,28 +264,18 @@ export function stepsOf(json: unknown): RunStep[] {
 export const flagValue = (value: boolean) => value as unknown as number;
 
 /** An ISO instant read out of JSON as text, for a `timestamptz` column (SQLite keeps the text). */
-export const instantOf = (db: Kysely<CoreDatabase>, text: RawBuilder<unknown>) =>
-  dialectSql(db, {
-    postgres: () => sql`CAST(${text} AS timestamptz)`,
-    sqlite: () => sql`${text}`,
-  });
+export const instantOf = (text: RawBuilder<unknown>) => sql`CAST(${text} AS timestamptz)`;
 
 /**
  * The steps of the run `core_checklist_run` (the statement's) as rows `s`, each step's JSON in
  * `s.value` and its place from 0 in `position`; `required` holds for a required step.
  */
-export function runStepRows(db: Kysely<CoreDatabase>) {
+export function runStepRows() {
   return {
-    ...dialectValue(db, {
-      postgres: {
-        from: sql`jsonb_array_elements(core_checklist_run.steps) WITH ORDINALITY AS s(value, n)`,
-        position: sql<number>`(s.n - 1)`,
-      },
-      sqlite: {
-        from: sql`json_each(core_checklist_run.steps) AS s`,
-        position: sql<number>`s.key`,
-      },
-    }),
+    ...{
+      from: sql`jsonb_array_elements(core_checklist_run.steps) WITH ORDINALITY AS s(value, n)`,
+      position: sql<number>`(s.n - 1)`,
+    },
     required: sql<boolean>`(s.value -> 'required') = 'true'`,
   };
 }
@@ -387,7 +369,7 @@ export function makeRunsStatements(
         SELECT (j.value ->> 'id'), (j.value ->> 'object'), (j.value ->> 'record'),
           (j.value ->> 'checklist'), CAST(j.value ->> 'version' AS bigint), (j.value ->> 'name'),
           (j.value -> 'steps'), (j.value ->> 'account'), CAST(j.value ->> 'opens' AS bigint),
-          CAST(j.value ->> 'closes' AS bigint), 'open', ${instantOf(db, sql`(j.value ->> 'madeAt')`)}
+          CAST(j.value ->> 'closes' AS bigint), 'open', ${instantOf(sql`(j.value ->> 'madeAt')`)}
         FROM ${jsonRows(db, `[${chunk.join(",")}]`)}
         WHERE NOT EXISTS (SELECT 1 FROM core_checklist_run r
           WHERE r.object_type = (j.value ->> 'object') AND r.record_id = (j.value ->> 'record'))`.compile(

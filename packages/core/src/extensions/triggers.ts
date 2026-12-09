@@ -32,20 +32,15 @@ export const POSTGRES_NAME_MAX = 63;
  * 63 bytes is cut and ended with eight hex digits of a hash of the whole name (FNV-1a), so two long
  * names that share a start stay two, and a name is the same every time it is made.
  */
-export function databaseName(name: string, pg: boolean): string {
+export function databaseName(name: string): string {
   const fitted = fitName(name);
-  if (!pg || fitted.length <= POSTGRES_NAME_MAX) return ident(fitted);
+  if (fitted.length <= POSTGRES_NAME_MAX) return ident(fitted);
   let hash = 0x811c9dc5;
   for (let i = 0; i < fitted.length; i += 1) {
     hash ^= fitted.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return ident(`${fitted.slice(0, POSTGRES_NAME_MAX - 9)}_${hash.toString(16).padStart(8, "0")}`);
-}
-
-function sqliteStep(step: TriggerStep): string {
-  if (typeof step === "string") return `${step};`;
-  return `SELECT RAISE(ABORT, '${step.raise}')${step.from ? ` FROM ${step.from}` : ""}${step.where ? ` WHERE ${step.where}` : ""};`;
 }
 
 function postgresStep(step: TriggerStep): string {
@@ -62,15 +57,11 @@ function postgresStep(step: TriggerStep): string {
  * (`FOR EACH ROW`, as every SQLite trigger is). A `BEFORE` trigger lets the row through as it is.
  * A Postgres trigger's `WHEN` reads no subquery, so there the condition opens the function's body.
  */
-export function createTrigger(spec: TriggerSpec, pg: boolean): string[] {
-  const name = databaseName(spec.name, pg);
+export function createTrigger(spec: TriggerSpec): string[] {
+  const name = databaseName(spec.name);
   const table = ident(spec.table);
   const event = `${spec.event}${spec.of?.length ? ` OF ${spec.of.join(", ")}` : ""}`;
-  if (!pg) {
-    return [
-      `CREATE TRIGGER ${name} ${spec.timing} ${event} ON ${table}${spec.when ? ` WHEN ${spec.when}` : ""} BEGIN ${spec.steps.map(sqliteStep).join(" ")} END`,
-    ];
-  }
+
   const back = spec.timing === "AFTER" ? "NULL" : spec.event === "DELETE" ? "OLD" : "NEW";
   const body = spec.steps.map(postgresStep).join(" ");
   const guarded = spec.when ? `IF (${spec.when}) THEN ${body} END IF;` : body;
@@ -84,23 +75,16 @@ export function createTrigger(spec: TriggerSpec, pg: boolean): string[] {
  * The statement that drops a trigger, safe when it does not exist: on Postgres its function, with
  * the trigger that runs it (`CASCADE`), so the table need not be named or still be there.
  */
-export function dropTrigger(name: string, pg: boolean): string {
-  const fitted = databaseName(name, pg);
-  return pg ? `DROP FUNCTION IF EXISTS ${fitted}() CASCADE` : `DROP TRIGGER IF EXISTS ${fitted}`;
+export function dropTrigger(name: string): string {
+  const fitted = databaseName(name);
+  return `DROP FUNCTION IF EXISTS ${fitted}() CASCADE`;
 }
 
 /** `a` and `b` differ, nulls compared as values: SQLite's `IS NOT`, Postgres's `IS DISTINCT FROM`. */
-export const differs = (a: string, b: string, pg: boolean) =>
-  pg ? `${a} IS DISTINCT FROM ${b}` : `${a} IS NOT ${b}`;
+export const differs = (a: string, b: string) => `${a} IS DISTINCT FROM ${b}`;
 
 /** An instant column's whole unix seconds (null when SQLite cannot read the text). */
-export const unixSeconds = (expr: string, pg: boolean) =>
-  pg
-    ? `CAST(floor(extract(epoch FROM ${expr})) AS bigint)`
-    : `CAST(strftime('%s', ${expr}) AS INTEGER)`;
+export const unixSeconds = (expr: string) => `CAST(floor(extract(epoch FROM ${expr})) AS bigint)`;
 
 /** The database's clock, whole unix seconds. */
-export const nowSeconds = (pg: boolean) =>
-  pg
-    ? "CAST(floor(extract(epoch FROM now())) AS bigint)"
-    : "CAST(strftime('%s', 'now') AS INTEGER)";
+export const nowSeconds = () => "CAST(floor(extract(epoch FROM now())) AS bigint)";

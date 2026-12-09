@@ -16,7 +16,6 @@
 //
 // Promotion itself is a host step from a current read (ADR 0437): operations/waitlist.ts and the
 // minute cron. A hold nobody can take, and every hold from the cut-off on, is given back there.
-import { type Dialect, dialectOf } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
@@ -157,15 +156,11 @@ export function handOnStatements(
   claims: readonly string[],
   id: string,
   now: string,
-  dialect: Dialect,
 ): CompiledQuery[] {
-  const pg = dialect === "postgres";
   // The claims, a JSON array bound as one value; Postgres reads a bound instant in a SELECT list
   // as text, so it is named.
-  const ids = pg
-    ? "(SELECT v FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS v)"
-    : "(SELECT value FROM json_each(?))";
-  const at = pg ? "CAST(? AS timestamptz)" : "?";
+  const ids = "(SELECT v FROM jsonb_array_elements_text(CAST(? AS jsonb)) AS v)";
+  const at = "CAST(? AS timestamptz)";
   const released = `EXISTS (SELECT 1 FROM core_capacity_claim r WHERE r.id IN ${ids} AND r.object_type = ? AND r.record_id = ? AND r.state = 'released' AND r.released_at = ?)`;
   const conditions = `${released} AND ${waitersSql(t)}`;
   const params = [JSON.stringify(claims), t.claims.object, on, now, on, t.waitlist.state, claimant];
@@ -204,9 +199,7 @@ export async function handOnAfterRelease(
   const claims = await liveClaimIds(ctx.db, object.name, id);
   if (!claims.length) return;
   if (!(await beforeCutoff(ctx, t, { [t.claims.on]: on }))) return;
-  ctx.write(
-    ...handOnStatements(t, on, id, claims, newId("capacityClaim"), ctx.now, dialectOf(ctx.db)),
-  );
+  ctx.write(...handOnStatements(t, on, id, claims, newId("capacityClaim"), ctx.now));
 }
 
 /**
@@ -449,17 +442,7 @@ export async function waitlistMove(
     // state holding nothing, hands nothing on. The SQL is keyed to these claims being released.
     const claims = await liveClaimIds(ctx.db, object.name, id);
     if (claims.length && (await beforeCutoff(ctx, t, before ?? after))) {
-      ctx.write(
-        ...handOnStatements(
-          t,
-          onBefore,
-          id,
-          claims,
-          newId("capacityClaim"),
-          ctx.now,
-          dialectOf(ctx.db),
-        ),
-      );
+      ctx.write(...handOnStatements(t, onBefore, id, claims, newId("capacityClaim"), ctx.now));
     }
   }
 }

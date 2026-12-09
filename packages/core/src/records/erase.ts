@@ -1,6 +1,6 @@
 // GDPR erase (ADR 0019): hard-delete records now and redact the personal data the audit log holds
 // about them through the sanctioned path (markers in core_audit_redactions; migration 0008).
-import { type CoreDatabase, jsonColumn, onPostgres, typed } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn, typed } from "@composable-os/db";
 import { type Kysely, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import { scrubErasedCopies } from "../agreements/copy.ts";
@@ -314,7 +314,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   ctx.write(
     ctx.db
       .insertInto("core_audit_redactions")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .columns(columns)
       .expression(
         ctx.db
@@ -330,7 +330,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
           ])
           .where(
             sql<SqlBool>`(c.object_type = ${object} AND c.record_id IN (${sql.join(recordIds)}))
-              OR ${mentionsSql(terms, sql`c.diff`, ctx.db)}`,
+              OR ${mentionsSql(terms, sql`c.diff`)}`,
           ),
       ),
   );
@@ -338,7 +338,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   ctx.write(
     ctx.db
       .insertInto("core_audit_redactions")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .columns(columns)
       .expression(
         ctx.db
@@ -360,7 +360,6 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
                 terms,
                 sql`CAST(a.input AS text) || ' ' || coalesce(CAST(a.result AS text), '') || ' '
                   || coalesce(CAST(a.error AS text), '')`,
-                ctx.db,
               )}`,
           ),
       ),
@@ -551,7 +550,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   ctx.write(
     ctx.db.deleteFrom("core_duplicate_pair").where(
       sql<SqlBool>`(object = ${object} AND (a_id IN ${subjectIds} OR b_id IN ${subjectIds}))
-          OR ${mentionsSql(terms, sql`details`, ctx.db)}`,
+          OR ${mentionsSql(terms, sql`details`)}`,
     ),
   );
 
@@ -560,7 +559,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   ctx.write(
     ctx.db.deleteFrom("core_import_key").where(
       // One search over both columns: the terms are bound once (at most 100 values a statement).
-      sql<SqlBool>`record_id IN ${subjectIds} OR ${mentionsSql(terms, sql`import_key || ' ' || coalesce(CAST(written AS text), '')`, ctx.db)}`,
+      sql<SqlBool>`record_id IN ${subjectIds} OR ${mentionsSql(terms, sql`import_key || ' ' || coalesce(CAST(written AS text), '')`)}`,
     ),
   );
 
@@ -586,10 +585,7 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   // every delete above, so the erased values leave the search index's storage, not just its
   // results. (Linear in index size; erase is rare.) D1 only: Postgres's words are a generated
   // column of the row (search.sql), gone with it.
-  if (!onPostgres(ctx.db)) {
-    const optimize = sql`INSERT INTO core_search (core_search) VALUES ('optimize')`.compile(ctx.db);
-    ctx.write({ compile: () => optimize });
-  }
+
   return {
     activities: activityIds.length,
     tasks: taskIds.length,
@@ -615,7 +611,7 @@ async function queueScrubShared(
 ): Promise<void> {
   if (!terms.length) return;
   const m = subjectMatcher(terms);
-  const mentions = (text: ReturnType<typeof sql>) => mentionsSql(terms, text, ctx.db);
+  const mentions = (text: ReturnType<typeof sql>) => mentionsSql(terms, text);
 
   const activities = await ctx.db
     .selectFrom("core_activity as a")
@@ -663,8 +659,8 @@ async function queueScrubShared(
     if (
       subject === a.subject &&
       body === a.body &&
-      payload === jsonText(ctx.db, a.payload) &&
-      sections === jsonText(ctx.db, a.sections) &&
+      payload === jsonText(a.payload) &&
+      sections === jsonText(a.sections) &&
       bodyRef === a.body_ref
     ) {
       continue;
@@ -765,7 +761,6 @@ async function queueRedactPending(
           sql`CAST(p.input AS text) || ' ' || p.reason || ' ' || CAST(p.preview AS text) || ' '
             || CAST(p.simulated AS text) || ' ' || coalesce(CAST(p.error AS text), '') || ' '
             || coalesce(p.status_reason, '') || ' ' || coalesce(CAST(p.result AS text), '')`,
-          ctx.db,
         )}`,
     )
     .execute();
@@ -876,7 +871,7 @@ async function queueRedactPending(
     const sets = await ctx.db
       .selectFrom("core_change_set")
       .select(["id", "title"])
-      .where(sql<SqlBool>`title IS NOT NULL AND ${mentionsSql(terms, sql`title`, ctx.db)}`)
+      .where(sql<SqlBool>`title IS NOT NULL AND ${mentionsSql(terms, sql`title`)}`)
       .execute();
     for (const set of sets) {
       ctx.write(

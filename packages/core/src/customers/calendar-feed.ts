@@ -23,7 +23,7 @@
 //
 // Cost: one statement per declaring object (the customer's own live rows of it, joined to what the
 // paths name, bounded by the window and the cap), and the account, the family and the settings.
-import { type CoreDatabase, dialectSql } from "@composable-os/db";
+import type { CoreDatabase } from "@composable-os/db";
 import { type Compilable, type Kysely, type RawBuilder, sql } from "kysely";
 import { refreshSchemaRegistry } from "../extensions/schema.ts";
 import {
@@ -208,10 +208,7 @@ function entryQuery(
   const state = compile(stateField);
   if (!starts || !ends || !title || !state || (entry.place && !place)) return null;
   const seconds = (c: Compiled) =>
-    dialectSql(reader.db, {
-      postgres: () => sql`CAST(extract(epoch FROM CAST(${c.sql} AS timestamptz)) AS bigint)`,
-      sqlite: () => sql`CAST(strftime('%s', ${c.sql}) AS INTEGER)`,
-    });
+    sql`CAST(extract(epoch FROM CAST(${c.sql} AS timestamptz)) AS bigint)`;
   const query = sql<EntryRow>`SELECT r.id AS id, o.owner AS owner, ${starts.sql} AS starts,
       ${ends.sql} AS ends, ${title.sql} AS title, ${place ? place.sql : sql`NULL`} AS place
     FROM ${visibleSource(reader, object, "r")}

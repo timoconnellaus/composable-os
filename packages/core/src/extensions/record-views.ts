@@ -13,17 +13,8 @@
 //
 // It takes the database's handle and runs on both databases (stage 67 step 9); on Postgres a view
 // is dropped with what depends on it, and emptying drops the schema's tables and views.
-import {
-  type CrmDb,
-  catalogue,
-  databaseOf,
-  dialectValue,
-  jsonColumn,
-  onPostgres,
-  tableColumns,
-} from "@composable-os/db";
+import { type CrmDb, catalogue, jsonColumn, tableColumns } from "@composable-os/db";
 import { queryReaderGrantsHere } from "@composable-os/db/query-reader";
-import { emptyDatabase } from "@composable-os/db/sql-export";
 import { CompiledQuery } from "kysely";
 import { isCoreTarget, objectTable, sideTable, splitObjectName } from "./naming.ts";
 import { buildViews, loadSchemaState } from "./schema.ts";
@@ -132,7 +123,6 @@ export async function importedStateProblems(db: CrmDb): Promise<string[]> {
  * twenty a transaction (dropping a table takes a lock for it and each of its indexes).
  */
 async function emptyAll(db: CrmDb): Promise<void> {
-  if (!onPostgres(db.query)) return emptyDatabase(databaseOf(db) as D1Database);
   const objects = await catalogue(db, ["view", "table"]);
   const drops = [
     ...objects.filter((o) => o.type === "view"),
@@ -171,9 +161,8 @@ export async function rebuildRecordViews(
       );
     }
   }
-  const postgres = onPostgres(db.query);
   // Postgres refuses to drop a view another reads without CASCADE; SQLite has no CASCADE.
-  const cascade = dialectValue(db, { postgres: " CASCADE", sqlite: "" });
+  const cascade = " CASCADE";
   const existing = await catalogue(db, ["view"]);
   const statements = [
     ...existing.map((row) => `DROP VIEW IF EXISTS "${row.name.replaceAll('"', '""')}"${cascade}`),
@@ -181,12 +170,8 @@ export async function rebuildRecordViews(
   ];
   if (statements.length) await db.batch(statements.map((sql) => CompiledQuery.raw(sql)));
   if (!extensible) return { views: coreViews.length, formulaErrors: 0 };
-  const build = buildViews(await loadSchemaState(db.query), postgres ? "postgres" : "sqlite");
-  const rebuilt = [
-    ...build.drops,
-    ...build.creates,
-    ...(postgres ? [queryReaderGrantsHere()] : []),
-  ];
+  const build = buildViews(await loadSchemaState(db.query));
+  const rebuilt = [...build.drops, ...build.creates, ...[queryReaderGrantsHere()]];
   if (rebuilt.length) await db.batch(rebuilt.map((sql) => CompiledQuery.raw(sql)));
   const views = (await catalogue(db, ["view"])).length;
   return { views, formulaErrors: build.errors.length };

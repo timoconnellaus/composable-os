@@ -20,7 +20,6 @@ import { CompiledQuery } from "kysely";
 import type { PoolClient } from "pg";
 import pg from "pg";
 import type { CrmDb } from "./handle.ts";
-import { flag } from "./overlap.ts";
 import {
   assertSchemaName,
   createPostgresCrmDb,
@@ -29,6 +28,7 @@ import {
 } from "./postgres.ts";
 import type { PostgresBaseline } from "./postgres-files.ts";
 import { splitPostgresStatements } from "./postgres-files.ts";
+import { flag } from "./postgres-forms.ts";
 import { baselineMigrationName, POSTGRES_MIGRATIONS_TABLE_SQL } from "./postgres-migrations.ts";
 import { dropQueryReaderStatements, queryReaderStatements } from "./query-sql.ts";
 import {

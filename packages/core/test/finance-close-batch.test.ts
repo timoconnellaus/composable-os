@@ -4,7 +4,7 @@
 // what one close may hold (lines, entries, rows and their bytes, guards, statements: the review
 // of PR #337). Months here are closed in order, as the table holds every writer to.
 
-import { catalogue, jsonColumn, onPostgres } from "@composable-os/db";
+import { catalogue, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   CLOSE_CHUNK_BYTES,
@@ -110,8 +110,6 @@ describe("a closed version never changes", () => {
   }
 
   const raw = (sql: string, ...binds: unknown[]) => rawSql.run(sql, ...binds);
-  // SQLite's REPLACE forms; Postgres has none, and its upsert (or a plain UPDATE) is the same write.
-  const sqliteOr = (sqlite: string, postgres: string) => (onPostgres(db.query) ? postgres : sqlite);
   const fixed = async (sql: string, ...binds: unknown[]) => {
     await expect(raw(sql, ...binds), sql).rejects.toThrow(
       /core_finance_(period_fixed|counted_twice|period_held)/,
@@ -147,10 +145,7 @@ describe("a closed version never changes", () => {
     await fixed("UPDATE core_finance_entry SET fingerprint = 'x' WHERE period_id = ?", periodId);
     await fixed("DELETE FROM core_finance_entry WHERE period_id = ?", periodId);
     await fixed(
-      sqliteOr(
-        "INSERT OR REPLACE INTO core_finance_entry (period_id, entry_key, n, kind, date, belongs_to, fingerprint) VALUES (?, 'day:2025-01-03', 1, 'day', '2025-01-03', NULL, 'x')",
-        "INSERT INTO core_finance_entry (period_id, entry_key, n, kind, date, belongs_to, fingerprint) VALUES (?, 'day:2025-01-03', 1, 'day', '2025-01-03', NULL, 'x') ON CONFLICT (period_id, entry_key) DO UPDATE SET fingerprint = excluded.fingerprint",
-      ),
+      "INSERT INTO core_finance_entry (period_id, entry_key, n, kind, date, belongs_to, fingerprint) VALUES (?, 'day:2025-01-03', 1, 'day', '2025-01-03', NULL, 'x') ON CONFLICT (period_id, entry_key) DO UPDATE SET fingerprint = excluded.fingerprint",
       periodId,
     );
     await fixed(
@@ -161,13 +156,7 @@ describe("a closed version never changes", () => {
       "UPDATE core_finance_entry_line SET amount = amount + 1 WHERE period_id = ?",
       periodId,
     );
-    await fixed(
-      sqliteOr(
-        "UPDATE OR REPLACE core_finance_entry_line SET n = 1 WHERE period_id = ? AND n = 2",
-        "UPDATE core_finance_entry_line SET n = 1 WHERE period_id = ? AND n = 2",
-      ),
-      periodId,
-    );
+    await fixed("UPDATE core_finance_entry_line SET n = 1 WHERE period_id = ? AND n = 2", periodId);
     await fixed("DELETE FROM core_finance_entry_line WHERE period_id = ?", periodId);
     await fixed(
       "INSERT INTO core_finance_entry_line (period_id, entry_key, n, heading, side, amount) VALUES (?, 'day:2025-01-03', 1, 'bank', 'debit', 1) ON CONFLICT (period_id, entry_key, n) DO UPDATE SET amount = 2",
@@ -184,37 +173,22 @@ describe("a closed version never changes", () => {
     );
     await fixed("DELETE FROM core_finance_row WHERE period_id = ?", periodId);
     await fixed(
-      sqliteOr(
-        "INSERT OR REPLACE INTO core_finance_row (period_id, report, n, data) VALUES (?, 'sales', 1, '{}')",
-        "INSERT INTO core_finance_row (period_id, report, n, data) VALUES (?, 'sales', 1, '{}') ON CONFLICT (period_id, report, n) DO UPDATE SET data = excluded.data",
-      ),
+      "INSERT INTO core_finance_row (period_id, report, n, data) VALUES (?, 'sales', 1, '{}') ON CONFLICT (period_id, report, n) DO UPDATE SET data = excluded.data",
       periodId,
     );
     await fixed("UPDATE core_finance_counted SET source_id = 'x' WHERE period_id = ?", periodId);
     await fixed("DELETE FROM core_finance_counted WHERE period_id = ?", periodId);
     await fixed(
-      sqliteOr(
-        "INSERT OR REPLACE INTO core_finance_counted (source_kind, source_id, period_id, month) VALUES ('payment', 'pay_1', ?, ?)",
-        "INSERT INTO core_finance_counted (source_kind, source_id, period_id, month) VALUES ('payment', 'pay_1', ?, ?) ON CONFLICT (source_kind, source_id, period_id) DO UPDATE SET month = excluded.month",
-      ),
+      "INSERT INTO core_finance_counted (source_kind, source_id, period_id, month) VALUES ('payment', 'pay_1', ?, ?) ON CONFLICT (source_kind, source_id, period_id) DO UPDATE SET month = excluded.month",
       periodId,
       MONTH,
     );
     await fixed("UPDATE core_finance_period SET ends = ends + 1 WHERE id = ?", periodId);
     await fixed("UPDATE core_finance_period SET state = 'closing' WHERE id = ?", periodId);
-    await fixed(
-      sqliteOr(
-        "UPDATE OR REPLACE core_finance_period SET zone = 'UTC' WHERE id = ?",
-        "UPDATE core_finance_period SET zone = 'UTC' WHERE id = ?",
-      ),
-      periodId,
-    );
+    await fixed("UPDATE core_finance_period SET zone = 'UTC' WHERE id = ?", periodId);
     await fixed("DELETE FROM core_finance_period WHERE id = ?", periodId);
     await fixed(
-      sqliteOr(
-        "INSERT OR REPLACE INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES (?, ?, '2025-01-01', '2025-01-31', 'UTC', 1, 2, 1, 'closing', 'x', '2025-02-01T00:00:00.000Z', 0, 0, 0)",
-        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES (?, ?, '2025-01-01', '2025-01-31', 'UTC', 1, 2, 1, 'closing', 'x', '2025-02-01T00:00:00.000Z', 0, 0, 0) ON CONFLICT (id) DO UPDATE SET state = excluded.state, starts = excluded.starts, ends = excluded.ends",
-      ),
+      "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES (?, ?, '2025-01-01', '2025-01-31', 'UTC', 1, 2, 1, 'closing', 'x', '2025-02-01T00:00:00.000Z', 0, 0, 0) ON CONFLICT (id) DO UPDATE SET state = excluded.state, starts = excluded.starts, ends = excluded.ends",
       periodId,
       MONTH,
     );

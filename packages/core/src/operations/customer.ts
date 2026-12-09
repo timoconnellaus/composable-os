@@ -9,7 +9,7 @@
 // Staff may start a change of a member's sign-in address (stage 48, ADR 0712), for a member who
 // phones: the code goes to the new address and only the member, signed in, finishes it with
 // me.email.confirm. Staff never see the code and cannot finish it.
-import { dialectSql, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { type RawBuilder, sql } from "kysely";
 import { z } from "zod";
 import { inviteCustomerStatement } from "../customers/accounts.ts";
@@ -57,11 +57,7 @@ export type CustomerAccountItem = z.infer<typeof customerAccountSchema>;
 const SORT = { field: "createdAt", direction: "desc" } as const;
 
 /** A JSON object of `pairs` (key, value, …). */
-const jsonObject = (ctx: HandlerContext, pairs: RawBuilder<unknown>) =>
-  dialectSql(ctx.db, {
-    postgres: () => sql`jsonb_build_object(${pairs})`,
-    sqlite: () => sql`json_object(${pairs})`,
-  });
+const jsonObject = (pairs: RawBuilder<unknown>) => sql`jsonb_build_object(${pairs})`;
 
 /** An instant read out of JSON, as the code carries it (Postgres's `jsonb` writes `+00:00`). */
 const instant = (value: string): string => {
@@ -82,10 +78,10 @@ function accounts(ctx: HandlerContext) {
       "sessions",
     ),
     // At most one open change per account (migration 0990's partial unique index).
-    sql<unknown>`(SELECT ${jsonObject(ctx, sql`'newEmail', x.new_email, 'startedBy', x.started_by, 'createdAt', x.created_at, 'expiresAt', x.expires_at`)} FROM core_customer_email_change x WHERE x.customer_id = c.id AND x.confirmed_at IS NULL AND x.ended_at IS NULL)`.as(
+    sql<unknown>`(SELECT ${jsonObject(sql`'newEmail', x.new_email, 'startedBy', x.started_by, 'createdAt', x.created_at, 'expiresAt', x.expires_at`)} FROM core_customer_email_change x WHERE x.customer_id = c.id AND x.confirmed_at IS NULL AND x.ended_at IS NULL)`.as(
       "email_change",
     ),
-    sql<unknown>`(SELECT ${jsonObject(ctx, sql`'requestedAt', r.requested_at, 'dueAt', r.due_at`)} FROM core_erase_request r WHERE r.customer_id = c.id AND r.status = 'open' ORDER BY r.requested_at DESC LIMIT 1)`.as(
+    sql<unknown>`(SELECT ${jsonObject(sql`'requestedAt', r.requested_at, 'dueAt', r.due_at`)} FROM core_erase_request r WHERE r.customer_id = c.id AND r.status = 'open' ORDER BY r.requested_at DESC LIMIT 1)`.as(
       "erase_request",
     ),
   ]);

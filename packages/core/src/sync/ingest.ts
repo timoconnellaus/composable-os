@@ -12,7 +12,7 @@
 // - suggested contacts (counted once per distinct message) and job-change signals;
 // - sync events for stage 5.
 // Restricted reads never get here: the sync service drops them before building the batch.
-import { type CoreDatabase, dialectSql, jsonColumn, jsonColumnOf } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { type Compilable, type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { enqueueEmbeddings } from "../ai/embedding.ts";
@@ -323,12 +323,7 @@ function countSuggestions(ing: Ingest, key: string, item: EmailItem) {
           oc.column("email").doUpdateSet((eb) => ({
             message_count: eb("core_suggested_contact.message_count", "+", 1),
             name: sql<string | null>`coalesce(core_suggested_contact.name, excluded.name)`,
-            last_seen_at: dialectSql(ing.ctx.db, {
-              postgres: () =>
-                sql<string>`greatest(core_suggested_contact.last_seen_at, excluded.last_seen_at)`,
-              sqlite: () =>
-                sql<string>`max(core_suggested_contact.last_seen_at, excluded.last_seen_at)`,
-            }),
+            last_seen_at: sql<string>`greatest(core_suggested_contact.last_seen_at, excluded.last_seen_at)`,
           })),
         ),
     );

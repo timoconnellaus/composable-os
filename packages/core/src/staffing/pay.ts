@@ -22,7 +22,7 @@
 // - **A person's own totals** (`only`, the owner's decision of 2026-11-24) are these same lines
 //   read for one account.
 
-import { type CoreDatabase, type Dialect, dialectOf, flag, jsonRows } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonRows } from "@composable-os/db";
 import { CompiledQuery, type Kysely, type Selectable, sql } from "kysely";
 import { csvText } from "../csv.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
@@ -278,14 +278,14 @@ const localStamp = (s: number, zone: string) => {
 };
 
 /** The SQL range a period reads on a staffed object's start column (an ISO pre-filter, then exact). */
-function rangeWhere(startsCol: string, range: PeriodRange, dialect: Dialect): string {
+function rangeWhere(startsCol: string, range: PeriodRange): string {
   const c = ident(startsCol);
   const lo = new Date((range.starts - 86_400) * 1000).toISOString();
   const hi = new Date((range.ends + 86_400) * 1000).toISOString();
   return (
     `${c} >= ${literal(lo)} AND ${c} < ${literal(hi)} ` +
-    `AND ${epochSeconds(c, dialect)} >= ${range.starts} ` +
-    `AND ${epochSeconds(c, dialect)} < ${range.ends}`
+    `AND ${epochSeconds(c)} >= ${range.starts} ` +
+    `AND ${epochSeconds(c)} < ${range.ends}`
   );
 }
 
@@ -428,7 +428,7 @@ export async function periodLines(
           ${shape.place ? sql.ref(shape.place) : sql`NULL`} AS place
         FROM ${sql.table(shape.table)}
         WHERE deleted_at IS NULL AND ${sql.ref(shape.state)} IN (${sql.join(def.live.map((s) => sql`${s}`))})
-          AND ${sql.raw(rangeWhere(shape.starts, range, dialectOf(ctx.db)))}
+          AND ${sql.raw(rangeWhere(shape.starts, range))}
           AND ${sql.ref(shape.who)} IS NOT NULL AND ${sql.ref(shape.who)} != ''
           ${whose}
           ${after ? sql`AND (${sql.ref(shape.starts)}, id) > (${after.starts}, ${after.id})` : sql``}
@@ -1146,12 +1146,10 @@ function jsonInsert(
   cols: readonly InsertColumn[],
   rows: readonly Record<string, unknown>[],
 ): CompiledQuery {
-  const postgres = dialectOf(db) === "postgres";
   const values = cols.map(([, key, type]) => {
     const value = `j.value ->> '${key}'`;
     if (type === "bigint") return `CAST(${value} AS bigint)`;
-    if (type !== "text" && postgres) return `CAST(${value} AS ${type})`;
-    return value;
+    return `CAST(${value} AS ${type})`;
   });
   return sql`INSERT INTO ${sql.table(table)} (${sql.raw(cols.map(([c]) => c).join(", "))}) SELECT ${sql.raw(
     values.join(", "),
@@ -1302,10 +1300,8 @@ export function lineInserts(
 }
 
 /** The latest of a date-and-time column, in whole milliseconds since 1970 (0 for none), as SQL. */
-const msOf = (expr: string, dialect: Dialect) =>
-  dialect === "postgres"
-    ? `CAST(coalesce(floor(extract(epoch FROM max(CAST(${expr} AS timestamptz))) * 1000), 0) AS bigint)`
-    : `CAST(coalesce(max((julianday(${expr}) - 2440587.5) * 86400000), 0) AS INTEGER)`;
+const msOf = (expr: string) =>
+  `CAST(coalesce(floor(extract(epoch FROM max(CAST(${expr} AS timestamptz))) * 1000), 0) AS bigint)`;
 
 /**
  * What a period's lines were read from, as integer SQL the lock reads first and then guards in
@@ -1315,32 +1311,32 @@ const msOf = (expr: string, dialect: Dialect) =>
  * whole (`roster_changed`), so a locked period's lines are exactly the roster it locked. Written
  * for `dialect`, the database the queries run on (`dialectOf(ctx.db)`).
  */
-export function periodFingerprint(range: PeriodRange, dialect: Dialect = "sqlite"): string[] {
+export function periodFingerprint(range: PeriodRange): string[] {
   const out: string[] = [];
   for (const shape of staffedShapes()) {
     // Out of the Trash (as the start index is): trashing or restoring one changes the count.
-    const where = `deleted_at IS NULL AND ${rangeWhere(shape.starts, range, dialect)}`;
+    const where = `deleted_at IS NULL AND ${rangeWhere(shape.starts, range)}`;
     const table = ident(shape.table);
     out.push(`SELECT count(*) FROM ${table} WHERE ${where}`);
-    out.push(`SELECT ${msOf("updated_at", dialect)} FROM ${table} WHERE ${where}`);
+    out.push(`SELECT ${msOf("updated_at")} FROM ${table} WHERE ${where}`);
     const def = shape.object.staffed;
     if (def?.who.account && def.who.object) {
       const holder = objectTableOf(def.who.object);
       if (holder) {
         out.push(
-          `SELECT ${msOf("h.updated_at", dialect)} FROM ${ident(holder)} h WHERE h.id IN (SELECT ${ident(shape.who)} FROM ${table} WHERE ${where})`,
+          `SELECT ${msOf("h.updated_at")} FROM ${ident(holder)} h WHERE h.id IN (SELECT ${ident(shape.who)} FROM ${table} WHERE ${where})`,
         );
       }
     }
     const kindObject = kindObjectOf(shape.object);
     const kindTable = kindObject ? objectTableOf(kindObject) : undefined;
-    if (kindTable) out.push(`SELECT ${msOf("updated_at", dialect)} FROM ${ident(kindTable)}`);
+    if (kindTable) out.push(`SELECT ${msOf("updated_at")} FROM ${ident(kindTable)}`);
   }
   out.push(
     `SELECT count(*) FROM core_staff_not_worked WHERE starts >= ${range.starts} AND starts < ${range.ends}`,
-    `SELECT ${msOf("marked_at", dialect)} FROM core_staff_not_worked WHERE starts >= ${range.starts} AND starts < ${range.ends}`,
+    `SELECT ${msOf("marked_at")} FROM core_staff_not_worked WHERE starts >= ${range.starts} AND starts < ${range.ends}`,
     "SELECT count(*) FROM core_staff_pay_basis",
-    `SELECT ${msOf("set_at", dialect)} FROM core_staff_pay_basis`,
+    `SELECT ${msOf("set_at")} FROM core_staff_pay_basis`,
   );
   // Stage 58 step 3 (ADR 0852): the period's time entries (by local date, then exactly by their
   // start), its leave requests (a request spans at most MAX_LEAVE_DAYS, so those starting earlier
@@ -1354,13 +1350,13 @@ export function periodFingerprint(range: PeriodRange, dialect: Dialect = "sqlite
     `AND end_date >= ${literal(range.start)}`;
   out.push(
     `SELECT count(*) FROM core_time_entry WHERE ${entries}`,
-    `SELECT ${msOf("updated_at", dialect)} FROM core_time_entry WHERE ${entries}`,
+    `SELECT ${msOf("updated_at")} FROM core_time_entry WHERE ${entries}`,
     `SELECT count(*) FROM core_leave_request WHERE ${requests}`,
-    `SELECT ${msOf("updated_at", dialect)} FROM core_leave_request WHERE ${requests}`,
+    `SELECT ${msOf("updated_at")} FROM core_leave_request WHERE ${requests}`,
     `SELECT count(*) FROM core_leave_day WHERE date >= ${literal(range.start)} AND date <= ${literal(range.end)}`,
     `SELECT count(*) FROM core_leave_balance_entry WHERE request_id IN (SELECT id FROM core_leave_request WHERE ${requests})`,
-    `SELECT ${msOf("updated_at", dialect)} FROM core_leave_type`,
-    `SELECT ${msOf("updated_at", dialect)} FROM core_extension_settings`,
+    `SELECT ${msOf("updated_at")} FROM core_leave_type`,
+    `SELECT ${msOf("updated_at")} FROM core_extension_settings`,
   );
   return [...new Set(out)];
 }

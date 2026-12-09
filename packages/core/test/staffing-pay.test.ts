@@ -1,17 +1,3 @@
-// Stage 45 step 6 (ADR 0627): pay periods. Who is counted, a period's lines and totals from the
-// roster, the not-worked mark, the lock (refused for every writer and statement shape), reopening
-// and versions, the export, and pay kept from everyone but a person who handles pay. Acceptance
-// criterion 10, and criterion 8's "an AI actor is refused pay tools whatever is granted".
-//
-// The fixture is worked out by hand: a fortnight (the default period) in Sydney from Monday 30
-// March 2026, across the clock change of Sunday 5 April (03:00 daylight time becomes 02:00
-// standard time), with an hourly coach, a per-class coach, a salaried coach and an hourly cleaner;
-// a cancelled class, a class marked not worked, a class taken mid-period, a class type with
-// set-up and pack-down minutes, a duty across midnight, a class across the clock change, and a
-// class whose list someone else took. Every operation is called as a shipped pack's tool run
-// would call it (the extension's account as `ctx.user`, the person as the verified caller).
-// Every clock is injected.
-import { dialectOf, onPostgres } from "@composable-os/db";
 import { type KyselyPlugin, sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { csvText } from "../src/csv.ts";
@@ -1315,7 +1301,7 @@ describe("the lock (criterion 10)", () => {
       "2026-04-20",
     );
     if (!range) throw new Error("no period");
-    const queries = periodFingerprint(range, dialectOf(db));
+    const queries = periodFingerprint(range);
     const ctx = { db: db.query } as never;
     const values = await readFingerprint(ctx, queries);
     await update(KLASS, shifts.K8 as string, { notes: "moved" }, "2026-04-21T00:00:00.000Z");
@@ -1353,9 +1339,7 @@ describe("a person's own totals, a locked period (the owner's decision of 2026-1
 describe("nothing of pay reaches anyone else (criterion 10)", () => {
   it("is in no rec_* view and query.sql cannot read it; no rate or amount is held anywhere", async () => {
     const views = await rawSql.all<{ name: string; sql: string }>(
-      onPostgres(db)
-        ? "SELECT viewname AS name, definition AS sql FROM pg_views WHERE schemaname = current_schema()"
-        : "SELECT name, sql FROM sqlite_master WHERE type = 'view'",
+      "SELECT viewname AS name, definition AS sql FROM pg_views WHERE schemaname = current_schema()",
     );
     for (const v of views) {
       expect(v.sql, v.name).not.toMatch(/core_pay_|core_staff_pay_basis|core_staff_not_worked/);
@@ -1368,9 +1352,7 @@ describe("nothing of pay reaches anyone else (criterion 10)", () => {
       const cols = await rawSql.all<{
         name: string;
       }>(
-        onPostgres(db)
-          ? `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = '${table}'`
-          : `SELECT name FROM pragma_table_info('${table}')`,
+        `SELECT column_name AS name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = '${table}'`,
       );
       for (const c of cols) expect(c.name).not.toMatch(/rate|price|amount|cost|wage|pay_/);
     }

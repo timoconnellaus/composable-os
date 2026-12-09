@@ -20,7 +20,7 @@
 //
 // Staff audience only: nothing here is open to customers or the public.
 
-import { dialectSql, flag, jsonColumn } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { sql } from "kysely";
 import { z } from "zod";
 import { ADJUDICATOR_PRINCIPAL } from "../adjudicator/review.ts";
@@ -1380,14 +1380,8 @@ export const journeySettingsUpdate = defineOperation({
       ctx.db
         .updateTable("core_settings")
         .set({
-          value: dialectSql(ctx.db, {
-            postgres: () => sql<string>`(CASE WHEN jsonb_typeof(value) = 'object' THEN value
+          value: sql<string>`(CASE WHEN jsonb_typeof(value) = 'object' THEN value
               ELSE CAST('{}' AS jsonb) END) || CAST(${patch} AS jsonb)`,
-            sqlite: () =>
-              sql<string>`json_set(CASE WHEN json_valid(value) THEN value ELSE '{}' END, ${sql.join(
-                changes.map(([key, value]) => sql`${`$.${key}`}, json(${JSON.stringify(value)})`),
-              )})`,
-          }),
           updated_at: ctx.now,
           updated_by: ctx.user.id,
         })

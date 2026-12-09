@@ -1,8 +1,7 @@
-// Formula type checker and compiler, to SQLite or to Postgres (stage 67 step 7). One pass over the
-// AST: every node gets a type, and compiles to an expression only once its operands type-check.
-// The Postgres form gives the value the SQLite form gives (a differential test holds the two to the
-// same rows: packages/db/test-postgres/formulas.test.ts); where they cannot agree it says so below
-// (POSTGRES_DIFFERENCES). At the switch the SQLite form goes.
+// Formula type checker and compiler, to Postgres. One pass over the AST: every node gets a type,
+// and compiles to an expression only once its operands type-check. A formula gives the value it
+// gave on SQLite before the switch (stage 67; packages/db/test-postgres/formulas.test.ts holds the
+// answers); where it cannot, it says so below (POSTGRES_DIFFERENCES).
 //
 // Safety: the only SQL text that does not come from this file is the field references, which the
 // host supplies from validated identifiers. Numbers are re-printed from parsed values, strings are
@@ -39,14 +38,6 @@ export interface FormulaEnvironment {
   fields: Record<string, FormulaFieldRef>;
 }
 
-/** The database a formula is compiled for. */
-export type FormulaDialect = "sqlite" | "postgres";
-
-export interface CompileOptions {
-  /** Default `sqlite` until the switch (stage 67 step 14). */
-  dialect?: FormulaDialect;
-}
-
 /**
  * Where a formula's Postgres value differs from its SQLite value, by design or because SQLite's
  * answer could not be matched in one expression. Each is in the differential test.
@@ -63,8 +54,7 @@ export interface CompiledFormula {
   /** The expression's type. A bare `null` formula is refused, so this is never "null". */
   type: Exclude<FormulaType, "null">;
   /**
-   * The expression, for the dialect asked. SQLite: booleans are 0/1 integers, dates ISO-8601
-   * text. Postgres: `boolean`, `date`, `timestamptz` and numbers.
+   * The expression: `boolean`, `date`, `timestamptz` and numbers.
    */
   sql: string;
   /** Field names the formula reads (directly). */
@@ -131,15 +121,13 @@ function unify(a: FormulaType, b: FormulaType): FormulaType | null {
 }
 
 /** Text form of a value, for concatenation: numbers without a trailing ".0". */
-function asText(value: Typed, pg: boolean): string {
+function asText(value: Typed): string {
   switch (value.type) {
     case "text":
       return value.sql;
     case "number": {
       const v = value.sql;
-      if (!pg) {
-        return `(CASE WHEN ${v} = CAST(${v} AS INTEGER) THEN CAST(CAST(${v} AS INTEGER) AS TEXT) ELSE CAST(${v} AS TEXT) END)`;
-      }
+
       // A whole number below 10^15 without its ".0". SQLite writes any other float with 15
       // significant digits when they read back as the same float (0.1 + 0.2 is 0.3), and with 17
       // when they do not; Postgres writes the 15 the same way, and otherwise its shortest exact form
@@ -150,13 +138,11 @@ function asText(value: Typed, pg: boolean): string {
     case "boolean":
       return `(CASE WHEN ${value.sql} IS NULL THEN NULL WHEN ${value.sql} THEN 'true' ELSE 'false' END)`;
     case "null":
-      return pg ? "CAST(NULL AS text)" : "NULL";
+      return "CAST(NULL AS text)";
     case "date":
-      return pg ? `to_char(${value.sql}, 'YYYY-MM-DD')` : value.sql;
+      return `to_char(${value.sql}, 'YYYY-MM-DD')`;
     case "datetime":
-      return pg
-        ? `to_char(${value.sql} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`
-        : value.sql;
+      return `to_char(${value.sql} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
     default:
       return value.sql;
   }
@@ -187,7 +173,6 @@ class Compiler {
   constructor(
     readonly env: FormulaEnvironment,
     readonly resolving: Set<string>,
-    readonly pg: boolean,
   ) {}
 
   expect(node: FormulaNode, allowed: FormulaType[], what: string): Typed {
@@ -203,11 +188,11 @@ class Compiler {
     if (node.kind === "string") {
       if (/^\d{4}-\d{2}-\d{2}$/.test(node.value)) {
         const literal = sqlString(node.value);
-        return { type: "date", sql: this.pg ? `CAST(${literal} AS date)` : literal };
+        return { type: "date", sql: `CAST(${literal} AS date)` };
       }
       if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?Z$/.test(node.value)) {
         const literal = sqlString(node.value);
-        return { type: "datetime", sql: this.pg ? `CAST(${literal} AS timestamptz)` : literal };
+        return { type: "datetime", sql: `CAST(${literal} AS timestamptz)` };
       }
     }
     return this.expect(node, ["date", "datetime"], what);
@@ -215,7 +200,7 @@ class Compiler {
 
   /** Postgres: a value as `type`, where a date meets an instant (its midnight UTC). */
   coerce(value: Typed, type: FormulaType): string {
-    if (this.pg && type === "datetime" && value.type === "date") return pgInstant(value);
+    if (type === "datetime" && value.type === "date") return pgInstant(value);
     return value.sql;
   }
 
@@ -228,7 +213,7 @@ class Compiler {
       case "boolean":
         return {
           type: "boolean",
-          sql: this.pg ? (node.value ? "TRUE" : "FALSE") : node.value ? "1" : "0",
+          sql: node.value ? "TRUE" : "FALSE",
         };
       case "null":
         return { type: "null", sql: "NULL" };
@@ -271,7 +256,7 @@ class Compiler {
         span,
       );
     }
-    const inner = new Compiler(this.env, new Set([...this.resolving, name]), this.pg);
+    const inner = new Compiler(this.env, new Set([...this.resolving, name]));
     let compiled: Typed;
     try {
       compiled = inner.compile(parseFormula(ref.expression));
@@ -294,7 +279,7 @@ class Compiler {
       const right = this.compile(node.right);
       return {
         type: "text",
-        sql: `(coalesce(${asText(left, this.pg)}, '') || coalesce(${asText(right, this.pg)}, ''))`,
+        sql: `(coalesce(${asText(left)}, '') || coalesce(${asText(right)}, ''))`,
       };
     }
     if (op === "+" || op === "-" || op === "*" || op === "/" || op === "%") {
@@ -318,18 +303,15 @@ class Compiler {
         }
       }
       if (op === "/") {
-        const real = this.pg ? "double precision" : "REAL";
+        const real = "double precision";
         return { type: "number", sql: `(CAST(${left.sql} AS ${real}) / NULLIF(${right.sql}, 0))` };
       }
       if (op === "%") {
         // SQLite's % takes the whole part of each side (toward zero) first.
-        if (this.pg) {
-          return {
-            type: "number",
-            sql: `(CAST(trunc(${left.sql}) AS bigint) % NULLIF(CAST(trunc(${right.sql}) AS bigint), 0))`,
-          };
-        }
-        return { type: "number", sql: `(${left.sql} % NULLIF(${right.sql}, 0))` };
+        return {
+          type: "number",
+          sql: `(CAST(trunc(${left.sql}) AS bigint) % NULLIF(CAST(trunc(${right.sql}) AS bigint), 0))`,
+        };
       }
       return { type: "number", sql: `(${left.sql} ${op} ${right.sql})` };
     }
@@ -350,9 +332,7 @@ class Compiler {
     if (common === "datetime" && left.type !== right.type) {
       return {
         type: "boolean",
-        sql: this.pg
-          ? `(${pgInstant(left)} ${sqlOp} ${pgInstant(right)})`
-          : `(julianday(${left.sql}) ${sqlOp} julianday(${right.sql}))`,
+        sql: `(${pgInstant(left)} ${sqlOp} ${pgInstant(right)})`,
       };
     }
     return { type: "boolean", sql: `(${left.sql} ${sqlOp} ${right.sql})` };
@@ -429,7 +409,7 @@ class Compiler {
       }
       case "concat": {
         this.arity(node, name, 1, 20);
-        const parts = args.map((arg) => `coalesce(${asText(this.compile(arg), this.pg)}, '')`);
+        const parts = args.map((arg) => `coalesce(${asText(this.compile(arg))}, '')`);
         return { type: "text", sql: `(${parts.join(" || ")})` };
       }
       case "length":
@@ -438,7 +418,7 @@ class Compiler {
       case "trim": {
         this.arity(node, name, 1, 1);
         const value = this.expect(args[0] as FormulaNode, ["text"], `The argument of ${name}`);
-        const sql = this.pg && value.type === "null" ? "CAST(NULL AS text)" : value.sql;
+        const sql = value.type === "null" ? "CAST(NULL AS text)" : value.sql;
         return { type: name === "length" ? "number" : "text", sql: `${name}(${sql})` };
       }
       case "round": {
@@ -459,24 +439,14 @@ class Compiler {
         // SQLite does, and back to a float.
         return {
           type: "number",
-          sql: this.pg
-            ? `CAST(round(CAST(${value.sql} AS numeric), ${digits}) AS double precision)`
-            : `round(${value.sql}, ${digits})`,
+          sql: `CAST(round(CAST(${value.sql} AS numeric), ${digits}) AS double precision)`,
         };
       }
       case "floor":
       case "ceil": {
         this.arity(node, name, 1, 1);
         const v = this.expect(args[0] as FormulaNode, ["number"], `The argument of ${name}`).sql;
-        if (this.pg) {
-          return { type: "number", sql: `${name}(CAST(${v} AS double precision))` };
-        }
-        // SQLite's math functions are optional, so floor/ceil are built from CAST (truncation).
-        const sql =
-          name === "floor"
-            ? `(CASE WHEN ${v} IS NULL THEN NULL WHEN ${v} >= 0 OR ${v} = CAST(${v} AS INTEGER) THEN CAST(${v} AS INTEGER) ELSE CAST(${v} AS INTEGER) - 1 END)`
-            : `(CASE WHEN ${v} IS NULL THEN NULL WHEN ${v} <= 0 OR ${v} = CAST(${v} AS INTEGER) THEN CAST(${v} AS INTEGER) ELSE CAST(${v} AS INTEGER) + 1 END)`;
-        return { type: "number", sql };
+        return { type: "number", sql: `${name}(CAST(${v} AS double precision))` };
       }
       case "abs": {
         this.arity(node, name, 1, 1);
@@ -488,7 +458,7 @@ class Compiler {
         this.arity(node, name, 2, 20);
         const values = args.map((arg) => this.expect(arg, ["number"], `Arguments of ${name}`));
         const list = values.map((v) => v.sql).join(", ");
-        if (!this.pg) return { type: "number", sql: `${name}(${list})` };
+
         // SQLite's scalar min and max are null when any argument is; least and greatest skip it.
         const anyNull = values.map((v) => `${v.sql} IS NULL`).join(" OR ");
         const fn = name === "min" ? "least" : "greatest";
@@ -498,15 +468,13 @@ class Compiler {
         this.arity(node, name, 0, 0);
         return {
           type: "date",
-          sql: this.pg ? "CAST(now() AT TIME ZONE 'UTC' AS date)" : "date('now')",
+          sql: "CAST(now() AT TIME ZONE 'UTC' AS date)",
         };
       case "now":
         this.arity(node, name, 0, 0);
         return {
           type: "datetime",
-          sql: this.pg
-            ? "date_trunc('milliseconds', now())"
-            : "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
+          sql: "date_trunc('milliseconds', now())",
         };
       case "dateAdd": {
         this.arity(node, name, 3, 3);
@@ -514,30 +482,14 @@ class Compiler {
         const amount = this.expect(args[1] as FormulaNode, ["number"], "dateAdd's amount");
         const unit = this.unit(args[2], name, node.span);
         const n = unit === "week" ? `(${amount.sql}) * 7` : amount.sql;
-        if (this.pg)
-          return { type: date.type === "null" ? "date" : date.type, sql: pgDateAdd(date, n, unit) };
-        const modifier = `printf('%+d ${unit === "week" ? "day" : unit}s', CAST(${n} AS INTEGER))`;
-        const sql =
-          date.type === "date"
-            ? `date(${date.sql}, ${modifier})`
-            : `strftime('%Y-%m-%dT%H:%M:%fZ', ${date.sql}, ${modifier})`;
-        return { type: date.type === "null" ? "date" : date.type, sql };
+        return { type: date.type === "null" ? "date" : date.type, sql: pgDateAdd(date, n, unit) };
       }
       case "dateDiff": {
         this.arity(node, name, 3, 3);
         const start = this.temporal(args[0] as FormulaNode, "dateDiff's start");
         const end = this.temporal(args[1] as FormulaNode, "dateDiff's end");
         const unit = this.unit(args[2], name, node.span);
-        if (this.pg) return { type: "number", sql: pgDateDiff(start, end, unit) };
-        const days = `(julianday(${end.sql}) - julianday(${start.sql}))`;
-        let sql: string;
-        if (unit === "day") sql = `CAST(${days} AS INTEGER)`;
-        else if (unit === "week") sql = `CAST(${days} / 7 AS INTEGER)`;
-        else {
-          const months = `((CAST(strftime('%Y', ${end.sql}) AS INTEGER) * 12 + CAST(strftime('%m', ${end.sql}) AS INTEGER)) - (CAST(strftime('%Y', ${start.sql}) AS INTEGER) * 12 + CAST(strftime('%m', ${start.sql}) AS INTEGER)))`;
-          sql = unit === "month" ? months : `(${months} / 12)`;
-        }
-        return { type: "number", sql };
+        return { type: "number", sql: pgDateDiff(start, end, unit) };
       }
     }
     throw formulaError("formula_unknown_function", `Unknown function "${node.name}"`, node.span);
@@ -586,17 +538,15 @@ function pgDateDiff(start: Typed, end: Typed, unit: DateUnit): string {
 }
 
 /**
- * Parses, type-checks and compiles a formula against the fields of one record, for SQLite or (with
- * `options.dialect`) Postgres. Throws FormulaError (see `issue` for the code and span).
+ * Parses, type-checks and compiles a formula against the fields of one record, for Postgres. Throws FormulaError (see `issue` for the code and span).
  */
 export function compileFormula(
   expression: string,
   env: FormulaEnvironment,
   self?: string,
-  options: CompileOptions = {},
 ): CompiledFormula {
   const ast = parseFormula(expression);
-  const compiler = new Compiler(env, new Set(self ? [self] : []), options.dialect === "postgres");
+  const compiler = new Compiler(env, new Set(self ? [self] : []));
   const result = compiler.compile(ast);
   if (result.type === "null") {
     throw typeError("A formula cannot always be null", ast.span);
@@ -609,10 +559,9 @@ export function checkFormula(
   expression: string,
   env: FormulaEnvironment,
   self?: string,
-  options: CompileOptions = {},
 ): { ok: true; formula: CompiledFormula } | { ok: false; issue: FormulaIssue } {
   try {
-    return { ok: true, formula: compileFormula(expression, env, self, options) };
+    return { ok: true, formula: compileFormula(expression, env, self) };
   } catch (error) {
     if (error instanceof FormulaError) return { ok: false, issue: error.issue };
     throw error;

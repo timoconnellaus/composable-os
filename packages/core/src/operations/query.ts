@@ -11,11 +11,11 @@
 //      prefix (sqlite_, pragma_, core_, x_, _cf_, d1_), and no dangerous functions;
 //   5. only `?` / `?NNN` parameters, bound by D1.
 // The checked SQL then runs wrapped as `SELECT * FROM (\n<sql>\n) LIMIT n+1` under a time limit.
-import { type CoreDatabase, catalogue, numberPlaceholders, onPostgres } from "@composable-os/db";
+import { type CoreDatabase, catalogue, numberPlaceholders } from "@composable-os/db";
 import { databaseFailure } from "@composable-os/db/errors";
 import type { validateQuerySql } from "@composable-os/db/query-sql";
 import { OLD_VIEW_PREFIX, renamedMessage, renamedView, VIEW_PREFIX } from "@composable-os/sdk";
-import { CompiledQuery, type Kysely } from "kysely";
+import type { Kysely } from "kysely";
 import { z } from "zod";
 import { OperationError, ValidationError } from "../errors.ts";
 import { defineOperation } from "../operation.ts";
@@ -531,12 +531,10 @@ function asRejected(module: QuerySqlModule, error: unknown): unknown {
  * `validateReadOnlySql`. Either refuses with a SqlRejectedError.
  */
 export async function checkReadOnlySql(
-  db: Kysely<CoreDatabase>,
   source: string,
   schemaObjects: ReadonlySet<string>,
   maxLength?: number,
 ): Promise<{ parameterCount: number; views: string[] }> {
-  if (!onPostgres(db)) return validateReadOnlySql(source, schemaObjects, maxLength);
   const module = await loadQuerySql();
   try {
     return module.validateQuerySql(postgresQueryText(source), schemaObjects, { maxLength });
@@ -601,55 +599,7 @@ export async function runReadOnlySql(
   limits: { maxRows: number; timeoutMs: number; maxLength?: number },
   schemaObjects?: ReadonlySet<string>,
 ): Promise<ReadOnlySqlResult> {
-  if (onPostgres(db)) {
-    return runReadOnlySqlOnPostgres(db, source, rawParams, limits, schemaObjects);
-  }
-  const checked = validateReadOnlySql(
-    source,
-    schemaObjects ?? (await schemaObjectNames(db)),
-    limits.maxLength,
-  );
-  if (checked.parameterCount !== rawParams.length) {
-    throw new ValidationError(
-      `The query has ${checked.parameterCount} parameter(s) but ${rawParams.length} were given`,
-      { field: "params" },
-    );
-  }
-  const params = rawParams.map((p) => (typeof p === "boolean" ? (p ? 1 : 0) : p));
-  // The newline before `)` ends a trailing `--` comment; parentheses are balanced (checked).
-  const wrapped = `SELECT * FROM (\n${checked.sql}\n) LIMIT ${limits.maxRows + 1}`;
-
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new QueryTimeoutError(limits.timeoutMs)), limits.timeoutMs);
-  });
-  let rows: Record<string, unknown>[];
-  // The race returns as soon as the limit passes on a remote D1. Where the database runs in
-  // the same thread (local dev), the timer cannot fire mid-query, so a late result is refused
-  // too: no result is ever returned after the limit.
-  const started = Date.now();
-  try {
-    const result = await Promise.race([
-      db.executeQuery<Record<string, unknown>>(CompiledQuery.raw(wrapped, params)),
-      timeout,
-    ]);
-    if (Date.now() - started > limits.timeoutMs) throw new QueryTimeoutError(limits.timeoutMs);
-    rows = [...result.rows];
-  } catch (error) {
-    if (error instanceof OperationError) throw error;
-    throw new ValidationError(`The query failed: ${databaseFailure(error).message}`);
-  } finally {
-    clearTimeout(timer);
-  }
-  const truncated = rows.length > limits.maxRows;
-  const page = rows.slice(0, limits.maxRows);
-  return {
-    columns: Object.keys(page[0] ?? {}),
-    rows: page,
-    rowCount: page.length,
-    truncated,
-    views: checked.views,
-  };
+  return runReadOnlySqlOnPostgres(db, source, rawParams, limits, schemaObjects);
 }
 
 export const queryOperations = [querySql] as const;

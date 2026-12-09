@@ -6,7 +6,7 @@
 //
 // Customer facts never live here: they go on the record as a note (ADR 0342 decision 5).
 import { type PendingLine, pendingTailBlock, type TailBlock } from "@composable-os/agent-core";
-import { type CoreDatabase, dialectSql, flag, jsonColumn, jsonColumnOf } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { searchDocs } from "@composable-os/db/search";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
@@ -608,25 +608,13 @@ export async function customersNamedIn(
   const own = new Set(searchTerms(ownName ?? ""));
   const words = searchTerms(nameWords(text).join(" ")).filter((w) => !own.has(w));
   if (!words.length) return { names: [], ids: [] };
-  const hits = await dialectSql<{ object_type: string; record_id: string; title: string }>(db, {
-    postgres: () =>
-      searchDocs({
-        words: words.join(" "),
-        titleOnly: true,
-        prefix: false,
-        every: false,
-        objects: ["person", "organisation"],
-        limit: 50,
-      }),
-    // searchTerms leaves letters and digits only, so no FTS syntax gets through.
-    sqlite: () => sql`
-      SELECT d.object_type, d.record_id, d.title
-      FROM core_search
-      JOIN core_search_docs d ON d.id = core_search.rowid
-      WHERE core_search MATCH ${`title : (${words.map((w) => `"${w}"`).join(" OR ")})`}
-        AND d.object_type IN ('person', 'organisation')
-      LIMIT 50
-    `,
+  const hits = await searchDocs({
+    words: words.join(" "),
+    titleOnly: true,
+    prefix: false,
+    every: false,
+    objects: ["person", "organisation"],
+    limit: 50,
   }).execute(db);
   const line = searchTerms(text).join(" ");
   const names = new Set<string>();
@@ -668,14 +656,11 @@ export async function memoryRefs(
 
 /**
  * The strings of a list as a row source with one text column, `value`, in one bound parameter
- * (D1 caps a statement's parameters at 100): `.selectFrom(textRows(db, refs).as("j"))`.
+ * (one parameter, whatever the count): `.selectFrom(textRows(refs).as("j"))`.
  */
-export function textRows(db: Kysely<CoreDatabase>, values: readonly string[]) {
+export function textRows(values: readonly string[]) {
   const json = JSON.stringify(values);
-  return dialectSql<{ value: string }>(db, {
-    postgres: () => sql`jsonb_array_elements_text(CAST(${json} AS jsonb))`,
-    sqlite: () => sql`json_each(${json})`,
-  });
+  return sql<{ value: string }>`jsonb_array_elements_text(CAST(${json} AS jsonb))`;
 }
 
 /** Queues a line's refs. A line keeps refs it had: a team line's history still holds old text. */
@@ -684,11 +669,11 @@ export function queueMemoryRefs(ctx: HandlerContext, id: string, refs: readonly 
   ctx.write(
     ctx.db
       .insertInto("core_memory_refs")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .columns(["memory_id", "ref"])
       .expression(
         ctx.db
-          .selectFrom(textRows(ctx.db, refs).as("j"))
+          .selectFrom(textRows(refs).as("j"))
           .select([sql<string>`${id}`.as("memory_id"), "j.value as ref"]),
       ),
   );

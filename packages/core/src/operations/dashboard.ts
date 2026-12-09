@@ -5,7 +5,7 @@
 // until they choose another. Widgets run through the query.sql guards with bound named params,
 // row and time limits, and a 60 s Cache API result cache; nothing here writes on read.
 
-import { type CoreDatabase, dialectValue, flag, jsonColumn, onPostgres } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import { type Kysely, type SqlBool, sql } from "kysely";
@@ -101,12 +101,8 @@ export async function shippedDashboards(db: Kysely<CoreDatabase>): Promise<Shipp
     .orderBy("id")
     .execute();
   // On Postgres, the Overview's widgets whose SQL differs (stage 67 step 8); the switch keeps it.
-  const overview = dialectValue(db, {
-    postgres: { ...OVERVIEW_DASHBOARD, spec: OVERVIEW_DASHBOARD_ON_POSTGRES },
-    sqlite: OVERVIEW_DASHBOARD,
-  });
+  const overview = { ...OVERVIEW_DASHBOARD, spec: OVERVIEW_DASHBOARD_ON_POSTGRES };
   const out: ShippedDashboard[] = [{ ...overview, home: false }];
-  const postgres = onPostgres(db);
   for (const row of rows) {
     const manifest = jsonColumn(row.manifest) as {
       dashboards?: Record<string, { title: string; description?: string; home?: boolean }>;
@@ -115,11 +111,9 @@ export async function shippedDashboards(db: Kysely<CoreDatabase>): Promise<Shipp
       const spec = dashboardSpecSchema.safeParse(declared);
       if (!spec.success) continue;
       // On Postgres, a pack's widgets whose SQLite SQL does not run there (stage 67 step 9).
-      const widgets = postgres
-        ? spec.data.widgets.map((w) =>
-            w.sql ? { ...w, sql: packWidgetSqlOnPostgres(row.id, name, w.id, w.sql) } : w,
-          )
-        : spec.data.widgets;
+      const widgets = spec.data.widgets.map((w) =>
+        w.sql ? { ...w, sql: packWidgetSqlOnPostgres(row.id, name, w.id, w.sql) } : w,
+      );
       out.push({
         id: extensionDashboardId(row.id, name),
         title: declared.title,

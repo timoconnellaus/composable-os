@@ -1,12 +1,3 @@
-// record.count: how many live records of an object match a filter, for list totals ("6,000
-// people"). It reads the same rec_* view and compiles the same filter JSON as the object's list
-// operation, so the total always agrees with what the list pages through.
-//
-// D1 bills rows read, and COUNT(*) reads every matching row. The count is therefore capped: it
-// counts at most COUNT_CAP + 1 rows (a LIMITed subquery) and reports `capped` above that, so one
-// call never reads more than ~10k rows however large the table is. Callers cache it per filter
-// (the app keeps it until a write to the object) rather than counting on every page.
-import { dialectOf } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
@@ -56,7 +47,7 @@ export const recordCount = defineOperation({
       .selectFrom(visibleSource(ctx, object))
       .select(sql<number>`1`.as("one"));
     if (input.filter) {
-      matching = matching.where(compileFilter(object, input.filter, alias, dialectOf(ctx.db)));
+      matching = matching.where(compileFilter(object, input.filter, alias));
     }
     const row = await (ctx.db as AnyDb)
       .selectFrom(matching.limit(COUNT_CAP + 1).as("matching"))
@@ -127,7 +118,7 @@ export const recordGroups = defineOperation({
         : sql<null>`CAST(NULL AS integer)`.as("s"),
     ]);
     if (input.filter) {
-      matching = matching.where(compileFilter(object, input.filter, alias, dialectOf(ctx.db)));
+      matching = matching.where(compileFilter(object, input.filter, alias));
     }
     const rows = (await (ctx.db as AnyDb)
       .selectFrom(matching.limit(COUNT_CAP + 1).as("matching"))

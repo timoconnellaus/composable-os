@@ -17,7 +17,7 @@
 // Nothing here can fail for ever: every statement is guarded by what it reads (an insert only where
 // no run is, a removal only of an untouched open run, a close only of an open one), so the triggers
 // that keep a closed run unchanged are never what refuses it.
-import { type CoreDatabase, dialectSql, flag, jsonColumn, typed } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, typed } from "@composable-os/db";
 import { type CompiledQuery, type Kysely, type RawBuilder, sql } from "kysely";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
@@ -299,11 +299,8 @@ export const ticked = (t: { state: TickState } | undefined) =>
 const PER_TICK = 200;
 
 /** An instant column of a declaring object's records as unix seconds. */
-const secondsOf = (db: Kysely<CoreDatabase>, column: RawBuilder<unknown>) =>
-  dialectSql(db, {
-    postgres: () => sql`CAST(floor(extract(epoch FROM CAST(${column} AS timestamptz))) AS bigint)`,
-    sqlite: () => sql`CAST(strftime('%s', ${column}) AS INTEGER)`,
-  });
+const secondsOf = (column: RawBuilder<unknown>) =>
+  sql`CAST(floor(extract(epoch FROM CAST(${column} AS timestamptz))) AS bigint)`;
 
 /** The template's SQL on a declaring object's records (`t`, joined to its holder `v`). */
 function templateOf(d: Declared, joinKind: "JOIN" | "LEFT JOIN") {
@@ -333,8 +330,8 @@ async function needingRuns(
   // By the index on the opening time: from two days back (a long record still open) to a day ahead.
   const lo = iso(now - 3 * 86_400);
   const hi = iso(now + MAKE_AHEAD_SECONDS + 86_400);
-  const opens = secondsOf(db, sql`t.${sql.ref(d.opens)}`);
-  const closes = secondsOf(db, sql`t.${sql.ref(d.closes)}`);
+  const opens = secondsOf(sql`t.${sql.ref(d.opens)}`);
+  const closes = secondsOf(sql`t.${sql.ref(d.closes)}`);
   const rows = await sql<{
     id: string;
     who: string | null;
@@ -384,8 +381,8 @@ async function staleRuns(
   limit: number,
 ): Promise<Stale[]> {
   const { tpl, join } = templateOf(d, "LEFT JOIN");
-  const opens = secondsOf(db, sql`t.${sql.ref(d.opens)}`);
-  const closes = secondsOf(db, sql`t.${sql.ref(d.closes)}`);
+  const opens = secondsOf(sql`t.${sql.ref(d.opens)}`);
+  const closes = secondsOf(sql`t.${sql.ref(d.closes)}`);
   const live = sql`(t.deleted_at IS NULL AND t.${sql.ref(d.state)} IN (${sql.join(
     d.live.map((s) => sql`${s}`),
   )}))`;
@@ -474,12 +471,9 @@ export function closeStatements(
   closers: Record<string, string | null>,
   now: string,
 ): CompiledQuery[] {
-  const s = runStepRows(db);
+  const s = runStepRows();
   // The positions, in order, of the required steps whose latest tick is none or a clear.
-  const positions = dialectSql(db, {
-    postgres: () => sql`coalesce(jsonb_agg(${s.position} ORDER BY ${s.position}), '[]')`,
-    sqlite: () => sql`json_group_array(${s.position})`,
-  });
+  const positions = sql`coalesce(jsonb_agg(${s.position} ORDER BY ${s.position}), '[]')`;
   const missedSteps =
     state === "missed"
       ? sql`(SELECT ${positions} FROM ${s.from}

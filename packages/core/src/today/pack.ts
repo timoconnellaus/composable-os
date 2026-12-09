@@ -23,7 +23,7 @@
 // An item that fails when read is left out for FAILED_ITEM_MS (in the isolate), its error logged
 // once, and listed for admins (`host.unreadable`): one bad item costs one failed statement.
 
-import { dialectValue, jsonColumn } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { clientState } from "../client-scope.ts";
 import { cacheApiWidgetCache, visibilityScope, widgetCacheKey } from "../dashboards/cache.ts";
@@ -233,13 +233,13 @@ export async function visiblePackItem(
   }
   try {
     const today = bindWindow(spec.sql, "today");
-    // The database's own guards: Postgres's validator there, the widget guards on D1.
+    // Postgres's read-only validator.
     const checked = {
-      ...(await checkReadOnlySql(viewer.ctx.db, today.sql, names)),
+      ...(await checkReadOnlySql(today.sql, names)),
       sql: trimmedSql(today.sql),
     };
     const rowsChecked = spec.rows
-      ? await checkReadOnlySql(viewer.ctx.db, bindWindow(spec.rows.sql, "today").sql, names)
+      ? await checkReadOnlySql(bindWindow(spec.rows.sql, "today").sql, names)
       : null;
     const reach = role
       ? roleReach(role, byRole, {
@@ -308,8 +308,7 @@ const scalarOf = (query: string) => `(SELECT value FROM (\n${query}\n) LIMIT 1)`
 /** An array of a statement's values: `json_array` on D1, `jsonb_build_array` on Postgres. */
 type ArrayOf = "json_array" | "jsonb_build_array";
 
-const arrayOf = (db: Viewer["ctx"]["db"]): ArrayOf =>
-  dialectValue(db, { postgres: "jsonb_build_array", sqlite: "json_array" });
+const arrayOf = (): ArrayOf => "jsonb_build_array";
 
 const columnOf = (item: VisiblePackItem, index: number, array: ArrayOf = "json_array") =>
   `${array}(${scalarOf(item.today)}${item.compare ? `, ${scalarOf(item.compare.sql)}` : ""}) AS c${index}`;
@@ -351,7 +350,7 @@ async function runChunk(
   names: ReadonlySet<string>,
 ): Promise<[number, number | null][]> {
   const { ctx } = viewer;
-  const array = arrayOf(ctx.db);
+  const array = arrayOf();
   const sql = `SELECT ${chunk.map((item, i) => columnOf(item, i, array)).join(", ")}`;
   const uses = Math.max(...chunk.map((i) => i.uses));
   const params = paramsOf(viewer.windows).slice(0, uses);
@@ -446,7 +445,7 @@ export async function packItemValues(
   const names = await schemaNames(viewer.ctx.db);
   const out: PlacedItem[] = [];
   const results = await Promise.all(
-    chunksOf(items, arrayOf(viewer.ctx.db)).map(async (chunk) => {
+    chunksOf(items, arrayOf()).map(async (chunk) => {
       try {
         return { chunk, values: await runChunk(viewer, chunk, names) };
       } catch {

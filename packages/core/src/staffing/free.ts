@@ -14,7 +14,7 @@
 // Bounded: at most 31 days and 20 providers a call, in a fixed number of reads however many
 // times, claims or hours there are (a statement count holds it, staffing-free.test.ts).
 // The database still decides a race: the claims' triggers refuse whichever batch commits second.
-import { type CoreDatabase, dialectOf, flag, jsonList } from "@composable-os/db";
+import { flag, jsonList } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { sortedJson } from "../ai/sorted-json.ts";
 import { addDaysToDate } from "../automations/cron.ts";
@@ -383,8 +383,8 @@ export async function freeTimes(ctx: HandlerContext, query: FreeQuery): Promise<
   const endsCol = columnOf(object, def.ends);
   const stateCol = columnOf(object, states?.field);
   if (query.client && clientCol && startsCol && endsCol && stateCol) {
-    const s = sql.raw(epochSeconds(startsCol, dialectOf(ctx.db)));
-    const e = sql.raw(epochSeconds(endsCol, dialectOf(ctx.db)));
+    const s = sql.raw(epochSeconds(startsCol));
+    const e = sql.raw(epochSeconds(endsCol));
     const rows = await sql<{ starts: number; ends: number }>`
       SELECT ${s} AS starts, ${e} AS ends FROM ${sql.table(table)}
       WHERE ${sql.ref(clientCol)} = ${query.client} AND deleted_at IS NULL
@@ -606,7 +606,7 @@ export async function assertOnFreeTime(
   // The client's other bookings, again inside the batch: the read above cannot see one another
   // batch commits meanwhile (migration 1092).
   const client = open.client ? text(after[open.client]) : null;
-  if (client && !ctx.simulation) ctx.write(clientGuard(ctx.db, object, id, client, starts, ends));
+  if (client && !ctx.simulation) ctx.write(clientGuard(object, id, client, starts, ends));
 }
 
 /**
@@ -615,7 +615,6 @@ export async function assertOnFreeTime(
  * each other commit one at most.
  */
 function clientGuard(
-  db: Kysely<CoreDatabase>,
   object: ObjectDefinition,
   id: string | null,
   client: string,
@@ -625,8 +624,8 @@ function clientGuard(
   const def = object.staffed as NonNullable<ObjectDefinition["staffed"]>;
   const table = objectTableOf(object.name) as string;
   const col = (f: string | undefined) => columnOf(object, f) as string;
-  const s = epochSeconds(col(def.starts), dialectOf(db));
-  const e = epochSeconds(col(def.ends), dialectOf(db));
+  const s = epochSeconds(col(def.starts));
+  const e = epochSeconds(col(def.ends));
   return CompiledQuery.raw(
     `INSERT INTO core_client_guard (object_type, record_id, clashes) SELECT ?, ?, count(*) FROM ${table} ` +
       `WHERE ${col(def.open?.client)} = ? AND deleted_at IS NULL AND ${col(object.states?.field)} IN (${def.live.map(literal).join(", ")}) ` +
