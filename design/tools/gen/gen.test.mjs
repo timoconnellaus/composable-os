@@ -2220,6 +2220,25 @@ describe("a screen from its frame", () => {
     expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
   });
 
+  it("takes a website frame's page from below the site's header, a dialog drawn at one width open at both", () => {
+    // The gym's member website: SiteHeader (the website's) over the product file's page part; the
+    // leave dialog was drawn on the desk only, the late one on both.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "27770",
+      phone: "28332",
+      name: "MyBookingsView",
+      page: true,
+      literal: true,
+      states: "leave=27450,late=27290,late@phone=28461",
+      out: "packs/bookings/blocks/bookings-timetable/my-bookings-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).not.toContain("SiteHeader");
+    expect(r.code).toMatch(/\{\(leave \|\| late\) && \(/);
+    expect(r.code).toContain("<Dialog open>");
+  });
+
   it("opens a desk's dialog and a phone's sheet each at its own width, with the design's words", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",
