@@ -6,10 +6,29 @@ import type { TrainingProfileViewProps } from "./training-profile.tsx";
 export const fixture = {
   /** Frame 184435. */
   main: {
-    radarChartAxes: ["Strength","Power","Muscle","Muscular endurance","Conditioning","Aerobic endurance","Skill","Mobility","Stability and balance"],
-    radarChartIntended: { label: "Goals need", values: [1,0.02,0.33,0.02,0.33,0.02,1,1,0.33] },
-    radarChartEarlier: { label: "8 weeks before", values: [1.1,0.02,0.35,0.02,0.1,0.02,0.45,0.2,0.15] },
-    radarChartCurrent: { label: "Last 8 weeks", values: [1.1,0.02,0.3,0.02,0.15,0.02,0.55,0.15,0.2] },
+    radarChartAxes: [
+      "Strength",
+      "Power",
+      "Muscle",
+      "Muscular endurance",
+      "Conditioning",
+      "Aerobic endurance",
+      "Skill",
+      "Mobility",
+      "Stability and balance",
+    ],
+    radarChartIntended: {
+      label: "Goals need",
+      values: [1, 0.02, 0.33, 0.02, 0.33, 0.02, 1, 1, 0.33],
+    },
+    radarChartEarlier: {
+      label: "8 weeks before",
+      values: [1.1, 0.02, 0.35, 0.02, 0.1, 0.02, 0.45, 0.2, 0.15],
+    },
+    radarChartCurrent: {
+      label: "Last 8 weeks",
+      values: [1.1, 0.02, 0.3, 0.02, 0.15, 0.02, 0.55, 0.15, 0.2],
+    },
     summary: "The Athlete · member since Mon 3 Aug · coach Tess Walker",
     personName: "Nina Kowalski",
     facts: "No progress in 6 weeks",
