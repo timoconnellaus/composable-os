@@ -3,7 +3,7 @@
 // operation's output shape. A frames check draws the screen with each (design/frames.json).
 import { createElement } from "react";
 import type { ScanCodeViewProps } from "./scan.tsx";
-import cameraUrl from "./scan-camera.svg";
+import { cameraUrl } from "./scan-camera.ts";
 
 // The camera's picture, as the frame draws it (exported from the design): the app's camera goes here.
 const scanCamera = createElement("img", { src: cameraUrl, alt: "", style: { width: "100%" } });
