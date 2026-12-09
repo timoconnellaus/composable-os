@@ -40,7 +40,6 @@ export interface MyMembershipAppViewProps {
   cancelMembershipLine: ComponentProps<typeof BackHeader>["line"];
   cancelMembershipBack: ComponentProps<typeof BackHeader>["onBack"];
   noMembershipAction: ComponentProps<typeof EmptyState>["action"];
-  noMembershipLine: ComponentProps<typeof EmptyState>["line"];
   cancelMembershipPress2: ComponentProps<typeof Button>["onPress"];
 }
 
@@ -62,7 +61,6 @@ export function MyMembershipAppView({
   cancelMembershipLine,
   cancelMembershipBack,
   noMembershipAction,
-  noMembershipLine,
   cancelMembershipPress2,
 }: MyMembershipAppViewProps) {
   return (
@@ -241,7 +239,7 @@ export function MyMembershipAppView({
                 <View style={{ alignSelf: "stretch" }}>
                   <EmptyState
                     title={"No membership" /* TODO-words */}
-                    line={noMembershipLine}
+                    line={"21 Day Reset finished Sun 6 Dec." /* TODO-words */}
                     action={noMembershipAction}
                   />
                 </View>

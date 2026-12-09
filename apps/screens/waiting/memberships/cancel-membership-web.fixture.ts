@@ -10,10 +10,12 @@ export const fixture = {
     value2: "4 of $65.00",
     value3: "Cancelled",
     membershipName: "The Athlete",
+    weeks: 4,
   },
   /** Frame 103052. */
   mainPhone: {
     membershipName: "The Athlete",
+    weeks: 4,
     value: "Today, Tue 8 Dec",
     value2: "4 of $65.00",
     value3: "Cancelled",

@@ -11,40 +11,16 @@ const pattern = createElement("img", { src: patternUrl, width: 168, height: 168,
 export const fixture = {
   /** Frame 82871. */
   main: {
-    texts: [
-      {
-        id: "1",
-        code: "482 915",
-        size: "title",
-        tone: "default",
-      },
-      {
-        id: "2",
-        code: "New code in 18 seconds",
-        size: "small",
-        tone: "muted",
-      },
-    ],
+    code: "482 915",
+    seconds: 18,
     detail: "Set",
     pattern,
     bookingsLine: "5:30 pm Handstands",
   },
   /** Frame 82873. */
   noSignal: {
-    texts: [
-      {
-        id: "1",
-        code: "482 915",
-        size: "title",
-        tone: "default",
-      },
-      {
-        id: "2",
-        code: "New code in 18 seconds",
-        size: "small",
-        tone: "muted",
-      },
-    ],
+    code: "482 915",
+    seconds: 18,
     detail: "Set",
     pattern,
     bookingsLine: "5:30 pm Handstands",

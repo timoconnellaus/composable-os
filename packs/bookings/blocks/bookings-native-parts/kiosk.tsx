@@ -6,16 +6,16 @@ import { theme } from "../native-base/theme.ts";
 
 export interface KioskProps {
   gymName: string;
-  content?: ReactNode;
+  screen?: ReactNode;
 }
 
-export function Kiosk({ gymName, content }: KioskProps) {
+export function Kiosk({ gymName, screen }: KioskProps) {
   return (
     <View style={styles.root}>
       <Text size="title" tone="default" weight="semibold">
         {gymName}
       </Text>
-      <View style={styles.content}>{content}</View>
+      <View style={styles.screen}>{screen}</View>
     </View>
   );
 }
@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.background,
     overflow: "hidden",
   },
-  content: {
+  screen: {
     flexDirection: "column",
     gap: 32,
     justifyContent: "center",

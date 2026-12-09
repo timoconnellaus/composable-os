@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { theme } from "./theme.ts";
 
 export interface PinDotsProps {
-  entered?: "0" | "2" | "4";
+  entered?: "0" | "2" | "4" | "1" | "3";
 }
 
 export function PinDots({ entered = "0" }: PinDotsProps) {
@@ -11,13 +11,25 @@ export function PinDots({ entered = "0" }: PinDotsProps) {
     <View style={styles.root}>
       <View style={[styles.dot, entered === "0" && styles.dot2, entered !== "0" && styles.dot3]} />
       <View
-        style={[styles.dot4, entered === "0" && styles.dot42, entered !== "0" && styles.dot43]}
+        style={[
+          styles.dot4,
+          (entered === "0" || entered === "1") && styles.dot42,
+          (entered === "2" || entered === "4" || entered === "3") && styles.dot43,
+        ]}
       />
       <View
-        style={[styles.dot5, entered !== "4" && styles.dot52, entered === "4" && styles.dot53]}
+        style={[
+          styles.dot5,
+          (entered === "0" || entered === "2" || entered === "1") && styles.dot52,
+          (entered === "4" || entered === "3") && styles.dot53,
+        ]}
       />
       <View
-        style={[styles.dot6, entered !== "4" && styles.dot62, entered === "4" && styles.dot63]}
+        style={[
+          styles.dot6,
+          (entered === "0" || entered === "2" || entered === "1") && styles.dot62,
+          (entered === "4" || entered === "3") && styles.dot63,
+        ]}
       />
     </View>
   );

@@ -6,6 +6,7 @@ import type { ComponentProps } from "react";
 
 export interface CancelMembershipWebViewProps {
   membershipName: string;
+  weeks: number;
   value: string;
   value2: string;
   value3: string;
@@ -15,6 +16,7 @@ export interface CancelMembershipWebViewProps {
 
 export function CancelMembershipWebView({
   membershipName,
+  weeks,
   value,
   value2,
   value3,
@@ -28,7 +30,7 @@ export function CancelMembershipWebView({
           <PageHeader
             className="self-stretch max-md:hidden"
             title={"Cancel membership" /* TODO-words */}
-            description={"4 weeks' notice" /* TODO-words */}
+            description={`${weeks} weeks' notice` /* TODO-words */}
             count={false}
             back={
               <PageBack href={pageHeaderHref}>
@@ -40,7 +42,7 @@ export function CancelMembershipWebView({
           <PageHeader
             className="self-stretch md:hidden"
             title={"Cancel membership" /* TODO-words */}
-            description={"4 weeks' notice" /* TODO-words */}
+            description={`${weeks} weeks' notice` /* TODO-words */}
             count={false}
             back={
               <PageBack href={pageHeaderHref}>

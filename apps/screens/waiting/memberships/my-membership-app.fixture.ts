@@ -8,7 +8,6 @@ import type { MyMembershipAppViewProps } from "./my-membership-app.tsx";
 const lines = {
   accountLine: "$65 a week",
   cancelMembershipLine: "4 weeks' notice",
-  noMembershipLine: "21 Day Reset finished Sun 6 Dec.",
   noMembershipAction: { label: "See memberships", onPress: () => undefined },
 };
 

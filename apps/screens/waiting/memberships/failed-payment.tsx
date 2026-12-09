@@ -60,6 +60,7 @@ export interface FailedPaymentViewProps {
   textLinkToChangeCardPress?: Partial<ComponentProps<typeof Button>>;
   endMembershipPress?: Partial<ComponentProps<typeof Button>>;
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
+  sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
 export function FailedPaymentView({
@@ -90,6 +91,7 @@ export function FailedPaymentView({
   textLinkToChangeCardPress,
   endMembershipPress,
   pageHeaderHref,
+  sheetOnOpenChange,
 }: FailedPaymentViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -289,7 +291,7 @@ export function FailedPaymentView({
         </div>
       </div>
       <AtWidth phone={false}>
-        <Sheet open>
+        <Sheet open onOpenChange={sheetOnOpenChange}>
           <SheetContent side="right" showCloseButton>
             <SheetHeader>
               <SheetTitle>{personName2}</SheetTitle>

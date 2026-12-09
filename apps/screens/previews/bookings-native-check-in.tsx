@@ -31,10 +31,8 @@ export default function Preview() {
   return (
     <MyCodeView
       pattern={<SampleCode size={168} />}
-      texts={[
-        { id: "code", code: "4829 1573", size: "title", tone: "default" },
-        { id: "next", code: "New code in 18 seconds", size: "small", tone: "muted" },
-      ]}
+      code="4829 1573"
+      seconds={18}
       detail=""
       bookingsLine="6:00 pm Strength"
       bookingsBack={none}

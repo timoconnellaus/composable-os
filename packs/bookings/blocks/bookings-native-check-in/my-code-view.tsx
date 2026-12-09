@@ -9,17 +9,11 @@ import { Screen } from "../native-base/screen.tsx";
 import { Text } from "../native-base/text.tsx";
 import { theme } from "../native-base/theme.ts";
 
-export interface MyCodeViewText {
-  id: string;
-  code: string;
-  size: NonNullable<ComponentProps<typeof Text>["size"]>;
-  tone: NonNullable<ComponentProps<typeof Text>["tone"]>;
-}
-
 export interface MyCodeViewProps {
   noSignal?: boolean;
   pattern: ReactNode;
-  texts: MyCodeViewText[];
+  code: string;
+  seconds: number;
   detail: string;
   bookingsLine: ComponentProps<typeof BackHeader>["line"];
   bookingsBack: ComponentProps<typeof BackHeader>["onBack"];
@@ -29,7 +23,8 @@ export interface MyCodeViewProps {
 export function MyCodeView({
   noSignal = false,
   pattern,
-  texts,
+  code,
+  seconds,
   detail,
   bookingsLine,
   bookingsBack,
@@ -54,11 +49,12 @@ export function MyCodeView({
                   <View style={styles.code}>
                     <View style={styles.pattern}>{pattern}</View>
                   </View>
-                  {texts.map((text) => (
-                    <Text key={text.id} size={text.size} tone={text.tone} weight="regular">
-                      {text.code}
-                    </Text>
-                  ))}
+                  <Text size="title" tone="default" weight="regular">
+                    {code}
+                  </Text>
+                  <Text size="small" tone="muted" weight="regular">{
+                    `New code in ${seconds} seconds` /* TODO-words */
+                  }</Text>
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <List>
@@ -200,19 +196,8 @@ export function MyCodeScreen({
     <MyCodeView
       noSignal={code.error instanceof NetworkError}
       pattern={own ? <Qr value={own.payload} size={168} /> : null}
-      texts={
-        own
-          ? [
-              { id: "code", code: codeDigits(own.payload), size: "title", tone: "default" },
-              {
-                id: "next",
-                code: `New code in ${seconds ?? 30} seconds` /* TODO-words */,
-                size: "small",
-                tone: "muted",
-              },
-            ]
-          : []
-      }
+      code={own ? codeDigits(own.payload) : ""}
+      seconds={seconds ?? 30}
       detail=""
       bookingsLine={nextClassLine(mine.data?.bookings, now)}
       bookingsBack={onBack}
