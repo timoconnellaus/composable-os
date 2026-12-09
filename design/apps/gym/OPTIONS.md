@@ -191,7 +191,7 @@ gives its last phase.
 Two ways, and no others. The coach builds it in the builder: "New program" on the list opens an
 empty program (`a-new-program.png`). Or the assistant writes it: the coach asks in the assistant
 panel, or an agent adds it over MCP, and it arrives as a draft with To check first
-(`asking-the-assistant.png`, then `builder.png`; both in `ai-draft.png`). A draft the assistant
+(`asking-the-assistant.png`, then `builder.png`). A draft the assistant
 wrote shows its own words for an item it could not finish, under "The assistant wrote"
 (`to-check-no-sets.png`, `to-check-not-in-the-bank.png`). There is no import and no way to bring
 in a document.
@@ -247,6 +247,42 @@ new ones are for staff only.
   `add-a-goal-app.png`); the profile says which.
 - **Coaches** (`coaches.png`): gaps and cover risk in words, then what each coach programs and
   coaches by type, beside how many members have a goal of that type.
+
+### Reporting, redrawn against the owner's checklist (2026-12-09)
+
+- **Radars lead.** Picture (training types, body areas), Coverage (the whole timetable), a member's
+  profile (last 8 weeks, the 8 before, what the goals need) and Coaches (the gym's coaching against
+  members' goals, then one for each coach) open with a radar. Bars and tables stay under them as
+  detail. The ticks on the bars went: the radar carries the comparison, and one fact has one mark.
+- **Intended balance is a level,** none, light, some or main, for each training type and body area
+  (decision 17). The editor, the Intended column and the gaps all say the level. A program's
+  share is drawn against it on one scale: main is a quarter of the sets or more.
+- **Load is one chart:** sets as columns, the heaviest set as a line over them with its own numbers.
+  Week 4 is an ease-off week: a grey column here, a shaded column in Weeks, its own phase in the
+  builder.
+- **Types by week is shaded by the sets,** with a row for the weeks that assess.
+- **The planned uses are lists on the pages they belong to,** not new places: classes and programs
+  for a member's goals and her step changes on the profile; members' goals against the timetable
+  and results by program on Coverage; who to develop or hire on Coaches. The assistant's check of a
+  draft is its own screen; a member's results over time is a screen in the app.
+- **Coaches is for admins and the staff they grant it to** (decision 18). Nothing on the screen says
+  so: the slice is not shown to anyone else.
+- **An assessment records** reps, time, a weight, the step reached, a distance in cm, or a photo.
+
+### Progress photos (stage 93 step 3a)
+
+- A section of its own on the Programs page; pictures `programs/progress-photos-*.png`.
+- **A photo is a kind of assessment,** set in the builder like one ("A photo item"). It writes no
+  result, so no chart, list, report, TV screen or assistant answer shows that one exists.
+- **The member:** the item in a session, a consent step before the first photo, the camera with the
+  last photo of the same test laid over it, Photos by test, one photo (who took it, who sees it,
+  share with one coach or stop, compare, delete), comparing two dates with their results, and
+  deleting, which says it is for good.
+- **The coach:** the camera is in the app. A photo is sent as it is taken and nothing is kept on
+  the phone; with no signal the camera does not take one. A coach sees only what is shared with
+  them, and can delete a photo they took while it is still shared.
+- A pose is a grey figure (`Native / Photo`, `Native / Camera`): the pictures hold no person.
+- The member's app is dark in the Ghetto Movement brand, so the dark state is every member screen.
 
 ### The exercise bank
 
