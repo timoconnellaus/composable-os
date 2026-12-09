@@ -54,7 +54,7 @@ export function writeSampleWords() {
     .map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`);
   writeFileSync(
     join(SCREENS, "gen-proof/words.ts"),
-    `// The proof's words: the design's sample text for each key (written by design/tools/gen/proof.mjs).\nconst WORDS: Record<string, string> = {\n${lines.join("\n")}\n};\n\nexport function t(key: string): string {\n  return WORDS[key] ?? key;\n}\n`,
+    `// The proof's words: the design's sample text for each key (written by design/tools/gen/proof.mjs).\n// Words with data in them name each value {name}, filled from the values given (stage 94's t(key, params)).\nconst WORDS: Record<string, string> = {\n${lines.join("\n")}\n};\n\nexport function t(key: string, values?: Record<string, string | number>): string {\n  const words = WORDS[key] ?? key;\n  if (!values) return words;\n  return words.replace(/\\{([A-Za-z_]\\w*)\\}/g, (said, name: string) =>\n    name in values ? String(values[name]) : said,\n  );\n}\n`,
   );
 }
 

@@ -354,7 +354,15 @@ parallel).
   roster imports the Jobs pack's week parts (move them to the shared parts in step 4); the Button
   link draws no icon for `icon-touch`.
 
-- **Step 2** — not built — needs: step 1 — Tradies: the Jobs office (work orders, properties, agencies, job reports, invoices, Home, settings)
+- **Step 2** — in progress — branch `stage/screens-2` — Tradies: the Jobs office (work orders, properties, agencies, job reports, invoices, Home, settings)
+  (built locally to da0bc8da6; generator fixes on `stage/screens-2-gen`). Generated views: work orders,
+  a work order, properties, agencies, Jobs settings (`packs/jobs/blocks/jobs-*`); 75 of 95 frames match
+  (worst 46.0%, the job report's old design). Wired: Work orders (`WorkOrders`, the pack's
+  `workOrders` screen gated by `jobSummary`) over the Jobs client's `record.list` reads (open jobs
+  by stage, `workOrderGroups`); its new-order sheet waits on agency and property choices. Waiting
+  (`apps/screens/waiting/jobs`, no operation yet): agency-statement, approval-email-again, invoice-over, invoices, job-report-email, job-report, no-invoices, paid-invoices, tenant-texted, unpaid-invoices, visits-agreed, visits-emailed, visits-no-answer, visits-not-contacted, visits-texted, visits-to-arrange, work-order-from-email, work-order-over-limit. TODO-words: 1028. Found: step 3's
+  `JobsHooks` named no hook (fixed, 914e998b9); design fixes sent (TodayTile on the agency phone, the
+  job report's edit fields, PageHeader back on invoices, dark invoices on the old layout).
 
 - **Step 3** — in progress — branch `stage/screens-3` — Tradies: scheduling. Built (7117a9a91,
   b65636eba, bc86ddad2, fd668c5f4): the day by van, a Jobs block `jobs-schedule` (`ScheduleDay`,

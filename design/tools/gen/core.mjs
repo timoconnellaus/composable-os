@@ -204,11 +204,20 @@ export function createContext(doc, opts) {
         : (opts.webRoles ?? tokens.webColours()),
     // The phone's shadows are the theme's own (theme.shadow), read when a layer has one.
     shadows: opts.platform === "native" ? (opts.nativeShadows ?? null) : null,
-    // The layers a press lands on (--press), by layer name; "root" is the part itself.
+    // The layers a press lands on (--press), by layer name; "root" is the part itself. One given
+    // a name (root=onPress) takes only the handler, a prop of that name (the part's API is named
+    // for what it does, not for its layer).
     press: new Set(
       String(opts.press ?? "")
         .split(",")
-        .filter(Boolean),
+        .filter(Boolean)
+        .map((p) => p.split("=")[0]),
+    ),
+    pressNames: new Map(
+      String(opts.press ?? "")
+        .split(",")
+        .filter((p) => p.includes("="))
+        .map((p) => p.split("=")),
     ),
     // The text layers a person types in (--edit), by layer name: each takes its field from a prop.
     edit: new Set(
@@ -1552,6 +1561,21 @@ function pressOf(ctx, el, layer) {
   if (ctx.mode !== "component" || !ctx.press.has(layer)) return;
   const native = ctx.platform === "native";
   if (native && el.tag === "text") return;
+  const named = ctx.pressNames?.get(layer);
+  if (named) {
+    el.press = addProp(ctx, named, {
+      type: native ? 'PressableProps["onPress"]' : 'PressProps["onClick"]',
+      optional: true,
+      design: "what pressing it does",
+    });
+    el.pressHandler = true;
+    if (native) addImport(ctx, "react-native", "PressableProps", true);
+    else {
+      addImport(ctx, WEB_PRESSABLE, "Pressable");
+      addImport(ctx, WEB_PRESSABLE, "PressProps", true);
+    }
+    return;
+  }
   el.press = addProp(ctx, `${layer}Press`, {
     type: native ? 'Omit<PressableProps, "style" | "children">' : "PressProps",
     optional: true,
@@ -1956,6 +1980,13 @@ function buildPart(ctx, n, el, parentLayout) {
         if (!(prop in placed))
           fault(ctx, "link-incomplete", n, `"${info.name}"'s link has no {${prop}} for the slot`);
         values[prop] = { expr: givenProp(ctx, camel(prop)) };
+        continue;
+      }
+      // A part of the library leaves what a nested part's slot holds to its caller, as it does the
+      // nested part's other properties: the sample in the slot (an ErrorState's "Try again") is a
+      // picture of a use, not words of the part's own.
+      if (ctx.mode === "component" && ctx.doc.file?.endsWith("library.figcraft")) {
+        values[prop] = { expr: "…" };
         continue;
       }
       const frame = mirrors.find(
@@ -2498,7 +2529,7 @@ function mirrorChain(doc, k) {
 
 /** The parts a person types in or chooses with: a screen gives each its value and its change. */
 const INPUT =
-  /^(Input|Textarea|Select|SelectTrigger|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP)$/;
+  /^(Input|Textarea|Select|SelectTrigger|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP|SetCell)$/;
 
 /**
  * What an input holds, for its prop's name: the last word of its Field's label key, else of its

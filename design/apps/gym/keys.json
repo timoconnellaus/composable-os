@@ -690,8 +690,8 @@
       "Check-in opens 3:30 pm": "{line}",
       "Classes": "gym.bookings.classes",
       "Today": "gym.timetable.title",
-      "Wed 9 Dec": "{day}",
-      "Wed 9 Dec · 2 on the waitlist": "{day}"
+      "Wed 9 Dec": "{line}",
+      "Wed 9 Dec · 2 on the waitlist": "{line}"
     },
     "Bookings / Today, front desk": {
       "4": "{count}",
@@ -6818,6 +6818,8 @@
       "Stop": "gym.training.stop"
     },
     "Today's training / Change a set": {
+      "4": "{reps}",
+      "8": "{effort}",
       "67.5": "{weight}",
       "@Native / Tab: Account": "gym.app.tab.account",
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
@@ -7360,12 +7362,5 @@
     "114004": "{status}",
     "115701": "{status}"
   },
-  "fills": {
-    "Components / Hero": {
-      " / Hero / image=picture #0": {
-        "image": "bee9d0edb11b05b0ab1fb3e8a0acd38ebe5ba6fc24c5f09ccf92281646dba6d1",
-        "mode": "fill"
-      }
-    }
-  }
+  "fills": {}
 }
