@@ -121,6 +121,7 @@ export interface WorkOrderViewProps {
   what5: string;
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
+  dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
 export function WorkOrderView({
@@ -183,6 +184,7 @@ export function WorkOrderView({
   what5,
   recordHeaderBackHref,
   itemSheetOnOpenChange,
+  dialogOnOpenChange,
 }: WorkOrderViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -611,6 +613,7 @@ export function WorkOrderView({
         <AtWidth phone>
           <ItemSheet
             open
+            onOpenChange={itemSheetOnOpenChange}
             onOpenChange={itemSheetOnOpenChange}
             title={"Ask Marcus Reid to go over the limit" /* TODO-words */}
             description={description}
@@ -1715,7 +1718,7 @@ export function WorkOrderView({
       </>
       {askOver && (
         <AtWidth phone={false}>
-          <Dialog open>
+          <Dialog open onOpenChange={dialogOnOpenChange}>
             <DialogContent showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Ask Marcus Reid to go over the limit" /* TODO-words */}</DialogTitle>

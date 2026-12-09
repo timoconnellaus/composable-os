@@ -58,6 +58,7 @@ export interface TimetableViewProps {
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   actionPress?: Partial<ComponentProps<typeof Button>>;
   className: string;
+  dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
 export function TimetableView({
@@ -68,6 +69,7 @@ export function TimetableView({
   cancelPress,
   actionPress,
   className,
+  dialogOnOpenChange,
 }: TimetableViewProps) {
   return (
     <div className="flex flex-col gap-6 md:px-40 md:pt-8 md:pb-12 items-start overflow-hidden max-md:px-4 max-md:pt-5 max-md:pb-8">
@@ -162,7 +164,7 @@ export function TimetableView({
       </>
       {open && (
         <AtWidth phone={false}>
-          <Dialog open>
+          <Dialog open onOpenChange={dialogOnOpenChange}>
             <DialogContent showCloseButton>
               <DialogHeader>
                 <DialogTitle>{className}</DialogTitle>

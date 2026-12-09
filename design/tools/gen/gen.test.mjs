@@ -794,7 +794,7 @@ describe("parts and overlays", () => {
       { connect: [sheet] },
     );
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('<Sheet open side="right" />');
+    expect(r.code).toContain('<Sheet open onOpenChange={sheetOnOpenChange} side="right" />');
     expect(r.code).not.toContain("DialogOverlay");
   });
   it("placed by position in a layout are the part open", () => {
@@ -816,7 +816,7 @@ describe("parts and overlays", () => {
       { connect: [sheet] },
     );
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('<Sheet open side="left" />');
+    expect(r.code).toContain('<Sheet open onOpenChange={sheetOnOpenChange} side="left" />');
   });
   it("drawn over a frame's shell are kept with its page (--page), the part open", () => {
     const r = gen(
@@ -849,7 +849,7 @@ describe("parts and overlays", () => {
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('t("trade.roster.title")');
-    expect(r.code).toContain('<Sheet open side="right" />');
+    expect(r.code).toContain('<Sheet open onOpenChange={sheetOnOpenChange} side="right" />');
     expect(r.code).not.toContain("DialogOverlay");
     expect(r.code).not.toContain("shell");
   });
@@ -2164,7 +2164,7 @@ describe("a screen from its frame", () => {
       states: "log=108664",
       out: "packs/programs/blocks/programs-coach-client/client-session-view.tsx",
     });
-    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open>/);
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open onOpenChange=\{\w+\}>/);
     expect(r.code).not.toMatch(/<Sheet className=/);
   });
 
@@ -2273,7 +2273,8 @@ describe("a screen from its frame", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).not.toContain("SiteHeader");
     expect(r.code).toMatch(/\{\(leave \|\| late\) && \(/);
-    expect(r.code).toContain("<Dialog open>");
+    // Open as the frame draws it, and closed by its X or Escape through the screen's handler.
+    expect(r.code).toMatch(/<Dialog open onOpenChange=\{\w+OnOpenChange\}>/);
   });
 
   it("opens a desk's dialog and a phone's sheet each at its own width, with the design's words", () => {

@@ -46,6 +46,7 @@ export interface MyBookingsViewProps {
   actionPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress2?: Partial<ComponentProps<typeof Button>>;
   state: string;
+  dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
 export function MyBookingsView({
@@ -62,6 +63,7 @@ export function MyBookingsView({
   actionPress,
   cancelPress2,
   state,
+  dialogOnOpenChange,
 }: MyBookingsViewProps) {
   return (
     <div className="flex flex-col gap-6 md:px-40 md:pt-8 md:pb-12 items-start overflow-hidden max-md:px-4 max-md:pt-5 max-md:pb-8">
@@ -181,7 +183,7 @@ export function MyBookingsView({
         <>
           {leave && (
             <AtWidth phone={false}>
-              <Dialog open>
+              <Dialog open onOpenChange={dialogOnOpenChange}>
                 <DialogContent showCloseButton>
                   <DialogHeader>
                     <DialogTitle>{"Leave the Bodyweight waitlist?" /* TODO-words */}</DialogTitle>
@@ -211,7 +213,7 @@ export function MyBookingsView({
           )}
           {!leave && (
             <AtWidth phone={false}>
-              <Dialog open>
+              <Dialog open onOpenChange={dialogOnOpenChange}>
                 <DialogContent showCloseButton>
                   <DialogHeader>
                     <DialogTitle>
@@ -242,7 +244,7 @@ export function MyBookingsView({
             </AtWidth>
           )}
           <AtWidth phone>
-            <Dialog open>
+            <Dialog open onOpenChange={dialogOnOpenChange}>
               <DialogContent showCloseButton>
                 <DialogHeader>
                   <DialogTitle>{"Cancel Handstands, today 5:30 pm?" /* TODO-words */}</DialogTitle>

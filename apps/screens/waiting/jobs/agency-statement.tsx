@@ -124,6 +124,7 @@ export interface AgencyStatementViewProps {
   timelineEntries2: AgencyStatementViewTimelineEntry2[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
+  dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
 export function AgencyStatementView({
@@ -173,6 +174,7 @@ export function AgencyStatementView({
   timelineEntries2,
   recordHeaderBackHref,
   itemSheetOnOpenChange,
+  dialogOnOpenChange,
 }: AgencyStatementViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -384,6 +386,7 @@ export function AgencyStatementView({
       <AtWidth phone>
         <ItemSheet
           open
+          onOpenChange={itemSheetOnOpenChange}
           onOpenChange={itemSheetOnOpenChange}
           title={"Statement for Cooks River Realty" /* TODO-words */}
           footer={
@@ -925,7 +928,7 @@ export function AgencyStatementView({
       )}
       {!emailed && (
         <AtWidth phone={false}>
-          <Dialog open>
+          <Dialog open onOpenChange={dialogOnOpenChange}>
             <DialogContent showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Statement for Cooks River Realty" /* TODO-words */}</DialogTitle>

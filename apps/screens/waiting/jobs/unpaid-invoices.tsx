@@ -117,6 +117,7 @@ export interface UnpaidInvoicesViewProps {
   count3: number;
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
   selectTriggerChildren?: ReactNode;
+  dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
 
 export function UnpaidInvoicesView({
@@ -165,6 +166,7 @@ export function UnpaidInvoicesView({
   count3,
   pageHeaderHref,
   selectTriggerChildren,
+  dialogOnOpenChange,
 }: UnpaidInvoicesViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -787,7 +789,7 @@ export function UnpaidInvoicesView({
       )}
       {recordPayment && (
         <AtWidth phone={false}>
-          <Dialog open>
+          <Dialog open onOpenChange={dialogOnOpenChange}>
             <DialogContent showCloseButton>
               <DialogHeader>
                 <DialogTitle>{"Record a payment for INV‑1019" /* TODO-words */}</DialogTitle>
