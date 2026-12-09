@@ -6,7 +6,7 @@
       "language": "react",
       "name": "Alert",
       "source": "packages/ui/src/components/alert.tsx",
-      "template": "<Alert variant={variant}>{icon ? \"<CircleAlertIcon />\" : \"\"}<AlertTitle>{title}</AlertTitle><AlertDescription>{description}</AlertDescription></Alert>"
+      "template": "<Alert variant={variant}>{icon ? \"<CircleAlertIcon />\" : \"\"}<AlertTitle>{title}</AlertTitle><AlertDescription>{description}</AlertDescription>{hasAction ? \"<AlertAction>\" : \"\"}{action}{hasAction ? \"</AlertAction>\" : \"\"}</Alert>"
     },
     {
       "component": "AlertDialog",
@@ -26,30 +26,41 @@
     },
     {
       "component": "AppHeader",
-      "importPath": "#/routes/_app",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
       "name": "AppHeader",
-      "notes": "Not exported: the header FullLayout draws.",
-      "source": "apps/app/src/routes/_app.tsx",
-      "template": "<AppHeader />"
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<AppHeader search={…} build={…} askAI={…} notificationBell={…} userMenu={…} />"
     },
     {
       "component": "AppSidebar",
-      "importPath": "#/components/app-sidebar",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
       "name": "AppSidebar",
-      "notes": "The menu is the caller's places (places.mine); each entry is a SidebarMenuButton.",
-      "source": "apps/app/src/components/app-sidebar.tsx",
-      "template": "<AppSidebar />"
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<AppSidebar productName={productName} menu={menu} />"
     },
     {
       "component": "AppSidebar / phone",
-      "importPath": "#/components/app-sidebar",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
-      "name": "AppSidebar",
-      "notes": "Under 768px the Sidebar is a Sheet from the left, 18rem wide; entries are 44px.",
-      "source": "apps/app/src/components/app-sidebar.tsx",
-      "template": "<AppSidebar />"
+      "name": "AppSidebarPhone",
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<AppSidebarPhone productName={productName} menu={menu} />"
+    },
+    {
+      "component": "AssistantMessage",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/assistant-message",
+      "name": "AssistantMessage",
+      "template": "<AssistantMessage from={from} text={text} under={under} />",
+      "source": "packages/ui/src/components/assistant-message.tsx",
+      "values": {
+        "from": {
+          "you": "you",
+          "assistant": "assistant"
+        }
+      }
     },
     {
       "component": "Avatar",
@@ -108,6 +119,72 @@
       "template": "<Badge variant={variant}>{label}</Badge>"
     },
     {
+      "component": "Bar",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/bar-chart",
+      "name": "Bar",
+      "template": "<Bar tone={tone} share=… />",
+      "source": "packages/ui/src/components/bar-chart.tsx",
+      "notes": "share is the bar's length as a share of its track (0 to 1); the design resizes the instance. thin draws it 4 tall (a bar to compare with, or in a BarCell). In a LegendKey it takes className=\"w-4\".",
+      "values": {
+        "tone": {
+          "main": "main",
+          "quiet": "quiet",
+          "strong": "strong"
+        }
+      }
+    },
+    {
+      "component": "BarCell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/bar-chart",
+      "name": "BarCell",
+      "template": "<BarCell value={value}{hasValue ? \"\" : \" hasValue={false}\"} bar={bar} />",
+      "source": "packages/ui/src/components/bar-chart.tsx",
+      "notes": "The bar slot takes a Bar with its share; BarCell draws it thin."
+    },
+    {
+      "component": "BarChart",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/bar-chart",
+      "name": "BarChart",
+      "template": "<BarChart label=… columns={columns} overlay={overlay} />",
+      "source": "packages/ui/src/components/bar-chart.tsx",
+      "notes": "label names the chart to a screen reader. barHeight is the tallest bar in pixels (120)."
+    },
+    {
+      "component": "BarColumn",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/bar-chart",
+      "name": "BarColumn",
+      "template": "<BarColumn tone={tone} value={value} label={label} mark={mark}{hasMark ? \" hasMark\" : \"\"} share=… />",
+      "source": "packages/ui/src/components/bar-chart.tsx",
+      "notes": "share is the bar's height as a share of the chart's tallest bar (0 to 1); the design sets the instance's height.",
+      "values": {
+        "tone": {
+          "main": "main",
+          "quiet": "quiet",
+          "strong": "strong"
+        }
+      }
+    },
+    {
+      "component": "BoardCard",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/board",
+      "name": "BoardCard",
+      "template": "<BoardCard attention={attention} fact1={fact1} fact2={fact2} hasAttention={hasAttention} hasFact1={hasFact1} hasFact2={hasFact2} hasLine={hasLine} line={line} title={title} />",
+      "source": "packages/ui/src/components/board.tsx"
+    },
+    {
+      "component": "BoardColumn",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/board",
+      "name": "BoardColumn",
+      "template": "<BoardColumn cards={cards} label={label} />",
+      "source": "packages/ui/src/components/board.tsx"
+    },
+    {
       "component": "Button",
       "importPath": "@composable-os/ui/components/button",
       "language": "react",
@@ -117,12 +194,11 @@
     },
     {
       "component": "CandidateRow",
-      "importPath": "packs/rostering/blocks/rostering-week/assign",
+      "importPath": "./packs/rostering/blocks/rostering-week/parts.tsx",
       "language": "react",
-      "name": "Assign",
-      "notes": "One person in the assign panel.",
-      "source": "packs/rostering/blocks/rostering-week/assign.tsx",
-      "template": "<Assign rostering={…} shift={shift} … />"
+      "name": "CandidateRow",
+      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
+      "template": "<CandidateRow kind={kind} name={name} />"
     },
     {
       "component": "Card",
@@ -131,6 +207,14 @@
       "name": "Card",
       "source": "packages/ui/src/components/card.tsx",
       "template": "<Card><CardHeader><CardTitle>{title}</CardTitle><CardDescription>{description}</CardDescription>{action ? \"<CardAction>…</CardAction>\" : \"\"}</CardHeader><CardContent>…</CardContent>{footer ? \"<CardFooter>…</CardFooter>\" : \"\"}</Card>"
+    },
+    {
+      "component": "Chart pair",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "ChartPair",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<ChartPair>{content}</ChartPair>"
     },
     {
       "component": "ChartContainer",
@@ -194,7 +278,7 @@
       "language": "react",
       "name": "CommandGroup",
       "source": "packages/ui/src/components/command.tsx",
-      "template": "<CommandGroup heading={heading}>\n  <CommandItem>…</CommandItem>\n</CommandGroup>"
+      "template": "<CommandGroup heading={heading}>{items}</CommandGroup>"
     },
     {
       "component": "CommandInput",
@@ -229,6 +313,33 @@
       "template": "<CommandShortcut>{label}</CommandShortcut>"
     },
     {
+      "component": "ContentsGroup",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/contents",
+      "name": "ContentsGroup",
+      "template": "<ContentsGroup label={label} rows={rows} />",
+      "source": "packages/ui/src/components/contents.tsx"
+    },
+    {
+      "component": "ContentsRow",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/contents",
+      "name": "ContentsRow",
+      "template": "<ContentsRow level={level} state={state} detail={detail} hasDetail={hasDetail} title={title} />",
+      "source": "packages/ui/src/components/contents.tsx",
+      "values": {
+        "level": {
+          "top": "top",
+          "inner": "inner"
+        },
+        "state": {
+          "rest": "rest",
+          "open": "open",
+          "current": "current"
+        }
+      }
+    },
+    {
       "component": "CountryPicker",
       "importPath": "@composable-os/ui/components/place-inputs",
       "language": "react",
@@ -238,55 +349,90 @@
     },
     {
       "component": "DataTable",
-      "importPath": "#/components/data-table/data-table",
+      "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
       "name": "DataTable",
-      "source": "apps/app/src/components/data-table/data-table.tsx",
-      "template": "<DataTable object={…} label=\"…\" queryKey={…} fetchPage={…} columns={…} sort={…} onSortChange={…} />"
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<DataTable selectable={selectable} heads={heads} rows={rows} selectionBar={…} />"
     },
     {
       "component": "DataTableCell",
-      "importPath": "#/components/data-table/data-table",
+      "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
-      "name": "DataTable",
-      "notes": "A cell of DataTable (DefaultCell or a renderCell).",
-      "source": "apps/app/src/components/data-table/data-table.tsx",
-      "template": "<DataTable … />"
+      "name": "DataTableCell",
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<DataTableCell content={content} value={value} />"
     },
     {
       "component": "DataTableHead",
-      "importPath": "#/components/data-table/data-table",
+      "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
-      "name": "DataTable",
-      "notes": "A column heading of DataTable.",
-      "source": "apps/app/src/components/data-table/data-table.tsx",
-      "template": "<DataTable … />"
+      "name": "DataTableHead",
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<DataTableHead sort={sort} label={label} />"
+    },
+    {
+      "component": "DataTableNumberCell",
+      "importPath": "@composable-os/ui/components/data-table",
+      "language": "react",
+      "name": "DataTableNumberCell",
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<DataTableNumberCell />"
     },
     {
       "component": "DataTableRow",
-      "importPath": "#/components/data-table/data-table",
+      "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
-      "name": "DataTable",
-      "notes": "A row of DataTable.",
-      "source": "apps/app/src/components/data-table/data-table.tsx",
-      "template": "<DataTable … />"
+      "name": "DataTableRow",
+      "notes": "A row of a data table: its cells are its children, one for each of the table's columns.",
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<DataTableRow state={state} selectable={selectable}>{cells}</DataTableRow>",
+      "values": {
+        "state": {
+          "default": "default",
+          "hover": "default",
+          "selected": "selected",
+          "active": "active"
+        }
+      }
     },
     {
       "component": "DayColumn",
-      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "importPath": "./packs/rostering/blocks/rostering-week/parts.tsx",
       "language": "react",
-      "name": "RosterWeek",
-      "notes": "One day of the roster week.",
-      "source": "packs/rostering/blocks/rostering-week/week.tsx",
-      "template": "<RosterWeek rostering={rostering} />"
+      "name": "DayColumn",
+      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
+      "template": "<DayColumn day={day} shifts={shifts} />"
+    },
+    {
+      "component": "DayHead",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/schedule",
+      "name": "DayHead",
+      "template": "<DayHead today={today} day={day} load={load} />",
+      "source": "packages/ui/src/components/schedule.tsx",
+      "values": {
+        "today": {
+          "false": "false",
+          "true": "true"
+        }
+      }
+    },
+    {
+      "component": "DayNote",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/schedule",
+      "name": "DayNote",
+      "template": "<DayNote label={label} />",
+      "source": "packages/ui/src/components/schedule.tsx"
     },
     {
       "component": "DetailItem",
-      "importPath": "#/components/record/details-parts",
+      "importPath": "@composable-os/ui/components/record",
       "language": "react",
-      "name": "Item",
-      "source": "apps/app/src/components/record/details-parts.tsx",
-      "template": "<Item label={label}>{value}</Item>"
+      "name": "DetailItem",
+      "source": "packages/ui/src/components/record.tsx",
+      "template": "<DetailItem label={label} value={value} />"
     },
     {
       "component": "Dialog",
@@ -294,7 +440,7 @@
       "language": "react",
       "name": "DialogContent",
       "source": "packages/ui/src/components/dialog.tsx",
-      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
+      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
     },
     {
       "component": "DialogClose",
@@ -314,12 +460,20 @@
       "template": "<DialogOverlay />"
     },
     {
+      "component": "DriveSegment",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/schedule",
+      "name": "DriveSegment",
+      "template": "<DriveSegment label={label} />",
+      "source": "packages/ui/src/components/schedule.tsx"
+    },
+    {
       "component": "DropdownMenu",
       "importPath": "@composable-os/ui/components/dropdown-menu",
       "language": "react",
       "name": "DropdownMenuContent",
       "source": "packages/ui/src/components/dropdown-menu.tsx",
-      "template": "<DropdownMenuContent>\n  <DropdownMenuLabel>My account</DropdownMenuLabel>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem><UserIcon />Profile<DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuItem><CreditCardIcon />Billing<DropdownMenuShortcut>⌘B</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuCheckboxItem checked>Show archived</DropdownMenuCheckboxItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuSub><DropdownMenuSubTrigger><UsersIcon />Invite people</DropdownMenuSubTrigger></DropdownMenuSub>\n  <DropdownMenuItem disabled><LogOutIcon />Log out<DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem variant=\"destructive\"><Trash2Icon />Delete list</DropdownMenuItem>\n</DropdownMenuContent>"
+      "template": "<DropdownMenuContent>{items}</DropdownMenuContent>"
     },
     {
       "component": "DropdownMenuCheckboxItem",
@@ -399,15 +553,15 @@
       "language": "react",
       "name": "EmptyState",
       "source": "packages/ui/src/components/empty-state.tsx",
-      "template": "<EmptyState title={title}{has description ? \" description=…\" : \"\"}{action ? \" action=…\" : \"\"} />"
+      "template": "<EmptyState title={title}{icon ? \" icon=…\" : \"\"}{has description ? \" description=…\" : \"\"}{action ? \" action=…\" : \"\"} />"
     },
     {
       "component": "ErrorState",
-      "importPath": "#/components/empty-state",
+      "importPath": "@composable-os/ui/components/error-state",
       "language": "react",
       "name": "ErrorState",
-      "source": "apps/app/src/components/empty-state.tsx",
-      "template": "<ErrorState title=\"…\" error={error} onRetry={…} />"
+      "source": "packages/ui/src/components/error-state.tsx",
+      "template": "<ErrorState />"
     },
     {
       "component": "Field",
@@ -474,12 +628,73 @@
       "template": "<FieldTitle>{title}</FieldTitle>"
     },
     {
+      "component": "Gym shell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceShell",
+      "source": "packages/ui/src/components/slice-shell.tsx",
+      "notes": "The gym's shell: SliceShell with the product's name, slices, menus and tabs, which the app reads from the host.",
+      "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />"
+    },
+    {
+      "component": "HeatCell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/heat-map",
+      "name": "HeatCell",
+      "template": "<HeatCell level=… value={value} />",
+      "source": "packages/ui/src/components/heat-map.tsx",
+      "notes": "level is a number, 0 to 4: level={3}.",
+      "values": {
+        "level": {
+          "0": "0",
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4"
+        }
+      }
+    },
+    {
+      "component": "HourRow",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/schedule",
+      "name": "HourRow",
+      "template": "<HourRow hour={hour} />",
+      "source": "packages/ui/src/components/schedule.tsx"
+    },
+    {
+      "component": "InlineEdit",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/inline-edit",
+      "name": "InlineEdit",
+      "template": "<InlineEdit size={size} state={state} value={value} />",
+      "source": "packages/ui/src/components/inline-edit.tsx",
+      "values": {
+        "size": {
+          "title": "title",
+          "text": "text"
+        },
+        "state": {
+          "rest": "rest",
+          "editing": "editing"
+        }
+      }
+    },
+    {
       "component": "Input",
       "importPath": "@composable-os/ui/components/input",
       "language": "react",
       "name": "Input",
       "source": "packages/ui/src/components/input.tsx",
       "template": "<Input placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+    },
+    {
+      "component": "InsertPoint",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/inline-edit",
+      "name": "InsertPoint",
+      "template": "<InsertPoint label={label} />",
+      "source": "packages/ui/src/components/inline-edit.tsx"
     },
     {
       "component": "Item",
@@ -495,7 +710,7 @@
       "language": "react",
       "name": "ItemButton",
       "source": "packages/ui/src/components/item.tsx",
-      "template": "<ItemButton{pressed ? \" aria-pressed\" : \"\"}{disabled ? \" disabled\" : \"\"}><ItemContent><ItemTitle>{title}</ItemTitle>{has description ? \"<ItemDescription>…</ItemDescription>\" : \"\"}</ItemContent>{chevron ? \"<ChevronRightIcon />\" : \"\"}</ItemButton>"
+      "template": "<ItemButton variant={variant} size={size}{pressed ? \" aria-pressed\" : \"\"}{disabled ? \" disabled\" : \"\"}><ItemContent><ItemTitle>{title}</ItemTitle>{has description ? \"<ItemDescription>…</ItemDescription>\" : \"\"}</ItemContent>{chevron ? \"<ChevronRightIcon />\" : \"\"}</ItemButton>"
     },
     {
       "component": "ItemMedia",
@@ -504,6 +719,14 @@
       "name": "ItemMedia",
       "source": "packages/ui/src/components/item.tsx",
       "template": "<ItemMedia variant={variant}><CalendarIcon /></ItemMedia>"
+    },
+    {
+      "component": "ItemSheet",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/item-sheet",
+      "name": "ItemSheet",
+      "template": "<ItemSheet open={…} onOpenChange={…} title={title} description={description} footer={footer}>{content}</ItemSheet>",
+      "source": "packages/ui/src/components/item-sheet.tsx"
     },
     {
       "component": "Kbd",
@@ -530,31 +753,126 @@
       "template": "<Label htmlFor=\"…\">{label}</Label>"
     },
     {
-      "component": "ListToolbar",
-      "importPath": "#/components/layout/page-layout",
+      "component": "Legend mark dashed",
       "language": "react",
-      "name": "PageLayout",
-      "notes": "The toolbar row of a list page (PageLayout's toolbar prop).",
-      "source": "apps/app/src/components/layout/page-layout.tsx",
-      "template": "toolbar={\n  <>\n    <FilterBuilder … />\n    <div className=\"flex-1\" />\n    <ViewTypeSwitcher info={info} view={view} />\n    <ColumnPicker … />\n  </>\n}"
+      "importPath": "@composable-os/ui/components/radar-chart",
+      "name": "RadarMark",
+      "source": "packages/ui/src/components/radar-chart.tsx",
+      "template": "<RadarMark shape=\"intended\" />"
+    },
+    {
+      "component": "Legend mark grey",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "LineMark",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<LineMark tone=\"grey\" />"
+    },
+    {
+      "component": "Legend mark line",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "LineMark",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<LineMark tone=\"line\" />"
+    },
+    {
+      "component": "Legend mark second",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/radar-chart",
+      "name": "RadarMark",
+      "source": "packages/ui/src/components/radar-chart.tsx",
+      "template": "<RadarMark shape=\"earlier\" />"
+    },
+    {
+      "component": "LegendKey",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/bar-chart",
+      "name": "LegendKey",
+      "template": "<LegendKey mark={mark} label={label} />",
+      "source": "packages/ui/src/components/bar-chart.tsx",
+      "notes": "mark takes the mark as the chart draws it: <Bar className=\"w-4\" />, or a RadarMark for a radar's line."
+    },
+    {
+      "component": "Line chart / Bodyweight, heaviest set",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "LineChart",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<LineChart label=… points=… />",
+      "notes": "The points are data: each {label, value}."
+    },
+    {
+      "component": "ListAndItem",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/list-and-item",
+      "name": "ListAndItem",
+      "template": "<ListAndItem listWidth={listWidth} item={item} list={list} />",
+      "source": "packages/ui/src/components/list-and-item.tsx",
+      "values": {
+        "listWidth": {
+          "wide": "wide",
+          "narrow": "narrow",
+          "full": "full"
+        }
+      }
+    },
+    {
+      "component": "ListToolbar",
+      "importPath": "@composable-os/ui/components/page-layout",
+      "language": "react",
+      "name": "ListToolbar",
+      "source": "packages/ui/src/components/page-layout.tsx",
+      "template": "<ListToolbar filters={filters} views={views} />"
+    },
+    {
+      "component": "MeasureRow",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/bar-chart",
+      "name": "MeasureRow",
+      "template": "<MeasureRow label={label} marks={marks} value={value} />",
+      "source": "packages/ui/src/components/bar-chart.tsx",
+      "notes": "marks takes a Bar, a thin quiet Bar to compare with, and a Tick for a target."
+    },
+    {
+      "component": "MessageDraft",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/messages",
+      "name": "MessageDraft",
+      "template": "<MessageDraft actions={actions} attached={attached} hasAttached={hasAttached} hasSubject={hasSubject} subject={subject} text={text} to={to} />",
+      "source": "packages/ui/src/components/messages.tsx"
+    },
+    {
+      "component": "MoneyLine",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/paper",
+      "name": "MoneyLine",
+      "template": "<MoneyLine kind={kind} amount={amount} detail={detail} hasDetail={hasDetail} what={what} />",
+      "source": "packages/ui/src/components/paper.tsx",
+      "values": {
+        "kind": {
+          "line": "line",
+          "subtotal": "subtotal",
+          "total": "total"
+        }
+      }
     },
     {
       "component": "Native / BackHeader",
       "importPath": "./native-base/back-header.tsx",
       "language": "react",
       "name": "BackHeader",
-      "notes": "action (one press across from the way back) is not drawn.",
       "source": "blocks/native-base/back-header.tsx",
-      "template": "<BackHeader back={back} onBack={…} title={title}{hasLine ? \" line=…\" : \"\"} />"
+      "template": "<BackHeader back={back} onBack={…} title={title}{hasLine ? \" line=…\" : \"\"}{hasAction ? \" action=…\" : \"\"} />"
     },
     {
       "component": "Native / Button",
       "importPath": "./native-base/button.tsx",
       "language": "react",
       "name": "Button",
-      "notes": "variant=quiet is the quiet prop; state=busy is busy; state=disabled is disabled; size=large is size=\"large\".",
+      "notes": "variant=quiet is the quiet prop and variant=destructive the destructive prop; state=busy is busy; state=disabled is disabled; size=large is size=\"large\".",
       "source": "blocks/native-base/button.tsx",
-      "template": "<Button label={label}{variant ? \" quiet\" : \"\"}{size ? \" size=…\" : \"\"} onPress={…} />",
+      "template": "<Button label={label}{variant ? \" quiet\" : \"\"}{variant ? \" destructive\" : \"\"}{size ? \" size=…\" : \"\"} onPress={…} />",
       "values": {
         "size": {
           "large": "large"
@@ -567,7 +885,7 @@
       "language": "react",
       "name": "DatePickerField",
       "source": "blocks/native-base/date-picker.tsx",
-      "template": "<DatePickerField mode=\"date\" label=… caption={caption} value=… onSave={…} />"
+      "template": "<DatePickerField mode={mode} label=… caption={caption} value=… onSave={…} />"
     },
     {
       "component": "Native / EmptyState",
@@ -731,7 +1049,7 @@
       "language": "react",
       "name": "List",
       "source": "blocks/native-base/list.tsx",
-      "template": "<List empty={empty}>…</List>"
+      "template": "<List empty={empty}>{rows}</List>"
     },
     {
       "component": "Native / Row",
@@ -747,7 +1065,7 @@
       "language": "react",
       "name": "Screen",
       "source": "blocks/native-base/screen.tsx",
-      "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>…</Screen>"
+      "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>{body}</Screen>"
     },
     {
       "component": "Native / Scrim",
@@ -789,9 +1107,11 @@
       "importPath": "./native-base/tab-bar.tsx",
       "language": "react",
       "name": "TabBar",
-      "notes": "One entry of TabBar's tabs. icon (lucide) is optional and is not drawn in the designs.",
+      "notes": "One entry of TabBar's tabs, an object: its key is the design's, or the last part of the instance's word key. icon (lucide) is optional and is not drawn in the designs.",
       "source": "blocks/native-base/tab-bar.tsx",
-      "template": "{ key: …, label: {label} }"
+      "template": "{ key: {key}, label: {label} }",
+      "entry": true,
+      "supersedes": "{ key: …, label: {label} }"
     },
     {
       "component": "Native / TabBar",
@@ -808,24 +1128,237 @@
       "language": "react",
       "name": "Text",
       "source": "blocks/native-base/text.tsx",
-      "template": "<Text{tone}>{text}</Text>"
+      "template": "<Text size={size} tone={tone} weight={weight}>{text}</Text>",
+      "supersedes": "<Text{tone}>{text}</Text>"
+    },
+    {
+      "component": "NowLine",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/schedule",
+      "name": "NowLine",
+      "template": "<NowLine time={time} />",
+      "source": "packages/ui/src/components/schedule.tsx"
+    },
+    {
+      "component": "OptionCard",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/option-card",
+      "name": "OptionCard",
+      "template": "<OptionCard control={control} kind={kind} line={line} title={title} />",
+      "source": "packages/ui/src/components/option-card.tsx",
+      "values": {
+        "control": {
+          "radio": "radio",
+          "check": "check"
+        },
+        "kind": {
+          "open": "open",
+          "chosen": "chosen",
+          "blocked": "blocked"
+        }
+      }
+    },
+    {
+      "component": "OutlineBody",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/outline",
+      "name": "OutlineBody",
+      "template": "<OutlineBody content={content} />",
+      "source": "packages/ui/src/components/outline.tsx"
+    },
+    {
+      "component": "OutlineGroup",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/outline",
+      "name": "OutlineGroup",
+      "template": "<OutlineGroup hasNote={hasNote} label={label} note={note} rows={rows} />",
+      "source": "packages/ui/src/components/outline.tsx"
+    },
+    {
+      "component": "OutlineRow",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/outline",
+      "name": "OutlineRow",
+      "template": "<OutlineRow state={state} tone={tone} facts={facts} hasFacts={hasFacts} hasMore={hasMore} hasNote={hasNote} hasNoteFor={hasNoteFor} hasTag={hasTag} hasUnder={hasUnder} label={label} note={note} noteFor={noteFor} tag={tag} title={title} under={under} />",
+      "source": "packages/ui/src/components/outline.tsx",
+      "values": {
+        "state": {
+          "rest": "rest",
+          "selected": "selected"
+        },
+        "tone": {
+          "plain": "plain",
+          "check": "check"
+        }
+      }
+    },
+    {
+      "component": "OutlineSubRow",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/outline",
+      "name": "OutlineSubRow",
+      "template": "<OutlineSubRow facts={facts} label={label} title={title} />",
+      "source": "packages/ui/src/components/outline.tsx"
+    },
+    {
+      "component": "OutlineText",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/outline",
+      "name": "OutlineText",
+      "template": "<OutlineText text={text} />",
+      "source": "packages/ui/src/components/outline.tsx"
     },
     {
       "component": "PageCount",
-      "importPath": "#/components/layout/page-layout",
+      "importPath": "@composable-os/ui/components/page-header",
       "language": "react",
       "name": "PageCount",
-      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "source": "packages/ui/src/components/page-header.tsx",
       "template": "<PageCount value={value} />"
     },
     {
       "component": "PageHeader",
-      "importPath": "#/components/layout/page-layout",
+      "importPath": "@composable-os/ui/components/page-layout",
       "language": "react",
-      "name": "PageLayout",
-      "notes": "The header region of PageLayout; tabs and toolbar are its tabs and toolbar props.",
-      "source": "apps/app/src/components/layout/page-layout.tsx",
-      "template": "<PageLayout title={title} description={description} actions={…}>\n  …\n</PageLayout>"
+      "name": "PageHeader",
+      "notes": "The page's head; PageLayout draws it above the page's body.",
+      "source": "packages/ui/src/components/page-layout.tsx",
+      "template": "<PageHeader title={title} description={description} count={…} titleAddon={titleAddon} back={…} actions={…} tabs={tabs} toolbar={toolbar} />"
+    },
+    {
+      "component": "PaneActions",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/list-and-item",
+      "name": "PaneActions",
+      "template": "<PaneActions layout={layout} content={content} />",
+      "source": "packages/ui/src/components/list-and-item.tsx",
+      "values": {
+        "layout": {
+          "row": "row",
+          "stacked": "stacked"
+        }
+      }
+    },
+    {
+      "component": "PaneHeading",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/list-and-item",
+      "name": "PaneHeading",
+      "template": "<PaneHeading actions={actions} hasSubtitle={hasSubtitle} subtitle={subtitle} title={title} />",
+      "source": "packages/ui/src/components/list-and-item.tsx"
+    },
+    {
+      "component": "PanelGroup",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/side-panel",
+      "name": "PanelGroup",
+      "template": "<PanelGroup content={content} label={label} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
+    },
+    {
+      "component": "PanelNote",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/side-panel",
+      "name": "PanelNote",
+      "template": "<PanelNote text={text} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
+    },
+    {
+      "component": "PanelRow",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/side-panel",
+      "name": "PanelRow",
+      "template": "<PanelRow content={content} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
+    },
+    {
+      "component": "PanelStack",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/side-panel",
+      "name": "PanelStack",
+      "template": "<PanelStack content={content} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
+    },
+    {
+      "component": "PanelText",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/side-panel",
+      "name": "PanelText",
+      "template": "<PanelText text={text} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
+    },
+    {
+      "component": "Paper",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/paper",
+      "name": "Paper",
+      "template": "<Paper content={content} />",
+      "source": "packages/ui/src/components/paper.tsx"
+    },
+    {
+      "component": "PaperHead",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/paper",
+      "name": "PaperHead",
+      "template": "<PaperHead from={from} fromLines={fromLines} number={number} title={title} />",
+      "source": "packages/ui/src/components/paper.tsx"
+    },
+    {
+      "component": "PaperText",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/paper",
+      "name": "PaperText",
+      "template": "<PaperText kind={kind} text={text} />",
+      "source": "packages/ui/src/components/paper.tsx",
+      "values": {
+        "kind": {
+          "body": "body",
+          "heading": "heading",
+          "muted": "muted"
+        }
+      }
+    },
+    {
+      "component": "PartyCard",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/party-card",
+      "name": "PartyCard",
+      "template": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} role={role} />",
+      "source": "packages/ui/src/components/party-card.tsx",
+      "values": {
+        "frame": {
+          "plain": "plain",
+          "card": "card"
+        }
+      }
+    },
+    {
+      "component": "PersonBand",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/schedule",
+      "name": "PersonBand",
+      "template": "<PersonBand line={line} name={name} />",
+      "source": "packages/ui/src/components/schedule.tsx"
+    },
+    {
+      "component": "Photo",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/photo",
+      "name": "Photo",
+      "template": "<Photo size={size} pick={pick} caption={caption} hasCaption={hasCaption} />",
+      "source": "packages/ui/src/components/photo.tsx",
+      "values": {
+        "size": {
+          "sm": "sm",
+          "md": "md",
+          "lg": "lg"
+        },
+        "pick": {
+          "none": "none",
+          "picked": "picked",
+          "left out": "left out"
+        }
+      }
     },
     {
       "component": "Picker",
@@ -837,11 +1370,74 @@
     },
     {
       "component": "PlaceTabs",
-      "importPath": "#/components/places/place-tabs",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
       "name": "PlaceTabs",
-      "source": "apps/app/src/components/places/place-tabs.tsx",
-      "template": "<PlaceTabs />"
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<PlaceTabs tabs={tabs} />"
+    },
+    {
+      "component": "PlanCell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/plan-grid",
+      "name": "PlanCell",
+      "template": "<PlanCell state={state} hasSecond={hasSecond} second={second} value={value} />",
+      "source": "packages/ui/src/components/plan-grid.tsx",
+      "values": {
+        "state": {
+          "changed": "changed",
+          "same": "same",
+          "none": "none",
+          "selected": "selected",
+          "check": "check"
+        }
+      }
+    },
+    {
+      "component": "PlanColumn",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/plan-grid",
+      "name": "PlanColumn",
+      "template": "<PlanColumn label={label} />",
+      "source": "packages/ui/src/components/plan-grid.tsx"
+    },
+    {
+      "component": "PlanGrid",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/plan-grid",
+      "name": "PlanGrid",
+      "template": "<PlanGrid rows={rows} />",
+      "source": "packages/ui/src/components/plan-grid.tsx"
+    },
+    {
+      "component": "PlanHead",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/plan-grid",
+      "name": "PlanHead",
+      "template": "<PlanHead label={label} />",
+      "source": "packages/ui/src/components/plan-grid.tsx"
+    },
+    {
+      "component": "PlanRow",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/plan-grid",
+      "name": "PlanRow",
+      "template": "<PlanRow level={level} cells={cells} hasTag={hasTag} label={label} tag={tag} title={title} />",
+      "source": "packages/ui/src/components/plan-grid.tsx",
+      "values": {
+        "level": {
+          "item": "item",
+          "sub": "sub"
+        }
+      }
+    },
+    {
+      "component": "PlanTop",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/plan-grid",
+      "name": "PlanTop",
+      "template": "<PlanTop cells={cells} lead={lead} />",
+      "source": "packages/ui/src/components/plan-grid.tsx"
     },
     {
       "component": "Popover",
@@ -858,6 +1454,42 @@
       "name": "PostcodeInput",
       "source": "packages/ui/src/components/place-inputs.tsx",
       "template": "<PostcodeInput value={postcode} onValueChange={setPostcode} digits example=\"2000\" problem={problem} />"
+    },
+    {
+      "component": "Queue",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/queue",
+      "name": "Queue",
+      "template": "<Queue groups={groups} />",
+      "source": "packages/ui/src/components/queue.tsx"
+    },
+    {
+      "component": "QueueGroup",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/queue",
+      "name": "QueueGroup",
+      "template": "<QueueGroup tone={tone} hasNote={hasNote} label={label} note={note} rows={rows} count={count} />",
+      "source": "packages/ui/src/components/queue.tsx",
+      "values": {
+        "tone": {
+          "plain": "plain",
+          "attention": "attention"
+        }
+      }
+    },
+    {
+      "component": "RadarChart",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/radar-chart",
+      "name": "RadarChart",
+      "template": "<RadarChart label=… axes=… current=… earlier=… intended=… />",
+      "source": "packages/ui/src/components/radar-chart.tsx",
+      "notes": "The axes are data: axes takes the measures' names (the library's axes=types and axes=areas are two sets of names; design/parts-checks.json). The shapes slot's drawn shapes are current, earlier and intended in code, each {label, values}, with max the value at the outer ring.",
+      "values": {
+        "size": {
+          "default": "default"
+        }
+      }
     },
     {
       "component": "RadioGroup",
@@ -877,46 +1509,44 @@
     },
     {
       "component": "RecordHeader",
-      "importPath": "#/components/record/record-layout",
+      "importPath": "@composable-os/ui/components/record",
       "language": "react",
-      "name": "RecordLayout",
-      "notes": "The header of RecordLayout.",
-      "source": "apps/app/src/components/record/record-layout.tsx",
-      "template": "<RecordLayout title={title} subtitle={subtitle} actions={…} tabs={…} tab={…} onTabChange={…} side={…} />"
+      "name": "RecordHeader",
+      "source": "packages/ui/src/components/record.tsx",
+      "template": "<RecordHeader avatar={avatar} title={title} subtitle={subtitle} backLabel={backLabel} back={back} hasSubtitle={hasSubtitle} hasBadge={hasBadge} badge={badge} actions={actions} />"
     },
     {
       "component": "RecordLayout",
-      "importPath": "#/components/record/record-layout",
+      "importPath": "@composable-os/ui/components/record",
       "language": "react",
       "name": "RecordLayout",
-      "source": "apps/app/src/components/record/record-layout.tsx",
-      "template": "<RecordLayout title=\"…\" subtitle={…} back={…} actions={…} tabs={…} tab={…} onTabChange={…} side={…} />"
+      "source": "packages/ui/src/components/record.tsx",
+      "template": "<RecordLayout main={main} side={side} recordHeader={…} recordTabsBar={…} />"
     },
     {
       "component": "RecordSection",
-      "importPath": "#/components/record/record-tabs",
+      "importPath": "@composable-os/ui/components/record",
       "language": "react",
       "name": "RecordSection",
-      "source": "apps/app/src/components/record/record-tabs.tsx",
-      "template": "<RecordSection id=\"…\" label={label}>…</RecordSection>"
+      "source": "packages/ui/src/components/record.tsx",
+      "template": "<RecordSection label={label} content={content} />"
     },
     {
       "component": "RecordTab",
-      "importPath": "#/components/record/record-layout",
+      "importPath": "@composable-os/ui/components/record",
       "language": "react",
-      "name": "RecordLayout",
-      "notes": "One entry of RecordLayout's tabs.",
-      "source": "apps/app/src/components/record/record-layout.tsx",
-      "template": "{ value: \"…\", label: \"…\", count: … , content: … }"
+      "name": "RecordTab",
+      "source": "packages/ui/src/components/record.tsx",
+      "template": "<RecordTab active={active} size={size} count={count} hasCount={hasCount} />",
+      "notes": "tabsTriggerValue (the tab's value in its Tabs) is the caller's."
     },
     {
       "component": "RecordTabsBar",
-      "importPath": "#/components/record/record-layout",
+      "importPath": "@composable-os/ui/components/record",
       "language": "react",
-      "name": "RecordLayout",
-      "notes": "The tab bar of RecordLayout.",
-      "source": "apps/app/src/components/record/record-layout.tsx",
-      "template": "<RecordLayout tabs={…} tab={…} onTabChange={…} … />"
+      "name": "RecordTabsBar",
+      "source": "packages/ui/src/components/record.tsx",
+      "template": "<RecordTabsBar tabs={tabs} />"
     },
     {
       "component": "RegionInput",
@@ -927,11 +1557,37 @@
       "template": "<RegionInput country={country} regions={regionNamesOf(country)} value={region} onValueChange={setRegion} />"
     },
     {
+      "component": "RowAction",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/queue",
+      "name": "RowAction",
+      "template": "<RowAction touch={touch} state={state} result={result} label={label} undoLabel={undoLabel} />",
+      "source": "packages/ui/src/components/queue.tsx",
+      "values": {
+        "touch": {
+          "false": "false",
+          "true": "true"
+        },
+        "state": {
+          "ready": "ready",
+          "done": "done"
+        }
+      }
+    },
+    {
+      "component": "RunHead",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/schedule",
+      "name": "RunHead",
+      "template": "<RunHead crew={crew} hasSum={hasSum} licence={licence} start={start} sum={sum} van={van} />",
+      "source": "packages/ui/src/components/schedule.tsx"
+    },
+    {
       "component": "SaveBar",
-      "importPath": "#/components/layout/page-layout",
+      "importPath": "@composable-os/ui/components/page-layout",
       "language": "react",
       "name": "SaveBar",
-      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "source": "packages/ui/src/components/page-layout.tsx",
       "template": "<SaveBar dirty message={message}>…</SaveBar>"
     },
     {
@@ -1024,12 +1680,11 @@
     },
     {
       "component": "SelectionBar",
-      "importPath": "#/components/data-table/data-table",
+      "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
-      "name": "DataTable",
-      "notes": "The bar DataTable shows over its rows while some are selected.",
-      "source": "apps/app/src/components/data-table/data-table.tsx",
-      "template": "<DataTable bulkActions={…} … />"
+      "name": "SelectionBar",
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<SelectionBar count={count} selectAll={selectAll} actions={actions} />"
     },
     {
       "component": "Separator",
@@ -1040,12 +1695,50 @@
       "template": "<Separator orientation={orientation} />"
     },
     {
+      "component": "SetCell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/set-line",
+      "name": "SetCell",
+      "template": "<SetCell state={state} hasLabel={hasLabel} hasUnit={hasUnit} label={label} unit={unit} value={value} />",
+      "source": "packages/ui/src/components/set-line.tsx",
+      "values": {
+        "state": {
+          "rest": "rest",
+          "editing": "editing",
+          "invalid": "invalid",
+          "none": "none"
+        }
+      }
+    },
+    {
+      "component": "SetLine",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/set-line",
+      "name": "SetLine",
+      "template": "<SetLine cells={cells} hasSet={hasSet} set={set} />",
+      "source": "packages/ui/src/components/set-line.tsx"
+    },
+    {
+      "component": "SettingSentence",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/setting-sentence",
+      "name": "SettingSentence",
+      "template": "<SettingSentence control={control} after={after} before={before} hasAfter={hasAfter} hasSays={hasSays} says={says} />",
+      "source": "packages/ui/src/components/setting-sentence.tsx",
+      "values": {
+        "control": {
+          "pick": "pick",
+          "switch": "switch"
+        }
+      }
+    },
+    {
       "component": "Sheet",
       "importPath": "@composable-os/ui/components/sheet",
       "language": "react",
       "name": "SheetContent",
       "source": "packages/ui/src/components/sheet.tsx",
-      "template": "<SheetContent side={side} showCloseButton={closeButton}>\n  <SheetHeader>\n    <SheetTitle>{title}</SheetTitle>\n    <SheetDescription>{description}</SheetDescription>\n  </SheetHeader>\n  <SheetFooter>\n    <Button>Apply</Button>\n    <SheetClose asChild><Button variant=\"outline\">Clear</Button></SheetClose>\n  </SheetFooter>\n</SheetContent>"
+      "template": "<SheetContent side={side} showCloseButton={closeButton}>\n  <SheetHeader>\n    <SheetTitle>{title}</SheetTitle>\n    <SheetDescription>{description}</SheetDescription>\n  </SheetHeader>\n  <SheetBody>{content}</SheetBody>\n  <SheetFooter>\n    <Button>Apply</Button>\n    <SheetClose asChild><Button variant=\"outline\">Clear</Button></SheetClose>\n  </SheetFooter>\n</SheetContent>"
     },
     {
       "component": "SheetClose",
@@ -1058,36 +1751,43 @@
     },
     {
       "component": "Shell / desktop",
-      "importPath": "#/routes/_app",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
-      "name": "FullLayout",
-      "source": "apps/app/src/routes/_app.tsx",
-      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+      "name": "AppShell",
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<AppShell page={page} appSidebar={…} appHeader={…} placeTabs={…} />"
     },
     {
       "component": "Shell / phone",
-      "importPath": "#/routes/_app",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
-      "name": "FullLayout",
-      "source": "apps/app/src/routes/_app.tsx",
-      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+      "name": "AppShellPhone",
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<AppShellPhone page={page} appHeader={…} placeTabs={…} />"
     },
     {
       "component": "Shell / phone · menu open",
-      "importPath": "#/routes/_app",
+      "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
-      "name": "FullLayout",
-      "source": "apps/app/src/routes/_app.tsx",
-      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+      "name": "AppShellPhoneMenuOpen",
+      "source": "packages/ui/src/components/app-shell.tsx",
+      "template": "<AppShellPhoneMenuOpen shell={…} menu={…} />"
     },
     {
       "component": "ShiftCard",
-      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "importPath": "./packs/rostering/blocks/rostering-week/parts.tsx",
       "language": "react",
-      "name": "RosterWeek",
-      "notes": "One shift of the roster week (ShiftCard). The stripe is the kind of work's colour: variables kind-* of the Rostering collection.",
-      "source": "packs/rostering/blocks/rostering-week/week.tsx",
-      "template": "<RosterWeek rostering={rostering} />"
+      "name": "ShiftCard",
+      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
+      "template": "<ShiftCard state={state} time={time} title={title} place={place} person={person} hasPlace={hasPlace} offered={offered} hasChecklist={hasChecklist} checklist={checklist} kind={…} />"
+    },
+    {
+      "component": "SidePanel",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/side-panel",
+      "name": "SidePanel",
+      "template": "<SidePanel content={content} hasClose={hasClose} hasMore={hasMore} title={title} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
     },
     {
       "component": "Sidebar",
@@ -1095,7 +1795,7 @@
       "language": "react",
       "name": "Sidebar",
       "source": "packages/ui/src/components/sidebar.tsx",
-      "template": "<Sidebar variant={variant} collapsible=\"icon\">\n  <SidebarHeader>…</SidebarHeader>\n  <SidebarContent>\n    <SidebarGroup>\n      <SidebarGroupLabel>Workspace</SidebarGroupLabel>\n      <SidebarMenu>…</SidebarMenu>\n    </SidebarGroup>\n  </SidebarContent>\n  <SidebarFooter>…</SidebarFooter>\n</Sidebar>"
+      "template": "<Sidebar side={side} variant={variant} collapsible={collapsible}>\n  <SidebarHeader>…</SidebarHeader>\n  <SidebarContent>\n    <SidebarGroup>\n      <SidebarGroupLabel>Workspace</SidebarGroupLabel>\n      <SidebarMenu>…</SidebarMenu>\n    </SidebarGroup>\n  </SidebarContent>\n  <SidebarFooter>…</SidebarFooter>\n</Sidebar>"
     },
     {
       "component": "SidebarGroupAction",
@@ -1143,7 +1843,7 @@
       "language": "react",
       "name": "SidebarMenuButton",
       "source": "packages/ui/src/components/sidebar.tsx",
-      "template": "<SidebarMenuButton variant={variant} size={size}{isActive ? \" isActive\" : \"\"}{disabled ? \" disabled\" : \"\"}>{icon ? \"<CalendarIcon />\" : \"\"}<span>{label}</span></SidebarMenuButton>{badge ? \"<SidebarMenuBadge>…</SidebarMenuBadge>\" : \"\"}"
+      "template": "<SidebarMenuButton variant={variant} size={size}{isActive ? \" isActive\" : \"\"}{disabled ? \" disabled\" : \"\"}>{content}</SidebarMenuButton>{badge ? \"<SidebarMenuBadge>…</SidebarMenuBadge>\" : \"\"}"
     },
     {
       "component": "SidebarMenuSkeleton",
@@ -1186,12 +1886,141 @@
       "template": "<SidebarTrigger />"
     },
     {
+      "component": "SiteHeader / desktop",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/site-header",
+      "name": "SiteHeader",
+      "template": "<SiteHeader current={current} name={name} link1={link1} link1Href={…} link2={link2} link2Href={…} link3={link3} link3Href={…} action={…} />",
+      "source": "packages/ui/src/components/site-header.tsx",
+      "values": {
+        "current": {
+          "link1": "link1",
+          "link2": "link2",
+          "none": "none"
+        }
+      }
+    },
+    {
+      "component": "SiteHeader / phone",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/site-header",
+      "name": "SiteHeaderPhone",
+      "template": "<SiteHeaderPhone name={name} menu={…} action={…} />",
+      "source": "packages/ui/src/components/site-header.tsx"
+    },
+    {
       "component": "Skeleton",
       "importPath": "@composable-os/ui/components/skeleton",
       "language": "react",
       "name": "Skeleton",
       "source": "packages/ui/src/components/skeleton.tsx",
       "template": "<Skeleton className=\"h-4 w-60\" />"
+    },
+    {
+      "component": "SliceLink",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceLink",
+      "template": "<SliceLink size={size} current={current} label={label} waiting={waiting} hasBadge={hasBadge} />",
+      "source": "packages/ui/src/components/slice-shell.tsx",
+      "values": {
+        "size": {
+          "bar": "bar",
+          "phone": "phone"
+        },
+        "current": {
+          "true": "true",
+          "false": "false"
+        }
+      }
+    },
+    {
+      "component": "SliceLinks",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceLinks",
+      "template": "<SliceLinks links={links} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
+    },
+    {
+      "component": "SliceShell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceShell",
+      "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
+    },
+    {
+      "component": "SliceSidebar",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceSidebar",
+      "template": "<SliceSidebar hasMenu={hasMenu} acrossLabel=\"Across the business\" menu={menu} across={across} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
+    },
+    {
+      "component": "SpendingLimit",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/spending-limit",
+      "name": "SpendingLimit",
+      "template": "<SpendingLimit state={state} action={action} cost={cost} costLabel={costLabel} diff={diff} diffLabel={diffLabel} hasDiff={hasDiff} hasMessage={hasMessage} limit={limit} limitLabel={limitLabel} message={message} />",
+      "source": "packages/ui/src/components/spending-limit.tsx",
+      "values": {
+        "state": {
+          "within": "within",
+          "over": "over",
+          "asked": "asked",
+          "approved": "approved"
+        }
+      }
+    },
+    {
+      "component": "StatusStep",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/status-step",
+      "name": "StatusStep",
+      "template": "<StatusStep state={state} detail={detail} hasDetail={hasDetail} label={label} />",
+      "source": "packages/ui/src/components/status-step.tsx",
+      "values": {
+        "state": {
+          "done": "done",
+          "now": "now",
+          "next": "next",
+          "problem": "problem"
+        }
+      }
+    },
+    {
+      "component": "StatusText",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/inline-edit",
+      "name": "StatusText",
+      "template": "<StatusText text={text} />",
+      "source": "packages/ui/src/components/inline-edit.tsx"
+    },
+    {
+      "component": "Step",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/step-track",
+      "name": "Step",
+      "template": "<Step state={state} name={name} number={number} />",
+      "source": "packages/ui/src/components/step-track.tsx",
+      "values": {
+        "state": {
+          "covered": "covered",
+          "planned": "planned",
+          "current": "current",
+          "done": "done"
+        }
+      }
+    },
+    {
+      "component": "StepTrack",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/step-track",
+      "name": "StepTrack",
+      "template": "<StepTrack steps={steps} />",
+      "source": "packages/ui/src/components/step-track.tsx"
     },
     {
       "component": "Switch",
@@ -1239,33 +2068,45 @@
       "language": "react",
       "name": "TabsTrigger",
       "source": "packages/ui/src/components/tabs.tsx",
-      "template": "<TabsTrigger value=\"…\"{disabled ? \" disabled\" : \"\"}>{label}</TabsTrigger>"
+      "template": "<TabsTrigger value={…} size={size}{disabled ? \" disabled\" : \"\"}>{label}</TabsTrigger>"
     },
     {
       "component": "TaskBucket",
-      "importPath": "#/routes/_app/tasks",
+      "importPath": "@composable-os/ui/components/tasks",
       "language": "react",
-      "name": "MyTasks",
-      "notes": "One due-date group of My tasks.",
-      "source": "apps/app/src/routes/_app/tasks.tsx",
-      "template": "<MyTasks />"
+      "name": "TaskBucket",
+      "source": "packages/ui/src/components/tasks.tsx",
+      "template": "<TaskBucket overdue={overdue} label={label} tasks={…} />"
     },
     {
       "component": "TaskList",
-      "importPath": "#/components/record/tasks",
+      "importPath": "@composable-os/ui/components/tasks",
       "language": "react",
       "name": "TaskList",
-      "source": "apps/app/src/components/record/tasks.tsx",
-      "template": "<div className=\"rounded-md border p-3\">\n  <TaskList tasks={…} onToggle={…} showLinks{touch ? \" touch\" : \"\"} />\n</div>"
+      "source": "packages/ui/src/components/tasks.tsx",
+      "template": "<TaskList touch={touch} tasks={tasks} />"
     },
     {
       "component": "TaskRow",
-      "importPath": "#/components/record/tasks",
+      "importPath": "@composable-os/ui/components/tasks",
       "language": "react",
-      "name": "TaskList",
-      "notes": "One row of TaskList.",
-      "source": "apps/app/src/components/record/tasks.tsx",
-      "template": "<TaskList tasks={…} onToggle={…} showLinks{touch ? \" touch\" : \"\"} />"
+      "name": "TaskRow",
+      "source": "packages/ui/src/components/tasks.tsx",
+      "template": "<TaskRow state={state} touch={touch} title={title} due={due} hasDue={hasDue} about={about} hasAbout={hasAbout} />"
+    },
+    {
+      "component": "TextMessage",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/messages",
+      "name": "TextMessage",
+      "template": "<TextMessage from={from} hasMeta={hasMeta} meta={meta} text={text} />",
+      "source": "packages/ui/src/components/messages.tsx",
+      "values": {
+        "from": {
+          "us": "us",
+          "them": "them"
+        }
+      }
     },
     {
       "component": "Textarea",
@@ -1276,13 +2117,21 @@
       "template": "<Textarea placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
     },
     {
-      "component": "TileRow",
-      "importPath": "#/components/today/today-items",
+      "component": "Tick",
       "language": "react",
-      "name": "TodayItems",
-      "notes": "The row TodayItems draws its tiles in.",
-      "source": "apps/app/src/components/today/today-items.tsx",
-      "template": "<TodayItems items={…} />"
+      "importPath": "@composable-os/ui/components/bar-chart",
+      "name": "Tick",
+      "template": "<Tick at=… />",
+      "source": "packages/ui/src/components/bar-chart.tsx",
+      "notes": "at is where the target lies along the track (0 to 1); the design places the instance. label says what it marks to a screen reader."
+    },
+    {
+      "component": "TileRow",
+      "importPath": "@composable-os/ui/components/today",
+      "language": "react",
+      "name": "TileRow",
+      "source": "packages/ui/src/components/today.tsx",
+      "template": "<TileRow tiles={tiles} />"
     },
     {
       "component": "TimeZonePicker",
@@ -1291,6 +2140,44 @@
       "name": "TimeZonePicker",
       "source": "packages/ui/src/components/place-inputs.tsx",
       "template": "<TimeZonePicker value={zone} onValueChange={setZone} businessZone={businessZone} />"
+    },
+    {
+      "component": "TimelineEntry",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/timeline",
+      "name": "TimelineEntry",
+      "template": "<TimelineEntry kind={kind} body={body} hasBody={hasBody} meta={meta} what={what} />",
+      "source": "packages/ui/src/components/timeline.tsx",
+      "values": {
+        "kind": {
+          "default": "default",
+          "attention": "attention"
+        }
+      }
+    },
+    {
+      "component": "ToCheck",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/to-check",
+      "name": "ToCheck",
+      "template": "<ToCheck items={items} title={title} />",
+      "source": "packages/ui/src/components/to-check.tsx"
+    },
+    {
+      "component": "ToCheckItem",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/to-check",
+      "name": "ToCheckItem",
+      "template": "<ToCheckItem action={action} hasAction={hasAction} what={what} where={where} />",
+      "source": "packages/ui/src/components/to-check.tsx"
+    },
+    {
+      "component": "ToCheckItem / phone",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/to-check",
+      "name": "ToCheckItem",
+      "template": "<ToCheckItem action={action} hasAction={hasAction} what={what} where={where} />",
+      "source": "packages/ui/src/components/to-check.tsx"
     },
     {
       "component": "Toast",
@@ -1316,20 +2203,19 @@
     },
     {
       "component": "TodaySection",
-      "importPath": "#/components/today/today-section",
+      "importPath": "@composable-os/ui/components/today",
       "language": "react",
       "name": "TodaySection",
-      "source": "apps/app/src/components/today/today-section.tsx",
-      "template": "<TodaySection id=\"…\" title={title}>…</TodaySection>"
+      "source": "packages/ui/src/components/today.tsx",
+      "template": "<TodaySection title={title} hasCount={hasCount} hasAction={hasAction} action={action} content={content} />"
     },
     {
       "component": "TodayTile",
-      "importPath": "#/components/today/today-items",
+      "importPath": "@composable-os/ui/components/today",
       "language": "react",
-      "name": "TodayItems",
-      "notes": "One tile of TodayItems (Tile).",
-      "source": "apps/app/src/components/today/today-items.tsx",
-      "template": "<TodayItems items={…} />"
+      "name": "TodayTile",
+      "source": "packages/ui/src/components/today.tsx",
+      "template": "<TodayTile label={label} value={value} detail={detail} compare={compare} hasDetail={hasDetail} hasCompare={hasCompare} attention={attention} twoLineLabel={twoLineLabel} />"
     },
     {
       "component": "Toggle",
@@ -1345,7 +2231,7 @@
       "language": "react",
       "name": "ToggleGroup",
       "source": "packages/ui/src/components/toggle-group.tsx",
-      "template": "<ToggleGroup type=\"single\" variant={variant} spacing={spacing}>\n  <ToggleGroupItem value=\"monday\">Monday</ToggleGroupItem>\n</ToggleGroup>"
+      "template": "<ToggleGroup type=\"single\" variant={variant} size={size} spacing={spacing}>{content}</ToggleGroup>"
     },
     {
       "component": "ToggleGroupItem",
@@ -1356,6 +2242,20 @@
       "template": "<ToggleGroupItem value=\"…\"{disabled ? \" disabled\" : \"\"}>{label}</ToggleGroupItem>"
     },
     {
+      "component": "ToldCard",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/told-card",
+      "name": "ToldCard",
+      "template": "<ToldCard told={told} how={how} who={who} words={words} />",
+      "source": "packages/ui/src/components/told-card.tsx",
+      "values": {
+        "told": {
+          "true": "true",
+          "false": "false"
+        }
+      }
+    },
+    {
       "component": "Tooltip",
       "importPath": "@composable-os/ui/components/tooltip",
       "language": "react",
@@ -1364,29 +2264,98 @@
       "template": "<TooltipContent side={side}>{label}{shortcut ? \"<Kbd>…</Kbd>\" : \"\"}</TooltipContent>"
     },
     {
+      "component": "TopBar",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "TopBar",
+      "template": "<TopBar businessName={businessName} sidebarTrigger={…} links={…} search={…} build={…} askAI={…} notificationBell={…} userMenu={…} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
+    },
+    {
+      "component": "Trade shell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceShell",
+      "source": "packages/ui/src/components/slice-shell.tsx",
+      "notes": "Tradies' shell: SliceShell with the product's name, slices, menus and tabs, which the app reads from the host.",
+      "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />"
+    },
+    {
       "component": "ViewTypeSwitcher",
-      "importPath": "#/components/views/object-views",
+      "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
       "name": "ViewTypeSwitcher",
-      "source": "apps/app/src/components/views/object-views.tsx",
-      "template": "<ViewTypeSwitcher info={info} view={view} />"
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<ViewTypeSwitcher current={current} />"
+    },
+    {
+      "component": "VisitBlock",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/schedule",
+      "name": "VisitBlock",
+      "template": "<VisitBlock state={state} fact={fact} hasFact={hasFact} hasLine={hasLine} line={line} note={note} title={title} />",
+      "source": "packages/ui/src/components/schedule.tsx",
+      "values": {
+        "state": {
+          "default": "default",
+          "done": "done",
+          "now": "now",
+          "attention": "attention",
+          "selected": "selected",
+          "was": "was",
+          "goes": "goes",
+          "noted": "noted"
+        }
+      }
+    },
+    {
+      "component": "VisitChip",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/schedule",
+      "name": "VisitChip",
+      "template": "<VisitChip state={state} hasWhat={hasWhat} note={note} time={time} what={what} where={where} />",
+      "source": "packages/ui/src/components/schedule.tsx",
+      "values": {
+        "state": {
+          "default": "default",
+          "done": "done",
+          "selected": "selected",
+          "attention": "attention",
+          "free": "free",
+          "away": "away",
+          "empty": "empty"
+        }
+      }
     },
     {
       "component": "WeekCalendar",
-      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "importPath": "./packs/rostering/blocks/rostering-week/parts.tsx",
       "language": "react",
-      "name": "RosterWeek",
-      "source": "packs/rostering/blocks/rostering-week/week.tsx",
-      "template": "<RosterWeek rostering={rostering} />"
+      "name": "WeekCalendar",
+      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
+      "template": "<WeekCalendar note={note} days={days} weekHeader={…} />"
     },
     {
       "component": "WeekHeader",
-      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "importPath": "./packs/rostering/blocks/rostering-week/parts.tsx",
       "language": "react",
-      "name": "RosterWeek",
-      "notes": "The heading and week buttons of the roster week.",
-      "source": "packs/rostering/blocks/rostering-week/week.tsx",
-      "template": "<RosterWeek rostering={rostering} />"
+      "name": "WeekHeader",
+      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
+      "template": "<WeekHeader title={title} />"
+    },
+    {
+      "component": "WorkRow",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/queue",
+      "name": "WorkRow",
+      "template": "<WorkRow state={state} action={action} attention={attention} divider={divider} fact1={fact1} fact2={fact2} fact3={fact3} hasAction={hasAction} hasAttention={hasAttention} hasFact1={hasFact1} hasFact2={hasFact2} hasFact3={hasFact3} hasLine={hasLine} hasName={hasName} line={line} name={name} strongFact2={strongFact2} title={title} />",
+      "source": "packages/ui/src/components/queue.tsx",
+      "values": {
+        "state": {
+          "default": "default",
+          "open": "open"
+        }
+      }
     },
     {
       "component": "icon/arrow-down",
