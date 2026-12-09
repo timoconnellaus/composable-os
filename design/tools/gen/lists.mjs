@@ -481,7 +481,15 @@ function abstractRows(ctx, units, name) {
           continue;
         }
         const vs = els.map((e, r) => valueAt(e.values?.[key], r));
-        const attr = first.template?.match(new RegExp(`\\s([A-Za-z][\\w-]*)=\\{${key}\\}`))?.[1];
+        // The part's own prop it fills, when it is on the part's tag: one a wrapper around it takes
+        // (a Select's defaultValue around its SelectTrigger) is not the part's to type.
+        const attr = first.link?.name
+          ? first.template?.match(
+              new RegExp(
+                `<${first.link.name.replace(".", "\\.")}\\b[^>]*?\\s([A-Za-z][\\w-]*)=\\{${key}\\}`,
+              ),
+            )?.[1]
+          : undefined;
         // A property a template switches on by itself ({p ? "a" : "b"}) cannot come from data.
         const switched = new RegExp(`\\{\\s*${key}\\s*\\?`).test(first.template ?? "");
         if (switched && new Set(vs.map((x) => x.key)).size > 1) {

@@ -174,6 +174,18 @@ function partJsx(ctx, set, el) {
         });
       }
     }
+    // On a screen, the data one instance's link leaves to the code (a chart's axes and shapes, a
+    // select's items) is that instance's: a second instance of the part (a second chart) is named
+    // as its press is (step 4), by its words' key or its layer's name, and by its place only when
+    // that is taken too (radarChartAxes2). The first keeps the part's name.
+    if (ctx.mode === "screen" && h.attr && !/^on[A-Z]/.test(h.attr) && !ctx.rowStack?.length) {
+      const name = holeName(ctx, el, base, pascal(h.attr));
+      return addProp(ctx, name, {
+        type,
+        optional: !ctx.needs?.has(name),
+        design: `what ${el.component}'s link leaves to the code`,
+      });
+    }
     return addProp(ctx, base, {
       type,
       // --needs names the ones the part inside cannot do without (a stepper's label and change).
@@ -256,6 +268,31 @@ function instanceName(ctx, el, what) {
   }
   // A keyed instance drawn again (at the other width) is the same press.
   return camel(`${base} ${what}${el.said || k === 0 ? "" : k + 1}`);
+}
+
+/**
+ * The screen prop for data one instance's link leaves to the code: the part's name (base) for the
+ * first instance that takes it, and every instance its words' key names alike; another instance's
+ * by its words' key or its layer's name, then by its place.
+ */
+function holeName(ctx, el, base, what) {
+  ctx.holeNames ??= new Map();
+  // An instance its words' key names is the same one at each width (a desk's and a phone's header).
+  const who = el.said ? `key:${el.said}` : el.key;
+  const owner = ctx.holeNames.get(base);
+  if (owner === undefined || owner === who) {
+    ctx.holeNames.set(base, who);
+    return base;
+  }
+  const own = camel(`${el.said ?? camel(el.name)} ${what}`);
+  for (let k = 1; ; k++) {
+    const name = k === 1 ? own : `${own}${k}`;
+    const taken = ctx.holeNames.get(name);
+    if (taken === undefined || taken === who) {
+      ctx.holeNames.set(name, who);
+      return name;
+    }
+  }
 }
 
 /** A press or a change a part leaves to the code, on a screen: its handler is said where it lands. */
@@ -691,7 +728,8 @@ export function printMerged(ctx, set, m, present, isRoot) {
 /** A part's JSX with more classes on its first element. */
 function withClass(jsx, classes) {
   const open = jsx.match(/^<[A-Za-z][\w.]*/);
-  if (!open) return jsx;
+  // AtWidth draws its part at one width only already, and takes no class.
+  if (!open || open[0] === "<AtWidth") return jsx;
   const rest = jsx.slice(open[0].length);
   const has = rest.match(/^ className="([^"]*)"/);
   if (has)

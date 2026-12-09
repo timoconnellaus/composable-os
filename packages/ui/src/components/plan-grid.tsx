@@ -193,6 +193,8 @@ export function PlanCell({ onPress, ...look }: PlanCellProps) {
         "data-slot": "plan-cell",
         onClick: onPress,
         "aria-pressed": onPress ? look.state === "selected" : undefined,
+        // The cell the panel shows, said whether or not the cell is pressed.
+        "data-active": look.state === "selected" ? "true" : undefined,
       }}
     />
   );

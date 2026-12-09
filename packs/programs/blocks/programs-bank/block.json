@@ -12,7 +12,13 @@
     "ui-textarea",
     "ui-field",
     "ui-picker",
-    "ui-empty-state"
+    "ui-empty-state",
+    "programs-parts",
+    "ui-outline",
+    "ui-page-layout",
+    "ui-sheet",
+    "ui-side-panel",
+    "ui-step-track"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

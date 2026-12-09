@@ -2318,6 +2318,59 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/nativeButtonOnPress/);
   });
 
+  it("draws a menu or a select's list the frame shows open inside its root, open", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "160450",
+      name: "WeeksView",
+      page: true,
+      literal: true,
+      states: "cellOpen=160902",
+      out: "packs/programs/blocks/programs-builder/weeks-view.tsx",
+    });
+    // DropdownMenuContent's portal needs its menu: drawn alone, it throws.
+    expect(r.code).toMatch(/<DropdownMenu open onOpenChange=\{\w+\}>\s*<DropdownMenuContent/);
+  });
+
+  it("gives a product part whose link leaves open to the code one onOpenChange (an ItemSheet)", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "12265",
+      name: "WorkOrdersView",
+      page: true,
+      literal: true,
+      states: "newOpen=13228",
+    });
+    expect(r.code).toMatch(/<ItemSheet\s+open\s+onOpenChange=/);
+    expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
+  });
+
+  it("gives a second instance of a part its own props for the data its link leaves to the code", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "170230",
+      name: "CoverageView",
+      page: true,
+      literal: true,
+    });
+    // Two radar charts: each draws its own axes, not the first's.
+    expect(r.code).toMatch(/axes=\{radarChartAxes\}/);
+    expect(r.code).toMatch(/axes=\{radarChartAxes2\}/);
+  });
+
+  it('leaves a variant the link maps to "…" to the code (a radar chart\'s axes)', () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "170230",
+      name: "CoverageView",
+      page: true,
+      literal: true,
+      out: "apps/screens/waiting/programs/coverage.tsx",
+    });
+    expect(r.code).not.toContain('axes="types"');
+    expect(r.code).toContain("axes={radarChartAxes}");
+  });
+
   it("draws a sheet a desk opens in one state and a phone in another, each at its width", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",

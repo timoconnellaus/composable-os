@@ -222,6 +222,8 @@ export function OutlineRow({ onPress, onMore, moreLabel, ...look }: OutlineRowPr
   return (
     <OutlineRowLook
       {...look}
+      // The row the panel shows, said whether or not the row is pressed.
+      data-active={look.state === "selected" ? "true" : undefined}
       linePress={{
         onClick: onPress,
         "aria-pressed": onPress ? look.state === "selected" : undefined,

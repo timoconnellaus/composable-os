@@ -1530,22 +1530,27 @@ export function openPart(ctx, n, key) {
   const part = build(ctx, n, { parentLayout: null, key: `${key}#open` });
   if (!part) return null;
   part.tokens = [];
+  // Its change is given once: a link that takes onOpenChange on its root already (an ItemSheet)
+  // keeps its own.
+  const change = (t) => (/^<[^>]*\sonOpenChange=/.test(t) ? " open" : " open onOpenChange={…}");
   if (
     part.template &&
     /(Sheet|Dialog|Popover|Drawer|DropdownMenu)$/.test(part.link?.name ?? "") &&
     !/\sopen\b/.test(part.template)
   )
-    part.template = part.template.replace(/^<([\w.]+)/, "<$1 open onOpenChange={…}");
+    part.template = part.template.replace(
+      /^<([\w.]+)/,
+      (_, tag) => `<${tag}${change(part.template)}`,
+    );
   // Open is what the frame draws: a link that leaves it to the code (open={…}) is given it; the
   // screen's state that draws the part says when it is.
   else if (part.template && /^<[\w.]+ open=\{…\}/.test(part.template))
     part.template = part.template.replace(
       /^(<[\w.]+) open=\{…\}/,
-      // (a link that leaves its close to the code too, onOpenChange={…}, is not given it twice)
-      /\sonOpenChange=/.test(part.template) ? "$1 open" : "$1 open onOpenChange={…}",
+      (_, open) => `${open}${change(part.template)}`,
     );
   // A dialog's or a sheet's content draws in its root (its portal needs it): the root, open.
-  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover)Content$/.exec(
+  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover|DropdownMenu|Select)Content$/.exec(
     part.link?.name ?? "",
   )?.[1];
   if (part.template && root && !part.template.startsWith(`<${root} `))
@@ -1875,6 +1880,9 @@ function buildPart(ctx, n, el, parentLayout) {
       !(prop in defs)
     )
       continue;
+    // A variant the link maps to "…" (RadarChart's axes=types, a sample set of names) is data the
+    // code gives: the hole stays, a prop of the screen.
+    if (Object.values(link.values?.[prop] ?? {}).includes("…")) continue;
     const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
     template = template
       .split('"')

@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-timetable` |
-| Files | `timetable.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [web-agree](/reference/blocks/web-agree/), [ui-select](/reference/blocks/ui-select/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
+| Files | `timetable.tsx`, `timetable-view.tsx`, `my-bookings-view.tsx`, `LICENSE` |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [web-agree](/reference/blocks/web-agree/), [ui-select](/reference/blocks/ui-select/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-at-width](/reference/blocks/ui-at-width/), [ui-dialog](/reference/blocks/ui-dialog/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-queue](/reference/blocks/ui-queue/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 
 ## Operations it calls

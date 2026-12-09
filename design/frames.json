@@ -81,6 +81,31 @@
       "view": "packs/jobs/blocks/jobs-work-orders/view.tsx#WorkOrdersView",
       "fixture": "apps/screens/previews/frames/jobs-work-orders.ts"
     },
+    "programs-bank": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-bank/bank-view.tsx#BankView",
+      "fixture": "apps/screens/previews/frames/programs-bank.ts"
+    },
+    "programs-builder": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-builder/builder-view.tsx#BuilderView",
+      "fixture": "apps/screens/previews/frames/programs-builder.ts"
+    },
+    "programs-history-web": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-builder/history-view.tsx#HistoryView",
+      "fixture": "apps/screens/previews/frames/programs-history-web.ts"
+    },
+    "programs-list": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-builder/programs-view.tsx#ProgramsView",
+      "fixture": "apps/screens/previews/frames/programs-list.ts"
+    },
+    "programs-weeks": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/programs/blocks/programs-builder/weeks-view.tsx#WeeksView",
+      "fixture": "apps/screens/previews/frames/programs-weeks.ts"
+    },
     "rostering-away": {
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-away/away-view.tsx#TimeOffView",
@@ -190,6 +215,81 @@
       "file": "design/apps/trade.figcraft",
       "view": "apps/screens/waiting/jobs/work-order-from-email.tsx#WorkOrderFromEmailView",
       "fixture": "apps/screens/waiting/jobs/work-order-from-email.fixture.ts"
+    },
+    "waiting-programs-add-goal-app": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/add-goal-app.tsx#AddGoalAppView",
+      "fixture": "apps/screens/waiting/programs/add-goal-app.fixture.ts"
+    },
+    "waiting-programs-assessment-in-class": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/assessment-in-class.tsx#AssessmentInClassView",
+      "fixture": "apps/screens/waiting/programs/assessment-in-class.fixture.ts"
+    },
+    "waiting-programs-assessment-item": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/assessment-item.tsx#AssessmentItemView",
+      "fixture": "apps/screens/waiting/programs/assessment-item.fixture.ts"
+    },
+    "waiting-programs-assessment-records": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/assessment-records.tsx#AssessmentRecordsView",
+      "fixture": "apps/screens/waiting/programs/assessment-records.fixture.ts"
+    },
+    "waiting-programs-assessment-results": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/assessment-results.tsx#AssessmentResultsView",
+      "fixture": "apps/screens/waiting/programs/assessment-results.fixture.ts"
+    },
+    "waiting-programs-assistant-checks": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/assistant-checks.tsx#AssistantChecksView",
+      "fixture": "apps/screens/waiting/programs/assistant-checks.fixture.ts"
+    },
+    "waiting-programs-coaches": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/coaches.tsx#CoachesView",
+      "fixture": "apps/screens/waiting/programs/coaches.fixture.ts"
+    },
+    "waiting-programs-coverage": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/coverage.tsx#CoverageView",
+      "fixture": "apps/screens/waiting/programs/coverage.fixture.ts"
+    },
+    "waiting-programs-goals": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/goals.tsx#GoalsView",
+      "fixture": "apps/screens/waiting/programs/goals.fixture.ts"
+    },
+    "waiting-programs-intended-balance": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/intended-balance.tsx#IntendedBalanceView",
+      "fixture": "apps/screens/waiting/programs/intended-balance.fixture.ts"
+    },
+    "waiting-programs-member-profiles": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/member-profiles.tsx#MemberProfilesView",
+      "fixture": "apps/screens/waiting/programs/member-profiles.fixture.ts"
+    },
+    "waiting-programs-my-results": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/my-results.tsx#MyResultsView",
+      "fixture": "apps/screens/waiting/programs/my-results.fixture.ts"
+    },
+    "waiting-programs-photo-item": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/photo-item.tsx#PhotoItemView",
+      "fixture": "apps/screens/waiting/programs/photo-item.fixture.ts"
+    },
+    "waiting-programs-picture-running": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/picture-running.tsx#PictureRunningView",
+      "fixture": "apps/screens/waiting/programs/picture-running.fixture.ts"
+    },
+    "waiting-programs-progression-item": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/programs/progression-item.tsx#ProgressionItemView",
+      "fixture": "apps/screens/waiting/programs/progression-item.fixture.ts"
     },
     "jobs-schedule-day": {
       "file": "design/apps/trade.figcraft",
@@ -911,6 +1011,264 @@
       "id": "245424",
       "screen": "rostering-away",
       "state": "emptyPhone"
+    },
+    {
+      "id": "182997",
+      "screen": "programs-bank",
+      "state": "empty"
+    },
+    {
+      "id": "183619",
+      "screen": "programs-bank",
+      "state": "main"
+    },
+    {
+      "id": "183845",
+      "screen": "programs-bank",
+      "state": "open"
+    },
+    {
+      "id": "152300",
+      "screen": "programs-builder",
+      "state": "main"
+    },
+    {
+      "id": "152526",
+      "screen": "programs-builder",
+      "state": "main"
+    },
+    {
+      "id": "152752",
+      "screen": "programs-builder",
+      "state": "selected"
+    },
+    {
+      "id": "152978",
+      "screen": "programs-builder",
+      "state": "eachSet"
+    },
+    {
+      "id": "153656",
+      "screen": "programs-builder",
+      "state": "noSets"
+    },
+    {
+      "id": "153882",
+      "screen": "programs-builder",
+      "state": "notInBank"
+    },
+    {
+      "id": "157709",
+      "screen": "programs-builder",
+      "state": "phaseBegins"
+    },
+    {
+      "id": "157935",
+      "screen": "programs-builder",
+      "state": "adding"
+    },
+    {
+      "id": "158161",
+      "screen": "programs-builder",
+      "state": "rowMenu"
+    },
+    {
+      "id": "158387",
+      "screen": "programs-builder",
+      "state": "nothingToCheck"
+    },
+    {
+      "id": "162555",
+      "screen": "programs-builder",
+      "state": "publishCheck"
+    },
+    {
+      "id": "162781",
+      "screen": "programs-builder",
+      "state": "published"
+    },
+    {
+      "id": "163007",
+      "screen": "programs-builder",
+      "state": "assign"
+    },
+    {
+      "id": "165818",
+      "screen": "programs-builder",
+      "state": "newProgram"
+    },
+    {
+      "id": "166044",
+      "screen": "programs-builder",
+      "state": "notSaved"
+    },
+    {
+      "id": "166270",
+      "screen": "programs-builder",
+      "state": "unreadable"
+    },
+    {
+      "id": "166496",
+      "screen": "programs-builder",
+      "state": "longNames"
+    },
+    {
+      "id": "166722",
+      "screen": "programs-builder",
+      "state": "selected",
+      "theme": "dark"
+    },
+    {
+      "id": "177074",
+      "screen": "programs-builder",
+      "state": "mainPhone"
+    },
+    {
+      "id": "177075",
+      "screen": "programs-builder",
+      "state": "mainPhone"
+    },
+    {
+      "id": "177076",
+      "screen": "programs-builder",
+      "state": "selectedPhone"
+    },
+    {
+      "id": "195876",
+      "screen": "programs-builder",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "163233",
+      "screen": "programs-history-web",
+      "state": "main"
+    },
+    {
+      "id": "163459",
+      "screen": "programs-history-web",
+      "state": "publishChanges"
+    },
+    {
+      "id": "162329",
+      "screen": "programs-list",
+      "state": "main"
+    },
+    {
+      "id": "163685",
+      "screen": "programs-list",
+      "state": "empty"
+    },
+    {
+      "id": "163911",
+      "screen": "programs-list",
+      "state": "longName"
+    },
+    {
+      "id": "171586",
+      "screen": "programs-list",
+      "state": "assistant"
+    },
+    {
+      "id": "177073",
+      "screen": "programs-list",
+      "state": "mainPhone"
+    },
+    {
+      "id": "160450",
+      "screen": "programs-weeks",
+      "state": "main"
+    },
+    {
+      "id": "160676",
+      "screen": "programs-weeks",
+      "state": "main"
+    },
+    {
+      "id": "160902",
+      "screen": "programs-weeks",
+      "state": "cellOpen"
+    },
+    {
+      "id": "166948",
+      "screen": "programs-weeks",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "176229",
+      "screen": "waiting-programs-add-goal-app",
+      "state": "main"
+    },
+    {
+      "id": "186805",
+      "screen": "waiting-programs-assessment-in-class",
+      "state": "main"
+    },
+    {
+      "id": "153430",
+      "screen": "waiting-programs-assessment-item",
+      "state": "main"
+    },
+    {
+      "id": "207337",
+      "screen": "waiting-programs-assessment-records",
+      "state": "main"
+    },
+    {
+      "id": "186145",
+      "screen": "waiting-programs-assessment-results",
+      "state": "main"
+    },
+    {
+      "id": "191012",
+      "screen": "waiting-programs-assistant-checks",
+      "state": "main"
+    },
+    {
+      "id": "171360",
+      "screen": "waiting-programs-coaches",
+      "state": "main"
+    },
+    {
+      "id": "170230",
+      "screen": "waiting-programs-coverage",
+      "state": "main"
+    },
+    {
+      "id": "176228",
+      "screen": "waiting-programs-goals",
+      "state": "main"
+    },
+    {
+      "id": "189569",
+      "screen": "waiting-programs-intended-balance",
+      "state": "main"
+    },
+    {
+      "id": "170682",
+      "screen": "waiting-programs-member-profiles",
+      "state": "main"
+    },
+    {
+      "id": "191326",
+      "screen": "waiting-programs-my-results",
+      "state": "main"
+    },
+    {
+      "id": "194458",
+      "screen": "waiting-programs-photo-item",
+      "state": "main"
+    },
+    {
+      "id": "185919",
+      "screen": "waiting-programs-picture-running",
+      "state": "main"
+    },
+    {
+      "id": "153204",
+      "screen": "waiting-programs-progression-item",
+      "state": "main"
     },
     {
       "id": "64881",

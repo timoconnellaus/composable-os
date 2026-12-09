@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-bank` |
 | Files | `exercise-bank.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-field](/reference/blocks/ui-field/), [ui-picker](/reference/blocks/ui-picker/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-field](/reference/blocks/ui-field/), [ui-picker](/reference/blocks/ui-picker/), [ui-empty-state](/reference/blocks/ui-empty-state/), [programs-parts](/reference/blocks/programs-parts/), [ui-outline](/reference/blocks/ui-outline/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-sheet](/reference/blocks/ui-sheet/), [ui-side-panel](/reference/blocks/ui-side-panel/), [ui-step-track](/reference/blocks/ui-step-track/) |
 | Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls

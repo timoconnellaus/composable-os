@@ -36,6 +36,9 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
     extensions: [".web.tsx", ".web.ts", ".web.js", ".tsx", ".ts", ".mjs", ".js", ".jsx", ".json"],
   },
+  // A part's own dependency found late re-bundles React under the page (a hook then reads null):
+  // cmdk (ui-command) is bundled at the start.
+  optimizeDeps: { include: ["cmdk"] },
   define: { __DEV__: "false" },
   server: { fs: { allow: [REPO_ROOT] } },
   build: { outDir: "dist", emptyOutDir: true },

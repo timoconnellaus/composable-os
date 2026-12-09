@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | [bookings](/packs/bookings/screens/) |
 | Add it | `cos add bookings-native-timetable` |
-| Files | `timetable-screen.tsx`, `classes-view.tsx`, `LICENSE` |
+| Files | `timetable-screen.tsx`, `classes-view.tsx`, `class-view.tsx`, `bookings-view.tsx`, `booking-view.tsx`, `LICENSE` |
 | Depends on | [native-agree](/reference/blocks/native-agree/), [native-base](/reference/blocks/native-base/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-bookings` |
 

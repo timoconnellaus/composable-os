@@ -227,6 +227,8 @@ export const gym = defineProduct({
       "programs.log",
       "rostering.shift",
       "rostering.dutyseries",
+      // Team home (stage 96 step 4) is not one of the gym's places: the roster is its Team's way in.
+      "rostering/home",
     ],
     // A member's page (ADR 1000, U26): what they hold and what needs sorting, what they are booked
     // into (classes, appointments, event tickets), their training (programs, sessions, courses and
