@@ -32,7 +32,7 @@
 //
 // Fails when a phone's clock is not the story's now, unless the story gives that screen or its
 // page a time of its own ("now" and "scenes" in the story's block).
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdtempSync,
@@ -42,7 +42,17 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
+
 import { dirname, join, relative } from "node:path";
+
+// Overlaps first: design/tools/overlaps.mjs, which pnpm lint also runs. Its report is never hidden
+// behind another failure below.
+const overlapRun = spawnSync(
+  process.execPath,
+  [new URL("./tools/overlaps.mjs", import.meta.url).pathname, ...process.argv.slice(2)],
+  { stdio: "inherit" },
+);
+if (overlapRun.status !== 0) process.exitCode = 1;
 
 const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const root = new URL(".", import.meta.url).pathname;
@@ -402,10 +412,7 @@ function againstStory(file) {
       const text = words(id);
       if (typeof text === "string") {
         const header = headerOf(id);
-        if (
-          PAGE_HEADERS[header] === up(id, (node) => node.name) &&
-          NOT_AN_IDENTITY_LINE.test(text)
-        )
+        if (PAGE_HEADERS[header] === up(id, (node) => node.name) && NOT_AN_IDENTITY_LINE.test(text))
           say(screen.name, `under the page title: "${text}" (only an identity line goes there)`);
         if (partName(nodes[id].parent) === "Native / StatusBar" && /^\d{1,2}:\d\d$/.test(text))
           clock = text;
@@ -450,11 +457,13 @@ function againstStory(file) {
     else if (clock && story.now) {
       const scenes = story.scenes ?? {};
       const due =
-        scenes[screen.name] ?? scenes[screen.name.split(" · ")[0]] ?? scenes[pageOf(screen.id)] ?? story.now;
+        scenes[screen.name] ??
+        scenes[screen.name.split(" · ")[0]] ??
+        scenes[pageOf(screen.id)] ??
+        story.now;
       if (clock !== due)
         say(screen.name, `the phone's clock is ${clock}; the story says ${due} for this screen`);
-    }
-    else if (clock && latest >= 0) {
+    } else if (clock && latest >= 0) {
       const [hour, minute] = clock.split(":").map(Number);
       // The clock has no am or pm: it passes when either reading is within 6 hours after that time.
       const at = (hour % 12) * 60 + minute;
