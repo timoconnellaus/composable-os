@@ -2004,6 +2004,25 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
 
+  it("gives a fixture a currency only for money, not for a day drawn through a helper", () => {
+    const progress = {
+      file: "design/apps/gym.figcraft",
+      id: "106466",
+      name: "ExerciseProgressView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-native-progress/exercise-progress-view.tsx",
+    };
+    const r = generate(progress);
+    expect(r.code).toContain("formatDay(");
+    const fixture = fixtureModule(
+      r,
+      progress,
+      "apps/screens/previews/frames/programs-exercise-progress.ts",
+    );
+    expect(fixture).not.toContain("currency");
+  });
+
   it("names a phone control's press for its words, one per instance, as the part takes it", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
