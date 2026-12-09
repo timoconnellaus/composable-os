@@ -120,6 +120,10 @@ describe.skipIf(!up)("a single client's deployment database on Postgres", () => 
     expect(kept).toMatchObject({ id: "upd_1", status: "succeeded" });
     expect(JSON.parse(kept?.preflight ?? "{}")).toEqual({ migrations: ["1900_a.sql"] });
 
+    // The mobile app's builds (stage 63): the baseline has no core_app_build until stage 63 step 4
+    // adds it, so nothing is recorded yet.
+    expect(await db.appBuilds().read("staging", 10)).toBeNull();
+
     const failing = await openBundle(
       (
         await buildFixtureRelease({

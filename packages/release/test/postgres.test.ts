@@ -1,5 +1,5 @@
 // A deployment on Postgres (stage 67 step 12): the engine makes or adopts a Hyperdrive
-// configuration from a connection string it never keeps, makes no D1 database, binds HYPERDRIVE,
+// configuration from a connection string it never keeps, binds HYPERDRIVE,
 // places the Workers beside the database, makes the database ready before any Worker takes
 // traffic, and upgrades with no bookmark: a backup confirmed first, the previous Workers again on
 // a failure.
@@ -25,7 +25,6 @@ import {
   FIXTURE_POSTGRES,
   memoryDeployment,
 } from "../src/testing/index.ts";
-import { nodeSqliteEngine } from "../src/testing/node-sqlite.ts";
 
 const ACCOUNT = "acc0000000000000000000000000test";
 const PASSWORD = "Sup3r-Secret-Pa55word-zq81";
@@ -48,7 +47,7 @@ function state(over: Partial<DeploymentState> = {}): DeploymentState {
 }
 
 function setup() {
-  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
+  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT });
   const api = new CloudflareClient({
     token: "t",
     apiBase: "https://cf.test/client/v4",
@@ -74,7 +73,6 @@ function everythingShown(cf: FakeCloudflare, logs: string[], kept: unknown[]) {
     kept,
     scripts,
     calls: cf.calls,
-    d1: [...cf.d1.keys()],
     rest: Object.keys(rest),
   });
 }
@@ -128,7 +126,7 @@ describe("the connection string", () => {
 });
 
 describe("an install on Postgres", () => {
-  it("makes Hyperdrive and no D1, binds it, places the Workers, prepares before traffic, keeps no secret", async () => {
+  it("makes Hyperdrive, binds it, places the Workers, prepares before traffic, keeps no secret", async () => {
     const { cf, api } = setup();
     const bundle = await release("1.0.0");
     const database = memoryDeployment();
@@ -150,8 +148,6 @@ describe("an install on Postgres", () => {
     // Ready before any Worker existed, then migrated, then the state, then the Workers.
     expect(uploadsAtPrepare).toBe(0);
     expect(database.calls.slice(0, 3)).toEqual(["prepare", "migrate", "writeState"]);
-    expect(cf.d1.size).toBe(0);
-    expect(cf.creates.filter((c) => c.type === "d1")).toEqual([]);
     expect(cf.hyperdrive.size).toBe(1);
     const [id, config] = [...cf.hyperdrive][0] ?? [];
     expect(config?.origin).toMatchObject({
@@ -173,7 +169,6 @@ describe("an install on Postgres", () => {
       });
       expect(bindings.find((b) => b.name === "COS_DATABASE")).toMatchObject({ text: "postgres" });
       expect(bindings.find((b) => b.name === "COS_SCHEMA")).toMatchObject({ text: "host" });
-      expect(bindings.some((b) => b.type === "d1")).toBe(false);
       expect(liveMetadata(cf, worker).placement).toEqual({ region: "aws:ap-southeast-2" });
     }
     const shown = everythingShown(cf, logs, [result.state, database.state]);
@@ -202,7 +197,9 @@ describe("an install on Postgres", () => {
 
   it("refuses a release with no Postgres files before anything is made", async () => {
     const { cf, api } = setup();
-    const bundle = await openBundle((await buildFixtureRelease({ version: "1.0.0" })).bundle);
+    const bundle = await openBundle(
+      (await buildFixtureRelease({ version: "1.0.0", postgres: {} })).bundle,
+    );
     await expect(
       installRelease({
         api,
@@ -212,7 +209,7 @@ describe("an install on Postgres", () => {
         postgres: { origin: parseConnectionString(URL_), database: memoryDeployment() },
       }),
     ).rejects.toThrow(/no Postgres baseline/);
-    expect(cf.hyperdrive.size + cf.scripts.size + cf.d1.size).toBe(0);
+    expect(cf.hyperdrive.size + cf.scripts.size).toBe(0);
   });
 });
 
@@ -232,8 +229,6 @@ describe("a fleet on Postgres", () => {
         propsKey: "props-key-props-key-props-key-props-key-pro",
       },
       props: {
-        clientDbApp: { caller: "a", proof: "p" },
-        clientDbRunner: { caller: "r", proof: "p" },
         runnerCaller: { caller: "a", proof: "p" },
         operatorCaller: { caller: "o", proof: "p" },
       },
@@ -255,11 +250,10 @@ describe("a fleet on Postgres", () => {
       postgres: { origin: parseConnectionString(URL_), database },
     });
     expect(result.state.postgres?.schema).toBeUndefined();
-    expect(cf.d1.size).toBe(0);
     for (const worker of ["demo-app", "demo-runner"]) {
       const bindings = bindingsOf(cf, worker);
       expect(bindings.find((b) => b.name === "COS_REGISTRY")).toMatchObject({ text: "postgres" });
-      expect(bindings.some((b) => b.name === "REGISTRY" || b.type === "d1")).toBe(false);
+      expect(bindings.some((b) => b.name === "REGISTRY")).toBe(false);
       expect(bindings.some((b) => b.name === "HYPERDRIVE")).toBe(true);
     }
   });
@@ -305,7 +299,6 @@ describe("an upgrade on Postgres", () => {
     const outcome = await runUpdate({ ...base(d, target), backupTaken: true });
     expect(outcome).toMatchObject({
       status: "succeeded",
-      bookmark: null,
       migrations: ["1900_x.sql"],
     });
     expect(d.database.state?.version).toBe("1.1.0");
@@ -341,7 +334,6 @@ describe("an upgrade on Postgres", () => {
       state: { ...d.state, version: "1.1.0" },
       databaseId: "",
       previous,
-      bookmark: null,
       database: d.database,
     };
     await expect(runRollback({ ...input, updateMigrations: ["1900_x.sql"] })).rejects.toThrow(
@@ -352,7 +344,7 @@ describe("an upgrade on Postgres", () => {
       updateMigrations: ["1900_x.sql"],
       databaseRestored: true,
     });
-    expect(done).toEqual({ version: "1.0.0", restoredBookmark: null });
+    expect(done).toEqual({ version: "1.0.0" });
     expect(d.database.state?.version).toBe("1.0.0");
   });
 });

@@ -1,7 +1,6 @@
 // A fake Cloudflare REST API for tests of the CLI and the self-updater (ADR 0163). It keeps
-// in-memory accounts, D1 databases (SQL runs on an injected engine), R2, KV, queues, Vectorize,
-// Worker scripts with versions and deployments, secrets, schedules, assets upload sessions,
-// Time Travel bookmarks, AI Gateways with custom providers and BYOK provider keys, Secrets Store
+// in-memory accounts, Hyperdrive configurations, R2, KV, queues, Vectorize, Worker scripts with
+// versions and deployments, secrets, schedules, assets upload sessions, AI Gateways with custom providers and BYOK provider keys, Secrets Store
 // stores and account API tokens. It answers `fetch(Request)`, so it can be passed to the client directly
 // or served over HTTP (packages/create-composable-os/test).
 //
@@ -9,14 +8,6 @@
 // the right old_tag, a version upload cannot carry migrations, and bearer tokens must match.
 
 import { isLocationHint } from "@composable-os/product";
-
-export interface SqlEngine {
-  /** Runs SQL. Multi-statement SQL without params runs atomically. Returns one result set. */
-  query(sql: string, params: unknown[]): Promise<Record<string, unknown>[]>;
-  /** An opaque bookmark of the current state. */
-  bookmark(): Promise<string>;
-  restore(bookmark: string): Promise<void>;
-}
 
 interface FakeScript {
   name: string;
@@ -53,7 +44,6 @@ export interface FakeCloudflareOptions {
   accountName?: string;
   subdomain?: string | null;
   zones?: { id: string; name: string }[];
-  sql: () => SqlEngine;
 }
 
 const json = (status: number, body: unknown) =>
@@ -72,7 +62,6 @@ const fail = (status: number, code: number, message: string) =>
 export class FakeCloudflare {
   readonly accountId: string;
   readonly calls: { method: string; path: string }[] = [];
-  readonly d1 = new Map<string, { name: string; engine: SqlEngine }>();
   readonly r2 = new Set<string>();
   /**
    * Hyperdrive configurations (stage 67 step 12), each with the origin it was given, password
@@ -83,11 +72,10 @@ export class FakeCloudflare {
     { name: string; origin: Record<string, unknown>; caching?: unknown }
   >();
   /**
-   * Every D1 and R2 create, with the location hint it carried (`primary_location_hint` for D1,
-   * `locationHint` for R2, ADR 0580), or undefined when it carried none. A hint the real API
-   * would refuse is refused here too.
+   * Every R2 create, with the location hint it carried (`locationHint`, ADR 0580), or undefined
+   * when it carried none. A hint the real API would refuse is refused here too.
    */
-  readonly creates: { type: "d1" | "r2"; name: string; locationHint: string | undefined }[] = [];
+  readonly creates: { type: "r2"; name: string; locationHint: string | undefined }[] = [];
   /** R2 objects by `<bucket>/<key>` (the object upload API, stage 24). */
   readonly r2Objects = new Map<string, Uint8Array>();
   /** Each bucket's lifecycle rules, as last put (stage 66 step 7: the exports bucket's expiry). */
@@ -601,49 +589,7 @@ export class FakeCloudflare {
       return ok(withoutPassword(id, found));
     }
 
-    // D1
-    if (path === `${a}/d1/database`) {
-      if (method === "POST") {
-        const name = String(b.name);
-        if ([...this.d1.values()].some((d) => d.name === name)) return fail(400, 7502, "exists");
-        const hint = b.primary_location_hint;
-        if (hint !== undefined && !isLocationHint(hint))
-          return fail(400, 7400, "invalid primary_location_hint");
-        this.creates.push({ type: "d1", name, locationHint: hint });
-        const uuid = this.id("d1");
-        this.d1.set(uuid, { name, engine: this.options.sql() });
-        return ok({ uuid, name });
-      }
-      return ok([...this.d1].map(([uuid, d]) => ({ uuid, name: d.name })));
-    }
-    let m = new RegExp(`^${a}/d1/database/([^/]+)(/.*)?$`).exec(path);
-    if (m) {
-      const db = this.d1.get(m[1] as string);
-      if (!db) return fail(404, 7404, "database not found");
-      const rest = m[2] ?? "";
-      if (rest === "" && method === "DELETE") {
-        this.d1.delete(m[1] as string);
-        return ok(null);
-      }
-      if (rest === "/query") {
-        const rows = await db.engine.query(String(b.sql), (b.params as unknown[]) ?? []);
-        return ok([{ results: rows, success: true, meta: {} }]);
-      }
-      if (rest === "/export" && method === "POST") {
-        // Completes at once: a dump URL on a Cloudflare-hosted, signed location.
-        return ok({
-          status: "complete",
-          at_bookmark: await db.engine.bookmark(),
-          result: { signed_url: `https://d1-exports.example/${m[1]}.sql?sig=fake` },
-        });
-      }
-      if (rest === "/time_travel/bookmark") return ok({ bookmark: await db.engine.bookmark() });
-      if (rest === "/time_travel/restore") {
-        const previous = await db.engine.bookmark();
-        await db.engine.restore(url.searchParams.get("bookmark") ?? "");
-        return ok({ bookmark: url.searchParams.get("bookmark"), previous_bookmark: previous });
-      }
-    }
+    let m: RegExpExecArray | null;
 
     // R2, KV, queues, Vectorize
     if (path === `${a}/r2/buckets`) {
@@ -1327,12 +1273,6 @@ export class FakeCloudflare {
     const exists = (worker: string) =>
       worker === name || store.has(worker) || this.scripts.has(worker);
     for (const b of bindings) {
-      // A D1 binding to a database the account does not have: 10181, as a deploy error quoted in
-      // workers-sdk issue #17195 shows it.
-      const database = (b as { id?: string; database_id?: string }).database_id;
-      if (b.type === "d1" && database && !this.d1.has(database)) {
-        return fail(400, 10181, `D1 binding "${b.name}" references a database that was not found`);
-      }
       // A Hyperdrive binding to a configuration the account does not have.
       const config = (b as { id?: string }).id;
       if (b.type === "hyperdrive" && !(config && this.hyperdrive.has(config))) {

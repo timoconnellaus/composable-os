@@ -1,10 +1,12 @@
 // A deployment database in memory (stage 67 step 12), for tests of the engine and `cos` on
 // Postgres against the fake Cloudflare: what `postgresDeployment` keeps in the database, kept here,
 // with every call recorded in order so a test can hold the engine to "ready before traffic".
+import type { AppBuildRecord } from "../app-builds.ts";
 import type { ReleaseBundle } from "../bundle.ts";
 import type { DeploymentDatabase } from "../database.ts";
 import type { DeploymentState } from "../deploy.ts";
 import type { RunRecord } from "../operator.ts";
+import { parseConnectionString } from "../postgres.ts";
 import type { InstalledExtension } from "../preflight.ts";
 
 export interface MemoryDeployment extends DeploymentDatabase {
@@ -17,6 +19,8 @@ export interface MemoryDeployment extends DeploymentDatabase {
   runsKept: RunRecord[];
   killSwitchOn: boolean;
   extensions: InstalledExtension[];
+  /** The mobile app's recorded builds; null: the host has no core_app_build yet. */
+  builds: AppBuildRecord[] | null;
   /** Makes the next `migrate` fail (its transaction rolls back: nothing is recorded). */
   failNextMigrate?: string;
   closed: boolean;
@@ -40,6 +44,7 @@ export function memoryDeployment(): MemoryDeployment {
     runsKept: [],
     killSwitchOn: false,
     extensions: [],
+    builds: null,
     closed: false,
     async prepare(bundle) {
       db.calls.push("prepare");
@@ -85,6 +90,24 @@ export function memoryDeployment(): MemoryDeployment {
     async installedExtensions() {
       return [...db.extensions];
     },
+    appBuilds() {
+      return {
+        read: async (environment, limit) =>
+          db.builds === null
+            ? null
+            : db.builds
+                .filter((b) => b.environment === environment)
+                .sort(
+                  (a, b) => b.build_number - a.build_number || a.platform.localeCompare(b.platform),
+                )
+                .slice(0, limit),
+        insert: async (record) => {
+          db.calls.push("insertAppBuild");
+          if (!db.builds) throw new Error('relation "core_app_build" does not exist');
+          db.builds.push({ ...record });
+        },
+      };
+    },
     async saveRun(run) {
       db.calls.push("saveRun");
       db.runsKept = [run, ...db.runsKept.filter((r) => r.id !== run.id)];
@@ -99,4 +122,13 @@ export function memoryDeployment(): MemoryDeployment {
     },
   };
   return db;
+}
+
+/** A connection string for tests: never connected to, only parsed into Hyperdrive's origin. */
+export const TEST_CONNECTION_STRING =
+  "postgres://owner:Test-Pa55word-not-real@db.example.test:5432/cos?sslmode=require";
+
+/** An install's `postgres` input for tests: the test origin and a database in memory. */
+export function testPostgres(database: DeploymentDatabase = memoryDeployment()) {
+  return { origin: parseConnectionString(TEST_CONNECTION_STRING), database };
 }

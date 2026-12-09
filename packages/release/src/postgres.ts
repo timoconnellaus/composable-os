@@ -1,6 +1,5 @@
-// A deployment on Postgres (stage 67 step 12, ADR 1101): what the deploy engine adds to a
-// deployment whose state has `postgres`, and to no other. Until the switch (step 14) a deployment
-// is on D1 or on Postgres, never both: on Postgres no D1 database is made or bound.
+// A deployment's database on Postgres (stage 67 step 12, ADR 1101): what the deploy engine adds
+// to a deployment for it, through the state's `postgres`.
 //
 // - **The connection string is a secret input, never kept.** The installer gives it (`cos` reads
 //   it from COS_DATABASE_URL or asks for it hidden, never from a flag); the engine sends its
@@ -16,10 +15,14 @@
 //   placed in the database's cloud region when its host names one (Neon, RDS), else probed from
 //   its host.
 // - **Bindings:** HYPERDRIVE on the app and the runner (and on a fleet the operator's Worker and
-//   cos-front), with `COS_DATABASE`/`COS_SCHEMA` for one client or `COS_REGISTRY` for a fleet; no
-//   D1 binding at all.
+//   cos-front), with `COS_DATABASE`/`COS_SCHEMA` for one client or `COS_REGISTRY` for a fleet.
 import type { CloudflareClient, HyperdriveOrigin } from "./cloudflare.ts";
-import type { ManifestBinding, ReleaseManifest, WorkerEntry } from "./manifest.ts";
+import {
+  type ManifestBinding,
+  type ReleaseManifest,
+  releaseDatabaseName,
+  type WorkerEntry,
+} from "./manifest.ts";
 
 /** The binding every Worker that reaches the database has. */
 export const HYPERDRIVE_BINDING = "HYPERDRIVE";
@@ -181,9 +184,9 @@ export function reachesDatabase(
 }
 
 /**
- * A Worker's bindings on a deployment on Postgres: every D1 binding (`DB`, `DRAFT_DB`, a fleet's
- * `REGISTRY`) dropped, and on a Worker that reaches the database the HYPERDRIVE binding and the
- * var that says where the records are. Bindings of a deployment on D1 are returned unchanged.
+ * A Worker's bindings: on a Worker that reaches the database, the HYPERDRIVE binding and the var
+ * that says where the records are. Before the install has made its Hyperdrive configuration, the
+ * bindings as they are.
  */
 export function postgresBindings(
   worker: WorkerEntry,
@@ -193,7 +196,7 @@ export function postgresBindings(
 ): ManifestBinding[] {
   if (!postgres) return bindings;
   const own = new Set([HYPERDRIVE_BINDING, DATABASE_VAR, SCHEMA_VAR, REGISTRY_VAR]);
-  const out = bindings.filter((b) => b.type !== "d1" && !own.has(b.name));
+  const out = bindings.filter((b) => !own.has(b.name));
   if (!reachesDatabase(worker, fleet)) return out;
   out.push({ type: "hyperdrive", name: HYPERDRIVE_BINDING, id: postgres.hyperdrive.id });
   if (fleet) {
@@ -218,21 +221,19 @@ export function workerPlacement(
 }
 
 /**
- * The Hyperdrive configuration's name: the deployment's database name (what its D1 database is
- * named on D1), so a deployment is found by the same name on either.
+ * The Hyperdrive configuration's name: the deployment's database name, the host's
+ * (`names.database` in hosts/<id>/host.ts, which the release carries), or as the deployment
+ * renamed it.
  */
 export function hyperdriveName(
   manifest: ReleaseManifest,
   names: Record<string, string> | undefined,
 ): string {
-  const bound = manifest.workers
-    .flatMap((w) => w.bindings ?? [])
-    .find((b) => b.type === "d1" && b.name === "DB") as { database_id?: string } | undefined;
-  const d1 =
-    manifest.resources.find((r) => r.type === "d1" && r.placeholder === bound?.database_id) ??
-    manifest.resources.find((r) => r.type === "d1");
-  if (!d1) throw new Error("the release names no database");
-  return names?.[d1.name] ?? d1.name;
+  const database = releaseDatabaseName(manifest);
+  if (!database) {
+    throw new Error("the release names no database (its host definition has no names.database)");
+  }
+  return names?.[database] ?? database;
 }
 
 /** Whether a release can be installed on Postgres: it carries the Postgres baseline. */

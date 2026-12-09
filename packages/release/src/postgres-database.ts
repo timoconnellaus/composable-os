@@ -31,6 +31,7 @@ import {
 } from "@composable-os/db/postgres-operator";
 import { queryReaderStatements } from "@composable-os/db/query-reader";
 import { CompiledQuery } from "kysely";
+import { APP_BUILD_COLUMNS, type AppBuildRecord, type AppBuildStore } from "./app-builds.ts";
 import type { ReleaseBundle } from "./bundle.ts";
 import type { DeploymentDatabase } from "./database.ts";
 import type { DeploymentState } from "./deploy.ts";
@@ -220,6 +221,35 @@ export function postgresDeployment(
         status: row.status,
         contractVersion: Number(row.contract ?? 0),
       }));
+    },
+    appBuilds(): AppBuildStore {
+      single();
+      return {
+        async read(environment, limit) {
+          const table = await db.query.executeQuery(
+            raw(
+              "SELECT 1 FROM pg_catalog.pg_tables WHERE schemaname = $1 AND tablename = 'core_app_build'",
+              [schema],
+            ),
+          );
+          if (!table.rows.length) return null;
+          const result = await db.query.executeQuery<AppBuildRecord>(
+            raw(
+              `SELECT ${APP_BUILD_COLUMNS.join(", ")} FROM core_app_build WHERE environment = $1 ORDER BY build_number DESC, platform LIMIT $2`,
+              [environment, limit],
+            ),
+          );
+          return result.rows;
+        },
+        async insert(record) {
+          await db.batch([
+            raw(
+              `INSERT INTO core_app_build (${APP_BUILD_COLUMNS.join(", ")}) VALUES (${APP_BUILD_COLUMNS.map((_, i) => `$${i + 1}`).join(", ")})`,
+              APP_BUILD_COLUMNS.map((c) => record[c]),
+            ),
+          ]);
+        },
+      };
     },
     async saveRun(run: RunRecord) {
       single();

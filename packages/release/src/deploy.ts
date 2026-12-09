@@ -51,7 +51,7 @@ import {
 } from "./postgres.ts";
 import type { Channel } from "./semver.ts";
 
-/** What an install chose, kept in D1 (`core_install`) so upgrades redeploy the same way. */
+/** What an install chose, kept in its database (`core_install`) so upgrades redeploy the same way. */
 export interface DeploymentState {
   /**
    * The product whose release this deployment runs (the manifest's `product`), recorded by every
@@ -91,7 +91,7 @@ export interface DeploymentState {
   /** Deployed names, when they differ from the manifest's. */
   workerNames: Record<string, string>;
   /**
-   * Deployed resource names (D1, R2, KV, queues, Vectorize, Workflows) when they differ from the
+   * Deployed resource names (R2, KV, queues, Vectorize, Workflows, Hyperdrive) when they differ from the
    * manifest's.
    */
   resourceNames?: Record<string, string>;
@@ -115,13 +115,13 @@ export interface DeploymentState {
   >;
   /**
    * The location hint chosen at the first install (ADR 0580), e.g. `oc` (Oceania): sent only when
-   * a D1 database or an R2 bucket is created, never to one that exists. A preference Cloudflare
+   * an R2 bucket is created, never to one that exists. A preference Cloudflare
    * honours best effort, not a guarantee of where data is kept. Absent: no hint (Cloudflare
    * places each store itself). Never changed after the first install: a store already made stays
    * where it is.
    */
   locationHint?: LocationHint;
-  /** Resolved resource placeholders, e.g. `D1_ID(demo)` → its uuid. */
+  /** Resolved resource placeholders, e.g. `KV_ID(oauth)` → its id. */
   resources: Record<string, string>;
   /** sha256 of the installed bundle. */
   bundleDigest?: string;
@@ -132,8 +132,8 @@ export interface DeploymentState {
   fleet?: FleetState;
   /**
    * A deployment on Postgres (stage 67 step 12, ADR 1101): its Hyperdrive configuration, its
-   * schema (one client) and where its Workers are placed. Absent: the deployment is on D1. Never
-   * any part of the connection string.
+   * schema (one client) and where its Workers are placed. Never any part of the connection
+   * string. Absent only before the install has made its Hyperdrive configuration.
    */
   postgres?: PostgresState;
   installedAt?: string;
@@ -141,83 +141,6 @@ export interface DeploymentState {
 }
 
 export type Log = (message: string) => void;
-
-// ---- Migrations ---------------------------------------------------------------------------------
-
-export interface MigrationRunner {
-  applied(): Promise<string[]>;
-  apply(name: string, sql: string): Promise<void>;
-}
-
-const MIGRATIONS_TABLE = "core_migrations";
-const CREATE_MIGRATIONS = `CREATE TABLE IF NOT EXISTS ${MIGRATIONS_TABLE} (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL)`;
-
-/**
- * Core migrations over the D1 REST API, bookkept exactly like `wrangler d1 migrations apply`
- * (same table, one query per migration with its bookkeeping row appended, which D1 runs as one
- * batch), so either tool sees what the other applied.
- */
-export function d1ApiMigrations(
-  api: CloudflareClient,
-  accountId: string,
-  databaseId: string,
-): MigrationRunner {
-  return {
-    async applied() {
-      await api.queryD1(accountId, databaseId, CREATE_MIGRATIONS);
-      const [first] = await api.queryD1<{ name: string }>(
-        accountId,
-        databaseId,
-        `SELECT name FROM ${MIGRATIONS_TABLE} ORDER BY id`,
-      );
-      return (first?.results ?? []).map((row) => row.name);
-    },
-    async apply(name, sql) {
-      if (!/^[\w.-]+$/.test(name)) throw new Error(`unsafe migration name ${name}`);
-      await api.queryD1(
-        accountId,
-        databaseId,
-        `${sql.trimEnd()}\nINSERT INTO ${MIGRATIONS_TABLE} (name) VALUES ('${name}');`,
-      );
-    },
-  };
-}
-
-/** Applies the bundle's pending migrations in order. Returns the names applied. */
-export async function applyBundleMigrations(
-  bundle: ReleaseBundle,
-  runner: MigrationRunner,
-  log: Log = () => {},
-): Promise<string[]> {
-  const applied = new Set(await runner.applied());
-  const pending = bundle.manifest.migrations.filter((m) => !applied.has(m.name));
-  for (const migration of pending) {
-    log(`  migration ${migration.name}`);
-    await runner.apply(migration.name, bundle.migration(migration.name));
-  }
-  return pending.map((m) => m.name);
-}
-
-// ---- Deployment state in D1 ---------------------------------------------------------------------
-
-export async function readDeploymentState(
-  api: CloudflareClient,
-  accountId: string,
-  databaseId: string,
-): Promise<DeploymentState | null> {
-  try {
-    const [first] = await api.queryD1<{ value: string }>(
-      accountId,
-      databaseId,
-      "SELECT value FROM core_install WHERE key = 'deployment'",
-    );
-    const row = first?.results[0];
-    return row ? (JSON.parse(row.value) as DeploymentState) : null;
-  } catch (error) {
-    if (error instanceof CloudflareApiError && /no such table/i.test(error.message)) return null;
-    throw error;
-  }
-}
 
 /**
  * Refuses a release of another product than the one a deployment's state records (review of
@@ -231,20 +154,6 @@ export function assertSameProduct(state: Pick<DeploymentState, "product">, produ
     );
   }
 }
-
-export async function writeDeploymentState(
-  api: CloudflareClient,
-  databaseId: string,
-  state: DeploymentState,
-): Promise<void> {
-  await api.queryD1(
-    state.accountId,
-    databaseId,
-    "INSERT INTO core_install (key, value, updated_at) VALUES ('deployment', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-    [JSON.stringify(state), new Date().toISOString()],
-  );
-}
-
 // ---- Resources ----------------------------------------------------------------------------------
 
 /** Whether a feature is on in this deployment. Features are on unless turned off. */
@@ -266,21 +175,19 @@ export function neededResources(
   if (features.fleet) {
     for (const w of manifest.workers) if (isFleetWorker(w)) installed.add(w.name);
   }
-  // A resource only single-client bindings name (DRAFT_DB's) is not a fleet's.
+  // A resource only single-client bindings name is not a fleet's.
   const singleClientOnly = features.fleet ? singleClientPlaceholders(manifest) : new Set<string>();
   return manifest.resources.filter(
     (r) =>
       (!r.optional || r.usedBy.some((worker) => installed.has(worker))) &&
       (!r.feature || featureOn(features, r.feature)) &&
-      !(r.placeholder && singleClientOnly.has(r.placeholder)) &&
-      // On Postgres no D1 database is made (stage 67 decision 3).
-      !(features.postgres && r.type === "d1"),
+      !(r.placeholder && singleClientOnly.has(r.placeholder)),
   );
 }
 
 export interface ProvisionOptions {
   /**
-   * A location hint for the D1 databases and R2 buckets this call CREATES (ADR 0580). One that
+   * A location hint for the R2 buckets this call CREATES (ADR 0580). One that
    * exists is found by name and left as it is: a store's location cannot be changed by a setting.
    * KV, queues and Vectorize take no location hint in Cloudflare's API, so none is sent for them.
    */
@@ -314,7 +221,7 @@ export async function whileIndexDeleted<T>(
 
 /**
  * Finds or creates each resource by its deployed name (`names`, else the manifest's). Returns
- * resolved placeholders (`D1_ID(demo)` → id).
+ * resolved placeholders (`KV_ID(oauth)` → id).
  */
 export async function provisionResources(
   api: CloudflareClient,
@@ -334,13 +241,6 @@ export async function provisionResources(
     if (entry.implicit) continue;
     const resource = { ...entry, name: names[entry.name] ?? entry.name };
     switch (resource.type) {
-      case "d1": {
-        const existing = (await api.listD1(accountId)).find((d) => d.name === resource.name);
-        const db = existing ?? (await api.createD1(accountId, resource.name, hint));
-        log(`  D1 ${resource.name}: ${existing ? "exists" : created}`);
-        out[key(resource)] = db.uuid;
-        break;
-      }
       case "r2": {
         const exists = (await api.listR2(accountId)).some((b) => b.name === resource.name);
         if (!exists) await api.createR2(accountId, resource.name, hint);
@@ -403,24 +303,6 @@ export async function provisionResources(
     }
   }
   return out;
-}
-
-/**
- * The deployment's database: the D1 database its Workers bind as `DB`, never another (a
- * single-client deployment's preview copy, `DRAFT_DB`, stage 87, is a second one and is never
- * migrated). A release whose Workers bind no `DB` falls back to its first D1 database.
- */
-export function databaseIdOf(manifest: ReleaseManifest, resources: Record<string, string>): string {
-  const bound = manifest.workers
-    .flatMap((worker) => worker.bindings ?? [])
-    .find((b) => b.type === "d1" && b.name === "DB") as { database_id?: string } | undefined;
-  const d1 =
-    manifest.resources.find((r) => r.type === "d1" && r.placeholder === bound?.database_id) ??
-    manifest.resources.find((r) => r.type === "d1");
-  const key = d1?.placeholder?.slice(1);
-  const id = key ? resources[key] : undefined;
-  if (!id) throw new Error("the release has no D1 database, or it was not provisioned");
-  return id;
 }
 
 // ---- Workers ------------------------------------------------------------------------------------
@@ -500,13 +382,7 @@ export function workerBindings(
   const values = placeholderValues(state, secrets);
   const overrides = state.vars[worker.name] ?? {};
   const wanted = worker.bindings
-    .filter(
-      (b) =>
-        (!b.feature || featureOn(state, b.feature)) &&
-        boundHere(b, state) &&
-        // On Postgres no D1 database is bound: HYPERDRIVE is (postgresBindings, below).
-        !(state.postgres && b.type === "d1"),
-    )
+    .filter((b) => (!b.feature || featureOn(state, b.feature)) && boundHere(b, state))
     .map(({ feature: _feature, ...binding }) => binding as ManifestBinding);
   const deployedNames = state.resourceNames ?? {};
   const bindings = renderBindings(wanted, values).map((binding) => {
@@ -556,7 +432,7 @@ export function workerBindings(
       if (!out.some((b) => b.name === binding.name)) out.push(binding);
     }
   }
-  // On Postgres: no D1 binding, and HYPERDRIVE with the var that says where the records are.
+  // HYPERDRIVE, with the var that says where the records are.
   out = postgresBindings(worker, out, state.postgres, Boolean(state.fleet));
   // Any secret value supplied but not declared in the manifest (e.g. COS_UPDATE_TOKEN set late).
   for (const [name, text] of Object.entries(secrets)) {
@@ -623,9 +499,8 @@ export function selectedWorkers(manifest: ReleaseManifest, state: DeploymentStat
     isFleetWorker(w) ? Boolean(state.fleet) : !w.optional || state.gatekeepers.includes(w.name),
   );
   if (!state.fleet) return ordered;
-  // On a fleet, cos-client-db first (the host's Workers bind its entrypoint), then cos-operator.
-  const rank = (w: WorkerEntry) =>
-    w.package === FLEET_PACKAGES.clientDb ? 0 : w.package === FLEET_PACKAGES.operator ? 1 : 2;
+  // On a fleet, cos-operator first.
+  const rank = (w: WorkerEntry) => (w.package === FLEET_PACKAGES.operator ? 0 : 1);
   return [...ordered].sort((a, b) => rank(a) - rank(b));
 }
 

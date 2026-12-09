@@ -8,7 +8,7 @@ import type { LocationHint } from "@composable-os/product";
 
 export const CLOUDFLARE_API = "https://api.cloudflare.com/client/v4";
 
-// The location hints D1 and R2 accept on create (ADR 0580). Defined with the product definition,
+// The location hints R2 accepts on create (ADR 0580). Defined with the product definition,
 // where a client product's `location` names one; re-exported here beside the calls that send them.
 export { isLocationHint, LOCATION_HINTS, type LocationHint } from "@composable-os/product";
 
@@ -364,74 +364,6 @@ export class CloudflareClient {
         subdomain,
       })
     ).result.subdomain;
-  }
-
-  // ---- Storage resources ----------------------------------------------------------------------
-
-  async listD1(accountId: string) {
-    return (
-      await this.request<{ uuid: string; name: string }[]>(
-        "GET",
-        `/accounts/${accountId}/d1/database?per_page=10000`,
-      )
-    ).result;
-  }
-
-  /**
-   * Creates a database. A location hint (ADR 0580) is sent as `primary_location_hint`, the D1
-   * create API's field; Cloudflare honours it only at creation, and best effort.
-   */
-  async createD1(accountId: string, name: string, options: { locationHint?: LocationHint } = {}) {
-    return (
-      await this.request<{ uuid: string; name: string }>(
-        "POST",
-        `/accounts/${accountId}/d1/database`,
-        {
-          name,
-          ...(options.locationHint ? { primary_location_hint: options.locationHint } : {}),
-        },
-      )
-    ).result;
-  }
-
-  async deleteD1(accountId: string, id: string) {
-    await this.request("DELETE", `/accounts/${accountId}/d1/database/${id}`);
-  }
-
-  /** Runs SQL (several `;`-separated statements run as one batch). */
-  async queryD1<Row = Record<string, unknown>>(
-    accountId: string,
-    databaseId: string,
-    sql: string,
-    params: (string | number | null)[] = [],
-  ): Promise<{ results: Row[] }[]> {
-    return (
-      await this.request<{ results: Row[] }[]>(
-        "POST",
-        `/accounts/${accountId}/d1/database/${databaseId}/query`,
-        { sql, params },
-      )
-    ).result;
-  }
-
-  /** The current D1 Time Travel bookmark. */
-  async d1Bookmark(accountId: string, databaseId: string): Promise<string> {
-    return (
-      await this.request<{ bookmark: string }>(
-        "GET",
-        `/accounts/${accountId}/d1/database/${databaseId}/time_travel/bookmark`,
-      )
-    ).result.bookmark;
-  }
-
-  /** Restores a database to a bookmark, in place. Returns the bookmark that undoes it. */
-  async d1Restore(accountId: string, databaseId: string, bookmark: string) {
-    return (
-      await this.request<{ bookmark: string; previous_bookmark: string }>(
-        "POST",
-        `/accounts/${accountId}/d1/database/${databaseId}/time_travel/restore?bookmark=${encodeURIComponent(bookmark)}`,
-      )
-    ).result;
   }
 
   // ---- Hyperdrive (stage 67 step 12) ---------------------------------------------------------
@@ -1333,31 +1265,6 @@ export class CloudflareClient {
       },
     );
     return { id: result.id, value: result.value };
-  }
-
-  /**
-   * A full SQL dump of a D1 database (the export API, polled until done). Returns the
-   * Cloudflare-hosted, time-limited download URL: the dump never passes through the caller.
-   */
-  async exportD1(accountId: string, databaseId: string): Promise<string> {
-    let bookmark: string | undefined;
-    for (let i = 0; i < 30; i++) {
-      const { result } = await this.request<{
-        at_bookmark?: string;
-        status?: string;
-        error?: string;
-        result?: { signed_url?: string };
-      }>("POST", `/accounts/${accountId}/d1/database/${databaseId}/export`, {
-        output_format: "polling",
-        ...(bookmark ? { current_bookmark: bookmark } : {}),
-      });
-      if (result.status === "error") throw new Error(`D1 export failed: ${result.error ?? ""}`);
-      if (result.status === "complete" && result.result?.signed_url)
-        return result.result.signed_url;
-      bookmark = result.at_bookmark ?? bookmark;
-      await new Promise((r) => setTimeout(r, 1000));
-    }
-    throw new Error("D1 export did not finish in time");
   }
 
   async deleteAccountToken(accountId: string, id: string) {
