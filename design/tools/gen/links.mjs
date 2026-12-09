@@ -11,8 +11,9 @@ export function readConnect(root = ROOT) {
     const path = join(root, file);
     if (!existsSync(path)) continue;
     for (const link of JSON.parse(readFileSync(path, "utf8")).links ?? []) {
-      if (link.language && link.language !== "react") continue;
-      out.set(link.component, link);
+      // A link in another language is not code this tool writes, but for a call (raw: a toast).
+      if (link.language && link.language !== "react" && link.language !== "raw") continue;
+      out.set(link.component, link.language === "raw" ? { ...link, raw: true } : link);
     }
   }
   // The parts this tool has written, by the layer they came from.
@@ -31,6 +32,7 @@ const fromNode = (l) => ({
   template: l.template,
   values: l.values,
   source: l.source,
+  ...(l.language === "raw" ? { raw: true } : {}),
 });
 
 /** The link of a component (or the set it is a variant of), or null. */
@@ -38,7 +40,9 @@ export function linkOf(doc, comp, set, connect) {
   const name = (set ?? comp).name;
   const linked = connect.get(name);
   for (const holder of [comp, set]) {
-    const own = (holder?.code_links ?? []).find((l) => !l.language || l.language === "react");
+    const own = (holder?.code_links ?? []).find(
+      (l) => !l.language || l.language === "react" || l.language === "raw",
+    );
     // A part that has moved out of the app: the library still names it in apps/ until the
     // repository's links are loaded into it (stage 95 step 9), and the repository's link is right.
     if (own?.name && own.source?.startsWith("apps/") && linked && !linked.source?.startsWith("apps/"))

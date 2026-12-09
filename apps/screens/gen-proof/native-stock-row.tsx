@@ -41,11 +41,10 @@ export function StockRow({
                 <View
                   style={[
                     styles.has,
-                    level === "low" && styles.has2,
-                    level === "mid" && styles.has3,
-                    level !== "low" && styles.has4,
-                    level === "high" && styles.has5,
-                    level === "full" && styles.has6,
+                    level === "mid" && styles.has2,
+                    level !== "low" && styles.has3,
+                    level === "high" && styles.has4,
+                    level === "full" && styles.has5,
                   ]}
                 />
               </View>
@@ -110,12 +109,11 @@ const styles = StyleSheet.create({
     borderRadius: 3,
     overflow: "hidden",
   },
-  has: { flexShrink: 0, height: 6 },
-  has2: { width: 53, backgroundColor: theme.color.dangerText },
-  has3: { width: 133 },
-  has4: { backgroundColor: theme.color.text },
-  has5: { width: 213 },
-  has6: { width: 266 },
+  has: { width: 53, flexShrink: 0, height: 6, backgroundColor: theme.color.dangerText },
+  has2: { width: 133 },
+  has3: { backgroundColor: theme.color.text },
+  has4: { width: 213 },
+  has5: { width: 266 },
   amount: { flexDirection: "column", alignItems: "flex-end", minWidth: 44 },
   quantity: {
     fontFamily: theme.font.family,
@@ -133,4 +131,5 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
 });
+
 // @end generated

@@ -353,6 +353,21 @@ describe("instances", () => {
     expect(node(doc, 4).characters).toBe("Waiting");
     expect(node(doc, 4).prop_refs).toEqual({ characters: "label" });
   });
+  it("linked to a call (a toast) are a note of the call, for the action that raises it", () => {
+    const call = {
+      component: "Badge",
+      name: "toast",
+      raw: true,
+      template: 'toast.{variant}("{label}")',
+      values: { variant: { quiet: "message" } },
+    };
+    const r = gen(layers, 2, {}, { connect: [call] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain(
+      '{/* On the action that raises it: toast.message(t("trade.queue.waiting")) */}',
+    );
+    expect(r.code).not.toContain("import { toast }");
+  });
   it("with no link are refused, never inlined", () => {
     const r = gen(layers, 2);
     expect(r.faults).toMatchObject([
@@ -692,6 +707,45 @@ describe("parts and overlays", () => {
   });
 });
 
+describe("an icon-only part", () => {
+  const button = {
+    component: "Button",
+    importPath: "@composable-os/ui/components/button",
+    name: "Button",
+    template: "<Button size={size}>{label}</Button>",
+  };
+  const parts = [
+    { id: 60, parent: 1, type: "componentSet", name: "Button" },
+    {
+      id: 61,
+      parent: 60,
+      type: "component",
+      name: "size=icon",
+      layout: row(),
+      props: { label: { type: "text", default: "Button" } },
+    },
+    frame(2, 1, { layout: row() }),
+  ];
+  const inst = (name) => ({
+    id: 3,
+    parent: 2,
+    kind: { type: "instance", component: 61, props: { label: "Next week" } },
+    source: 61,
+    name,
+  });
+  it("is named by its aria-label, keyed by the instance's layer name", () => {
+    const r = gen([...parts, inst("gym.programs.week.next")], 2, {}, { connect: [button] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain(
+      '<Button aria-label={t("gym.programs.week.next")} size="icon"></Button>',
+    );
+  });
+  it("with an instance not named by a key is refused", () => {
+    const r = gen([...parts, inst("Button")], 2, {}, { connect: [button] });
+    expect(r.faults).toMatchObject([{ kind: "text-not-key", path: "Screens / f2 / Button" }]);
+  });
+});
+
 describe("layers placed by position", () => {
   const at = (x, y) => [1, 0, 0, 1, x, y];
   it("on a regular grid are a CSS grid", () => {
@@ -759,5 +813,52 @@ describe("the phone's own parts", () => {
     );
     expect(r.platform).toBe("native");
     expect(r.faults).toEqual([]);
+  });
+});
+
+describe("what a part's link leaves to the caller", () => {
+  const bar = (template) => ({
+    component: "Masthead",
+    importPath: "@composable-os/ui/components/masthead",
+    name: "Masthead",
+    template,
+  });
+  const layers = [
+    frame(2, 1, { type: "component", name: "Masthead", layout: row(), props: {} }),
+    frame(3, 2, { name: "search", width: 256, height: 36, child_layout: fixed }),
+    text(4, 3, "label", "Search or jump to"),
+  ];
+  it("is a place of the layer's size, drawn when the caller gives it", () => {
+    const r = gen(layers, 2, {}, { connect: [bar("<Masthead search={…} />")] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("search?: ReactNode;");
+    expect(r.code).toContain(
+      '{search && (<div className="grid w-64 shrink-0 h-9">{search}</div>)}',
+    );
+    expect(r.code).not.toContain("Search or jump to");
+  });
+  it("makes words a link when it gives them somewhere to go", () => {
+    const r = gen(
+      [
+        frame(2, 1, {
+          type: "component",
+          name: "Masthead",
+          layout: row(),
+          props: { home: { type: "text", default: "Home" } },
+        }),
+        text(3, 2, "home", "Home", { prop_refs: { characters: "home" } }),
+      ],
+      2,
+      {},
+      { connect: [bar("<Masthead home={home} homeHref={…} />")] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("homeHref: string;");
+    expect(r.code).toContain("<a href={homeHref}");
+    expect(r.code).toContain("{home}</a>");
+  });
+  it("is refused when the design has no layer of that name", () => {
+    const r = gen(layers, 2, {}, { connect: [bar("<Masthead search={…} bell={…} />")] });
+    expect(r.faults).toMatchObject([{ kind: "link-incomplete" }]);
   });
 });

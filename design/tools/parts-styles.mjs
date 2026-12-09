@@ -233,10 +233,12 @@ function compare(d, c, native) {
           " in design, none in code",
       );
     else {
-      // A side the design gives a width of its own (strokeSides) is that wide.
-      const wide = (i) => d.stroke.sides?.[i] || d.stroke.weight;
-      if (!c.border.every((w, i) => w === 0 || num(w, wide(i))))
-        out.push("stroke width " + d.stroke.weight + " in design, " + nums(c.border) + " in code");
+      // Sides drawn one by one hold their own widths: FigCraft draws those, not the weight.
+      const weight = d.stroke.sides?.some((w) => w > 0)
+        ? Math.max(...d.stroke.sides)
+        : d.stroke.weight;
+      if (!sides.every((w) => num(w, weight)))
+        out.push("stroke width " + weight + " in design, " + nums(c.border) + " in code");
       add(colour("stroke", d.stroke, c.borderColor, native));
     }
   } else if (c.border.some((w) => w > 0) && c.borderColor)

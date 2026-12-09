@@ -382,12 +382,20 @@
     },
     {
       "component": "DataTableRow",
-      "importPath": "#/components/data-table/data-table",
+      "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
-      "name": "DataTable",
-      "notes": "A row of DataTable.",
-      "source": "apps/app/src/components/data-table/data-table.tsx",
-      "template": "<DataTable … />"
+      "name": "DataTableRow",
+      "notes": "A row of a data table: its cells are its children, one for each of the table's columns.",
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<DataTableRow state={state} selectable={selectable}>{cells}</DataTableRow>",
+      "values": {
+        "state": {
+          "default": "default",
+          "hover": "default",
+          "selected": "selected",
+          "active": "active"
+        }
+      }
     },
     {
       "component": "DayColumn",
@@ -1775,7 +1783,7 @@
       "name": "PageLayout",
       "notes": "The header region of PageLayout; tabs and toolbar are its tabs and toolbar props.",
       "source": "apps/app/src/components/layout/page-layout.tsx",
-      "template": "<PageLayout title={title} description={description} actions={…}>\n  …\n</PageLayout>"
+      "template": "<PageLayout title={title} description={description} titleAddon={titleAddon} actions={…} tabs={tabs} toolbar={toolbar}>\n  …\n</PageLayout>"
     },
     {
       "component": "PaneActions",
@@ -2351,7 +2359,7 @@
       "language": "react",
       "name": "SidebarMenuButton",
       "source": "packages/ui/src/components/sidebar.tsx",
-      "template": "<SidebarMenuButton variant={variant} size={size}{isActive ? \" isActive\" : \"\"}{disabled ? \" disabled\" : \"\"}>{icon ? \"<CalendarIcon />\" : \"\"}<span>{label}</span></SidebarMenuButton>{badge ? \"<SidebarMenuBadge>…</SidebarMenuBadge>\" : \"\"}"
+      "template": "<SidebarMenuButton variant={variant} size={size}{isActive ? \" isActive\" : \"\"}{disabled ? \" disabled\" : \"\"}>{content}</SidebarMenuButton>{badge ? \"<SidebarMenuBadge>…</SidebarMenuBadge>\" : \"\"}"
     },
     {
       "component": "SidebarMenuSkeleton",
@@ -2406,18 +2414,23 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/site-header",
       "name": "SiteHeader",
-      "template": "<SiteHeader />",
+      "template": "<SiteHeader current={current} name={name} link1={link1} link1Href={…} link2={link2} link2Href={…} link3={link3} link3Href={…} action={…} />",
       "source": "packages/ui/src/components/site-header.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "current": {
+          "link1": "link1",
+          "link2": "link2",
+          "none": "none"
+        }
+      }
     },
     {
       "component": "SiteHeader / phone",
       "language": "react",
       "importPath": "@composable-os/ui/components/site-header",
-      "name": "SiteHeader",
-      "template": "<SiteHeader />",
-      "source": "packages/ui/src/components/site-header.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "name": "SiteHeaderPhone",
+      "template": "<SiteHeaderPhone name={name} menu={…} action={…} />",
+      "source": "packages/ui/src/components/site-header.tsx"
     },
     {
       "component": "Skeleton",
@@ -2432,36 +2445,42 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "SliceLink",
-      "template": "<SliceLink />",
+      "template": "<SliceLink size={size} current={current} label={label} waiting={waiting} hasBadge={hasBadge} />",
       "source": "packages/ui/src/components/slice-shell.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "size": {
+          "bar": "bar",
+          "phone": "phone"
+        },
+        "current": {
+          "true": true,
+          "false": false
+        }
+      }
     },
     {
       "component": "SliceLinks",
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "SliceLinks",
-      "template": "<SliceLinks />",
-      "source": "packages/ui/src/components/slice-shell.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<SliceLinks links={links} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
     },
     {
       "component": "SliceShell",
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "SliceShell",
-      "template": "<SliceShell />",
-      "source": "packages/ui/src/components/slice-shell.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
     },
     {
       "component": "SliceSidebar",
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "SliceSidebar",
-      "template": "<SliceSidebar />",
-      "source": "packages/ui/src/components/slice-shell.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<SliceSidebar hasMenu={hasMenu} acrossLabel=\"Across the business\" menu={menu} across={across} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
     },
     {
       "component": "SpendingLimit",
@@ -2748,9 +2767,8 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "TopBar",
-      "template": "<TopBar />",
-      "source": "packages/ui/src/components/slice-shell.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<TopBar businessName={businessName} sidebarTrigger={…} links={…} search={…} build={…} askAI={…} notificationBell={…} userMenu={…} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
     },
     {
       "component": "ViewTypeSwitcher",
@@ -2803,6 +2821,15 @@
       "template": "<WorkRow />",
       "source": "packages/ui/src/components/queue.tsx",
       "notes": "Not built yet (stage 95): the file the build step writes."
+    },
+    {
+      "component": "Trade shell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceShell",
+      "source": "packages/ui/src/components/slice-shell.tsx",
+      "notes": "Tradies' shell: SliceShell with the product's name, slices, menus and tabs, which the app reads from the host.",
+      "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />"
     }
   ],
   "version": 1

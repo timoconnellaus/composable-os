@@ -318,6 +318,14 @@
     },
     "SetCell": {
       "words": "in order"
+    },
+    "DataTableRow": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "hover": "hover"
+        }
+      }
     }
   },
   "designOnly": {
