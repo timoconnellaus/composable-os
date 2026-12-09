@@ -92,6 +92,7 @@ for (const t of todo) {
       children: t.plan.children,
       values: t.variant.values,
       width: t.plan.width,
+      viewport: t.plan.viewport,
       native: t.part.platform === "native",
       alone: t.plan.alone,
     })
