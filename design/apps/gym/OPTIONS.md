@@ -29,6 +29,11 @@ the day list (B) is what the phone shows. C spends most of the screen on hours w
 **Drawn: A.** The week stays in view, so moving between classes is one press. A class of 14 fits
 one list; tabs would hide the waitlist behind a press.
 
+**On a phone the list of who is booked shows the name and the membership only.** When a person
+booked stays on the desktop sheet. With both, a long membership line ("The Mover · 1 of 2 classes
+left this week") wrapped and that row stood taller than the rest. Considered: shortening the words
+(wraps again at 320), and letting the row grow (uneven list).
+
 ### Cancelling a place and a class
 
 A question that states the cost before the press: in time or late, what the member loses, who is
