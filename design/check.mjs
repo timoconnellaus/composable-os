@@ -18,6 +18,13 @@
 //
 // Fails when the cards in a row are not one height (docs/ui-rules.md, U50): instances of the same
 // component, side by side in a horizontal row, with different heights.
+//
+// Fails when a component set's variants are copies of one another (design/README.md, How the design
+// files are laid out): big variants where over 80% of the layers are the same. The state that
+// differs belongs to a part inside, as that part's property or a slot.
+//
+// Fails when a product file carries another product's words, in text, in a property or in a
+// layer's name.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,13 +34,15 @@ const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/Mac
 const root = new URL(".", import.meta.url).pathname;
 const scratch = mkdtempSync(join(tmpdir(), "design-check-"));
 
-// Kept until the owner removes it, and not checked: its parts are in library.figcraft now.
+// Kept until the owner removes them, and not checked: the old phone library, whose parts are in
+// library.figcraft now, and the old file for each flow, whose screens are in the product's one file.
 const RETIRED = ["library-native.figcraft"];
+const RETIRED_DIRS = /\/apps\/(trade\/(staff|mobile)|gym\/(staff|member))$/;
 
 function filesUnder(dir) {
   return readdirSync(dir).flatMap((name) => {
     const path = join(dir, name);
-    if (statSync(path).isDirectory()) return filesUnder(path);
+    if (statSync(path).isDirectory()) return RETIRED_DIRS.test(path) ? [] : filesUnder(path);
     return name.endsWith(".figcraft") && !RETIRED.includes(name) ? [path] : [];
   });
 }
@@ -197,13 +206,121 @@ function unevenRows(file) {
   return found;
 }
 
+// A variant this small is a look of one part (a button's hover), not a copy of a whole.
+const COPY_MIN_LAYERS = 40;
+const COPY_SHARE = 0.8;
+
+/** Component sets whose variants are mostly the same layers, as "page: set (n variants, x% the same)". */
+function copiedVariants(file) {
+  const { pages, nodes } = documentOf(file);
+  const found = [];
+  const layersOf = (variant) => {
+    const layers = new Map();
+    const walk = (id, path) => {
+      const {
+        id: _id,
+        parent: _parent,
+        children,
+        source: _source,
+        transform: _transform,
+        ...own
+      } = nodes[id];
+      // The variant's own name and place are what tell variants apart, not a difference inside.
+      layers.set(path, path === "" ? "" : JSON.stringify(own));
+      (children ?? []).forEach((child, i) => {
+        walk(child, `${path}.${i}`);
+      });
+    };
+    walk(variant, "");
+    return layers;
+  };
+  const pageOf = (id) => {
+    let node = nodes[id];
+    while (node && !pages.includes(node.parent)) node = nodes[node.parent];
+    return nodes[node?.parent]?.name;
+  };
+  for (const set of Object.values(nodes)) {
+    if (set.type !== "componentSet" || (set.children ?? []).length < 2) continue;
+    // A set on no page is another file's, kept here for its instances: its own file reports it.
+    if (pageOf(set.id) == null) continue;
+    const all = set.children.map(layersOf);
+    if (Math.min(...all.map((layers) => layers.size)) < COPY_MIN_LAYERS) continue;
+    const [first, ...rest] = all;
+    const shares = rest.map((layers) => {
+      let same = 0;
+      for (const [path, own] of layers) if (first.get(path) === own) same++;
+      return same / Math.max(layers.size, first.size);
+    });
+    shares.sort((a, b) => a - b);
+    const middle = shares[Math.floor(shares.length / 2)];
+    if (middle > COPY_SHARE)
+      found.push(
+        `page "${pageOf(set.id)}": "${set.name}" (${set.children.length} variants of about ${first.size} layers, ${Math.round(middle * 100)}% the same)`,
+      );
+  }
+  return found;
+}
+
+// Words that belong to one product. A product file must not carry another product's.
+const PRODUCT_WORDS = {
+  trade:
+    /\b(work orders?|jobs?|vans?|stock|tenants?|agenc(y|ies)|property managers?|plumbing|crews?)\b/i,
+  gym: /\b(class(es)?|timetable|members?|memberships?|coach(es)?|gym|waitlist)\b/i,
+};
+
+/** Another product's words in a product file, as 'page: "words" (where)', each once. */
+function otherProductWords(file) {
+  const product = /\/apps\/([^/]+)\.figcraft$/.exec(file)?.[1];
+  if (!product || !PRODUCT_WORDS[product]) return [];
+  const others = Object.entries(PRODUCT_WORDS).filter(([name]) => name !== product);
+  const { pages, nodes } = documentOf(file);
+  const found = new Map();
+  const pageOf = (id) => {
+    let node = nodes[id];
+    while (node && !pages.includes(node.parent)) node = nodes[node.parent];
+    return nodes[node?.parent]?.name;
+  };
+  const look = (id, words, where) => {
+    if (typeof words !== "string") return;
+    for (const [, pattern] of others) {
+      if (!pattern.test(words)) continue;
+      const line = `page "${pageOf(id)}": "${words.slice(0, 60)}" (${where})`;
+      found.set(line, (found.get(line) ?? 0) + 1);
+    }
+  };
+  for (const [id, node] of Object.entries(nodes)) {
+    if (pages.includes(Number(id)) || pageOf(id) == null) continue;
+    // A key such as trade.workOrders.title is a layer's name on purpose; plain words are not.
+    if (node.name && !/^[a-z]+(\.[A-Za-z0-9]+)+$/.test(node.name))
+      look(id, node.name, "a layer's name");
+    look(
+      id,
+      node.characters ?? (node.kind?.type === "text" ? node.kind.characters : undefined),
+      "text",
+    );
+    // An instance's values are in kind.props, or in props when it was placed inside a component.
+    const values = node.type === "instance" ? node.props : node.kind?.props;
+    for (const [key, value] of Object.entries(values ?? {})) look(id, value, `property ${key}`);
+    if (node.type !== "instance")
+      for (const [key, def] of Object.entries(node.props ?? {}))
+        look(id, def?.default, `default of ${key}`);
+  }
+  return [...found].map(([line, count]) => (count > 1 ? `${line} ×${count}` : line));
+}
+
 const files = process.argv.length > 2 ? process.argv.slice(2) : filesUnder(root);
 const problems = [];
 const plain = [];
 const unbound = [];
 const behind = [];
 const uneven = [];
+const copies = [];
+const foreign = [];
 for (const file of files) {
+  copies.push(...copiedVariants(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
+  foreign.push(
+    ...otherProductWords(file).map((line) => `${relative(process.cwd(), file)}, ${line}`),
+  );
   const [linked] = run(file, [{ command: "library.list", params: {} }]);
   for (const library of linked.libraries ?? []) {
     const name = relative(process.cwd(), file);
@@ -290,7 +407,26 @@ if (uneven.length > 0) {
     `\n${uneven.length} row${uneven.length === 1 ? "" : "s"} of cards of different heights (U50): the cards fill the row's height.\n`,
   );
 }
-if (unbound.length > 0 || behind.length > 0 || uneven.length > 0) process.exit(1);
+if (copies.length > 0) {
+  console.error(copies.join("\n"));
+  console.error(
+    `\n${copies.length} component set${copies.length === 1 ? "" : "s"} whose variants are copies of one another: make one component, and move what differs to the part inside it, as a property or a slot.\n`,
+  );
+}
+if (foreign.length > 0) {
+  console.error(foreign.join("\n"));
+  console.error(
+    `\n${foreign.length} place${foreign.length === 1 ? "" : "s"} where a product file carries another product's words.\n`,
+  );
+}
+if (
+  unbound.length > 0 ||
+  behind.length > 0 ||
+  uneven.length > 0 ||
+  copies.length > 0 ||
+  foreign.length > 0
+)
+  process.exit(1);
 console.log(
   `${files.length} design file${files.length === 1 ? "" : "s"} checked: nothing overlaps.`,
 );

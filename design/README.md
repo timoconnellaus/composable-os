@@ -11,8 +11,9 @@ A frame the owner has agreed is the design its screen must match (U33 in
 | `library-native.figcraft` | The phone apps' old library, merged into `library.figcraft`. Kept until the owner has looked; nothing new goes in it |
 | `figcraft.connect.json`, `figcraft.native.connect.json` | Each component's link to its code (code connect), both exported from `library.figcraft`: the web parts in the first, the `Native / …` parts in the second |
 | `apps/<product>/<app>/_shell.figcraft` | A product's own frame, filled once and published as a library: `apps/trade/staff/_shell` ("Trade shell", the slices) and `apps/trade/mobile/_shell` ("Trade mobile shell", the phone app's tabs by role) |
-| `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, when the cards in a row differ in height, and when a file has a broken library link or an update it has not accepted |
+| `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, when the cards in a row differ in height, when a set's variants are copies of one another, when a product file carries another product's words, and when a file has a broken library link or an update it has not accepted. It skips the old file for each flow |
 | `tools/componentize.mjs` | Makes the parts a product file draws three times or more into components on its Components page, and swaps each for an instance. It refuses a part if any pixel of a screen changes |
+| `tools/one-shell.mjs` | Turns a shell drawn as a set of whole-shell variants into one component, with a set for each slot whose content changes, and swaps every screen over. It refuses if a screen's picture changes |
 | `tokens/` | The library's variables exported for the code (DTCG, CSS, Tailwind v4, the text styles), and `tokens/README.md`: how they match `globals.css` and the native theme |
 | `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/trade/mobile/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
 
@@ -200,6 +201,18 @@ one for each flow, stay beside them until the owner removes them.
   of two, since a wrapping row cannot stretch its cards. `TodayTile` has `twoLineLabel`: set it on
   every tile of a row where one label needs two lines, so the numbers line up. `node
   design/check.mjs` fails on a row of the same card at different heights.
+- A variant exists only where a component's own structure changes, such as desktop and phone. State
+  that belongs to a part inside it (which nav item is current, the page title and count, the tabs,
+  the main action) is a property of that part's instance or a slot, never a variant of the whole.
+  `node design/check.mjs` fails on a component set whose variants are over 80% the same layers.
+- A product's components carry no words from another product, and placeholder text is a property
+  that every screen sets. The library's defaults are neutral ("Title", "Label"), never a product's
+  words. `node design/check.mjs` fails on another product's words in a product file.
+- A product's shell is one component set on its Components page, with a desktop and a phone variant:
+  `Trade shell` and `Gym shell` wrap the library's `SliceShell`, and `Trade app` and `Gym member app`
+  are the phone apps' frames. A slice's menu and a place's tabs are sets beside it (`Trade shell
+  desktop · menu`, `for=Jobs`), swapped inside the shell's instance. A screen sets the current
+  slice, menu item and tab on those parts and fills the `page` slot.
 
 ## Working on a file
 
@@ -243,7 +256,7 @@ A staff screen starts from the shell (page App shell), then fills its slots:
   then the body as a frame made with `parent` set to the slot's `page` frame.
 - The parts of a list, a record page, Today, tasks and the roster week are on the page Patterns.
 - **A product with slices** (ADR 1080, stage 86; drawn from PR #650, not on main yet) starts from
-  `Shell / desktop · slices` and `Shell / phone · slices` instead: the nested `TopBar` holds the
+  `SliceShell` (`breakpoint=desktop` or `phone`) instead: the nested `TopBar` holds the
   business's name and `SliceLinks` (its `links` slot takes `SliceLink`s), the nested
   `SliceSidebar` takes the open slice's menu in `menu` and the places across the business in
   `across`. A product fills them once in its own shell file and publishes it as a library
