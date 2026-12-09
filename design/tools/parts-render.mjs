@@ -439,7 +439,9 @@ export async function codeLook(page, exportName, { wordsInOrder = false, slot } 
 export async function rest(page) {
   await page.evaluate(() => {
     const el = document.activeElement;
-    if (el instanceof HTMLElement && el !== document.body) el.blur();
+    // A field being typed in keeps it: leaving it would end the typing the variant draws.
+    if (el instanceof HTMLElement && el !== document.body && !el.matches("input, textarea"))
+      el.blur();
   });
 }
 
