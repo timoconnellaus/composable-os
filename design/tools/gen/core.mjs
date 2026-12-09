@@ -1586,6 +1586,10 @@ function buildPart(ctx, n, el, parentLayout) {
       `${p.prop} ? ${JSON.stringify(`<${iconLink.name} />`)}`,
     );
   }
+  // A toggle of a group that chooses one is told by its words: its value is its label (the group's
+  // value is the one drawn pressed, below).
+  if ("pressed" in info.variant && /\svalue="…"/.test(template) && /\{label\}/.test(template))
+    template = template.replace(/\svalue="…"/, " value={label}");
   el.template = template;
   const pieces = parseTemplate(template);
   const placed = placements(pieces);
@@ -1856,6 +1860,26 @@ function buildPart(ctx, n, el, parentLayout) {
     );
     if (layer && layer.visible !== false && !layer.prop_refs?.visible)
       values[p.prop] = { bool: true };
+  }
+  // A group that chooses one starts on the toggle the design draws pressed (a chosen day).
+  if (/^<\w+ type="single"/.test(el.template)) {
+    const pressed = slotFrames(doc, n)
+      .flatMap((f) => children(doc, f))
+      .find(
+        (k) =>
+          k.type === "instance" &&
+          k.visible !== false &&
+          componentOf(doc, k)?.variant.pressed === "true",
+      );
+    const words = pressed
+      ? descendants(doc, pressed).find((m) => m.prop_refs?.characters === "label")
+      : null;
+    const shown = words ? shownText(doc, words, pressed) : null;
+    if (shown != null)
+      el.template = el.template.replace(
+        /^<\w+/,
+        (s) => `${s} defaultValue={${JSON.stringify(shown)}}`,
+      );
   }
   el.values = values;
   ctx.wordsAnyNode = false;

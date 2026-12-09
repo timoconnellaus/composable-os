@@ -8,6 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { formatTsx } from "./gen/generate.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const TOKENS = join(ROOT, "design/tokens/tokens.css");
@@ -120,15 +121,14 @@ export type BrandName = keyof typeof brands;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const css = readFileSync(TOKENS, "utf8");
-  const text = brandsModule(css);
+  // Written as Biome writes it, so lint's formatting leaves it as it is.
+  const text = formatTsx(brandsModule(css), "blocks/native-base/brands.ts");
   if (process.argv.includes("--check")) {
     let now = "";
     try {
       now = readFileSync(OUT, "utf8");
     } catch {}
-    // Formatting is the formatter's: compare what each says, not its spacing.
-    const flat = (s) => s.replace(/\s+/g, "").replace(/,([}\]])/g, "$1");
-    if (flat(now) !== flat(text)) {
+    if (now !== text) {
       console.error(
         "blocks/native-base/brands.ts is out of step with design/tokens: run node design/tools/native-brands.mjs",
       );

@@ -1,0 +1,232 @@
+// The frames check's structure check (stage 96): what a frame's page holds, layer by layer, against
+// what the code screen drew, so a thin mark the picture measure lets pass (an icon, a chosen day) is
+// still caught. Deterministic: no pictures.
+//
+// - Every part instance and every icon in the page (its code link's component) has its rendered
+//   component, found by the part's root in React's tree (its function's name; a lucide icon's name
+//   without "Icon"), in the same order. What is missing or extra is named by layer path.
+// - Every {field} and word key the page shows is drawn, in the same order within each container
+//   (the layer that holds them).
+
+import { linkOf, readConnect } from "./gen/links.mjs";
+import { children, componentOf, node } from "./gen/read.mjs";
+
+let connect = null;
+
+/** A component's name as the check compares it: an icon's without its "Icon". */
+const bare = (name) => String(name ?? "").replace(/Icon$/, "");
+
+/** Every part a code link names: the components the check looks for. */
+export function linkedNames() {
+  connect ??= readConnect();
+  const out = new Set();
+  // An icon's link (PlusIcon) is not a part: icons are told by their svg.
+  for (const l of [...connect.values(), ...connect.regions.values()])
+    if (l?.name && !/Icon$/.test(l.name)) out.add(l.name);
+  return out;
+}
+
+/** A field's or word key's layer name: {title}, gym.app.title. */
+export const isField = (name) =>
+  /^\{[\w]+\}$/.test(name ?? "") || /^[a-z][\w-]*(\.[\w-]+)+$/.test(name ?? "");
+
+/** A variant drawn chosen: pressed, checked, selected, active, current or on. */
+const CHOSEN = /^(pressed|checked|selected|active|current|on)$/;
+const chosen = (variant = {}) =>
+  Object.entries(variant).some(
+    ([k, v]) => (CHOSEN.test(k) && v === "true") || (/^state$/i.test(k) && CHOSEN.test(v)),
+  );
+
+/** "chevron-right" -> "ChevronRight": a lucide icon's component. */
+const pascal = (s) =>
+  String(s)
+    .split(/[-_ ]+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join("");
+
+/**
+ * The page's parts and icons, in order, and the words of its fields and word keys, by container.
+ * A part is the page's own: what a part draws inside itself is its own code's (the parts checks
+ * check that), but for what its slots hold and the icons it shows.
+ */
+export function expected(doc, page) {
+  connect ??= readConnect();
+  const parts = [];
+  const texts = [];
+  const trail = (n) => {
+    const names = [];
+    for (let m = n; m && m.id !== page.id; m = m.parent !== undefined ? node(doc, m.parent) : null)
+      names.unshift(m.name);
+    return names.join(" / ");
+  };
+  const walk = (n, inPart) => {
+    if (!n || n.visible === false) return;
+    let inside = n.prop_refs?.slot ? false : inPart;
+    if (n.type === "instance") {
+      const info = componentOf(doc, n);
+      const link = info ? linkOf(doc, info.comp, info.set, connect) : null;
+      // A part only the design draws (the phone's status bar) is no code of ours.
+      if (info && !link?.template && connect.designOnly?.has(info.name)) return;
+      const icon = info?.name.match(/(?:^|\/ )Icon \/ ([\w-]+)$/)?.[1];
+      if (icon) parts.push({ name: `icon ${pascal(icon)}`, path: trail(n) });
+      else if (link?.name && /Icon$/.test(link.name))
+        parts.push({ name: `icon ${bare(link.name)}`, path: trail(n) });
+      else if (link?.name && !inside)
+        parts.push({ name: link.name + (chosen(info.variant) ? " (chosen)" : ""), path: trail(n) });
+      if (link?.name) inside = true;
+    }
+    if (n.type === "text" && isField(n.name) && String(n.characters ?? "").trim())
+      texts.push({ text: norm(n.characters), path: trail(n), container: n.parent });
+    for (const k of children(doc, n)) walk(k, inside);
+  };
+  for (const k of children(doc, page)) walk(k, false);
+  return { parts, texts };
+}
+
+const norm = (s) => String(s).replace(/\s+/g, " ").trim().toLowerCase();
+
+/**
+ * Runs in the page (Playwright's evaluate): the components React drew in #frame that show, in
+ * order (each with whether the screen's view placed it itself, and whether it draws an svg of its
+ * own: an icon), and the words of every shown element that holds words of its own, in order.
+ */
+export function collect() {
+  const frame = document.getElementById("frame");
+  if (!frame) return { parts: [], texts: [] };
+  const key = Object.keys(frame).find((k) => k.startsWith("__reactFiber$"));
+  const nameOf = (t, depth = 0) => {
+    if (!t || depth > 3) return null;
+    if (typeof t === "function") return t.displayName || t.name || null;
+    if (typeof t === "object")
+      return t.displayName || nameOf(t.render, depth + 1) || nameOf(t.type, depth + 1);
+    return null;
+  };
+  const hostOf = (f) => {
+    for (let c = f.child; c; c = c.child) {
+      if (typeof c.type === "string") return c.stateNode;
+      if (!c.child && c.sibling) return null;
+    }
+    return null;
+  };
+  // display: contents has no box of its own: its children show or not.
+  const shows = (el, depth = 0) =>
+    Boolean(el) &&
+    (el.checkVisibility?.() ||
+      (depth < 3 &&
+        getComputedStyle(el).display === "contents" &&
+        [...el.children].some((k) => shows(k, depth + 1))));
+  const parts = [];
+  let view = null;
+  const walk = (f) => {
+    for (let c = f; c; c = c.sibling) {
+      if (typeof c.type !== "string" && c.type) {
+        const name = nameOf(c.type);
+        if (name === "Boundary") view = c.child;
+        else if (name && c !== view) {
+          const host = hostOf(c);
+          const owner = c._debugOwner;
+          parts.push({
+            name,
+            own: Boolean(view && owner && owner.type === view.type),
+            svg: host?.tagName?.toLowerCase() === "svg",
+            shown: shows(host),
+            chosen: Boolean(
+              host &&
+                (/^(on|checked|active)$/.test(host.dataset?.state ?? "") ||
+                  ["aria-pressed", "aria-checked", "aria-selected"].some(
+                    (a) => host.getAttribute?.(a) === "true",
+                  ) ||
+                  (host.getAttribute?.("aria-current") ?? "false") !== "false"),
+            ),
+          });
+        }
+      }
+      walk(c.child);
+    }
+  };
+  walk(key ? frame[key].child : null);
+  const texts = [];
+  for (const el of frame.querySelectorAll("*")) {
+    let own = "";
+    for (const t of el.childNodes) if (t.nodeType === 3) own += t.textContent;
+    own = own.replace(/\s+/g, " ").trim();
+    if (own && el.checkVisibility()) texts.push(own);
+  }
+  return { parts, texts };
+}
+
+/** The longest common run of two lists, as the pairs of indexes that match. */
+function common(a, b) {
+  const m = a.length;
+  const n = b.length;
+  const t = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--)
+    for (let j = n - 1; j >= 0; j--)
+      t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const pairs = [];
+  for (let i = 0, j = 0; i < m && j < n; ) {
+    if (a[i] === b[j]) {
+      pairs.push([i, j]);
+      i++;
+      j++;
+    } else if (t[i + 1][j] >= t[i][j + 1]) i++;
+    else j++;
+  }
+  return pairs;
+}
+
+/** What the code lacks or adds against the design: lines naming the layer paths. */
+export function compare(want, found, names = linkedNames()) {
+  const lines = [];
+  // An icon is a component that draws its svg itself, wherever it is; a part, one the view placed.
+  const drawn = found.parts
+    .filter((p) => p.shown)
+    .map((p) =>
+      p.svg && p.name !== "Icon" && !names.has(p.name)
+        ? `icon ${bare(p.name)}`
+        : p.own && names.has(p.name)
+          ? p.name + (p.chosen ? " (chosen)" : "")
+          : null,
+    )
+    .filter(Boolean);
+  const pairs = common(
+    want.parts.map((p) => p.name),
+    drawn,
+  );
+  const hitA = new Set(pairs.map((p) => p[0]));
+  const hitB = new Set(pairs.map((p) => p[1]));
+  want.parts.forEach((p, i) => {
+    if (!hitA.has(i)) lines.push(`missing ${p.name}: ${p.path}`);
+  });
+  drawn.forEach((name, j) => {
+    if (hitB.has(j)) return;
+    const before = pairs.filter((p) => p[1] < j).at(-1);
+    lines.push(`extra ${name}${before ? ` after ${want.parts[before[0]].path}` : " first"}`);
+  });
+  // Words: in each container, in order, each within one element's words.
+  const words = found.texts.map(norm);
+  const byContainer = new Map();
+  for (const t of want.texts) {
+    if (!byContainer.has(t.container)) byContainer.set(t.container, []);
+    byContainer.get(t.container).push(t);
+  }
+  for (const group of byContainer.values()) {
+    let at = 0;
+    for (const t of group) {
+      const exact = (w) => w === t.text;
+      const holds = (w) => w.includes(t.text);
+      let i = words.findIndex((w, k) => k >= at && exact(w));
+      if (i < 0) i = words.findIndex((w, k) => k >= at && holds(w));
+      if (i >= 0) {
+        at = i + 1;
+        continue;
+      }
+      lines.push(
+        words.some((w) => holds(w))
+          ? `out of order "${t.text}": ${t.path}`
+          : `missing "${t.text}": ${t.path}`,
+      );
+    }
+  }
+  return lines;
+}
