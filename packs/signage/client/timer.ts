@@ -46,27 +46,60 @@ export const MODE_NAMES: Record<TimerMode, string> = {
   intervals: "Intervals",
 };
 
-/** Common timers for each kind, as the remote steps through them. */
+/** Common timers for each kind, as the setup's Preset row steps through them. */
 export const TIMER_PRESETS: Record<TimerMode, { name: string; config: Partial<TimerConfig> }[]> = {
   countdown: [
     { name: "1 min", config: { countdownSeconds: 60 } },
     { name: "3 min", config: { countdownSeconds: 180 } },
     { name: "5 min", config: { countdownSeconds: 300 } },
     { name: "10 min", config: { countdownSeconds: 600 } },
+    { name: "12 min", config: { countdownSeconds: 720 } },
     { name: "20 min", config: { countdownSeconds: 1200 } },
   ],
   stopwatch: [
     { name: "No cap", config: { capSeconds: 0 } },
     { name: "10 min cap", config: { capSeconds: 600 } },
+    { name: "15 min cap", config: { capSeconds: 900 } },
     { name: "20 min cap", config: { capSeconds: 1200 } },
   ],
   intervals: [
-    { name: "20 / 10 × 8", config: { workSeconds: 20, restSeconds: 10, rounds: 8 } },
-    { name: "40 / 20 × 8", config: { workSeconds: 40, restSeconds: 20, rounds: 8 } },
-    { name: "30 / 30 × 10", config: { workSeconds: 30, restSeconds: 30, rounds: 10 } },
-    { name: "Every minute × 10", config: { workSeconds: 60, restSeconds: 0, rounds: 10 } },
+    { name: "Tabata", config: { workSeconds: 20, restSeconds: 10, rounds: 8 } },
+    { name: "40 / 20", config: { workSeconds: 40, restSeconds: 20, rounds: 8 } },
+    { name: "30 / 30", config: { workSeconds: 30, restSeconds: 30, rounds: 10 } },
+    { name: "45 / 15", config: { workSeconds: 45, restSeconds: 15, rounds: 12 } },
+    { name: "EMOM 10", config: { workSeconds: 60, restSeconds: 0, rounds: 10 } },
   ],
 };
+
+/** The lengths each kind's presets set. */
+const PRESET_KEYS: Record<TimerMode, (keyof TimerConfig)[]> = {
+  countdown: ["countdownSeconds"],
+  stopwatch: ["capSeconds"],
+  intervals: ["workSeconds", "restSeconds", "rounds"],
+};
+
+/** The preset a timer's settings match in its kind, or -1 (its own). */
+export function presetIndex(config: TimerConfig): number {
+  const keys = PRESET_KEYS[config.mode];
+  return TIMER_PRESETS[config.mode].findIndex((p) => keys.every((k) => p.config[k] === config[k]));
+}
+
+/** The timers a coach starts over a class's program from the remote's menu, without leaving it. */
+export const QUICK_TIMERS: { name: string; config: Partial<TimerConfig> }[] = [
+  { name: "Tabata 20/10 × 8", config: { mode: "intervals", workSeconds: 20, restSeconds: 10, rounds: 8, label: "Tabata" } },
+  { name: "40/20 × 8", config: { mode: "intervals", workSeconds: 40, restSeconds: 20, rounds: 8 } },
+  { name: "EMOM 10 min", config: { mode: "intervals", workSeconds: 60, restSeconds: 0, rounds: 10, label: "EMOM" } },
+  { name: "Rest 1:00", config: { mode: "countdown", countdownSeconds: 60, label: "Rest" } },
+  { name: "Rest 2:00", config: { mode: "countdown", countdownSeconds: 120, label: "Rest" } },
+  { name: "Countdown 5:00", config: { mode: "countdown", countdownSeconds: 300 } },
+  { name: "Stopwatch", config: { mode: "stopwatch", capSeconds: 0 } },
+];
+
+/** A quick timer's settings, the rest as a timer's defaults (its own label or none). */
+export function quickConfig(index: number): TimerConfig {
+  const quick = QUICK_TIMERS[clamp(Math.round(index) || 0, 0, QUICK_TIMERS.length - 1)];
+  return { ...TIMER_DEFAULTS, ...quick?.config };
+}
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
@@ -91,9 +124,10 @@ export function configOf(args: Partial<TimerArgs>): TimerConfig {
   };
 }
 
-/** The arguments for a set timer (not started): only what its kind uses. */
-export function setTimer(config: TimerConfig): TimerArgs {
+/** The arguments for a set timer (not started): only what its kind uses; on its setup, or its clock. */
+export function setTimer(config: TimerConfig, setup = false): TimerArgs {
   const base: TimerArgs = { mode: config.mode, leadInSeconds: config.leadInSeconds };
+  if (setup) base.setup = true;
   if (config.label) base.label = config.label;
   if (config.mode === "countdown") return { ...base, countdownSeconds: config.countdownSeconds };
   if (config.mode === "stopwatch") return { ...base, capSeconds: config.capSeconds };
@@ -120,6 +154,10 @@ export type TimerPhase = "leadin" | "work" | "rest" | "count" | "done";
 export interface TimerView {
   status: TimerStatus;
   phase: TimerPhase;
+  /** Changes with every phase (lead-in -1, then 0, 1, 2 …; done 9999): a new phase beeps. */
+  phaseIndex: number;
+  /** Seconds left in the phase, rounded up (the last three tick); null counting up with no end. */
+  remainingSeconds: number | null;
   /** The number to show, in whole seconds. */
   displaySeconds: number;
   /** 0 to 1 through the phase (a stopwatch with no cap: through each minute). */
@@ -164,6 +202,8 @@ export function computeTimer(args: Partial<TimerArgs>, now: number): TimerView {
       return {
         status: "ready",
         phase: "work",
+        phaseIndex: 0,
+        remainingSeconds: c.workSeconds,
         displaySeconds: c.workSeconds,
         progress: 0,
         round: 1,
@@ -174,6 +214,8 @@ export function computeTimer(args: Partial<TimerArgs>, now: number): TimerView {
     return {
       status: "ready",
       phase: "count",
+      phaseIndex: 0,
+      remainingSeconds: c.mode === "countdown" ? c.countdownSeconds : null,
       displaySeconds: c.mode === "countdown" ? c.countdownSeconds : 0,
       progress: 0,
       round: 0,
@@ -185,6 +227,8 @@ export function computeTimer(args: Partial<TimerArgs>, now: number): TimerView {
     return {
       status: paused ? "paused" : "leadin",
       phase: "leadin",
+      phaseIndex: -1,
+      remainingSeconds: Math.ceil((leadIn - e) / 1000),
       displaySeconds: Math.ceil((leadIn - e) / 1000),
       progress: e / leadIn,
       round: c.mode === "intervals" ? 1 : 0,
@@ -198,6 +242,8 @@ export function computeTimer(args: Partial<TimerArgs>, now: number): TimerView {
     return {
       status: "finished",
       phase: "done",
+      phaseIndex: 9999,
+      remainingSeconds: 0,
       displaySeconds: c.mode === "countdown" ? 0 : Math.round(total / 1000),
       progress: 1,
       round: rounds,
@@ -209,6 +255,8 @@ export function computeTimer(args: Partial<TimerArgs>, now: number): TimerView {
     return {
       status,
       phase: "count",
+      phaseIndex: 0,
+      remainingSeconds: Math.ceil((total - t) / 1000),
       displaySeconds: Math.ceil((total - t) / 1000),
       progress: t / total,
       round: 0,
@@ -221,6 +269,8 @@ export function computeTimer(args: Partial<TimerArgs>, now: number): TimerView {
     return {
       status,
       phase: "count",
+      phaseIndex: 0,
+      remainingSeconds: capped ? Math.ceil((total - t) / 1000) : null,
       displaySeconds: Math.floor(t / 1000),
       progress: capped ? t / total : (t % 60_000) / 60_000,
       round: 0,
@@ -238,6 +288,8 @@ export function computeTimer(args: Partial<TimerArgs>, now: number): TimerView {
   return {
     status,
     phase: isWork ? "work" : "rest",
+    phaseIndex: r * 2 + (isWork ? 0 : 1),
+    remainingSeconds: Math.ceil((phaseMs - phaseElapsed) / 1000),
     displaySeconds: Math.ceil((phaseMs - phaseElapsed) / 1000),
     progress: phaseElapsed / phaseMs,
     round: r + 1,
@@ -262,14 +314,146 @@ export function formatShort(seconds: number): string {
   return formatDuration(seconds);
 }
 
-/** The name on the running clock: its label, else its kind ("40 / 20 × 8" for rounds). */
+/** Seconds in a timer's name: "40", "90", "2:00". */
+const secs = (n: number) => (n >= 120 || (n >= 60 && n % 60 === 0) ? formatDuration(n) : String(n));
+
+/** The name on the running clock: its label, else rounds by their lengths ("40 / 20 × 8"). */
 export function timerTitle(config: TimerConfig): string {
   if (config.label) return config.label;
   if (config.mode === "intervals") {
-    const rest = config.restSeconds ? ` / ${formatShort(config.restSeconds)}` : "";
-    return `${formatShort(config.workSeconds)}${rest} × ${config.rounds}`;
+    const rest = config.restSeconds ? ` / ${secs(config.restSeconds)}` : "";
+    return `${secs(config.workSeconds)}${rest} × ${config.rounds}`;
   }
   return MODE_NAMES[config.mode];
+}
+
+/** How long a finished timer stays up as done, unless dismissed or replaced. */
+export const DONE_SHOWS_MS = 10 * 60_000;
+
+/** Running, in its 3-2-1, or paused: there is something to lose. */
+export function timerBusy(args: Partial<TimerArgs>, now: number): boolean {
+  const status = computeTimer(args, now).status;
+  return status === "running" || status === "leadin" || status === "paused";
+}
+
+/** When it finished (milliseconds), or null (not finished, or a stopwatch with no cap). */
+export function finishedAt(args: Partial<TimerArgs>, now: number): number | null {
+  const started = ms(args.startedAt);
+  if (!Number.isFinite(started) || computeTimer(args, now).status !== "finished") return null;
+  const c = configOf(args);
+  return started + (args.pausedMs ?? 0) + c.leadInSeconds * 1000 + totalMs(c);
+}
+
+/** A timer worth showing wherever the screen is: busy, or finished in the last ten minutes. */
+export function timerOnShow(args: Partial<TimerArgs> | null, now: number): boolean {
+  if (!args) return false;
+  if (timerBusy(args, now)) return true;
+  const done = finishedAt(args, now);
+  return done !== null && now - done < DONE_SHOWS_MS;
+}
+
+/** The rows of the timer's setup, top to bottom: its kind, a preset, its lengths, and sound. */
+export type SetupRow =
+  | "mode"
+  | "preset"
+  | "countdownSeconds"
+  | "capSeconds"
+  | "workSeconds"
+  | "restSeconds"
+  | "rounds"
+  | "sound";
+
+export function setupRows(mode: TimerMode): SetupRow[] {
+  const lengths: Record<TimerMode, SetupRow[]> = {
+    countdown: ["countdownSeconds"],
+    stopwatch: ["capSeconds"],
+    intervals: ["workSeconds", "restSeconds", "rounds"],
+  };
+  return ["mode", "preset", ...lengths[mode], "sound"];
+}
+
+export const SETUP_ROW_LABEL: Record<SetupRow, string> = {
+  mode: "Mode",
+  preset: "Preset",
+  countdownSeconds: "Time",
+  capSeconds: "Time cap",
+  workSeconds: "Work",
+  restSeconds: "Rest",
+  rounds: "Rounds",
+  sound: "Sound",
+};
+
+/** A setup row's value as the screen shows it. */
+export function setupRowValue(row: SetupRow, config: TimerConfig, muted: boolean): string {
+  switch (row) {
+    case "mode":
+      return MODE_NAMES[config.mode];
+    case "preset": {
+      const i = presetIndex(config);
+      return i >= 0 ? (TIMER_PRESETS[config.mode][i]?.name ?? "Custom") : "Custom";
+    }
+    case "countdownSeconds":
+      return formatDuration(config.countdownSeconds);
+    case "capSeconds":
+      return config.capSeconds ? formatDuration(config.capSeconds) : "None";
+    case "workSeconds":
+      return formatDuration(config.workSeconds);
+    case "restSeconds":
+      return config.restSeconds ? formatDuration(config.restSeconds) : "None";
+    case "rounds":
+      return String(config.rounds);
+    case "sound":
+      return muted ? "Off" : "On";
+  }
+}
+
+/** The setup's summary: its total (or that it counts up) and a line saying what it does. */
+export function setupSummary(config: TimerConfig): { label: string; value: string; line: string } {
+  const total = totalMs(config);
+  const line =
+    config.mode === "intervals"
+      ? `${config.rounds} rounds: ${formatShort(config.workSeconds)} work${config.restSeconds ? `, ${formatShort(config.restSeconds)} rest` : ", no rest"}`
+      : config.mode === "countdown"
+        ? `Counts down from ${formatDuration(config.countdownSeconds)}`
+        : config.capSeconds
+          ? `Stops at ${formatDuration(config.capSeconds)}`
+          : "No time cap. OK pauses.";
+  return {
+    label: config.mode === "stopwatch" ? "Counts up" : "Total",
+    value: Number.isFinite(total) ? formatDuration(total / 1000) : "0:00 ▲",
+    line,
+  };
+}
+
+/** A setup row changed by the remote's left (-1) or right (1); held down, lengths step twice as far. */
+export function stepSetup(config: TimerConfig, row: SetupRow, dir: 1 | -1, held = false): TimerConfig {
+  const modes: TimerMode[] = ["countdown", "stopwatch", "intervals"];
+  const length = (key: "countdownSeconds" | "workSeconds" | "restSeconds") => {
+    const v = config[key];
+    const step = durationStep(v, dir) * (held ? 2 : 1);
+    const next = dir > 0 ? Math.floor(v / step) * step + step : Math.ceil(v / step) * step - step;
+    return { ...config, label: "", [key]: clamp(next, TIMER_LIMITS[key].min, TIMER_LIMITS[key].max) };
+  };
+  switch (row) {
+    case "mode":
+      return { ...config, label: "", mode: modes[(modes.indexOf(config.mode) + dir + modes.length) % modes.length] ?? "intervals" };
+    case "preset": {
+      const list = TIMER_PRESETS[config.mode];
+      const i = presetIndex(config);
+      const j = i === -1 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length;
+      return { ...config, label: "", ...list[j]?.config };
+    }
+    case "countdownSeconds":
+    case "workSeconds":
+    case "restSeconds":
+      return length(row);
+    case "capSeconds":
+      return { ...config, label: "", capSeconds: clamp(config.capSeconds + dir * 60, TIMER_LIMITS.capSeconds.min, TIMER_LIMITS.capSeconds.max) };
+    case "rounds":
+      return { ...config, label: "", rounds: clamp(config.rounds + dir, TIMER_LIMITS.rounds.min, TIMER_LIMITS.rounds.max) };
+    case "sound":
+      return config;
+  }
 }
 
 /** Started at `nowIso` (a finished or set timer starts again from the beginning). */
@@ -294,9 +478,14 @@ export function timerResume(args: TimerArgs, nowIso: string): TimerArgs {
   };
 }
 
-/** Stopped: set again, as it was before it started. */
-export function timerStop(args: Partial<TimerArgs>): TimerArgs {
+/** Back to its start, on its clock, ready to go again. */
+export function timerReset(args: Partial<TimerArgs>): TimerArgs {
   return setTimer(configOf(args));
+}
+
+/** Stopped: back on its setup, as it was before it started. */
+export function timerStop(args: Partial<TimerArgs>): TimerArgs {
+  return setTimer(configOf(args), true);
 }
 
 /**

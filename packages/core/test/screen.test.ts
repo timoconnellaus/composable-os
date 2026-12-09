@@ -64,6 +64,14 @@ const MANIFEST = manifest(PACK, {
         additionalProperties: false,
       },
     }),
+    timerRead: tool({
+      inputSchema: {
+        type: "object",
+        properties: { mode: { type: "string" }, startedAt: { type: "string" } },
+        required: ["mode"],
+        additionalProperties: false,
+      },
+    }),
     staffList: tool({ audiences: undefined, permission: undefined }),
   } as never,
   screenViews: {
@@ -82,6 +90,14 @@ const MANIFEST = manifest(PACK, {
       selfSelect: true,
     },
     client: { label: "Client", block: `${PACK}-client`, export: "ClientView", read: "clientRead" },
+    timer: {
+      label: "Timer",
+      block: `${PACK}-timer`,
+      export: "TimerView",
+      read: "timerRead",
+      selfSelect: true,
+      over: true,
+    },
   },
 });
 
@@ -347,7 +363,7 @@ describe("what a screen shows and reads", () => {
     const refused = await refusal(show(member, deviceId, `${PACK}.board`));
     expect(refused.code).toBe("forbidden");
     const ok = await show({ ...controller }, deviceId, `${PACK}.board`);
-    expect(ok.showing.view).toBe(`${PACK}.board`);
+    expect(ok.showing?.view).toBe(`${PACK}.board`);
   });
 
   it("a screen selects a view about nobody itself, never a person's, never for another screen", async () => {
@@ -380,6 +396,52 @@ describe("what a screen shows and reads", () => {
     await tv.call(`x.${PACK}.clientRead`, { personId: "per_1" });
     const someoneElse = await refusal(tv.call(`x.${PACK}.clientRead`, { personId: "per_2" }));
     expect(someoneElse.details).toMatchObject({ rule: "screen_view" });
+  });
+
+  it("runs a timer over what it shows, and a replay never undoes what staff did meanwhile", async () => {
+    const { tv, deviceId } = await paired();
+    await show(admin, deviceId, `${PACK}.class`, { classId: "cls_a" });
+    const before = await tv.call("screen.current");
+    const timer = { mode: "intervals", startedAt: "2026-12-09T09:00:00.000Z" };
+    // Only a view that declares `over` runs over another.
+    const notOver = await refusal(
+      tv.call("screen.select", { over: { view: `${PACK}.board`, args: {} } }),
+    );
+    expect(notOver.details).toMatchObject({ rule: "screen_over" });
+    const ran = await tv.call("screen.select", {
+      over: { view: `${PACK}.timer`, args: timer },
+      basis: before.version,
+    });
+    expect(ran.showing).toMatchObject({ view: `${PACK}.class`, args: { classId: "cls_a" } });
+    expect(ran.over).toMatchObject({ view: `${PACK}.timer`, args: timer });
+    const now = await tv.call("screen.current");
+    expect(now.version).toBe(ran.version);
+    expect(now.version).not.toBe(before.version);
+    expect(now.over).toMatchObject({ read: `x.${PACK}.timerRead`, block: `${PACK}-timer` });
+    // It reads both, each with exactly its arguments.
+    await tv.call(`x.${PACK}.classRead`, { classId: "cls_a" });
+    await tv.call(`x.${PACK}.timerRead`, timer);
+    const otherTimer = await refusal(tv.call(`x.${PACK}.timerRead`, { mode: "countdown" }));
+    expect(otherTimer.details).toMatchObject({ rule: "screen_view" });
+    // Staff put a board up and stop the timer while the TV is offline: its replay is refused.
+    const staff = await invoke(
+      "screen.show",
+      { deviceId, view: `${PACK}.board`, over: null },
+      context(admin, { desk: DESK }),
+    );
+    expect(staff).toMatchObject({ showing: { view: `${PACK}.board` }, over: null });
+    const replay = await refusal(
+      tv.call("screen.select", {
+        view: `${PACK}.class`,
+        args: { classId: "cls_a", block: 2 },
+        basis: now.version,
+      }),
+    );
+    expect(replay.details).toMatchObject({ rule: "screen_moved" });
+    const after = await tv.call("screen.current");
+    expect(after.showing).toMatchObject({ view: `${PACK}.board` });
+    expect(after.over).toBeNull();
+    await refusal(tv.call(`x.${PACK}.timerRead`, timer));
   });
 
   it("a revoked screen gets nothing", async () => {
@@ -437,9 +499,10 @@ describe("what a screen shows and reads", () => {
       showing: { view: `${PACK}.board` },
     });
     expect(listed.views.filter((v) => v.key.startsWith(`${PACK}.`))).toEqual([
-      { key: `${PACK}.board`, label: "Board", description: null, selfSelect: true },
-      { key: `${PACK}.class`, label: "Class", description: null, selfSelect: true },
-      { key: `${PACK}.client`, label: "Client", description: null, selfSelect: false },
+      { key: `${PACK}.board`, label: "Board", description: null, selfSelect: true, over: false },
+      { key: `${PACK}.class`, label: "Class", description: null, selfSelect: true, over: false },
+      { key: `${PACK}.client`, label: "Client", description: null, selfSelect: false, over: false },
+      { key: `${PACK}.timer`, label: "Timer", description: null, selfSelect: true, over: true },
     ]);
   });
 });

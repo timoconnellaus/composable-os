@@ -22,6 +22,7 @@ import {
   readBrief,
   readProgramText,
 } from "./authoring.ts";
+import { laneExercise, laneGroups, openNotes, parseLoading, splitRounds } from "./display.ts";
 import {
   LAYOUT_SCHEMA,
   type Layout,
@@ -1402,86 +1403,86 @@ export const importText = defineTool({
 /** A screen showing a class's program (no staff role holds it). */
 export const PROGRAMS_SCREEN = "programs:screen";
 
-const screenLine = z.object({
-  level: z.number().nullable().describe("Its level; null: everyone's"),
-  exercise: z.string(),
-  sets: z.string().describe('Its sets, as read aloud ("3 × 10 reps, rest 60 s")'),
-  note: z.string().nullable(),
+const laneExerciseOut = z.object({
+  name: z.string(),
+  rx: z.string().describe("The target, tidied for the wall: 8–12 sec · legs as straight as possible"),
+  tempo: z.string(),
+  note: z.string(),
+});
+const laneMovement = z.object({
+  label: z.string(),
+  name: z.string().describe("The movement's own name, or empty"),
+  kind: z.enum(["all", "levels"]),
+  everyone: z.array(laneExerciseOut).describe("Done by everyone (an ALL movement, or beside the levels)"),
+  levels: z.array(
+    z.object({
+      level: z.number(),
+      exercises: z.array(laneExerciseOut).describe("The exercise, or those done together"),
+      alternatives: z.array(laneExerciseOut).describe("Another choice at the level"),
+      notes: z.array(z.string()),
+    }),
+  ),
+  notes: z.array(z.string()),
 });
 const screenPage = z.object({
-  label: z.string(),
-  rounds: z.number().nullable(),
+  label: z.string().describe("Warm-up, or the block's label"),
+  warmup: z.boolean(),
+  rounds: z.string().nullable().describe("The rounds as the coach wrote them: Approx 4-7 rounds"),
+  roundsNote: z.string().nullable().describe("What follows the rounds: depending on time"),
+  loading: z
+    .object({
+      title: z.string(),
+      rounds: z.array(z.object({ round: z.number(), count: z.string(), unit: z.string() })),
+      note: z.string(),
+    })
+    .nullable()
+    .describe("Loading across rounds, when written as Round 1 = 8 reps, …"),
+  loadingText: z.string().nullable().describe("Loading as written, when it is not round by round"),
   text: z.string().nullable().describe("A warm-up's words"),
-  items: z.array(z.object({ label: z.string(), lines: z.array(screenLine) })),
+  drills: z.array(laneExerciseOut).describe("A warm-up's exercises"),
+  groups: z.array(
+    z.object({
+      kind: z.enum(["all", "levels"]),
+      movements: z.array(laneMovement),
+      rows: z.array(z.object({ level: z.number().optional(), gap: z.array(z.number()).optional() })),
+    }),
+  ),
   notes: z.array(z.string()).describe("Notes written for everyone in the class"),
 });
 
-/** A set's target as the wall reads it (as the client's describeSets). */
-function setsLine(sets: readonly SetTarget[]): string {
-  const one = (set: SetTarget) => {
-    const parts: string[] = [];
-    if (set.kind === "reps")
-      parts.push(set.repsMax ? `${set.reps}–${set.repsMax} reps` : `${set.reps} reps`);
-    else if (set.kind === "time") parts.push(`${set.seconds} s`);
-    else parts.push(set.holds ? `${set.holds} × ${set.seconds} s hold` : `${set.seconds} s hold`);
-    if (set.load) parts[0] = `${parts[0]} @ ${set.load} kg`;
-    if (set.kind === "reps" && set.tempo) parts.push(set.tempo);
-    if (set.rest) parts.push(`rest ${set.rest} s`);
-    return parts.join(", ");
-  };
-  const groups: { text: string; count: number }[] = [];
-  for (const set of sets) {
-    const text = one(set);
-    const last = groups.at(-1);
-    if (last?.text === text) last.count += 1;
-    else groups.push({ text, count: 1 });
-  }
-  return groups.map((g) => (g.count > 1 ? `${g.count} × ${g.text}` : g.text)).join(", then ");
-}
-
-/** Only the notes written for everyone in the class: a wall is seen by anyone in the room. */
-const openNotes = (notes: readonly { text: string; members?: boolean }[] | undefined) =>
-  (notes ?? []).filter((n) => n.members === true).map((n) => n.text);
-
 /** A session's plan as a wall shows it: the warm-up (when it has one), then a page per block. */
 function screenPages(plan: Session, name: (id: string) => string): z.infer<typeof screenPage>[] {
-  const line = (level: number | null, p: Prescription) => ({
-    level,
-    exercise: name(p.exercise),
-    sets: setsLine(p.sets),
-    note: p.note ?? null,
-  });
   const pages: z.infer<typeof screenPage>[] = [];
   const warm = plan.warmup;
   if (warm && (warm.text || warm.exercises?.length)) {
     pages.push({
       label: "Warm-up",
+      warmup: true,
       rounds: null,
+      roundsNote: null,
+      loading: null,
+      loadingText: null,
       text: warm.text ?? null,
-      items: warm.exercises?.length
-        ? [{ label: "", lines: warm.exercises.map((p) => line(null, p)) }]
-        : [],
+      drills: (warm.exercises ?? []).map((p) => laneExercise(p, name)),
+      groups: [],
       notes: [],
     });
   }
   for (const block of plan.blocks) {
+    const written = block.roundsText ?? (block.rounds ? `${block.rounds} rounds` : "");
+    const split = splitRounds(written);
+    const loading = parseLoading(block.loading);
     pages.push({
       label: block.label,
-      rounds: block.rounds ?? null,
+      warmup: false,
+      rounds: split.rounds || null,
+      roundsNote: split.note || null,
+      loading,
+      loadingText: !loading && block.loading ? block.loading : null,
       text: null,
-      items: block.items.map((item) => ({
-        label: item.label,
-        lines:
-          item.kind === "all"
-            ? item.exercises.map((p) => line(null, p))
-            : [
-                ...(item.exercises ?? []).map((p) => line(null, p)),
-                ...item.levels.flatMap((l) =>
-                  (l.mode === "one" ? [l.exercise] : l.exercises).map((p) => line(l.level, p)),
-                ),
-              ],
-      })),
-      notes: [...openNotes(block.notes), ...block.items.flatMap((i) => openNotes(i.notes))],
+      drills: [],
+      groups: laneGroups(block.items, name),
+      notes: openNotes(block.notes),
     });
   }
   return pages;

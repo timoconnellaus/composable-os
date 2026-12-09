@@ -1095,6 +1095,10 @@ export interface DeviceRoleSpec {
  * ADR 0781's note of 2026-12-09): only for a view about no one person. The contract check refuses
  * it on a view whose read tool's input or output names a person (a key such as `personId`,
  * `client` or `members`). Only a shipped pack may declare views.
+ *
+ * `over: true` lets the view also run over whatever the screen shows (a timer over a class's
+ * program), drawn small at its edge: the screen's second slot (`screen.select { over }`, ADR 1032's
+ * note of 2026-12-09). Only beside `selfSelect`.
  */
 export interface ScreenViewSpec {
   label: string;
@@ -1111,6 +1115,8 @@ export interface ScreenViewSpec {
   read: string;
   /** The screen may choose it itself (its remote): a view about no one person only. */
   selfSelect?: true;
+  /** It may run over the view the screen shows (a timer): only with `selfSelect`. */
+  over?: true;
 }
 
 /**

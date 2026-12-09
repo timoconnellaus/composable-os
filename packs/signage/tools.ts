@@ -237,12 +237,18 @@ export const messageView = defineTool({
     "A message on a screen: a headline and a line under it, as staff wrote them. Called by a " +
     "screen showing it, with them.",
   input: z.object({
-    headline: z.string().trim().min(1).max(80).describe("Large, a few words"),
+    headline: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .optional()
+      .describe("Large, a few words; left out, the screen says there is no message"),
     sub: z.string().trim().max(160).optional().describe("A line under it"),
   }),
-  output: z.object({ headline: z.string(), sub: z.string().nullable() }),
+  output: z.object({ headline: z.string().nullable(), sub: z.string().nullable() }),
   ...viewRead,
-  handler: async (input) => ({ headline: input.headline, sub: input.sub ?? null }),
+  handler: async (input) => ({ headline: input.headline ?? null, sub: input.sub ?? null }),
 });
 
 const instant = z
@@ -266,6 +272,10 @@ export const timerArgs = z.object({
   startedAt: instant.optional().describe("When it started; left out, it is set and waiting"),
   pausedAt: instant.optional().describe("When it was paused; left out, it is running"),
   pausedMs: z.number().int().min(0).max(864_000_000).optional().describe("Time paused before"),
+  setup: z
+    .boolean()
+    .optional()
+    .describe("Showing its settings to change before it starts, not its clock"),
 });
 export type TimerArgs = z.infer<typeof timerArgs>;
 

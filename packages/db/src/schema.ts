@@ -1849,6 +1849,11 @@ export interface CoreDeviceTable {
   /** Who set it: a staff user's id, or the screen's own device id (a view it chose itself). */
   showing_by: Defaulted<string | null>;
   showing_at: Defaulted<string | null>;
+  /** Migration 1880: a view running over the one it shows (a timer), kept as `showing` is. */
+  over_view: Defaulted<string | null>;
+  over_args: Defaulted<string | null>;
+  over_by: Defaulted<string | null>;
+  over_at: Defaulted<string | null>;
 }
 
 /** Migration 1630 (stage 83 step 4, ADR 1032): a TV asking to be paired as a screen. */

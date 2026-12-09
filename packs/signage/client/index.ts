@@ -17,6 +17,8 @@ export * from "../slide-html.ts";
 export * from "./rotation.ts";
 export * from "./screen.ts";
 export * from "./timer.ts";
+export * from "./tv.ts";
+export * from "./audio.ts";
 
 type Io<T extends { input: z.ZodType; output: z.ZodType }> = {
   input: z.input<T["input"]>;

@@ -11,7 +11,10 @@
 //   screen.show       staff with screens:control: puts a view on a screen, its arguments parsed
 //   screen.current    the screen itself (the device audience): what it shows, live
 //   screen.select     the screen itself: shows a view that declares selfSelect (its remote; ADR
-//                     0781's note of 2026-12-09), on itself only
+//                     0781's note of 2026-12-09), on itself only; or runs one that declares `over`
+//                     over it (a timer over a class's program; migration 1880). Given the version
+//                     it chose on, refused when the screen has moved on since (a TV back online
+//                     replaying its remote never undoes what staff did meanwhile)
 //
 // What a screen reads beyond these is the device check's (devices/caller.ts): the read tool of the
 // view it shows, with exactly the arguments it shows. Showing changes announce the screen's live
@@ -134,6 +137,7 @@ const viewOut = z.object({
   label: z.string(),
   description: z.string().nullable(),
   selfSelect: z.boolean().describe("The screen may choose it itself, from its remote"),
+  over: z.boolean().describe("It may run over the view a screen shows (a timer)"),
 });
 
 /** A device row's showing, as answered; null when it shows nothing or its view is not installed. */
@@ -161,6 +165,81 @@ async function showingOf(
       : { kind: "staff", name: names.get(row.showing_by ?? "") ?? "Someone on the staff" },
   };
 }
+
+type DeviceRow = {
+  id: string;
+  showing_view: string | null;
+  showing_args: string | null;
+  showing_by: string | null;
+  showing_at: string | null;
+  over_view: string | null;
+  over_args: string | null;
+  over_by: string | null;
+  over_at: string | null;
+};
+
+/** A device row's view running over its showing (migration 1880), as answered; or null. */
+async function overOf(ctx: HandlerContext, row: DeviceRow): Promise<ShowingOut | null> {
+  if (!row.over_view) return null;
+  const view = await loadScreenView(ctx.db, row.over_view);
+  if (!view?.over) return null;
+  return showingOf(
+    ctx,
+    {
+      id: row.id,
+      showing_view: row.over_view,
+      showing_args: row.over_args,
+      showing_by: row.over_by,
+      showing_at: row.over_at,
+    },
+    view,
+  );
+}
+
+/** What the screen shows, as one value that changes whenever either slot changes. */
+const versionOf = (row: DeviceRow) => `${row.showing_at ?? "-"} ${row.over_at ?? "-"}`;
+
+/** Writes the view running over `deviceId`'s showing (null: none) and announces it. */
+function setOver(
+  ctx: HandlerContext,
+  id: string,
+  over: { view: ScreenView; argsJson: string } | null,
+  by: string,
+): void {
+  ctx.write(
+    ctx.db
+      .updateTable("core_device")
+      .set({
+        over_view: over?.view.key ?? null,
+        over_args: over?.argsJson ?? null,
+        over_by: by,
+        over_at: ctx.now,
+      })
+      .where("id", "=", id)
+      .where("use", "=", "screen")
+      .where("revoked_at", "is", null),
+  );
+  ctx.live?.relay([screenTopic(id)]);
+}
+
+/** The view `key` that may run over a screen's view, with its arguments parsed; or a refusal. */
+async function overView(ctx: HandlerContext, key: string, args: Record<string, unknown>) {
+  const view = await installedView(ctx, key);
+  if (!view.over) {
+    throw new ValidationError(`${view.label} does not run over another view.`, {
+      field: "over",
+      rule: "screen_over",
+    });
+  }
+  return { view, argsJson: await parseViewArgs(ctx.db, view, args) };
+}
+
+const overIn = z
+  .object({ view: viewKey, args })
+  .strict()
+  .nullable()
+  .optional()
+  .describe("A view to run over what it shows (one that declares over, a timer); null: none");
 
 /** The screen `id`, paired and not revoked; or why not. */
 async function liveScreen(ctx: HandlerContext, id: string) {
@@ -519,6 +598,7 @@ export const screenList = defineOperation({
         lastSeenAt: z.string().nullable(),
         state: z.enum(["active", "lapsed"]),
         showing: showingOut.nullable(),
+        over: showingOut.nullable().describe("A view running over what it shows (a timer)"),
         settings: settingsOut,
       }),
     ),
@@ -546,6 +626,7 @@ export const screenList = defineOperation({
         lastSeenAt: row.last_seen_at,
         state: row.claimed_at && lapsed(row, ctx.now) ? ("lapsed" as const) : ("active" as const),
         showing: await showingOf(ctx, row, byKey.get(row.showing_view ?? "") ?? null),
+        over: await overOf(ctx, row),
         settings: await settingsOf(ctx, row.id),
       });
     }
@@ -556,6 +637,7 @@ export const screenList = defineOperation({
         label: v.label,
         description: v.description,
         selfSelect: v.selfSelect,
+        over: v.over,
       })),
     };
   },
@@ -565,28 +647,46 @@ export const screenShow = defineOperation({
   name: "screen.show",
   description:
     "Put a view on a screen (the TV on the wall): one of the views the installed packs declare " +
-    "(screen.list lists them), with its arguments (which class, which day). The screen follows " +
+    "(screen.list lists them), with its arguments (which class, which day); and run a view that " +
+    "declares over (a timer) over it, or stop the one running (over: null). The screen follows " +
     "within a second or two. Staff with screens:control.",
-  input: z.object({ deviceId, view: viewKey, args }).strict(),
-  output: z.object({ deviceId: z.string(), showing: showingOut }),
+  input: z
+    .object({ deviceId, view: viewKey.optional(), args, over: overIn })
+    .strict()
+    .refine((v) => v.view !== undefined || v.over !== undefined, {
+      message: "Give a view to show, or one to run over it (over), or both",
+    }),
+  output: z.object({
+    deviceId: z.string(),
+    showing: showingOut.nullable(),
+    over: showingOut.nullable(),
+  }),
   permission: "screens:control",
   risk: "write",
-  auditSummary: (output) => ({ deviceId: output.deviceId, view: output.showing.view }),
+  auditSummary: (output) => ({
+    deviceId: output.deviceId,
+    view: output.showing?.view ?? null,
+    over: output.over?.view ?? null,
+  }),
   async handler(input, ctx) {
     const row = await liveScreen(ctx, input.deviceId);
-    const view = await installedView(ctx, input.view);
-    const argsJson = await parseViewArgs(ctx.db, view, input.args ?? {});
-    setShowing(ctx, row.id, view, argsJson, ctx.user.id);
-    return {
-      deviceId: row.id,
-      showing: {
-        view: view.key,
-        label: view.label,
-        args: JSON.parse(argsJson) as Record<string, unknown>,
-        setAt: ctx.now,
-        setBy: { kind: "staff" as const, name: ctx.user.name },
-      },
-    };
+    const by = { kind: "staff" as const, name: ctx.user.name };
+    let showing = await showingOf(ctx, row, row.showing_view ? await loadScreenView(ctx.db, row.showing_view) : null);
+    if (input.view !== undefined) {
+      const view = await installedView(ctx, input.view);
+      const argsJson = await parseViewArgs(ctx.db, view, input.args ?? {});
+      setShowing(ctx, row.id, view, argsJson, ctx.user.id);
+      showing = { view: view.key, label: view.label, args: JSON.parse(argsJson) as Record<string, unknown>, setAt: ctx.now, setBy: by };
+    }
+    let over = await overOf(ctx, row);
+    if (input.over !== undefined) {
+      const next = input.over ? await overView(ctx, input.over.view, input.over.args ?? {}) : null;
+      setOver(ctx, row.id, next, ctx.user.id);
+      over = next
+        ? { view: next.view.key, label: next.view.label, args: JSON.parse(next.argsJson) as Record<string, unknown>, setAt: ctx.now, setBy: by }
+        : null;
+    }
+    return { deviceId: row.id, showing, over };
   },
 });
 
@@ -696,9 +796,20 @@ export const screenCurrent = defineOperation({
         read: z.string().describe("The read tool to call, with exactly args"),
       })
       .nullable(),
+    over: showingOut
+      .extend({ block: z.string(), export: z.string(), read: z.string() })
+      .nullable()
+      .describe("A view running over what it shows (a timer), read as showing is"),
+    version: z
+      .string()
+      .describe("Changes whenever what it shows changes: screen.select's basis, on a replay"),
     selectable: z.array(viewOut).describe("Views the screen may choose itself (screen.select)"),
     settings: settingsOut,
     business: z.string().nullable().describe("The business's name, for the screen's quiet page"),
+    logo: z
+      .string()
+      .nullable()
+      .describe("The business's logo (a data: picture), for the screen's home, message and quiet page"),
     zone: z.string().describe("The business's time zone: the screen's clock and its idle hours"),
     now: z.string().describe("The host's time, so the screen's clock and timer agree with it"),
   }),
@@ -713,6 +824,8 @@ export const screenCurrent = defineOperation({
     const row = await liveScreen(ctx, id);
     const view = row.showing_view ? await loadScreenView(ctx.db, row.showing_view) : null;
     const showing = await showingOf(ctx, row, view);
+    const over = await overOf(ctx, row);
+    const overView = over ? await loadScreenView(ctx.db, over.view) : null;
     ctx.live?.watchScreen(id);
     const views = await listScreenViews(ctx.db);
     const general = await loadGeneralSettings(ctx.db);
@@ -722,8 +835,14 @@ export const screenCurrent = defineOperation({
         showing && view
           ? { ...showing, block: view.block, export: view.export, read: view.read }
           : null,
+      over:
+        over && overView
+          ? { ...over, block: overView.block, export: overView.export, read: overView.read }
+          : null,
+      version: versionOf(row),
       settings: await settingsOf(ctx, id),
       business: general.orgName,
+      logo: general.logo,
       zone: general.timezone,
       now: ctx.now,
       selectable: views
@@ -733,6 +852,7 @@ export const screenCurrent = defineOperation({
           label: v.label,
           description: v.description,
           selfSelect: true,
+          over: v.over,
         })),
     };
   },
@@ -743,21 +863,37 @@ export const screenSelect = defineOperation({
   description:
     "Called by a screen (the TV) from its remote: show a view that declares selfSelect (one about " +
     "no one person: the timer, the slides, a class's program), with its arguments, on this screen " +
-    "only. A view about one person is staff's to put on a screen (screen.show). Only the screen itself.",
+    "only; and run one that declares over (a timer) over it, or stop it (over: null). Given basis " +
+    "(the version it chose on), refused when the screen has changed since, so a TV back online " +
+    "never undoes what staff did while it was away. A view about one person is staff's to put on " +
+    "a screen (screen.show). Only the screen itself.",
   input: z
     .object({
-      view: viewKey,
+      view: viewKey.optional(),
       args,
+      over: overIn,
+      basis: z
+        .string()
+        .max(80)
+        .optional()
+        .describe("screen.current's version the choice was made on; refused if it has changed"),
       deviceId: deviceId.optional().describe("This screen; any other is refused"),
     })
-    .strict(),
-  output: z.object({ showing: showingOut }),
+    .strict()
+    .refine((v) => v.view !== undefined || v.over !== undefined, {
+      message: "Give a view to show, or one to run over it (over), or both",
+    }),
+  output: z.object({
+    showing: showingOut.nullable(),
+    over: showingOut.nullable(),
+    version: z.string(),
+  }),
   permission: "records:write",
   risk: "write",
   audiences: ["device"],
   hostInternal: true,
   mcp: { expose: false },
-  auditSummary: (output) => ({ view: output.showing.view }),
+  auditSummary: (output) => ({ view: output.showing?.view ?? null, over: output.over?.view ?? null }),
   async handler(input, ctx) {
     const id = callingScreen(ctx);
     if (input.deviceId !== undefined && input.deviceId !== id) {
@@ -765,25 +901,39 @@ export const screenSelect = defineOperation({
         rule: "screen_own",
       });
     }
-    await liveScreen(ctx, id);
-    const view = await installedView(ctx, input.view);
-    if (!view.selfSelect) {
-      throw new ForbiddenError(
-        `${view.label} is put on a screen by staff: a screen chooses only a view about no one person.`,
-        { rule: "screen_self_select" },
-      );
+    const row = await liveScreen(ctx, id);
+    if (input.basis !== undefined && input.basis !== versionOf(row)) {
+      throw new ConflictError("What this screen shows changed since: read it again.", {
+        rule: "screen_moved",
+      });
     }
-    const argsJson = await parseViewArgs(ctx.db, view, input.args ?? {});
-    setShowing(ctx, id, view, argsJson, id);
-    return {
-      showing: {
-        view: view.key,
-        label: view.label,
-        args: JSON.parse(argsJson) as Record<string, unknown>,
-        setAt: ctx.now,
-        setBy: { kind: "screen" as const, name: "This screen" },
-      },
-    };
+    const by = { kind: "screen" as const, name: "This screen" };
+    let showing = await showingOf(ctx, row, row.showing_view ? await loadScreenView(ctx.db, row.showing_view) : null);
+    let showingAt = row.showing_at;
+    if (input.view !== undefined) {
+      const view = await installedView(ctx, input.view);
+      if (!view.selfSelect) {
+        throw new ForbiddenError(
+          `${view.label} is put on a screen by staff: a screen chooses only a view about no one person.`,
+          { rule: "screen_self_select" },
+        );
+      }
+      const argsJson = await parseViewArgs(ctx.db, view, input.args ?? {});
+      setShowing(ctx, id, view, argsJson, id);
+      showing = { view: view.key, label: view.label, args: JSON.parse(argsJson) as Record<string, unknown>, setAt: ctx.now, setBy: by };
+      showingAt = ctx.now;
+    }
+    let over = await overOf(ctx, row);
+    let overAt = row.over_at;
+    if (input.over !== undefined) {
+      const next = input.over ? await overView(ctx, input.over.view, input.over.args ?? {}) : null;
+      setOver(ctx, id, next, id);
+      over = next
+        ? { view: next.view.key, label: next.view.label, args: JSON.parse(next.argsJson) as Record<string, unknown>, setAt: ctx.now, setBy: by }
+        : null;
+      overAt = ctx.now;
+    }
+    return { showing, over, version: versionOf({ ...row, showing_at: showingAt, over_at: overAt }) };
   },
 });
 

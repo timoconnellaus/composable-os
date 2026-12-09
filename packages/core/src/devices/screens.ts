@@ -6,7 +6,8 @@
 // also set it itself, for a view that declares `selfSelect` (`screen.select`, the TV's remote:
 // ADR 0781's note of that date). The device check (caller.ts) holds the screen to it on every call:
 // `device.heartbeat`, `screen.current`, `screen.select`, and the read tool of the view it shows,
-// called with exactly the arguments it shows. Nothing else.
+// called with exactly the arguments it shows; and, when a view runs over it (`over`, migration
+// 1880: a timer over a class's program), that view's read with exactly its arguments. Nothing else.
 //
 // A view's arguments are its read tool's input: the host parses them with that tool's own schema,
 // and keeps what the parse gave, so the screen sends back exactly what it was told it shows.
@@ -44,6 +45,8 @@ export interface ScreenView {
   readonly read: string;
   /** The screen may choose it itself. */
   readonly selfSelect: boolean;
+  /** It may run over the view the screen shows (a timer; migration 1880). */
+  readonly over: boolean;
 }
 
 function viewOf(extension: string, local: string, view: ScreenViewManifest): ScreenView {
@@ -56,6 +59,7 @@ function viewOf(extension: string, local: string, view: ScreenViewManifest): Scr
     export: view.export,
     read: `x.${extension}.${view.read}`,
     selfSelect: view.selfSelect === true,
+    over: view.over === true && view.selfSelect === true,
   });
 }
 

@@ -714,6 +714,7 @@ export const screenViewManifestSchema = z
     export: z.string().min(1).max(80),
     read: z.string().min(1).max(40),
     selfSelect: z.literal(true).optional(),
+    over: z.literal(true).optional(),
   })
   .strict();
 export type ScreenViewManifest = z.infer<typeof screenViewManifestSchema>;
@@ -1375,6 +1376,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
                 export: view.export,
                 read: view.read,
                 ...(view.selfSelect ? { selfSelect: true as const } : {}),
+                ...(view.over ? { over: true as const } : {}),
               },
             ]),
           ),
@@ -1958,6 +1960,9 @@ export function screenViewIssues(m: ExtensionManifest): { path: string; message:
           `"${permission}" is a staff role's, grantable or restricted: a screen view's read is held by screens only`,
         );
       }
+    }
+    if (view.over && !view.selfSelect) {
+      add(`${path}.over`, "A view runs over another only when the screen may choose it itself: add selfSelect");
     }
     if (view.selfSelect) {
       const named = [

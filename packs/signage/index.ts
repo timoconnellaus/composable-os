@@ -153,6 +153,8 @@ export default defineExtension({
       export: "TimerView",
       read: "timerView",
       selfSelect: true,
+      // It also runs over a class's program (or any view), small at the foot of the screen.
+      over: true,
     },
     slides: {
       label: "Slides",
