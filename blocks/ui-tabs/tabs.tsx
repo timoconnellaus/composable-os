@@ -115,7 +115,8 @@ function TabsTrigger({
           data-slot="tabs-trigger-label"
           className={cn(
             TRIGGER,
-            "h-[29px] group-hover/tabs-trigger:text-foreground group-focus-visible/tabs-trigger:border-ring group-focus-visible/tabs-trigger:ring-[3px] group-focus-visible/tabs-trigger:ring-ring/50 group-data-[size=touch]/tabs-trigger:h-[39px] group-data-[state=active]/tabs-trigger:text-foreground group-data-[orientation=vertical]/tabs:flex-1 group-data-[orientation=vertical]/tabs:justify-start dark:group-hover/tabs-trigger:text-foreground dark:group-data-[state=active]/tabs-trigger:text-foreground",
+            // A trigger given no padding (a record's tabs, spaced by their bar) has none round its words.
+            "h-[29px] group-[.p-0]/tabs-trigger:px-0 group-[.px-0]/tabs-trigger:px-0 group-hover/tabs-trigger:text-foreground group-focus-visible/tabs-trigger:border-ring group-focus-visible/tabs-trigger:ring-[3px] group-focus-visible/tabs-trigger:ring-ring/50 group-data-[size=touch]/tabs-trigger:h-[39px] group-data-[state=active]/tabs-trigger:text-foreground group-data-[orientation=vertical]/tabs:flex-1 group-data-[orientation=vertical]/tabs:justify-start dark:group-hover/tabs-trigger:text-foreground dark:group-data-[state=active]/tabs-trigger:text-foreground",
           )}
         >
           {words}

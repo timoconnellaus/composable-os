@@ -102,20 +102,12 @@ import { Badge } from "@composable-os/ui/components/badge";
 export interface TaskBucketProps {
   overdue?: boolean;
   label: string;
-  label2: number;
+  count: number;
   tasks?: ReactNode;
-  label3: number;
   className?: string;
 }
 
-export function TaskBucket({
-  overdue = false,
-  label,
-  label2,
-  tasks,
-  label3,
-  className,
-}: TaskBucketProps) {
+export function TaskBucket({ overdue = false, label, count, tasks, className }: TaskBucketProps) {
   return (
     <div className={cn("flex flex-col gap-2 items-start", className)}>
       <div className="flex gap-2 items-center">
@@ -128,11 +120,7 @@ export function TaskBucket({
         >
           {label}
         </span>
-        {!overdue ? (
-          <Badge variant="secondary">{label2}</Badge>
-        ) : (
-          <Badge variant="secondary">{label3}</Badge>
-        )}
+        <Badge variant="secondary">{count}</Badge>
       </div>
       <TaskList className="self-stretch" touch={false} tasks={tasks} />
     </div>

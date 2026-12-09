@@ -1476,7 +1476,8 @@
       "language": "react",
       "name": "RecordTab",
       "source": "packages/ui/src/components/record.tsx",
-      "template": "<RecordTab active={active} size={size} count={count} hasCount={hasCount} />"
+      "template": "<RecordTab active={active} size={size} count={count} hasCount={hasCount} />",
+      "notes": "tabsTriggerValue (the tab's value in its Tabs) is the caller's."
     },
     {
       "component": "RecordTabsBar",
@@ -2006,7 +2007,7 @@
       "language": "react",
       "name": "TabsTrigger",
       "source": "packages/ui/src/components/tabs.tsx",
-      "template": "<TabsTrigger value=\"…\"{disabled ? \" disabled\" : \"\"}>{label}</TabsTrigger>"
+      "template": "<TabsTrigger value={…} size={size}{disabled ? \" disabled\" : \"\"}>{label}</TabsTrigger>"
     },
     {
       "component": "TaskBucket",
@@ -2271,7 +2272,7 @@
       "language": "react",
       "name": "WeekCalendar",
       "source": "packs/rostering/blocks/rostering-week/parts.tsx",
-      "template": "<WeekCalendar note={note} weekHeader={…} days={…} />"
+      "template": "<WeekCalendar note={note} days={days} weekHeader={…} />"
     },
     {
       "component": "WeekHeader",

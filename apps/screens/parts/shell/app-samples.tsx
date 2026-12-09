@@ -1,5 +1,22 @@
 // What a caller gives the app's own parts, as the design library draws them: the sidebar's menu, a
 // place's tabs, a task list's rows. The parts checks' previews draw the parts with these.
+import { Avatar, AvatarFallback } from "@composable-os/ui/components/avatar";
+import { Badge } from "@composable-os/ui/components/badge";
+import { Button } from "@composable-os/ui/components/button";
+import {
+  DataTableCell,
+  DataTableHead,
+  DataTableRow,
+} from "@composable-os/ui/components/data-table";
+import { Kbd } from "@composable-os/ui/components/kbd";
+import { PageHeader } from "@composable-os/ui/components/page-header";
+import {
+  DetailItem,
+  RecordHeader,
+  RecordSection,
+  RecordTab,
+  RecordTabsBar,
+} from "@composable-os/ui/components/record";
 import {
   SidebarMenuBadge,
   SidebarMenuButton,
@@ -8,14 +25,20 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { TaskRow } from "@composable-os/ui/components/tasks";
 import {
+  BellIcon,
   Building2Icon,
   CalendarDaysIcon,
   ChartColumnIcon,
   ContactIcon,
   CreditCardIcon,
+  EllipsisIcon,
+  HammerIcon,
   InboxIcon,
   PackageIcon,
+  PlusIcon,
+  SearchIcon,
   SettingsIcon,
+  SparklesIcon,
   SunIcon,
   UsersIcon,
   WrenchIcon,
@@ -105,3 +128,194 @@ export function TaskRowsSample({ touch = false }: { touch?: boolean }) {
     </>
   );
 }
+
+/** What the app puts in its header: the search, Build, Ask AI, the bell and who is signed in. */
+export function HeaderSamples(phone: boolean) {
+  return {
+    search: phone ? (
+      <Button
+        variant="outline"
+        size="touch"
+        className="h-9 justify-start px-3 text-muted-foreground"
+      >
+        <SearchIcon />
+        <span className="truncate">Search</span>
+      </Button>
+    ) : (
+      <Button variant="outline" className="relative justify-start px-3 text-muted-foreground">
+        <SearchIcon />
+        <span className="truncate">Search or jump to…</span>
+        <Kbd className="absolute top-2 right-3">⌘K</Kbd>
+      </Button>
+    ),
+    build: phone ? (
+      <Button variant="ghost" size="icon-touch" className="w-9" aria-label="Build">
+        <HammerIcon />
+      </Button>
+    ) : (
+      <Button variant="ghost" size="sm">
+        <HammerIcon />
+        Build
+      </Button>
+    ),
+    askAI: phone ? (
+      <Button variant="ghost" size="icon-touch" className="w-9" aria-label="Ask AI">
+        <SparklesIcon />
+      </Button>
+    ) : (
+      <Button variant="ghost" size="sm" className="gap-1.5 px-2.5 font-normal">
+        <SparklesIcon />
+        <span className="font-medium">Ask AI</span>
+        <Kbd>⌘J</Kbd>
+      </Button>
+    ),
+    notificationBell: (
+      <div className="relative">
+        <Button
+          variant="ghost"
+          size={phone ? "icon-touch" : "icon"}
+          className={phone ? "absolute top-0 left-0" : "size-full"}
+          aria-label="Notifications"
+        >
+          <BellIcon />
+        </Button>
+        <span className="absolute -top-0.5 left-4.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-medium text-primary-foreground">
+          3
+        </span>
+      </div>
+    ),
+    userMenu: (
+      <div className="flex items-center gap-2 rounded-md px-2">
+        <Avatar className="size-7">
+          <AvatarFallback>SR</AvatarFallback>
+        </Avatar>
+        {phone ? null : <span className="text-sm font-medium">User name</span>}
+      </div>
+    ),
+  };
+}
+
+/** The page the shells are drawn with: Today, and nothing under its header. */
+export function PageSample() {
+  return (
+    <>
+      <PageHeader
+        className="self-stretch"
+        title="Today"
+        description="Tuesday 8 December"
+        count={false}
+      />
+      <div className="min-h-0 flex-1 self-stretch" />
+    </>
+  );
+}
+
+const STOCK = [
+  ["15 mm copper pipe, 3 m", "Van 2", "24 lengths"],
+  ["Flexi hose 450 mm", "Workshop", "3 left"],
+  ["Isolation valve 15 mm", "Van 1", "18"],
+  ["PTFE tape 12 mm", "Van 2", "40 rolls"],
+  ["Basin waste 32 mm", "Workshop", "6"],
+] as const;
+
+/** A sample table's heads: five columns, the first sorted. */
+export function HeadsSample() {
+  return (
+    <>
+      <DataTableHead className="w-75 shrink-0" sort="asc" label="Item" />
+      <DataTableHead className="min-w-0 flex-1" label="Kept in" />
+      <DataTableHead className="min-w-0 flex-1" label="On hand" />
+      <DataTableHead className="min-w-0 flex-1" sort="off" label="Used for" />
+      <DataTableHead className="min-w-0 flex-1" label="Supplier" />
+    </>
+  );
+}
+
+/** A sample table's rows, each of the cell parts. */
+export function RowsSample() {
+  return (
+    <>
+      {STOCK.map(([name, place, amount]) => (
+        <DataTableRow
+          key={name}
+          className="self-stretch"
+          cells={
+            <>
+              <DataTableCell
+                className="w-75 shrink-0"
+                content="strong"
+                value={name}
+                firstTag=""
+                secondTag=""
+              />
+              <DataTableCell className="min-w-0 flex-1" value={place} firstTag="" secondTag="" />
+              <DataTableCell className="min-w-0 flex-1" value={amount} firstTag="" secondTag="" />
+              <DataTableCell
+                className="min-w-0 flex-1"
+                content="tags"
+                value=""
+                firstTag="Plumbing"
+                secondTag="Urgent"
+              />
+              <DataTableCell
+                className="min-w-0 flex-1"
+                content="empty"
+                value=""
+                firstTag=""
+                secondTag=""
+              />
+            </>
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+/** A record's four tabs, the first the one shown and the second with a count. */
+export function RecordTabsSample() {
+  return (
+    <Tabs value="Overview" className="contents">
+      <TabsList variant="line" className="contents">
+        <RecordTab active label="Overview" tabsTriggerValue="Overview" />
+        <RecordTab active={false} label="Jobs" tabsTriggerValue="Jobs" hasCount count="3" />
+        <RecordTab active={false} label="Quotes" tabsTriggerValue="Quotes" />
+        <RecordTab active={false} label="History" tabsTriggerValue="History" />
+      </TabsList>
+    </Tabs>
+  );
+}
+
+/** A record page's parts, as RecordLayout's design holds them: a property. */
+export const RecordSample = {
+  header: (
+    <RecordHeader
+      avatar="square"
+      back
+      backLabel="Properties"
+      title="14 Kent Street"
+      hasSubtitle
+      subtitle="Harbour Strata · 6 units"
+      avatarChildren={<AvatarFallback>KS</AvatarFallback>}
+      actions={
+        <>
+          <Button variant="outline" size="sm">
+            <PlusIcon />
+            Task
+          </Button>
+          <Button variant="outline" size="icon" className="size-8" aria-label="More">
+            <EllipsisIcon />
+          </Button>
+        </>
+      }
+    />
+  ),
+  tabs: <RecordTabsBar tabs={<RecordTabsSample />} />,
+  main: <RecordSection className="self-stretch" label="Open jobs" />,
+  side: (
+    <>
+      <DetailItem className="self-stretch" label="Getting in" value="Key safe by the side gate" />
+      <DetailItem className="self-stretch" label="Owner" value="Harbour Strata" />
+    </>
+  ),
+};

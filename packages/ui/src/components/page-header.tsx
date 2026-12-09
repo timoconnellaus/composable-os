@@ -49,7 +49,7 @@ export function PageHeader({
     >
       {back && (
         <div className="flex gap-1 items-center">
-          <ChevronLeftIcon />
+          <ChevronLeftIcon className="size-4 shrink-0 text-muted-foreground" />
           <span className="shrink-0 text-sm text-muted-foreground">{backLabel}</span>
         </div>
       )}

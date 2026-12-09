@@ -193,7 +193,7 @@ export function AppShellPhoneMenuOpen({
   return (
     <div
       data-slot="app-shell-phone-menu-open"
-      className={cn("relative h-211 overflow-hidden", className)}
+      className={cn("relative h-211 overflow-hidden bg-background", className)}
     >
       {shell}
       <div aria-hidden className="absolute inset-0 bg-black/50" />

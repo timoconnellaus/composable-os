@@ -208,7 +208,7 @@ export function WeekCalendar({ weekHeader, note, days, className }: WeekCalendar
     <div className={cn("flex flex-col gap-4 items-start", className)}>
       {weekHeader && <div className="grid self-stretch">{weekHeader}</div>}
       <span className="text-sm text-muted-foreground">{note}</span>
-      {days && <div className="grid self-stretch">{days}</div>}
+      <div className="flex gap-3 items-start self-stretch">{days}</div>
     </div>
   );
 }

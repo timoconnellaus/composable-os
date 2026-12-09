@@ -510,6 +510,33 @@
           "as": "prop"
         }
       }
+    },
+    "PageHeader": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "RecordHeader": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "AppHeader": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
     }
   },
   "designOnly": {
