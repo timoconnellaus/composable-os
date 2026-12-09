@@ -143,7 +143,21 @@
       }
     },
     "Native / Field": {
-      "words": "in order"
+      "words": "in order",
+      "values": {
+        "state": {
+          "empty": {
+            "value": "",
+            "placeholder": "4471920"
+          },
+          "filled": {
+            "value": "Filled"
+          },
+          "invalid": {
+            "error": "Error"
+          }
+        }
+      }
     },
     "Native / DatePickerField": {
       "axes": {

@@ -3,26 +3,42 @@ import type { ComponentProps, ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { TabBar } from "../native-base/tab-bar.tsx";
 import { theme } from "../native-base/theme.ts";
-import { tradeAppTabs } from "./trade-app-tabs.tsx";
+import { TradeAppTabs } from "./trade-app-tabs.tsx";
 
 export interface TradeAppProps {
   tabs?: "crew" | "store";
   screen?: ReactNode;
-  tabBarOnChange: ComponentProps<typeof TabBar>["onChange"];
-  tabBarCurrent: ComponentProps<typeof TabBar>["current"];
+  tabBarOnChange: ComponentProps<typeof TradeAppTabs>["onChange"];
+  tabBarCurrent: ComponentProps<typeof TradeAppTabs>["current"];
 }
 
 export function TradeApp({ tabs = "crew", screen, tabBarOnChange, tabBarCurrent }: TradeAppProps) {
   return (
     <View style={styles.root}>
-      {/* The phone draws its own status bar. */}
+      {/* On the action that raises it: The phone draws its own status bar. */}
       <View style={styles.screen}>{screen}</View>
       {tabs === "crew" ? (
-        <TabBar tabs={tradeAppTabs.crew} current={tabBarCurrent} onChange={tabBarOnChange} />
+        <TabBar
+          tabs={
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <TradeAppTabs for="crew" />
+            </View>
+          }
+          current={tabBarCurrent}
+          onChange={tabBarOnChange}
+        />
       ) : (
-        <TabBar tabs={tradeAppTabs.store} current={tabBarCurrent} onChange={tabBarOnChange} />
+        <TabBar
+          tabs={
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <TradeAppTabs for="store" />
+            </View>
+          }
+          current={tabBarCurrent}
+          onChange={tabBarOnChange}
+        />
       )}
-      {/* The phone draws its own home indicator. */}
+      {/* On the action that raises it: The phone draws its own home indicator. */}
     </View>
   );
 }
