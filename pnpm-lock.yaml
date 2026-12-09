@@ -2279,6 +2279,9 @@ importers:
 
   packs/jobs:
     dependencies:
+      '@composable-os/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@composable-os/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -2289,9 +2292,6 @@ importers:
       '@cloudflare/workers-types':
         specifier: 5.20261104.1
         version: 5.20261104.1
-      '@composable-os/client':
-        specifier: workspace:*
-        version: link:../../packages/client
       '@composable-os/config':
         specifier: workspace:*
         version: link:../../packages/config
