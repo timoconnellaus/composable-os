@@ -32,7 +32,7 @@ const PSEUDO = { hover: "hover:", focus: "focus-visible:" };
 // The chart parts are all drawing parts: MeasureRow's marks and HeatCell's shade are placed by
 // position too, on a scale the part's code works out.
 const DRAWING =
-  /(chart|^map|mapbase|radar|sparkline|marker|pin$|route|^bars?$|^bar(column|cell)$|^tick$|^measurerow$|^heatcell$|legend|camera)/i;
+  /(chart|^map|mapbase|radar|sparkline|marker|pin$|maproute|route(line|path)|^bars?$|^bar(column|cell)$|^tick$|^measurerow$|^heatcell$|legend|camera)/i;
 const SHAPES = new Set([
   "vector",
   "ellipse",
@@ -139,6 +139,20 @@ export function createContext(doc, opts) {
       opts.platform === "native"
         ? (opts.nativeRoles ?? tokens.nativeColours())
         : (opts.webRoles ?? tokens.webColours()),
+    // The phone's shadows are the theme's own (theme.shadow), read when a layer has one.
+    shadows: opts.platform === "native" ? (opts.nativeShadows ?? null) : null,
+    // The layers a press lands on (--press), by layer name; "root" is the part itself.
+    press: new Set(
+      String(opts.press ?? "")
+        .split(",")
+        .filter(Boolean),
+    ),
+    // The props of the parts inside that this part cannot leave out (--needs).
+    needs: new Set(
+      String(opts.needs ?? "")
+        .split(",")
+        .filter(Boolean),
+    ),
   };
 }
 
@@ -308,7 +322,12 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
   const c = { ...(n.child_layout ?? {}), sizing_h: sizingOf(n).h, sizing_v: sizingOf(n).v };
   const native = ctx.platform === "native";
   if (isRoot) {
-    if (native) return [];
+    // A part of a fixed height keeps it on the phone too (a key, a step of a track); its width is
+    // its place's.
+    if (native)
+      return c.sizing_v === "fixed" && ctx.mode === "component" && typeof n.height === "number"
+        ? [`height:${px(n.height)}`]
+        : [];
     if (c.sizing_h === "hug" || (!c.sizing_h && n.layout && n.layout.mode)) {
       if (c.sizing_h === "hug") out.push("w-fit");
     }
@@ -560,12 +579,22 @@ function surfaceTokens(ctx, n, { text = false } = {}) {
         e.spread ?? 0,
         Math.round((e.color?.a ?? 0) * 100) / 100,
       ]);
-      const hit = SHADOWS.find(
-        ([, s]) =>
-          s.length === got.length &&
-          s.every((x, i) => x.every((v, j) => Math.abs(v - got[i][j]) < 0.02)),
-      );
-      if (!hit)
+      const close = (s) =>
+        s.length === got.length &&
+        s.every((x, i) => x.every((v, j) => Math.abs(v - got[i][j]) < 0.02));
+      // The phone's theme names its own shadows (theme.shadow), each one shadow deep.
+      if (native) ctx.shadows ??= tokens.nativeShadows();
+      const own = native ? [...ctx.shadows].find(([, s]) => close([s])) : null;
+      const hit = native ? null : SHADOWS.find(([, s]) => close(s));
+      if (own) out.push(`boxShadow:theme.shadow.${own[0]}`);
+      else if (native)
+        fault(
+          ctx,
+          "effect",
+          n,
+          `shadow ${JSON.stringify(got)} is none of native-base's shadows (theme.shadow)`,
+        );
+      else if (!hit)
         fault(ctx, "effect", n, `shadow ${JSON.stringify(got)} is none of the theme's shadows`);
       else if (!native) out.push(hit[0]);
       else fault(ctx, "native-token", n, `${hit[0]}: native-base has no shadow`);
@@ -633,9 +662,17 @@ function nativeLayout(ctx, n) {
     spaceEvenly: "space-evenly",
   }[L.main_align];
   if (main) out.push(`justifyContent:"${main}"`);
-  const cross = { min: "flex-start", center: "center", max: "flex-end", baseline: "baseline" }[
+  let cross = { min: "flex-start", center: "center", max: "flex-end", baseline: "baseline" }[
     L.cross_align
   ];
+  // What a slot holds is the screen's, so it cannot stretch itself as a layer of the part does:
+  // where the design fills the slot with parts that fill it across (or with nothing), the slot
+  // stretches them.
+  if (n.prop_refs?.slot && cross === "flex-start") {
+    const held = children(ctx.doc, n).filter((k) => k.visible !== false);
+    const across = (k) => (L.mode === "vertical" ? sizingOf(k).h : sizingOf(k).v) === "fill";
+    if (held.every(across)) cross = "stretch";
+  }
   if (cross) out.push(`alignItems:"${cross}"`);
   return out;
 }
@@ -751,6 +788,18 @@ export function build(
       ...surfaceTokens(ctx, n),
     ].filter(Boolean),
   );
+  if (
+    ctx.platform === "native" &&
+    ctx.mode === "component" &&
+    ctx.press.has(isRoot ? "root" : name)
+  ) {
+    el.press = addProp(ctx, `${isRoot ? "root" : name}Press`, {
+      type: 'Omit<PressableProps, "style" | "children">',
+      optional: true,
+      design: "the press, its handler and its accessibility, from the hand-written export",
+    });
+    addImport(ctx, "react-native", "PressableProps", true);
+  }
   const kids = children(ctx.doc, n);
   if (refs.slot && ctx.mode === "component" && !inSlot) {
     el.slot = addProp(ctx, refs.slot, {
@@ -1121,8 +1170,14 @@ function buildPart(ctx, n, el, parentLayout) {
   const values = {};
   // A prop the template leaves to the code (label=…, actions={…}) takes the design's value when it has one.
   let template = link.template;
-  for (const prop of Object.keys(defs)) {
-    template = template.replace(new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g"), `$1={${prop}}`);
+  // So does a variant property (tone=…). Inside a quoted piece ({hasCaption ? " caption=…" : ""})
+  // the hole stays, and becomes a prop of the part being written.
+  for (const prop of [...Object.keys(defs), ...Object.keys(info.variant)]) {
+    const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
+    template = template
+      .split('"')
+      .map((piece, i) => (i % 2 ? piece : piece.replace(hole, `$1={${prop}}`)))
+      .join('"');
   }
   el.template = template;
   const pieces = parseTemplate(template);
@@ -1234,6 +1289,15 @@ function buildPart(ctx, n, el, parentLayout) {
       if (values[prop].todo) values[prop] = { expr: `${JSON.stringify(shown)} /* TODO-words */` };
       if (!new RegExp(`\\s${prop}=`).test(el.template))
         el.template = el.template.replace(/\s*\/>$/, ` ${prop}={${prop}} />`);
+    }
+  }
+  // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
+  el.names = [];
+  for (const p of pieces) {
+    if (p.prop === undefined || p.yes !== undefined || p.prop in values) continue;
+    if (/^[A-Z][A-Za-z0-9]*$/.test(p.prop) && !(p.prop in defs)) {
+      values[p.prop] = { expr: p.prop };
+      el.names.push(p.prop);
     }
   }
   if (values.ariaLabel && !/\saria-label=/.test(el.template))

@@ -15,6 +15,9 @@ const RN_WEB = dirname(createRequire(import.meta.url).resolve("react-native-web/
 // which take the same props.
 const LUCIDE = createRequire(import.meta.url).resolve("lucide-react");
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
+// A native block's own drawings (a map's markers) are react-native-svg's; here they are the
+// browser's SVG elements (src/svg-shim.tsx).
+const SVG = fileURLToPath(new URL("./src/svg-shim.tsx", import.meta.url));
 
 export default defineConfig({
   plugins: [packBlocks(REPO_ROOT), tailwindcss(), react()],
@@ -22,6 +25,7 @@ export default defineConfig({
     alias: [
       { find: /^react-native$/, replacement: RN_WEB },
       { find: /^lucide-react-native$/, replacement: LUCIDE },
+      { find: /^react-native-svg$/, replacement: SVG },
     ],
     extensions: [".web.tsx", ".web.ts", ".web.js", ".tsx", ".ts", ".mjs", ".js", ".jsx", ".json"],
   },
