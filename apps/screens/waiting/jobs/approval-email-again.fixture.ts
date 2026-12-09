@@ -7,7 +7,6 @@ export const fixture = {
   /** Frame 32705. */
   main: {
     detail: "2026-12-04",
-    currency: "AUD",
     detail2: "2026-12-04",
     detail3: "Mon, Sam",
     detail4: "Asked Mon and today",
@@ -67,6 +66,8 @@ export const fixture = {
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
+    subtitle: "6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    title4: "Hot water unit past repair, replace",
     recordTabs: [
       {
         id: "1",

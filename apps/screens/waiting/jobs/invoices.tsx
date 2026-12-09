@@ -3,7 +3,7 @@ import { formatMinor } from "@composable-os/client";
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";
 import { ListAndItem, PaneActions } from "@composable-os/ui/components/list-and-item";
-import { PageHeader } from "@composable-os/ui/components/page-layout";
+import { PageBack, PageBackMark, PageHeader } from "@composable-os/ui/components/page-layout";
 import { MoneyLine, Paper, PaperText } from "@composable-os/ui/components/paper";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
 import { DetailItem } from "@composable-os/ui/components/record";
@@ -92,6 +92,7 @@ export interface InvoicesViewProps {
   buttonPress?: Partial<ComponentProps<typeof Button>>;
   workRows5: InvoicesViewWorkRow4[];
   description: string;
+  pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
 }
 
 export function InvoicesView({
@@ -140,6 +141,7 @@ export function InvoicesView({
   buttonPress,
   workRows5,
   description,
+  pageHeaderHref,
 }: InvoicesViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -148,14 +150,12 @@ export function InvoicesView({
           className="self-stretch max-md:hidden"
           title={"Invoices to send" /* TODO-words */}
           count
-          back={false}
         />
         {!one && (
           <PageHeader
             className="self-stretch md:hidden"
             title={"Invoices to send" /* TODO-words */}
             count
-            back={false}
           />
         )}
         {one && (
@@ -164,7 +164,12 @@ export function InvoicesView({
             title={title}
             description={description}
             count={false}
-            back
+            back={
+              <PageBack href={pageHeaderHref}>
+                <PageBackMark />
+                {"Invoices to send" /* TODO-words */}
+              </PageBack>
+            }
           />
         )}
       </>

@@ -14,7 +14,7 @@ import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { ListAndItem } from "@composable-os/ui/components/list-and-item";
 import { MessageDraft } from "@composable-os/ui/components/messages";
-import { PageHeader } from "@composable-os/ui/components/page-layout";
+import { PageBack, PageBackMark, PageHeader } from "@composable-os/ui/components/page-layout";
 import { MoneyLine, Paper, PaperText } from "@composable-os/ui/components/paper";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
 import { DetailItem } from "@composable-os/ui/components/record";
@@ -115,6 +115,7 @@ export interface UnpaidInvoicesViewProps {
   workRows3: UnpaidInvoicesViewWorkRow3[];
   workRows4: UnpaidInvoicesViewWorkRow4[];
   count3: number;
+  pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
   selectTriggerChildren?: ReactNode;
 }
 
@@ -162,6 +163,7 @@ export function UnpaidInvoicesView({
   workRows3,
   workRows4,
   count3,
+  pageHeaderHref,
   selectTriggerChildren,
 }: UnpaidInvoicesViewProps) {
   return (
@@ -171,14 +173,18 @@ export function UnpaidInvoicesView({
           className="self-stretch max-md:hidden"
           title={"Unpaid invoices" /* TODO-words */}
           count
-          back={false}
         />
         <PageHeader
           className="self-stretch md:hidden"
           title={title}
           description={description}
           count={false}
-          back
+          back={
+            <PageBack href={pageHeaderHref}>
+              <PageBackMark />
+              {"Unpaid invoices" /* TODO-words */}
+            </PageBack>
+          }
         />
       </>
       <div className="flex flex-col gap-4 px-4 pt-4 pb-6 items-start self-stretch md:hidden">

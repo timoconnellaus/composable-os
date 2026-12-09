@@ -6,7 +6,7 @@ import type { WorkOrderViewProps } from "../../../../packs/jobs/blocks/jobs-work
 export const fixture = {
   /** Frame 29265. */
   main: {
-    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    subtitle: "6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
     title: "Hot water unit past repair, replace",
     recordTabs: [
       {
@@ -68,7 +68,6 @@ export const fixture = {
     detail3: "Mon, Sam",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
-    currency: "AUD",
     detail4: "Asked Mon",
     detail5: "0439 555 410",
     label: "From Marcus Reid, Fri 4 Dec",
@@ -107,6 +106,7 @@ export const fixture = {
     detail6: "Pays through Inner West Property Co",
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
+    title4: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
@@ -175,7 +175,6 @@ export const fixture = {
     detail3: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
-    currency: "AUD",
     detail4: "Asked Mon",
     detail5: "0439 555 410",
     label: "From Marcus Reid, Fri 4 Dec",
@@ -214,13 +213,14 @@ export const fixture = {
     detail6: "Pays through Inner West Property Co",
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
+    title4: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
   },
   /** Frame 30232. */
   askOver: {
-    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    subtitle: "6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
     title: "Hot water unit past repair, replace",
     recordTabs: [
       {
@@ -282,7 +282,6 @@ export const fixture = {
     detail3: "Mon, Sam",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
-    currency: "AUD",
     detail4: "Asked Mon",
     detail5: "0439 555 410",
     label: "From Marcus Reid, Fri 4 Dec",
@@ -321,6 +320,7 @@ export const fixture = {
     detail6: "Pays through Inner West Property Co",
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
+    title4: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
@@ -390,7 +390,6 @@ export const fixture = {
     detail3: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
-    currency: "AUD",
     detail4: "Asked Mon",
     detail5: "0439 555 410",
     label: "From Marcus Reid, Fri 4 Dec",
@@ -429,6 +428,7 @@ export const fixture = {
     detail6: "Pays through Inner West Property Co",
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
+    title4: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
@@ -436,7 +436,7 @@ export const fixture = {
   },
   /** Frame 32199. */
   approved: {
-    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    subtitle: "6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
     title: "Hot water unit past repair, replace",
     recordTabs: [
       {
@@ -532,20 +532,19 @@ export const fixture = {
     ],
     count2: 3,
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
-    currency: "AUD",
     detail4: "Tue 9:40 am",
     label: "From Marcus Reid, Fri 4 Dec",
     label2: "What Sam found, Mon 7 Dec",
     detail5: "Visit to book",
     detail6: "0439 555 410",
     detail7: "Pays through Inner West Property Co",
+    title4: "Hot water unit past repair, replace",
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
     approved: true,
   },
   /** Frame 33245. */
   history: {
     detail: "0439 555 410",
-    currency: "AUD",
     detail2: "Pays through Inner West Property Co",
     detail3: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail4: "Asked Mon",
@@ -592,6 +591,8 @@ export const fixture = {
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
+    subtitle: "6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    title4: "Hot water unit past repair, replace",
     recordTabs: [
       {
         id: "1",
@@ -625,7 +626,6 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
     title: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
@@ -653,7 +653,6 @@ export const fixture = {
   /** Frame 33654. */
   historyPhone: {
     detail: "0439 555 410",
-    currency: "AUD",
     detail2: "Pays through Inner West Property Co",
     detail3: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail4: "Asked Mon",
@@ -700,6 +699,8 @@ export const fixture = {
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
+    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    title4: "Hot water unit past repair, replace",
     recordTabs: [
       {
         id: "1",
@@ -733,7 +734,6 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
     title: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",

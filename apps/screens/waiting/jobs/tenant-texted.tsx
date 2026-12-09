@@ -71,7 +71,6 @@ export function TenantTextedView({ newPress, queueGroups }: TenantTextedViewProp
         className="self-stretch"
         title={"Work orders" /* TODO-words */}
         count
-        back={false}
         actions={
           <Button className="h-9" variant="default" size="default" {...newPress}>
             <PlusIcon />

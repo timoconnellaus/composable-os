@@ -95,12 +95,7 @@ export function PaidInvoicesView({
 }: PaidInvoicesViewProps) {
   return (
     <div className="flex flex-col items-start">
-      <PageHeader
-        className="self-stretch"
-        title={"Paid invoices" /* TODO-words */}
-        count
-        back={false}
-      />
+      <PageHeader className="self-stretch" title={"Paid invoices" /* TODO-words */} count />
       <div className="flex flex-col gap-5 px-4 pt-4 pb-6 items-start self-stretch md:hidden">
         <QueueGroup
           className="self-stretch"

@@ -111,6 +111,8 @@ export const fixture = {
     detail7: "Work orders come by email from orders@cooksriver.example",
     name4: "$350 on a work order",
     count4: "$1,243.50 overdue",
+    subtitle: "Dulwich Hill · 02 9555 0188 · payment terms 14 days",
+    title10: "Cooks River Realty",
     recordTabs: [
       {
         id: "1",
@@ -146,7 +148,6 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title: "Cooks River Realty",
     label4: "More",
     timelineEntries2: [
@@ -284,6 +285,8 @@ export const fixture = {
     detail7: "Work orders come by email from orders@cooksriver.example",
     name4: "$350 on a work order",
     count4: "$1,243.50 overdue",
+    subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
+    title10: "Cooks River Realty",
     recordTabs: [
       {
         id: "1",
@@ -321,7 +324,6 @@ export const fixture = {
         what: "Reminder emailed to accounts about INV‑1019 and INV‑1024",
       },
     ],
-    subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title: "Cooks River Realty",
     label4: "More",
     timelineEntries2: [
@@ -339,7 +341,7 @@ export const fixture = {
   },
   /** Frame 51358. */
   emailed: {
-    subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
+    subtitle: "Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title: "Cooks River Realty",
     label4: "More",
     recordTabs: [
@@ -494,6 +496,7 @@ export const fixture = {
     detail6: "Paid in about 47 days over the last 12 months",
     detail7: "Work orders come by email from orders@cooksriver.example",
     count4: "$1,243.50 overdue",
+    title10: "Cooks River Realty",
     attached: "With the 3 invoices",
     subject: "Statement from Marsh Plumbing & Gas: $1,243.50 overdue",
     text: "Hi, three invoices for Cooks River Realty are past their 14-day terms:\n\nINV‑1019 · M‑2231 · 104 Illawarra Road · $512.00 · due 4 Nov, 34 days overdue\nINV‑1024 · M‑2244 · 12 Constitution Road · $396.00 · due 16 Nov, 22 days overdue\nINV‑1033 · M‑2251 · 104 Illawarra Road · $335.50 · due 27 Nov, 11 days overdue\n\nThe total overdue is $1,243.50. Could you pay these this week, or tell us what is holding them up? INV‑1040 for $618.50 is due on 14 Dec.",

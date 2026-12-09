@@ -34,6 +34,7 @@ export interface VisitsEmailedViewWorkRow2 {
 
 export interface VisitsEmailedViewProps {
   callPress?: Partial<ComponentProps<typeof Button>>;
+  role: string;
   timelineEntries: VisitsEmailedViewTimelineEntry[];
   workRows: VisitsEmailedViewWorkRow[];
   count: number;
@@ -47,6 +48,7 @@ export interface VisitsEmailedViewProps {
 
 export function VisitsEmailedView({
   callPress,
+  role,
   timelineEntries,
   workRows,
   count,
@@ -59,12 +61,7 @@ export function VisitsEmailedView({
 }: VisitsEmailedViewProps) {
   return (
     <div className="flex flex-col items-start">
-      <PageHeader
-        className="self-stretch"
-        title={"Visits to arrange" /* TODO-words */}
-        count
-        back={false}
-      />
+      <PageHeader className="self-stretch" title={"Visits to arrange" /* TODO-words */} count />
       <div className="flex gap-6 px-6 pt-5 pb-8 items-start self-stretch">
         <ListAndItem
           className="min-w-0 flex-1"
@@ -85,7 +82,7 @@ export function VisitsEmailedView({
                 hasNote
                 name={"Mohammed Aziz" /* TODO-words */}
                 note={"Gas cooktop burner won't light" /* TODO-words */}
-                partyRole={"Tenant · Belle & Hart BH‑11893" /* TODO-words */}
+                partyRole={role}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <TextMessage

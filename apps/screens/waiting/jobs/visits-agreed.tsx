@@ -2,7 +2,7 @@
 import { Button } from "@composable-os/ui/components/button";
 import { PaneActions } from "@composable-os/ui/components/list-and-item";
 import { TextMessage } from "@composable-os/ui/components/messages";
-import { PageHeader } from "@composable-os/ui/components/page-layout";
+import { PageBack, PageBackMark, PageHeader } from "@composable-os/ui/components/page-layout";
 import type { ComponentProps } from "react";
 
 export interface VisitsAgreedViewTextMessage {
@@ -15,19 +15,23 @@ export interface VisitsAgreedViewTextMessage {
 export interface VisitsAgreedViewProps {
   description: string;
   title: string;
-  callPress?: Partial<ComponentProps<typeof Button>>;
+  callLabel: string;
+  buttonPress?: Partial<ComponentProps<typeof Button>>;
   bookPress?: Partial<ComponentProps<typeof Button>>;
   offerAnotherPress?: Partial<ComponentProps<typeof Button>>;
   textMessages: VisitsAgreedViewTextMessage[];
+  pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
 }
 
 export function VisitsAgreedView({
   description,
   title,
-  callPress,
+  callLabel,
+  buttonPress,
   bookPress,
   offerAnotherPress,
   textMessages,
+  pageHeaderHref,
 }: VisitsAgreedViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -36,7 +40,12 @@ export function VisitsAgreedView({
         title={title}
         description={description}
         count={false}
-        back
+        back={
+          <PageBack href={pageHeaderHref}>
+            <PageBackMark />
+            {"Visits to arrange" /* TODO-words */}
+          </PageBack>
+        }
       />
       <div className="flex flex-col gap-4 px-4 pt-4 pb-6 items-start self-stretch">
         <div className="flex flex-col gap-4 p-4 items-start self-stretch bg-card border border-border rounded-md">
@@ -44,9 +53,9 @@ export function VisitsAgreedView({
             className="h-11 self-stretch min-w-11 w-auto"
             variant="outline"
             size="touch"
-            {...callPress}
+            {...buttonPress}
           >
-            {"Call 0447 555 126" /* TODO-words */}
+            {callLabel}
           </Button>
           {textMessages.map((textMessage) => (
             <TextMessage

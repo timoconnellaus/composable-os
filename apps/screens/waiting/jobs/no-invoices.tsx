@@ -9,7 +9,6 @@ export function NoInvoicesView() {
         className="self-stretch"
         title={"Invoices to send" /* TODO-words */}
         count={false}
-        back={false}
       />
       <div className="flex flex-col gap-4 md:px-6 md:py-12 items-center self-stretch max-md:px-4 max-md:py-8">
         <>

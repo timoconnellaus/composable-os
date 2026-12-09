@@ -6,7 +6,7 @@ import type { WorkOrderOverLimitViewProps } from "./work-order-over-limit.tsx";
 export const fixture = {
   /** Frame 31218. */
   main: {
-    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    subtitle: "6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
     title: "Hot water unit past repair, replace",
     recordTabs: [
       {
@@ -83,18 +83,17 @@ export const fixture = {
     detail3: "Mon, Sam",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
-    currency: "AUD",
     detail4: "Asked Mon",
     label: "From Marcus Reid, Fri 4 Dec",
     label2: "What Sam found, Mon 7 Dec",
     detail5: "0439 555 410",
     detail6: "Pays through Inner West Property Co",
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
+    title4: "Hot water unit past repair, replace",
   },
   /** Frame 31769. */
   mainPhone: {
     detail: "0439 555 410",
-    currency: "AUD",
     detail2: "Pays through Inner West Property Co",
     detail3: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail4: "Asked Mon",
@@ -140,6 +139,8 @@ export const fixture = {
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
+    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    title4: "Hot water unit past repair, replace",
     recordTabs: [
       {
         id: "1",
@@ -173,7 +174,6 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
     title: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",

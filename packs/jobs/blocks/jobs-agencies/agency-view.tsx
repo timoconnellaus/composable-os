@@ -87,6 +87,7 @@ export interface AgencyViewProps {
   count: number;
   workRows2: AgencyViewWorkRow2[];
   count2: number;
+  title8: string;
   workRows3: AgencyViewWorkRow3[];
   count3: number;
   callPress?: Partial<ComponentProps<typeof Button>>;
@@ -104,9 +105,10 @@ export interface AgencyViewProps {
   statementPress?: Partial<ComponentProps<typeof Button>>;
   morePress?: Partial<ComponentProps<typeof Button>>;
   count4: string;
+  subtitle: string;
+  title10: string;
   label4: string;
   recordTabs: AgencyViewRecordTab[];
-  subtitle: string;
   workRows4: AgencyViewWorkRow4[];
   workRows5: AgencyViewWorkRow5[];
   callPress3?: Partial<ComponentProps<typeof Button>>;
@@ -133,6 +135,7 @@ export function AgencyView({
   count,
   workRows2,
   count2,
+  title8,
   workRows3,
   count3,
   callPress,
@@ -150,9 +153,10 @@ export function AgencyView({
   statementPress,
   morePress,
   count4,
+  subtitle,
+  title10,
   label4,
   recordTabs,
-  subtitle,
   workRows4,
   workRows5,
   callPress3,
@@ -559,8 +563,8 @@ export function AgencyView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
-                title={"Cooks River Realty" /* TODO-words */}
-                subtitle={"Dulwich Hill · 02 9555 0188 · payment terms 14 days" /* TODO-words */}
+                title={title10}
+                subtitle={subtitle}
                 backLabel={"Agencies" /* TODO-words */}
                 back
                 backHref={recordHeaderBackHref}
@@ -785,8 +789,8 @@ export function AgencyView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
-                title={"Inner West Property Co" /* TODO-words */}
-                subtitle={"Newtown · 02 9555 0170 · payment terms 30 days" /* TODO-words */}
+                title={title8}
+                subtitle={subtitle}
                 backLabel={"Agencies" /* TODO-words */}
                 back
                 backHref={recordHeaderBackHref}

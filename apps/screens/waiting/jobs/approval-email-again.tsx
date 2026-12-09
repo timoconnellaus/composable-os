@@ -78,6 +78,8 @@ export interface ApprovalEmailAgainViewProps {
   name3: string;
   note3: string;
   morePress?: Partial<ComponentProps<typeof Button>>;
+  subtitle: string;
+  title4: string;
   recordTabs: ApprovalEmailAgainViewRecordTab[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
@@ -108,6 +110,8 @@ export function ApprovalEmailAgainView({
   name3,
   note3,
   morePress,
+  subtitle,
+  title4,
   recordTabs,
   recordHeaderBackHref,
 }: ApprovalEmailAgainViewProps) {
@@ -342,8 +346,8 @@ export function ApprovalEmailAgainView({
           <RecordHeader
             className="self-stretch"
             avatar="square"
-            title={"Hot water unit past repair, replace" /* TODO-words */}
-            subtitle={"6/30 Stanmore Road, Stanmore · Inner West WO‑48177" /* TODO-words */}
+            title={title4}
+            subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
             back
             backHref={recordHeaderBackHref}

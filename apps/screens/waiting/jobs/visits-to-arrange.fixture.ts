@@ -6,6 +6,7 @@ import type { VisitsToArrangeViewProps } from "./visits-to-arrange.tsx";
 export const fixture = {
   /** Frame 35904. */
   main: {
+    sendLabel: "Send text to Karen Whitfield",
     workRows4: [
       {
         id: "1",
@@ -90,7 +91,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    currency: "AUD",
+    role: "Tenant · Cooks River M‑2284",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
@@ -121,6 +122,7 @@ export const fixture = {
   },
   /** Frame 39233. */
   mainPhone: {
+    sendLabel: "Send text to Karen Whitfield",
     workRows4: [
       {
         id: "1",
@@ -205,7 +207,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    currency: "AUD",
+    role: "Tenant · Cooks River M‑2284",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
@@ -236,6 +238,7 @@ export const fixture = {
   },
   /** Frame 36386. */
   noneOpen: {
+    sendLabel: "Send text to Karen Whitfield",
     workRows4: [
       {
         id: "1",
@@ -320,7 +323,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    currency: "AUD",
+    role: "Tenant · Cooks River M‑2284",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
@@ -404,7 +407,7 @@ export const fixture = {
       },
     ],
     count4: 2,
-    currency: "AUD",
+    role: "Tenant · Cooks River M‑2284",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
@@ -466,10 +469,12 @@ export const fixture = {
         divider: true,
       },
     ],
+    sendLabel: "Send text to Karen Whitfield",
     notSent: true,
   },
   /** Frame 40005. */
   nobody: {
+    sendLabel: "Send text to Karen Whitfield",
     workRows4: [
       {
         id: "1",
@@ -554,7 +559,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    currency: "AUD",
+    role: "Tenant · Cooks River M‑2284",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {
@@ -586,6 +591,7 @@ export const fixture = {
   },
   /** Frame 40231. */
   nobodyPhone: {
+    sendLabel: "Send text to Karen Whitfield",
     workRows4: [
       {
         id: "1",
@@ -670,7 +676,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    currency: "AUD",
+    role: "Tenant · Cooks River M‑2284",
     label: "Book Thu 10 Dec, 12 to 2 pm",
     textMessages: [
       {

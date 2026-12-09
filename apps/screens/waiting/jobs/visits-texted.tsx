@@ -25,7 +25,9 @@ export interface VisitsTextedViewWorkRow2 {
 
 export interface VisitsTextedViewProps {
   callPress?: Partial<ComponentProps<typeof Button>>;
-  sendPress?: Partial<ComponentProps<typeof Button>>;
+  role: string;
+  sendLabel: string;
+  primaryPress?: Partial<ComponentProps<typeof Button>>;
   workRows: VisitsTextedViewWorkRow[];
   count: number;
   workRows2: VisitsTextedViewWorkRow2[];
@@ -38,7 +40,9 @@ export interface VisitsTextedViewProps {
 
 export function VisitsTextedView({
   callPress,
-  sendPress,
+  role,
+  sendLabel,
+  primaryPress,
   workRows,
   count,
   workRows2,
@@ -50,12 +54,7 @@ export function VisitsTextedView({
 }: VisitsTextedViewProps) {
   return (
     <div className="flex flex-col items-start">
-      <PageHeader
-        className="self-stretch"
-        title={"Visits to arrange" /* TODO-words */}
-        count
-        back={false}
-      />
+      <PageHeader className="self-stretch" title={"Visits to arrange" /* TODO-words */} count />
       <div className="flex gap-6 px-6 pt-5 pb-8 items-start self-stretch">
         <ListAndItem
           className="min-w-0 flex-1"
@@ -76,7 +75,7 @@ export function VisitsTextedView({
                 hasNote
                 name={"Sofia Rossi" /* TODO-words */}
                 note={"Blocked shower drain" /* TODO-words */}
-                partyRole={"Tenant · Inner West WO‑48190" /* TODO-words */}
+                partyRole={role}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <TextMessage
@@ -91,8 +90,8 @@ export function VisitsTextedView({
               <MessageDraft
                 className="self-stretch"
                 actions={
-                  <Button className="h-9" variant="default" size="default" {...sendPress}>
-                    {"Send text to Sofia Rossi" /* TODO-words */}
+                  <Button className="h-9" variant="default" size="default" {...primaryPress}>
+                    {sendLabel}
                   </Button>
                 }
                 hasAttached={false}

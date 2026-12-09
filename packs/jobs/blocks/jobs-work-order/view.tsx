@@ -91,10 +91,11 @@ export interface WorkOrderViewProps {
   name3: string;
   note3: string;
   morePress?: Partial<ComponentProps<typeof Button>>;
+  subtitle: string;
+  title4: string;
   label6: string;
   label7: string;
   recordTabs: WorkOrderViewRecordTab[];
-  subtitle: string;
   askToGoOverPress?: Partial<ComponentProps<typeof Button>>;
   amountInput?: Partial<ComponentProps<typeof Input>>;
   messageTextarea?: Partial<ComponentProps<typeof Textarea>>;
@@ -152,10 +153,11 @@ export function WorkOrderView({
   name3,
   note3,
   morePress,
+  subtitle,
+  title4,
   label6,
   label7,
   recordTabs,
-  subtitle,
   askToGoOverPress,
   amountInput,
   messageTextarea,
@@ -936,8 +938,8 @@ export function WorkOrderView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
-                title={"Hot water unit past repair, replace" /* TODO-words */}
-                subtitle={"6/30 Stanmore Road, Stanmore · Inner West WO‑48177" /* TODO-words */}
+                title={title4}
+                subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
                 back
                 backHref={recordHeaderBackHref}
@@ -1201,8 +1203,8 @@ export function WorkOrderView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
-                title={"Hot water unit past repair, replace" /* TODO-words */}
-                subtitle={"6/30 Stanmore Road, Stanmore · Inner West WO‑48177" /* TODO-words */}
+                title={title4}
+                subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
                 back
                 backHref={recordHeaderBackHref}
@@ -1477,8 +1479,8 @@ export function WorkOrderView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
-                title={"Hot water unit past repair, replace" /* TODO-words */}
-                subtitle={"6/30 Stanmore Road, Stanmore · Inner West WO‑48177" /* TODO-words */}
+                title={title4}
+                subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
                 back
                 backHref={recordHeaderBackHref}
@@ -1670,8 +1672,8 @@ export function WorkOrderView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
-                title={"Hot water unit past repair, replace" /* TODO-words */}
-                subtitle={"6/30 Stanmore Road, Stanmore · Inner West WO‑48177" /* TODO-words */}
+                title={title}
+                subtitle={subtitle}
                 backLabel={"Work orders" /* TODO-words */}
                 back
                 backHref={recordHeaderBackHref}

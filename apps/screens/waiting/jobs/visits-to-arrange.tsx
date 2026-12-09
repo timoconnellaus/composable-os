@@ -49,6 +49,7 @@ export interface VisitsToArrangeViewProps {
   notSent?: boolean;
   nobody?: boolean;
   callPress?: Partial<ComponentProps<typeof Button>>;
+  role: string;
   offerAnotherPress?: Partial<ComponentProps<typeof Button>>;
   label: string;
   buttonPress?: Partial<ComponentProps<typeof Button>>;
@@ -63,7 +64,8 @@ export interface VisitsToArrangeViewProps {
   count4: number;
   workRows5: VisitsToArrangeViewWorkRow[];
   mobileInput?: Partial<ComponentProps<typeof Input>>;
-  sendPress?: Partial<ComponentProps<typeof Button>>;
+  sendLabel: string;
+  primaryPress?: Partial<ComponentProps<typeof Button>>;
 }
 
 export function VisitsToArrangeView({
@@ -71,6 +73,7 @@ export function VisitsToArrangeView({
   notSent = false,
   nobody = false,
   callPress,
+  role,
   offerAnotherPress,
   label,
   buttonPress,
@@ -85,25 +88,20 @@ export function VisitsToArrangeView({
   count4,
   workRows5,
   mobileInput,
-  sendPress,
+  sendLabel,
+  primaryPress,
 }: VisitsToArrangeViewProps) {
   return (
     <div className="flex flex-col items-start">
       <>
         {!nobody && (
-          <PageHeader
-            className="self-stretch"
-            title={"Visits to arrange" /* TODO-words */}
-            count
-            back={false}
-          />
+          <PageHeader className="self-stretch" title={"Visits to arrange" /* TODO-words */} count />
         )}
         {nobody && (
           <PageHeader
             className="self-stretch"
             title={"Visits to arrange" /* TODO-words */}
             count={false}
-            back={false}
           />
         )}
       </>
@@ -253,7 +251,7 @@ export function VisitsToArrangeView({
                       hasNote
                       name={"Grace O'Neill" /* TODO-words */}
                       note={"Leak under the bathroom vanity" /* TODO-words */}
-                      partyRole={"Tenant · Cooks River M‑2284" /* TODO-words */}
+                      partyRole={role}
                     />
                     <Separator className="h-px self-stretch" orientation="horizontal" />
                     {textMessages.map((textMessage) => (
@@ -576,9 +574,9 @@ export function VisitsToArrangeView({
                           variant="default"
                           size="default"
                           disabled
-                          {...sendPress}
+                          {...primaryPress}
                         >
-                          {"Send text to Karen Whitfield" /* TODO-words */}
+                          {sendLabel}
                         </Button>
                       }
                       hasAttached={false}

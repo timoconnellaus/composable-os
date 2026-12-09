@@ -9,7 +9,7 @@ export const fixture = {
     description:
       "Tenant · Cooks River M‑2284 · 104 Illawarra Road, Marrickville · Leak under the bathroom vanity",
     title: "Grace O'Neill",
-    currency: "AUD",
+    callLabel: "Call 0447 555 126",
     textMessages: [
       {
         id: "1",

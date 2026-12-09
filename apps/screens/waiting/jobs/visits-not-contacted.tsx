@@ -41,9 +41,11 @@ export interface VisitsNotContactedViewWorkRow3 {
 
 export interface VisitsNotContactedViewProps {
   callPress?: Partial<ComponentProps<typeof Button>>;
+  role: string;
   offerSelect?: Partial<ComponentProps<typeof Select>>;
   offerSecondSelect?: Partial<ComponentProps<typeof Select>>;
-  sendPress?: Partial<ComponentProps<typeof Button>>;
+  sendLabel: string;
+  primaryPress?: Partial<ComponentProps<typeof Button>>;
   workRows: VisitsNotContactedViewWorkRow[];
   count: number;
   workRows2: VisitsNotContactedViewWorkRow2[];
@@ -57,9 +59,11 @@ export interface VisitsNotContactedViewProps {
 
 export function VisitsNotContactedView({
   callPress,
+  role,
   offerSelect,
   offerSecondSelect,
-  sendPress,
+  sendLabel,
+  primaryPress,
   workRows,
   count,
   workRows2,
@@ -72,12 +76,7 @@ export function VisitsNotContactedView({
 }: VisitsNotContactedViewProps) {
   return (
     <div className="flex flex-col items-start">
-      <PageHeader
-        className="self-stretch"
-        title={"Visits to arrange" /* TODO-words */}
-        count
-        back={false}
-      />
+      <PageHeader className="self-stretch" title={"Visits to arrange" /* TODO-words */} count />
       <div className="flex gap-6 px-6 pt-5 pb-8 items-start self-stretch">
         <ListAndItem
           className="min-w-0 flex-1"
@@ -98,7 +97,7 @@ export function VisitsNotContactedView({
                 hasNote
                 name={"Amy Tran" /* TODO-words */}
                 note={"Toilet cistern runs constantly" /* TODO-words */}
-                partyRole={"Tenant · Cooks River M‑2291" /* TODO-words */}
+                partyRole={role}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <div className="flex gap-3 items-start self-stretch">
@@ -144,8 +143,8 @@ export function VisitsNotContactedView({
               <MessageDraft
                 className="self-stretch"
                 actions={
-                  <Button className="h-9" variant="default" size="default" {...sendPress}>
-                    {"Send text to Amy Tran" /* TODO-words */}
+                  <Button className="h-9" variant="default" size="default" {...primaryPress}>
+                    {sendLabel}
                   </Button>
                 }
                 hasAttached={false}

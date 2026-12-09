@@ -73,8 +73,9 @@ export interface PropertyViewProps {
   newWorkOrderPress?: Partial<ComponentProps<typeof Button>>;
   morePress?: Partial<ComponentProps<typeof Button>>;
   count3: string;
-  recordTabs: PropertyViewRecordTab[];
   subtitle: string;
+  title7: string;
+  recordTabs: PropertyViewRecordTab[];
   queueGroups: PropertyViewQueueGroup[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
@@ -101,8 +102,9 @@ export function PropertyView({
   newWorkOrderPress,
   morePress,
   count3,
-  recordTabs,
   subtitle,
+  title7,
+  recordTabs,
   queueGroups,
   recordHeaderBackHref,
 }: PropertyViewProps) {
@@ -397,8 +399,8 @@ export function PropertyView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
-                title={"3/41 Wardell Road, Dulwich Hill" /* TODO-words */}
-                subtitle={"Cooks River Realty · 6 work orders since November 2025" /* TODO-words */}
+                title={title7}
+                subtitle={subtitle}
                 backLabel={"Properties" /* TODO-words */}
                 back
                 backHref={recordHeaderBackHref}
@@ -538,8 +540,8 @@ export function PropertyView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
-                title={"5/212 Enmore Road, Enmore" /* TODO-words */}
-                subtitle={"Inner West Property Co · first work order here" /* TODO-words */}
+                title={title}
+                subtitle={subtitle}
                 backLabel={"Properties" /* TODO-words */}
                 back
                 backHref={recordHeaderBackHref}

@@ -111,6 +111,8 @@ export interface AgencyStatementViewProps {
   statementPress?: Partial<ComponentProps<typeof Button>>;
   morePress?: Partial<ComponentProps<typeof Button>>;
   count4: string;
+  subtitle: string;
+  title10: string;
   label4: string;
   recordTabs: AgencyStatementViewRecordTab[];
   attached: string;
@@ -119,7 +121,6 @@ export interface AgencyStatementViewProps {
   timelineEntries: AgencyStatementViewTimelineEntry[];
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   sendPress?: Partial<ComponentProps<typeof Button>>;
-  subtitle: string;
   timelineEntries2: AgencyStatementViewTimelineEntry2[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
@@ -159,6 +160,8 @@ export function AgencyStatementView({
   statementPress,
   morePress,
   count4,
+  subtitle,
+  title10,
   label4,
   recordTabs,
   attached,
@@ -167,7 +170,6 @@ export function AgencyStatementView({
   timelineEntries,
   cancelPress,
   sendPress,
-  subtitle,
   timelineEntries2,
   recordHeaderBackHref,
   itemSheetOnOpenChange,
@@ -625,8 +627,8 @@ export function AgencyStatementView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
-                title={"Cooks River Realty" /* TODO-words */}
-                subtitle={"Dulwich Hill · 02 9555 0188 · payment terms 14 days" /* TODO-words */}
+                title={title10}
+                subtitle={subtitle}
                 backLabel={"Agencies" /* TODO-words */}
                 back
                 backHref={recordHeaderBackHref}
@@ -865,8 +867,8 @@ export function AgencyStatementView({
               <RecordHeader
                 className="self-stretch"
                 avatar="square"
-                title={"Cooks River Realty" /* TODO-words */}
-                subtitle={"Dulwich Hill · 02 9555 0188 · payment terms 14 days" /* TODO-words */}
+                title={title10}
+                subtitle={subtitle}
                 backLabel={"Agencies" /* TODO-words */}
                 back
                 backHref={recordHeaderBackHref}

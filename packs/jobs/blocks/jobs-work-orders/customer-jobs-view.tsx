@@ -45,7 +45,6 @@ export function CustomerJobsView({ newPress, queueGroups, buttonPress }: Custome
           className="self-stretch max-md:hidden"
           title={"Customer jobs" /* TODO-words */}
           count
-          back={false}
           actions={
             <Button className="h-9" variant="default" size="default" {...newPress}>
               <PlusIcon />
@@ -57,7 +56,6 @@ export function CustomerJobsView({ newPress, queueGroups, buttonPress }: Custome
           className="self-stretch md:hidden"
           title={"Customer jobs" /* TODO-words */}
           count
-          back={false}
           actions={
             <Button
               className="w-11 shrink-0 h-11"

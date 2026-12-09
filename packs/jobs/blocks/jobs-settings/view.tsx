@@ -73,12 +73,7 @@ export function JobsSettingsView({
 }: JobsSettingsViewProps) {
   return (
     <div className="flex flex-col items-start">
-      <PageHeader
-        className="self-stretch"
-        title={"Jobs settings" /* TODO-words */}
-        count={false}
-        back={false}
-      />
+      <PageHeader className="self-stretch" title={"Jobs settings" /* TODO-words */} count={false} />
       <div className="flex flex-col gap-6 md:px-6 md:pt-5 md:pb-8 items-start self-stretch max-md:px-4 max-md:pt-4 max-md:pb-6">
         <RecordSection
           className="self-stretch"

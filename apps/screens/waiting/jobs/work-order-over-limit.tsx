@@ -75,10 +75,11 @@ export interface WorkOrderOverLimitViewProps {
   name3: string;
   note3: string;
   morePress?: Partial<ComponentProps<typeof Button>>;
+  subtitle: string;
+  title4: string;
   label6: string;
   label7: string;
   recordTabs: WorkOrderOverLimitViewRecordTab[];
-  subtitle: string;
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
 
@@ -109,10 +110,11 @@ export function WorkOrderOverLimitView({
   name3,
   note3,
   morePress,
+  subtitle,
+  title4,
   label6,
   label7,
   recordTabs,
-  subtitle,
   recordHeaderBackHref,
 }: WorkOrderOverLimitViewProps) {
   return (
@@ -653,8 +655,8 @@ export function WorkOrderOverLimitView({
           <RecordHeader
             className="self-stretch"
             avatar="square"
-            title={"Hot water unit past repair, replace" /* TODO-words */}
-            subtitle={"6/30 Stanmore Road, Stanmore · Inner West WO‑48177" /* TODO-words */}
+            title={title4}
+            subtitle={subtitle}
             backLabel={"Work orders" /* TODO-words */}
             back
             backHref={recordHeaderBackHref}

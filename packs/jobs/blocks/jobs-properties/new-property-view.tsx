@@ -42,7 +42,6 @@ export function NewPropertyView({
         className="self-stretch"
         title={"Properties" /* TODO-words */}
         count
-        back={false}
         actions={
           <Button
             className="w-11 shrink-0 h-11"

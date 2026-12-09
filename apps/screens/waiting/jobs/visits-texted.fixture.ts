@@ -6,6 +6,8 @@ import type { VisitsTextedViewProps } from "./visits-texted.tsx";
 export const fixture = {
   /** Frame 37303. */
   main: {
+    role: "Tenant · Inner West WO‑48190",
+    sendLabel: "Send text to Sofia Rossi",
     workRows: [
       {
         id: "1",

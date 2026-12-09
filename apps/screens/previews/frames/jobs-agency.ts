@@ -87,6 +87,8 @@ export const fixture = {
     name4: "$350 on a work order",
     detail8: "Work orders come by email from maintenance@innerwest.example",
     name5: "$500 on a work order",
+    subtitle: "Dulwich Hill · 02 9555 0188 · payment terms 14 days",
+    title8: "Inner West Property Co",
     recordTabs: [
       {
         id: "1",
@@ -122,7 +124,6 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title: "Cooks River Realty",
     label4: "More",
     workRows: [
@@ -208,6 +209,7 @@ export const fixture = {
     ],
     count3: 5,
     count4: "$1,243.50 overdue",
+    title10: "Cooks River Realty",
   },
   /** Frame 52531. */
   mainPhone: {
@@ -292,6 +294,8 @@ export const fixture = {
     name4: "$350 on a work order",
     detail8: "Work orders come by email from maintenance@innerwest.example",
     name5: "$500 on a work order",
+    subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
+    title8: "Inner West Property Co",
     recordTabs: [
       {
         id: "1",
@@ -397,13 +401,13 @@ export const fixture = {
     ],
     count3: 5,
     count4: "$1,243.50 overdue",
-    subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
+    title10: "Cooks River Realty",
     title: "Cooks River Realty",
     label4: "More",
   },
   /** Frame 50134. */
   nothingOverdue: {
-    subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
+    subtitle: "Newtown · 02 9555 0170 · payment terms 30 days",
     title: "Cooks River Realty",
     label4: "More",
     recordTabs: [
@@ -546,6 +550,7 @@ export const fixture = {
     detail6: "02 9555 0171",
     detail7: "Paid in about 21 days over the last 12 months",
     count4: "$1,243.50 overdue",
+    title10: "Cooks River Realty",
     workRows4: [
       {
         id: "1",
@@ -605,6 +610,7 @@ export const fixture = {
     note3: "accounts@innerwest.example",
     detail8: "Work orders come by email from maintenance@innerwest.example",
     name5: "$500 on a work order",
+    title8: "Inner West Property Co",
     nothingOverdue: true,
   },
 } satisfies Record<string, Partial<AgencyViewProps>>;
