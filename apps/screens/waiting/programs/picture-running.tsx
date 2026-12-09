@@ -60,6 +60,10 @@ export interface PictureRunningViewProps {
   week10: string;
   enterOrCorrectResultsPress?: Partial<ComponentProps<typeof Button>>;
   barColumnShare?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare2?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare3?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare4?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare5?: ComponentProps<typeof BarColumn>["share"];
   barChartLabel?: ComponentProps<typeof BarChart>["label"];
 }
 
@@ -92,6 +96,10 @@ export function PictureRunningView({
   week10,
   enterOrCorrectResultsPress,
   barColumnShare,
+  barColumnShare2,
+  barColumnShare3,
+  barColumnShare4,
+  barColumnShare5,
   barChartLabel,
 }: PictureRunningViewProps) {
   return (
@@ -262,13 +270,13 @@ export function PictureRunningView({
                                   tone="main"
                                   value="42"
                                   label={week4}
-                                  share={barColumnShare}
+                                  share={barColumnShare2}
                                 />
                                 <BarColumn
                                   tone="main"
                                   value="44"
                                   label={week5}
-                                  share={barColumnShare}
+                                  share={barColumnShare3}
                                 />
                                 <BarColumn
                                   tone="main"
@@ -282,7 +290,7 @@ export function PictureRunningView({
                                   tone="main"
                                   value="46"
                                   label={week7}
-                                  share={barColumnShare}
+                                  share={barColumnShare4}
                                 />
                                 <BarColumn
                                   tone="strong"
@@ -296,7 +304,7 @@ export function PictureRunningView({
                                   tone="main"
                                   value="40"
                                   label={week9}
-                                  share={barColumnShare}
+                                  share={barColumnShare5}
                                 />
                                 <BarColumn
                                   tone="main"
