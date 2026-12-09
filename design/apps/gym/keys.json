@@ -1847,7 +1847,7 @@
       "Handstand line": "{exerciseName}",
       "Handstands": "{className}",
       "Hollow body hold": "{exerciseName}",
-      "Move up to Kick-up": "gym.programs.moveUpTo",
+      "Move up to Kick-up": "gym.programs.moveUpTo: Move up to {levelName}",
       "Progression": "gym.programs.progression",
       "Training": "gym.programs.training",
       "Wrists and shoulders": "{exerciseName}",
@@ -1874,7 +1874,7 @@
       "Handstand line": "{exerciseName}",
       "Handstands": "{className}",
       "Hollow body hold": "{exerciseName}",
-      "Move up to Kick-up": "gym.programs.moveUpTo",
+      "Move up to Kick-up": "gym.programs.moveUpTo: Move up to {levelName}",
       "Progression": "gym.programs.progression",
       "Training": "gym.programs.training",
       "Wrists and shoulders": "{exerciseName}",
@@ -1901,7 +1901,7 @@
       "Handstand line": "{exerciseName}",
       "Handstands": "{className}",
       "Hollow body hold": "{exerciseName}",
-      "Move up to Kick-up": "gym.programs.moveUpTo",
+      "Move up to Kick-up": "gym.programs.moveUpTo: Move up to {levelName}",
       "Progression": "gym.programs.progression",
       "Today 5:30 pm · Kai Mercer · week 6 of term 4": "{line}",
       "Training": "gym.programs.training",
@@ -3877,7 +3877,7 @@
       "Delete for good": "gym.photos.deleteForGood",
       "Delete this photo?": "gym.photos.deleteThisPhoto",
       "Deletes it from Nina’s photos for good. There is no Trash.": "gym.photos.deletesForGood",
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Keep": "gym.photos.keep",
       "Members": "gym.photos.members"
@@ -3886,13 +3886,13 @@
       "Delete for good": "gym.photos.deleteForGood",
       "Delete this photo?": "gym.photos.deleteThisPhoto",
       "Deletes it from Nina’s photos for good. There is no Trash.": "gym.photos.deletesForGood",
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Keep": "gym.photos.keep",
       "Members": "gym.photos.members"
     },
     "Programs / Coach, no signal": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "No signal": "gym.photos.noSignal",
@@ -3900,7 +3900,7 @@
       "The camera will not take or send a photo. Nothing is kept on this phone.": "gym.photos.noSignalDetail"
     },
     "Programs / Coach, no signal · dark": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "No signal": "gym.photos.noSignal",
@@ -3920,7 +3920,7 @@
     "Programs / Coach, photo sent": {
       "Delete, wrong shot": "gym.photos.deleteWrongShot",
       "Done": "gym.photos.done",
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sent to Nina’s photos": "gym.photos.sentTo",
@@ -3929,7 +3929,7 @@
     "Programs / Coach, photo sent · dark": {
       "Delete, wrong shot": "gym.photos.deleteWrongShot",
       "Done": "gym.photos.done",
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sent to Nina’s photos": "gym.photos.sentTo",
@@ -3956,26 +3956,26 @@
       "Week 6 · Mon 7 Dec · she took it": "{week}"
     },
     "Programs / Coach, sending": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sending to Nina’s photos": "gym.photos.sendingTo"
     },
     "Programs / Coach, sending · dark": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sending to Nina’s photos": "gym.photos.sendingTo"
     },
     "Programs / Coach, storage full": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Not sent. The gym’s storage is full": "gym.photos.storageFull",
       "The photo was not kept. Nothing is on this phone.": "gym.photos.notKept"
     },
     "Programs / Coach, storage full · dark": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Not sent. The gym’s storage is full": "gym.photos.storageFull",
@@ -6647,7 +6647,7 @@
       "Wall walk": "{exerciseName}",
       "Warm-up": "gym.training.warmUp",
       "Wrists and shoulders": "{exerciseName}",
-      "You are booked. Log from 5:30 pm.": "gym.training.youAreBookedLogFrom"
+      "You are booked. Log from 5:30 pm.": "gym.training.youAreBookedLogFrom: You are booked. Log from {time}."
     },
     "Today's training / A client with no program": {
       "Assign a program": "gym.training.assignAProgram",
@@ -6841,10 +6841,10 @@
       "Last time 4 × 5 @ 65 kg": "{status}",
       "Last time 6, 6, 5": "{status}",
       "Lower strength and handstand line": "{sessionName}",
-      "Ring row with feet raised on a 60 cm box, 5 second lower": "{title}",
+      "Ring row with feet raised on a 60 cm box, 5 second lower": "{exerciseName}",
       "Romanian deadlift": "{exerciseName}",
       "Rower sprint": "{exerciseName}",
-      "Slow lowers. Leave two reps in the tank.": "gym.training.slowLowersLeaveTwoRepsIn",
+      "Slow lowers. Leave two reps in the tank.": "{note}",
       "Start": "gym.training.start",
       "Training": "gym.training.training",
       "Week 6 · from Tess Walker": "{line}"
@@ -6858,7 +6858,7 @@
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
       "Not saved": "{mark}",
-      "Save set 3 again": "gym.training.saveSetAgain",
+      "Save set 3 again": "gym.session.saveSetAgain: Save set {n} again",
       "Session": "gym.training.session"
     },
     "Today's training / A timed set": {
@@ -6875,7 +6875,7 @@
       "Session": "gym.training.session",
       "Set 1": "{title}",
       "Set 2": "{title}",
-      "Set 2 of 3": "gym.training.set",
+      "Set 2 of 3": "gym.session.setOf: Set {n} of {total}",
       "Set 3": "{title}",
       "Start": "gym.training.start"
     },
@@ -6886,7 +6886,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Cancel": "gym.training.cancel",
       "Chest-to-wall handstand": "{exerciseName}",
-      "Get ready. Set 2 of 3.": "gym.training.getReadySet",
+      "Get ready. Set 2 of 3.": "gym.session.getReady: Get ready. Set {n} of {total}.",
       "Session": "gym.training.session"
     },
     "Today's training / A timed set, running": {
@@ -6897,7 +6897,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Chest-to-wall handstand": "{exerciseName}",
       "Session": "gym.training.session",
-      "Set 2 of 3. Hold for 30 s.": "gym.training.set",
+      "Set 2 of 3. Hold for 30 s.": "gym.session.hold: Set {n} of {total}. Hold for {seconds} s.",
       "Stop": "gym.training.stop"
     },
     "Today's training / Change a set": {
@@ -6909,7 +6909,7 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
-      "Save set 3": "gym.training.saveSet",
+      "Save set 3": "gym.session.saveSet: Save set {n}",
       "Set 3": "{setTitle}"
     },
     "Today's training / Correct a set": {
@@ -6918,8 +6918,9 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat, set 4": "{setTitle}",
+      "Mon 30 Nov": "{day}",
       "Remove this set": "gym.training.removeThisSet",
-      "Save set 4": "gym.training.saveSet"
+      "Save set 4": "gym.session.saveSet: Save set {n}"
     },
     "Today's training / Finishing with sets not done": {
       "19 of 22 sets done · 43 min": "{line}",
@@ -6959,22 +6960,25 @@
     },
     "Today's training / Log a set for a client": {
       "4": "{count}",
+      "5": "{reps}",
+      "8": "{rpe}",
       "4 @ 67.5 kg · RPE 8": "{fact1}",
       "5 @ 65 kg, Mon 30 Nov": "{value}",
       "5 @ 67.5 kg": "{fact1}",
       "5 reps @ 67.5 kg": "{value}",
-      "67.5": "{value}",
+      "67.5": "{load}",
       "A1 Back squat · 4 × 5 @ 67.5 kg": "{label}",
       "B1 Romanian deadlift · 3 × 8 @ 60 kg": "{label}",
       "B2 Chest-to-wall handstand · 3 × 30 s hold": "{label}",
       "Back squat, set 4": "{setTitle}",
       "Classes": "gym.training.classes",
-      "For Nina Kowalski": "gym.training.forMember",
+      "For Nina Kowalski": "gym.coach.forClient: For {clientName}",
       "Last time": "gym.training.lastTime",
       "Last time 24 s": "{line}",
       "Last time 28 s": "{line}",
       "Last time 30 s": "{line}",
-      "Load": "gym.training.load",
+      "Load": "gym.coach.log.load",
+      "Log set 4": "gym.coach.logSet: Log set {n}",
       "Logged by Tess Walker": "{value}",
       "Lower strength and handstand line": "{sessionName}",
       "Mark done": "gym.training.markDone",
@@ -6982,31 +6986,33 @@
       "Nina Kowalski": "{clientName}",
       "Nina Kowalski · today": "{summary}",
       "Planned": "gym.training.planned",
-      "RPE": "gym.training.rpe",
-      "Reps": "gym.training.reps",
+      "RPE": "gym.coach.log.rpe",
+      "Reps": "gym.coach.log.reps",
       "Set 1": "{title}",
       "Set 2": "{title}",
       "Set 3": "{title}",
       "Set 4": "{title}",
-      "Shown to Nina as": "gym.training.shownAs"
+      "Shown to Nina as": "gym.coach.shownTo: Shown to {firstName} as"
     },
     "Today's training / Log a set for a client · phone": {
+      "5": "{reps}",
+      "8": "{rpe}",
       "5 @ 65 kg, Mon 30 Nov": "{value}",
       "5 reps @ 67.5 kg": "{value}",
-      "67.5": "{value}",
+      "67.5": "{load}",
       "Back squat, set 4": "{setTitle}",
       "Cancel": "gym.training.cancel",
-      "For Nina Kowalski": "gym.training.forMember",
+      "For Nina Kowalski": "gym.coach.forClient: For {clientName}",
       "Last time": "gym.training.lastTime",
-      "Load": "gym.training.load",
-      "Log set 4": "gym.training.logSet",
+      "Load": "gym.coach.log.load",
+      "Log set 4": "gym.coach.logSet: Log set {n}",
       "Logged by Tess Walker": "{value}",
       "Lower strength and handstand line": "{sessionName}",
       "Members": "gym.training.members",
       "Planned": "gym.training.planned",
-      "RPE": "gym.training.rpe",
-      "Reps": "gym.training.reps",
-      "Shown to Nina as": "gym.training.shownAs"
+      "RPE": "gym.coach.log.rpe",
+      "Reps": "gym.coach.log.reps",
+      "Shown to Nina as": "gym.coach.shownTo: Shown to {firstName} as"
     },
     "Today's training / Logging sets": {
       "2 of 22 sets done": "{line}",
@@ -7017,7 +7023,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
-      "Next: Romanian deadlift": "gym.training.next",
+      "Next: Romanian deadlift": "gym.session.next: Next: {exerciseName}",
       "Session": "gym.training.session"
     },
     "Today's training / Logging sets · 320 by 568": {
@@ -7029,7 +7035,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
-      "Next: Romanian deadlift": "gym.training.next",
+      "Next: Romanian deadlift": "gym.session.next: Next: {exerciseName}",
       "Session": "gym.training.session"
     },
     "Today's training / Logging, no signal": {
@@ -7041,8 +7047,8 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
-      "Next: Romanian deadlift": "gym.training.next",
-      "No signal. 3 sets are on this phone and send when it is back.": "gym.training.noSignal",
+      "Next: Romanian deadlift": "gym.session.next: Next: {exerciseName}",
+      "No signal. 3 sets are on this phone and send when it is back.": "gym.session.noSignal: No signal. {count} sets are on this phone and send when it is back.",
       "Session": "gym.training.session"
     },
     "Today's training / No training yet": {
@@ -7106,7 +7112,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
-      "Rest. Set 4 of 4 is next.": "gym.training.restSet",
+      "Rest. Set 4 of 4 is next.": "gym.session.restNext: Rest. Set {n} of {total} is next.",
       "Session": "gym.training.session",
       "Skip the rest": "gym.training.skipTheRest"
     },
@@ -7119,7 +7125,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
-      "Rest. Set 4 of 4 is next.": "gym.training.restSet",
+      "Rest. Set 4 of 4 is next.": "gym.session.restNext: Rest. Set {n} of {total} is next.",
       "Session": "gym.training.session",
       "Skip the rest": "gym.training.skipTheRest"
     },
@@ -7135,7 +7141,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Class · Kai Mercer": "{detail}",
       "Heaviest 5, back squat": "{label}",
-      "Longest hold, chest to wall": "gym.training.longestHold",
+      "Longest hold, chest to wall": "{label}",
       "Lower strength and handstand line": "{sessionName}",
       "Next": "gym.training.next",
       "Sets": "gym.training.sets",
