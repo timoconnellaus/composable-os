@@ -1276,6 +1276,15 @@
       "template": "<Textarea placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
     },
     {
+      "component": "TileRow",
+      "importPath": "#/components/today/today-items",
+      "language": "react",
+      "name": "TodayItems",
+      "notes": "The row TodayItems draws its tiles in.",
+      "source": "apps/app/src/components/today/today-items.tsx",
+      "template": "<TodayItems items={…} />"
+    },
+    {
       "component": "TimeZonePicker",
       "importPath": "@composable-os/ui/components/place-inputs",
       "language": "react",
