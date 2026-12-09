@@ -35,12 +35,16 @@ const fromNode = (l) => ({
 
 /** The link of a component (or the set it is a variant of), or null. */
 export function linkOf(doc, comp, set, connect) {
-  for (const holder of [comp, set]) {
-    const own = (holder?.code_links ?? []).find((l) => !l.language || l.language === "react");
-    if (own?.name) return { ...fromNode(own), component: (set ?? comp).name };
-  }
   const name = (set ?? comp).name;
   const linked = connect.get(name);
+  for (const holder of [comp, set]) {
+    const own = (holder?.code_links ?? []).find((l) => !l.language || l.language === "react");
+    // A part that has moved out of the app: the library still names it in apps/ until the
+    // repository's links are loaded into it (stage 95 step 9), and the repository's link is right.
+    if (own?.name && own.source?.startsWith("apps/") && linked && !linked.source?.startsWith("apps/"))
+      return linked;
+    if (own?.name) return { ...fromNode(own), component: name };
+  }
   if (linked) return linked;
   // A part this tool generated is linked by its region: its file and its export.
   const holder = set ?? comp;

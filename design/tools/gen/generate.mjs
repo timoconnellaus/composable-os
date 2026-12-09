@@ -81,6 +81,7 @@ export function generateFrom(
     out: spec.out ? relative(ROOT, resolve(ROOT, spec.out)) : null,
     connect: connect ?? links(),
     press: spec.press,
+    edit: spec.edit,
     partProps: (spec) => partProps(spec, { connect, webRoles, nativeRoles, nativeShadows }),
     webRoles,
     nativeRoles,
@@ -108,7 +109,23 @@ export function generateFrom(
     return { code: null, faults: ctx.faults, name, platform };
   }
   if (isComponent) {
-    set = buildSet(ctx, root);
+    // The part's design at a phone's width, where it is a component of its own (ToCheckItem /
+    // phone): both are one part, drawn by the window's width.
+    const phone = spec.phone ? find(doc, spec.phone) : null;
+    if (phone && (root.type !== "component" || phone.type !== "component"))
+      throw new Error("--phone joins two components, neither of them a set");
+    set = buildSet(
+      ctx,
+      phone
+        ? {
+            ...root,
+            breakpoints: [
+              { comp: root, values: { breakpoint: "desktop" } },
+              { comp: phone, values: { breakpoint: "phone" } },
+            ],
+          }
+        : root,
+    );
   } else {
     ctx.ownProps = {};
     const tree = build(ctx, root, { isRoot: true, key: "root" });
