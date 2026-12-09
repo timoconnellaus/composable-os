@@ -231,6 +231,14 @@ one for each flow, stay beside them until the owner removes them.
 - An alert is one part with levels (`Alert`): the same card for each, only the title coloured. An
   error is stated once, beside what caused it: a field's own message, not an alert as well, and the
   field's label keeps its colour (U49). The main button is disabled while the form cannot be sent.
+- A stepper's step is named for its stage ("Approval", "Work", "Send"), not as a thing done, so the
+  current step reads as what is waiting. Its caption says where the stage is up to. Phone and
+  desktop show the same steps.
+- A screen has one filled button: its main action. On a record page that is the header's action
+  ("Book a visit", "New work order"), top right. A list page with an item open has the page's
+  action in its header and the item's in its pane.
+- Dark is a mode of the same components. The library's "Components · Dark" page is made by script:
+  an instance of every component on "Components", in a frame set to Dark. Nothing is drawn there.
 - A product's shell is one component set on its Components page, with a desktop and a phone variant:
   `Trade shell` and `Gym shell` wrap the library's `SliceShell`, and `Trade app` and `Gym member app`
   are the phone apps' frames. A slice's menu and a place's tabs are sets beside it (`Trade shell
