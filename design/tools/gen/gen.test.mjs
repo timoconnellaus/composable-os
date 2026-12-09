@@ -1966,18 +1966,23 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/<Select\s[^>]*\{\.\.\.agencySelect\}\s*>/);
   });
   it("draws a sample count in a part's words as words", () => {
-    // A tile's value is its words ("6"), so a drawn count goes in as a string, not 6.
-    const r = generate({
+    // A tile's value is its words ("6"): the count it shows, {workingToday}, is of the type the
+    // tile takes, and its sample is "6", not 6.
+    const spec = {
       file: "design/apps/trade.figcraft",
       id: "220436",
       name: "TeamHomeView",
       page: true,
       literal: true,
       out: "packs/rostering/blocks/rostering-home/home-view.tsx",
-    });
+    };
+    const r = generate(spec);
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('value="6"');
+    expect(r.code).toContain('workingToday: ComponentProps<typeof TodayTile>["value"];');
+    expect(r.code).toContain("value={workingToday}");
     expect(r.code).not.toContain("value={6}");
+    const fixture = fixtureModule(r, spec, "apps/screens/previews/frames/rostering-home.ts");
+    expect(fixture).toMatch(/"?workingToday"?: "6"/);
   });
   it("writes each frame's rows and data as the fixture", () => {
     const r = generate(roster);
@@ -2069,6 +2074,21 @@ describe("a screen from its frame", () => {
       /interface TrainingViewItemRow extends Pick<ComponentProps<typeof ItemRow>, "onPress"> \{/,
     );
     expect(r.code).toContain("onPress={itemRow.onPress}");
+  });
+
+  it("leaves out an element a part's link gives a prop when the design's boolean of it is off", () => {
+    const template =
+      "<PageHeader title={title} back={<PageBack href={…}><PageBackMark />{backLabel}</PageBack>} />";
+    expect(fill(template, { title: { literal: "Home" }, back: { bool: false } })).toBe(
+      '<PageHeader title="Home" />',
+    );
+    expect(
+      fill(template, {
+        title: { literal: "Home" },
+        back: { bool: true },
+        backLabel: { literal: "Jobs" },
+      }),
+    ).toBe('<PageHeader title="Home" back={<PageBack href={…}><PageBackMark />Jobs</PageBack>} />');
   });
 
   it("finds a hole's element past a slot filled with elements of its own", () => {

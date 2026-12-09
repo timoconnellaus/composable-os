@@ -1578,11 +1578,18 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
       (!d?.type || d.type === "string") &&
       !d?.helper &&
       /^-?\d+(\.\d+)?$/.test(String(sample));
+    // A count a part's text property shows (a tile's value) is words, as the part takes them.
+    const countAsWords = ctx.mode === "screen" && partType && d?.kind === "count";
+    if ((asPart || countAsWords) && !anyNode) addImport(ctx, "react", "ComponentProps", true);
     const prop = addProp(ctx, k.field, {
       // A screen's data is one prop a layer, its sample kept for the fixture (lists.mjs).
       unique: ctx.mode === "screen",
-      sample: asPart ? Number(sample) : sampleOf(d, sample),
-      type: anyNode ? "ReactNode" : asPart ? partType : (d?.shape ?? d?.type ?? "string"),
+      sample: asPart ? Number(sample) : countAsWords ? String(sample) : sampleOf(d, sample),
+      type: anyNode
+        ? "ReactNode"
+        : asPart || countAsWords
+          ? partType
+          : (d?.shape ?? d?.type ?? "string"),
       // The layer's sources, for a file that draws the layer through another copy of them.
       chain: n?.id != null ? mirrorChain(ctx.doc, n) : [],
       // Data drawn only when a boolean says so need not be given when it is not.
