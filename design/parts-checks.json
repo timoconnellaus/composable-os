@@ -173,6 +173,16 @@
           }
         }
       }
+    },
+    "Native / Segments": {
+      "axes": {
+        "count": {
+          "as": "data"
+        },
+        "current": {
+          "as": "data"
+        }
+      }
     }
   },
   "designOnly": {

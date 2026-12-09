@@ -350,7 +350,7 @@ parallel).
 - **Step 4** — not built — needs: step 2 — The app shell
 - **Step 5** — not built — needs: step 2 — The Tradies queue, record and schedule parts
 - **Step 6** — not built — needs: step 2 — The gym's builder parts
-- **Step 7** — not built — needs: step 2 — The native parts
+- **Step 7** — in progress — branch `stage/ui-parts-7` — The native parts: 32 parts in `blocks/native-base` from the generator (23 generated regions; Keypad, RunStop, the map's markers, Photo and Camera by hand), their code links with values maps, behaviour tests, and the generator's `--shared`, `--local`, `--press` and `--needs`
 - **Step 8** — not built — needs: step 2 — The parts that differ, and the moves
 - **Step 9** — not built — needs: steps 3 to 8, the design agents done with `design/figcraft` — The links in the library, and all three checks passing
 
