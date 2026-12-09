@@ -23,7 +23,8 @@
     "ui-schedule",
     "ui-separator",
     "ui-toggle-group",
-    "ui-utils"
+    "ui-utils",
+    "ui-week"
   ],
   "packages": {
     "@composable-os/pack-rostering": "*"

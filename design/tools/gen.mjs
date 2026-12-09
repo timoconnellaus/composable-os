@@ -48,7 +48,8 @@
 //
 // A screen (stage 96, ADR 1220): a frame is a state of a code screen, generated as one region.
 //   --page     the region is the frame's page: what its shell's page slot holds (the slice
-//              shell), or its phone app's screen; the shell is the app's.
+//              shell), or its phone app's screen; the shell is the app's. A part the frame
+//              draws over its shell (a sheet, a dialog, a toast) is kept, given open.
 //   --phone    (a screen) the same screen's frame at a phone's width: one region, drawn by the
 //              window's width.
 //   --states   the screen's other frames, each a boolean prop given true (open, refused, undo);

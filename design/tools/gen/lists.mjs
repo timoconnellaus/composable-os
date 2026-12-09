@@ -44,15 +44,8 @@ export function shapeOf(el) {
 }
 
 /** Parts whose words are a control's (an action, a tab), never a row's data. */
-const CONTROL =
+export const CONTROL =
   /(^|\/ )(Button|Tab|TabsTrigger|Toggle|ToggleGroupItem|Kbd|MenuItem|DropdownMenuItem|SliceLink|RowAction)$/;
-
-/** A row of data: a part that is no control or rule, with data of its own ({field} layers). */
-function isRow(el) {
-  if (el.tag !== "part" || CONTROL.test(el.component ?? "")) return false;
-  if (/separator/i.test(el.component ?? "")) return false;
-  return (el.added ?? []).length > 0;
-}
 
 /** The plural a list's prop is named by: crewWeeks, itemRows. */
 function plural(word) {
@@ -73,15 +66,10 @@ function rowName(unit) {
  * separator and a row, a heading and its list); two rows at least. Returns the elements with each
  * run as a list.
  */
-export function groupRows(ctx, els, slot = null) {
-  if (ctx.mode !== "screen") return els;
-  // A list's slot (a queue group's rows) that the frame draws with one row is still a list: the
-  // row mapped over its data, none or many.
-  if (els.length === 1 && slot === "rows" && isRow(els[0])) {
-    const list = listOf(ctx, [els]);
-    return list ? [list] : els;
-  }
-  if (els.length < 2) return els;
+export function groupRows(ctx, els, { one = false } = {}) {
+  // One row in a slot that holds a list of it elsewhere (another frame, another day) is a list of one.
+  if (one && ctx.mode === "screen" && els.length === 1) return [listOf(ctx, [els]) ?? els[0]];
+  if (ctx.mode !== "screen" || els.length < 2) return els;
   const out = [];
   let i = 0;
   while (i < els.length) {
