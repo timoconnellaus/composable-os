@@ -6,10 +6,7 @@ import {
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
 
-export default function Preview({
-  values,
-  texts,
-}: {
+export default function Preview(_: {
   values: Record<string, string>;
   texts: Record<string, string>;
 }) {

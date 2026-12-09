@@ -7,7 +7,6 @@ import {
 } from "@composable-os/ui/components/dropdown-menu";
 
 export default function Preview({
-  values,
   texts,
 }: {
   values: Record<string, string>;
