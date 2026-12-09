@@ -1619,8 +1619,8 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
           design: "the money's currency",
         });
       // The frame's sample is drawn in the business's currency: the designs' businesses are
-      // Australian (en-AU), so a fixture's money is in AUD.
-      if (ctx.mode === "screen") {
+      // Australian (en-AU), so a fixture's money is in AUD. (Only money has one: a day has not.)
+      if (ctx.mode === "screen" && d.helper === "formatMinor") {
         const at = ctx.variantAt ?? 0;
         ctx.samples ??= new Map();
         if (!ctx.samples.has(at)) ctx.samples.set(at, new Map());
