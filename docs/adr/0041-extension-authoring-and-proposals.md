@@ -112,3 +112,8 @@ alone, and `commitShipped` refuses it.
 > (`EXTENSION_AUTHORING_OPERATIONS` in `packages/core`), the approval screen's proposal view is
 > removed, and a pending `extension.apply` shows as any other pending action. `extension.list` and
 > `extension.check` stay on MCP.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.

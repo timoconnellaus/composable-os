@@ -229,3 +229,13 @@ rosterers for that object's runs. Without it, the rule is this ADR's, so Rosteri
 unchanged. A declaration may also name `requiredFor` (states a record enters only once its run is
 done, refused by the transition engine for every writer) and `onMissed` (the state the host moves
 a live record to when its run is missed, in the cron's batch). See ADR 0861.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Its triggers are ported to PL/pgSQL with the same rule codes.
+Postgres fires triggers recursively, so a ported trigger guards its re-entry with
+`pg_trigger_depth()`, and `INSERT OR REPLACE` does not exist there
+(`packages/db/postgres/README.md`, "Porting a trigger"). D1's own limits no longer bind; the bounds
+set from them stay in the code as they are. Costs once measured on D1 are held as statements and
+round trips (`meterDatabase()`); D1's rows-read counts are gone.

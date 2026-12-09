@@ -109,3 +109,10 @@ the same day: "Delete it now as part of this stage"): decision 7's parked contro
 step 8, with the deploy engine's namespace path. "COS-69 becomes the removal of namespace host
 deploys" is superseded: that removal is stage 92 step 8. Sign-up and billing in front of the shared
 host stays the shape to build if the hosted product is ever sold by sign-up.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Built: stage 67's switch (step 14, PR #858) made Postgres the only database; D1, the SQLite
+migrations, `ClientDb` and the D1 fleet paths are deleted. Decision 4 (queues, schedules and
+workflows in Postgres) waits for stage 68; until then they stay Cloudflare Queues, cron triggers and
+Workflows.

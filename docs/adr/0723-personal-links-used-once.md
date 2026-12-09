@@ -152,3 +152,11 @@ with the duplicate, which is no longer live).
 | Two links to one form due at once: one made (`once`) | `packages/core/test/intake-links.test.ts` ("once a month, kept by the database") |
 | A child's link fills none of the child's fields, keeps no tick, and records who answered | `packages/core/test/intake.test.ts` ("personal links") |
 | Needs your attention reads the same statements with six links as with one | `packages/core/test/intake.test.ts` ("personal links") |
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. Its triggers are ported to PL/pgSQL with the same rule codes.
+Postgres fires triggers recursively, so a ported trigger guards its re-entry with
+`pg_trigger_depth()`, and `INSERT OR REPLACE` does not exist there
+(`packages/db/postgres/README.md`, "Porting a trigger").

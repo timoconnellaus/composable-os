@@ -152,3 +152,9 @@ a coach's Today holding only its role's items, today's names it can read on the 
 linked only to classes; a door account and a cleaner with nothing; the statement count with more
 records); the pack-role registry walks in `screens.test.ts`, `api-contract.test.ts`,
 `rostering.test.ts`, `ticketing.test.ts` and `programs-coach.test.ts`.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

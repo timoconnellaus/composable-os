@@ -54,3 +54,11 @@ same rush sells all 500.
   2026-11-21).
 - The local proof runs on workerd's D1 simulation, which, like D1, runs one statement at a time
   per database. It does not measure production latency.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The guarantee holds on Postgres by a lock, not by D1 running one batch at a time: every write batch
+takes the client's advisory lock first, at `READ COMMITTED`, so the second claim's statements and
+triggers see what the first committed, and the capacity triggers (ported in
+`packages/db/postgres/triggers/capacity.sql`) refuse it with the same codes (stage 67, "Writes,
+guards and the lock"; criterion 4's test of twenty concurrent takes).

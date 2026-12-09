@@ -83,3 +83,11 @@ and in Workers (the self-updater) alike. No wrangler at runtime.
 - The fake Cloudflare API refuses as the real one does: a missing service binding (10143) and a
   missing D1 database (10181); and it creates a Workflow only by that call, listing them paged by
   `total_count` with no `total_pages`, as the API reference documents, which `all()` now follows.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The engine provisions a Hyperdrive configuration (found by name, else made, its origin set again on
+every install and upgrade) instead of a D1 database, and builds the schema from the release's
+baseline before any Worker takes traffic; migrations after it run with every pending one in one
+transaction. The token needs Hyperdrive Edit, not D1 Edit. The connection string is a secret input
+(`COS_DATABASE_URL`), never a flag, never stored.

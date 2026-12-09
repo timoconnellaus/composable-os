@@ -166,3 +166,9 @@ trashed classes, and an AI only asks; names as long as the contract allows insta
   later moves, set its zone to its location's once.
 - The `__agree_` and `__occupies_` index names are fitted (`fitName`) like the trigger names: one
   that fits is unchanged, so no index is renamed.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands. D1's own limits no longer bind; the bounds set from them stay in
+the code as they are.

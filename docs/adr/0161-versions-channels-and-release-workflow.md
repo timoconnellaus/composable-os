@@ -27,3 +27,7 @@ Status: accepted, 2026-11-05 (stage 8 build).
 - Anonymous GitHub API reads are limited to 60 an hour per IP
   ([rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)),
   so the updater caches the release list for an hour (ADR 0166).
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The channel is stored in the database (`core_settings`, mirrored in `core_install`), now Postgres.

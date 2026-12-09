@@ -114,3 +114,7 @@ input. Free-text names are not matched (ADR 0019).
   their input, preview and simulated records.
 - **Reads by the session** are counted per hour in `core_audit_read_counts`, with how many saw
   simulated state, rather than audited one by one.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+The connection row is still the authority, read from the Postgres database.

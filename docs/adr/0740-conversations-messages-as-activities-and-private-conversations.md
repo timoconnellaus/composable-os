@@ -141,3 +141,8 @@ the web screens, saved replies and Settings → Inbox with its categories (step 
 opening hours, snooze and assignment rules (step 5); drafts and AI (step 6); the "about"
 declaration in a pack's manifest (step 9). Until step 9, `conversation.setAbout` accepts any live
 record a timeline can link to.
+
+## Amended 2026-12-10 (stage 67, ADR 1101): Postgres, not D1
+
+Where this ADR says D1, read the client's Postgres schema, which the host reaches through
+Hyperdrive; the decision stands.
