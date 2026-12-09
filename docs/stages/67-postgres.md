@@ -1507,9 +1507,11 @@ here (CONTRIBUTING.md, Working in parallel).
   the run's schema, or local D1), and `pnpm db:seed` seeds Postgres under
   `COS_DEV_DATABASE=postgres`. Run 48185568384 (2026-12-08): shards 1 and 3 pass; shard 2 fails
   `build.spec.ts`'s "adds a new kind of record" (a test fault, fixed: a label ending in s was read
-  as a plural) and "builds, publishes and goes back" (known: on CI the go-back draft was checked on
-  a preview copy that did not yet hold what Publish had just made, "No dashboard with id …"; the
-  same flow passes on the local Postgres); shard 4 fails three phone tests from one cause (known):
+  as a plural) and "builds, publishes and goes back" (fixed: the copy's sample viewers were made twice
+  by the preview's requests arriving together, the later failing on the sample's unique email; on
+  Postgres the window between the read and the insert is wide enough to hit, and
+  `makePreviewViewers` now returns the earlier call's viewers, held by `build-preview.test.ts`
+  on both databases); shard 4 fails three phone tests from one cause (known):
   `sample.remove` erases each sample record in turn, and an erase is about 230 sequential units
   on Postgres (about 1 s locally), so removing 12 records outruns the setup wizard spec's wait and
   leaves the wizard open for `views-dashboards.spec.ts`'s calendar and Overview tests; batching the

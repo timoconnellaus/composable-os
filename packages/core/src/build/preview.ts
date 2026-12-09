@@ -198,26 +198,34 @@ export async function makePreviewViewers(db: CrmDb, now = new Date()): Promise<P
     customer: { customerId: newId("customer"), personId: newId("person") },
   };
   const { staff, customer } = viewers;
-  await db.batch([
-    sql`INSERT INTO core_user (id, name, email, email_verified, role, created_at, updated_at) VALUES (${staff}, ${SAMPLE_STAFF.name}, ${SAMPLE_STAFF.email}, true, 'member', ${at}, ${at})`.compile(
-      db.query,
-    ),
-    // A member always, even in a copy whose first account this would be (that one is made admin).
-    db.query.updateTable("core_user").set({ role: "member" }).where("id", "=", staff),
-    db.query.insertInto("core_person").values({
-      id: customer.personId,
-      given_name: SAMPLE_CUSTOMER.givenName,
-      family_name: SAMPLE_CUSTOMER.familyName,
-      display_name: `${SAMPLE_CUSTOMER.givenName} ${SAMPLE_CUSTOMER.familyName}`,
-      created_at: at,
-      updated_at: at,
-    }),
-    sql`INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (${customer.customerId}, ${customer.personId}, ${SAMPLE_CUSTOMER.email}, true, ${at}, ${at})`.compile(
-      db.query,
-    ),
-    db.query
-      .insertInto("core_meta")
-      .values({ key: PREVIEW_VIEWERS_KEY, value: JSON.stringify(viewers) }),
-  ]);
+  // Two calls at once on a new copy (the preview's requests arrive together) both find none: the
+  // later batch fails on the sample's unique email and the viewers are the earlier one's.
+  try {
+    await db.batch([
+      sql`INSERT INTO core_user (id, name, email, email_verified, role, created_at, updated_at) VALUES (${staff}, ${SAMPLE_STAFF.name}, ${SAMPLE_STAFF.email}, true, 'member', ${at}, ${at})`.compile(
+        db.query,
+      ),
+      // A member always, even in a copy whose first account this would be (that one is made admin).
+      db.query.updateTable("core_user").set({ role: "member" }).where("id", "=", staff),
+      db.query.insertInto("core_person").values({
+        id: customer.personId,
+        given_name: SAMPLE_CUSTOMER.givenName,
+        family_name: SAMPLE_CUSTOMER.familyName,
+        display_name: `${SAMPLE_CUSTOMER.givenName} ${SAMPLE_CUSTOMER.familyName}`,
+        created_at: at,
+        updated_at: at,
+      }),
+      sql`INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (${customer.customerId}, ${customer.personId}, ${SAMPLE_CUSTOMER.email}, true, ${at}, ${at})`.compile(
+        db.query,
+      ),
+      db.query
+        .insertInto("core_meta")
+        .values({ key: PREVIEW_VIEWERS_KEY, value: JSON.stringify(viewers) }),
+    ]);
+  } catch (error) {
+    const earlier = await previewViewersOf(db);
+    if (earlier) return earlier;
+    throw error;
+  }
   return viewers;
 }

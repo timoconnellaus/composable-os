@@ -44,10 +44,14 @@ describe("preview tickets", () => {
 });
 
 describe("the copy's sample viewers", () => {
-  it("are a sample staff member and a sample customer, made once", async () => {
+  it("are a sample staff member and a sample customer, made once, also by two calls at once", async () => {
     expect(await previewViewersOf(db)).toBeNull();
-    const viewers = await makePreviewViewers(db);
+    const [viewers, together] = await Promise.all([makePreviewViewers(db), makePreviewViewers(db)]);
+    expect(together).toEqual(viewers);
     expect(await makePreviewViewers(db)).toEqual(viewers);
+    expect(
+      await rawSql.all("SELECT id FROM core_user WHERE email = ?", SAMPLE_STAFF.email),
+    ).toHaveLength(1);
     expect(await previewViewersOf(db)).toEqual(viewers);
     const staff = await rawSql.first(
       "SELECT name, email, role FROM core_user WHERE id = ?",
