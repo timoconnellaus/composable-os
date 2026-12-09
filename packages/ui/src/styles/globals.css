@@ -50,7 +50,7 @@
      theme they are the page's own colours; a brand darkens the frame and leaves the page light. */
   --topbar: var(--background);
   --topbar-foreground: var(--foreground);
-  --topbar-muted-foreground: oklch(0.517 0.000 0);
+  --topbar-muted-foreground: oklch(0.517 0 0);
   --topbar-border: var(--sidebar-border);
   --topbar-muted: var(--sidebar-accent);
   --topbar-primary: var(--primary);

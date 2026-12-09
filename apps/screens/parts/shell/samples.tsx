@@ -1,6 +1,8 @@
 // What the app gives the slice shell's parts, as the design library draws it: a sample of each
 // place a caller fills (the top bar's search, Build, Ask AI, bell and user menu, the slices, the
-// sidebar's menus, a place's tabs, a page). The parts checks' previews draw the parts with these.
+// sidebar's menus, a place's tabs, a page). The parts checks' previews draw the parts with these;
+// Build, Ask AI and the user menu are as wide as the design draws them, where its words round up
+// to whole pixels.
 import { Avatar, AvatarFallback } from "@composable-os/ui/components/avatar";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -86,13 +88,13 @@ export function TopBarSample({
         </Button>
       }
       build={
-        <Button variant="ghost" size="sm">
+        <Button variant="ghost" size="sm" className="w-19">
           <HammerIcon />
           Build
         </Button>
       }
       askAI={
-        <Button variant="ghost" size="sm">
+        <Button variant="ghost" size="sm" className="w-29.5">
           <SparklesIcon />
           Ask AI
           <Kbd className="bg-topbar-muted">⌘J</Kbd>
@@ -100,7 +102,7 @@ export function TopBarSample({
       }
       notificationBell={<Bell phone={phone} />}
       userMenu={
-        <Button variant="ghost" className="gap-2 px-2">
+        <Button variant="ghost" className="w-31.25 gap-2 px-2">
           <Avatar className="size-7">
             <AvatarFallback className="text-xs">SR</AvatarFallback>
           </Avatar>

@@ -7,7 +7,7 @@ export default function SiteHeaderPhonePreview() {
     <SiteHeaderPhone
       name="Ghetto Movement"
       menu={<span className="font-semibold text-sm text-topbar-foreground">Menu</span>}
-      action={<Button>My bookings</Button>}
+      action={<Button className="h-11 w-29.75">My bookings</Button>}
     />
   );
 }

@@ -347,7 +347,7 @@ parallel).
 - **Step 1** — built — commit 360e84485 — The three checks and the baseline: ADR 1210, no migrations; links 214 problems (8 to 12 s, in `pnpm lint`), styles 707 differences (44 s), pictures 543 failures of 560 variants (230 s), all in `design/parts-known.json` ([baseline](assets/95/baseline.md))
 - **Step 2** — in progress — branch `stage/ui-parts-codegen` — The generator
 - **Step 3** — not built — needs: step 2 — The charts
-- **Step 4** — not built — needs: step 2 — The app shell
+- **Step 4** — built — branch `stage/ui-parts-4` — The app shell: `slice-shell.tsx` (SliceShell, TopBar, SliceLinks, SliceLink, SliceSidebar) and `site-header.tsx` (SiteHeader, and SiteHeaderPhone for `SiteHeader / phone`: two exports, where the spec names one), generated; no migrations, no ADR. The generator takes a layer the part's own link leaves to the caller (`search={…}`) as a place the caller fills; the checks draw a breakpoint's variant in a window of its width. Nothing in apps/app moves here (stage 86's shell is not on this branch; step 8)
 - **Step 5** — not built — needs: step 2 — The Tradies queue, record and schedule parts
 - **Step 6** — not built — needs: step 2 — The gym's builder parts
 - **Step 7** — not built — needs: step 2 — The native parts

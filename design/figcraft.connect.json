@@ -2747,6 +2747,15 @@
       "template": "<WorkRow />",
       "source": "packages/ui/src/components/queue.tsx",
       "notes": "Not built yet (stage 95): the file the build step writes."
+    },
+    {
+      "component": "Trade shell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceShell",
+      "source": "packages/ui/src/components/slice-shell.tsx",
+      "notes": "Tradies' shell: SliceShell with the product's name, slices, menus and tabs, which the app reads from the host.",
+      "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />"
     }
   ],
   "version": 1

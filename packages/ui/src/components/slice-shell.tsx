@@ -163,7 +163,7 @@ export function SliceSidebar({
   return (
     <div
       className={cn(
-        "flex flex-col items-start h-186 bg-sidebar border-r border-sidebar-border",
+        "flex flex-col items-start bg-sidebar border-r border-sidebar-border",
         className,
       )}
     >
