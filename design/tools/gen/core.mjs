@@ -1657,7 +1657,7 @@ const MONTHS3 = [
 function textProp(w) {
   if (w.todo) return { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey };
   if (typeof w.expr === "string" && /^-?\d+(\.\d+)?$/.test(w.expr))
-    return { ...w, expr: JSON.stringify(w.expr) };
+    return { literal: w.expr };
   return w;
 }
 

@@ -72,7 +72,7 @@ export function TeamHomeView({
                 <TodayTile
                   className="min-w-0 flex-1"
                   label={"Working today" /* TODO-words */}
-                  value={"6"}
+                  value="6"
                   detail={detail}
                   hasDetail
                   hasCompare={false}
@@ -83,7 +83,7 @@ export function TeamHomeView({
                 <TodayTile
                   className="min-w-0 flex-1"
                   label={"Timesheets to approve" /* TODO-words */}
-                  value={"5"}
+                  value="5"
                   detail={detail2}
                   hasDetail
                   hasCompare={false}
@@ -105,7 +105,7 @@ export function TeamHomeView({
                 <TodayTile
                   className="min-w-0 flex-1"
                   label={"Time off to answer" /* TODO-words */}
-                  value={"1"}
+                  value="1"
                   detail={detail4}
                   hasDetail
                   hasCompare={false}
@@ -124,7 +124,7 @@ export function TeamHomeView({
                   <TodayTile
                     className="min-w-0 flex-1 self-stretch"
                     label={"Working today" /* TODO-words */}
-                    value={"6"}
+                    value="6"
                     detail={detail}
                     hasDetail
                     hasCompare={false}
@@ -135,7 +135,7 @@ export function TeamHomeView({
                   <TodayTile
                     className="min-w-0 flex-1"
                     label={"Timesheets to approve" /* TODO-words */}
-                    value={"5"}
+                    value="5"
                     detail={detail2}
                     hasDetail
                     hasCompare={false}
@@ -164,7 +164,7 @@ export function TeamHomeView({
                   <TodayTile
                     className="min-w-0 flex-1"
                     label={"Time off to answer" /* TODO-words */}
-                    value={"1"}
+                    value="1"
                     detail={detail4}
                     hasDetail
                     hasCompare={false}

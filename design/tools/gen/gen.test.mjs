@@ -1951,7 +1951,7 @@ describe("a screen from its frame", () => {
       out: "packs/rostering/blocks/rostering-home/home-view.tsx",
     });
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('value={"6"}');
+    expect(r.code).toContain('value="6"');
     expect(r.code).not.toContain("value={6}");
   });
   it("writes each frame's rows and data as the fixture", () => {
