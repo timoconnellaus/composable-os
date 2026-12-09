@@ -7240,7 +7240,7 @@ export function BuilderView({
           !newProgram)) && (
         <>
           {adding && (
-            <AtWidth className="max-md:hidden" phone={false}>
+            <AtWidth phone={false}>
               <DropdownMenu open onOpenChange={dropdownMenuOnOpenChange}>
                 <DropdownMenuContent>
                   {
@@ -7280,7 +7280,7 @@ export function BuilderView({
             </AtWidth>
           )}
           {!adding && (
-            <AtWidth className="max-md:hidden" phone={false}>
+            <AtWidth phone={false}>
               <DropdownMenu open onOpenChange={dropdownMenuOnOpenChange}>
                 <DropdownMenuContent>
                   {

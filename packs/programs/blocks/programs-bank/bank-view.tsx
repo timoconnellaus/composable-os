@@ -23,7 +23,7 @@ import { Step, StepTrack } from "../ui-step-track/step-track.tsx";
 export interface BankViewSelectTrigger {
   id: string;
   selectTriggerSelect?: Partial<ComponentProps<typeof Select>>;
-  value: NonNullable<ComponentProps<typeof SelectTrigger>["defaultValue"]>;
+  value: string;
 }
 
 export interface BankViewProgramLine {

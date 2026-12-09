@@ -673,7 +673,8 @@ export function printMerged(ctx, set, m, present, isRoot) {
 /** A part's JSX with more classes on its first element. */
 function withClass(jsx, classes) {
   const open = jsx.match(/^<[A-Za-z][\w.]*/);
-  if (!open) return jsx;
+  // AtWidth draws its part at one width only already, and takes no class.
+  if (!open || open[0] === "<AtWidth") return jsx;
   const rest = jsx.slice(open[0].length);
   const has = rest.match(/^ className="([^"]*)"/);
   if (has)
