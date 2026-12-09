@@ -338,6 +338,9 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
       if (c.sizing_h === "hug") out.push("w-fit");
     }
     if (c.sizing_v === "fixed" && ctx.mode === "component") out.push(sizeCls("h", n.height));
+    // A part that hugs its height but is never shorter than a floor (a row a finger presses, a
+    // table's cell) keeps the floor.
+    else if (c.min_h != null && ctx.mode === "component") out.push(sizeCls("min-h", c.min_h));
     return out;
   }
   if (c.absolute) return out;

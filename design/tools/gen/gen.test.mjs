@@ -157,6 +157,22 @@ describe("auto layout", () => {
     expect(r.code).toContain('className="self-stretch min-w-6"');
     expect(r.code).toContain('className="min-h-0 flex-1 w-38"');
   });
+  it("keeps the floor of a part that hugs its height (a row a finger presses)", () => {
+    const r = gen(
+      [
+        frame(2, 1, {
+          type: "component",
+          name: "Row",
+          layout: row({ padding: [0, 0, 0, 0] }),
+          child_layout: { sizing_h: "fixed", sizing_v: "hug", min_h: 44 },
+        }),
+        frame(3, 2, { child_layout: fixed }),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("min-h-11");
+  });
   it("refuses a layer placed by position, and a frame without auto layout", () => {
     const r = gen(
       [
