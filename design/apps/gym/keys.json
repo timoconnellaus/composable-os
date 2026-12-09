@@ -809,6 +809,10 @@
       "This week": "gym.bookings.thisWeek",
       "Wed 9 Dec · Pull and push": "{title}"
     },
+    "Components / Check-in code": {
+      "482 915": "{code}",
+      "New code in 18 seconds": "gym.app.newCodeIn: New code in {seconds} seconds"
+    },
     "Components / CheckInCode": {
       "482 915": "{code}",
       "New code in 18 seconds": "gym.app.newCodeIn: New code in {seconds} seconds"
