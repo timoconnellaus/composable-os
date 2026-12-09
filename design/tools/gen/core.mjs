@@ -1541,7 +1541,8 @@ export function openPart(ctx, n, key) {
   else if (part.template && /^<[\w.]+ open=\{…\}/.test(part.template))
     part.template = part.template.replace(
       /^(<[\w.]+) open=\{…\}/,
-      /^<[^>]*\sonOpenChange=/.test(part.template) ? "$1 open" : "$1 open onOpenChange={…}",
+      // (a link that leaves its close to the code too, onOpenChange={…}, is not given it twice)
+      /\sonOpenChange=/.test(part.template) ? "$1 open" : "$1 open onOpenChange={…}",
     );
   // A dialog's or a sheet's content draws in its root (its portal needs it): the root, open.
   const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover)Content$/.exec(

@@ -2453,6 +2453,19 @@ describe("a screen from its frame", () => {
     expect(r.code).not.toMatch(/\brole\d*: string;/);
   });
 
+  it("gives an open sheet one close, when its link leaves it to the code too", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "13228",
+      name: "NewOpenView",
+      page: true,
+      literal: true,
+      out: "packs/jobs/blocks/jobs-work-orders/view.tsx",
+    });
+    expect(r.code).toMatch(/<ItemSheet\s+open\s+onOpenChange=\{\w+\}/);
+    expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
+  });
+
   it("draws a field's own parts: its label, its select, its description", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",

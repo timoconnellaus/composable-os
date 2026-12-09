@@ -61,16 +61,21 @@ export function timeProps(waiting: Waiting | undefined, locale = "en-AU"): Times
   const asRostered = sheets.filter((s) => !s.over && !s.under);
   const worked = sheets.reduce((sum, s) => sum + s.worked, 0);
   const rostered = sheets.reduce((sum, s) => sum + s.rostered, 0);
+  const overtime = sheets.reduce((sum, s) => sum + s.over, 0);
   return {
+    // TODO-words
+    weekTitle: waiting ? `Week to ${dayLabel(waiting.to, locale)}` : "Timesheets",
+    toApprove: String(sheets.length),
     detail: `${plural(sheets.length, "person", "people")} waiting`,
     attentionLabel: "Needs attention",
     detail2: `Rostered ${hours(rostered)}`,
-    value: hours(worked),
+    hoursWorked: hours(worked),
     attentionLabel2: "Needs attention",
     detail3: longer.map((s) => `${s.name} ${hours(s.over)}`).join(", ") || "None",
+    overtime: hours(overtime),
     attentionLabel3: "Needs attention",
     detail4: waiting ? `${dayLabel(waiting.from, locale)} to ${dayLabel(waiting.to, locale)}` : "",
-    value2: waiting?.to ?? "",
+    payRun: waiting?.to ?? "",
     attentionLabel4: "Needs attention",
     workRows: longer.map((s, i) => ({
       ...row(s),
