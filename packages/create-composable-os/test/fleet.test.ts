@@ -2631,11 +2631,19 @@ describe("the staging check's forced failure (COS_FLEET_FORCE_FAILURE)", () => {
     const { forcedFailure } = await import("../src/fleet/forced-failure.ts");
     expect(forcedFailure({ ...inCheck }, where)).toBeNull();
     expect(forcedFailure({ ...inCheck, COS_FLEET_FORCE_FAILURE: "smoke" }, where)).toEqual({
-      kind: "smoke",
+      migration: null,
+      smoke: true,
     });
     expect(
       forcedFailure({ ...inCheck, COS_FLEET_FORCE_FAILURE: "migration:gym-b" }, where),
-    ).toEqual({ kind: "migration", client: "gym-b" });
+    ).toEqual({ migration: "gym-b", smoke: false });
+    // Both at once: the check on Postgres (stage 67 step 13), in either order.
+    for (const value of ["migration:gym-b,smoke", "smoke, migration:gym-b"]) {
+      expect(forcedFailure({ ...inCheck, COS_FLEET_FORCE_FAILURE: value }, where)).toEqual({
+        migration: "gym-b",
+        smoke: true,
+      });
+    }
     const smoke = { ...inCheck, COS_FLEET_FORCE_FAILURE: "smoke" };
     const refused: [Record<string, string>, typeof where][] = [
       [smoke, { ...where, environment: "live" }],
@@ -2662,6 +2670,10 @@ describe("the staging check's forced failure (COS_FLEET_FORCE_FAILURE)", () => {
       ],
       [{ ...inCheck, COS_FLEET_FORCE_FAILURE: "migration:../x" }, where],
       [{ ...inCheck, COS_FLEET_FORCE_FAILURE: "upload" }, where],
+      [{ ...inCheck, COS_FLEET_FORCE_FAILURE: "smoke,upload" }, where],
+      [{ ...inCheck, COS_FLEET_FORCE_FAILURE: "smoke,smoke" }, where],
+      [{ ...inCheck, COS_FLEET_FORCE_FAILURE: "migration:gym-a,migration:gym-b" }, where],
+      [{ ...inCheck, COS_FLEET_FORCE_FAILURE: "smoke," }, where],
     ];
     for (const [env, at] of refused) {
       expect(() => forcedFailure(env, at), JSON.stringify([env, at])).toThrow(/refused here/);
@@ -2715,6 +2727,65 @@ describe("the staging check's forced failure (COS_FLEET_FORCE_FAILURE)", () => {
         schemaVersion: 3,
       });
     }
+  });
+
+  it("on Postgres, both at once: the named client left as it was and paused, the other migrated, the release not taken", async () => {
+    const { FORCED_MIGRATION, withForcedMigration } = await import(
+      "../src/fleet/forced-failure.ts"
+    );
+    for (const c of ["gym-a", "gym-b"]) await addClient(ctx(), { id: c });
+    const forced = withForcedMigration(operator, "gym-b");
+    operator.failOn = { client: "gym-b", migration: FORCED_MIGRATION.name };
+    const log: string[] = [];
+    const update = {
+      from: "1.0.0",
+      to: "1.1.0",
+      migrations: migrations(4),
+      supportedContracts: [1],
+      backupTaken: true,
+      upload: async () => {
+        log.push("upload");
+      },
+      uploadPrevious: async () => {
+        log.push("upload-previous");
+      },
+      recordVersion: async (v: string) => {
+        log.push(`version ${v}`);
+      },
+    };
+    // The run as cos fleet upgrade makes it with COS_FLEET_FORCE_FAILURE=migration:gym-b,smoke.
+    const first = await fleetUpdate(ctx({ operator: forced, yes: true, database: "postgres" }), {
+      ...update,
+      smoke: async () => {
+        throw new Error("COS_FLEET_FORCE_FAILURE=smoke: made to fail (the staging check)");
+      },
+    });
+    expect(first).toBe("rolled-back");
+    expect(log).toEqual(["upload", "upload-previous"]);
+    const said = out.lines.join("\n");
+    expect(said).toMatch(/gym-b: migration 9999_staging_check_forced_failure\.sql failed/);
+    expect(said).toMatch(/left as they were, paused: gym-b/);
+    expect(await readClient(registry, id("gym-a"))).toMatchObject({
+      status: "active",
+      schemaVersion: 4,
+    });
+    expect(await readClient(registry, id("gym-b"))).toMatchObject({
+      status: "paused",
+      schemaVersion: 3,
+    });
+    // The second, without the switch: gym-b brought across, and still paused until resumed.
+    log.length = 0;
+    const second = await fleetUpdate(ctx({ yes: true, database: "postgres" }), {
+      ...update,
+      smoke: async () => {},
+    });
+    expect(second).toBe("succeeded");
+    expect(log).toEqual(["upload", "version 1.1.0"]);
+    expect(await readClient(registry, id("gym-b"))).toMatchObject({
+      status: "paused",
+      schemaVersion: 4,
+    });
+    expect(await readClient(registry, id("gym-a"))).toMatchObject({ status: "active" });
   });
 
   it("is refused by cos fleet upgrade on a live fleet before anything is read", async () => {
