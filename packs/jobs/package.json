@@ -14,7 +14,7 @@
     "description": "Jobs and projects from first call to invoice: a board of stages, sites, visits booked with a crew who are never in two places at once, materials and extra work recorded on site, and a download of what is owed."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p blocks/tsconfig.web.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p blocks/tsconfig.web.json && tsc --noEmit -p blocks/tsconfig.native.json",
     "test": "vitest run"
   },
   "dependencies": {
@@ -23,12 +23,14 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.5.1",
     "@cloudflare/workers-types": "5.20261104.1",
+    "@composable-os/client": "workspace:*",
     "@composable-os/config": "workspace:*",
     "@types/react": "19.3.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "radix-ui": "1.8.1",
     "react": "19.3.1",
+    "react-native": "0.88.1",
     "tailwind-merge": "3.7.0",
     "typescript": "6.0.3",
     "vitest": "5.1.0"
