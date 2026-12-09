@@ -4,14 +4,13 @@ import { BodyDesktopGap16 } from "../programs-parts/body-desktop-gap-16.tsx";
 import { BodyPhoneGap16 } from "../programs-parts/body-phone-gap-16.tsx";
 import { AtWidth } from "../ui-at-width/at-width.tsx";
 import { Button } from "../ui-button/button.tsx";
-import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 import { DetailItem } from "../ui-record/record.tsx";
 import { SetCell, SetLine } from "../ui-set-line/set-line.tsx";
 import {
   Sheet,
   SheetBody,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -50,6 +49,7 @@ export interface ClientSessionViewProps {
   log?: boolean;
   markDonePress?: Partial<ComponentProps<typeof Button>>;
   summary: string;
+  sessionName: string;
   label: string;
   workRows: ClientSessionViewWorkRow[];
   count: number;
@@ -64,13 +64,17 @@ export interface ClientSessionViewProps {
   value2: string;
   value3: string;
   value4: string;
+  actionPress?: Partial<ComponentProps<typeof Button>>;
+  cancelPress?: Partial<ComponentProps<typeof Button>>;
   setTitle: string;
+  pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
 }
 
 export function ClientSessionView({
   log = false,
   markDonePress,
   summary,
+  sessionName,
   label,
   workRows,
   count,
@@ -85,17 +89,25 @@ export function ClientSessionView({
   value2,
   value3,
   value4,
+  actionPress,
+  cancelPress,
   setTitle,
+  pageHeaderHref,
 }: ClientSessionViewProps) {
   return (
     <div className="flex flex-col items-start">
       <>
         <PageHeader
           className="self-stretch max-md:hidden"
-          title={"Lower strength and handstand line" /* TODO-words */}
+          title={sessionName}
           description={summary}
           count={false}
-          back
+          back={
+            <PageBack href={pageHeaderHref}>
+              <PageBackMark />
+              {backLabel}
+            </PageBack>
+          }
           actions={
             <Button className="h-9" variant="outline" size="default" {...markDonePress}>
               {"Mark done" /* TODO-words */}
@@ -104,10 +116,15 @@ export function ClientSessionView({
         />
         <PageHeader
           className="self-stretch md:hidden"
-          title={"Lower strength and handstand line" /* TODO-words */}
+          title={sessionName}
           description={summary}
           count={false}
-          back
+          back={
+            <PageBack href={pageHeaderHref}>
+              <PageBackMark />
+              {backLabel}
+            </PageBack>
+          }
         />
       </>
       <>
@@ -351,10 +368,26 @@ export function ClientSessionView({
                 }
               </SheetBody>
               <SheetFooter>
-                <Button>Apply</Button>
-                <SheetClose asChild>
-                  <Button variant="outline">Clear</Button>
-                </SheetClose>
+                {
+                  <>
+                    <Button
+                      className="h-9 self-stretch w-auto"
+                      variant="default"
+                      size="default"
+                      {...actionPress}
+                    >
+                      {"Log set 4" /* TODO-words */}
+                    </Button>
+                    <Button
+                      className="h-9 self-stretch w-auto"
+                      variant="outline"
+                      size="default"
+                      {...cancelPress}
+                    >
+                      {"Cancel" /* TODO-words */}
+                    </Button>
+                  </>
+                }
               </SheetFooter>
             </SheetContent>
           </Sheet>

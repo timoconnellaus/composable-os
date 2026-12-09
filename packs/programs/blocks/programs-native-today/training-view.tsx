@@ -24,6 +24,9 @@ export interface TrainingViewItemRow2 extends Pick<ComponentProps<typeof ItemRow
 
 export interface TrainingViewProps {
   empty?: boolean;
+  kicker: string;
+  line: string;
+  sessionName: string;
   itemRows: TrainingViewItemRow[];
   itemRows2: TrainingViewItemRow2[];
   detail4: string;
@@ -34,6 +37,9 @@ export interface TrainingViewProps {
 
 export function TrainingView({
   empty = false,
+  kicker,
+  line,
+  sessionName,
   itemRows,
   itemRows2,
   detail4,
@@ -49,12 +55,7 @@ export function TrainingView({
             {
               <>
                 <View style={{ alignSelf: "stretch" }}>
-                  <Hero
-                    image="none"
-                    kicker={"Today · week 6" /* TODO-words */}
-                    line={"7 exercises · from Tess Walker" /* TODO-words */}
-                    title={"Lower strength and handstand line" /* TODO-words */}
-                  />
+                  <Hero image="none" kicker={kicker} line={line} title={sessionName} />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <GroupHeading

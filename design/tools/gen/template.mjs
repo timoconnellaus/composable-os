@@ -38,7 +38,9 @@ export function parseTemplate(template, { deep = false } = {}) {
       if (text) out.push({ text });
       text = "";
       out.push({ prop: inner });
-    } else if (deep && template[j - 1] === "}" && /\{[A-Za-z_]/.test(inner)) {
+    } else if ((deep || /^</.test(inner)) && template[j - 1] === "}" && /\{[A-Za-z_]/.test(inner)) {
+      // An element given as a prop (back={<PageBack …>{backLabel}</PageBack>}) has its
+      // placeholders filled too.
       // In a call (deep), braces around more than a placeholder (the object it is given) are kept
       // as written, and the placeholders inside them are filled.
       text += "{";

@@ -501,7 +501,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
     const tag = native
       ? isText
         ? "Text"
-        : pressed
+        : pressed && !picture
           ? "Pressable"
           : picture
             ? "ImageBackground"
@@ -548,7 +548,9 @@ export function printMerged(ctx, set, m, present, isRoot) {
         ? ` numberOfLines={${first.lines}}`
         : pressed
           ? native
-            ? ` {...${first.press}}`
+            ? picture
+              ? ""
+              : ` {...${first.press}}`
             : ` press={${first.press}}${isText ? " inline" : ""}`
           : "";
     let inner = "";
@@ -593,6 +595,12 @@ export function printMerged(ctx, set, m, present, isRoot) {
       out = inner
         ? `<${tag}${link}${attrs}${shows}${lines}>${inner}</${tag}>`
         : `<${tag}${link}${attrs}${shows}${lines} />`;
+    // On the phone a pressed layer filled with a picture is the picture in a Pressable: a
+    // Pressable draws no picture of its own.
+    if (native && pressed && picture) {
+      addImport(ctx, "react-native", "Pressable");
+      out = `<Pressable {...${first.press}}>${out}</Pressable>`;
+    }
   }
   // A boolean property that shows the layer: one for every variant, or only where the variant binds it.
   const whens = new Map();

@@ -2,11 +2,12 @@
 import type { ComponentProps } from "react";
 import { BodyPhoneGap16 } from "../programs-parts/body-phone-gap-16.tsx";
 import { Button } from "../ui-button/button.tsx";
-import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { DetailItem } from "../ui-record/record.tsx";
 import { SetCell, SetLine } from "../ui-set-line/set-line.tsx";
 
 export interface LogSetViewProps {
+  setTitle: string;
   unit: string;
   value: ComponentProps<typeof SetCell>["value"];
   value2: string;
@@ -14,9 +15,11 @@ export interface LogSetViewProps {
   value4: string;
   logSetPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
+  pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
 }
 
 export function LogSetView({
+  setTitle,
   unit,
   value,
   value2,
@@ -24,15 +27,21 @@ export function LogSetView({
   value4,
   logSetPress,
   cancelPress,
+  pageHeaderHref,
 }: LogSetViewProps) {
   return (
     <div className="flex flex-col items-start">
       <PageHeader
         className="self-stretch"
-        title={"Back squat, set 4" /* TODO-words */}
+        title={setTitle}
         description={"For Nina Kowalski" /* TODO-words */}
         count={false}
-        back
+        back={
+          <PageBack href={pageHeaderHref}>
+            <PageBackMark />
+            {backLabel}
+          </PageBack>
+        }
       />
       <BodyPhoneGap16
         className="self-stretch"

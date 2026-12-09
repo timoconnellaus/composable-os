@@ -7,6 +7,7 @@ export const fixture = {
   /** Frame 108210. */
   main: {
     summary: "Nina Kowalski · today",
+    sessionName: "Lower strength and handstand line",
     label: "A1 Back squat · 4 × 5 @ 67.5 kg",
     workRows: [
       {
@@ -109,6 +110,7 @@ export const fixture = {
   /** Frame 111078. */
   mainPhone: {
     summary: "Nina Kowalski · today",
+    sessionName: "Lower strength and handstand line",
     label: "A1 Back squat · 4 × 5 @ 67.5 kg",
     workRows: [
       {
@@ -211,6 +213,7 @@ export const fixture = {
   /** Frame 108664. */
   log: {
     summary: "Nina Kowalski · today",
+    sessionName: "Lower strength and handstand line",
     label: "A1 Back squat · 4 × 5 @ 67.5 kg",
     workRows: [
       {

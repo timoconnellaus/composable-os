@@ -7,6 +7,7 @@ export const fixture = {
   /** Frame 107756. */
   main: {
     membershipName: "The Athlete",
+    clientName: "Nina Kowalski",
     summary: "The Athlete · Lower strength, 12 weeks · coach Tess Walker",
     workRows: [
       {
@@ -85,6 +86,7 @@ export const fixture = {
   /** Frame 110920. */
   mainPhone: {
     membershipName: "The Athlete",
+    clientName: "Nina Kowalski",
     summary: "The Athlete · Lower strength, 12 weeks · coach Tess Walker",
     workRows: [
       {
@@ -163,6 +165,7 @@ export const fixture = {
   /** Frame 109118. */
   noProgram: {
     summary: "The Athlete · Lower strength, 12 weeks · coach Tess Walker",
+    clientName: "Nina Kowalski",
     workRows: [
       {
         id: "1",

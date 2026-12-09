@@ -1109,6 +1109,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useClassToday: ["x.programs.classToday"],
   useLogSet: ["x.programs.logAdd"],
   useUpdateSet: ["x.programs.logUpdate"],
+  useRemoveSet: ["x.programs.logRemove"],
   useMarkSession: ["x.programs.sessionComplete"],
   useSessionLog: ["x.programs.sessionGet", "x.programs.logAdd", "x.programs.logRemove"],
   useUnsavedSets: [],
@@ -1186,6 +1187,10 @@ function allProgramsHooks(
     },
     useUpdateSet() {
       return useMutation(api.mutation("x.programs.logUpdate"));
+    },
+    /** Takes back a logged set (a correction that removes it): the host keeps it in the Trash. */
+    useRemoveSet() {
+      return useMutation(api.mutation("x.programs.logRemove"));
     },
     useMarkSession() {
       return useMutation(api.mutation("x.programs.sessionComplete"));

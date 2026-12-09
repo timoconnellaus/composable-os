@@ -4,7 +4,7 @@ import { BodyDesktopGap16 } from "../programs-parts/body-desktop-gap-16.tsx";
 import { BodyPhoneGap16 } from "../programs-parts/body-phone-gap-16.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { PageHeader } from "../ui-page-layout/page-layout.tsx";
+import { PageBack, PageBackMark, PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 
 export interface CoachClientViewWorkRow {
@@ -29,6 +29,7 @@ export interface CoachClientViewProps {
   noProgram?: boolean;
   assignAProgramPress?: Partial<ComponentProps<typeof Button>>;
   summary: string;
+  clientName: string;
   workRows: CoachClientViewWorkRow[];
   count: number;
   workRows2: CoachClientViewWorkRow2[];
@@ -36,12 +37,14 @@ export interface CoachClientViewProps {
   workRows3: CoachClientViewWorkRow[];
   count3: number;
   membershipName: string;
+  pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
 }
 
 export function CoachClientView({
   noProgram = false,
   assignAProgramPress,
   summary,
+  clientName,
   workRows,
   count,
   workRows2,
@@ -49,6 +52,7 @@ export function CoachClientView({
   workRows3,
   count3,
   membershipName,
+  pageHeaderHref,
 }: CoachClientViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -56,10 +60,15 @@ export function CoachClientView({
         {!noProgram && (
           <PageHeader
             className="self-stretch max-md:hidden"
-            title={"Nina Kowalski" /* TODO-words */}
+            title={clientName}
             description={summary}
             count={false}
-            back
+            back={
+              <PageBack href={pageHeaderHref}>
+                <PageBackMark />
+                {backLabel}
+              </PageBack>
+            }
             actions={
               <Button className="h-9" variant="outline" size="default" {...assignAProgramPress}>
                 {"Assign a program" /* TODO-words */}
@@ -69,18 +78,28 @@ export function CoachClientView({
         )}
         <PageHeader
           className="self-stretch md:hidden"
-          title={"Nina Kowalski" /* TODO-words */}
+          title={clientName}
           description={summary}
           count={false}
-          back
+          back={
+            <PageBack href={pageHeaderHref}>
+              <PageBackMark />
+              {backLabel}
+            </PageBack>
+          }
         />
         {noProgram && (
           <PageHeader
             className="self-stretch max-md:hidden"
-            title={"Nina Kowalski" /* TODO-words */}
+            title={clientName}
             description={membershipName}
             count={false}
-            back
+            back={
+              <PageBack href={pageHeaderHref}>
+                <PageBackMark />
+                {backLabel}
+              </PageBack>
+            }
             actions={
               <Button className="h-9" variant="default" size="default" {...assignAProgramPress}>
                 {"Assign a program" /* TODO-words */}

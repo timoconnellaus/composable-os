@@ -4,14 +4,15 @@ import {
   type ProgramsOperations,
 } from "@composable-os/pack-programs/client";
 import { ProgressScreen } from "../../../packs/programs/blocks/programs-native-progress/progress-screen.tsx";
-import { fakeClient, react } from "../src/fake.ts";
-import { historyOf, progress } from "./data/programs.ts";
+import { fakeClient, react, TODAY } from "../src/fake.ts";
+import { historyOf, listRead, progress } from "./data/programs.ts";
 
 const programs = createProgramsHooks(
   react,
   fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
     "x.programs.progress": progress,
     "x.programs.history": historyOf,
+    "my.list": listRead,
   }),
 );
 
@@ -19,5 +20,5 @@ const programs = createProgramsHooks(
 export const click = "Back squat";
 
 export default function Preview() {
-  return <ProgressScreen programs={programs} />;
+  return <ProgressScreen programs={programs} today={TODAY} onBack={() => undefined} />;
 }

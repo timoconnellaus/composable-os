@@ -6,6 +6,9 @@ import type { TrainingViewProps } from "../../../../packs/programs/blocks/progra
 export const fixture = {
   /** Frame 105365. */
   main: {
+    kicker: "Today · week 6",
+    line: "7 exercises · from Tess Walker",
+    sessionName: "Lower strength and handstand line",
     itemRows: [
       {
         id: "1",
@@ -32,6 +35,9 @@ export const fixture = {
   },
   /** Frame 106467. */
   empty: {
+    kicker: "Today · week 6",
+    line: "7 exercises · from Tess Walker",
+    sessionName: "Lower strength and handstand line",
     itemRows: [
       {
         id: "1",

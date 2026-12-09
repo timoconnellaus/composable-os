@@ -10,15 +10,15 @@ export const fixture = {
     steppers: [
       {
         id: "1",
-        value: "4",
+        value: 4,
       },
       {
         id: "2",
-        value: "65",
+        value: 65,
       },
       {
         id: "3",
-        value: "9",
+        value: 9,
       },
     ],
   },
