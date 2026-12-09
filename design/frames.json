@@ -791,6 +791,16 @@
       "id": "15904",
       "screen": "waiting-jobs-work-order-from-email",
       "state": "main"
+    },
+    {
+      "id": "244998",
+      "screen": "rostering-away",
+      "state": "empty"
+    },
+    {
+      "id": "245424",
+      "screen": "rostering-away",
+      "state": "emptyPhone"
     }
   ]
 }

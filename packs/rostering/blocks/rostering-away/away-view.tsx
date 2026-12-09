@@ -47,7 +47,7 @@ export interface TimeOffViewProps {
   workRows3: TimeOffViewWorkRow2[];
   count3: number;
   buttonPress?: Partial<ComponentProps<typeof Button>>;
-  emptyStateAction?: ComponentProps<typeof EmptyState>["action"];
+  actionPress?: Partial<ComponentProps<typeof Button>>;
 }
 
 export function TimeOffView({
@@ -69,7 +69,7 @@ export function TimeOffView({
   workRows3,
   count3,
   buttonPress,
-  emptyStateAction,
+  actionPress,
 }: TimeOffViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -107,12 +107,20 @@ export function TimeOffView({
             <EmptyState
               className="w-128 max-md:hidden"
               title={"No time off asked for or booked" /* TODO-words */}
-              action={emptyStateAction}
+              action={
+                <Button className="h-9" variant="default" size="default" {...actionPress}>
+                  {"Add time off" /* TODO-words */}
+                </Button>
+              }
             />
             <EmptyState
               className="self-stretch md:hidden"
               title={"No time off asked for or booked" /* TODO-words */}
-              action={emptyStateAction}
+              action={
+                <Button className="h-11" variant="default" size="touch" {...actionPress}>
+                  {"Add time off" /* TODO-words */}
+                </Button>
+              }
             />
           </>
         )}
