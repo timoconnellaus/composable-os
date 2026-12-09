@@ -145,9 +145,14 @@ function fingerprints(state) {
         if (key === "kind" && Object.keys(node.kind?.props ?? {}).length === 0) continue;
         if (key === "var_modes" && Object.keys(node.var_modes ?? {}).length === 0) continue;
         // A bound colour shows resolved on the copy; it is an override only when the copy lists it.
-        if ((key === "fills" || key === "strokes") && !(node.overrides ?? []).includes(key)) continue;
+        if ((key === "fills" || key === "strokes") && !(node.overrides ?? []).includes(key))
+          continue;
         // A copy inside a resized instance carries the size its layout gives it.
-        if (["transform", "width", "height"].includes(key) && !(node.overrides ?? []).some((o) => o === "size" || o === "resizing" || o === "position")) continue;
+        if (
+          ["transform", "width", "height"].includes(key) &&
+          !(node.overrides ?? []).some((o) => o === "size" || o === "resizing" || o === "position")
+        )
+          continue;
         return false;
       }
       return (node.children ?? []).every(under);
@@ -211,7 +216,12 @@ function fingerprints(state) {
       // A mode cleared back to Auto leaves an empty list behind: the same as none.
       if (key === "var_modes" && Object.keys(node.var_modes ?? {}).length === 0) continue;
       // An instance or a copy shows a bound colour resolved; it is its own only when listed.
-      if ((key === "fills" || key === "strokes") && node.mirror && !(node.overrides ?? []).includes(key)) continue;
+      if (
+        (key === "fills" || key === "strokes") &&
+        node.mirror &&
+        !(node.overrides ?? []).includes(key)
+      )
+        continue;
       out[key] = node[key];
     }
     // A bound colour is the variable, whatever it resolves to in this frame's theme: a dark screen

@@ -39,7 +39,9 @@ const givenMain = flag("--main-id", null);
 const fuzz = flag("--fuzz", "1");
 const file = args[0];
 if (!file || !partName || (!mainsPattern && !framesPattern)) {
-  console.error('usage: node design/tools/slot-parts.mjs <file.figcraft> --name "<name>" [--mains <pattern>] [--frames <pattern>] [--main-id <id>] [--fuzz 1] [--dry]');
+  console.error(
+    'usage: node design/tools/slot-parts.mjs <file.figcraft> --name "<name>" [--mains <pattern>] [--frames <pattern>] [--main-id <id>] [--fuzz 1] [--dry]',
+  );
   process.exit(2);
 }
 const scratch = mkdtempSync(join(tmpdir(), "slot-parts-"));
@@ -70,7 +72,10 @@ function run(target, steps) {
 
 function read(target) {
   const doc = JSON.parse(
-    execFileSync("unzip", ["-p", target, "document.json"], { encoding: "utf8", maxBuffer: 1 << 30 }),
+    execFileSync("unzip", ["-p", target, "document.json"], {
+      encoding: "utf8",
+      maxBuffer: 1 << 30,
+    }),
   );
   const { pages, nodes } = doc;
   const pageOf = (id) => {
@@ -107,7 +112,26 @@ const placed = (node) => isInstance(node) && node.source === node.kind.component
 
 /** The part's own look, whatever it holds. */
 function look(node) {
-  const skip = new Set(["id", "parent", "children", "name", "transform", "width", "height", "child_layout", "type", "description", "props", "prop_refs", "var_modes", "mirror", "source", "overrides", "kind", "visible"]);
+  const skip = new Set([
+    "id",
+    "parent",
+    "children",
+    "name",
+    "transform",
+    "width",
+    "height",
+    "child_layout",
+    "type",
+    "description",
+    "props",
+    "prop_refs",
+    "var_modes",
+    "mirror",
+    "source",
+    "overrides",
+    "kind",
+    "visible",
+  ]);
   const out = {};
   for (const key of Object.keys(node).sort()) if (!skip.has(key)) out[key] = node[key];
   return JSON.stringify(out);
@@ -121,7 +145,10 @@ function renderAll(target, state, dir) {
     const at = state.pageOf(screen);
     if (at !== page) steps.push({ command: "page.select", params: { id: at } });
     page = at;
-    steps.push({ command: "file.export", params: { ids: [String(screen)], format: "png", scale: 1, path: join(dir, screen + ".png") } });
+    steps.push({
+      command: "file.export",
+      params: { ids: [String(screen)], format: "png", scale: 1, path: join(dir, screen + ".png") },
+    });
   }
   const copy = join(scratch, "render.figcraft");
   copyFileSync(target, copy);
@@ -134,22 +161,49 @@ function differs(a, b) {
   // one frame deeper. Such a difference is one pixel wide, so it is gone when the difference is
   // worn down by a pixel; a part that moved or changed is not.
   try {
-    const left = execFileSync("magick", [a, b, "-compose", "difference", "-composite", "-colorspace", "Gray", "-threshold", fuzz + "%", "-morphology", "Erode", "Square:1", "-format", "%[fx:int(mean*w*h+0.5)]", "info:"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    const left = execFileSync(
+      "magick",
+      [
+        a,
+        b,
+        "-compose",
+        "difference",
+        "-composite",
+        "-colorspace",
+        "Gray",
+        "-threshold",
+        fuzz + "%",
+        "-morphology",
+        "Erode",
+        "Square:1",
+        "-format",
+        "%[fx:int(mean*w*h+0.5)]",
+        "info:",
+      ],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    ).trim();
     if (left === "0") return null;
   } catch {
     // Pictures of different sizes: counted below.
   }
   try {
-    execFileSync("magick", ["compare", "-metric", "AE", "-fuzz", fuzz + "%", a, b, "null:"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    execFileSync("magick", ["compare", "-metric", "AE", "-fuzz", fuzz + "%", a, b, "null:"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     return null;
   } catch (error) {
-    const said = String(error.stderr ?? "").trim().split(" ")[0];
+    const said = String(error.stderr ?? "")
+      .trim()
+      .split(" ")[0];
     return said === "0" ? null : said || "differs";
   }
 }
 
 function brandOf(state, id) {
-  const brand = (state.doc.variables?.collections ?? []).find((collection) => collection.name === "Brand");
+  const brand = (state.doc.variables?.collections ?? []).find(
+    (collection) => collection.name === "Brand",
+  );
   if (!brand) return [];
   for (let node = state.nodes[id]; node; node = state.nodes[node.parent]) {
     const named = brand.modes.find((one) => one.id === node.var_modes?.[brand.id]);
@@ -162,7 +216,8 @@ function brandOf(state, id) {
 function build(work, state, member, name, componentsPage) {
   const { nodes, pageOf } = state;
   let right = 0;
-  for (const child of nodes[componentsPage].children ?? []) right = Math.max(right, (nodes[child].transform?.[4] ?? 0) + (nodes[child].width ?? 0));
+  for (const child of nodes[componentsPage].children ?? [])
+    right = Math.max(right, (nodes[child].transform?.[4] ?? 0) + (nodes[child].width ?? 0));
   const [, copied] = run(work, [
     { command: "page.select", params: { id: pageOf(member) } },
     { command: "edit.duplicate", params: { ids: [String(member)] } },
@@ -170,22 +225,59 @@ function build(work, state, member, name, componentsPage) {
   const copy = copied.ids[0];
   const made = run(work, [
     { command: "page.select", params: { id: pageOf(member) } },
-    ...(isInstance(nodes[member]) ? [{ command: "component.detach", params: { ids: [String(copy)] } }] : []),
+    ...(isInstance(nodes[member])
+      ? [{ command: "component.detach", params: { ids: [String(copy)] } }]
+      : []),
     { command: "node.reparent", params: { ids: [String(copy)], parent: String(componentsPage) } },
     { command: "page.select", params: { id: componentsPage } },
-    { command: "node.create", params: { type: "frame", name, x: Math.round(right) + 200, y: 0, props: { layout: "vertical", fill: "none" } } },
+    {
+      command: "node.create",
+      params: {
+        type: "frame",
+        name,
+        x: Math.round(right) + 200,
+        y: 0,
+        props: { layout: "vertical", fill: "none" },
+      },
+    },
   ]);
   const outer = made.pop().id;
   const inner = read(work).nodes[copy];
-  if (!inner.layout || inner.layout.mode === "none") throw new Error("the part has no auto layout, so it cannot hug what it holds");
+  if (!inner.layout || inner.layout.mode === "none")
+    throw new Error("the part has no auto layout, so it cannot hug what it holds");
   run(work, [
     { command: "page.select", params: { id: componentsPage } },
     { command: "node.reparent", params: { ids: [String(copy)], parent: String(outer) } },
-    ...((inner.children ?? []).length > 0 ? [{ command: "edit.delete", params: { ids: inner.children.map(String) } }] : []),
+    ...((inner.children ?? []).length > 0
+      ? [{ command: "edit.delete", params: { ids: inner.children.map(String) } }]
+      : []),
     // A slot part has no least size of its own: what it holds gives it one.
-    { command: "node.set", params: { id: String(copy), name: "content", visible: true, sizingH: "hug", sizingV: "hug", minHeight: null, minWidth: null } },
-    { command: "node.set", params: { id: String(outer), sizingH: "hug", sizingV: "hug", minHeight: null, minWidth: null } },
-    ...brandOf(state, member).map((mode) => ({ command: "variable.setMode", params: { ids: [String(outer)], collection: "Brand", mode } })),
+    {
+      command: "node.set",
+      params: {
+        id: String(copy),
+        name: "content",
+        visible: true,
+        sizingH: "hug",
+        sizingV: "hug",
+        minHeight: null,
+        minWidth: null,
+      },
+    },
+    {
+      command: "node.set",
+      params: {
+        id: String(outer),
+        sizingH: "hug",
+        sizingV: "hug",
+        minHeight: null,
+        minWidth: null,
+      },
+    },
+    ...brandOf(state, member).map((mode) => ({
+      command: "variable.setMode",
+      params: { ids: [String(outer)], collection: "Brand", mode },
+    })),
     { command: "component.create", params: { ids: [String(outer)] } },
   ]);
   run(work, [
@@ -199,7 +291,9 @@ function merge(group, name, state, componentsPage) {
   const { nodes, pageOf } = state;
   const work = join(scratch, "work.figcraft");
   copyFileSync(file, work);
-  const main = givenMain ? Number(givenMain) : build(work, state, group.members[0], name, componentsPage);
+  const main = givenMain
+    ? Number(givenMain)
+    : build(work, state, group.members[0], name, componentsPage);
   // Each member's box, for a member with a fixed size.
   const steps = [];
   let page = null;
@@ -213,16 +307,24 @@ function merge(group, name, state, componentsPage) {
     select(steps, member);
     steps.push({ command: "node.get", params: { id: String(member) } });
   }
-  const boxes = run(work, steps).filter((result) => result?.absoluteBounds).map((result) => result.absoluteBounds);
+  const boxes = run(work, steps)
+    .filter((result) => result?.absoluteBounds)
+    .map((result) => result.absoluteBounds);
   // 1. Each instance becomes a frame again, and gets an instance of the slot component beside it.
   const first = [];
   page = null;
   for (const member of group.members) {
     select(first, member);
-    if (isInstance(nodes[member])) first.push({ command: "component.detach", params: { ids: [String(member)] } });
-    first.push({ command: "instance.create", params: { component: String(main), parent: String(nodes[member].parent) } });
+    if (isInstance(nodes[member]))
+      first.push({ command: "component.detach", params: { ids: [String(member)] } });
+    first.push({
+      command: "instance.create",
+      params: { component: String(main), parent: String(nodes[member].parent) },
+    });
   }
-  const instances = run(work, first).filter((result, i) => first[i].command === "instance.create").map((result) => result.id);
+  const instances = run(work, first)
+    .filter((result, i) => first[i].command === "instance.create")
+    .map((result) => result.id);
   // 2. The children move into the slot; the instance takes the member's place, name and size.
   const now = read(work).nodes;
   const second = [];
@@ -235,15 +337,30 @@ function merge(group, name, state, componentsPage) {
     const layout = node.child_layout ?? nodes[member].child_layout ?? {};
     const flows = parent.layout && parent.layout.mode !== "none" && !layout.absolute;
     select(second, member);
-    if ((node.children ?? []).length > 0) second.push({ command: "node.reparent", params: { ids: node.children.map(String), parent: String(slot) } });
-    second.push({ command: "node.reparent", params: { ids: [String(instance)], parent: String(node.parent), index: parent.children.indexOf(member) } });
+    if ((node.children ?? []).length > 0)
+      second.push({
+        command: "node.reparent",
+        params: { ids: node.children.map(String), parent: String(slot) },
+      });
+    second.push({
+      command: "node.reparent",
+      params: {
+        ids: [String(instance)],
+        parent: String(node.parent),
+        index: parent.children.indexOf(member),
+      },
+    });
     const set = { id: String(instance), name: nodes[member].name ?? node.name };
     if (node.visible === false) set.visible = false;
     // A part that hugs children that fill has its size from elsewhere (a least width, its
     // parent): the instance keeps that size and the slot fills it.
     const kids = (node.children ?? []).map((child) => now[child]?.child_layout ?? {});
     const heldH = flows && layout.sizing_h === "hug" && kids.some((kid) => kid.sizing_h === "fill");
-    const heldV = flows && layout.sizing_v === "hug" && kids.some((kid) => kid.sizing_v === "fill") && kids.every((kid) => kid.sizing_v !== "hug");
+    const heldV =
+      flows &&
+      layout.sizing_v === "hug" &&
+      kids.some((kid) => kid.sizing_v === "fill") &&
+      kids.every((kid) => kid.sizing_v !== "hug");
     const fillH = !flows || layout.sizing_h !== "hug" || heldH;
     const fillV = !flows || layout.sizing_v !== "hug" || heldV;
     if (flows) {
@@ -251,14 +368,28 @@ function merge(group, name, state, componentsPage) {
       if (layout.sizing_v === "fixed" || heldV) set.height = boxes[i].height;
     } else {
       if (layout.absolute) set.absolute = true;
-      Object.assign(set, { x: node.transform?.[4] ?? 0, y: node.transform?.[5] ?? 0, width: boxes[i].width, height: boxes[i].height });
+      Object.assign(set, {
+        x: node.transform?.[4] ?? 0,
+        y: node.transform?.[5] ?? 0,
+        width: boxes[i].width,
+        height: boxes[i].height,
+      });
     }
     second.push({ command: "node.set", params: set });
-    if (flows) second.push({ command: "node.set", params: { id: String(instance), sizingH: heldH ? "fixed" : layout.sizing_h, sizingV: heldV ? "fixed" : layout.sizing_v } });
+    if (flows)
+      second.push({
+        command: "node.set",
+        params: {
+          id: String(instance),
+          sizingH: heldH ? "fixed" : layout.sizing_h,
+          sizingV: heldV ? "fixed" : layout.sizing_v,
+        },
+      });
     const inner = {};
     if (fillH) inner.sizingH = "fill";
     if (fillV) inner.sizingV = "fill";
-    if (Object.keys(inner).length > 0) second.push({ command: "node.set", params: { id: String(slot), ...inner } });
+    if (Object.keys(inner).length > 0)
+      second.push({ command: "node.set", params: { id: String(slot), ...inner } });
     second.push({ command: "edit.delete", params: { ids: [String(member)] } });
   });
   run(work, second);
@@ -268,7 +399,8 @@ function merge(group, name, state, componentsPage) {
       { command: "page.select", params: { id: componentsPage } },
       { command: "edit.delete", params: { ids: group.mains.map(String) } },
     ]).pop();
-    if ((gone?.orphaned ?? []).length > 0) throw new Error(gone.orphaned.length + " instances would lose their component");
+    if ((gone?.orphaned ?? []).length > 0)
+      throw new Error(gone.orphaned.length + " instances would lose their component");
   }
   // 4. The pictures.
   const after = join(scratch, "after");
@@ -280,7 +412,10 @@ function merge(group, name, state, componentsPage) {
       if (process.env.SLOT_KEEP) {
         mkdirSync(process.env.SLOT_KEEP, { recursive: true });
         copyFileSync(work, join(process.env.SLOT_KEEP, "refused.figcraft"));
-        copyFileSync(join(scratch, "before", screen + ".png"), join(process.env.SLOT_KEEP, "before.png"));
+        copyFileSync(
+          join(scratch, "before", screen + ".png"),
+          join(process.env.SLOT_KEEP, "before.png"),
+        );
         copyFileSync(join(after, screen + ".png"), join(process.env.SLOT_KEEP, "after.png"));
       }
       if (accept) {
@@ -298,13 +433,23 @@ const componentsPage = state.pages.find((page) => state.nodes[page].name === "Co
 if (!componentsPage) throw new Error('the file has no page "Components"');
 const { nodes } = state;
 const mains = mainsPattern
-  ? (nodes[componentsPage].children ?? []).filter((id) => nodes[id].type === "component" && new RegExp(mainsPattern).test(nodes[id].name ?? ""))
+  ? (nodes[componentsPage].children ?? []).filter(
+      (id) => nodes[id].type === "component" && new RegExp(mainsPattern).test(nodes[id].name ?? ""),
+    )
   : [];
 const frames = framesPattern
   ? [...state.inScreen].filter((id) => {
       const node = nodes[id];
-      if (node.mirror || node.source || node.type !== "frame" || !new RegExp(framesPattern).test(node.name ?? "")) return false;
-      return (node.children ?? []).length > 0 && node.children.every((child) => isInstance(nodes[child]));
+      if (
+        node.mirror ||
+        node.source ||
+        node.type !== "frame" ||
+        !new RegExp(framesPattern).test(node.name ?? "")
+      )
+        return false;
+      return (
+        (node.children ?? []).length > 0 && node.children.every((child) => isInstance(nodes[child]))
+      );
     })
   : [];
 const groups = new Map();
@@ -314,24 +459,47 @@ const groupFor = (key) => {
 };
 for (const main of mains) groupFor(look(nodes[main])).mains.push(main);
 for (const [id, node] of Object.entries(nodes)) {
-  if (placed(node) && mains.includes(node.kind.component)) groupFor(look(nodes[node.kind.component])).members.push(Number(id));
+  if (placed(node) && mains.includes(node.kind.component))
+    groupFor(look(nodes[node.kind.component])).members.push(Number(id));
 }
 for (const frame of frames) groupFor(look(nodes[frame])).members.push(frame);
-const ordered = [...groups.values()].filter((group) => group.members.length > 0).sort((a, b) => b.members.length - a.members.length);
+const ordered = [...groups.values()]
+  .filter((group) => group.members.length > 0)
+  .sort((a, b) => b.members.length - a.members.length);
 const describe = (group) => {
   const node = nodes[group.mains[0] ?? group.members[0]];
   const layout = node.layout ?? {};
-  return [layout.mode, "gap " + layout.gap, "padding " + (layout.padding ?? []).join(" "), (node.fills ?? []).length ? "filled" : "no fill", (node.strokes ?? []).length ? "outlined" : "no outline"].join(", ");
+  return [
+    layout.mode,
+    "gap " + layout.gap,
+    "padding " + (layout.padding ?? []).join(" "),
+    (node.fills ?? []).length ? "filled" : "no fill",
+    (node.strokes ?? []).length ? "outlined" : "no outline",
+  ].join(", ");
 };
 if (dry) {
-  for (const group of ordered) console.log(group.members.length + " members, " + group.mains.length + " components: " + describe(group) + " [" + group.mains.map((id) => nodes[id].name).join(", ") + "]");
+  for (const group of ordered)
+    console.log(
+      group.members.length +
+        " members, " +
+        group.mains.length +
+        " components: " +
+        describe(group) +
+        " [" +
+        group.mains.map((id) => nodes[id].name).join(", ") +
+        "]",
+    );
   process.exit(0);
 }
 renderAll(file, state, join(scratch, "before"));
 let made = 0;
 let replaced = 0;
 const refused = [];
-const taken = new Set(Object.values(nodes).filter((node) => node.type === "component" || node.type === "componentSet").map((node) => node.name));
+const taken = new Set(
+  Object.values(nodes)
+    .filter((node) => node.type === "component" || node.type === "componentSet")
+    .map((node) => node.name),
+);
 ordered.forEach((group, i) => {
   let name = i === 0 ? partName : partName + " " + (i + 1);
   for (let n = 2; taken.has(name) && !givenMain; n++) name = partName + " " + (i + n);
@@ -341,10 +509,31 @@ ordered.forEach((group, i) => {
     merge(group, name, i === 0 ? state : read(file), componentsPage);
     made++;
     replaced += group.members.length;
-    console.log("made     " + name + ": " + group.members.length + " members, in place of " + group.mains.length + " components (" + describe(group) + ")");
+    console.log(
+      "made     " +
+        name +
+        ": " +
+        group.members.length +
+        " members, in place of " +
+        group.mains.length +
+        " components (" +
+        describe(group) +
+        ")",
+    );
   } catch (error) {
     refused.push(name);
-    console.log("refused  " + name + ": " + group.members.length + " members (" + describe(group) + "): " + error.message);
+    console.log(
+      "refused  " +
+        name +
+        ": " +
+        group.members.length +
+        " members (" +
+        describe(group) +
+        "): " +
+        error.message,
+    );
   }
 });
-console.log("\n" + made + " made, " + replaced + " members swapped, " + refused.length + " refused.");
+console.log(
+  "\n" + made + " made, " + replaced + " members swapped, " + refused.length + " refused.",
+);
