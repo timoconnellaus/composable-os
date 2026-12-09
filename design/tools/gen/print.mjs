@@ -58,6 +58,9 @@ function partJsx(ctx, set, el) {
   const from = importFrom(ctx, el.link);
   addImport(ctx, from, el.link.name);
   // The template's own elements come from the part's module; what fills a slot imports itself.
+  // A name the template takes from the code (icon={Check}) is an icon of the platform's set.
+  for (const name of el.names ?? [])
+    addImport(ctx, ctx.platform === "native" ? "lucide-react-native" : "lucide-react", name);
   for (const name of elements(el.template ?? el.link.template)) {
     if (name === el.link.name) continue;
     if (/Icon$/.test(name))
@@ -97,12 +100,12 @@ function styleAttr(ctx, el, base, conditional) {
   const entries = [];
   if (base.length) {
     ctx.styles.set(name, base);
-    entries.push(`styles.${name}`);
+    entries.push(`${ctx.stylesName ?? "styles"}.${name}`);
   }
   conditional.forEach(([pred, toks], i) => {
     const n2 = uniqueStyle(ctx, `${name}${i + 2}`);
     ctx.styles.set(n2, toks);
-    entries.push(`${paren(pred)} && styles.${n2}`);
+    entries.push(`${paren(pred)} && ${ctx.stylesName ?? "styles"}.${n2}`);
   });
   if (!entries.length) return "";
   return entries.length === 1 && base.length
@@ -123,6 +126,24 @@ function tokensOf(ctx, set, m, present) {
       if (!has.has(t)) has.set(t, new Set());
       has.get(t).add(vi);
     }
+  // On the phone, a style every variant sets, each its own way (a label's colour), takes the first
+  // variant's in the base and the others' over it: a text then always has its colour and its font,
+  // which the blocks' lint asks of every <Text> (scripts/check-blocks.mjs).
+  if (ctx.platform === "native" && present.size > 1) {
+    const byKey = new Map();
+    for (const [t, H] of has) {
+      const key = t.slice(0, t.indexOf(":"));
+      if (!byKey.has(key)) byKey.set(key, []);
+      byKey.get(key).push([t, H]);
+    }
+    const first = Math.min(...present);
+    for (const list of byKey.values()) {
+      if (list.length < 2) continue;
+      const drawn = new Set(list.flatMap(([, H]) => [...H]));
+      const own = list.find(([, H]) => H.has(first));
+      if (own && drawn.size === present.size) has.set(own[0], new Set(present));
+    }
+  }
   const base = [];
   const cond = new Map();
   for (const [t, H] of has) {
@@ -211,7 +232,9 @@ export function printMerged(ctx, set, m, present, isRoot) {
     base.push(...hide);
     const native = ctx.platform === "native";
     const isText = first.tag === "text";
-    const tag = native ? (isText ? "Text" : "View") : isText ? "span" : "div";
+    // A layer a press lands on (--press) is a Pressable that takes the press from a prop.
+    const pressed = native && !isText && first.press;
+    const tag = native ? (isText ? "Text" : pressed ? "Pressable" : "View") : isText ? "span" : "div";
     if (native) addImport(ctx, "react-native", tag);
     const saveClass = ctx.className;
     ctx.className = isRoot && ctx.mode === "component" && !native;
@@ -219,7 +242,12 @@ export function printMerged(ctx, set, m, present, isRoot) {
       ? styleAttr(ctx, first, base, conditional)
       : classAttr(ctx, base, conditional);
     ctx.className = saveClass;
-    const lines = native && isText && first.lines ? ` numberOfLines={${first.lines}}` : "";
+    const lines =
+      native && isText && first.lines
+        ? ` numberOfLines={${first.lines}}`
+        : pressed
+          ? ` {...${first.press}}`
+          : "";
     let inner = "";
     if (first.slot) inner = `{${first.slot}}`;
     else if (isText) {
