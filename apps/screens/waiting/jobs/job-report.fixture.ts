@@ -41,9 +41,14 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    photos3: [
+    photos2: [
       {
         id: "1",
+        caption: "Before: tap dripping at the spindle",
+      },
+      {
+        id: "2",
+        caption: "After: new washer and O-ring, no drip",
       },
     ],
     emailTo: "Nadia Haddad, nadia@cooksriver.example",
@@ -66,9 +71,10 @@ export const fixture = {
         kind: "body",
       },
     ],
-    photos4: [
+    photos3: [
       {
         id: "1",
+        caption: "Before: tap dripping at the spindle",
       },
     ],
     reportSections: [
@@ -121,16 +127,6 @@ export const fixture = {
       },
     ],
     cost: "$185.00 including GST, within the $250 limit",
-    photos2: [
-      {
-        id: "1",
-        caption: "Before: tap dripping at the spindle",
-      },
-      {
-        id: "2",
-        caption: "After: new washer and O-ring, no drip",
-      },
-    ],
     caption: "Before: tap dripping at the spindle",
   },
   /** Frame 56766. */
@@ -171,9 +167,14 @@ export const fixture = {
         hasCount: false,
       },
     ],
-    photos3: [
+    photos2: [
       {
         id: "1",
+        caption: "Before: tap dripping at the spindle",
+      },
+      {
+        id: "2",
+        caption: "After: new washer and O-ring, no drip",
       },
     ],
     emailTo: "Nadia Haddad, nadia@cooksriver.example",
@@ -196,9 +197,10 @@ export const fixture = {
         kind: "body",
       },
     ],
-    photos4: [
+    photos3: [
       {
         id: "1",
+        caption: "Before: tap dripping at the spindle",
       },
     ],
     reportSections: [
@@ -252,16 +254,6 @@ export const fixture = {
     ],
     cost: "$185.00 including GST, within the $250 limit",
     caption: "Before: tap dripping at the spindle",
-    photos2: [
-      {
-        id: "1",
-        caption: "Before: tap dripping at the spindle",
-      },
-      {
-        id: "2",
-        caption: "After: new washer and O-ring, no drip",
-      },
-    ],
   },
   /** Frame 56330. */
   noPhoto: {
@@ -343,10 +335,6 @@ export const fixture = {
         id: "1",
         caption: "Before: tap dripping at the spindle",
       },
-      {
-        id: "2",
-        caption: "After: new washer and O-ring, no drip",
-      },
     ],
     reportSections: [
       {
@@ -384,11 +372,7 @@ export const fixture = {
     photos3: [
       {
         id: "1",
-      },
-    ],
-    photos4: [
-      {
-        id: "1",
+        caption: "Before: tap dripping at the spindle",
       },
     ],
     noPhoto: true,
@@ -474,10 +458,6 @@ export const fixture = {
         id: "1",
         caption: "Before: tap dripping at the spindle",
       },
-      {
-        id: "2",
-        caption: "After: new washer and O-ring, no drip",
-      },
     ],
     reportSections: [
       {
@@ -515,11 +495,7 @@ export const fixture = {
     photos3: [
       {
         id: "1",
-      },
-    ],
-    photos4: [
-      {
-        id: "1",
+        caption: "Before: tap dripping at the spindle",
       },
     ],
     noPhoto: true,
