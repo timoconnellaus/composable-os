@@ -1,9 +1,9 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
 
-import { compare } from "../structure.mjs";
+import { compare, isField } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
-import { classifyText, headingLevel, semanticsOf } from "./core.mjs";
+import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
@@ -1373,6 +1373,78 @@ describe("a keyed text before the product has its words (--literal, no --words)"
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('{"Visit 2 of 5" /* TODO-words */}');
     expect(r.code).not.toContain('t("');
+  });
+});
+
+describe("a word key whose words hold values (key: words with {names})", () => {
+  const layers = [
+    frame(2, 1, { type: "component", name: "Count", layout: row() }),
+    text(3, 2, "gym.session.setOf: Set {n} of {total}", "Set 2 of 3"),
+  ];
+  it("is t(key, values), each value a prop named as the words name it", () => {
+    const r = gen(layers, 2);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('t("gym.session.setOf", { n, total })');
+    // A count in the words is a number, as the operation gives it.
+    expect(r.code).toMatch(/\bn: number;/);
+    expect(r.code).toMatch(/\btotal: number;/);
+  });
+  it("before the product has its words (--literal), is its words with the values in, marked", () => {
+    const r = gen(layers, 2, { literal: true, words: undefined });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("{`Set ${n} of ${total}` /* TODO-words */}");
+    expect(r.code).not.toContain('t("');
+  });
+  it("on a screen, gives each value its sample in the fixture", () => {
+    const screen = [
+      frame(2, 1, { width: 400, height: 800 }),
+      frame(3, 2, { name: "shell", width: 400, height: 800, layout: row() }),
+      frame(4, 3, { name: "page", prop_refs: { slot: "page" }, layout: row() }),
+      text(5, 4, "gym.session.next: Next: {exerciseName}", "Next: Romanian deadlift"),
+    ];
+    const spec = {
+      page: true,
+      literal: true,
+      words: undefined,
+      name: "NextView",
+      out: "x/next-view.tsx",
+    };
+    const r = gen(screen, 2, spec);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("{`Next: ${exerciseName}` /* TODO-words */}");
+    const fixture = fixtureModule(
+      r,
+      { ...spec, file: "design/test.figcraft", id: "2" },
+      "x/next.ts",
+    );
+    expect(fixture).toMatch(/"?exerciseName"?: "Romanian deadlift"/);
+  });
+  it("is refused when its text is not its words with values in", () => {
+    const r = gen(
+      [
+        frame(2, 1, { type: "component", name: "Count", layout: row() }),
+        text(3, 2, "gym.session.setOf: Set {n} of {total}", "Two of three"),
+      ],
+      2,
+    );
+    expect(r.faults.map((f) => f.kind ?? f.code ?? f)).toContainEqual(
+      expect.stringMatching(/word-mismatch/),
+    );
+  });
+  it("finds the values in a sample", () => {
+    expect(valuesIn("For {name}", "For Nina Kowalski")).toEqual({ name: "Nina Kowalski" });
+    expect(
+      valuesIn("Set {n} of {total}. Hold for {seconds} s.", "Set 2 of 3. Hold for 30 s."),
+    ).toEqual({
+      n: "2",
+      total: "3",
+      seconds: "30",
+    });
+    expect(valuesIn("Next: {exercise}", "Up next")).toBeNull();
+  });
+  it("is a field the structure check matches by its words", () => {
+    expect(isField("gym.session.setOf: Set {n} of {total}")).toBe(true);
+    expect(isField("gym.session.setOf: Set two")).toBe(false);
   });
 });
 

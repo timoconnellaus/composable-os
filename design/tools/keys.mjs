@@ -29,7 +29,9 @@ import { CLI, filesFrom, load, productOf } from "./doc.mjs";
 
 const KEY = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9-]+)+$/;
 const FIELD = /^\{[A-Za-z_][\w.]*\}$/;
-const named = (name) => KEY.test(name ?? "") || FIELD.test(name ?? "");
+// A word key whose words hold values names its words too: "gym.session.setOf: Set {n} of {total}".
+const KEYED = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9-]+)+: .*\{[A-Za-z_]\w*\}/;
+const named = (name) => KEY.test(name ?? "") || FIELD.test(name ?? "") || KEYED.test(name ?? "");
 const COMPONENTS = "Components";
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);

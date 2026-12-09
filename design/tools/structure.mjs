@@ -29,9 +29,14 @@ export function linkedNames() {
   return out;
 }
 
-/** A field's or word key's layer name: {title}, gym.app.title. */
+/**
+ * A field's or word key's layer name: {title}, gym.app.title, or a word key whose words hold
+ * values (gym.session.setOf: Set {n} of {total}).
+ */
 export const isField = (name) =>
-  /^\{[\w]+\}$/.test(name ?? "") || /^[a-z][\w-]*(\.[\w-]+)+$/.test(name ?? "");
+  /^\{[\w]+\}$/.test(name ?? "") ||
+  /^[a-z][\w-]*(\.[\w-]+)+$/.test(name ?? "") ||
+  /^[a-z][\w-]*(\.[\w-]+)+: .*\{[A-Za-z_]\w*\}/.test(name ?? "");
 
 /** A variant drawn chosen: pressed, checked, selected, active, current or on. */
 const CHOSEN = /^(pressed|checked|selected|active|current|on)$/;
