@@ -83,7 +83,19 @@ export function linkOf(doc, comp, set, connect) {
     // copy of it, still hold that one until the links are loaded into them.
     if (own?.name && linked?.supersedes && linked.supersedes === own.template) return linked;
     if (own?.name) {
-      const mine = { ...fromNode(own), component: name };
+      // What FigCraft's links cannot hold, the repository's link for the same code part still
+      // gives (stage 95 step 9 loads the links into the library): that it is an entry of a list
+      // (a tab), what the phone draws itself (drawnBy), and its values map's true and false, which
+      // FigCraft keeps only as words.
+      const same =
+        linked && (linked.source ?? "") === (own.source ?? "") && linked.name === own.name;
+      const mine = {
+        ...fromNode(own),
+        component: name,
+        ...(same && linked.entry ? { entry: true } : {}),
+        ...(same && linked.drawnBy ? { drawnBy: linked.drawnBy } : {}),
+        ...(same && linked.values ? { values: linked.values } : {}),
+      };
       return itsRegion ? { ...mine, spec: itsRegion.spec } : mine;
     }
   }

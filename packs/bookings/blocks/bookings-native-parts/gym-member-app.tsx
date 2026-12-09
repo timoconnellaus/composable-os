@@ -12,21 +12,61 @@ export interface GymMemberAppProps {
 }
 
 export function GymMemberApp({ gym, screen, tabBarOnChange, tabBarCurrent }: GymMemberAppProps) {
-  return (<View style={styles.root}>{/* On the action that raises it: The phone draws its own status bar. */}
-<View style={styles.brand}><Text style={styles.gym}>{gym}</Text></View>
-<View style={styles.screen}>{screen}</View>
-<TabBar tabs={<>{ key: {key}, label: {label} }
-{ key: {key}, label: {label} }
-{ key: {key}, label: {label} }
-{ key: {key}, label: {label} }</>} current={tabBarCurrent} onChange={tabBarOnChange} />
-{/* On the action that raises it: The phone draws its own home indicator. */}</View>);
+  return (
+    <View style={styles.root}>
+      {/* The phone draws its own status bar. */}
+      <View style={styles.brand}>
+        <Text style={styles.gym}>{gym}</Text>
+      </View>
+      <View style={styles.screen}>{screen}</View>
+      <TabBar
+        tabs={[
+          { key: "classes", label: "Classes" /* TODO-words */ },
+          { key: "bookings", label: "Bookings" /* TODO-words */ },
+          { key: "training", label: "Training" /* TODO-words */ },
+          { key: "account", label: "Account" /* TODO-words */ },
+        ]}
+        current={tabBarCurrent}
+        onChange={tabBarOnChange}
+      />
+      {/* The phone draws its own home indicator. */}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "flex-start", flex: 1, backgroundColor: theme.color.background, overflow: "hidden" },
-  brand: { flexDirection: "row", paddingHorizontal: theme.space.md, paddingVertical: 12, alignItems: "flex-start", alignSelf: "stretch", backgroundColor: theme.color.primary, overflow: "hidden" },
-  gym: { fontFamily: theme.font.family, fontSize: 20, lineHeight: 24, fontWeight: "800", textTransform: "uppercase", color: theme.color.onPrimary },
-  screen: { flexDirection: "column", alignItems: "stretch", flex: 1, minHeight: 0, alignSelf: "stretch", overflow: "hidden" },
+  root: {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    flex: 1,
+    backgroundColor: theme.color.background,
+    overflow: "hidden",
+  },
+  brand: {
+    flexDirection: "row",
+    paddingHorizontal: theme.space.md,
+    paddingVertical: 12,
+    alignItems: "flex-start",
+    alignSelf: "stretch",
+    backgroundColor: theme.color.primary,
+    overflow: "hidden",
+  },
+  gym: {
+    fontFamily: theme.font.family,
+    fontSize: 20,
+    lineHeight: 24,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    color: theme.color.onPrimary,
+  },
+  screen: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    flex: 1,
+    minHeight: 0,
+    alignSelf: "stretch",
+    overflow: "hidden",
+  },
 });
 
 // @end generated
