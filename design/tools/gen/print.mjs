@@ -108,6 +108,13 @@ function partJsx(ctx, set, el) {
         : "ReactNode";
     if (type.startsWith("ComponentProps")) addImport(ctx, "react", "ComponentProps", true);
     else addImport(ctx, "react", "ReactNode", true);
+    // A handler is the row's own in a list (each row says what pressing it does) and the
+    // instance's own outside one: two rows of one part side by side are pressed apart.
+    if (screenHandler(ctx, h)) {
+      const row = ctx.rowStack?.at(-1);
+      if (row) return rowHandler(ctx, row, h.attr, type);
+      return instanceHandler(ctx, el, base, type);
+    }
     return addProp(ctx, base, {
       type,
       // --needs names the ones the part inside cannot do without (a stepper's label and change).
@@ -171,12 +178,50 @@ function partJsx(ctx, set, el) {
   return jsx;
 }
 
+/** A press or a change a part leaves to the code, on a screen: its handler is said where it lands. */
+const screenHandler = (ctx, h) => ctx.mode === "screen" && /^on[A-Z]/.test(h.attr ?? "");
+
+/** A row's handler: an optional field of its list's row type, given by each row. */
+function rowHandler(ctx, row, attr, type) {
+  const field = camel(attr);
+  const body = ctx.rowTypes?.get(row.type);
+  if (body !== undefined && !new RegExp(`^  ${field}\\?:`, "m").test(body))
+    ctx.rowTypes.set(row.type, `${body}\n  ${field}?: ${type};`);
+  return `${row.item}.${field}`;
+}
+
+/**
+ * An instance's handler: a prop of the screen named for the layer, one an instance (by its place
+ * in the frame), the same instance in every state of the screen.
+ */
+function instanceHandler(ctx, el, base, type) {
+  ctx.handlers ??= new Map();
+  const at = `${el.key}|${base}`;
+  if (ctx.handlers.has(at)) return ctx.handlers.get(at);
+  const taken = new Set(ctx.handlers.values());
+  let name = base;
+  for (let i = 2; taken.has(name); i++) name = `${base}${i}`;
+  ctx.handlers.set(at, name);
+  return addProp(ctx, name, {
+    type,
+    optional: true,
+    design: `what ${el.component}'s link leaves to the code`,
+  });
+}
+
 /**
  * A list's rows (lists.mjs): the row drawn for each item of its prop, known by the item's id. A row
  * of one part takes the key; a row of several layers is a fragment that does.
  */
 function listJsx(ctx, set, el) {
-  const rows = el.template.map((e) => printSingle(ctx, set, e));
+  ctx.rowStack ??= [];
+  ctx.rowStack.push({ item: el.item, type: String(el.type ?? "").replace(/\[\]$/, "") });
+  let rows;
+  try {
+    rows = el.template.map((e) => printSingle(ctx, set, e));
+  } finally {
+    ctx.rowStack.pop();
+  }
   let row;
   if (rows.length === 1 && /^<[A-Za-z]/.test(rows[0]))
     row = rows[0].replace(/^<([A-Za-z][\w.]*)/, `<$1 key={${el.item}.id}`);

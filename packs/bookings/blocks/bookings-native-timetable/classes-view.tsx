@@ -15,6 +15,7 @@ export interface ClassesViewItemRow {
   divider: boolean;
   hasStatus: boolean;
   strongStatus: boolean;
+  onPress?: ComponentProps<typeof ItemRow>["onPress"];
 }
 
 export interface ClassesViewGroupHeading {
@@ -26,10 +27,9 @@ export interface ClassesViewGroupHeading {
 
 export interface ClassesViewProps {
   groupHeadings: ClassesViewGroupHeading[];
-  nativeItemRowOnPress?: ComponentProps<typeof ItemRow>["onPress"];
 }
 
-export function ClassesView({ groupHeadings, nativeItemRowOnPress }: ClassesViewProps) {
+export function ClassesView({ groupHeadings }: ClassesViewProps) {
   return (
     <View style={styles.root}>
       <View style={{ flex: 1, minHeight: 0, alignSelf: "stretch" }}>
@@ -67,7 +67,7 @@ export function ClassesView({ groupHeadings, nativeItemRowOnPress }: ClassesView
                             strongStatus={itemRow.strongStatus}
                             status={itemRow.status}
                             divider={itemRow.divider}
-                            onPress={nativeItemRowOnPress}
+                            onPress={itemRow.onPress}
                           />
                         </View>
                       ))}

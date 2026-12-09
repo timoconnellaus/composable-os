@@ -1856,6 +1856,18 @@ function buildPart(ctx, n, el, parentLayout) {
     });
     addImport(ctx, "react", "ComponentProps", true);
   }
+  // On a screen each pressed instance takes its own (a sheet's two buttons, a set's three cells),
+  // the same instance in every state of the screen.
+  // In a list's row it is the row's own (lists.mjs).
+  if (ctx.mode === "screen" && ctx.press.has(n.name ?? "")) {
+    el.press = addProp(ctx, `${n.name} press`, {
+      unique: true,
+      type: `Partial<ComponentProps<typeof ${link.name}>>`,
+      optional: true,
+      design: "the press, its handler and its accessibility, from the hand-written export",
+    });
+    addImport(ctx, "react", "ComponentProps", true);
+  }
   // A part the link's Semantics give props (Checkbox=props) takes them after its own.
   if (el.sem?.props) {
     el.spread = addProp(ctx, `${camel(n.name)}Props`, {

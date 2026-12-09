@@ -1784,4 +1784,22 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
+
+  it("gives each row its own press, and each pressed instance outside a list its own", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "105365",
+      name: "TrainingView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-native-today/training-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    // The week's sessions are a list: each row says what pressing it opens.
+    expect(r.code).toMatch(/interface TrainingViewItemRow \{[^}]*onPress\?: ComponentProps<typeof ItemRow>\["onPress"\];/);
+    expect(r.code).toContain("onPress={itemRow.onPress}");
+    // Today's class, History and Progress are three rows of one part, each pressed apart.
+    for (const p of ["nativeItemRowOnPress", "nativeItemRowOnPress2", "nativeItemRowOnPress3"])
+      expect(r.code).toContain(`onPress={${p}}`);
+  });
 });
