@@ -91,7 +91,7 @@ export function Key({
       rootPress={{
         accessibilityRole: "button",
         accessibilityLabel: accessibilityLabel ?? label,
-        accessibilityState: { disabled: !onPress },
+        "aria-disabled": !onPress,
         disabled: !onPress,
         onPress,
       }}

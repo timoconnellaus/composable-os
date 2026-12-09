@@ -141,7 +141,7 @@ export function Segments<K extends string>({
   const [first, second, third] = segments;
   const press = (segment: Segment<K>) => ({
     accessibilityRole: "tab" as const,
-    accessibilityState: { selected: segment.key === current },
+    "aria-selected": segment.key === current,
     onPress: () => {
       if (segment.key !== current) onChange(segment.key);
     },

@@ -1,10 +1,10 @@
 import { View } from "react-native";
+import { Hero } from "../../../blocks/native-base/hero.tsx";
 import { PinDots } from "../../../blocks/native-base/pin-dots.tsx";
 import { Text } from "../../../blocks/native-base/text.tsx";
 import picture from "../../../packs/bookings/blocks/bookings-native-parts/assets/bee9d0edb11b05b0.png";
 import { CheckInCode } from "../../../packs/bookings/blocks/bookings-native-parts/check-in-code.tsx";
 import { GymMemberApp } from "../../../packs/bookings/blocks/bookings-native-parts/gym-member-app.tsx";
-import { Hero } from "../../../packs/bookings/blocks/bookings-native-parts/hero.tsx";
 
 /** A stand-in for the app's QR drawing: a fixed pattern, so the picture is the same every time. */
 function SampleCode({ size }: { value: string; size: number }) {

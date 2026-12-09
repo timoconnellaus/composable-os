@@ -73,10 +73,11 @@ export const COMPONENTS = [
   "week",
   "told-card",
   "at-width",
+  "set-line",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */
-export const HOOKS = ["use-forget-on-leave", "use-mobile"];
+export const HOOKS = ["use-edit-in-place", "use-forget-on-leave", "use-mobile"];
 
 /** What the app has that a block never imports: a client app has its own. */
 const PROVIDED = new Set(["react", "react-dom"]);

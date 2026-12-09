@@ -16,7 +16,7 @@ import { AwaitingReview, useAwaitingReview } from "../approvals/awaiting-review.
 import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { PageLayout } from "../layout/page-layout.tsx";
 import { FixedRoleHome } from "../screens/fixed-role-shell.tsx";
-import { isBuiltScreen, ScreenView, useMyScreens } from "../screens/screens.tsx";
+import { isBuiltScreen, ScreenView, type ScreenViewer, useMyScreens } from "../screens/screens.tsx";
 import { TodayItems, WAITING_SECTION_ID } from "./today-items.tsx";
 import { TodaySection } from "./today-section.tsx";
 import { TodayTasks } from "./today-tasks.tsx";
@@ -49,7 +49,23 @@ function useTodayScreens() {
   return { screens, isPending: mine.isPending };
 }
 
-export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole: boolean }) {
+export function TodayPage({
+  isAdmin,
+  packRole,
+}: {
+  isAdmin: boolean;
+  /** A fixed-role account's role (a coach's `bookings.staffmember`), else null. */
+  packRole: string | null;
+}) {
+  const fixedRole = packRole !== null;
+  // Whose Today it is: a screen on it may be drawn for its reader (the owner's, a coach's).
+  const viewer: ScreenViewer = packRole
+    ? packRole.endsWith(".staffmember")
+      ? "coach"
+      : "staff"
+    : isAdmin
+      ? "owner"
+      : "staff";
   const today = useToday();
   const { screens, isPending: screensPending } = useTodayScreens();
 
@@ -68,7 +84,7 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
     >
       <div className="grid gap-8 pb-6" data-testid="today">
         {screens.filter(leads).map((screen) => (
-          <ScreenView key={`${screen.pack}/${screen.key}`} screen={screen} />
+          <ScreenView key={`${screen.pack}/${screen.key}`} screen={screen} viewer={viewer} />
         ))}
         <TodaySection id="today-on" title="On today">
           {today.isPending ? (

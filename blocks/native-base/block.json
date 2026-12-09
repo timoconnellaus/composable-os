@@ -26,6 +26,7 @@
     "display.tsx",
     "fact.tsx",
     "group-heading.tsx",
+    "hero.tsx",
     "item-row.tsx",
     "keypad.tsx",
     "map-markers.tsx",

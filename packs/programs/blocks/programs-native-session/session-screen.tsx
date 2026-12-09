@@ -478,7 +478,6 @@ function NativeSet({
         <Pressable
           accessibilityRole="checkbox"
           accessibilityLabel={`Set ${setNumber} done`}
-          accessibilityState={{ checked: row.done }}
           aria-checked={row.done}
           hitSlop={8}
           onPress={() => {
@@ -498,7 +497,7 @@ function NativeSet({
               key={e}
               accessibilityRole="button"
               accessibilityLabel={`Effort ${e}`}
-              accessibilityState={{ selected: row.rpe === e }}
+              aria-selected={row.rpe === e}
               onPress={() => {
                 log.dispatch({ type: "rpe", ...at, rpe: row.rpe === e ? null : e });
                 setEffortOpen(false);

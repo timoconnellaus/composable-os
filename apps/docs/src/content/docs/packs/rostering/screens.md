@@ -45,6 +45,12 @@ Web. How checklists went (stage 45 step 4b, ADR 0650), for whoever rosters: ever
 
 <img class="cos-screen" src="/screens/rostering-checklists.png" alt="rostering-checklists, drawn with dummy data" width="800" height="1786" loading="lazy" decoding="async" />
 
+### rostering-home
+
+Web. Team home (stage 96 step 4): what the team needs from the office today. [The block](/reference/blocks/rostering-home/).
+
+<img class="cos-screen" src="/screens/rostering-home.png" alt="rostering-home, drawn with dummy data" width="1440" height="1045" loading="lazy" decoding="async" />
+
 ### rostering-my-availability
 
 Web. My availability (stage 45 step 7), for every rostered person: the times I said I cannot work (leave and other one-off times, and regular time off such as every Wednesday afternoon), to add and to end. [The block](/reference/blocks/rostering-my-availability/).
@@ -115,7 +121,7 @@ Web. The regular week (stage 45 step 7), for someone who rosters: every class se
 
 Web. Pay (stage 45 step 7), for someone who handles pay, a person only: the pay periods, who is counted and how, a period's hours and shifts per person and kind of work with each shift's evidence (its class list taken, by whom, flagged when not by its person), locking a period that has ended, reopening one with why, and its CSV for payroll. [The block](/reference/blocks/rostering-pay/).
 
-<img class="cos-screen" src="/screens/rostering-pay.png" alt="rostering-pay, drawn with dummy data" width="900" height="1310" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-pay.png" alt="rostering-pay, drawn with dummy data" width="900" height="830" loading="lazy" decoding="async" />
 
 ### rostering-qualifications
 

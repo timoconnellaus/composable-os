@@ -120,6 +120,12 @@ function partJsx(ctx, set, el) {
         : "ReactNode";
     if (type.startsWith("ComponentProps")) addImport(ctx, "react", "ComponentProps", true);
     else addImport(ctx, "react", "ReactNode", true);
+    // What a row's part leaves to the code (its press, its name) is the row's own in a list: each
+    // row says what pressing it does.
+    if (screenHandler(ctx, h)) {
+      const row = ctx.rowStack?.at(-1);
+      if (row) return rowHandler(ctx, row, h.attr, isElement ? h.element : null, type);
+    }
     return addProp(ctx, base, {
       type,
       // --needs names the ones the part inside cannot do without (a stepper's label and change).
@@ -177,10 +183,36 @@ function partJsx(ctx, set, el) {
   // does a part the link's Semantics give props.
   for (const given of [el.press, el.spread]) {
     if (!given) continue;
-    const open = new RegExp(`<${el.link.name}(?![\\w.])[^>]*?(?=\\s*/?>)`);
+    const open = new RegExp(
+      `<${(given === el.press && el.pressOn) || el.link.name}(?![\\w.])[^>]*?(?=\\s*/?>)`,
+    );
     jsx = jsx.replace(open, (m) => `${m} {...${given}}`);
   }
   return jsx;
+}
+
+/** A press or a change a part leaves to the code, on a screen: its handler is said where it lands. */
+const screenHandler = (ctx, h) => ctx.mode === "screen" && Boolean(h.attr);
+
+/**
+ * A row's handler or value, given by each row: the part's own prop, as the part takes it (the row
+ * type picks it from the part's props, so one the part needs the row needs), or else a field.
+ */
+function rowHandler(ctx, row, attr, element, type) {
+  const field = camel(attr);
+  if (element && field === attr) {
+    ctx.rowPicks ??= new Map();
+    const pick = ctx.rowPicks.get(row.type) ?? { element, attrs: new Set() };
+    if (pick.element === element) {
+      pick.attrs.add(attr);
+      ctx.rowPicks.set(row.type, pick);
+      return `${row.item}.${field}`;
+    }
+  }
+  const body = ctx.rowTypes?.get(row.type);
+  if (body !== undefined && !new RegExp(`^  ${field}\\?:`, "m").test(body))
+    ctx.rowTypes.set(row.type, `${body}\n  ${field}?: ${type};`);
+  return `${row.item}.${field}`;
 }
 
 /**
@@ -188,7 +220,14 @@ function partJsx(ctx, set, el) {
  * of one part takes the key; a row of several layers is a fragment that does.
  */
 function listJsx(ctx, set, el) {
-  const rows = el.template.map((e) => printSingle(ctx, set, e));
+  ctx.rowStack ??= [];
+  ctx.rowStack.push({ item: el.item, type: String(el.type ?? "").replace(/\[\]$/, "") });
+  let rows;
+  try {
+    rows = el.template.map((e) => printSingle(ctx, set, e));
+  } finally {
+    ctx.rowStack.pop();
+  }
   let row;
   if (rows.length === 1 && /^<[A-Za-z]/.test(rows[0]))
     row = rows[0].replace(/^<([A-Za-z][\w.]*)/, `<$1 key={${el.item}.id}`);

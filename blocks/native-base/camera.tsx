@@ -45,7 +45,7 @@ export function Camera({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityState={{ disabled: !onShutter }}
+        aria-disabled={!onShutter}
         disabled={!onShutter}
         onPress={onShutter}
         style={styles.shutterRing}

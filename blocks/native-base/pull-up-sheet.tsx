@@ -78,7 +78,7 @@ export function PullUpSheet({
       handleWrapPress={{
         accessibilityRole: "button",
         accessibilityLabel: handleLabel,
-        accessibilityState: { disabled: !onHandle },
+        "aria-disabled": !onHandle,
         // The handle is 5 high: the press reaches the least a press may be around it.
         hitSlop: { top: theme.space.sm, bottom: theme.target - theme.space.sm - 5 },
         disabled: !onHandle,
