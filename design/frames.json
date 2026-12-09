@@ -1,10 +1,20 @@
 {
   "$comment": "The frames check (design/tools/frames.mjs, stage 96): each code screen's view and fixture, and each frame drawn by it, in a state of its fixture and a theme. Sorted by screen, then frame.",
   "screens": {
+    "bookings-check-in-pin": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx#CheckInPinView",
+      "fixture": "apps/screens/previews/frames/bookings-check-in-pin.ts"
+    },
     "bookings-classes": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-native-timetable/classes-view.tsx#ClassesView",
       "fixture": "apps/screens/previews/frames/bookings-classes.ts"
+    },
+    "bookings-my-code": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx#MyCodeView",
+      "fixture": "apps/screens/previews/frames/bookings-my-code.ts"
     },
     "bookings-today": {
       "file": "design/apps/gym.figcraft",
@@ -70,6 +80,16 @@
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-week/week-view.tsx#RosterWeekView",
       "fixture": "apps/screens/previews/frames/rostering-week.ts"
+    },
+    "waiting-bookings-check-in-open": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/check-in-open.tsx#CheckInOpenView",
+      "fixture": "apps/screens/waiting/bookings/check-in-open.fixture.ts"
+    },
+    "waiting-bookings-scan": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/bookings/scan.tsx#ScanCodeView",
+      "fixture": "apps/screens/waiting/bookings/scan.fixture.ts"
     },
     "waiting-jobs-agency-statement": {
       "file": "design/apps/trade.figcraft",
@@ -164,8 +184,38 @@
   },
   "frames": [
     {
+      "id": "82875",
+      "screen": "bookings-check-in-pin",
+      "state": "main"
+    },
+    {
+      "id": "82876",
+      "screen": "bookings-check-in-pin",
+      "state": "turnedOff"
+    },
+    {
       "id": "24219",
       "screen": "bookings-classes",
+      "state": "main"
+    },
+    {
+      "id": "82871",
+      "screen": "bookings-my-code",
+      "state": "main"
+    },
+    {
+      "id": "82873",
+      "screen": "bookings-my-code",
+      "state": "noSignal"
+    },
+    {
+      "id": "82877",
+      "screen": "bookings-my-code",
+      "state": "main"
+    },
+    {
+      "id": "82878",
+      "screen": "bookings-my-code",
       "state": "main"
     },
     {
@@ -516,6 +566,51 @@
       "id": "255995",
       "screen": "rostering-week",
       "state": "addedPhone"
+    },
+    {
+      "id": "82870",
+      "screen": "waiting-bookings-check-in-open",
+      "state": "main"
+    },
+    {
+      "id": "82872",
+      "screen": "waiting-bookings-check-in-open",
+      "state": "checkedIn"
+    },
+    {
+      "id": "86724",
+      "screen": "waiting-bookings-scan",
+      "state": "main"
+    },
+    {
+      "id": "87178",
+      "screen": "waiting-bookings-scan",
+      "state": "scanningPhone"
+    },
+    {
+      "id": "87336",
+      "screen": "waiting-bookings-scan",
+      "state": "mainPhone"
+    },
+    {
+      "id": "87494",
+      "screen": "waiting-bookings-scan",
+      "state": "notInPhone"
+    },
+    {
+      "id": "87652",
+      "screen": "waiting-bookings-scan",
+      "state": "notFoundPhone"
+    },
+    {
+      "id": "87810",
+      "screen": "waiting-bookings-scan",
+      "state": "cameraOffPhone"
+    },
+    {
+      "id": "87968",
+      "screen": "waiting-bookings-scan",
+      "state": "noSignalPhone"
     },
     {
       "id": "50699",
