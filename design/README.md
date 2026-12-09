@@ -212,6 +212,16 @@ one for each flow, stay beside them until the owner removes them.
   with "Undo" as an underlined word, so the screen's main action stays the only filled button. It has
   a strip of its own at the bottom of the page: the page's content ends above it (U45). On a phone it
   sits above the main button and the tab bar.
+- One size and line height has one text style. A heavier weight of it is the same name with "strong"
+  or "bold" (`Caption`, `Caption strong`, `Caption bold`). The phone keeps its own steps (`Native /
+  Text`), since a phone's body text is 16, not 14.
+- A selected tab has one look at each level: a slice in the top bar and a tab under it are underlined;
+  a switch between views of one page is a `ToggleGroup`; the phone's tab bar marks the current tab
+  with a line above it and a heavier word. A pill is never a tab on a screen.
+- The staff top bar on a phone holds the menu button, the business's name and the bell. Search,
+  Build, Ask AI and the person's menu are in the menu drawer there, so the name is not cut at 320.
+- A place's tabs fit at 320 with every label in full (U46). A label does not repeat the place's name:
+  under Invoices the tabs are "To send", "Unpaid", "Paid".
 - A product's shell is one component set on its Components page, with a desktop and a phone variant:
   `Trade shell` and `Gym shell` wrap the library's `SliceShell`, and `Trade app` and `Gym member app`
   are the phone apps' frames. A slice's menu and a place's tabs are sets beside it (`Trade shell
