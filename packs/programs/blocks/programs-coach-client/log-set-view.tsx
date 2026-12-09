@@ -9,8 +9,11 @@ import { SetCell, SetLine } from "../ui-set-line/set-line.tsx";
 export interface LogSetViewProps {
   sessionName: string;
   setTitle: string;
+  setCellSetCell?: Partial<ComponentProps<typeof SetCell>>;
   unit: string;
   value: ComponentProps<typeof SetCell>["value"];
+  valueSetCell?: Partial<ComponentProps<typeof SetCell>>;
+  setCellSetCell2?: Partial<ComponentProps<typeof SetCell>>;
   value2: string;
   value3: string;
   value4: string;
@@ -22,8 +25,11 @@ export interface LogSetViewProps {
 export function LogSetView({
   sessionName,
   setTitle,
+  setCellSetCell,
   unit,
   value,
+  valueSetCell,
+  setCellSetCell2,
   value2,
   value3,
   value4,
@@ -60,6 +66,7 @@ export function LogSetView({
                     hasUnit={false}
                     label={"Reps" /* TODO-words */}
                     value="5"
+                    {...setCellSetCell}
                   />
                   <SetCell
                     className="min-w-0 flex-1"
@@ -69,6 +76,7 @@ export function LogSetView({
                     label={"Load" /* TODO-words */}
                     unit={unit}
                     value={value}
+                    {...valueSetCell}
                   />
                   <SetCell
                     className="min-w-0 flex-1"
@@ -77,6 +85,7 @@ export function LogSetView({
                     hasUnit={false}
                     label={"RPE" /* TODO-words */}
                     value="8"
+                    {...setCellSetCell2}
                   />
                 </>
               }

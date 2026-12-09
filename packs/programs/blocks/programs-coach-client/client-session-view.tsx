@@ -60,8 +60,11 @@ export interface ClientSessionViewProps {
   label3: string;
   workRows3: ClientSessionViewWorkRow3[];
   count3: number;
+  setCellSetCell?: Partial<ComponentProps<typeof SetCell>>;
   unit: string;
   value: ComponentProps<typeof SetCell>["value"];
+  valueSetCell?: Partial<ComponentProps<typeof SetCell>>;
+  setCellSetCell2?: Partial<ComponentProps<typeof SetCell>>;
   value2: string;
   value3: string;
   value4: string;
@@ -86,8 +89,11 @@ export function ClientSessionView({
   label3,
   workRows3,
   count3,
+  setCellSetCell,
   unit,
   value,
+  valueSetCell,
+  setCellSetCell2,
   value2,
   value3,
   value4,
@@ -329,6 +335,7 @@ export function ClientSessionView({
                             hasUnit={false}
                             label={"Reps" /* TODO-words */}
                             value="5"
+                            {...setCellSetCell}
                           />
                           <SetCell
                             className="min-w-0 flex-1"
@@ -338,6 +345,7 @@ export function ClientSessionView({
                             label={"Load" /* TODO-words */}
                             unit={unit}
                             value={value}
+                            {...valueSetCell}
                           />
                           <SetCell
                             className="min-w-0 flex-1"
@@ -346,6 +354,7 @@ export function ClientSessionView({
                             hasUnit={false}
                             label={"RPE" /* TODO-words */}
                             value="8"
+                            {...setCellSetCell2}
                           />
                         </>
                       }
