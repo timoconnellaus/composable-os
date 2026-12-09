@@ -111,7 +111,24 @@ function partJsx(ctx, set, el) {
     return `{/* On the action that raises it: ${call} */}`;
   }
   let jsx = fill(el.template ?? el.link.template, values);
+  // A chooser a person uses (a Select the screen gives its value) lists its own choices, named for
+  // what it holds (workSelect's are workOptions), and shows the chosen one's words once it has a
+  // value; until then, the design's.
+  const chooser = el.press && !el.press.includes(".") && /Select$/.test(el.press) ? el.press : null;
+  if (chooser)
+    jsx = jsx.replace(
+      /(<SelectValue\b[^>]*>)\{([\s\S]*?)\}(<\/SelectValue>)/,
+      `$1{${chooser}?.value === undefined ? $2 : undefined}$3`,
+    );
   jsx = fillHoles(jsx, (h) => {
+    if (chooser && !h.attr && h.element === "SelectContent") {
+      addImport(ctx, "react", "ReactNode", true);
+      return addProp(ctx, `${chooser.replace(/Select$/, "")} options`, {
+        type: "ReactNode",
+        optional: true,
+        design: "the choices (SelectItems), from the hand-written export",
+      });
+    }
     const base = `${camel(el.name)}${pascal(h.attr ?? "children")}`;
     const isElement = h.element && /^[A-Z]/.test(h.element);
     const type =

@@ -54,7 +54,8 @@ export interface VisitsNotContactedViewProps {
   count3: number;
   workRows4: VisitsNotContactedViewWorkRow3[];
   count4: number;
-  selectTriggerChildren?: ReactNode;
+  offerOptions?: ReactNode;
+  offerSecondOptions?: ReactNode;
 }
 
 export function VisitsNotContactedView({
@@ -72,7 +73,8 @@ export function VisitsNotContactedView({
   count3,
   workRows4,
   count4,
-  selectTriggerChildren,
+  offerOptions,
+  offerSecondOptions,
 }: VisitsNotContactedViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -110,9 +112,13 @@ export function VisitsNotContactedView({
                         {...offerSelect}
                       >
                         <SelectTrigger className="h-9 self-stretch px-3" size="default">
-                          <SelectValue>{"Wed 9 Dec, 8 to 10 am" /* TODO-words */}</SelectValue>
+                          <SelectValue>
+                            {offerSelect?.value === undefined
+                              ? "Wed 9 Dec, 8 to 10 am" /* TODO-words */
+                              : undefined}
+                          </SelectValue>
                         </SelectTrigger>
-                        <SelectContent>{selectTriggerChildren}</SelectContent>
+                        <SelectContent>{offerOptions}</SelectContent>
                       </Select>
                       <FieldDescription className="self-stretch">
                         {"Dale is in Dulwich Hill that morning." /* TODO-words */}
@@ -129,9 +135,13 @@ export function VisitsNotContactedView({
                         {...offerSecondSelect}
                       >
                         <SelectTrigger className="h-9 self-stretch px-3" size="default">
-                          <SelectValue>{"Thu 10 Dec, 12 to 2 pm" /* TODO-words */}</SelectValue>
+                          <SelectValue>
+                            {offerSecondSelect?.value === undefined
+                              ? "Thu 10 Dec, 12 to 2 pm" /* TODO-words */
+                              : undefined}
+                          </SelectValue>
                         </SelectTrigger>
-                        <SelectContent>{selectTriggerChildren}</SelectContent>
+                        <SelectContent>{offerSecondOptions}</SelectContent>
                       </Select>
                       <FieldDescription className="self-stretch">
                         {"Priya is in Marrickville until 12." /* TODO-words */}
