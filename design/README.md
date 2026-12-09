@@ -13,6 +13,7 @@ A frame the owner has agreed is the design its screen must match (U33 in
 | `apps/<product>/<app>/_shell.figcraft` | A product's own frame, filled once and published as a library: `apps/trade/staff/_shell` ("Trade shell", the slices) and `apps/trade/mobile/_shell` ("Trade mobile shell", the phone app's tabs by role) |
 | `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, when the cards in a row differ in height, and when a file has a broken library link or an update it has not accepted |
 | `tools/componentize.mjs` | Makes the parts a product file draws three times or more into components on its Components page, and swaps each for an instance. It refuses a part if any pixel of a screen changes |
+| `tokens/` | The library's variables exported for the code (DTCG, CSS, Tailwind v4, the text styles), and `tokens/README.md`: how they match `globals.css` and the native theme |
 | `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/trade/mobile/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
 
 ## Rules
