@@ -128,7 +128,7 @@ land every day until the switch.
 | 8 | **The Cloudflare fleet's Postgres is Neon** | 2026-12-08, this spec's interview |
 | 9 | **Postgres's own types:** "properly move to postgres types". Booleans, dates, times and JSON stop being SQLite's integers and text. Keeping the SQLite shapes for the move was recommended and not chosen | 2026-12-08, this spec's interview |
 | 10 | **The switch is one merge after a short freeze** of migrations and core SQL, the move built on one branch until then | 2026-12-08, this spec's interview |
-| 11 | **No deployed host's data is carried over.** Staging and demo hosts are installed again on Postgres. The first gym's host is set up in its own Cloudflare account on D1; it is moved onto the fleet once this is built, as a fresh install | 2026-12-08, this spec's interview |
+| 11 | **No deployed host's data is carried over.** Staging and demo hosts are installed again on Postgres. The first gym's host is set up in its own Cloudflare account on D1; it is moved onto the fleet once this is built, as a fresh install. *Amended 2026-12-09 (owner):* the first gym's host is not installed in its own account on D1 first: it goes straight onto the fleet on Postgres, as a fresh install, and its staff use the gym's own domain from day one ("A client's own staff hostname", below) | 2026-12-08, this spec's interview; amended 2026-12-09 |
 
 Withdrawn with ADR 1101: two databases behind one query layer, a twin migration set, a portable
 SQL subset for dashboards, core's suite on both databases, and "the build starts after stage 66
@@ -429,6 +429,57 @@ memory lookup):
 - **Durable Objects keep their own storage** (an assistant thread, a connection's state, the
   extension workspace). They are not the host's records and are not moved here.
 
+### A client's own staff hostname (decided 2026-12-09; step 13 or a follow-up)
+
+The first gym's staff use its own domain from day one (`admin.` on the gym's zone, whose DNS is on
+Cloudflare in the gym's own account), so the fleet must serve a client's staff on a hostname of the
+client's own. **What the fleet supports today** (stage 66 step 8, ADR 0619):
+
+- A client's **staff, desk and preview** hostnames are on the fleet's own domain
+  (`<id>-admin.<fleet domain>`), served by cos-app. Each is a Workers Custom Domain of the app, or
+  covered by the wildcard route. `hostnameProblem` (`packages/create-composable-os/src/fleet/clients.ts`)
+  refuses a staff hostname anywhere else ("on the fleet's domain, where cos attaches it"), and ADR
+  0619's rule (a) says so: "staff and desk hostnames, our code only, must be on the fleet's domain".
+- A client's **own domain** is only its **web** hostname. `cos client hostname add` makes it a
+  Cloudflare for SaaS custom hostname on the fleet's zone. The client adds a DNS-only CNAME to
+  `clients.<fleet domain>` and a TXT `_cos-client.<hostname>`. It is routed, once verified, to
+  **cos-front**, which today answers a holding page (stage 75 serves the client's web app). This
+  works for a client zone on Cloudflare in another account.
+- A Workers Custom Domain cannot be used for the gym's `admin.`: it needs the zone in the fleet's
+  own account.
+
+**What step 13 or a follow-up must add**, as platform work with an amendment to ADR 0619 (rule (a))
+and ADR 0616 ("Cookies"):
+
+1. **A staff hostname on the client's own domain**, by the web hostname's path: recorded
+   unverified, a Cloudflare for SaaS custom hostname on the fleet's zone, the same CNAME (DNS only;
+   a proxied one is Orange-to-Orange, which carries no WebSockets, and the staff app's assistant
+   uses one) and TXT, verified only once Cloudflare reports it and its certificate active and the
+   TXT names the client.
+   - Once verified, it is routed to **cos-app**, not cos-front: a route `<hostname>/*` on the fleet's
+     zone to the app Worker. Today `attachFleetHostname` makes Custom Domains and `verify` routes
+     only to cos-front.
+   - `hostnameProblem` takes a staff hostname either on the fleet's domain or on a registrable
+     domain the client owns. It is refused under the fleet's registrable domain, on another client's
+     domain, and on the target `clients.<domain>`.
+2. **It is the client's primary staff hostname**, so the first admin's setup link, sign-in mail
+   and invites (`staffHostnameOf`), better-auth's trusted origin and `NATIVE_REDIRECT_URIS`' https
+   addresses name it.
+   - A passkey is bound to its hostname, so it is set before the first admin signs in and never
+     moved after. `cos client add --staff-hostname` takes it at add, unverified, with the
+     `<id>-admin.<fleet domain>` one kept as a fallback until it is verified.
+3. **The cookie rule.** The client's own web app (stage 75, code the client writes) would then sit
+   on the same registrable domain as its staff hostname. ADR 0619 withdrew "a registrable domain
+   apart from the staff hostnames" because rule (c) means only `__Host-` cookies are read, which a
+   sibling cannot set.
+   - That still holds, and the amendment must say so.
+   - `API_ALLOWED_ORIGINS`' refusal of the client's own staff hostname needs rewording, since that
+     hostname is then not under the fleet's domain.
+4. **The workflow.** `fleet-operate`'s `client-add` takes no `--staff-hostname` today: an input for
+   it, checked as `hostname` is, and `hostname-add`/`hostname-verify` for a staff surface.
+5. **A test on a real zone**: the staging check's step 3b (a client's own domain on a second zone)
+   extended to a staff hostname that signs in.
+
 ### The switch
 
 Other stages add SQLite migrations and SQLite SQL to `main` every day. The move cannot land in
@@ -574,7 +625,8 @@ once 3 and 5 are in. Steps 10 to 12 can start once the handle and the baseline e
 
 None open. The four asked on 2026-12-08 are decisions 8 to 11. Until the first gym's host is moved
 onto the fleet, it stays on the last release made before the switch: a release after the switch
-cannot upgrade a D1 host.
+cannot upgrade a D1 host. *Amended 2026-12-09:* there is no D1 host of the first gym to keep
+(decision 11 as amended); it is first installed on the fleet on Postgres, after the switch.
 
 ## Status
 
@@ -1523,7 +1575,40 @@ here (CONTRIBUTING.md, Working in parallel).
   environment (step 10); a
   single install on Postgres has no Postgres migration after the baseline until the switch.
 
-- **Step 13** — not built — needs: step 9, step 11, step 12, a Neon database — On Cloudflare: a real fleet and a real single install
+- **Step 13** — in progress — branch `postgres-13-fleet` — On Cloudflare: a real fleet and a real single install
+  **Prepared, 2026-12-09** (nothing run on Cloudflare):
+  - **Main merged** (stage 83 steps 4 and 6, PRs #849 and #850; no conflicts), with migration
+    1630 ported. Its columns and tables are in the map and the regenerated baseline:
+    `core_device.showing_view` text and `core_screen_pair_lock.locked_until` timestamptz, by
+    judgment. Its trigger changes are in `triggers/records.sql` (`core_device_no_update`'s screen
+    clause, `core_screen_pairing_once`), with a sample test.
+  - The screen code reads `showing_args` and a pack's manifest with `jsonColumn`.
+    `screen.test.ts` is on `rawSql` and in the bookings area; the two-client `screens.test.ts` is
+    in the app's Postgres list.
+  - **The fleet's Neon connection string** (decision 8: `cos-fleet-staging`, `cos-fleet-live`,
+    the secret `FLEET_DATABASE_URL` in `fleet` and `fleet-live`) goes through
+    `fleet-operate.yml` to cos as `COS_FLEET_DATABASE_URL`. Staging's goes as
+    `COS_FLEET_STAGING_DATABASE_URL`, for a live upgrade only, from a `fleet-live` secret the owner
+    adds. Both are taken out of the script's environment before any import, masked and cut out of
+    everything written; no step that installs dependencies sees them.
+  - A `backup_taken` input passes `--backup-taken`.
+  - cos now goes to Postgres for a fleet's client commands only when its state says so, so the
+    variable never moves a fleet on D1.
+  - **The runbook**: docs/deploying.md, "A fleet on Postgres: stage 67 step 13's runbook".
+  - **Decision 11 amended** (the first gym straight onto the fleet on Postgres).
+  - **A client's own staff hostname**: what exists and what must be added, in the section of that
+    name above.
+  - **Left for step 13**:
+    - The staging check ported to Postgres, with a database of its own: `FLEET_DATABASE_URL` in
+      `fleet-check`. The fleet-check environment and the check's teardown (Hyperdrive, schemas)
+      have none today, and the check cannot share staging's database, whose `registry` schema is
+      the real fleet's.
+    - Then the check run on a pushed commit, and a single install. `fleet-operate` installs only
+      a release tagged on `main`, so a real fleet on Postgres through it comes after the switch.
+    - A D1 staging fleet, if one exists, stands in a Postgres one's way (the same name; no
+      `cos fleet uninstall`).
+    - `fleet-operate`'s install plan (`recorded`) reads only D1, so it says "no fleet" for a fleet
+      on Postgres.
 
 - **Step 14** — not built — needs: step 13 — The switch
 

@@ -2059,7 +2059,7 @@ is no free-form command line:
 | `client-product-set` | `cos client product set <client> <product>` | `client`, `product` (`gym`, `crm`); a dry run first, which prints the client's packs, menu and name before and after; for real, `confirm` = the client's id |
 | `client-setting-list`, `client-setting-set`, `client-setting-unset` | `cos client setting list <client>` (never `--show-email`), `set <client> <NAME> <value>`, `unset <client> <NAME>`; `COS_ADDITIONS` is never unset and `COS_PRODUCT` never set here (`cos client product set`, step 5) | `client`, `setting_name`, `setting_value` for set; `confirm` = the client's id, or **`<client id>:<NAME>`** for an identity or approval setting |
 | `fleet-install` | `cos fleet install --keys-file … --callback-hostname --domain --version [--ai] [--model-roles] [--location] [--zone]`, and Stream's five flags when the environment has them (below) | `version`, `domain`, `callback_hostname`, `confirm` = the domain; `zone`; `ai` (`on` on a re-run turns AI on); `model_roles` |
-| `fleet-upgrade` | `cos fleet upgrade --keys-file … --version [--model-roles]` | `version`; on live, `confirm` = the version; `model_roles` |
+| `fleet-upgrade` | `cos fleet upgrade --keys-file … --version [--model-roles] [--backup-taken]` | `version`; on live, `confirm` = the version; `model_roles`; `backup_taken` for a fleet on Postgres (a Neon branch or snapshot taken first: "A fleet on Postgres" below) |
 
 `confirm` is the client's id, the version or the domain, as the table says; `take_over` (taking the
 operator's session from a command that was killed) needs it too, or the environment's name for a
@@ -2185,6 +2185,92 @@ gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-se
   -f client=ghetto -f setting_name=NATIVE_REDIRECT_URIS -f setting_value=<scheme>://staff-sign-in \
   -f dry_run=false -f confirm=ghetto:NATIVE_REDIRECT_URIS
 ```
+
+### A fleet on Postgres: stage 67 step 13's runbook
+
+Stage 67 moves the host to Postgres ([the spec](stages/67-postgres.md)); its step 13 proves it on
+Cloudflare. The fleet's Postgres is **Neon** (decision 8): two projects in Sydney on the free plan,
+`cos-fleet-staging` and `cos-fleet-live`. Their direct connection strings are the environment
+secret `FLEET_DATABASE_URL` in `fleet` and `fleet-live`. This is what runs, in what order, and
+what the owner approves. Until the switch (step 14) none of it is on `main`: it is built on the
+`postgres` branch.
+
+**How the workflow carries the connection string** (`fleet-operate.yml`, `scripts/fleet-operate.mjs`):
+
+- `FLEET_DATABASE_URL` is in the Run step's environment only. No step that installs dependencies
+  sees it, and that job runs no install script at all (`--ignore-scripts`).
+- The script takes it out of its own environment before it loads anything but Node's modules. It
+  masks the whole string, its password (as written and decoded) and its host, and cuts them out of
+  the log and the summary. It gives it to `cos` alone, as `COS_FLEET_DATABASE_URL`, for every
+  command, never on a command line.
+- `cos` reads it only for a fleet whose recorded state is on Postgres, and for an install where
+  no fleet of that name exists. A fleet on D1 stays on D1 with it set.
+- A live `fleet-upgrade` also gets staging's connection string, to check that staging runs the
+  release. It comes from `FLEET_STAGING_DATABASE_URL`, a secret of `fleet-live` that the owner
+  adds (staging's string), and reaches `cos` as `COS_FLEET_STAGING_DATABASE_URL`. No other
+  command gets it.
+- `backup_taken` (`fleet-upgrade` only) passes `--backup-taken`. An upgrade on Postgres keeps
+  no bookmark: it refuses to start, its dry run too, until told that a backup of the database was
+  taken with Neon (a branch or a snapshot of the project) just before.
+- The token needs **Account · Hyperdrive · Edit** besides the permissions above (given 2026-12-09):
+  `cos` makes the fleet's Hyperdrive configuration and sets its origin again on every install.
+
+**What blocks a real fleet on Postgres before the switch.**
+
+- `fleet-operate` runs only from `main` and installs only a release whose tag is on `main`. A
+  release carrying the Postgres baseline (`postgres/` in the bundle) exists only once `postgres`
+  is merged.
+- So a real staging or live fleet on Postgres through this workflow comes **after the switch**.
+  Before it, step 13 proves criterion 12 with **the staging check on Postgres**, which builds its
+  releases from the commit it runs on.
+- That needs three things:
+  - the staging check ported to Postgres;
+  - a database of its own (it must not share staging's: a fleet's database holds one `registry`
+    schema);
+  - the branch pushed, so the check can be dispatched on it.
+- What the port must change: install with the connection string; step 5's upgrade on Postgres (a
+  failed client left paused and as it was while the other upgrades, `--backup-taken`); the 0.1.1
+  release carrying one Postgres migration; the teardown deleting the `cosstg-<run id>` Hyperdrive
+  configuration and dropping the run's schemas (`registry`, `deployment`, `c_*`, `d_*`).
+
+**In order** (each workflow run is dispatched by the coordinator with the owner's approval; nothing
+here runs from a laptop):
+
+1. **The owner, once:**
+   - add `FLEET_DATABASE_URL` to `fleet-check`: the direct connection string of a database for
+     the staging check alone (a Neon branch of `cos-fleet-staging`, or a third project);
+   - add `FLEET_STAGING_DATABASE_URL` to `fleet-live` (staging's string);
+   - confirm the token's Hyperdrive Edit (done 2026-12-09).
+2. **Find out what is installed** (read only, no approval needed): `client-list` on `staging`.
+   - A staging fleet on D1 answers with its clients. It is in the way: a fleet on Postgres takes
+     the same name (`composable-staging`, its Hyperdrive configuration's), and `cos` finds the D1
+     database first.
+   - There is no `cos fleet uninstall`. Removing a D1 fleet (its clients exported and removed,
+     then its Workers and D1 databases deleted) is the owner's decision, and today a manual one in
+     the dashboard. Decision 11 says it is installed again on Postgres, never moved.
+3. **Step 13's build** (on `postgres`), checked locally: the staging check on Postgres (above);
+   then the branch pushed.
+4. **The staging check on Postgres**, dispatched on that commit:
+   `gh workflow run fleet-staging-check.yml --ref <branch> -f zone=<spare zone> -f client_zone=<second spare zone>`.
+   This is criterion 12: add, sign-in, one client's automations, an upgrade with one client's
+   migration failing, export, import, remove. Its teardown deletes everything named
+   `cosstg-<run id>`. If it fails, `-f mode=remove -f target=<run id>`.
+5. **A single install** (criterion 13): `cos install` with `COS_DATABASE_URL` set (never a
+   flag), from a build of the branch, into an account the owner chooses, on a Neon database of its
+   own. Then `cos uninstall`, which leaves the database: drop the schema `host` or delete the
+   branch.
+6. **The switch** (step 14). After it, a release tagged on `main` carries the baseline, and the
+   real fleets go on Postgres through this workflow:
+   - `fleet-install` on `staging`: its dry run first, then `dry_run=false confirm=<domain>`.
+     `cos` makes the Hyperdrive configuration, the `registry` and `deployment` schemas, the
+     Workers placed in the database's region, and the fleet's hostnames.
+   - Each client by `client-add` (a dry run, then for real): its schema made from the baseline.
+   - Upgrades: the owner takes a Neon branch or snapshot, then `fleet-upgrade backup_taken=true`
+     (a dry run, then for real; on live confirmed by the version).
+   - Live the same way, in `fleet-live`, which he approves run by run.
+7. **The first gym** goes straight onto the live fleet on Postgres as a fresh install (decision 11,
+   as amended 2026-12-09), never in its own account on D1 first. Its staff use the gym's own domain
+   from day one, which the fleet does not serve yet (the spec, "A client's own staff hostname").
 
 ## Manual end-to-end run (needs a human)
 
