@@ -3,8 +3,10 @@
 // its hooks are only those the client holds.
 import { describe, expect, it } from "vitest";
 import {
+  ASSIGNMENT_OBJECT,
   createJobsHooks,
   JOBS_HOOKS_CALL,
+  runsOfDay,
   type ScheduleShift,
   VISIT_OBJECT,
   visitOf,
@@ -29,6 +31,40 @@ const shift = (over: Partial<ScheduleShift> = {}): ScheduleShift => ({
 });
 
 describe("the schedule's plain functions", () => {
+  it("makes a day's runs: one visit for its crew's places, one run for the people who go together", () => {
+    const at = (over: Partial<ScheduleShift>) => ({
+      ...shift(over),
+      object: ASSIGNMENT_OBJECT,
+      kind: { name: "Plumber" },
+    });
+    const later = { startsAt: "2026-12-07T01:00:00.000Z", endsAt: "2026-12-07T02:00:00.000Z" };
+    const runs = runsOfDay(
+      {
+        zone: ZONE,
+        shifts: [
+          at({ id: "p1" }),
+          at({ id: "p2", account: "usr_liam", name: "Liam Kelly", place: "Ashfield" }),
+          at({ id: "p3", account: "usr_dale", name: "Dale Nguyen", place: "Ashfield" }),
+          at({ id: "p4", ...later }),
+          // Another day, a class, and a place nobody is on are not the day's.
+          at({ id: "p5", startsAt: "2026-12-07T20:00:00.000Z" }),
+          { ...at({ id: "p6" }), object: "bookings.class" },
+          at({ id: "p7", uncovered: true, account: null }),
+        ],
+      },
+      "2026-12-07",
+    );
+    expect(runs.map((r) => r.crew.map((c) => c.name))).toEqual([
+      ["Sam Okafor"],
+      ["Dale Nguyen", "Liam Kelly"],
+    ]);
+    expect(runs[0]?.visits.map((v) => v.startsAt)).toEqual([
+      "2026-12-06T20:00:00.000Z",
+      later.startsAt,
+    ]);
+    expect(runs[1]?.visits[0]?.kind).toBe("Plumber");
+  });
+
   it("reads a visit record's fields, a relation by its id", () => {
     expect(
       visitOf({

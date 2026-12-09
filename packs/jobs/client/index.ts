@@ -185,6 +185,74 @@ export function weekByPerson<S extends ScheduleShift>(
   return out;
 }
 
+/** A crew member's place on a visit, as the roster lists it (a shift of this object). */
+export const ASSIGNMENT_OBJECT = "jobs.assignment";
+
+/** A visit on the day, as its crew's places on the roster give it. */
+export interface DayVisit<S extends ScheduleShift = ScheduleShift> {
+  key: string;
+  title: string;
+  startsAt: string;
+  endsAt: string | null;
+  place: string | null;
+  kind: string | null;
+  crew: { account: string; name: string }[];
+  shifts: S[];
+}
+
+/** One crew's day: the visits the same people go to together, in time order. */
+export interface Run<S extends ScheduleShift = ScheduleShift> {
+  key: string;
+  crew: { account: string; name: string }[];
+  visits: DayVisit<S>[];
+}
+
+/**
+ * A day by crew: the crew places on the roster that start on `date` (in the roster's zone), one
+ * visit for the places at the same time and site, and one run for each set of people who go
+ * together, runs in order of their first visit. The roster says who is where; nothing here plans
+ * the drives between (runs and routes wait for their own stage).
+ */
+export function runsOfDay<S extends ScheduleShift & { kind?: { name: string } | null }>(
+  roster: { shifts: (S & { object: string })[]; zone: string },
+  date: string,
+): Run<S>[] {
+  const visits = new Map<string, DayVisit<S>>();
+  for (const shift of roster.shifts) {
+    if (shift.object !== ASSIGNMENT_OBJECT || shift.uncovered || !shift.account) continue;
+    if (dateIn(shift.startsAt, roster.zone) !== date) continue;
+    const key = [shift.startsAt, shift.endsAt ?? "", shift.place ?? "", shift.title].join("|");
+    let visit = visits.get(key);
+    if (!visit) {
+      visit = {
+        key,
+        title: shift.title,
+        startsAt: shift.startsAt,
+        endsAt: shift.endsAt,
+        place: shift.place,
+        kind: shift.kind?.name ?? null,
+        crew: [],
+        shifts: [],
+      };
+      visits.set(key, visit);
+    }
+    visit.crew.push({ account: shift.account, name: shift.name ?? "" });
+    visit.shifts.push(shift);
+  }
+  const runs = new Map<string, Run<S>>();
+  for (const visit of [...visits.values()].sort((a, b) => a.startsAt.localeCompare(b.startsAt))) {
+    visit.crew.sort((a, b) => a.name.localeCompare(b.name));
+    const key = visit.crew.map((c) => c.account).join(",");
+    let run = runs.get(key);
+    if (!run) {
+      run = { key, crew: visit.crew, visits: [] };
+      runs.set(key, run);
+    }
+    run.visits.push(visit);
+  }
+  return [...runs.values()];
+}
+
 // --- Hooks -------------------------------------------------------------------------------------------
 
 export type { UseMutation, UseQuery } from "@composable-os/client";
