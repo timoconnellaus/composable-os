@@ -1135,6 +1135,8 @@ function wordsExpr(ctx, n, layerName, sample) {
     if (said !== undefined && said !== String(sample ?? ""))
       fault(ctx, "word-mismatch", n, `"${k.key}" says "${sample}" here and "${said}" elsewhere`);
     else ctx.words.set(k.key, String(sample ?? ""));
+    // Before the product has a words module, --literal writes a keyed text as its words, marked.
+    if (!ctx.opts.words && ctx.opts.literal) return { literal: String(sample ?? ""), todo: true };
     if (!ctx.opts.words)
       fault(ctx, "no-words-module", null, "the region uses t(key): pass --words <module>");
     else addImport(ctx, ctx.opts.words, "t");
@@ -1336,11 +1338,19 @@ function buildPart(ctx, n, el, parentLayout) {
   }
   // A part this tool wrote shows data its design gives no property for (a count in a nested part):
   // pass what this instance's layer shows.
-  if (link.generated && link.spec && ctx.opts.partProps) {
+  if (link.spec && ctx.opts.partProps) {
     const deep = deepDescendants(doc, n);
     for (const [prop, p] of ctx.opts.partProps(link.spec)) {
       if (p.layer == null || prop in values) continue;
-      const m = deep.find((d) => mirrorChain(doc, d).includes(p.layer));
+      // The library's part is known by its layer's id in the library as it is now; a product file
+      // that holds an earlier copy knows the layer by the field it is named for.
+      const m =
+        deep.find((d) => mirrorChain(doc, d).includes(p.layer)) ??
+        (link.spec.file !== doc.file
+          ? deep.find((d) =>
+              [d.id, ...mirrorChain(doc, d)].some((id) => node(doc, id)?.name === `{${prop}}`),
+            )
+          : undefined);
       const shown = m ? shownText(doc, m, n) : null;
       if (shown == null) continue;
       values[prop] = wordsExpr(ctx, m, `{${prop}}`, shown);

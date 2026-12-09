@@ -38,7 +38,18 @@ const fromNode = (l) => ({
 /** The link of a component (or the set it is a variant of), or null. */
 export function linkOf(doc, comp, set, connect) {
   const name = (set ?? comp).name;
-  const linked = connect.get(name);
+  const holderOf = set ?? comp;
+  const fromLib = doc.fromLibrary.get(holderOf.id);
+  const libPath = fromLib && doc.libraries.get(fromLib.library)?.path;
+  const itsRegion =
+    connect.regions?.get(`${doc.file}#${holderOf.id}`) ??
+    (libPath ? connect.regions?.get(`${libPath}#${fromLib.id}`) : null) ??
+    // A region may name its part, not its layer's id (library.figcraft#QueueGroup).
+    connect.regions?.get(`${libPath ?? doc.file}#${name}`);
+  // A linked part this tool also wrote keeps its region's spec: what its design gives no property
+  // for (a count in a nested part) is found through it.
+  const repo = connect.get(name);
+  const linked = repo && itsRegion && !repo.spec ? { ...repo, spec: itsRegion.spec } : repo;
   for (const holder of [comp, set]) {
     const own = (holder?.code_links ?? []).find(
       (l) => !l.language || l.language === "react" || l.language === "raw",
@@ -52,7 +63,14 @@ export function linkOf(doc, comp, set, connect) {
       !linked.source?.startsWith("apps/")
     )
       return linked;
-    if (own?.name) return { ...fromNode(own), component: name };
+    // A link the repository has since changed for the same code part (a prop the part has gained)
+    // names the template it replaces ("supersedes"): the library's copy, and each product file's
+    // copy of it, still hold that one until the links are loaded into them.
+    if (own?.name && linked?.supersedes && linked.supersedes === own.template) return linked;
+    if (own?.name) {
+      const mine = { ...fromNode(own), component: name };
+      return itsRegion ? { ...mine, spec: itsRegion.spec } : mine;
+    }
   }
   if (linked) return linked;
   // A part this tool generated is linked by its region: its file and its export.

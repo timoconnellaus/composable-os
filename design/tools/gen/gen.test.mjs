@@ -1,5 +1,6 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
+import { besideBlock } from "./blocks.mjs";
 import { classifyText } from "./core.mjs";
 import { generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
@@ -1192,5 +1193,33 @@ describe("a part with a phone's design of its own (--phone)", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("export function Item(");
     expect(r.code).toContain("max-md:flex-col");
+  });
+});
+
+describe("a keyed text before the product has its words (--literal, no --words)", () => {
+  it("is written as its words, marked, and not refused", () => {
+    const r = gen(
+      [
+        frame(2, 1, { type: "component", name: "Count", layout: row() }),
+        text(3, 2, "trade.myDay.visitCount", "Visit 2 of 5"),
+      ],
+      2,
+      { literal: true, words: undefined },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('{"Visit 2 of 5" /* TODO-words */}');
+    expect(r.code).not.toContain('t("');
+  });
+});
+
+describe("a base layer's file, from a pack's block", () => {
+  it("is beside the block, where a client app and the pack's tsconfig put it", () => {
+    expect(
+      besideBlock("packs/jobs/blocks/jobs-native-parts/arrival.tsx", "blocks/native-base/text.tsx"),
+    ).toBe("../native-base/text.tsx");
+  });
+  it("is found by its own path from anywhere else", () => {
+    expect(besideBlock("blocks/native-base/fact.tsx", "blocks/native-base/text.tsx")).toBeNull();
+    expect(besideBlock("packs/jobs/blocks/x/y.tsx", "packages/ui/src/components/a.tsx")).toBeNull();
   });
 });

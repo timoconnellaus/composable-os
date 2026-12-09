@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { blockImport } from "./blocks.mjs";
+import { besideBlock, blockImport } from "./blocks.mjs";
 import { addImport, build, buildSet, createContext, DRAWING, merge, pascal } from "./core.mjs";
 import { readConnect } from "./links.mjs";
 import { printMerged } from "./print.mjs";
@@ -285,6 +285,8 @@ function assemble(ctx, set, name, body, spec) {
 function themeImport(ctx) {
   const out = ctx.opts.out;
   if (!out) return "./native-base/theme.ts";
+  const beside = besideBlock(out, "blocks/native-base/theme.ts");
+  if (beside) return beside;
   let rel = relative(join(ROOT, out, ".."), join(ROOT, "blocks/native-base/theme.ts"));
   if (!rel.startsWith(".")) rel = `./${rel}`;
   return rel;
