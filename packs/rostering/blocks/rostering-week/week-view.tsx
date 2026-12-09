@@ -73,7 +73,7 @@ export interface RosterWeekViewSeparator {
 export interface RosterWeekViewToggleGroupItem2 {
   id: string;
   pressed: boolean;
-  label: string;
+  label: NonNullable<ComponentProps<typeof ToggleGroupItem>["value"]>;
 }
 
 export interface RosterWeekViewSeparator2 {
@@ -139,7 +139,9 @@ export function RosterWeekView({
           count={false}
           back={false}
           actions={
-            <Button className="w-11 shrink-0 h-11" variant="default" size="icon-touch"></Button>
+            <Button className="w-11 shrink-0 h-11" variant="default" size="icon-touch">
+              <PlusIcon />
+            </Button>
           }
         />
       </>
@@ -148,13 +150,18 @@ export function RosterWeekView({
           {!added && (
             <ToggleGroup
               className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
+              defaultValue={"Tue 8"}
               type="single"
               variant="outline"
               size="default"
               spacing={1}
             >
               {toggleGroupItems.map((toggleGroupItem) => (
-                <ToggleGroupItem key={toggleGroupItem.id} className="h-11 min-w-11" value="…">
+                <ToggleGroupItem
+                  key={toggleGroupItem.id}
+                  className="h-11 min-w-11"
+                  value={toggleGroupItem.day}
+                >
                   {toggleGroupItem.day}
                 </ToggleGroupItem>
               ))}
@@ -163,13 +170,18 @@ export function RosterWeekView({
           {added && (
             <ToggleGroup
               className="self-stretch *:self-stretch w-auto md:hidden md:hidden"
+              defaultValue={"Fri 11"}
               type="single"
               variant="outline"
               size="default"
               spacing={1}
             >
               {toggleGroupItems2.map((toggleGroupItem) => (
-                <ToggleGroupItem key={toggleGroupItem.id} className="h-11 min-w-11" value="…">
+                <ToggleGroupItem
+                  key={toggleGroupItem.id}
+                  className="h-11 min-w-11"
+                  value={toggleGroupItem.label}
+                >
                   {toggleGroupItem.label}
                 </ToggleGroupItem>
               ))}
@@ -296,7 +308,7 @@ export function RosterWeekView({
                 key={dayHead.id}
                 className="w-[188.8px] shrink-0"
                 today={dayHead.today}
-                day={formatDay(dayHead.day, { weekday: "short", year: false })}
+                day={dayHead.day}
                 load={dayHead.dayLoad}
               />
             ))}

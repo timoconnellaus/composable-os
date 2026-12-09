@@ -153,7 +153,7 @@ export function lintSource(source) {
 // React Native draws a <Text> with no colour black, invisible on a dark theme. Every <Text> not
 // inside another (which inherits) has a style with a colour, a <TextInput> a colour and a
 // placeholder colour, an <ActivityIndicator> a colour, and every colour a native block names is
-// the theme's: no colour literal outside theme.ts. The same styles name a font (theme.font.family,
+// the theme's: no colour literal outside theme.ts (and brands.ts, the themes it takes). The same styles name a font (theme.font.family,
 // Inter unless the company's brand changes it): React Native has no default font of the app's, so
 // a <Text> with none is drawn in the phone's own.
 const THEMED =
@@ -486,7 +486,11 @@ export function lintBlocks(folders, root) {
         ...(native && !noPurchase ? lintNativeBilling(text) : []),
         ...(native ? lintBillingNames(text) : []),
         ...(native && /\.[jt]sx$/.test(file) ? lintNativeColour(text, file) : []),
-        ...(native && /\.[jt]s$/.test(file) && !file.endsWith(`native-base${sep}theme.ts`)
+        ...(native &&
+        /\.[jt]s$/.test(file) &&
+        // The theme, and the library's themes it takes (brands.ts, written from design/tokens).
+        !file.endsWith(`native-base${sep}theme.ts`) &&
+        !file.endsWith(`native-base${sep}brands.ts`)
           ? lintNativeColour(text, file).filter((p) => p.rule === "native-literal-colour")
           : []),
         ...lintUnlisted(text, spec.operations ?? []),
