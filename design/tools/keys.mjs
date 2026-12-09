@@ -170,7 +170,7 @@ function save(file) {
     ids: sorted(ids),
     fills: sortedTwice(fills),
   };
-  writeFileSync(recordOf(file), `${JSON.stringify(record, null, 1)}\n`);
+  writeFileSync(recordOf(file), `${JSON.stringify(record, null, 2)}\n`); // as Biome formats it
   const pictures = Object.values(fills).reduce((sum, inner) => sum + Object.keys(inner).length, 0);
   console.log(
     `${file}: ${all.length} named text layers and ${pictures} pictures recorded in ${recordOf(file)}`,
