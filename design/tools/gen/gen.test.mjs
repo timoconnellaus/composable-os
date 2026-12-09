@@ -2123,6 +2123,20 @@ describe("a screen from its frame", () => {
     expect(fixture).not.toContain("currency");
   });
 
+  it("gives each set cell on a screen its value and its change, a person types in it", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "111236",
+      name: "LogSetView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-coach-client/log-set-view.tsx",
+    });
+    const cells = r.code.match(/<SetCell[^>]*\{\.\.\.\w+\}/g) ?? [];
+    expect(cells.length).toBe(3);
+    expect(r.code).toMatch(/\w+SetCell\?: Partial<ComponentProps<typeof SetCell>>;/);
+  });
+
   it("names a phone control's press for its words, one per instance, as the part takes it", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
