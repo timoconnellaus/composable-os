@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineWorkersTestConfig } from "@composable-os/config/vitest";
-import { clientDbSetupFiles, withClientDb } from "@composable-os/db/testing/vitest";
+import { postgresSetupFiles, withPostgres } from "@composable-os/db/testing/vitest";
 import { bundleGatekeeper, FAKE_EMAIL_SERVICE } from "./vitest.gatekeepers.ts";
 
 /**
@@ -20,7 +20,7 @@ export const runnerTestConfig = (
     workers: async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
       // env.DB is the test file's own schema on Postgres (stage 67).
-      miniflare: await withClientDb({
+      miniflare: withPostgres({
         bindings: {
           // Stage 6a: the fake OAuth provider and gatekeeper (fake transports only, no accounts).
           INTEGRATIONS_FAKE_PROVIDER: "true",
@@ -168,5 +168,5 @@ export const runnerTestConfig = (
         ],
       }),
     }),
-    setupFiles: clientDbSetupFiles(setupFiles),
+    setupFiles: postgresSetupFiles(setupFiles),
   });

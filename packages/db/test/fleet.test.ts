@@ -15,7 +15,7 @@ import {
 } from "../src/client-draft.ts";
 import { ClientDirectory, environmentFor, hostMode } from "../src/client-environment.ts";
 import { clientOf, type HostBindings } from "../src/client-environment-build.ts";
-import { type CrmDb, createCrmDb } from "../src/handle.ts";
+import type { CrmDb } from "../src/handle.ts";
 import { dropSchema } from "../src/postgres.ts";
 import { draftSchemaName, dropDraftSchema } from "../src/postgres-draft.ts";
 import {
@@ -27,6 +27,12 @@ import {
   registryDb,
 } from "../src/postgres-fleet.ts";
 import { baseline, read } from "../testing/postgres-baseline.ts";
+
+/** A served client's database: the handle its environment holds. */
+const dbOf = (served: HostBindings): CrmDb => {
+  if (!served.DB) throw new Error("a served environment holds its database");
+  return served.DB;
+};
 
 /** The one connection source over the test Worker's Hyperdrive binding: the directory's too. */
 const connection = hyperdriveConnection(env.HYPERDRIVE);
@@ -100,7 +106,7 @@ describe("the client's environment on Postgres", () => {
   it("is a many-client host by configuration, and refuses a half-made one", () => {
     expect(hostMode(host)).toBe("many");
     expect(() => hostMode({ COS_REGISTRY: "postgres" })).toThrow(/HYPERDRIVE/);
-    expect(() => hostMode({ ...host, REGISTRY: {} })).toThrow(/one registry/);
+    expect(hostMode({ HYPERDRIVE: env.HYPERDRIVE })).toBe("single");
     expect(() => hostMode({ ...host, COS_REGISTRY: "d1" })).toThrow(/COS_REGISTRY/);
   });
 
@@ -112,7 +118,7 @@ describe("the client's environment on Postgres", () => {
     expect(own.HYPERDRIVE).toBeUndefined();
     expect(own.COS_REGISTRY).toBeUndefined();
     expect(Object.isFrozen(own.DB)).toBe(true);
-    const db = createCrmDb(admission.env.DB);
+    const db = dbOf(admission.env);
     expect(db).toBe(admission.env.DB);
     const [meta] = await rows<{ value: string }>(
       db,
@@ -132,7 +138,7 @@ describe("the client's environment on Postgres", () => {
     if (!admission.served) throw new Error(`gym-a refused: ${admission.refused}`);
     const copy = previewCopyOf(admission.env);
     if (!copy) throw new Error("gym-a has no preview copy");
-    const live = createCrmDb(admission.env.DB);
+    const live = dbOf(admission.env);
     await live.batch([raw("INSERT INTO core_meta (key, value) VALUES ('copy-test', 'live')")]);
     const filled = await copy.fill();
     expect(filled).toMatchObject({ method: "schema", bookmark: null, parts: 1 });
@@ -141,7 +147,7 @@ describe("the client's environment on Postgres", () => {
     const draft = copy.environment<HostBindings>();
     expect(isDraftScope(draft)).toBe(true);
     expect(clientOf(draft)).toBe("gym-a");
-    const db = createCrmDb(draft.DB as CrmDb);
+    const db = dbOf(draft);
     const [path] = await rows<{ path: string }>(
       db,
       "SELECT current_setting('search_path') AS path",
@@ -178,7 +184,7 @@ describe("the client's environment on Postgres", () => {
           ? await shared.environmentFor(id)
           : await shared.clientForHostname(`${id}.fleet.example`);
       if (!admission.served) throw new Error(`${id} refused: ${admission.refused}`);
-      const db = createCrmDb(admission.env.DB);
+      const db = dbOf(admission.env);
       await db.batch([
         raw("INSERT INTO core_meta (key, value) VALUES ($1, $2)", [`probe-${i}`, id]),
       ]);
@@ -197,7 +203,7 @@ describe("the client's environment on Postgres", () => {
       const admission = await shared.environmentFor(id);
       if (!admission.served) throw new Error(`${id} refused`);
       const own = await rows<{ value: string }>(
-        createCrmDb(admission.env.DB),
+        dbOf(admission.env),
         "SELECT value FROM core_meta WHERE key LIKE 'probe-%'",
       );
       expect(own).toHaveLength(12);
@@ -242,7 +248,7 @@ describe("the client's environment on Postgres", () => {
     const admission = await directory().environmentFor("gym-none");
     if (!admission.served) throw new Error("gym-none refused");
     await expect(
-      rows(createCrmDb(admission.env.DB), "SELECT value FROM core_meta"),
+      rows(dbOf(admission.env), "SELECT value FROM core_meta"),
     ).rejects.toMatchObject({ failure: { sqlState: "42P01" } });
   });
 });
@@ -284,7 +290,7 @@ describe("a client's schema, made and dropped", () => {
     const admission = await directory().environmentFor("gym-a");
     if (!admission.served) throw new Error("gym-a refused");
     const probes = await rows(
-      createCrmDb(admission.env.DB),
+      dbOf(admission.env),
       "SELECT value FROM core_meta WHERE key LIKE 'probe-%'",
     );
     expect(probes).toHaveLength(12);
@@ -297,7 +303,7 @@ describe("a client's schema, made and dropped", () => {
     expect(await schemaExists(clientSchemaName("gym-b", prefix))).toBe(false);
     expect(await schemaExists(clientSchemaName("gym-a", prefix))).toBe(true);
     await expect(
-      rows(createCrmDb(admission.env.DB), "SELECT value FROM core_meta"),
+      rows(dbOf(admission.env), "SELECT value FROM core_meta"),
     ).rejects.toMatchObject({ failure: { sqlState: "42P01" } });
   });
 });

@@ -1,5 +1,5 @@
 // An app's Workers suite (stage 67: Postgres the only database), as packages/core runs its own:
-// the app's config (its Workers and bindings, @composable-os/db/testing/vitest's `withClientDb`: a
+// the app's config (its Workers and bindings, @composable-os/db/testing/vitest's `withPostgres`: a
 // HYPERDRIVE binding to the local Postgres, and postgres-env-db.ts putting each test file's own
 // schema where `env.DB` is), with the Postgres global setup, every file it includes, and its known
 // failures marked.

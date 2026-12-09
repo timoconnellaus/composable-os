@@ -1,22 +1,14 @@
-// The baseline's seed rows (packages/db/postgres/seeds.sql, made by the generator's seeds.ts): after
-// the whole baseline is applied (tables, seeds, views, triggers), every table a freshly migrated
-// SQLite database holds rows in holds the same rows on Postgres, compared in one normal form by
-// the type map: a flag as a boolean, JSON as its value, an instant as its ISO string, and a value
-// the migration took from the clock, or made at random, as what it is rather than what it was.
-// The SQLite side is D1's, migrated here by the runner (migrate.ts) from the migration files.
-import { env } from "cloudflare:workers";
+// The baseline's seed rows (packages/db/postgres/seeds.sql): after the whole baseline is applied
+// (tables, seeds, views, triggers), the rows every table holds, in one normal form by the type map
+// (a flag as a boolean, JSON as its value, an instant as its ISO string, and a value taken from the
+// clock, or made at random, as what it is rather than what it was), against the snapshot.
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CrmDb } from "../src/handle.ts";
-import { applyMigrations } from "../src/migrate.ts";
 import { createPostgresCrmDb } from "../src/postgres.ts";
 import { freshSchema, testPool } from "../testing/postgres.ts";
 import { baselineStatements, read } from "../testing/postgres-baseline.ts";
 
-/** Tables with rows on SQLite that the seeds leave out, as seeds.ts's NOT_SEEDED says. */
-const NOT_SEEDED = new Set(["sqlite_sequence", "core_meta"]);
-/** SQLite's full-text tables and their shadow tables (search.sql replaces them). */
-const FULL_TEXT = /^(core_search|core_published_text_fts)(_\w+)?$/;
 /** A value made at random per database, by "table.column" and its row's key. */
 const RANDOM = new Map([["core_settings.value", "text_number_salt"]]);
 
@@ -40,7 +32,6 @@ beforeAll(async () => {
   drop = fresh.drop;
   db = createPostgresCrmDb({ connection: pool, schema: fresh.schema });
   await db.batch(baselineStatements().map((statement) => CompiledQuery.raw(statement)));
-  await applyMigrations(env.DB, env.TEST_MIGRATIONS);
 });
 
 afterAll(async () => {
@@ -49,9 +40,6 @@ afterAll(async () => {
 
 const pgRows = async (query: string): Promise<Record<string, unknown>[]> =>
   (await db.query.executeQuery<Record<string, unknown>>(CompiledQuery.raw(query))).rows;
-
-const sqliteRows = async (query: string): Promise<Record<string, unknown>[]> =>
-  (await env.DB.prepare(query).all<Record<string, unknown>>()).results;
 
 const recent = (value: unknown): boolean =>
   typeof value === "string" &&
@@ -73,18 +61,18 @@ function canonical(value: unknown): unknown {
 }
 
 /** One value in the normal form, from either side, by the column's mapped type. */
-function normal(table: string, column: string, value: unknown, sqlite: boolean): unknown {
+function normal(table: string, column: string, value: unknown): unknown {
   if (value === null || value === undefined) return null;
   const type = types.get(`${table}.${column}`);
   switch (type) {
     case "boolean":
-      return sqlite ? value === 1 : value;
+      return value;
     case "bigint":
     case "bigint identity":
     case "double precision":
       return Number(value);
     case "jsonb":
-      return canonical(sqlite ? JSON.parse(String(value)) : value);
+      return canonical(value);
     case "timestamptz":
       return recent(value) ? "<now>" : new Date(String(value)).toISOString();
     default:
@@ -93,7 +81,7 @@ function normal(table: string, column: string, value: unknown, sqlite: boolean):
 }
 
 /** A table's rows in the normal form, sorted. */
-function normalRows(table: string, rows: Record<string, unknown>[], sqlite: boolean): string[] {
+function normalRows(table: string, rows: Record<string, unknown>[]): string[] {
   return rows
     .map((row) => {
       const out: Record<string, unknown> = {};
@@ -102,7 +90,7 @@ function normalRows(table: string, rows: Record<string, unknown>[], sqlite: bool
         out[column] =
           random && Object.values(row).includes(random)
             ? "<random>"
-            : normal(table, column, value, sqlite);
+            : normal(table, column, value);
       }
       return JSON.stringify(out);
     })
@@ -110,38 +98,27 @@ function normalRows(table: string, rows: Record<string, unknown>[], sqlite: bool
 }
 
 describe("the seed rows", () => {
-  it("are on Postgres for every table SQLite's migrations leave rows in, and in no other", async () => {
-    const names = await sqliteRows(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name <> 'd1_migrations' AND name <> 'core_migrations' ORDER BY name",
-    );
-    const sqliteSeeded: string[] = [];
-    for (const { name } of names as { name: string }[]) {
-      if (NOT_SEEDED.has(name) || FULL_TEXT.test(name)) continue;
-      const [row] = await sqliteRows(`SELECT count(*) AS n FROM "${name}"`);
-      if (Number(row?.n) > 0) sqliteSeeded.push(name);
-    }
+  it("are in the tables SQLite's migrations left rows in, and in no other", async () => {
     const tables = await pgRows(
       "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' ORDER BY 1",
     );
-    const pgSeeded: string[] = [];
+    const seeded: string[] = [];
     for (const { name } of tables as { name: string }[]) {
       const [row] = await pgRows(`SELECT count(*) AS n FROM "${name}"`);
-      if (Number(row?.n) > 0) pgSeeded.push(name);
+      if (Number(row?.n) > 0) seeded.push(name);
     }
-    expect(sqliteSeeded.length).toBeGreaterThan(5);
-    expect(pgSeeded).toEqual(sqliteSeeded);
+    expect(seeded.length).toBeGreaterThan(5);
+    expect(seeded).toMatchSnapshot();
   });
 
-  it("hold the same rows as SQLite, in normal form", async () => {
+  it("hold the rows SQLite's migrations left, in normal form", async () => {
     const seeded = [...read("seeds.sql").matchAll(/^INSERT INTO (\w+)/gm)].map(
       (m) => m[1] as string,
     );
     expect(seeded).toContain("core_agreement_rev");
     expect(seeded).toContain("core_document_counter");
     for (const table of seeded) {
-      const want = normalRows(table, await sqliteRows(`SELECT * FROM "${table}"`), true);
-      const got = normalRows(table, await pgRows(`SELECT * FROM "${table}"`), false);
-      expect({ table, rows: got }).toEqual({ table, rows: want });
+      expect({ table, rows: normalRows(table, await pgRows(`SELECT * FROM "${table}"`)) }).toMatchSnapshot();
     }
   });
 

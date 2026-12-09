@@ -28,7 +28,6 @@ import {
 } from "./postgres-fleet.ts";
 import { type ClientId, type ClientRecord, clientIdProblem } from "./registry.ts";
 import { postgresRegistryOf, registryKind } from "./registry-kind.ts";
-import { readClient, unfinishedOperation } from "./registry-writes.ts";
 
 /** Which way a transfer goes. */
 export type TransferDirection = "export" | "import";
@@ -133,9 +132,8 @@ export function isOperatorCaller(props: unknown, env: object): boolean {
   return caller === OPERATOR_CALLER.caller && isPropsProof(env, proof, PROOF.operatorCaller);
 }
 
-/** What a transfer reads of the host: its registry (D1, or Postgres through HYPERDRIVE). */
+/** What a transfer reads of the host: its registry (Postgres through HYPERDRIVE). */
 export interface TransferHost {
-  REGISTRY?: D1Database;
   HYPERDRIVE?: Hyperdrive;
   COS_REGISTRY?: string;
   COS_HOST_ENVIRONMENT?: string;
@@ -150,8 +148,8 @@ interface TransferReads {
 }
 
 /**
- * The registry's reads on D1 (REGISTRY) or on Postgres (`COS_REGISTRY`), or null on a host with no
- * registry. A deployment with both, or on Postgres with no HYPERDRIVE, throws (`registryKind`).
+ * The registry's reads, or null on a host with no registry. A deployment that says it has one and
+ * has no HYPERDRIVE throws (`registryKind`).
  */
 function transferReads(
   host: TransferHost,
@@ -166,19 +164,7 @@ function transferReads(
       importRunning: (id) => hasPostgresUnfinishedOperation(registry, "import", id),
     };
   }
-  const d1 = host.REGISTRY;
-  if (kind === null || !d1) return null;
-  return {
-    client: (id) => readClient(d1, id),
-    firstServed: async (id) => {
-      const row = await d1
-        .prepare("SELECT first_served_at FROM registry_clients WHERE id = ?")
-        .bind(id)
-        .first<{ first_served_at: string | null }>();
-      return row ? { served: row.first_served_at !== null } : null;
-    },
-    importRunning: async (id) => (await unfinishedOperation(d1, "import", id)) !== null,
-  };
+  return null;
 }
 
 /**

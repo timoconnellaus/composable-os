@@ -1,18 +1,64 @@
 // The operator's writes to a registry, as the tests make them. In a deployment only `cos` writes
-// the registry (stage 66 step 7); these stand in for it.
+// the registry (stage 66 step 7); these stand in for it. Each test file that imports this has a
+// registry schema of its own in the suite's Postgres database (`registrySchema`), behind the
+// writers' interface (`registry`, `registryAsD1`) and as the registry's handle (`registryHandle`).
 import { env } from "cloudflare:workers";
-import { applyMigrations, CORE_SCHEMA_VERSION } from "../src/migrate.ts";
-import { REGISTRY_MIGRATIONS_TABLE } from "../src/registry.ts";
+import { afterAll } from "vitest";
+import { POSTGRES_SCHEMA_VERSION } from "../src/migrate.ts";
+import { dropSchema } from "../src/postgres.ts";
+import {
+  hyperdriveConnection,
+  prepareFleetDatabase,
+  readPostgresRegistry,
+  registryDb,
+} from "../src/postgres-fleet.ts";
+import { registryAsD1 } from "../src/postgres-operator.ts";
+import type { RegistrySnapshot } from "../src/registry.ts";
+import { read } from "../testing/postgres-baseline.ts";
 
-export async function migrateRegistry(registry: D1Database = env.REGISTRY): Promise<string[]> {
-  return applyMigrations(registry, env.REGISTRY_MIGRATIONS, { table: REGISTRY_MIGRATIONS_TABLE });
+export const connection = hyperdriveConnection(env.HYPERDRIVE);
+const suffix = crypto.getRandomValues(new Uint32Array(1))[0] as number;
+/** This file's registry schema: test-only, since the database is shared with other runs. */
+export const registrySchema = `r${suffix}`;
+/** The prefix of this file's clients' schemas. */
+export const schemaPrefix = `c${suffix}`;
+/** The prefix of this file's clients' preview copies. */
+export const draftSchemaPrefix = `p${suffix}`;
+export const registryHandle = registryDb(connection, registrySchema);
+export const registry: D1Database = registryAsD1(registryHandle);
+
+/** What a directory over this file's registry is given (`ClientDirectoryOptions`). */
+export const directoryOptions = { registrySchema, schemaPrefix, draftSchemaPrefix };
+
+/** A many-client host on Postgres, whose registry is this file's. */
+export const fleetHost = {
+  HYPERDRIVE: env.HYPERDRIVE,
+  COS_REGISTRY: "postgres",
+};
+
+let made: Promise<unknown> | undefined;
+
+/** Makes this file's registry schema from registry.sql, once, and drops it after the file. */
+export async function migrateRegistry(): Promise<void> {
+  if (!made) {
+    made = prepareFleetDatabase(connection, read("registry.sql"), { registrySchema });
+    afterAll(async () => {
+      await dropSchema(connection, registrySchema);
+    });
+  }
+  await made;
+}
+
+/** The registry as the directory reads it. */
+export function readRegistry(): Promise<RegistrySnapshot> {
+  return readPostgresRegistry(registryHandle);
 }
 
 /**
  * Every client gone (their hostnames, settings and secrets with them), and the removed ids
  * forgotten (registry migration 0794 keeps them), so a test may add the same ids again.
  */
-export async function emptyRegistry(registry: D1Database = env.REGISTRY): Promise<void> {
+export async function emptyRegistry(): Promise<void> {
   await registry.batch([
     registry.prepare("DELETE FROM registry_clients"),
     registry.prepare("DELETE FROM registry_removed_clients"),
@@ -43,8 +89,8 @@ export function insertClient(registry: D1Database, client: ClientFixture): D1Pre
       client.tier ?? "standard",
       client.repository ?? null,
       client.locationHint ?? null,
-      client.schemaVersion === undefined ? CORE_SCHEMA_VERSION : client.schemaVersion,
-      client.imported ? 1 : 0,
+      client.schemaVersion === undefined ? POSTGRES_SCHEMA_VERSION : client.schemaVersion,
+      client.imported === true,
     );
 }
 
@@ -60,7 +106,7 @@ export function insertHostname(
     .prepare(
       "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, ?, ?, ?)",
     )
-    .bind(hostname, client, surface, verified ? 1 : 0, primary ? 1 : 0);
+    .bind(hostname, client, surface, verified, primary);
 }
 
 export function insertSetting(
@@ -72,53 +118,4 @@ export function insertSetting(
   return registry
     .prepare("INSERT INTO registry_settings (client, name, value) VALUES (?, ?, ?)")
     .bind(client, name, value);
-}
-
-/** A D1 database that counts the statements sent to it and the most parameters one bound. */
-export function metered(db: D1Database): {
-  db: D1Database;
-  statements: () => number;
-  mostBound: () => number;
-} {
-  let statements = 0;
-  let mostBound = 0;
-  const unwrap = new WeakMap<object, D1PreparedStatement>();
-  const wrapStatement = (statement: D1PreparedStatement): D1PreparedStatement => {
-    const wrapped = new Proxy(statement, {
-      get(target, key) {
-        if (key === "bind") {
-          return (...values: unknown[]) => {
-            mostBound = Math.max(mostBound, values.length);
-            return wrapStatement(target.bind(...values));
-          };
-        }
-        if (key === "first" || key === "all" || key === "run" || key === "raw") {
-          return (...args: unknown[]) => {
-            statements += 1;
-            return (target[key] as (...a: unknown[]) => unknown).apply(target, args);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    unwrap.set(wrapped, statement);
-    return wrapped;
-  };
-  const proxy = new Proxy(db, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (sql: string) => wrapStatement(target.prepare(sql));
-      }
-      if (key === "batch") {
-        return (list: D1PreparedStatement[]) => {
-          statements += list.length;
-          return target.batch(list.map((s) => unwrap.get(s) ?? s));
-        };
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  return { db: proxy, statements: () => statements, mostBound: () => mostBound };
 }

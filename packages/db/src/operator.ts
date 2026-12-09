@@ -1,13 +1,13 @@
 // The operator's Worker (stage 66 step 7, ADR 0618): the one way `cos` on the operator's machine
-// reaches what Cloudflare's REST API cannot, each client's database (a Durable Object of
-// cos-client-db) and the client's part of the shared stores, for the operator's commands only:
-// `cos client add`, the update, `export`, `import` and `remove`.
+// reaches what Cloudflare's REST API cannot, each client's database (a schema in the fleet's
+// Postgres database, stage 67) and the client's part of the shared stores, for the operator's
+// commands only: `cos client add`, the update, `export`, `import` and `remove`.
 //
-// apps/operator is this handler and nothing else, deployed on a fleet deployment only, beside
-// cos-client-db. It binds the raw `CLIENT_DB` namespace (the operator's methods: migrations,
-// bookmarks, restore, holds, erase), the registry, the files bucket, the exports bucket, OAuth's
-// key-value and the search index, and holds the host's keys so that a leaving client's secrets
-// can be opened for it (`exportClientSecrets`). No Worker of the host binds it. It binds one
+// apps/operator is this handler and nothing else, deployed on a fleet deployment only. It binds the
+// fleet's database (HYPERDRIVE: the registry's schema and every client's), the files bucket, the
+// exports bucket, OAuth's key-value and the search index, and holds the host's keys so that a
+// leaving client's secrets can be opened for it (`exportClientSecrets`). No Worker of the host binds
+// it. It binds one
 // entrypoint of the host (stage 87 step 11): the runner's `WorkspaceTransfer`, with props only the
 // deploy can set, which carries a client's extension workspace while the client is held still.
 //
@@ -25,14 +25,7 @@
 // for the leaving client's own install, never logged.
 import { CompiledQuery } from "kysely";
 import { clientKey, clientKeyPrefix } from "./client-bindings.ts";
-import {
-  type ClientDb,
-  clientDatabase,
-  type MigrationReport,
-  provablyReadOnly,
-  restoreClientDb,
-} from "./client-db.ts";
-import type { Migration, MigrationLevel } from "./migrate.ts";
+import type { Migration } from "./migrate.ts";
 import type { PostgresBaseline } from "./postgres-files.ts";
 import {
   createClientSchema,
@@ -60,17 +53,6 @@ import { type ClientId, clientIdProblem } from "./registry.ts";
 import { exportClientSecrets, type HostKeys } from "./registry-secrets.ts";
 import { readClient } from "./registry-writes.ts";
 import {
-  clientDbHold,
-  type ExportCursor,
-  type ExportPart,
-  exportPart,
-  importedExtensionObjects,
-  importPart,
-  migrationsSchema,
-  type SchemaRow,
-  schemaRows,
-} from "./sql-export.ts";
-import {
   flagsProblem,
   transferPathProblem,
   type WorkspaceFlags,
@@ -78,12 +60,9 @@ import {
 } from "./workspace-transfer.ts";
 
 export interface OperatorEnv extends HostKeys {
-  CLIENT_DB: DurableObjectNamespace<ClientDb>;
-  REGISTRY: D1Database;
   /**
-   * A fleet on Postgres (stage 67 step 11): `"postgres"` with a `HYPERDRIVE` binding, as the host's
-   * Workers are switched (client-environment.ts `hostMode`). The registry is then the database's
-   * `registry` schema and each client its own schema; `CLIENT_DB` and `REGISTRY` are not read.
+   * `"postgres"` with a `HYPERDRIVE` binding, as the host's Workers have it (client-environment.ts
+   * `hostMode`): the registry is the database's `registry` schema and each client its own schema.
    */
   COS_REGISTRY?: string;
   HYPERDRIVE?: HyperdriveLike;
@@ -108,9 +87,6 @@ export const OPERATOR_TOKEN_VAR = "COS_OPERATOR_TOKEN";
 
 /** How many objects one call of a page action handles: inside one invocation's subrequests. */
 export const OPERATOR_PAGE = 200;
-
-/** An object name no client id can be (a client id never starts with `_`). */
-const REFERENCE_PREFIX = "_reference-";
 
 class OperatorError extends Error {
   constructor(
@@ -156,10 +132,6 @@ async function clientOf(env: OperatorEnv, id: unknown) {
   return record;
 }
 
-function stubOf(env: OperatorEnv, client: string) {
-  return env.CLIENT_DB.get(env.CLIENT_DB.idFromName(client));
-}
-
 /** An export's key in the exports bucket: `<client>/<generation>/<stamp>`, checked. */
 function exportKeyOf(
   client: { id: string; secretGeneration: string | null },
@@ -179,56 +151,20 @@ async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
   return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/**
- * What an import into a client's database expects: the core schema the code's migrations make
- * (`migrationsSchema`, on a reference database of its own, erased after), and the extension
- * objects as the export declared them (ADR 0618: the reconciler's check of those is not built).
- */
-async function importExpectation(env: OperatorEnv, migrations: Migration[]) {
-  return async (db: D1Database, source: { migrations: string[] }): Promise<SchemaRow[]> => {
-    const name = `${REFERENCE_PREFIX}${crypto.randomUUID()}`;
-    try {
-      const core = await migrationsSchema(
-        clientDatabase(env.CLIENT_DB, name),
-        migrations,
-        source.migrations,
-      );
-      // No view comes from the export (`skipViews`): the host makes them again after (N3).
-      const views = new Set(core.filter((r) => r.type === "view").map((r) => r.name));
-      const kept = core.filter((r) => r.type !== "view" && !views.has(r.tbl_name));
-      return [...kept, ...importedExtensionObjects(await schemaRows(db), core)];
-    } finally {
-      await stubOf(env, name)
-        .erase()
-        .catch(() => {});
-    }
-  };
-}
-
 type Body = Record<string, unknown> & { action?: string; client?: string };
 
-/** Whether this operator's Worker serves a fleet on Postgres: the switch and its binding, both. */
-export function onPostgres(env: OperatorEnv): boolean {
-  if (env.COS_REGISTRY === undefined || env.COS_REGISTRY === "d1") return false;
-  if (env.COS_REGISTRY !== "postgres") {
-    throw new OperatorError(
-      `COS_REGISTRY is "postgres" or unset, not ${JSON.stringify(env.COS_REGISTRY)}`,
-      503,
-    );
-  }
-  if (!env.HYPERDRIVE)
-    throw new OperatorError('COS_REGISTRY is "postgres" with no HYPERDRIVE binding', 503);
-  return true;
-}
-
-/** The registry as the writers read it: D1's binding, or the registry's schema on Postgres. */
-function registryOf(env: OperatorEnv): D1Database {
-  if (!onPostgres(env)) return env.REGISTRY;
-  return registryAsD1(registryDb(postgresOf(env)));
-}
-
+/** The fleet's database: refused unless the switch and its binding are both there. */
 function postgresOf(env: OperatorEnv) {
-  return hyperdriveConnection(env.HYPERDRIVE as HyperdriveLike);
+  if (env.COS_REGISTRY !== "postgres") {
+    throw new OperatorError(`COS_REGISTRY is not "postgres" (${JSON.stringify(env.COS_REGISTRY ?? null)})`, 503);
+  }
+  if (!env.HYPERDRIVE) throw new OperatorError('COS_REGISTRY is "postgres" with no HYPERDRIVE binding', 503);
+  return hyperdriveConnection(env.HYPERDRIVE);
+}
+
+/** The registry as the writers read it: the registry's schema. */
+function registryOf(env: OperatorEnv): D1Database {
+  return registryAsD1(registryDb(postgresOf(env)));
 }
 
 function bundled(deps: OperatorDeps): NonNullable<OperatorDeps["postgres"]> {
@@ -245,12 +181,11 @@ function postgresMigrationsOf(value: unknown): PostgresMigration[] {
 }
 
 /**
- * The actions of a fleet on Postgres (stage 67 step 11). The same names and answers as the D1
- * path's where the command is the same, so `cos` runs one flow; what has no meaning on Postgres
- * (a place, a bookmark, a restore) is refused with what to do instead. Returns undefined for an
- * action that is the same on both (the shared stores, the workspace, the exports bucket).
+ * The actions on a client's database (stage 67 step 11); what has no meaning on Postgres (a place,
+ * a bookmark, a restore) is refused with what to do instead. Returns undefined for an action on the
+ * shared stores, the workspace or the exports bucket.
  */
-async function actOnPostgres(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<unknown> {
+async function actOnDatabase(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<unknown> {
   const connection = postgresOf(env);
   switch (body.action) {
     case "health":
@@ -373,95 +308,17 @@ async function actOnPostgres(env: OperatorEnv, body: Body, deps: OperatorDeps): 
 
 /** What the operator's Worker is given beside its env: what packages/db cannot import itself. */
 export interface OperatorDeps {
-  /** packages/core `rebuildRecordViews`: a database's views from the host's own definitions. */
-  rebuildRecordViews?(
-    db: D1Database,
-    coreViews: { name: string; sql: string }[],
-  ): Promise<{ views: number; formulaErrors: number }>;
   /**
-   * A fleet on Postgres (stage 67 step 11): the baseline a client's schema is made from and the
-   * registry's `registry.sql`, bundled into the operator's Worker (apps/operator
-   * `postgres-files.ts`) because a Worker reads no file.
+   * The baseline a client's schema is made from and the registry's `registry.sql`, bundled into
+   * the operator's Worker (apps/operator `postgres-files.ts`) because a Worker reads no file.
    */
   postgres?: { baseline: PostgresBaseline; registrySql: string };
 }
 
 async function act(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<unknown> {
-  if (onPostgres(env)) {
-    const answer = await actOnPostgres(env, body, deps);
-    if (answer !== undefined) return answer;
-    if (body.action === "remove-client" || body.action === "prepare-database") {
-      throw new OperatorError("no such action", 404);
-    }
-  } else if (body.action === "remove-client" || body.action === "prepare-database") {
-    throw new OperatorError(`${body.action} is for a fleet on Postgres`, 404);
-  }
+  const answer = await actOnDatabase(env, body, deps);
+  if (answer !== undefined) return answer;
   switch (body.action) {
-    case "health":
-      return { ok: true, environment: env.COS_HOST_ENVIRONMENT ?? null };
-    case "level": {
-      const client = await clientOf(env, body.client);
-      return (await stubOf(env, client.id).level()) as MigrationLevel;
-    }
-    case "place": {
-      const client = await clientOf(env, body.client);
-      const hint = client.locationHint ?? undefined;
-      const db = env.CLIENT_DB.get(
-        env.CLIENT_DB.idFromName(client.id),
-        hint ? { locationHint: hint } : undefined,
-      );
-      return db.place(hint);
-    }
-    case "migrate": {
-      const client = await clientOf(env, body.client);
-      const migrations = migrationsOf(body.migrations);
-      return (await stubOf(env, client.id).migrateAndReport(migrations)) as MigrationReport;
-    }
-    case "bookmark": {
-      const client = await clientOf(env, body.client);
-      return { bookmark: await stubOf(env, client.id).bookmark() };
-    }
-    case "restore": {
-      const client = await clientOf(env, body.client);
-      if (typeof body.bookmark !== "string") throw new OperatorError("a bookmark is needed");
-      return restoreClientDb(env.CLIENT_DB, client.id, body.bookmark);
-    }
-    case "query": {
-      // Reads only: the update's checks of a client's own extensions, an export's counts.
-      const client = await clientOf(env, body.client);
-      if (typeof body.sql !== "string" || !provablyReadOnly([{ sql: body.sql }])) {
-        throw new OperatorError("only a statement that provably reads is run here");
-      }
-      const params = Array.isArray(body.params) ? body.params : [];
-      const { results } = await clientDatabase(env.CLIENT_DB, client.id)
-        .prepare(body.sql)
-        .bind(...params)
-        .all();
-      return { results };
-    }
-    case "export-db-part": {
-      const client = await clientOf(env, body.client);
-      const key = exportKeyOf(client, body.exportKey);
-      const { part, next } = await exportPart(
-        clientDatabase(env.CLIENT_DB, client.id),
-        (body.cursor as ExportCursor | null) ?? null,
-        { hold: clientDbHold(env.CLIENT_DB as unknown as DurableObjectNamespace, client.id) },
-      );
-      const text = JSON.stringify(part);
-      const bytes = encoder.encode(text);
-      const path = `${key}/database/${String(part.index).padStart(6, "0")}.json`;
-      await env.EXPORTS.put(path, bytes);
-      return {
-        index: part.index,
-        last: part.last,
-        statements: part.statements.length,
-        sha256: await sha256Hex(bytes.buffer as ArrayBuffer),
-        path,
-        next,
-        ...(part.counts ? { counts: part.counts } : {}),
-        ...(part.source ? { source: part.source } : {}),
-      };
-    }
     case "export-files-page": {
       const client = await clientOf(env, body.client);
       const key = exportKeyOf(client, body.exportKey);
@@ -545,59 +402,9 @@ async function act(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<un
         next: listed.truncated ? listed.cursor : null,
       };
     }
-    case "import-db-part": {
-      const client = await clientOf(env, body.client);
-      const migrations = migrationsOf(body.migrations);
-      return importPart(clientDatabase(env.CLIENT_DB, client.id), body.part as ExportPart, {
-        expectedSchema: await importExpectation(env, migrations),
-        skipViews: true,
-      });
-    }
-    case "rebuild-views": {
-      // After an import (review of #526, N3): the database's views from the host's own
-      // definitions: the core views its migrations make, then the record views of its extensions.
-      const client = await clientOf(env, body.client);
-      if (!deps.rebuildRecordViews) {
-        throw new OperatorError("this operator's Worker cannot make record views", 501);
-      }
-      const migrations = migrationsOf(body.migrations);
-      const db = clientDatabase(env.CLIENT_DB, client.id);
-      const { results } = await db
-        .prepare("SELECT name FROM core_migrations ORDER BY id")
-        .all<{ name: string }>();
-      const name = `${REFERENCE_PREFIX}${crypto.randomUUID()}`;
-      let coreViews: { name: string; sql: string }[];
-      try {
-        const core = await migrationsSchema(
-          clientDatabase(env.CLIENT_DB, name),
-          migrations,
-          results.map((r) => r.name),
-        );
-        coreViews = core
-          .filter((r) => r.type === "view" && r.sql)
-          .map((r) => ({ name: r.name, sql: r.sql as string }));
-      } finally {
-        await stubOf(env, name)
-          .erase()
-          .catch(() => {});
-      }
-      return deps.rebuildRecordViews(db, coreViews);
-    }
-    case "requeue-embeddings": {
-      // After an import: the search index is the client's namespace, empty here, so every record
-      // the export had embedded is queued again and the host's embeddings tick rebuilds it.
-      const client = await clientOf(env, body.client);
-      const db = clientDatabase(env.CLIENT_DB, client.id);
-      const [queued] = await db.batch(requeueEmbeddings(db, new Date().toISOString()));
-      return { queued: Number(queued?.meta.changes ?? 0) };
-    }
     case "secrets-export": {
       const client = await clientOf(env, body.client);
       return exportClientSecrets({ ...env, REGISTRY: registryOf(env) }, client);
-    }
-    case "erase-db": {
-      const client = await clientOf(env, body.client);
-      return stubOf(env, client.id).erase();
     }
     case "files-delete-page": {
       const client = await clientOf(env, body.client);
@@ -633,22 +440,6 @@ async function act(env: OperatorEnv, body: Body, deps: OperatorDeps): Promise<un
     default:
       throw new OperatorError("no such action", 404);
   }
-}
-
-/**
- * The statements that queue every embedded record again and forget the vectors it had (stage 66
- * step 7): what an imported database needs, whose search index is new and empty. The embeddings
- * tick (packages/core `drainEmbeddingQueue`) then embeds each one into the index it has now.
- */
-export function requeueEmbeddings(db: D1Database, now: string): D1PreparedStatement[] {
-  return [
-    db
-      .prepare(
-        "INSERT OR IGNORE INTO core_embedding_queue (object_type, record_id, queued_at) SELECT object_type, record_id, ? FROM core_embedding",
-      )
-      .bind(now),
-    db.prepare("DELETE FROM core_embedding"),
-  ];
 }
 
 /** The runner's `WorkspaceTransfer`, or a refusal naming what to do when it is not bound. */

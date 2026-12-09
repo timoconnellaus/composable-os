@@ -1,5 +1,3 @@
-import type { Migration } from "../src/migrate.ts";
-
 declare global {
   /** Vite's glob import: the test that reads the Workers' source (secrets-unreachable). */
   interface ImportMeta {
@@ -11,14 +9,14 @@ declare global {
 
   namespace Cloudflare {
     interface Env {
-      DB: D1Database;
-      REGISTRY: D1Database;
       BLOBS: R2Bucket;
+      EXPORTS: R2Bucket;
       OAUTH_KV: KVNamespace;
-      TEST_MIGRATIONS: Migration[];
-      REGISTRY_MIGRATIONS: Migration[];
       WORKER_ENV_NAMES: string[];
-      /** The local Postgres, in the Postgres suites (vitest.postgres.config.ts, stage 67). */
+      TEST_PROPS_KEY: string;
+      /** Empty Durable Objects, for what a client may reach of a namespace (testing/vitest.ts). */
+      PROBE: DurableObjectNamespace;
+      /** The local Postgres (testing/postgres-url.ts). */
       HYPERDRIVE: Hyperdrive;
     }
   }
@@ -30,3 +28,5 @@ declare module "vitest" {
     slowPostgresUrl: string;
   }
 }
+
+export {};

@@ -37,11 +37,9 @@ import { postgresRegistryOf, registryKind } from "./registry-kind.ts";
 
 /** What cos-front is bound to on a fleet deployment (and nothing else). */
 export interface FrontEnv {
-  /** The host's registry (ADR 0613): hostnames and clients, no client's records. */
-  REGISTRY?: D1Database;
   /**
-   * The fleet's Postgres database, whose `registry` schema is the registry when `COS_REGISTRY` is
-   * `"postgres"` (stage 67 step 10); then REGISTRY is not bound (`registryKind` fails closed).
+   * The fleet's Postgres database, whose `registry` schema is the host's registry (ADR 0613):
+   * hostnames and clients, no client's records. Read with `COS_REGISTRY = "postgres"`.
    */
   HYPERDRIVE?: Hyperdrive;
   COS_REGISTRY?: string;
@@ -142,24 +140,16 @@ export async function lookUpWebHostname(
 }
 
 /**
- * The registry's row for a verified web hostname: on D1 (REGISTRY) or Postgres (`COS_REGISTRY`).
- * A deployment with neither, or with both, throws: `frontFetch` answers "being updated".
+ * The registry's row for a verified web hostname. A deployment with no registry throws:
+ * `frontFetch` answers "being updated".
  */
 async function webHostnameRow(
   env: FrontEnv,
   hostname: string,
   options: { registrySchema?: string },
 ): Promise<WebHostnameRow | null> {
-  const kind = registryKind(env);
-  if (kind === "postgres") {
-    return readPostgresWebHostname(postgresRegistryOf(env, options), hostname);
-  }
-  if (!env.REGISTRY) throw new Error("no registry bound");
-  return env.REGISTRY.prepare(
-    "SELECT h.client AS client, c.environment AS environment, c.status AS status FROM registry_hostnames h JOIN registry_clients c ON c.id = h.client WHERE h.hostname = ? AND h.surface = 'web' AND h.verified = 1",
-  )
-    .bind(hostname)
-    .first<WebHostnameRow>();
+  if (registryKind(env) === null) throw new Error("no registry bound");
+  return readPostgresWebHostname(postgresRegistryOf(env, options), hostname);
 }
 
 // --- The holding page (this step's only target) ---------------------------------------------
@@ -237,10 +227,12 @@ export async function frontFetch(
   request: Request,
   env: FrontEnv,
   target: WebTarget = holdingPage,
+  /** `registrySchema`: for tests, a registry schema of their own. */
+  options: { registrySchema?: string } = {},
 ): Promise<Response> {
   let lookup: FrontLookup;
   try {
-    lookup = await lookUpWebHostname(env, new URL(request.url).hostname);
+    lookup = await lookUpWebHostname(env, new URL(request.url).hostname, options);
   } catch (error) {
     // A registry failure is told as nothing about it: logged here, the same page to everyone.
     console.error("cos.front.registry_failed", (error as Error).message);

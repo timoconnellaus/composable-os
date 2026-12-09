@@ -3,11 +3,10 @@
 // settings come from the registry, and each shared binding is in it only through a wrapper that
 // reaches that client's part alone. Everything below an entry reads `env` as it does today.
 //
-// With no registry bound (no REGISTRY), the deployment serves one client, as every deployment
-// did before stage 66: the client's environment IS the real `env`, `DB` is its D1 binding, and
-// nothing here is read. A self-hosted install and a client in its own account run that way. On
-// Postgres (`COS_DATABASE = "postgres"`, stage 67 step 12) it is the real `env` with `DB` the
-// handle for its one schema (`singleClientEnv`).
+// With no registry (no `COS_REGISTRY`), the deployment serves one client, as every deployment
+// did before stage 66: the client's environment is the real `env` with `DB` the handle for its
+// one schema (`singleClientEnv`). A self-hosted install and a client in its own account run that
+// way.
 //
 // On a many-client host, refusal is the default: an environment is handed out only with
 // `served: true`, for a client the registry has, of this deployment's environment, `active`,
@@ -61,8 +60,6 @@ import {
   isClientId,
   isSchemaBehind,
   type RegistrySnapshot,
-  readRegistry,
-  readRegistryStamp,
 } from "./registry.ts";
 import {
   fleetConnection,
@@ -77,7 +74,6 @@ import {
   type OpeningKeyring,
   openClientSecrets,
   openingKeyringOf,
-  SECRET_ROWS_SQL,
   type SecretRow,
 } from "./registry-secrets.ts";
 
@@ -95,7 +91,7 @@ export {
   withOAuthHelpers,
 };
 
-/** One client, or many: whether REGISTRY is bound, or the registry is on Postgres. */
+/** One client, or many: whether the deployment has a registry. */
 export type HostMode = "single" | "many";
 
 /** The value of `COS_DATABASE` that puts a single-client deployment on Postgres. */
@@ -105,11 +101,11 @@ export const POSTGRES_DATABASE = "postgres";
 const singleOnPostgres = new WeakMap<object, object>();
 
 /**
- * A single-client deployment's environment: the real `env` unchanged on D1; on Postgres
- * (`COS_DATABASE = "postgres"`, stage 67 step 12) the real `env` with `DB` the handle for its one
- * schema (`COS_SCHEMA`) through HYPERDRIVE, the same object for every request of the isolate (auth's
- * caches are keyed by it). Fails closed on a deployment that says it is on Postgres and cannot be,
- * or that has a D1 `DB` bound too: one database, never two.
+ * A single-client deployment's environment (`COS_DATABASE = "postgres"`): the real `env` with `DB`
+ * the handle for its one schema (`COS_SCHEMA`) through HYPERDRIVE, the same object for every
+ * request of the isolate (auth's caches are keyed by it). The real `env` unchanged without
+ * `COS_DATABASE` (a host of many clients, whose directory builds each client's). Fails closed on a
+ * deployment that cannot reach its database, or that has a `DB` bound too: one database, never two.
  */
 export function singleClientEnv<E extends object>(env: E): E {
   const bindings = env as Partial<HostBindings> & { DB?: unknown };
@@ -126,7 +122,7 @@ export function singleClientEnv<E extends object>(env: E): E {
   }
   if (!bindings.COS_SCHEMA) throw new Error("COS_DATABASE is postgres without COS_SCHEMA");
   if (bindings.DB !== undefined) {
-    throw new Error("COS_DATABASE is postgres and a D1 DB is bound: a host has one database");
+    throw new Error("COS_DATABASE is postgres and a DB is bound: a host has one database");
   }
   const connection = hyperdriveConnection(bindings.HYPERDRIVE, {
     onError: (error) => console.warn(`a Postgres connection ended: ${error.message}`),
@@ -139,7 +135,7 @@ export function singleClientEnv<E extends object>(env: E): E {
     (database) => buildDraftEnvironment(built, { database, client: null }),
   );
   // Extensible, as the real `env` the runtime gives is: the OAuth library adds its helpers to the
-  // environment it is handed (`OAUTH_PROVIDER`), as it does to a single client's on D1. Its
+  // environment it is handed (`OAUTH_PROVIDER`). Its
   // database and preview copy are fixed: nothing replaces the one database.
   const built = { ...env } as E;
   for (const [name, value] of [
@@ -158,18 +154,7 @@ export function singleClientEnv<E extends object>(env: E): E {
 }
 
 export function hostMode(env: object): HostMode {
-  const bindings = env as Partial<HostBindings>;
-  const kind = registryKind(env);
-  if (kind === null) return "single";
-  if (kind === "postgres") return "many";
-  // Fail closed: a registry with nowhere to open clients' databases is a broken deployment,
-  // never a reason to serve every client from the one D1 database.
-  if (!bindings.CLIENT_DB_QUERIES) {
-    throw new Error(
-      "REGISTRY is bound without CLIENT_DB_QUERIES: no client's database can be opened",
-    );
-  }
-  return "many";
+  return registryKind(env) === null ? "single" : "many";
 }
 
 /** The deployment's own environment, from `COS_HOST_ENVIRONMENT`; required on a many-client host. */
@@ -206,26 +191,15 @@ export type HostnameAdmission<E> =
 
 // --- The directory: the registry as a host reads it ----------------------------------------
 
-/** How a directory reads its registry, on D1 or on Postgres. */
+/** How a directory reads its registry. */
 interface RegistryReader {
   stamp(): Promise<string>;
   snapshot(): Promise<RegistrySnapshot>;
   secretRows(client: ClientId): Promise<readonly SecretRow[]>;
-  /** The client's database, on Postgres (its schema's handle); null on D1 (cos-client-db). */
-  database(client: ClientId): CrmDb | null;
-  /** Its preview copy, a schema beside its own, on Postgres; null on D1 (cos-client-db's). */
-  copy(client: ClientId): SchemaPreviewCopy | null;
-}
-
-function d1Registry(registry: D1Database): RegistryReader {
-  return {
-    stamp: () => readRegistryStamp(registry),
-    snapshot: () => readRegistry(registry),
-    secretRows: async (client) =>
-      (await registry.prepare(SECRET_ROWS_SQL).bind(client).all<SecretRow>()).results,
-    database: () => null,
-    copy: () => null,
-  };
+  /** The client's database: its schema's handle. */
+  database(client: ClientId): CrmDb;
+  /** Its preview copy, a schema beside its own. */
+  copy(client: ClientId): SchemaPreviewCopy;
 }
 
 function postgresRegistry(env: HostBindings, options: ClientDirectoryOptions): RegistryReader {
@@ -298,12 +272,9 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
   #warnedNoRoot = false;
 
   constructor(env: E, options: ClientDirectoryOptions = {}) {
-    if (hostMode(env) !== "many") throw new Error("No REGISTRY binding: one client, no directory");
+    if (hostMode(env) !== "many") throw new Error("No registry: one client, no directory");
     this.#env = env;
-    this.#registry =
-      registryKind(env) === "postgres"
-        ? postgresRegistry(env, options)
-        : d1Registry(env.REGISTRY as D1Database);
+    this.#registry = postgresRegistry(env, options);
     this.#environment = hostEnvironment(env);
     // One clear failure where the directory is made, not one per request: a callback hostname
     // that is not canonical (upper case, a port) is a broken deployment (step 7 checks it first).
@@ -320,8 +291,7 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
     this.#refreshMs = options.refreshMs ?? REGISTRY_REFRESH_MS;
     this.#now = options.now ?? Date.now;
     this.#codeSchemaVersion =
-      options.codeSchemaVersion ??
-      expectedSchemaVersion(registryKind(env) === "postgres" ? "postgres" : "d1");
+      options.codeSchemaVersion ?? expectedSchemaVersion("postgres");
   }
 
   /** The schema version a client's database must be at to be served (`isSchemaBehind`). */
@@ -402,8 +372,8 @@ export class ClientDirectory<E extends HostBindings = HostBindings> {
         ? { addresses: snapshot.addresses.get(record.id) as ClientAddresses }
         : {}),
       senderDomains: snapshot.senderDomains.get(record.id) ?? [],
-      ...(database ? { database } : {}),
-      ...(copy ? { copy } : {}),
+      database,
+      copy,
     }) as E;
     // Two requests may build at once: the first one kept is every later request's. One built
     // from a registry read since replaced serves its own request and is not kept.

@@ -5,18 +5,18 @@
 import { fileURLToPath } from "node:url";
 import { defineWorkersTestConfig } from "@composable-os/config/vitest";
 import { postgresSuite } from "@composable-os/db/testing/postgres-suite";
-import { clientDbSetupFiles, withClientDb } from "@composable-os/db/testing/vitest";
+import { postgresSetupFiles, withPostgres } from "@composable-os/db/testing/vitest";
 
 export default postgresSuite(
   defineWorkersTestConfig({
     include: ["test/**/*.test.ts", "test-postgres/**/*.test.ts"],
     workers: async () => ({
-      miniflare: await withClientDb({
+      miniflare: withPostgres({
         compatibilityDate: "2026-10-01",
         compatibilityFlags: ["nodejs_compat"],
       }),
     }),
-    setupFiles: clientDbSetupFiles([]),
+    setupFiles: postgresSetupFiles([]),
   }),
   { root: fileURLToPath(new URL(".", import.meta.url)) },
 );

@@ -3,12 +3,11 @@
 // another environment's, staff or desk hostname, and anything under the fleet's registrable
 // domain, the same 404 reaching no client (criterion 8); a paused client "being updated"; headers
 // that could name a client never reach the target; and every answer carries the security headers.
-import { env } from "cloudflare:workers";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type FrontClient,
   type FrontEnv,
-  frontFetch,
+  frontFetch as frontFetchOf,
   holdingPage,
   isClientNamingHeader,
   ownPagePolicy,
@@ -16,17 +15,23 @@ import {
 } from "../src/front.ts";
 import {
   emptyRegistry,
+  fleetHost,
   insertClient,
   insertHostname,
   migrateRegistry,
+  registry,
+  registrySchema,
 } from "./registry-fixtures.ts";
 
-const registry = (env as unknown as { REGISTRY: D1Database }).REGISTRY;
 const front: FrontEnv = {
-  REGISTRY: registry,
+  ...fleetHost,
   COS_HOST_ENVIRONMENT: "live",
   COS_FLEET_DOMAIN: "fleet.example",
 };
+
+/** cos-front over this file's registry schema. */
+const frontFetch = (request: Request, env: FrontEnv, target: WebTarget = holdingPage) =>
+  frontFetchOf(request, env, target, { registrySchema });
 
 beforeAll(async () => {
   await migrateRegistry();
@@ -224,16 +229,11 @@ describe("cos-front with two clients", () => {
   });
 
   it("answers a registry failure with nothing about it", async () => {
-    const broken: FrontEnv = {
-      ...front,
-      REGISTRY: {
-        prepare() {
-          throw new Error("D1_ERROR: secret detail");
-        },
-      } as unknown as D1Database,
-    };
-    const response = await frontFetch(get("https://www.gym-a.example/"), broken);
+    // A registry schema that is not there: the database's error names the relation.
+    const response = await frontFetchOf(get("https://www.gym-a.example/"), front, holdingPage, {
+      registrySchema: "no_such_registry",
+    });
     expect(response.status).toBe(503);
-    expect(await response.text()).not.toContain("secret detail");
+    expect(await response.text()).not.toContain("registry_hostnames");
   });
 });

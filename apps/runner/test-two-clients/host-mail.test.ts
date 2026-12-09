@@ -25,8 +25,7 @@ import {
   signInMailState,
   staffInviteEmail,
 } from "@composable-os/core";
-import { createCrmDb, type Migration } from "@composable-os/db";
-import type { ClientDb } from "@composable-os/db/client-db";
+import { createCrmDb } from "@composable-os/db";
 import { environmentFor, REGISTRY_REFRESH_MS } from "@composable-os/db/client-environment";
 import type { ClientId } from "@composable-os/db/registry";
 import { addSenderDomain, verifySenderDomain } from "@composable-os/db/registry-senders";
@@ -46,10 +45,7 @@ import { extensionHost } from "../src/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 
 const host = env as unknown as Env & {
-  REGISTRY: D1Database;
   TEST_EMAIL_OUTBOX: { list(): Promise<OutboxMessage[]> };
-  OPERATOR_CLIENT_DB: DurableObjectNamespace<ClientDb>;
-  TEST_MIGRATIONS: Migration[];
 };
 
 interface OutboxMessage {

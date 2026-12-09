@@ -5,38 +5,13 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
-import { type ClientDbCaller, clientDbCallerProps } from "../src/client-proofs.ts";
 import { postgresUrl } from "./postgres-url.ts";
-
-/** The variable and the value that switch a suite to a client's database. */
-export const TEST_DB_VAR = "COS_TEST_DB";
-export const CLIENT_DB_MODE = "client-db";
-
-/** The auxiliary Worker the suites' `ClientDb` runs in. */
-export const CLIENT_DB_TEST_WORKER = "cos-client-db-test";
 
 /**
  * The suites' props key (a deployment's is a long random secret of the operator's, #515, S4): the
- * host's Workers and cos-client-db hold the same one. The one before a rotation, still accepted.
+ * host's Workers hold it (client-proofs.ts).
  */
 export const TEST_PROPS_KEY = "suites-props-key-0123456789abcdef-0123456789";
-export const TEST_PROPS_KEY_PREVIOUS = "suites-props-key-before-0123456789abcdef-01";
-
-/**
- * A host Worker's binding to the query path of every client's database, as the deploy engine
- * writes it (`CLIENT_DB_QUERIES`, with the caller's props and the host's proof; #515, S1).
- */
-export function clientDbQueriesBinding(
-  caller: ClientDbCaller = "cos-app",
-  worker = CLIENT_DB_TEST_WORKER,
-) {
-  return {
-    name: worker,
-    entrypoint: "ClientDbQueries",
-    props: clientDbCallerProps(TEST_PROPS_KEY, "live", caller),
-  };
-}
 
 /** The setup file that puts the file's schema where `env.DB` is. */
 export const POSTGRES_SETUP_FILE = fileURLToPath(
@@ -53,28 +28,6 @@ export const TWO_CLIENTS_GLOBAL_SETUP = fileURLToPath(
   new URL("./two-clients-postgres-setup.ts", import.meta.url).href,
 );
 
-/** The setup file that swaps `env.DB`; it runs before the suite's own setup files. */
-export const CLIENT_DB_SETUP_FILE = fileURLToPath(
-  new URL("./use-client-db.ts", import.meta.url).href,
-);
-
-let bundled: Promise<string> | undefined;
-
-/** testing/client-db-worker.ts as one module, built once per run. */
-function clientDbWorkerScript(): Promise<string> {
-  bundled ??= build({
-    entryPoints: [fileURLToPath(new URL("./client-db-worker.ts", import.meta.url).href)],
-    bundle: true,
-    format: "esm",
-    platform: "neutral",
-    target: "es2022",
-    external: ["cloudflare:*"],
-    write: false,
-    logLevel: "error",
-  }).then((result) => result.outputFiles[0]?.text ?? "");
-  return bundled;
-}
-
 interface MiniflareLike {
   durableObjects?: Record<string, unknown>;
   workers?: unknown[];
@@ -82,7 +35,7 @@ interface MiniflareLike {
 }
 
 /** The suite's Miniflare options with the `HYPERDRIVE` binding to the local Postgres. */
-export async function withClientDb<T extends MiniflareLike>(miniflare: T): Promise<T> {
+export function withPostgres<T extends MiniflareLike>(miniflare: T): T {
   const hyperdrives = (miniflare as { hyperdrives?: Record<string, string> }).hyperdrives;
   return { ...miniflare, hyperdrives: { ...hyperdrives, HYPERDRIVE: postgresUrl() } };
 }
@@ -103,101 +56,50 @@ export function twoClientPostgresUrl(): string {
 }
 
 /**
- * A two-client suite's Miniflare options as a fleet on Postgres has them: no `REGISTRY` D1,
- * `COS_REGISTRY = "postgres"` and a `HYPERDRIVE` binding to the run's database
- * (`twoClientPostgresUrl`).
+ * A two-client suite's Miniflare options as a fleet on Postgres has them: `COS_REGISTRY =
+ * "postgres"` and a `HYPERDRIVE` binding to the run's database (`twoClientPostgresUrl`).
  */
 export function twoClientRegistry<T extends MiniflareLike>(miniflare: T): T {
-  const d1 = miniflare.d1Databases as string[] | undefined;
   const bindings = (miniflare as { bindings?: Record<string, unknown> }).bindings;
   const hyperdrives = (miniflare as { hyperdrives?: Record<string, string> }).hyperdrives;
   return {
     ...miniflare,
-    d1Databases: (d1 ?? []).filter((name) => name !== "REGISTRY"),
     bindings: { ...bindings, COS_REGISTRY: "postgres" },
     hyperdrives: { ...hyperdrives, HYPERDRIVE: twoClientPostgresUrl() },
   };
 }
 
-/**
- * A Worker shaped as `cos-client-db` (apps/client-db) is, named `name`: `ClientDb` and the
- * query-only entrypoint `ClientDbQueries`, for a suite or a Worker that binds them by script name
- * (the proof Worker's tests use it as its `cos-client-db-proof-db`).
- */
-export async function clientDbWorker(name = CLIENT_DB_TEST_WORKER) {
-  return {
-    name,
-    modules: [
-      { type: "ESModule" as const, path: "client-db.mjs", contents: await clientDbWorkerScript() },
-    ],
-    compatibilityDate: "2026-10-01",
-    compatibilityFlags: ["nodejs_compat"],
-    durableObjects: { CLIENT_DB: { className: "ClientDb", useSQLite: true } },
-    // cos-client-db's own copy of the props key, and the one before (deploy engine, step 7).
-    bindings: {
-      COS_PROPS_KEY: TEST_PROPS_KEY,
-      COS_PROPS_KEY_PREVIOUS: TEST_PROPS_KEY_PREVIOUS,
-      // Its environment, bound into every proof it accepts (review of #520, M4).
-      COS_HOST_ENVIRONMENT: "live",
-    },
-  };
-}
-
-/** `miniflare` with a `CLIENT_DB` binding to `ClientDb`, whatever the suite runs on. */
-export async function addClientDb<T extends MiniflareLike>(miniflare: T): Promise<T> {
-  return {
-    ...miniflare,
-    durableObjects: {
-      ...miniflare.durableObjects,
-      CLIENT_DB: { className: "ClientDb", scriptName: CLIENT_DB_TEST_WORKER, useSQLite: true },
-    },
-    workers: [...(miniflare.workers ?? []), await clientDbWorker()],
-  };
-}
-
-/**
- * The operator's binding to every client's database in the two-client suites: the raw namespace,
- * for the test helpers that stand in for step 7's operator commands (`migrate`). Never named
- * `CLIENT_DB`, so the Worker under test holds what production gives it: the query path only.
- */
-export const OPERATOR_CLIENT_DB = "OPERATOR_CLIENT_DB";
-
-/**
- * `miniflare` as a many-client host's Worker binds `cos-client-db` (stage 66 step 2): the
- * query-only service `CLIENT_DB_QUERIES` (entrypoint `ClientDbQueries`), and for the suite's
- * operator stand-ins the raw namespace as `OPERATOR_CLIENT_DB`.
- */
-export async function addClientDbService<T extends MiniflareLike>(
-  miniflare: T,
-  caller: ClientDbCaller = "cos-app",
-): Promise<T> {
-  const services = (miniflare as { serviceBindings?: Record<string, unknown> }).serviceBindings;
-  return {
-    ...miniflare,
-    durableObjects: {
-      ...miniflare.durableObjects,
-      [OPERATOR_CLIENT_DB]: {
-        className: "ClientDb",
-        scriptName: CLIENT_DB_TEST_WORKER,
-        useSQLite: true,
-      },
-    },
-    serviceBindings: {
-      ...services,
-      CLIENT_DB_QUERIES: clientDbQueriesBinding(caller),
-    },
-    bindings: {
-      ...(miniflare as { bindings?: Record<string, unknown> }).bindings,
-      // The host's props key: it signs each call's proof of its client (client-proofs.ts).
-      COS_PROPS_KEY: TEST_PROPS_KEY,
-    },
-    workers: [...(miniflare.workers ?? []), await clientDbWorker()],
-  };
-}
-
 /** The suite's setup files, after the one that gives each test file its own schema. */
-export function clientDbSetupFiles(setupFiles: string[]): string[] {
-  return [POSTGRES_SETUP_FILE, ...setupFiles.filter((file) => !/apply-migrations\.ts$/.test(file))];
+export function postgresSetupFiles(setupFiles: string[]): string[] {
+  return [POSTGRES_SETUP_FILE, ...setupFiles];
+}
+
+/** A Durable Object class for the suites that need a namespace and nothing in it (bindings). */
+const PROBE_WORKER = "cos-probe-objects";
+
+/**
+ * `miniflare` with `PROBE`, a namespace of Durable Objects that each keep one value, in an
+ * auxiliary Worker: for the tests of what a client may reach of a namespace (client-bindings.test.ts).
+ */
+export function addProbeObjects<T extends MiniflareLike>(miniflare: T): T {
+  return {
+    ...miniflare,
+    durableObjects: {
+      ...miniflare.durableObjects,
+      PROBE: { className: "Probe", scriptName: PROBE_WORKER },
+    },
+    workers: [
+      ...(miniflare.workers ?? []),
+      {
+        name: PROBE_WORKER,
+        modules: true,
+        script:
+          'import { DurableObject } from "cloudflare:workers"; export class Probe extends DurableObject { async keep(value) { await this.ctx.storage.put("value", value); } async kept() { return (await this.ctx.storage.get("value")) ?? null; } } export default { fetch: () => new Response("") };',
+        compatibilityDate: "2026-10-01",
+        durableObjects: { PROBE: { className: "Probe" } },
+      },
+    ],
+  };
 }
 
 /** JSONC → JSON: drops // and /* comments outside strings, and trailing commas. */

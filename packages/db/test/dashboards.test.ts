@@ -1,7 +1,8 @@
 // The Overview dashboard on Postgres (stage 67 step 8, acceptance criterion 10 for core's own
 // dashboard): every widget's SQL, as Postgres runs it (overview.ts's, with overview-postgres.ts's
-// ports), passes the query SQL validator and returns, through the query reader, exactly the rows
-// overview.ts's SQLite SQL returns on D1 over the same records, for anyone and for one owner. The
+// ports), passes the query SQL validator and returns, through the query reader, the rows
+// overview.ts's SQLite SQL returned on D1 over the same records (held in the snapshot since the
+// switch, stage 67 step 14), for anyone and for one owner. The
 // packs' dashboards read extension views that exist on Postgres only once step 7 makes them
 // (packages/db/postgres/README.md, "Query SQL" lists each with what it needs).
 import { env } from "cloudflare:workers";
@@ -14,7 +15,6 @@ import {
   PACK_POSTGRES_SQL,
 } from "../../core/src/dashboards/overview-postgres.ts";
 import type { CrmDb } from "../src/handle.ts";
-import { applyMigrations } from "../src/migrate.ts";
 import {
   clientDatabase,
   createClientSchema,
@@ -176,7 +176,6 @@ const PERIOD = {
 beforeAll(async () => {
   await createClientSchema(connection, "dash", baseline(), { prefix });
   pg = clientDatabase(connection, "dash", { prefix });
-  await applyMigrations(env.DB, env.TEST_MIGRATIONS);
   for (const [table, columns, rows] of FIXTURE) {
     const list = columns.join(", ");
     await pg.batch(
@@ -187,13 +186,6 @@ beforeAll(async () => {
         ),
       ),
     );
-    await env.DB.batch(
-      rows.map((row) =>
-        env.DB.prepare(
-          `INSERT INTO ${table} (${list}) VALUES (${columns.map(() => "?").join(", ")})`,
-        ).bind(...row),
-      ),
-    );
   }
 }, 180_000);
 
@@ -201,7 +193,7 @@ afterAll(async () => {
   await dropClientSchema(connection, "dash", { prefix });
 });
 
-const sqliteWidgets = OVERVIEW_DASHBOARD.spec.widgets.filter((w) => w.sql);
+const widgets = OVERVIEW_DASHBOARD.spec.widgets.filter((w) => w.sql);
 const postgresSql = (id: string) =>
   OVERVIEW_DASHBOARD_ON_POSTGRES.widgets.find((w) => w.id === id)?.sql ?? "";
 
@@ -215,29 +207,23 @@ describe("the Overview dashboard on Postgres", () => {
       "rec_task",
       "rec_user",
     ]);
-    for (const widget of sqliteWidgets) {
+    for (const widget of widgets) {
       const { text } = positional(postgresSql(widget.id), (n) => `$${n}`, {});
       expect(() => validateQuerySql(text, views), widget.id).not.toThrow();
     }
   });
 
   for (const owner of [null, "usr_1"]) {
-    for (const widget of sqliteWidgets) {
-      it(`${widget.id} returns SQLite's rows (owner: ${owner ?? "anyone"})`, async () => {
+    for (const widget of widgets) {
+      it(`${widget.id} returns the rows SQLite gave (owner: ${owner ?? "anyone"})`, async () => {
         const values = { ...PERIOD, owner };
-        const sqlite = positional(widget.sql ?? "", (n) => `?${n}`, values);
-        const expected = (
-          await env.DB.prepare(sqlite.text)
-            .bind(...sqlite.params)
-            .all<Record<string, unknown>>()
-        ).results;
         const postgres = positional(postgresSql(widget.id), (n) => `$${n}`, values);
         const result = await runQuerySql(pg, postgres.text, postgres.params as (string | null)[], {
           maxRows: 100,
           timeoutMs: 5000,
         });
-        expect(expected.length, "the fixture gives this widget rows").toBeGreaterThan(0);
-        expect(result.rows).toEqual(expected);
+        expect(result.rows.length, "the fixture gives this widget rows").toBeGreaterThan(0);
+        expect(result.rows).toMatchSnapshot();
       });
     }
   }

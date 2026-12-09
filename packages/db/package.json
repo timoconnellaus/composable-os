@@ -52,9 +52,8 @@
     "postinstall": "node scripts/schema-version.mjs",
     "build": "node scripts/schema-version.mjs",
     "typecheck": "node scripts/schema-version.mjs && tsc --noEmit",
-    "test": "node scripts/schema-version.mjs && vitest run && vitest run --config vitest.postgres.config.ts",
+    "test": "node scripts/schema-version.mjs && vitest run",
     "seed": "node scripts/seed.ts",
-    "test:postgres": "vitest run --config vitest.postgres.config.ts",
     "postgres:baseline": "node scripts/postgres-baseline/generate.ts"
   },
   "dependencies": {
