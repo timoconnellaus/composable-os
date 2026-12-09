@@ -7,8 +7,10 @@ export const fixture = {
   /** Frame 105369. */
   main: {
     exerciseName: "Back squat",
+    reps: 5,
+    load: "67.5",
     setTitle: "Set 3",
-    reps: "4",
+    reps2: "4",
     weight: 67.5,
     effort: "8",
     n: 3,

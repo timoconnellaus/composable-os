@@ -7,12 +7,12 @@
 // and not saved yet (no connection in the gym) are sent again when the app comes back or goes to
 // the background (`useUnsavedSets`).
 import { addDays, formatDay, plural, todayIn, weekOf } from "@composable-os/client";
-import {
-  type PastSession,
-  type PlannedSession,
-  type ProgramsHooks,
-  type ProgressOut,
-  type TodayOut,
+import type {
+  PastSession,
+  PlannedSession,
+  ProgramsHooks,
+  ProgressOut,
+  TodayOut,
 } from "@composable-os/pack-programs/client";
 import { useEffect } from "react";
 import { AppState } from "react-native";
@@ -56,7 +56,9 @@ export function trainingProps(
   const done = (progress?.assignments ?? []).reduce((sum, a) => sum + a.done, 0);
   return {
     empty: !main && coming.length === 0,
-    kicker: main ? ["Today", main.week !== null ? `week ${main.week}` : null].filter(Boolean).join(" · ") : "",
+    kicker: main
+      ? ["Today", main.week !== null ? `week ${main.week}` : null].filter(Boolean).join(" · ")
+      : "",
     sessionName: main?.name ?? "Session",
     line: main
       ? [plural(main.exercises.length, "exercise"), main.programTitle].filter(Boolean).join(" · ")
@@ -81,6 +83,8 @@ export function trainingProps(
       onPress: () => onOpen(s),
     })),
     detail4: plural(done, "session") + " done",
+    // The host does not say who programs the member yet (x.programs.today has no coach).
+    coachName: "Your coach",
     historyPress: onHistory,
     progressPress: onProgress,
   };

@@ -188,7 +188,9 @@ function PastSessionScreen({
         }}
       />
     );
-  return <PastSessionView {...pastSessionProps(detail.data, { onCorrect: setCorrecting, onBack })} />;
+  return (
+    <PastSessionView {...pastSessionProps(detail.data, { onCorrect: setCorrecting, onBack })} />
+  );
 }
 
 /** The three numbers a correction may change, as the person sets them. */
@@ -224,7 +226,12 @@ export function correctSetProps(
     setTitle: `${name}, set ${set.setNumber ?? 1}`,
     day: detail.session.date ?? "",
     n: set.setNumber ?? 1,
-    nativeBackHeaderBack: onBack,
+    reps: (timed ? set.actual.seconds : set.actual.reps) ?? 0,
+    load: set.actual.load ?? 0,
+    // A save the host refused says why, beside what was typed.
+    refused: Boolean(error),
+    reason: error ?? "",
+    loggedBack: onBack,
     steppers: [
       {
         id: "count",

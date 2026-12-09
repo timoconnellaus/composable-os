@@ -30,6 +30,7 @@ export interface TrainingViewProps {
   itemRows: TrainingViewItemRow[];
   itemRows2: TrainingViewItemRow2[];
   detail4: string;
+  coachName: string;
   nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
   historyPress: ComponentProps<typeof ItemRow>["onPress"];
   progressPress: ComponentProps<typeof ItemRow>["onPress"];
@@ -43,6 +44,7 @@ export function TrainingView({
   itemRows,
   itemRows2,
   detail4,
+  coachName,
   nativeHeroPress,
   historyPress,
   progressPress,
@@ -159,7 +161,7 @@ export function TrainingView({
               <View style={{ alignSelf: "stretch" }}>
                 <EmptyState
                   title={"No sessions this week" /* TODO-words */}
-                  line={"Tess Walker has not sent a program." /* TODO-words */}
+                  line={`${coachName} has not sent a program.` /* TODO-words */}
                 />
               </View>
             }

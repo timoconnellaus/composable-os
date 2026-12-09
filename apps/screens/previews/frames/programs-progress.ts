@@ -6,6 +6,7 @@ import type { ProgressViewProps } from "../../../../packs/programs/blocks/progra
 export const fixture = {
   /** Frame 106465. */
   main: {
+    since: "Since Mon 3 Aug",
     value: "14 of 16",
     value2: "1 of 3",
     itemRows: [

@@ -6,6 +6,7 @@ import type { TrainingViewProps } from "../../../../packs/programs/blocks/progra
 export const fixture = {
   /** Frame 105365. */
   main: {
+    coachName: "Tess Walker",
     kicker: "Today · week 6",
     line: "7 exercises · from Tess Walker",
     sessionName: "Lower strength and handstand line",
@@ -61,6 +62,7 @@ export const fixture = {
       },
     ],
     detail4: "14 sessions done",
+    coachName: "Tess Walker",
     empty: true,
   },
 } satisfies Record<string, Partial<TrainingViewProps>>;

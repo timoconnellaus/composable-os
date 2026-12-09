@@ -50,6 +50,13 @@ export function progressProps(
   return {
     value: `${sum((a) => a.done)} of ${sum((a) => a.sessions)}`,
     value2: `${thisWeek.filter((s) => s.state === "done").length} of ${thisWeek.length}`,
+    // The first session the member has: progress counts from there.
+    since: shortDay(
+      (week ?? []).reduce<string | null>(
+        (first, s) => (s.date !== null && (first === null || s.date < first) ? s.date : first),
+        null,
+      ),
+    ),
     trainingBack: onBack,
     itemRows: progress.exercises.map((e, i) => ({
       id: e.id,
@@ -136,7 +143,11 @@ export function ProgressScreen({
     ...(personId ? { personId } : {}),
   });
   if (exercise && history.data)
-    return <ExerciseProgressView {...exerciseProgressProps(history.data, { onBack: () => setExercise(null) })} />;
+    return (
+      <ExerciseProgressView
+        {...exerciseProgressProps(history.data, { onBack: () => setExercise(null) })}
+      />
+    );
   if (!progress.data || (exercise && history.error))
     return (
       <Screen title="Progress">

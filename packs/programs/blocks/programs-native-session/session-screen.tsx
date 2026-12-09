@@ -473,7 +473,9 @@ export function setProps(
     exerciseName,
     setTitle: `Set ${setNumber}`,
     n: setNumber,
-    reps: num(row.values[count]),
+    reps: "reps" in target ? Number(target.reps) || 0 : lengthOf(target),
+    load: target.load !== undefined ? String(target.load) : "",
+    reps2: num(row.values[count]),
     weight: withLoad ? num(row.values.load) : 0,
     effort: row.rpe ?? 0,
     nativeStepperLabel: count === "reps" ? "Reps" : "Seconds",
@@ -488,7 +490,7 @@ export function setProps(
     nativeStepperCaption3: "RPE",
     nativeStepperChange3: (v: number) =>
       log.dispatch({ type: "rpe", ...at, rpe: v > 0 ? v : null }),
-    nativeBackHeaderBack: onDone,
+    plannedBack: onDone,
     saveSetPress: () => {
       void log.flush();
       onDone();
