@@ -15,6 +15,7 @@ import { Separator } from "@composable-os/ui/components/separator";
 import { SpendingLimit } from "@composable-os/ui/components/spending-limit";
 import { Tabs, TabsList } from "@composable-os/ui/components/tabs";
 import { TimelineEntry } from "@composable-os/ui/components/timeline";
+import { EllipsisIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { InvoiceLines } from "../../../../packs/jobs/blocks/jobs-parts/invoice-lines";
 import { InvoiceParty } from "../../../../packs/jobs/blocks/jobs-parts/invoice-party";
@@ -106,7 +107,11 @@ export function InvoiceOverView({
                 {"Work done, invoice over the approved amount" /* TODO-words */}
               </Badge>
             }
-            actions={<Button className="w-9 shrink-0 h-9" variant="outline" size="icon"></Button>}
+            actions={
+              <Button className="w-9 shrink-0 h-9" variant="outline" size="icon">
+                <EllipsisIcon />
+              </Button>
+            }
             hasBanner={false}
           />
         )}
@@ -126,7 +131,11 @@ export function InvoiceOverView({
                 {"Job report sent, invoice to send" /* TODO-words */}
               </Badge>
             }
-            actions={<Button className="w-9 shrink-0 h-9" variant="outline" size="icon"></Button>}
+            actions={
+              <Button className="w-9 shrink-0 h-9" variant="outline" size="icon">
+                <EllipsisIcon />
+              </Button>
+            }
             hasBanner={false}
           />
         )}

@@ -581,8 +581,6 @@ export const fixture = {
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
-    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
-    title: "Hot water unit past repair, replace",
     recordTabs: [
       {
         id: "1",
@@ -616,6 +614,8 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    title: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     body: "No hot water at 6/30 Stanmore Rd since Thursday. Please attend. Not to exceed $500 without approval.",
@@ -687,8 +687,6 @@ export const fixture = {
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
     name3: "6/30 Stanmore Road, Stanmore",
     note3: "2 earlier jobs here",
-    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
-    title: "Hot water unit past repair, replace",
     recordTabs: [
       {
         id: "1",
@@ -722,6 +720,8 @@ export const fixture = {
         hasCount: false,
       },
     ],
+    subtitle: "Waiting on agency · 6/30 Stanmore Road, Stanmore · Inner West WO‑48177",
+    title: "Hot water unit past repair, replace",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     body: "No hot water at 6/30 Stanmore Rd since Thursday. Please attend. Not to exceed $500 without approval.",

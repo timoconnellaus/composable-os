@@ -258,7 +258,7 @@ export function VisitsToArrangeView({
                         className="self-stretch"
                         from={textMessage.from}
                         hasMeta
-                        meta={formatDayTime(textMessage.meta)}
+                        meta={textMessage.meta}
                         text={textMessage.text}
                       />
                     ))}

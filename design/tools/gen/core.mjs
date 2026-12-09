@@ -467,7 +467,17 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
     return [...out, ...minmax].filter(Boolean);
   }
   const w = c.sizing_h;
-  const h = c.sizing_v;
+  let h = c.sizing_v;
+  // On a screen, a layout part (one that holds slots: a record's layout) drawn at a fixed height is
+  // as tall as what it holds: the frame's height is its sample's, and the part's own height (a
+  // preview's) gives way.
+  if (ctx.mode === "screen" && vertical && h === "fixed" && n.type === "instance") {
+    const props = componentOf(ctx.doc, n)?.comp?.props ?? {};
+    if (Object.values(props).some((d) => d?.type === "slot")) {
+      h = "hug";
+      out.push("md:h-auto");
+    }
+  }
   if (grid) {
     if (c.grid_column_span > 1) out.push(`col-span-${c.grid_column_span}`);
     if (c.grid_row_span > 1) out.push(`row-span-${c.grid_row_span}`);
@@ -1810,6 +1820,19 @@ function buildPart(ctx, n, el, parentLayout) {
       p.prop,
     );
     if (kids.length) values[p.prop] = { elements: kids, slotFrame: frame };
+  }
+  // A hole the link leaves to the code ({…}) that names a part the instance holds (RecordLayout's
+  // recordHeader={…} and its RecordHeader): that instance, as the design fills it, is the value.
+  for (const [, attr] of String(el.template ?? "").matchAll(/\s(\w+)=\{…\}/g)) {
+    if (attr in values) continue;
+    const held = children(doc, n).find(
+      (k) => k.type === "instance" && k.visible !== false && camel(k.name ?? "") === attr,
+    );
+    if (!held) continue;
+    const built = build(ctx, held, { parentLayout: n.layout, key: `${el.key}/${attr}`, inSlot: true });
+    if (!built) continue;
+    values[attr] = { elements: [built], slotFrame: held };
+    el.template = el.template.replace(`${attr}={…}`, `${attr}={${attr}}`);
   }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
   el.names = [];

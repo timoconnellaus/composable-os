@@ -46,7 +46,7 @@ export const fixture = {
       },
       {
         id: "2",
-        fact2: 17600,
+        fact2: "$176.00",
         fact3: "Work done 27 Oct 2026",
         line: "Inlet valve replaced by Dale Nguyen · M‑2198",
         title: "Toilet cistern running",
@@ -54,7 +54,7 @@ export const fixture = {
       },
       {
         id: "3",
-        fact2: 14800,
+        fact2: "$148.00",
         fact3: "Work done 14 Jul 2026",
         line: "Outlet valve seal replaced by Sam Okafor · M‑2051",
         title: "Toilet cistern leaking into the pan",
@@ -113,7 +113,7 @@ export const fixture = {
       },
       {
         id: "2",
-        fact2: 17600,
+        fact2: "$176.00",
         fact3: "Work done 27 Oct 2026",
         line: "Inlet valve replaced by Dale Nguyen · M‑2198",
         title: "Toilet cistern running",
@@ -121,7 +121,7 @@ export const fixture = {
       },
       {
         id: "3",
-        fact2: 14800,
+        fact2: "$148.00",
         fact3: "Work done 14 Jul 2026",
         line: "Outlet valve seal replaced by Sam Okafor · M‑2051",
         title: "Toilet cistern leaking into the pan",
@@ -223,7 +223,7 @@ export const fixture = {
       },
       {
         id: "2",
-        fact2: 17600,
+        fact2: "$176.00",
         fact3: "Work done 27 Oct 2026",
         line: "Inlet valve replaced by Dale Nguyen · M‑2198",
         title: "Toilet cistern running",
@@ -231,7 +231,7 @@ export const fixture = {
       },
       {
         id: "3",
-        fact2: 14800,
+        fact2: "$148.00",
         fact3: "Work done 14 Jul 2026",
         line: "Outlet valve seal replaced by Sam Okafor · M‑2051",
         title: "Toilet cistern leaking into the pan",

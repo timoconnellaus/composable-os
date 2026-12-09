@@ -26,7 +26,9 @@ export function NoPropertiesView() {
           count={false}
           back={false}
           actions={
-            <Button className="w-11 shrink-0 h-11" variant="default" size="icon-touch"></Button>
+            <Button className="w-11 shrink-0 h-11" variant="default" size="icon-touch">
+              <PlusIcon />
+            </Button>
           }
         />
       </>

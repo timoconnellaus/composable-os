@@ -17,7 +17,7 @@ import { SpendingLimit } from "@composable-os/ui/components/spending-limit";
 import { StatusStep } from "@composable-os/ui/components/status-step";
 import { Tabs, TabsList } from "@composable-os/ui/components/tabs";
 import { TimelineEntry } from "@composable-os/ui/components/timeline";
-import { CircleAlertIcon } from "lucide-react";
+import { CircleAlertIcon, EllipsisIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { WorkOrderSteps } from "../../../../packs/jobs/blocks/jobs-parts/work-order-steps";
 import { WorkOrderStepsPhone } from "../../../../packs/jobs/blocks/jobs-parts/work-order-steps-phone";
@@ -123,7 +123,9 @@ export function WorkOrderOverLimitView({
         hasSubtitle
         hasBadge={false}
         actions={
-          <Button className="w-11 shrink-0 h-11" variant="outline" size="icon-touch"></Button>
+          <Button className="w-11 shrink-0 h-11" variant="outline" size="icon-touch">
+            <EllipsisIcon />
+          </Button>
         }
         hasBanner={false}
       />

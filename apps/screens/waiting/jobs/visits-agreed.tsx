@@ -40,7 +40,7 @@ export function VisitsAgreedView({ description, title, textMessages }: VisitsAgr
               className="self-stretch"
               from={textMessage.from}
               hasMeta
-              meta={formatDayTime(textMessage.meta)}
+              meta={textMessage.meta}
               text={textMessage.text}
             />
           ))}
