@@ -42,6 +42,14 @@ A frame the owner has agreed is the design its screen must match (U33 in
   cover its neighbour (the Tradies shell's phone set sat over its desktop set, 2026-12-08). Run
   `node design/check.mjs` before committing a design: it fails on any two top-level layers that
   overlap.
+- **A page's frames are set out in rows, by group, and none lies on another or on another's name.**
+  The gym's Programs page had new frames lying over the exercise bank's and over each other
+  (2026-12-09). The cause: frames were placed at coordinates chosen by the script that drew them,
+  without looking at what was already in the section, and the check compared only the page's own
+  layers (its sections), so it passed. A script that adds frames ends by setting the whole section
+  out again: one row for each group of screens, 160 between frames, 200 between rows, the section
+  sized to fit. `node design/check.mjs` now compares the frames inside every section too, each
+  with the strip above it where its name is drawn.
 - **A row shows where its item is up to; it carries a button only when the row itself shows
   everything the button will do** ("Mark sent" on a packed order). Anything that says something to
   a person, or needs what happened earlier to judge, is done from the opened item: it shows what

@@ -3,8 +3,9 @@
 // design: `node design/check.mjs [file ...]`. It needs FigCraft installed (it reads each file
 // headless with figcraft-cli), so it runs on a designer's machine, not in CI.
 //
-// Fails when two top-level layers on a page overlap: a frame or a component set that grew over
-// its neighbour hides part of both from whoever reviews the page.
+// Fails when two layers that lie side by side overlap: the layers of a page, and the frames of each
+// section on it, each taken with the strip above it where its name is drawn. A frame placed without
+// looking for free room hides its neighbour, or lays its name on it, from whoever reviews the page.
 //
 // In a product file (design/apps/<product>.figcraft) it also lists the plain layers inside screens:
 // a screen is built only from instances (design/README.md, How the design files are laid out), so
@@ -562,20 +563,46 @@ for (const file of files) {
       { command: "page.select", params: { id: page.id } },
       { command: "node.get", params: { id: page.id } },
     ]);
-    const layers = (shown.children ?? []).map((layer) => ({ name: layer.name, ...boxOf(layer) }));
-    for (let i = 0; i < layers.length; i++) {
-      for (let j = i + 1; j < layers.length; j++) {
-        const a = layers[i];
-        const b = layers[j];
-        const apart =
-          a.x + a.width <= b.x ||
-          b.x + b.width <= a.x ||
-          a.y + a.height <= b.y ||
-          b.y + b.height <= a.y;
-        if (!apart) {
-          problems.push(
-            `${relative(process.cwd(), file)}, page "${page.name}": "${a.name}" overlaps "${b.name}"`,
-          );
+    // The page's own layers, then the layers of each section on it, and of a section inside one:
+    // the frames a reviewer sees side by side. A frame's name is drawn above it, so each box is
+    // taken with that strip, and a label that lies on a neighbour is an overlap too.
+    const LABEL = 24;
+    const groups = [{ where: "", layers: shown.children ?? [] }];
+    while (groups.length > 0) {
+      const group = groups.shift();
+      const layers = group.layers.map((layer) => {
+        const box = boxOf(layer);
+        const labelled = group.where !== "" && layer.type !== "SECTION" && layer.type !== "section";
+        return {
+          name: layer.name,
+          x: box.x,
+          y: labelled ? box.y - LABEL : box.y,
+          width: box.width,
+          height: labelled ? box.height + LABEL : box.height,
+        };
+      });
+      for (const layer of group.layers) {
+        if (layer.type !== "SECTION" && layer.type !== "section") continue;
+        const [, inside] = run(file, [
+          { command: "page.select", params: { id: page.id } },
+          { command: "node.get", params: { id: layer.id } },
+        ]);
+        groups.push({ where: `, section "${layer.name}"`, layers: inside.children ?? [] });
+      }
+      for (let i = 0; i < layers.length; i++) {
+        for (let j = i + 1; j < layers.length; j++) {
+          const a = layers[i];
+          const b = layers[j];
+          const apart =
+            a.x + a.width <= b.x ||
+            b.x + b.width <= a.x ||
+            a.y + a.height <= b.y ||
+            b.y + b.height <= a.y;
+          if (!apart) {
+            problems.push(
+              `${relative(process.cwd(), file)}, page "${page.name}"${group.where}: "${a.name}" overlaps "${b.name}"`,
+            );
+          }
         }
       }
     }
