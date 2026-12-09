@@ -245,7 +245,7 @@ describe("logging and reading, as a coach", () => {
 
   it("screenClass: a screen lists the day's class types, then shows one's session as pages", async () => {
     const { host, session } = await assigned({ classTypeId: "rec_hand" });
-    const record = host.records.get("programs.session")?.get(session) as { date: string };
+    const record = { date: String(host.records.get("programs.session")?.get(session)?.date) };
     const screen = { caller: { kind: "device", deviceId: "dev_tv", name: "Floor" } as never };
     const list = await host.runTool<{ classTypes: { id: string }[]; session: unknown }>(
       "screenClass",
