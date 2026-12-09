@@ -701,6 +701,11 @@
     "Native / MapBase": "the map's tiles, drawn by the map provider"
   },
   "codeOnly": {
+    "packages/ui/src/components/wall.tsx#WallPage": "the class TV's wall (stage 83 step 5, from main): no design drawn yet",
+    "packages/ui/src/components/wall.tsx#WallHeader": "the class TV's wall (stage 83 step 5, from main): no design drawn yet",
+    "packages/ui/src/components/wall.tsx#WallClock": "the class TV's wall (stage 83 step 5, from main): no design drawn yet",
+    "packages/ui/src/components/wall.tsx#WallHints": "the class TV's wall (stage 83 step 5, from main): no design drawn yet",
+    "packages/ui/src/components/wall.tsx#WallEmpty": "the class TV's wall (stage 83 step 5, from main): no design drawn yet",
     "packages/ui/src/components/line-chart.tsx#LineChart": "the gym file's part (design/apps/gym.figcraft), not the library's",
     "packages/ui/src/components/line-chart.tsx#LineMark": "the gym file's part (design/apps/gym.figcraft), not the library's",
     "packages/ui/src/components/line-chart.tsx#ChartPair": "the gym file's part (design/apps/gym.figcraft), not the library's",
