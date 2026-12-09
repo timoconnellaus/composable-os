@@ -21,6 +21,13 @@
 // statement shape.
 import { CompiledQuery } from "kysely";
 import { fitName, ident } from "../extensions/naming.ts";
+import {
+  createTrigger,
+  dropTrigger,
+  nowSeconds,
+  type TriggerStep,
+  unixSeconds,
+} from "../extensions/triggers.ts";
 import { literal } from "../staffing/sql.ts";
 
 /** A margin's column: the occupant's own, or a column of the record its `via` relation names. */
@@ -47,12 +54,14 @@ export interface OccupiesTables {
   live: readonly string[];
   before?: MarginColumn | undefined;
   after?: MarginColumn | undefined;
+  /**
+   * Written for Postgres (stage 67 step 7): times are `timestamptz`, a thing's flag `boolean`, a
+   * list of things `jsonb`, the triggers PL/pgSQL. The reconciler always sets it since the switch.
+   */
+  pg?: boolean | undefined;
 }
 
-/** The database's clock, unix seconds (a claim that has ended is history). */
-export const DB_NOW = "CAST(strftime('%s', 'now') AS INTEGER)";
-
-const seconds = (column: string) => `CAST(strftime('%s', r.${ident(column)}) AS INTEGER)`;
+const seconds = (column: string) => unixSeconds(`r.${ident(column)}`);
 
 /** A margin in whole seconds, as SQL over the row `r` (never negative; empty is none). */
 function marginExpr(m: MarginColumn | undefined): string {
@@ -60,8 +69,12 @@ function marginExpr(m: MarginColumn | undefined): string {
   const value = m.via
     ? `(SELECT m.${ident(m.column)} FROM ${ident(m.via.table)} m WHERE m.id = r.${ident(m.via.column)})`
     : `r.${ident(m.column)}`;
-  return `CAST(max(0, coalesce(${value}, 0)) * 60 AS INTEGER)`;
+  return `CAST(trunc(greatest(0, coalesce(${value}, 0)) * 60) AS bigint)`;
 }
+
+/** The thing's flag set (`only`), over its row `h`: SQLite's 1, Postgres's `true`. */
+const onlyFlag = (t: OccupiesTables) =>
+  t.holder.only ? ` AND h.${ident(t.holder.only)}${""}` : "";
 
 /** The relation columns a margin is read through (each gets its own triggers and index). */
 export function marginVias(
@@ -83,7 +96,7 @@ function thingsJoin(t: OccupiesTables): string {
   const holder = ident(t.holder.table);
   const column = `r.${ident(t.thing)}`;
   return t.many
-    ? ` JOIN json_each(CASE WHEN json_valid(${column}) THEN ${column} ELSE '[]' END) j JOIN ${holder} h ON h.id = j.value`
+    ? ` CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(${column}) = 'array' THEN ${column} ELSE CAST('[]' AS jsonb) END) AS j(value) JOIN ${holder} h ON h.id = j.value`
     : ` JOIN ${holder} h ON h.id = ${column}`;
 }
 
@@ -92,17 +105,18 @@ function thingsJoin(t: OccupiesTables): string {
  * SELECT of object_type, record_id, thing_object, thing_record, starts, ends.
  */
 export function selectClaims(t: OccupiesTables, where: string): string {
-  const only = t.holder.only ? ` AND h.${ident(t.holder.only)} = 1` : "";
+  const only = onlyFlag(t);
+  const s = (column: string) => seconds(column);
   return (
     `SELECT DISTINCT ${literal(t.object)} AS object_type, r.id AS record_id, ` +
     `${literal(t.holder.object)} AS thing_object, h.id AS thing_record, ` +
-    `${seconds(t.starts)} - ${marginExpr(t.before)} AS starts, ` +
-    `${seconds(t.ends)} + ${marginExpr(t.after)} AS ends ` +
+    `${s(t.starts)} - ${marginExpr(t.before)} AS starts, ` +
+    `${s(t.ends)} + ${marginExpr(t.after)} AS ends ` +
     `FROM ${ident(t.table)} r${thingsJoin(t)} ` +
     `WHERE (${where}) AND r.deleted_at IS NULL${only} ` +
     `AND r.${ident(t.state)} IN (${t.live.map(literal).join(", ")}) ` +
-    `AND ${seconds(t.starts)} IS NOT NULL AND ${seconds(t.ends)} IS NOT NULL ` +
-    `AND ${seconds(t.ends)} > ${seconds(t.starts)}`
+    `AND ${s(t.starts)} IS NOT NULL AND ${s(t.ends)} IS NOT NULL ` +
+    `AND ${s(t.ends)} > ${s(t.starts)}`
   );
 }
 
@@ -132,8 +146,9 @@ const HELD_END =
  * reconcile's clashQuery refuses it). Used inside triggers, so no WITH clause (SQLite allows none
  * there).
  */
-export function deriveClaims(t: OccupiesTables, where: string, now = DB_NOW): string {
+export function deriveClaims(t: OccupiesTables, where: string, now = nowSeconds()): string {
   const live = `CASE WHEN ends > ${now} THEN`;
+  const no = "false";
   return (
     "INSERT INTO core_thing_time (object_type, record_id, thing_object, thing_record, starts, ends) " +
     "SELECT object_type, record_id, thing_object, thing_record, starts, ends FROM " +
@@ -144,7 +159,7 @@ export function deriveClaims(t: OccupiesTables, where: string, now = DB_NOW): st
     `FROM (${selectClaims(t, where)}) d) w) x ` +
     `WHERE x.ends > ${now} OR x.prev_live_end > x.starts OR x.next_live_start < x.ends ` +
     `OR (x.held_end > x.starts AND x.held_end > ${now}) ` +
-    "OR NOT (coalesce(x.prev_end > x.starts, 0) OR coalesce(x.held_end > x.starts, 0)) " +
+    `OR NOT (coalesce(x.prev_end > x.starts, ${no}) OR coalesce(x.held_end > x.starts, ${no})) ` +
     "ORDER BY starts"
   );
 }
@@ -171,9 +186,9 @@ export function occupiesTriggerNames(t: OccupiesTables): string[] {
   return occupiesTriggerNamesUnfitted(t).map(fitName);
 }
 
-/** DROP TRIGGER statements for an object's triggers (safe when they do not exist). */
+/** DROP statements for an object's triggers (safe when they do not exist). */
 export function dropOccupiesTriggers(t: OccupiesTables): string[] {
-  return occupiesTriggerNames(t).map((name) => `DROP TRIGGER IF EXISTS ${ident(name)}`);
+  return occupiesTriggerNames(t).map((name) => dropTrigger(name));
 }
 
 /** The columns of the occupant's table an index helps the triggers find it by. */
@@ -185,10 +200,17 @@ export function occupiesIndexColumns(t: OccupiesTables): string[] {
 export function createOccupiesTriggers(t: OccupiesTables): string[] {
   const object = literal(t.object);
   const table = ident(t.table);
-  const names = occupiesTriggerNames(t).map(ident);
-  const [ins, upd, del, holderIns, holderUpd, holderDel] = names;
+  const names = occupiesTriggerNames(t);
+  const [ins, upd, del, holderIns, holderUpd, holderDel] = names as [
+    string,
+    string,
+    string,
+    string,
+    string,
+    string,
+  ];
   const clear = (keys: string) =>
-    `DELETE FROM core_thing_time WHERE object_type = ${object} AND record_id IN (${keys});`;
+    `DELETE FROM core_thing_time WHERE object_type = ${object} AND record_id IN (${keys})`;
   const vias = marginVias(t);
   // Every column the claims read, and the id (an id update moves them).
   const columns = [
@@ -202,52 +224,120 @@ export function createOccupiesTriggers(t: OccupiesTables): string[] {
       ...[t.before, t.after].flatMap((m) => (m ? [m.via?.column ?? m.column] : [])),
     ]),
   ].map(ident);
+  const s = (column: string) => seconds(column);
   // A live record in a claimed thing whose time would claim nothing is refused, whoever writes
   // it, or it could sit inside another's time in the room: an end at or before its start, or a
   // start or end missing or not a time the database can read (`T99:00` passes a pattern check).
+  const claimedFrom = `${table} r${thingsJoin(t)}`;
   const inClaimedThing =
-    `FROM ${table} r${thingsJoin(t)} WHERE r.id = NEW.id AND r.deleted_at IS NULL` +
-    `${t.holder.only ? ` AND h.${ident(t.holder.only)} = 1` : ""} ` +
+    `r.id = NEW.id AND r.deleted_at IS NULL${onlyFlag(t)} ` +
     `AND r.${ident(t.state)} IN (${t.live.map(literal).join(", ")})`;
-  const backwards =
-    `SELECT RAISE(ABORT, 'core_thing_time_unreadable') ${inClaimedThing} ` +
-    `AND (${seconds(t.starts)} IS NULL OR ${seconds(t.ends)} IS NULL); ` +
-    `SELECT RAISE(ABORT, 'core_thing_time_backwards') ${inClaimedThing} ` +
-    `AND ${seconds(t.ends)} <= ${seconds(t.starts)};`;
+  const backwards: TriggerStep[] = [
+    {
+      raise: "core_thing_time_unreadable",
+      from: claimedFrom,
+      where: `${inClaimedThing} AND (${s(t.starts)} IS NULL OR ${s(t.ends)} IS NULL)`,
+    },
+    {
+      raise: "core_thing_time_backwards",
+      from: claimedFrom,
+      where: `${inClaimedThing} AND ${s(t.ends)} <= ${s(t.starts)}`,
+    },
+  ];
   const out = [
-    `CREATE TRIGGER ${ins} AFTER INSERT ON ${table} BEGIN ${backwards} ${clear("NEW.id")} ${deriveClaims(t, "r.id = NEW.id")}; END`,
-    `CREATE TRIGGER ${upd} AFTER UPDATE OF ${columns.join(", ")} ON ${table} BEGIN ${backwards} ${clear("OLD.id, NEW.id")} ${deriveClaims(t, "r.id = NEW.id")}; END`,
-    `CREATE TRIGGER ${del} AFTER DELETE ON ${table} BEGIN ${clear("OLD.id")} END`,
+    createTrigger({
+      name: ins,
+      timing: "AFTER",
+      event: "INSERT",
+      table: t.table,
+      steps: [...backwards, clear("NEW.id"), deriveClaims(t, "r.id = NEW.id")],
+    }),
+    createTrigger({
+      name: upd,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: columns,
+      table: t.table,
+      steps: [...backwards, clear("OLD.id, NEW.id"), deriveClaims(t, "r.id = NEW.id")],
+    }),
+    createTrigger({
+      name: del,
+      timing: "AFTER",
+      event: "DELETE",
+      table: t.table,
+      steps: [clear("OLD.id")],
+    }),
   ];
   // The thing: its claims derived again when it comes, goes, changes id or its flag changes.
-  const holder = ident(t.holder.table);
   const thingObject = literal(t.holder.object);
   const naming = (ids: string) => (t.many ? `h.id IN (${ids})` : `r.${ident(t.thing)} IN (${ids})`);
-  const rederiveThing = (ids: string) =>
-    `DELETE FROM core_thing_time WHERE object_type = ${object} AND thing_object = ${thingObject} AND thing_record IN (${ids}); ${deriveClaims(t, naming(ids))};`;
+  const rederiveThing = (ids: string) => [
+    `DELETE FROM core_thing_time WHERE object_type = ${object} AND thing_object = ${thingObject} AND thing_record IN (${ids})`,
+    deriveClaims(t, naming(ids)),
+  ];
   const holderColumns = ["id", ...(t.holder.only ? [t.holder.only] : [])].map(ident);
+  const holder = t.holder.table;
   out.push(
-    `CREATE TRIGGER ${holderIns} AFTER INSERT ON ${holder} BEGIN ${rederiveThing("NEW.id")} END`,
-    `CREATE TRIGGER ${holderUpd} AFTER UPDATE OF ${holderColumns.join(", ")} ON ${holder} BEGIN ${rederiveThing("OLD.id, NEW.id")} END`,
-    `CREATE TRIGGER ${holderDel} AFTER DELETE ON ${holder} BEGIN ${rederiveThing("OLD.id")} END`,
+    createTrigger({
+      name: holderIns,
+      timing: "AFTER",
+      event: "INSERT",
+      table: holder,
+      steps: rederiveThing("NEW.id"),
+    }),
+    createTrigger({
+      name: holderUpd,
+      timing: "AFTER",
+      event: "UPDATE",
+      of: holderColumns,
+      table: holder,
+      steps: rederiveThing("OLD.id, NEW.id"),
+    }),
+    createTrigger({
+      name: holderDel,
+      timing: "AFTER",
+      event: "DELETE",
+      table: holder,
+      steps: rederiveThing("OLD.id"),
+    }),
   );
   // The margins' records (a service): a changed margin re-derives the records naming it.
   vias.forEach((v, i) => {
-    const [vIns, vUpd, vDel] = names.slice(6 + i * 3, 9 + i * 3);
-    const source = ident(v.table);
+    const [vIns, vUpd, vDel] = names.slice(6 + i * 3, 9 + i * 3) as [string, string, string];
     const via = `r.${ident(v.column)}`;
     // A record in the Trash holds no claim, so the clear reads only the others, through the
     // partial index on the relation (`… WHERE deleted_at IS NULL`), never the whole table.
-    const rederive = (ids: string) =>
-      `${clear(`SELECT r.id FROM ${table} r WHERE ${via} IN (${ids}) AND r.deleted_at IS NULL`)} ${deriveClaims(t, `${via} IN (${ids})`)};`;
-    const watched = ["id", ...v.fields].map(ident).join(", ");
+    const rederive = (ids: string) => [
+      clear(`SELECT r.id FROM ${table} r WHERE ${via} IN (${ids}) AND r.deleted_at IS NULL`),
+      deriveClaims(t, `${via} IN (${ids})`),
+    ];
+    const watched = ["id", ...v.fields].map(ident);
     out.push(
-      `CREATE TRIGGER ${vIns} AFTER INSERT ON ${source} BEGIN ${rederive("NEW.id")} END`,
-      `CREATE TRIGGER ${vUpd} AFTER UPDATE OF ${watched} ON ${source} BEGIN ${rederive("OLD.id, NEW.id")} END`,
-      `CREATE TRIGGER ${vDel} AFTER DELETE ON ${source} BEGIN ${rederive("OLD.id")} END`,
+      createTrigger({
+        name: vIns,
+        timing: "AFTER",
+        event: "INSERT",
+        table: v.table,
+        steps: rederive("NEW.id"),
+      }),
+      createTrigger({
+        name: vUpd,
+        timing: "AFTER",
+        event: "UPDATE",
+        of: watched,
+        table: v.table,
+        steps: rederive("OLD.id, NEW.id"),
+      }),
+      createTrigger({
+        name: vDel,
+        timing: "AFTER",
+        event: "DELETE",
+        table: v.table,
+        steps: rederive("OLD.id"),
+      }),
     );
   });
-  return out;
+  return out.flat();
 }
 
 /**
@@ -310,6 +400,6 @@ export function clashQuery(t: OccupiesTables, now: number, limit = 5): string {
     "AND (b.starts < f.starts OR (b.starts = f.starts AND (b.object_type, b.record_id) < (f.object_type, f.record_id)))) " +
     "SELECT object_type, record_id, starts, ends, other_object, other, other_starts, other_ends, " +
     `count(*) OVER () AS total FROM p WHERE n = 1 AND (object_type = ${object} OR other_object = ${object}) ` +
-    `ORDER BY max(ends, other_ends) > ${Math.floor(now)} DESC, starts LIMIT ${limit}`
+    `ORDER BY ${"greatest"}(ends, other_ends) > ${Math.floor(now)} DESC, starts LIMIT ${limit}`
   );
 }

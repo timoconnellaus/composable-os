@@ -23,6 +23,7 @@ import { CloudflareClient } from "@composable-os/release";
 import {
   buildFixtureRelease,
   FIXTURE_PRODUCT_DEFINITION as DEMO,
+  testPostgres,
 } from "@composable-os/release/testing";
 import { build } from "esbuild";
 import ts from "typescript";
@@ -71,6 +72,7 @@ async function cos(
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ghVerifier: null,
     smokeDelayMs: 0,
+    openPostgres: (url) => world.database(url),
   });
   return { code, output: lines.join("\n") };
 }
@@ -221,39 +223,31 @@ async function appConfig(env: Record<string, string>) {
   }
 }
 
-/** The staging host: its database with the deployment state and core_app_build (step 4's). */
+/**
+ * The staging host: its Hyperdrive configuration, and its database (in memory) with the deployment
+ * state and, unless `withTable` is false, core_app_build (stage 63 step 4's).
+ */
 async function stagingHost(withTable = true) {
   const api = new CloudflareClient({
     token: TOKEN,
     apiBase: world.env.COS_CLOUDFLARE_API as string,
   });
-  const db = await api.createD1(ACCOUNT, "gym-staging");
-  await api.queryD1(
-    ACCOUNT,
-    db.uuid,
-    "CREATE TABLE core_install (key TEXT PRIMARY KEY, value TEXT, updated_at TEXT)",
-  );
-  await api.queryD1(ACCOUNT, db.uuid, "INSERT INTO core_install VALUES ('deployment', ?, ?)", [
-    JSON.stringify({ version: "1.0.0", accountId: ACCOUNT, workerNames: {}, resourceNames: {} }),
-    new Date().toISOString(),
-  ]);
-  if (withTable) {
-    await api.queryD1(
-      ACCOUNT,
-      db.uuid,
-      `CREATE TABLE core_app_build (environment TEXT NOT NULL, platform TEXT NOT NULL, app_version TEXT NOT NULL,
-        build_number INTEGER NOT NULL, api_version TEXT NOT NULL, app_id TEXT NOT NULL, commit_sha TEXT,
-        uploaded_at TEXT NOT NULL, supported INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (environment, platform, build_number))`,
-    );
-  }
+  const url = world.env.COS_DATABASE_URL as string;
+  // The world's COS_DATABASE_URL is TEST_CONNECTION_STRING, whose origin testPostgres gives.
+  const config = await api.createHyperdrive(ACCOUNT, "gym-staging", testPostgres().origin);
+  const db = world.database(url);
+  db.state = {
+    version: "1.0.0",
+    accountId: ACCOUNT,
+    workerNames: {},
+    resourceNames: {},
+    postgres: { hyperdrive: { id: config.id, name: "gym-staging" }, schema: "host" },
+  } as unknown as typeof db.state;
+  db.builds = withTable ? [] : null;
   return async () =>
-    (
-      await api.queryD1<Record<string, unknown>>(
-        ACCOUNT,
-        db.uuid,
-        "SELECT * FROM core_app_build ORDER BY platform",
-      )
-    )[0]?.results ?? [];
+    [...(db.builds ?? [])].sort((x, y) =>
+      x.platform.localeCompare(y.platform),
+    ) as unknown as Record<string, unknown>[];
 }
 
 describe("the app's identity from product.ts (criteria 1 and 10)", () => {
@@ -842,5 +836,138 @@ describe("the purchase scan's rules", () => {
     expect(pngInfo(png(1024, 1024))).toEqual({ width: 1024, height: 1024, alpha: false });
     expect(pngInfo(png(10, 20, true))).toEqual({ width: 10, height: 20, alpha: true });
     expect(pngInfo(new TextEncoder().encode("not a png at all, just some text here"))).toBeNull();
+  });
+});
+
+describe("the TV app (stage 83 step 6)", () => {
+  /** A repo made with --with-tv only (no phone app), its product.ts given environments. */
+  async function tvRepo() {
+    const files = Object.fromEntries(
+      [...collectClientKit(root, repositoryPackIds(root), { products: releasedProducts() })].map(
+        ([p, b]) => [p, decode(b)],
+      ),
+    );
+    await world.github.publish(await buildFixtureRelease({ version: "1.0.0", client: files }));
+    dir = join(mkdtempSync(join(scratchRoot, "tv-")), "gym");
+    const lines: string[] = [];
+    const made = await runCli(["create", dir, "--with-tv", "--label", "Gym"], {
+      io: {
+        interactive: false,
+        out: (l) => lines.push(l),
+        err: (l) => lines.push(l),
+        ask: async () => "",
+      },
+      redactor: new Redactor(),
+      products: { all: { [DEMO.id]: DEMO }, default: DEMO.id },
+      env: world.env,
+      ghVerifier: null,
+    });
+    expect(made, lines.join("\n")).toBe(0);
+    return /platform: \{[^}]*\},/.exec(read("product.ts"))?.[0] as string;
+  }
+
+  const tvProduct = (
+    platform: string,
+    tv: string,
+  ) => `import { defineClientProduct } from "@composable-os/product";
+
+export const product = defineClientProduct({
+  id: "gym",
+  label: "Gym",
+  ${platform}
+  packs: [],
+  web: { dir: "apps/web", worker: "gym-web" },
+  tv: ${tv},
+  environments: {
+    staging: { live: false, hostname: "admin.staging.gym.example" },
+    live: { hostname: "admin.gym.example" },
+  },
+});
+`;
+
+  const READY = `{
+    dir: "apps/tv-android",
+    name: "Gym screens",
+    ids: { android: "au.gym.screens" },
+    environments: { staging: { name: "Gym screens (staging)", ids: { android: "au.gym.screens.staging" } } },
+  }`;
+
+  it("is ready to build with the company's own ids and each environment's desk", async () => {
+    const platform = await tvRepo();
+    // As cos create left it: the template's id and no desk to load.
+    const fresh = await cos(["app", "check"], { env: NO_TOKEN });
+    expect(fresh.code, fresh.output).toBe(1);
+    expect(fresh.output).toMatch(/the TV app's id com\.example\.gym\.tv is the template's/);
+    expect(fresh.output).toMatch(/product\.ts gives the TV no desk to load: tv\.desk/);
+    expect(fresh.output).not.toMatch(/mobile/);
+
+    write("product.ts", tvProduct(platform, READY));
+    const generated = await cos(["client", "generate"]);
+    expect(generated.code, generated.output).toBe(0);
+    expect(read("apps/tv-android/tv.properties")).toContain(
+      [
+        "environments=live,staging",
+        "live.applicationId=au.gym.screens",
+        "live.name=Gym screens",
+        "live.url=https://desk.admin.gym.example/screen",
+        "staging.applicationId=au.gym.screens.staging",
+        "staging.name=Gym screens (staging)",
+        "staging.url=https://desk.admin.staging.gym.example/screen",
+      ].join("\n"),
+    );
+    const checked = await cos(["app", "check"], { env: NO_TOKEN });
+    expect(checked.code, checked.output).toBe(0);
+    expect(checked.output).toContain(
+      "the TV app is ready to build (live: Gym screens, au.gym.screens, https://desk.admin.gym.example/screen; staging:",
+    );
+    // No address, id or name is written in the app itself: they come from tv.properties.
+    for (const file of ["app/build.gradle.kts", "app/src/main/AndroidManifest.xml"]) {
+      expect(read(`apps/tv-android/${file}`)).not.toMatch(/au\.gym|admin\.gym|desk\.admin/);
+    }
+  });
+
+  it("refuses a stale tv.properties, a missing desk and a key in the repo", async () => {
+    const platform = await tvRepo();
+    write("product.ts", tvProduct(platform, READY));
+    expect((await cos(["client", "generate"])).code).toBe(0);
+
+    // product.ts changed after tv.properties was written.
+    write("product.ts", tvProduct(platform, READY.replace('Gym screens"', 'Gym TV"')));
+    let checked = await cos(["app", "check"], { env: NO_TOKEN });
+    expect(checked.code).toBe(1);
+    expect(checked.output).toMatch(
+      /apps\/tv-android\/tv\.properties is not product\.ts's tv: run pnpm cos client generate/,
+    );
+    expect((await cos(["client", "generate"])).code).toBe(0);
+
+    // A desk elsewhere (a client of the shared host) is named in tv.
+    write(
+      "product.ts",
+      tvProduct(
+        platform,
+        READY.replace(
+          "environments: { staging: {",
+          'environments: { live: { desk: "gym-desk.fleet.example" }, staging: {',
+        ),
+      ),
+    );
+    expect((await cos(["client", "generate"])).code).toBe(0);
+    expect(read("apps/tv-android/tv.properties")).toContain(
+      "live.url=https://gym-desk.fleet.example/screen",
+    );
+
+    // A key the TV app's .gitignore does not keep out is still refused (the check covers the repo).
+    write("apps/tv-android/upload.p12", "not a real key");
+    checked = await cos(["app", "check"], { env: NO_TOKEN });
+    expect(checked.code).toBe(1);
+    expect(checked.output).toMatch(
+      /apps\/tv-android\/upload\.p12 looks like a signing or store key/,
+    );
+    rmSync(join(dir, "apps/tv-android/upload.p12"));
+    expect((await cos(["app", "check"], { env: NO_TOKEN })).code).toBe(0);
+    // The template's own .gitignore keeps a keystore and Gradle's output out of the repo.
+    expect(read("apps/tv-android/.gitignore")).toMatch(
+      /\*\.jks[\s\S]*build\/|build\/[\s\S]*\*\.jks/,
+    );
   });
 });

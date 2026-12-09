@@ -1,6 +1,6 @@
 // Stage 41, build steps 2 and 3: the Programs pack (packs/programs) in the real host. Its
 // source is installed the way a product that lists the pack installs it (a shipped extension,
-// committed to the workspace and run in the sandbox), with real D1.
+// committed to the workspace and run in the sandbox), with real Postgres.
 //
 // Acceptance criteria: 1 (a product without the pack has none of it; with it, its objects and
 // tools), 2 (one layout for a class program with levels and a client program with typed sets; a
@@ -11,19 +11,24 @@
 // session that is not theirs), 7's data half (one row per logged set in the rec_* view).
 // Criterion 6 is the stage 22 isolation suite (packages/core/test/isolation-suite.ts) and the
 // isolation case below.
-import { env } from "cloudflare:workers";
+
 import {
   type ActingUser,
   type CustomerPrincipal,
+  type DeskHost,
+  type DeviceInvocationContext,
   type ExtensionHost,
   getObject,
   type InvocationContext,
+  invokeByName,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Layout } from "../../../packs/programs/layout.ts";
 import { listedPacks } from "../src/extensions/shipped-list.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, newCustomer, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -106,11 +111,15 @@ async function createStaff(role: "member", name: string): Promise<ActingUser> {
   const id = `usr_${unique("staff")}`;
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role };
 }
 
@@ -252,9 +261,10 @@ beforeAll(async () => {
 
 describe("the pack in a product (criterion 1)", () => {
   it("is installed as shipped with its objects and tools", async () => {
-    const row = await env.DB.prepare("SELECT source, status FROM core_extensions WHERE id = ?")
-      .bind("programs")
-      .first();
+    const row = await rawSql.first(
+      "SELECT source, status FROM core_extensions WHERE id = ?",
+      "programs",
+    );
     expect(row).toEqual({ source: "shipped", status: "active" });
     for (const object of [EXERCISE, PROGRAM, CLASSTYPE, ASSIGNMENT, SESSION, LOG]) {
       expect(getObject(object), object).toBeDefined();
@@ -452,14 +462,15 @@ describe("versions and assign (criteria 3 and 4)", () => {
       { object: PROGRAM, id, version: 1 },
       staff(coach),
     );
-    expect(JSON.stringify(v1.values.layout)).toBe(JSON.stringify(layout(5)));
+    // The same layout, key for key (Postgres's jsonb keeps no key order).
+    expect(v1.values.layout).toEqual(layout(5));
     await run("record.restoreVersion", { object: PROGRAM, id, version: 1 }, staff(coach));
     const working = await run<{ values: { layout: Layout } }>(
       "record.get",
       { object: PROGRAM, id },
       staff(coach),
     );
-    expect(JSON.stringify(working.values.layout)).toBe(JSON.stringify(layout(5)));
+    expect(working.values.layout).toEqual(layout(5));
     expect(first.assignmentId).toBeTruthy();
   });
 
@@ -484,11 +495,10 @@ describe("versions and assign (criteria 3 and 4)", () => {
     expect(
       await refusal(run("record.publish", { object: PROGRAM, id }, assistant(coach))),
     ).toMatchObject({ code: "forbidden", details: { permission: "records:publish" } });
-    const versions = await env.DB.prepare(
+    const versions = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_publish_version WHERE record_id = ?",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(versions?.n).toBe(0);
   });
 
@@ -750,9 +760,9 @@ describe("logging (criterion 5)", () => {
   });
 
   it("nobody can log on a session that is not theirs", async () => {
-    const before = await env.DB.prepare(`SELECT count(*) AS n FROM x_programs_log`).first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>(`SELECT count(*) AS n FROM x_programs_log`);
     const onB = await refusal(
       run(
         "x.programs.logAdd",
@@ -793,9 +803,9 @@ describe("logging (criterion 5)", () => {
     expect(
       await refusal(run("x.programs.logUpdate", { logId: bSet.id, actual: { reps: 99 } }, as(a))),
     ).toMatchObject({ inner: "not_found" });
-    const after = await env.DB.prepare(`SELECT count(*) AS n FROM x_programs_log`).first<{
+    const after = await rawSql.first<{
       n: number;
-    }>();
+    }>(`SELECT count(*) AS n FROM x_programs_log`);
     expect((after?.n ?? 0) - (before?.n ?? 0)).toBe(1);
   });
 
@@ -976,11 +986,9 @@ describe("erasing a person (ADR 0320, ADR 0448)", () => {
   it("their sets go; their assignment and sessions stay with nothing that names them", async () => {
     const e = await createCustomer("erased");
     const email = (
-      await env.DB.prepare("SELECT email FROM core_customer WHERE id = ?")
-        .bind(e.customerId)
-        .first<{
-          email: string;
-        }>()
+      await rawSql.first<{
+        email: string;
+      }>("SELECT email FROM core_customer WHERE id = ?", e.customerId)
     )?.email as string;
     // A coach wrote the client's address into the program's notes: it is in a version, and in the
     // plans of the sessions made from it.
@@ -1005,9 +1013,10 @@ describe("erasing a person (ADR 0320, ADR 0448)", () => {
     await run("person.erase", { id: e.personId }, staff(admin));
 
     // Their sets are gone: a set exists only to be someone's (its person is required).
-    const sets = await env.DB.prepare("SELECT count(*) AS n FROM x_programs_log WHERE session = ?")
-      .bind(session)
-      .first<{ n: number }>();
+    const sets = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM x_programs_log WHERE session = ?",
+      session,
+    );
     expect(sets?.n).toBe(0);
     // Their assignment and sessions stay, for the gym's planned-and-done numbers, with no person
     // and nothing in their text or plans that names them.
@@ -1018,24 +1027,22 @@ describe("erasing a person (ADR 0320, ADR 0448)", () => {
     );
     expect(assignment.values.person).toBeNull();
     expect(String(assignment.values.title)).not.toContain("Given-");
-    const kept = await env.DB.prepare(
+    const kept = await rawSql.all<Record<string, unknown>>(
       "SELECT * FROM x_programs_session WHERE assignment = ? ORDER BY date",
-    )
-      .bind(out.assignmentId)
-      .all<Record<string, unknown>>();
-    expect(kept.results).toHaveLength(4);
-    for (const row of kept.results) expect(row.person).toBeNull();
-    const versions = await env.DB.prepare(
+      out.assignmentId,
+    );
+    expect(kept).toHaveLength(4);
+    for (const row of kept) expect(row.person).toBeNull();
+    const versions = await rawSql.all<{ content: string }>(
       "SELECT content FROM core_publish_version WHERE record_id = ?",
-    )
-      .bind(id)
-      .all<{ content: string }>();
-    const everything = JSON.stringify([assignment, kept.results, versions.results]);
+      id,
+    );
+    const everything = JSON.stringify([assignment, kept, versions]);
     expect(everything).not.toContain(email);
     expect(everything).not.toContain(e.personId);
     expect(everything).toContain("about the knee");
     // The plan still reads as its schema.
-    const plan = JSON.parse(String(kept.results[0]?.plan));
+    const plan = jsonColumn(kept[0]?.plan);
     expect(plan.notes).toEqual([{ text: "Ask [erased] about the knee" }]);
   });
 });
@@ -1043,9 +1050,9 @@ describe("erasing a person (ADR 0320, ADR 0448)", () => {
 describe("assign refuses a program that was never published", () => {
   it("with a clear message, and makes nothing", async () => {
     const id = await program("Never published", "client");
-    const before = await env.DB.prepare("SELECT count(*) AS n FROM x_programs_assignment").first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM x_programs_assignment");
     const refused = await refusal(
       run(
         "x.programs.assign",
@@ -1057,9 +1064,9 @@ describe("assign refuses a program that was never published", () => {
     expect(refused.message).toContain(
       "This program has not been published: a person with the publish permission publishes it first",
     );
-    const after = await env.DB.prepare("SELECT count(*) AS n FROM x_programs_assignment").first<{
+    const after = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM x_programs_assignment");
     expect(after?.n).toBe(before?.n);
   });
 });
@@ -1129,5 +1136,264 @@ describe("the statement budget of an assignment (ADR 0448)", () => {
       staff(admin),
     );
     expect(out).toEqual(expect.objectContaining({ sessions: 728, endDate: "2028-12-31" }));
+  }, 120_000);
+});
+
+describe("a class program on a wall screen (stage 83 step 5)", () => {
+  const DESK: DeskHost = {
+    secret: "fixture-desk-secret-fixture-desk-secret",
+    origin: "https://desk.crm.example.test",
+  };
+  /** A TV's browser on the desk origin: the cookies the host set. */
+  const jar: { credential: string | null; pairing: string | null } = {
+    credential: null,
+    pairing: null,
+  };
+  async function tv(name: string, input: unknown = {}, device = true) {
+    const pending: { credential?: string; pairing?: string | null } = {};
+    const request = {
+      credential: jar.credential,
+      token: null,
+      pairing: jar.pairing,
+      userAgent: "Fixture TV browser",
+      address: "192.0.2.41",
+      issue: (cookies: typeof pending) => Object.assign(pending, cookies),
+    };
+    const desk = { ...DESK, request };
+    const ctx = device
+      ? ({
+          principal: { kind: "device" },
+          db,
+          extensionHost: shippedHost,
+          desk,
+        } as DeviceInvocationContext)
+      : ({
+          principal: { kind: "public" },
+          db,
+          extensionHost: shippedHost,
+          desk,
+        } as OutsideInvocationContext);
+    const out = await invokeByName(name, input, ctx);
+    if (pending.credential !== undefined) jar.credential = pending.credential;
+    if (pending.pairing !== undefined) jar.pairing = pending.pairing;
+    return out as Record<string, unknown>;
+  }
+
+  it("shows a session written as data through the operations, every level of it, as the screen reads it", async () => {
+    // As an agent would put it in over MCP: the class type, the exercises, the program as data.
+    const strength = await create(CLASSTYPE, { name: "Strength", order: 2 });
+    const ex = {
+      lsit: await create(EXERCISE, { name: "L sit", measure: "time" }),
+      lean: await create(EXERCISE, { name: "Planche lean", measure: "reps" }),
+      pushThrough: await create(EXERCISE, { name: "Pike push through", measure: "reps" }),
+      walkUp: await create(EXERCISE, { name: "L-sit walk up", measure: "reps" }),
+      raise: await create(EXERCISE, { name: "Leg raise", measure: "reps" }),
+      dips: await create(EXERCISE, { name: "Dips", measure: "reps" }),
+    };
+    const reps = (n: number, tempo?: string) => [
+      { kind: "reps" as const, reps: n, ...(tempo ? { tempo } : {}) },
+    ];
+    const session: Layout["weeks"][number]["sessions"][number] = {
+      name: "Monday",
+      day: 1,
+      warmup: {
+        text: "Wrists, shoulders and a light forward fold",
+        exercises: [{ exercise: bank.hollow, sets: [{ kind: "time", seconds: 30 }] }],
+      },
+      blocks: [
+        {
+          label: "A",
+          roundsText: "Approx 4-7 rounds",
+          items: [
+            {
+              kind: "levels",
+              label: "A1",
+              name: "L sit to planche",
+              levels: [
+                {
+                  mode: "together",
+                  level: 1,
+                  exercises: [
+                    { exercise: ex.lsit, sets: [{ kind: "time", seconds: 8 }], rx: "8-12 sec" },
+                    { exercise: ex.lean, sets: reps(3), rx: "3 reps with a 5 sec hold each rep" },
+                  ],
+                },
+                { mode: "one", level: 2, exercise: { exercise: ex.lean, sets: reps(5) } },
+                {
+                  mode: "alternatives",
+                  level: 3,
+                  exercises: [
+                    { exercise: ex.pushThrough, sets: reps(3, "32X3"), rx: "3" },
+                    { exercise: ex.walkUp, sets: reps(1), rx: "" },
+                  ],
+                  notes: [{ text: "Coach: hips to shoulder height first" }],
+                },
+                {
+                  mode: "one",
+                  level: 4,
+                  exercise: { exercise: ex.pushThrough, sets: reps(3, "32X3"), rx: "3" },
+                },
+                {
+                  mode: "one",
+                  level: 5,
+                  exercise: { exercise: ex.pushThrough, sets: reps(5, "32X3"), rx: "5" },
+                },
+              ],
+              notes: [
+                { text: "Coach: level 4 can go bigger" },
+                { text: "Stay tall", members: true },
+              ],
+            },
+          ],
+        },
+        {
+          label: "B",
+          roundsText: "3 rounds, decent rest here",
+          items: [
+            {
+              // For everyone; its levels only a choice of set-up.
+              kind: "levels",
+              label: "B1",
+              exercises: [
+                { exercise: ex.raise, sets: reps(7), rx: "7 to half way, then 7 full reps" },
+              ],
+              levels: [
+                {
+                  mode: "one",
+                  level: 1,
+                  exercise: { exercise: ex.raise, sets: reps(7), rx: "", note: "floor" },
+                },
+                {
+                  mode: "one",
+                  level: 2,
+                  exercise: { exercise: ex.raise, sets: reps(7), rx: "", note: "hanging" },
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: "C",
+          loading:
+            "Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 8 reps\nHeavier as the reps drop",
+          items: [
+            {
+              kind: "all",
+              label: "C1",
+              exercises: [{ exercise: ex.dips, sets: reps(8), rx: "controlled tempo" }],
+            },
+          ],
+        },
+      ],
+    };
+    const id = await create(PROGRAM, {
+      title: "Strength block",
+      kind: "class",
+      guidance: "Coaches only",
+      layout: { weeks: [{ sessions: [session] }] },
+    });
+    await publish(id);
+    await run(
+      "x.programs.assign",
+      { programId: id, classTypeId: strength, startDate: "2027-06-07" },
+      staff(admin),
+    );
+
+    // A TV paired on the desk origin, shown the class's program by staff.
+    const started = await tv("screen.pairStart", {}, false);
+    const screen = await run<{ id: string }>(
+      "screen.pair",
+      { code: String(started.code).toLowerCase(), name: unique("Floor TV") },
+      staff(admin, { desk: DESK }),
+    );
+    expect(await tv("screen.pairPoll", {}, false)).toMatchObject({ state: "paired" });
+    type Page = {
+      label: string;
+      warmup: boolean;
+      rounds: string | null;
+      roundsNote: string | null;
+      loading: { title: string; rounds: { round: number; count: string }[]; note: string } | null;
+      text: string | null;
+      drills: { name: string; rx: string }[];
+      groups: {
+        kind: string;
+        rows: unknown[];
+        movements: {
+          label: string;
+          name: string;
+          kind: string;
+          everyone: { name: string; rx: string }[];
+          levels: {
+            level: number;
+            exercises: { name: string; rx: string; tempo: string }[];
+            alternatives: { name: string; rx: string }[];
+            notes: string[];
+          }[];
+          notes: string[];
+        }[];
+      }[];
+    };
+    const read = async (args: Record<string, unknown>) => {
+      await run("screen.show", { deviceId: screen.id, view: "programs.class", args }, staff(admin));
+      const shown = (await tv("screen.current")).showing as { args: Record<string, unknown> };
+      return (await tv("x.programs.screenClass", shown.args)) as {
+        session: { pages: Page[] } | null;
+      };
+    };
+    const pages =
+      (await read({ date: "2027-06-07", classTypeId: strength, page: 0 })).session?.pages ?? [];
+    expect(pages.map((p) => p.label)).toEqual(["Warm-up", "A", "B", "C"]);
+    expect(pages[0]).toMatchObject({
+      warmup: true,
+      text: "Wrists, shoulders and a light forward fold",
+      drills: [{ name: "Hollow hold", rx: "30 sec" }],
+    });
+
+    // Every level, side by side: together, an alternative ("or"), the tempo; no coach's note.
+    const a = (await read({ date: "2027-06-07", classTypeId: strength, page: 1 })).session
+      ?.pages[1];
+    expect(a).toMatchObject({ rounds: "Approx 4-7 rounds", roundsNote: null });
+    const a1 = a?.groups[0]?.movements[0];
+    expect(a1).toMatchObject({
+      label: "A1",
+      name: "L sit to planche",
+      kind: "levels",
+      notes: ["Stay tall"],
+    });
+    expect(a1?.levels.map((l) => l.level)).toEqual([1, 2, 3, 4, 5]);
+    expect(a1?.levels[0]?.exercises.map((e) => [e.name, e.rx])).toEqual([
+      ["L sit", "8–12 sec"],
+      ["Planche lean", "3 reps · 5 sec hold each"],
+    ]);
+    expect(a1?.levels[2]).toEqual({
+      level: 3,
+      exercises: [{ name: "Pike push through", rx: "× 3", tempo: "32X3", note: "" }],
+      alternatives: [{ name: "L-sit walk up", rx: "", tempo: "", note: "" }],
+      notes: [],
+    });
+
+    // For everyone, with a set-up per level; the rounds and the rest of the line apart.
+    const b = (await read({ date: "2027-06-07", classTypeId: strength, page: 2 })).session
+      ?.pages[2];
+    expect(b).toMatchObject({ rounds: "3 rounds", roundsNote: "decent rest here" });
+    expect(b?.groups.map((g) => [g.kind, g.movements.map((m) => m.kind)])).toEqual([
+      ["all", ["setup"]],
+    ]);
+    expect(b?.groups[0]?.movements[0]?.everyone).toEqual([
+      { name: "Leg raise", rx: "7 to half way, then 7 full reps", tempo: "", note: "" },
+    ]);
+
+    // Loading across rounds, one box each.
+    const c = (await read({ date: "2027-06-07", classTypeId: strength, page: 3 })).session
+      ?.pages[3];
+    expect(c?.loading).toEqual({
+      title: "Pyramid loading",
+      rounds: [
+        { round: 1, count: "8", unit: "reps" },
+        { round: 2, count: "5", unit: "reps" },
+        { round: 3, count: "8", unit: "reps" },
+      ],
+      note: "Heavier as the reps drop",
+    });
   }, 120_000);
 });

@@ -1,0 +1,14 @@
+# Gradle's output and local state
+.gradle/
+build/
+app/build/
+.kotlin/
+local.properties
+.idea/
+*.iml
+captures/
+
+# Release signing: never commit a key or its passwords
+keystore.properties
+*.jks
+*.keystore

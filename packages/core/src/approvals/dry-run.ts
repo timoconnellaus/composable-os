@@ -134,7 +134,7 @@ const CONTEXT_KEYS = {
   intake: "runtime",
   callingTool: "data",
   anonymise: "data",
-  // Outside calls only (ADR 0940): a code check's wrong-guess count (it writes D1: every method is
+  // Outside calls only (ADR 0940): a code check's wrong-guess count (it writes the database: every method is
   // refused in a dry run); a tool run's address key; a refused call's count (an in-memory rate
   // limit hit, no record or row, and never on a staff call).
   guesses: "runtime",

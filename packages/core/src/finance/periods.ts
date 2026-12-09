@@ -11,7 +11,7 @@
 //   the organisation's zone), or an earlier month a human admin picks before anything is closed.
 // - **In order**: a month is closed once it has ended and the month before it is closed (or it is
 //   the first); a month is reopened only while no later month is closed.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
@@ -40,10 +40,11 @@ export const DEFAULT_FINANCE_SETTINGS: FinanceSettings = {
   categoryLabels: {},
 };
 
-const parseJson = (value: string | undefined): unknown => {
+// A setting's value: on Postgres `jsonb`, already parsed (a bare string, the install instant, too).
+const parseJson = (db: Db, value: string | undefined): unknown => {
   if (value === undefined) return null;
   try {
-    return JSON.parse(value) as unknown;
+    return jsonColumnOf(db, value);
   } catch {
     return null;
   }
@@ -58,8 +59,8 @@ export async function loadFinanceSettings(
     .select(["key", "value"])
     .where("key", "in", [FINANCE_SETTINGS, FINANCE_INSTALLED_SETTING])
     .execute();
-  const raw = parseJson(rows.find((r) => r.key === FINANCE_SETTINGS)?.value);
-  const installed = parseJson(rows.find((r) => r.key === FINANCE_INSTALLED_SETTING)?.value);
+  const raw = parseJson(db, rows.find((r) => r.key === FINANCE_SETTINGS)?.value);
+  const installed = parseJson(db, rows.find((r) => r.key === FINANCE_INSTALLED_SETTING)?.value);
   const s = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const year = Number(s.yearStartMonth);
   const labels: Record<string, string> = {};

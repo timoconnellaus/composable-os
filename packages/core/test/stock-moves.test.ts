@@ -7,8 +7,6 @@
 // of the reorder level, whatever the write (a sale, a receipt, a count, a write-off); and a
 // count's apply costing the same statements for 2 lines as for the limit. Acceptance criteria
 // 12 (receipts), 13, 14, 16 (the ledger, by step 1's triggers), 19 (stockMoves) and 20 (a count).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import {
   defineExtension,
   defineTool,
@@ -27,9 +25,11 @@ import {
   STOCK_MOVES_STATEMENTS,
   stockMoveStatements,
 } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { CURRENCY, orderRegistry, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 const ext = extId("smv");
 const VARIANT = `${ext}.variant`;
@@ -235,23 +235,26 @@ beforeAll(async () => {
   const m = shop(ext);
   await reconcile(m);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(m), admin.id, now, now)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET granted_permissions = ? WHERE id = ?")
-    .bind(JSON.stringify([KEEP]), granted.id)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-    .bind(`${ext}.stockroom`, stockroom.id)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-    .bind(`${ext}.door`, door.id)
-    .run();
-  await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-    .bind(now, gone.id)
-    .run();
+    ext,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
+  await rawSql.run(
+    "UPDATE core_user SET granted_permissions = ? WHERE id = ?",
+    JSON.stringify([KEEP]),
+    granted.id,
+  );
+  await rawSql.run(
+    "UPDATE core_user SET pack_role = ? WHERE id = ?",
+    `${ext}.stockroom`,
+    stockroom.id,
+  );
+  await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", `${ext}.door`, door.id);
+  await rawSql.run("UPDATE core_user SET deactivated_at = ? WHERE id = ?", now, gone.id);
   await run("order.settings.update", { currency: CURRENCY }, context(admin));
   here = {
     object: `${ext}.delivery`,
@@ -338,11 +341,10 @@ async function stateOf(object: string, id: string): Promise<unknown> {
 
 /** Who has been told a variant is low, by account, and how many times each. */
 async function toldOf(variant: string): Promise<Record<string, number>> {
-  const { results } = await env.DB.prepare(
-    "SELECT user_id, count(*) AS n FROM core_notifications WHERE dedupe_key LIKE 'stock_low:%' AND json_extract(link, '$.id') = ? GROUP BY user_id",
-  )
-    .bind(variant)
-    .all<{ user_id: string; n: number }>();
+  const results = await rawSql.all<{ user_id: string; n: number }>(
+    "SELECT user_id, count(*) AS n FROM core_notifications WHERE dedupe_key LIKE 'stock_low:%' AND link LIKE '%\"id\":\"' || ? || '\"%' GROUP BY user_id",
+    variant,
+  );
   return Object.fromEntries(results.map((r) => [r.user_id, Number(r.n)]));
 }
 
@@ -588,6 +590,7 @@ describe("a count applied", () => {
   it("works out the difference when the batch commits, not when the lines were read", async () => {
     const variant = await variantWith(10);
     const statements = stockMoveStatements({
+      db: db.query,
       object: VARIANT,
       source: LINE,
       move: "set",
@@ -657,13 +660,11 @@ describe("low stock", () => {
     await pay(first);
     expect((await stockOf(variant)).onHand).toBe(5);
     expect(Object.keys(await told()).sort()).toEqual(keepers);
-    const [notice] = (
-      await env.DB.prepare(
-        "SELECT title, body, type FROM core_notifications WHERE user_id = ? AND json_extract(link, '$.id') = ?",
-      )
-        .bind(member.id, variant)
-        .all<{ title: string; body: string; type: string }>()
-    ).results;
+    const [notice] = await rawSql.all<{ title: string; body: string; type: string }>(
+      "SELECT title, body, type FROM core_notifications WHERE user_id = ? AND link LIKE '%\"id\":\"' || ? || '\"%'",
+      member.id,
+      variant,
+    );
     expect(notice).toMatchObject({ type: "system.message" });
     expect(notice?.title).toMatch(/ is low: 5 on hand$/);
     expect(notice?.body).toBe("At or below its reorder level of 5. Reorder quantity: 12.");
@@ -713,23 +714,7 @@ describe("low stock", () => {
 
 /** A database whose first batch (the call's commit) waits for `first` to run and commit. */
 function beforeCommitOf(first: () => Promise<unknown>) {
-  let ran = false;
-  const d1 = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          if (!ran) {
-            ran = true;
-            await first();
-          }
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  return createCrmDb(d1);
+  return racingDatabase(db, { beforeBatch: first }).db;
 }
 
 async function linesOf(count: string): Promise<{ id: string }[]> {
@@ -887,11 +872,10 @@ describe("a crossing is told once, however long it lasts", () => {
     await pay(await startAsGuest([{ object: VARIANT, id: variant, quantity: 1 }]));
     expect(Object.keys(await toldOf(variant))).toHaveLength(3);
     // As notifications/purge.ts does after 90 days.
-    await env.DB.prepare(
-      "DELETE FROM core_notifications WHERE dedupe_key LIKE 'stock_low:%' AND json_extract(link, '$.id') = ?",
-    )
-      .bind(variant)
-      .run();
+    await rawSql.run(
+      "DELETE FROM core_notifications WHERE dedupe_key LIKE 'stock_low:%' AND link LIKE '%\"id\":\"' || ? || '\"%'",
+      variant,
+    );
     await pay(await startAsGuest([{ object: VARIANT, id: variant, quantity: 1 }]));
     expect(await toldOf(variant)).toEqual({});
     // A rise and a fall is a new crossing.
@@ -905,39 +889,8 @@ describe("a crossing is told once, however long it lasts", () => {
 // --- Cost -------------------------------------------------------------------------------------------
 
 describe("what a count's apply costs", () => {
-  let queries = 0;
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                  return async (...args: unknown[]) => {
-                    queries += 1;
-                    return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  };
-                }
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      if (prop === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          queries += statements.length;
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const meteredDb = createCrmDb(metered);
+  // What the call runs, counted the same on either database (./database-meter.ts).
+  const meter = meterDatabase();
   const { invokeByName } = createInvoker(orderRegistry);
 
   async function applyCost(lines: number): Promise<number> {
@@ -968,21 +921,21 @@ describe("what a count's apply costs", () => {
         context(admin),
       );
     }
-    queries = 0;
+    meter.reset();
     await invokeByName(
       "record.update",
       { object: COUNT, id: count, values: { state: "applied" } },
-      asTool("applyCount", { db: meteredDb }),
+      asTool("applyCount", { db: meter.db }),
     );
     for (const id of [variants[0], variants.at(-1)]) {
       expect((await stockOf(id as string)).onHand).toBe(1);
       // At its level of 1: every keeper told.
       expect(Object.keys(await toldOf(id as string))).toHaveLength(3);
     }
-    return queries;
+    return meter.statements;
   }
 
-  it("is the same number of statements for 2 lines as for the limit, well under D1's", async () => {
+  it("is the same number of statements for 2 lines as for the limit, well under the limit", async () => {
     const two = await applyCost(2);
     const most = await applyCost(STOCK_MOVES_MAX_LINES);
     expect(most).toBe(two);

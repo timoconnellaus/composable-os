@@ -5,7 +5,6 @@
 // like any other from the page. Framework-free so they are tested directly in workerd.
 import type { Principal } from "@composable-os/auth";
 import { resolveActingUser } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { getAgentByName } from "agents";
 import { z } from "zod";
 import { MAX_POINTED, pointedSchema } from "../../lib/point.ts";
@@ -52,7 +51,7 @@ async function caller(env: BuilderHttpEnv, principal: Principal | null) {
   if (!principal) return problem(401, "Sign in to continue");
   const namespace = env.BUILDER;
   if (!namespace) return problem(503, "The builder is not available on this deployment");
-  const user = await resolveActingUser(createCrmDb(env.DB), principal);
+  const user = await resolveActingUser(env.DB, principal);
   return { user, stub: () => builderStub(namespace) };
 }
 

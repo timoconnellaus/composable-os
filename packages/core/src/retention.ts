@@ -1,5 +1,5 @@
 // Storage retention (ADR 0090, docs/research/cloudflare-cost-audit.md decision D3): the audit
-// retention setting, and the daily cron's housekeeping that keeps D1 under its 10 GB cap:
+// retention setting, and the daily cron's housekeeping that keeps the database under its 10 GB cap:
 //
 // - runAuditPurge: deletes write audits older than the retention setting through the sanctioned
 //   purge path (migration 0061), by calling `audit.purge` as an automation, so each round is
@@ -11,8 +11,8 @@
 // - measureStorage: the storage gauge's cached size and row counts.
 //
 // Every delete and update here works in index-ordered chunks (EXPLAIN QUERY PLAN and rows-read
-// budgets in test/retention.test.ts), so no step scans a whole table or nears D1's limits.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+// budgets in test/retention.test.ts), so no step scans a whole table or nears the limits.
+import { type CoreDatabase, type CrmDb, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { GateFloor } from "./gate.ts";
@@ -65,7 +65,7 @@ export async function loadAuditRetention(
     .executeTakeFirst();
   if (!row) return null;
   try {
-    const parsed = auditRetentionSchema.safeParse(JSON.parse(row.value));
+    const parsed = auditRetentionSchema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data.years : null;
   } catch {
     return null;
@@ -327,31 +327,33 @@ export async function compactPendingActions(
       await db
         .updateTable("core_extension_proposals")
         .set({
-          diff: sql<string>`(SELECT coalesce(json_group_array(json_object(
-              'path', json_extract(f.value, '$.path'),
-              'status', json_extract(f.value, '$.status'),
-              'additions', json_extract(f.value, '$.additions'),
-              'deletions', json_extract(f.value, '$.deletions'),
-              'hunks', json('[]'),
-              'truncated', json('true'))), json('[]'))
-            FROM json_each(core_extension_proposals.diff) f)`,
-          check_result: sql<string>`json_object(
-            'ok', json(coalesce(check_result -> '$.ok', 'null')), 'compacted', json('true'))`,
+          diff: sql<string>`(SELECT coalesce(jsonb_agg(jsonb_build_object(
+                'path', f.value -> 'path',
+                'status', f.value -> 'status',
+                'additions', f.value -> 'additions',
+                'deletions', f.value -> 'deletions',
+                'hunks', '[]'::jsonb,
+                'truncated', true) ORDER BY f.n), '[]'::jsonb)
+              FROM jsonb_array_elements(core_extension_proposals.diff) WITH ORDINALITY AS f(value, n))`,
+          check_result: sql<string>`jsonb_build_object(
+                'ok', coalesce(check_result -> 'ok', 'null'::jsonb), 'compacted', true)`,
         })
         .where("action_id", "in", jsonList(ids))
         .execute();
       const r = await db
         .updateTable("core_pending_action")
         .set({
-          summary: sql<string>`json_object(
-            'records', json_array_length(preview)
-              + coalesce(json_extract(simulated, '$.truncated.previewOmitted'), 0),
-            'actions', (SELECT coalesce(json_group_object(a, n), json('{}')) FROM (
-              SELECT json_extract(p.value, '$.action') AS a, count(*) AS n
-              FROM json_each(preview) p GROUP BY a)),
-            'inputBytes', length(input),
-            'previewBytes', length(preview),
-            'simulatedBytes', length(simulated))`,
+          // On Postgres the sizes are of the `jsonb`'s text, which Postgres writes in its own form.
+          summary: sql<string>`jsonb_build_object(
+                'records', jsonb_array_length(preview)
+                  + coalesce(CAST(simulated #>> '{truncated,previewOmitted}' AS bigint), 0),
+                'actions', (SELECT coalesce(jsonb_object_agg(a, n), '{}'::jsonb) FROM (
+                  SELECT p.value ->> 'action' AS a, count(*) AS n
+                  FROM jsonb_array_elements(preview) p
+                  WHERE p.value ->> 'action' IS NOT NULL GROUP BY a) counted),
+                'inputBytes', octet_length(CAST(input AS text)),
+                'previewBytes', octet_length(CAST(preview AS text)),
+                'simulatedBytes', octet_length(CAST(simulated AS text)))`,
           input: "null",
           preview: "[]",
           simulated: JSON.stringify({ output: null, records: [] }),
@@ -368,7 +370,7 @@ export async function compactPendingActions(
   return { compacted: deleted, more };
 }
 
-/** D1's hard cap on one database (developers.cloudflare.com/d1/platform/limits/). */
+/** The cap a database is measured against (warnings from 60 percent). */
 export const D1_MAX_BYTES = 10_000_000_000;
 /** The gauge warns from here (cost audit D3). */
 export const STORAGE_WARN_BYTES = 6_000_000_000;
@@ -436,7 +438,7 @@ export async function loadStorageStats(db: Kysely<CoreDatabase>): Promise<Storag
   if (!row) return null;
   let tables: Record<string, number> = {};
   try {
-    tables = JSON.parse(row.tables) as Record<string, number>;
+    tables = jsonColumn(row.tables) as Record<string, number>;
   } catch {}
   return { sizeBytes: row.size_bytes, tables, measuredAt: row.measured_at };
 }

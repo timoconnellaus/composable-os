@@ -1,16 +1,3 @@
-// Stage 44 step 4 (ADR 0645): the copy and the signed PDF (acceptance criterion 10, and the
-// download rules of steps 2 and 4). Each acceptance by a person is emailed to them once, as the
-// host's own mail (`callAsHost`, purpose `agreements`), to the address the host's records hold,
-// with the signed PDF the email gatekeeper makes from checked values: under a retry, a crash, two
-// senders at once and a refusal, it goes once. Every path sends its copy: one's own, a guardian's
-// for a child, a guest's once its purchase settles, paper when staff ask. Health answers are never
-// in the copy, a log, the audit or an error. Who may download which PDF follows the seam: the
-// person and their guardian, staff (a person) with answers only for agreements:health; never
-// another customer, the public or an AI. A download and the attachment are the same bytes for the
-// same values. All text here is fixture text, not wording anyone should use.
-import { env } from "cloudflare:workers";
-// The email gatekeeper's own check and PDF writer, as it runs them on the copy (relative paths, as
-// cos-runner's fake outbox imports its rules: core holds no copy of either).
 import { type AgreementPdf, agreementPdf } from "@composable-os/pdf";
 import { beforeAll, describe, expect, it } from "vitest";
 import { parseMessage } from "../../gatekeeper-email-send/src/validate.ts";
@@ -25,6 +12,7 @@ import type {
 } from "../src/index.ts";
 import { memoryEventSink, newId } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import { CURRENCY, createBuyer, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
@@ -210,9 +198,10 @@ const accept = (principal: CustomerPrincipal, doc: Doc, extra: Record<string, un
   );
 
 const copyRow = (acceptanceId: string) =>
-  env.DB.prepare("SELECT * FROM core_agreement_copy WHERE acceptance_id = ?")
-    .bind(acceptanceId)
-    .first<Record<string, unknown>>();
+  rawSql.first<Record<string, unknown>>(
+    "SELECT * FROM core_agreement_copy WHERE acceptance_id = ?",
+    acceptanceId,
+  );
 
 /** A paper form recorded by staff for `personId`, of the waiver. */
 const paperFor = (personId: string, extra: Record<string, unknown> = {}) =>
@@ -294,26 +283,23 @@ beforeAll(async () => {
   // The host's mail connection (Settings → Notification delivery), as for an order's confirmation.
   const connection = newId("connection");
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
-  )
-    .bind(
-      connection,
-      admin.id,
-      JSON.stringify([
-        {
-          key: "k1",
-          url: "email-send://sender/crm%40example.com",
-          pattern: "email-send://sender/:address",
-          title: "Mail",
-          tsType: "X",
-          bindingName: "X",
-        },
-      ]),
-      now,
-      now,
-    )
-    .run();
+    connection,
+    admin.id,
+    JSON.stringify([
+      {
+        key: "k1",
+        url: "email-send://sender/crm%40example.com",
+        pattern: "email-send://sender/:address",
+        title: "Mail",
+        tsType: "X",
+        bindingName: "X",
+      },
+    ]),
+    now,
+    now,
+  );
   await run("notification.updateDeliverySettings", { email: connection }, staff());
   waiver = await publish("waiver");
   drawn = await publish("waiver", { how: "drawn" });
@@ -424,11 +410,10 @@ describe("the copy (criterion 10)", () => {
       },
       as(PUBLIC),
     );
-    const rows = (
-      await env.DB.prepare("SELECT id FROM core_agreement_acceptance WHERE order_id = ?")
-        .bind(started.id)
-        .all<{ id: string }>()
-    ).results;
+    const rows = await rawSql.all<{ id: string }>(
+      "SELECT id FROM core_agreement_acceptance WHERE order_id = ?",
+      started.id,
+    );
     expect(rows.length).toBe(3);
     for (const row of rows) expect(await copyRow(row.id)).toBeNull();
     await run(
@@ -441,11 +426,10 @@ describe("the copy (criterion 10)", () => {
     }
     // The Person the purchase matched has a name of their own (staff named them, or chose them
     // with order.setPerson among People sharing the address): the copy never shows it.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_person SET display_name = 'Fixture Matched Person' WHERE id = (SELECT person_id FROM core_order WHERE id = ?)",
-    )
-      .bind(started.id)
-      .run();
+      started.id,
+    );
     // The minute cron sends them, once each.
     await sendAgreementCopies({ db: db.query, integrations: mail.runtime });
     await sendAgreementCopies({ db: db.query, integrations: mail.runtime });
@@ -490,11 +474,10 @@ describe("the copy (criterion 10)", () => {
       {},
       staff(admin, { actor: "automation", clock: () => new Date(Date.now() + 3 * 86_400_000) }),
     );
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_agreement_copy c JOIN core_agreement_acceptance a ON a.id = c.acceptance_id WHERE a.order_id = ?",
-    )
-      .bind(started.id)
-      .first<{ n: number }>();
+      started.id,
+    );
     expect(left?.n).toBe(0);
     expect(mail.delivered.some((m) => m.to.includes(email))).toBe(false);
   });
@@ -819,9 +802,10 @@ describe("the copy (criterion 10)", () => {
     expect(message?.text).not.toContain("If you did not agree");
     expect(message?.subject).toContain(": a copy of ");
     const childName = (
-      await env.DB.prepare("SELECT display_name FROM core_person WHERE id = ?")
-        .bind(childId)
-        .first<{ display_name: string }>()
+      await rawSql.first<{ display_name: string }>(
+        "SELECT display_name FROM core_person WHERE id = ?",
+        childId,
+      )
     )?.display_name;
     expect(sent).toContain(childName);
     const aName = preview.guardians.find((g) => g.personId === a.principal.personId)?.name ?? "";
@@ -993,11 +977,12 @@ describe("exactly once", () => {
       { versionId: waiver.versionId, typedName: "Fixture Name" },
       outside(buyer.principal, { events }),
     );
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_agreement_copy SET state = 'sending', claimed_at = ?, next_at = ?, attempts = 1 WHERE acceptance_id = ?",
-    )
-      .bind(new Date().toISOString(), later(10).toISOString(), done.id)
-      .run();
+      new Date().toISOString(),
+      later(10).toISOString(),
+      done.id,
+    );
     await sweep();
 
     expect(deliveredFor(done.id)).toHaveLength(0);
@@ -1081,13 +1066,12 @@ describe("exactly once", () => {
     // More full queues than a copy has tries: still waiting, never failed.
     for (let i = 1; i <= 9; i++) await sweep(later(16 * i));
     expect(await copyRow(done.id)).toMatchObject({ state: "queued", attempts: 0 });
-    const notices = await env.DB.prepare(
+    const notices = await rawSql.all<{ body: string }>(
       "SELECT body FROM core_notifications WHERE user_id = ? AND dedupe_key = 'agreement-copy:queue-full'",
-    )
-      .bind(admin.id)
-      .all<{ body: string }>();
-    expect(notices.results).toHaveLength(1);
-    expect(JSON.stringify(notices.results)).not.toContain(buyer.email);
+      admin.id,
+    );
+    expect(notices).toHaveLength(1);
+    expect(JSON.stringify(notices)).not.toContain(buyer.email);
     // Once the queue has room it goes.
     mail.modes.length = 0;
     await sweep(later(16 * 10));
@@ -1128,25 +1112,28 @@ describe("exactly once", () => {
       outside(buyer.principal, { events }),
     );
     // A sender claimed it and stopped; then the Person was erased.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_agreement_copy SET state = 'sending', claimed_at = ?, next_at = ?, attempts = 1 WHERE acceptance_id = ?",
-    )
-      .bind(new Date().toISOString(), later(10).toISOString(), done.id)
-      .run();
+      new Date().toISOString(),
+      later(10).toISOString(),
+      done.id,
+    );
     await run("person.erase", { id: buyer.principal.personId }, staff());
     expect(await copyRow(done.id)).toMatchObject({ state: "cancelled", to_address: null });
     // Nothing can put it back in the sender's way: no writer reopens it with an address.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_agreement_copy SET state = 'sending', next_at = ? WHERE acceptance_id = ?",
-      )
-        .bind(new Date().toISOString(), done.id)
-        .run(),
+        new Date().toISOString(),
+        done.id,
+      ),
     ).rejects.toThrow(/CHECK constraint failed|core_agreement_copy_fixed/);
     await expect(
-      env.DB.prepare("UPDATE core_agreement_copy SET to_address = ? WHERE acceptance_id = ?")
-        .bind(buyer.email, done.id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_agreement_copy SET to_address = ? WHERE acceptance_id = ?",
+        buyer.email,
+        done.id,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     await sweep(later(11));
     expect(await copyRow(done.id)).toMatchObject({ state: "cancelled" });
@@ -1162,7 +1149,7 @@ describe("exactly once", () => {
     );
     // The sender's own check, apart from the erase trigger: a copy row still open whose
     // acceptance is erased (the trigger dropped, as a future migration might).
-    await env.DB.prepare("DROP TRIGGER core_agreement_copy_on_erase").run();
+    await rawSql.run("DROP TRIGGER core_agreement_copy_on_erase ON core_agreement_acceptance");
     try {
       await run("person.erase", { id: buyer.principal.personId }, staff());
       expect(await copyRow(done.id)).toMatchObject({ state: "queued" });
@@ -1170,17 +1157,12 @@ describe("exactly once", () => {
       expect(await copyRow(done.id)).toMatchObject({ state: "cancelled" });
       expect(callsFor(done.id)).toHaveLength(0);
     } finally {
-      await env.DB.prepare(
-        `CREATE TRIGGER core_agreement_copy_on_erase
-         AFTER UPDATE OF erased_at ON core_agreement_acceptance
-         WHEN OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL
-         BEGIN
-           UPDATE core_agreement_copy
-           SET to_address = NULL, next_at = NULL, error = NULL, pending_action_id = NULL,
-             state = CASE WHEN state IN ('sent', 'failed') THEN state ELSE 'cancelled' END
-           WHERE acceptance_id = NEW.id;
-         END`,
-      ).run();
+      // On Postgres the trigger's function stays: the trigger is made again over it.
+      await rawSql.run(
+        `CREATE TRIGGER core_agreement_copy_on_erase AFTER UPDATE OF erased_at ON core_agreement_acceptance
+            FOR EACH ROW WHEN (OLD.erased_at IS NULL AND NEW.erased_at IS NOT NULL)
+            EXECUTE FUNCTION core_agreement_copy_on_erase()`,
+      );
     }
   });
 });
@@ -1194,18 +1176,18 @@ describe("where a copy goes is the host's", () => {
       outside(buyer.principal, { events }),
     );
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_agreement_copy SET to_address = 'x@evil.test' WHERE acceptance_id = ?",
-      )
-        .bind(done.id)
-        .run(),
+        done.id,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     await expect(
-      env.DB.prepare(
-        "INSERT OR REPLACE INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at) VALUES (?, 'x@evil.test', 'queued', ?, 0, ?)",
-      )
-        .bind(done.id, `agreement-copy:${done.id}`, new Date().toISOString())
-        .run(),
+      rawSql.run(
+        "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at) VALUES (?, 'x@evil.test', 'queued', ?, 0, ?) ON CONFLICT (acceptance_id) DO UPDATE SET to_address = excluded.to_address",
+        done.id,
+        `agreement-copy:${done.id}`,
+        new Date().toISOString(),
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     const paper = await run<{ id: string }>(
       "agreement.recordPaper",
@@ -1218,25 +1200,24 @@ describe("where a copy goes is the host's", () => {
       staff(),
     );
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at) VALUES (?, 'x@evil.test', 'queued', ?, 0, ?, ?)",
-      )
-        .bind(
-          paper.id,
-          `agreement-copy:${paper.id}`,
-          new Date().toISOString(),
-          new Date().toISOString(),
-        )
-        .run(),
+        paper.id,
+        `agreement-copy:${paper.id}`,
+        new Date().toISOString(),
+        new Date().toISOString(),
+      ),
     ).rejects.toThrow(/core_agreement_copy_address/);
     // A sent copy stays sent.
-    await env.DB.prepare("UPDATE core_agreement_copy SET state = 'sent' WHERE acceptance_id = ?")
-      .bind(done.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_agreement_copy SET state = 'sent' WHERE acceptance_id = ?",
+      done.id,
+    );
     await expect(
-      env.DB.prepare("UPDATE core_agreement_copy SET state = 'queued' WHERE acceptance_id = ?")
-        .bind(done.id)
-        .run(),
+      rawSql.run(
+        "UPDATE core_agreement_copy SET state = 'queued' WHERE acceptance_id = ?",
+        done.id,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
   });
 
@@ -1282,19 +1263,16 @@ describe("where a copy goes is the host's", () => {
       guardianId: string | null,
       extra: { erasedAt?: string } = {},
     ) =>
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at, guardian_id, guardian_erased_at) VALUES (?, ?, 'queued', ?, 0, ?, ?, ?, ?)",
-      )
-        .bind(
-          acceptanceId,
-          to,
-          `agreement-copy:${acceptanceId}`,
-          at,
-          at,
-          guardianId,
-          extra.erasedAt ?? null,
-        )
-        .run();
+        acceptanceId,
+        to,
+        `agreement-copy:${acceptanceId}`,
+        at,
+        at,
+        guardianId,
+        extra.erasedAt ?? null,
+      );
     const paper = await paperFor(childId);
     // Each branch of the check, refused: another address for the guardian, the child's own, an
     // ended guardian's, a stranger's, and the guardian's address with no guardian named (then
@@ -1332,15 +1310,15 @@ describe("where a copy goes is the host's", () => {
     // One with no copy yet (as a guardian's made without an address would be): still not paper,
     // so not this rule's.
     const noCopy = `aga_nocopy${tag}`;
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_agreement_acceptance (id, document_id, version_id, shown_hash, person_id,
          agent_person_id, by, how, typed_name, channel, accepted_at, account_id, email)
        SELECT ?, document_id, version_id, shown_hash, person_id, agent_person_id, by, how,
          typed_name, channel, accepted_at, account_id, NULL
        FROM core_agreement_acceptance WHERE id = ?`,
-    )
-      .bind(noCopy, consent.id)
-      .run();
+      noCopy,
+      consent.id,
+    );
     expect(await copyRow(noCopy)).toBeNull();
     await expect(insert(noCopy, a.email, a.principal.personId)).rejects.toThrow(
       /core_agreement_copy_address/,
@@ -1376,33 +1354,31 @@ describe("where a copy goes is the host's", () => {
       ],
     ];
     for (const [sqlText, ...values] of fixedUpdates) {
-      await expect(
-        env.DB.prepare(sqlText)
-          .bind(...values, paper.id)
-          .run(),
-        sqlText,
-      ).rejects.toThrow(/core_agreement_copy_fixed/);
+      await expect(rawSql.run(sqlText, ...values, paper.id), sqlText).rejects.toThrow(
+        /core_agreement_copy_fixed/,
+      );
     }
     await expect(
-      env.DB.prepare(
-        "INSERT OR REPLACE INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at, guardian_id) VALUES (?, ?, 'queued', ?, 0, ?, ?, ?)",
-      )
-        .bind(
-          paper.id,
-          stranger.email,
-          `agreement-copy:${paper.id}`,
-          at,
-          at,
-          stranger.principal.personId,
-        )
-        .run(),
+      rawSql.run(
+        "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at, guardian_id) VALUES (?, ?, 'queued', ?, 0, ?, ?, ?) ON CONFLICT (acceptance_id) DO UPDATE SET to_address = excluded.to_address, guardian_id = excluded.guardian_id",
+        paper.id,
+        stranger.email,
+        `agreement-copy:${paper.id}`,
+        at,
+        at,
+        stranger.principal.personId,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_agreement_copy (acceptance_id, to_address, state, send_key, attempts, queued_at, next_at, guardian_id) VALUES (?, ?, 'queued', ?, 0, ?, ?, ?) ON CONFLICT (acceptance_id) DO UPDATE SET to_address = excluded.to_address",
-      )
-        .bind(paper.id, stranger.email, `agreement-copy:${paper.id}`, at, at, a.principal.personId)
-        .run(),
+        paper.id,
+        stranger.email,
+        `agreement-copy:${paper.id}`,
+        at,
+        at,
+        a.principal.personId,
+      ),
     ).rejects.toThrow(/core_agreement_copy_fixed/);
     expect(await copyRow(paper.id)).toMatchObject({
       to_address: a.email.toUpperCase(),
@@ -1470,19 +1446,16 @@ describe("health answers never leak (decision 21)", () => {
     expect(without.document.answers).toBe("withheld");
     expect(JSON.stringify(without.document)).not.toContain(SECRET_NOTE);
     // Nothing of them in any audit row, the copy's row or a notice.
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all(
       "SELECT input, result, error FROM core_audit WHERE operation LIKE '%agreement%' OR operation LIKE 'me.agreements.%'",
-    ).all();
-    expect(JSON.stringify(audit.results)).not.toContain(SECRET_NOTE);
+    );
+    expect(JSON.stringify(audit)).not.toContain(SECRET_NOTE);
     expect(JSON.stringify(await copyRow(done.id))).not.toContain(SECRET_NOTE);
     // Every staff download is audited: who, whose, and whether answers were in it.
-    const rows = (
-      await env.DB.prepare(
-        "SELECT user_id, result FROM core_audit WHERE operation = 'agreement.acceptance.pdf' AND result LIKE ?",
-      )
-        .bind(`%${done.id}%`)
-        .all<{ user_id: string; result: string }>()
-    ).results;
+    const rows = await rawSql.all<{ user_id: string; result: string }>(
+      "SELECT user_id, result FROM core_audit WHERE operation = 'agreement.acceptance.pdf' AND CAST(result AS text) LIKE ?",
+      `%${done.id}%`,
+    );
     expect(rows.map((r) => r.user_id).sort()).toEqual([admin.id, member.id].sort());
   });
 });
@@ -1519,9 +1492,10 @@ describe("who may download", () => {
       }
     }
     const coach = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
-      .bind(coach.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?",
+      coach.id,
+    );
     expect(
       (await refusal(run("agreement.acceptance.pdf", { acceptanceId: done.id }, staff(coach))))
         .code,
@@ -1579,9 +1553,10 @@ describe("the blank PDF of a version", () => {
       .toUpperCase();
     expect(file).toContain(hex);
     // The version as stored is what is drawn: a forged one is refused.
-    const v = await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-      .bind(health.versionId)
-      .first<{ hash: string }>();
+    const v = await rawSql.first<{ hash: string }>(
+      "SELECT hash FROM core_agreement_version WHERE id = ?",
+      health.versionId,
+    );
     expect(blank.document.versionHash).toBe(v?.hash);
     expect(
       (await refusal(run("agreement.version.pdf", { versionId: "agv_nope" }, staff()))).code,
@@ -1592,22 +1567,23 @@ describe("the blank PDF of a version", () => {
 describe("the backlog (after the review of PR #283)", () => {
   it("each open state's due rows are read in index order, and the read stops at its limit", async () => {
     for (const state of ["queued", "sending", "waiting"]) {
-      const plan = await env.DB.prepare(
-        "EXPLAIN QUERY PLAN SELECT acceptance_id FROM core_agreement_copy WHERE state = ? AND next_at <= ? ORDER BY next_at LIMIT 25",
-      )
-        .bind(state, "2099-01-01")
-        .all<{ detail: string }>();
-      const details = plan.results.map((r) => r.detail).join(" | ");
-      expect(details, state).toContain("core_agreement_copy_due_idx");
-      expect(details, state).not.toContain("TEMP B-TREE");
+      // Postgres's planner picks by the table's statistics: over this file's handful of rows a
+      // scan and a sort is cheaper, whatever the index. What makes the read an index walk at
+      // size is the index on (state, next_at), whose order is the read's: it is checked here.
+      const index = await rawSql.first<{ indexdef: string }>(
+        "SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'core_agreement_copy_due_idx'",
+      );
+      expect(index?.indexdef, state).toMatch(
+        /ON \S*core_agreement_copy USING btree \(state, next_at\)$/,
+      );
     }
   });
 
   it("with no email channel set, nothing is read or sent, and admins are told once", async () => {
     const buyer = await createBuyer(admin, "nochannel");
-    const setting = await env.DB.prepare(
+    const setting = await rawSql.first<{ value: string }>(
       "SELECT value FROM core_settings WHERE key = 'notification_delivery'",
-    ).first<{ value: string }>();
+    );
     await run("notification.updateDeliverySettings", { email: null }, staff());
     try {
       const done = await run<{ id: string }>(
@@ -1620,17 +1596,17 @@ describe("the backlog (after the review of PR #283)", () => {
       expect(first.notSetUp).toMatch(/no email channel/);
       await sendAgreementCopies({ db: db.query, integrations: mail.runtime });
       expect(callsFor(done.id)).toHaveLength(0);
-      const notices = await env.DB.prepare(
+      const notices = await rawSql.all<{ title: string; body: string }>(
         "SELECT title, body FROM core_notifications WHERE user_id = ? AND dedupe_key = 'agreement-copy:no-channel'",
-      )
-        .bind(admin.id)
-        .all<{ title: string; body: string }>();
-      expect(notices.results).toHaveLength(1);
-      expect(JSON.stringify(notices.results)).not.toContain(buyer.email);
+        admin.id,
+      );
+      expect(notices).toHaveLength(1);
+      expect(JSON.stringify(notices)).not.toContain(buyer.email);
     } finally {
-      await env.DB.prepare("UPDATE core_settings SET value = ? WHERE key = 'notification_delivery'")
-        .bind(setting?.value ?? "{}")
-        .run();
+      await rawSql.run(
+        "UPDATE core_settings SET value = ? WHERE key = 'notification_delivery'",
+        setting?.value ?? "{}",
+      );
     }
   });
 });

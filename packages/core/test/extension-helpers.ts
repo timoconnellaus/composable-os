@@ -1,6 +1,7 @@
 // Helpers for reconciler and record tests: build manifests and apply their reconcile plans
 // directly (the runtime path, extension.install, is covered in apps/runner).
-import { env } from "cloudflare:workers";
+
+import { catalogue, tableColumns } from "@composable-os/db";
 import { type ExtensionManifest, manifestSchema } from "@composable-os/sdk";
 import {
   applyPlan,
@@ -46,15 +47,10 @@ export async function check(m: ExtensionManifest) {
 }
 
 export async function columns(table: string): Promise<string[]> {
-  const { results } = await env.DB.prepare(`SELECT name FROM pragma_table_info(?)`)
-    .bind(table)
-    .all<{ name: string }>();
-  return results.map((r) => r.name);
+  return tableColumns(db.query, table);
 }
 
+/** Whether a table, view or index of that name is in the schema. */
 export async function exists(name: string): Promise<boolean> {
-  const row = await env.DB.prepare("SELECT 1 AS x FROM sqlite_master WHERE name = ?")
-    .bind(name)
-    .first();
-  return row !== null;
+  return (await catalogue(db.query)).some((entry) => entry.name === name);
 }

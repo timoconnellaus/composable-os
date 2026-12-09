@@ -12,8 +12,7 @@
 // voids it and the use spent stays spent; the intro offer is refused to a guest, held from the
 // order's start, used when paid, released when it expires, refused a second time, one of two
 // orders at once, and followed through a merge; a bad declaration is refused by the contract.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { flag } from "@composable-os/db";
 import { type ExtensionManifest, validateManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -25,6 +24,7 @@ import {
   type ProviderSubscription,
   toolOperation,
 } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 import {
@@ -37,35 +37,6 @@ import {
   run,
 } from "./order-fixtures.ts";
 import { paymentsDouble } from "./payments-double.ts";
-
-/**
- * `db` over D1, noting each statement's bound values in `bound` (the local runtime enforces
- * neither 1,000 statements per invocation nor 100 bound values per statement).
- */
-function countingDb(d1: D1Database, bound: number[]) {
-  const counted = new Proxy(d1, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (query: string) =>
-          new Proxy(target.prepare(query), {
-            get(inner, name) {
-              if (name === "bind") {
-                return (...values: unknown[]) => {
-                  bound.push(values.length);
-                  return inner.bind(...values);
-                };
-              }
-              const value = Reflect.get(inner, name);
-              return typeof value === "function" ? value.bind(inner) : value;
-            },
-          });
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  return createCrmDb(counted);
-}
 
 const GYM = extId("gym");
 const PLAN = `${GYM}.plan`;
@@ -80,17 +51,16 @@ const RUNNING = ["trialing", "active", "past_due", "unpaid", "paused"] as const;
 
 /** A Person's journey signals (stage 53), by name. */
 async function signalsOf(personId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    signal: string;
+    object_type: string;
+    record_id: string;
+    standing: string;
+    bulk: number;
+  }>(
     "SELECT signal, object_type, record_id, standing, bulk FROM core_person_signal WHERE person_id = ? ORDER BY signal",
-  )
-    .bind(personId)
-    .all<{
-      signal: string;
-      object_type: string;
-      record_id: string;
-      standing: string;
-      bulk: number;
-    }>();
+    personId,
+  );
   return Object.fromEntries(results.map((r) => [r.signal.slice(GYM.length + 1), r]));
 }
 
@@ -379,11 +349,10 @@ function deliver(
 
 /** The record a subscription granted, and the row that says so. */
 async function grantOf(subscriptionId: string) {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ object_type: string; record_id: string }>(
     "SELECT object_type, record_id FROM core_subscription_grant WHERE subscription_id = ?",
-  )
-    .bind(subscriptionId)
-    .first<{ object_type: string; record_id: string }>();
+    subscriptionId,
+  );
   if (!row) return null;
   const record = await run<{ id: string; values: Record<string, unknown> }>(
     "record.get",
@@ -444,11 +413,10 @@ describe("a subscription's grant follows it (recurring.grants, ADR 0510)", () =>
     });
     // The same read again, and a later one with nothing new: still one grant.
     await deliver("updated", { ...running, observedAt: later() });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all(
       "SELECT * FROM core_subscription_grant WHERE subscription_id = ?",
-    )
-      .bind(id)
-      .all();
+      id,
+    );
     expect(results).toHaveLength(1);
     // Its member reads it as their own.
     const mine = await run<{ items: { id: string }[] }>(
@@ -475,9 +443,10 @@ describe("a subscription's grant follows it (recurring.grants, ADR 0510)", () =>
     ]);
     const failing = await grantOf(id);
     expect(failing?.values.status).toBe("past_due");
-    const sub = await env.DB.prepare("SELECT failing_since FROM core_subscription WHERE id = ?")
-      .bind(id)
-      .first<{ failing_since: string }>();
+    const sub = await rawSql.first<{ failing_since: string }>(
+      "SELECT failing_since FROM core_subscription WHERE id = ?",
+      id,
+    );
     expect(failing?.values.until).toBe(
       new Date(Date.parse(sub?.failing_since ?? "") + 30 * DAY).toISOString(),
     );
@@ -523,8 +492,8 @@ describe("a subscription's grant follows it (recurring.grants, ADR 0510)", () =>
       object_type: MEMBERSHIP,
       record_id: (await grantOf(id))?.record_id,
       standing: "host",
-      bulk: 0,
     });
+    expect(flag(signals.joined?.bulk)).toBe(false);
   });
 
   it("is a holder its member spends from while it runs, and not once it has ended", async () => {
@@ -568,11 +537,10 @@ describe("a subscription's grant follows it (recurring.grants, ADR 0510)", () =>
       },
       staff(),
     );
-    const checkout = await env.DB.prepare(
+    const checkout = await rawSql.first(
       "SELECT payer_person_id, holder_person_id FROM core_subscription_checkout WHERE id = ?",
-    )
-      .bind(started.subscriptionId)
-      .first();
+      started.subscriptionId,
+    );
     expect(checkout).toEqual({
       payer_person_id: parent.principal.personId,
       holder_person_id: child.id,
@@ -639,11 +607,10 @@ describe("passes: valid for their days, voided by a full refund (grants.valid, A
     await run("order.checkout", { id: order.id, returnUrl: RETURN }, as(buyer));
     const before = Date.now();
     await providerPays(order.id);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ record_id: string }>(
       "SELECT record_id FROM core_order_grant WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .all<{ record_id: string }>();
+      order.id,
+    );
     expect(results).toHaveLength(1);
     const passId = results[0]?.record_id as string;
     const pass = await run<{ values: Record<string, unknown> }>(
@@ -682,11 +649,10 @@ describe("passes: valid for their days, voided by a full refund (grants.valid, A
       staff(),
     );
     expect(voided.values.status).toBe("void");
-    const uses = await env.DB.prepare(
+    const uses = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_allowance_use WHERE record_id = ? AND returned_at IS NULL",
-    )
-      .bind(passId)
-      .first<{ n: number }>();
+      passId,
+    );
     expect(uses?.n).toBe(1);
   });
 });
@@ -715,11 +681,10 @@ describe("an intro offer: one per Person (onePerPerson, ADR 0512)", () => {
       ctx,
     );
   async function onceRows(personId: string) {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ state: string; order_id: string }>(
       "SELECT state, order_id FROM core_sellable_once WHERE person_id = ? ORDER BY created_at",
-    )
-      .bind(personId)
-      .all<{ state: string; order_id: string }>();
+      personId,
+    );
     return results;
   }
 
@@ -780,11 +745,10 @@ describe("an intro offer: one per Person (onePerPerson, ADR 0512)", () => {
     expect((failed.reason as { details?: unknown }).details).toMatchObject({
       rule: "once_per_person",
     });
-    const { results: orders } = await env.DB.prepare(
+    const orders = await rawSql.all<{ n: number }>(
       "SELECT count(*) AS n FROM core_order WHERE person_id = ?",
-    )
-      .bind(buyer.principal.personId)
-      .all<{ n: number }>();
+      buyer.principal.personId,
+    );
     expect(orders[0]?.n).toBe(1);
     expect(await onceRows(buyer.principal.personId)).toHaveLength(1);
 
@@ -872,43 +836,57 @@ describe("an intro offer: one per Person (onePerPerson, ADR 0512)", () => {
     const winner = rows[0] as { order_id: string };
     const loser = (await onceRows(one.principal.personId)).length ? two : one;
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_sellable_once (id, person_id, object_type, record_id, order_id, state, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'held', ?, ?)",
-      )
-        .bind(unique("so"), loser.principal.personId, PASSTYPE, intro, winner.order_id, "t", "t")
-        .run(),
+        unique("so"),
+        loser.principal.personId,
+        PASSTYPE,
+        intro,
+        winner.order_id,
+        new Date().toISOString(),
+        new Date().toISOString(),
+      ),
     ).rejects.toThrow(/core_sellable_once_folded/);
   });
 
   it("keeps every check to a few bound values however many People share the folded address", async () => {
     const tag = unique("foldmany").toLowerCase();
     const now = new Date().toISOString();
-    // 150 People who are one person: more than D1's 100 bound values, were each named.
+    // 150 People who are one person: more than the 100 bound values, were each named.
     const people = Array.from({ length: 150 }, (_, i) => `per_${tag}_${i}`);
-    await env.DB.batch(
+    await rawSql.batch(
       people.flatMap((id, i) => [
-        env.DB.prepare(
+        rawSql.statement(
           "INSERT INTO core_person (id, display_name, created_at, updated_at) VALUES (?, ?, ?, ?)",
-        ).bind(id, `Many ${i}`, now, now),
-        env.DB.prepare(
-          "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, 1, 0, ?)",
-        ).bind(`eml_${id}`, id, `${tag}+${i}@gym.example`, now),
+          id,
+          `Many ${i}`,
+          now,
+          now,
+        ),
+        rawSql.statement(
+          "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, true, 0, ?)",
+          `eml_${id}`,
+          id,
+          `${tag}+${i}@gym.example`,
+          now,
+        ),
       ]),
     );
     const buyer = await createBuyer(admin, "many", `${tag}@gym.example`);
-    const bound: number[] = [];
-    const counted = countingDb(env.DB, bound);
+    // Each statement's bound values (100 are allowed a statement and 1,000 statements a call).
+    const meter = meterDatabase();
+    const counted = meter.db;
     const order = await startFor(outside(buyer.principal, { db: counted, events }), intro);
-    expect(bound.length).toBeLessThan(1000);
-    expect(Math.max(...bound)).toBeLessThan(100);
+    expect(meter.statements).toBeLessThan(1000);
+    expect(Math.max(...meter.bound)).toBeLessThan(100);
     expect((await onceRows(buyer.principal.personId)).map((r) => r.state)).toEqual(["held"]);
     // And one of the 150 is refused while it waits.
     const other = await createBuyer(admin, "many2", `${tag}+x@gym.example`);
-    bound.length = 0;
+    meter.reset();
     expect(
       await refusal(startFor(outside(other.principal, { db: counted, events }), intro)),
     ).toMatchObject({ details: { rule: "once_per_person", reason: "held" } });
-    expect(Math.max(...bound)).toBeLessThan(100);
+    expect(Math.max(...meter.bound)).toBeLessThan(100);
     expect(order.id).toBeTruthy();
   });
 
@@ -920,11 +898,16 @@ describe("an intro offer: one per Person (onePerPerson, ADR 0512)", () => {
     await run("order.checkout", { id: order.id, returnUrl: RETURN }, as(one));
     await providerPays(order.id);
     const now = new Date().toISOString();
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_sellable_once (id, person_id, object_type, record_id, order_id, state, source, given_by, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, 'used', 'by_hand', ?, ?, ?)",
-    )
-      .bind(unique("so"), two.principal.personId, PASSTYPE, intro, admin.id, now, now)
-      .run();
+      unique("so"),
+      two.principal.personId,
+      PASSTYPE,
+      intro,
+      admin.id,
+      now,
+      now,
+    );
     expect((await onceRows(two.principal.personId)).map((r) => r.state)).toEqual(["used"]);
   });
 });
@@ -991,17 +974,19 @@ async function boughtPass(buyer: Buyer, values: Record<string, unknown> = {}) {
   );
   await run("order.checkout", { id: order.id, returnUrl: RETURN }, as(buyer));
   await providerPays(order.id);
-  const row = await env.DB.prepare("SELECT record_id FROM core_order_grant WHERE order_id = ?")
-    .bind(order.id)
-    .first<{ record_id: string }>();
+  const row = await rawSql.first<{ record_id: string }>(
+    "SELECT record_id FROM core_order_grant WHERE order_id = ?",
+    order.id,
+  );
   return { type, order: order.id, pass: row?.record_id as string };
 }
 
 async function stateOf(object: string, id: string) {
   const table = object === PASS ? `x_${GYM}_pass` : `x_${GYM}_membership`;
-  return env.DB.prepare(`SELECT status, deleted_at FROM ${table} WHERE id = ?`)
-    .bind(id)
-    .first<{ status: string; deleted_at: string | null }>();
+  return rawSql.first<{ status: string; deleted_at: string | null }>(
+    `SELECT status, deleted_at FROM ${table} WHERE id = ?`,
+    id,
+  );
 }
 
 describe("a granted holder and the Trash (review 1)", () => {
@@ -1020,9 +1005,11 @@ describe("a granted holder and the Trash (review 1)", () => {
   it("one put in the Trash while it ran (before this rule) is not restored once its grant moved on", async () => {
     const { id, record } = await runningMembership("trashed-early");
     // As data from before the rule: in the Trash while active.
-    await env.DB.prepare(`UPDATE x_${GYM}_membership SET deleted_at = ? WHERE id = ?`)
-      .bind(new Date().toISOString(), record)
-      .run();
+    await rawSql.run(
+      `UPDATE x_${GYM}_membership SET deleted_at = ? WHERE id = ?`,
+      new Date().toISOString(),
+      record,
+    );
     await deliver("deleted", read(id, { status: "canceled", endedAt: later() }));
     const refused = await refusal(
       run("record.restore", { object: MEMBERSHIP, id: record }, staff()),
@@ -1037,9 +1024,11 @@ describe("a granted holder and the Trash (review 1)", () => {
     expect(
       (await refusal(run("record.delete", { object: PASS, id: pass }, staff()))).details,
     ).toMatchObject({ reason: "holder_live" });
-    await env.DB.prepare(`UPDATE x_${GYM}_pass SET deleted_at = ? WHERE id = ?`)
-      .bind(new Date().toISOString(), pass)
-      .run();
+    await rawSql.run(
+      `UPDATE x_${GYM}_pass SET deleted_at = ? WHERE id = ?`,
+      new Date().toISOString(),
+      pass,
+    );
     const asked = await run<{ refunds: { pendingActionId: string }[] }>(
       "order.refund",
       { id: order, reason: "Moved away" },
@@ -1095,19 +1084,18 @@ describe("a merge and the intro offer (review 3)", () => {
     );
   }
   async function onceStates(personId: string) {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ state: string }>(
       "SELECT state FROM core_sellable_once WHERE person_id = ? AND object_type = ? ORDER BY state",
-    )
-      .bind(personId, PASSTYPE)
-      .all<{ state: string }>();
+      personId,
+      PASSTYPE,
+    );
     return results.map((r) => r.state);
   }
   async function passesOf(orderId: string) {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_order_grant WHERE order_id = ?",
-    )
-      .bind(orderId)
-      .first<{ n: number }>();
+      orderId,
+    );
     return row?.n ?? 0;
   }
 
@@ -1123,11 +1111,11 @@ describe("a merge and the intro offer (review 3)", () => {
     expect(await onceStates(survivor.principal.personId)).toEqual(["released", "used"]);
     await providerPays(pending.id);
     expect(await passesOf(pending.id)).toBe(0);
-    const told = await env.DB.prepare(
+    const told = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE title = ? AND body LIKE ?",
-    )
-      .bind("A one-per-person purchase granted nothing", `%${pending.id}%`)
-      .first<{ n: number }>();
+      "A one-per-person purchase granted nothing",
+      `%${pending.id}%`,
+    );
     expect(told?.n).toBeGreaterThan(0);
   });
 
@@ -1263,17 +1251,15 @@ describe("events and refunds (review 10, 11)", () => {
     });
     await deliver("checkout_completed", ending);
     const record = (await grantOf(id))?.record_id as string;
-    const before = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_audit_log WHERE record_id = ?",
-    )
-      .bind(record)
-      .first<{ n: number }>()
+    const before = await rawSql
+      .first<{ n: number }>("SELECT count(*) AS n FROM core_audit_log WHERE record_id = ?", record)
       .catch(() => null);
     const history = async () =>
       (
-        await env.DB.prepare(`SELECT updated_at FROM x_${GYM}_membership WHERE id = ?`)
-          .bind(record)
-          .first<{ updated_at: string }>()
+        await rawSql.first<{ updated_at: string }>(
+          `SELECT updated_at FROM x_${GYM}_membership WHERE id = ?`,
+          record,
+        )
       )?.updated_at;
     const was = await history();
     await deliver("updated", { ...ending, observedAt: later() });
@@ -1283,9 +1269,10 @@ describe("events and refunds (review 10, 11)", () => {
 
   it("refunding a paid period in full tells staff the membership keeps running", async () => {
     const { id } = await runningMembership("refundperiod");
-    const sub = await env.DB.prepare("SELECT * FROM core_subscription WHERE id = ?")
-      .bind(id)
-      .first<Record<string, string>>();
+    const sub = await rawSql.first<Record<string, string>>(
+      "SELECT * FROM core_subscription WHERE id = ?",
+      id,
+    );
     await payments.deliver({
       kind: "subscription",
       provider: "fake",
@@ -1308,9 +1295,10 @@ describe("events and refunds (review 10, 11)", () => {
       },
       occurredAt: new Date().toISOString(),
     });
-    const order = await env.DB.prepare("SELECT id FROM core_order WHERE subscription_id = ?")
-      .bind(id)
-      .first<{ id: string }>();
+    const order = await rawSql.first<{ id: string }>(
+      "SELECT id FROM core_order WHERE subscription_id = ?",
+      id,
+    );
     const asked = await run<{ refunds: { pendingActionId: string }[] }>(
       "order.refund",
       { id: order?.id, reason: "Goodwill" },
@@ -1318,11 +1306,11 @@ describe("events and refunds (review 10, 11)", () => {
     );
     await run("approval.approve", { actionIds: [asked.refunds[0]?.pendingActionId] }, staff());
     await providerRefunds(gw.action);
-    const told = await env.DB.prepare(
+    const told = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_notifications WHERE title = ? AND body LIKE ?",
-    )
-      .bind("A refunded period's membership keeps running", `%${id}%`)
-      .first<{ n: number }>();
+      "A refunded period's membership keeps running",
+      `%${id}%`,
+    );
     expect(told?.n).toBeGreaterThan(0);
   });
 });

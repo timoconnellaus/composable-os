@@ -2,6 +2,7 @@
 // calls `authorize()` for every route and server function; this module stays framework-free so it
 // can be tested directly in workerd.
 import { createIdentityProvider, type IdentityEnv, type Principal } from "@composable-os/auth";
+import type { CrmDb } from "@composable-os/db";
 import { isDraftScope } from "@composable-os/db/client-draft";
 import { type PreviewEnv, previewPrincipal } from "./build/preview.ts";
 import { staffCookieAllowed } from "./staff-origin.ts";
@@ -16,7 +17,16 @@ const DEV = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true;
 // here only from the desk origin (server.ts answers them as not found on the staff origin); they
 // take no sign-in, and their calls go to the desk origin's own handler. /accept: the page handed
 // to a customer on the business's phone (stage 39 step 4, ADR 0753), on the desk origin only too.
-const PUBLIC_PATHS = new Set(["/sign-in", "/api/health", "/buy", "/desk", "/enrol", "/accept"]);
+// /screen: a screen's page, the TV on the wall (stage 83 step 4, ADR 1032), on the desk origin too.
+const PUBLIC_PATHS = new Set([
+  "/sign-in",
+  "/api/health",
+  "/buy",
+  "/desk",
+  "/enrol",
+  "/accept",
+  "/screen",
+]);
 const DEV_PUBLIC_PATHS = new Set(["/blocks"]);
 // /gatekeeper/: OAuth redirects, connect pages and provider pushes (stage 6a); each gatekeeper
 // authenticates its own routes with nonces and signatures. /order/: a guest's order page, opened
@@ -134,7 +144,7 @@ export function packRoleMayCallServerFn(filename: string | undefined): boolean {
  * function is not one it may call. One read, only for a function outside the short list.
  */
 export async function refusesFixedRole(
-  env: { DB: D1Database },
+  env: { DB: CrmDb },
   principal: Principal | null,
   filename: string | undefined,
 ): Promise<boolean> {
@@ -152,20 +162,26 @@ export function refusesAnonymous(principal: Principal | null, filename: string |
 }
 
 /** Whether the signed-in account holds a pack role. */
-async function holdsPackRole(db: D1Database, principal: Principal): Promise<boolean> {
+async function holdsPackRole(db: CrmDb, principal: Principal): Promise<boolean> {
   // By id first, one row of the primary key; the OR with lower(email) reads the whole table.
-  const byId = await db
-    .prepare("SELECT pack_role FROM core_user WHERE id = ? AND kind = 'human'")
-    .bind(principal.userId)
-    .first<{ pack_role: string | null }>();
+  const byId = await db.query
+    .selectFrom("core_user")
+    .select("pack_role")
+    .where("id", "=", principal.userId)
+    .where("kind", "=", "human")
+    .executeTakeFirst();
   if (byId) return Boolean(byId.pack_role);
-  const row = await db
-    .prepare(
-      `SELECT pack_role FROM core_user WHERE kind = 'human' AND (id = ?1 OR lower(email) = ?2)
-       ORDER BY CASE WHEN id = ?1 THEN 0 ELSE 1 END LIMIT 1`,
+  const email = principal.email.trim().toLowerCase();
+  const row = await db.query
+    .selectFrom("core_user")
+    .select("pack_role")
+    .where("kind", "=", "human")
+    .where((eb) =>
+      eb.or([eb("id", "=", principal.userId), eb(eb.fn("lower", ["email"]), "=", email)]),
     )
-    .bind(principal.userId, principal.email.trim().toLowerCase())
-    .first<{ pack_role: string | null }>();
+    .orderBy((eb) => eb.case().when("id", "=", principal.userId).then(0).else(1).end())
+    .limit(1)
+    .executeTakeFirst();
   return Boolean(row?.pack_role);
 }
 

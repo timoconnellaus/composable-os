@@ -5,6 +5,8 @@
 // `human` is auto); any AI caller's request waits in the Approvals inbox. When it applied at once,
 // the result is read and fills only fields the record leaves empty, through the pipeline as the
 // caller (person.update / organisation.update), so the write is audited like any other.
+
+import { jsonColumn } from "@composable-os/db";
 import { z } from "zod";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -45,7 +47,7 @@ async function zoominfoConnection(ctx: HandlerContext) {
   const usable = rows.filter((r) => r.scope === "org" || r.owner_user_id === ctx.user.id);
   const row = usable.find((r) => r.scope === "org") ?? usable[0];
   if (!row) return null;
-  const resources = JSON.parse(row.resources) as { key: string }[];
+  const resources = jsonColumn(row.resources) as { key: string }[];
   const resource = resources[0];
   return resource ? { id: row.id, resource: resource.key } : null;
 }

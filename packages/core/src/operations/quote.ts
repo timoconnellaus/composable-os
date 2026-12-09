@@ -13,6 +13,7 @@
 // Accepting and declining are open to the public (open-operations.json), never queued, rate
 // limited per address (a wrong token counts), and answer a wrong quote, a wrong token and a quote
 // that can no longer be decided alike.
+import { jsonColumn } from "@composable-os/db";
 import { z } from "zod";
 import { signatureSchema, typedNameSchema } from "../agreements/capture.ts";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors.ts";
@@ -192,6 +193,8 @@ export const quoteReviseAs = defineOperation({
       // A new validity from the day it is sent.
       valid_until: null,
       replaces_quote_id: doc.id,
+      // Read back as a list: written as JSON text.
+      tax_by_rate: JSON.stringify(jsonColumn(doc.tax_by_rate)),
       acceptance_id: null,
       sent_at: null,
       accepted_at: null,

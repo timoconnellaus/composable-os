@@ -24,7 +24,7 @@
 // A refusal that must still change something (a clone revoked, a device lapsed, a lock-out
 // counted) writes it at once with `runNow`, before the call is refused: a refused call commits
 // nothing of its own batch.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Compilable, CompiledQuery, Kysely } from "kysely";
 import { ForbiddenError } from "../errors.ts";
 import { notifyStatements } from "../notifications/send.ts";
@@ -33,7 +33,8 @@ import { nextCredential, secretHash } from "./secret.ts";
 
 type Db = Kysely<CoreDatabase>;
 
-export const DEVICE_USES = ["signing", "role", "till"] as const;
+/** `screen`: a TV paired by the code it shows (stage 83 step 4, ADR 1032), never enrolled by code. */
+export const DEVICE_USES = ["signing", "role", "till", "screen"] as const;
 export type DeviceUse = (typeof DEVICE_USES)[number];
 
 /** How long the credential just rotated away is still accepted. */
@@ -70,12 +71,19 @@ export interface DeskRequest {
   readonly address: string | null;
   /** A hand-over page's cookie (stage 39 step 4, ADR 0753), if any. */
   readonly handover?: string | null;
+  /** A TV's pairing secret cookie (stage 83 step 4, ADR 1032), if any. */
+  readonly pairing?: string | null;
   /**
    * Sets the cookies on the answer, once the call has succeeded: a new device credential, a
    * session token, or null to clear the token; a hand-over page's cookie. Never in the answer's
    * body.
    */
-  issue(cookies: { credential?: string; token?: string | null; handover?: string | null }): void;
+  issue(cookies: {
+    credential?: string;
+    token?: string | null;
+    handover?: string | null;
+    pairing?: string | null;
+  }): void;
 }
 
 export type DeviceRow = Awaited<ReturnType<typeof loadDevice>>;
@@ -275,9 +283,10 @@ export interface DeviceFlag {
   at: string;
 }
 
-export function parseFlags(text: string): DeviceFlag[] {
+/** `core_device.flags` as either database gives it (text, or parsed `jsonb`). */
+export function parseFlags(text: unknown): DeviceFlag[] {
   try {
-    const value = JSON.parse(text) as unknown;
+    const value = jsonColumn<unknown>(text);
     return Array.isArray(value)
       ? value.filter(
           (f): f is DeviceFlag =>
@@ -343,6 +352,7 @@ export async function adminNotice(
 export function useWords(use: DeviceUse, role: string | null): string {
   if (use === "signing") return "desk signing";
   if (use === "till") return "a till";
+  if (use === "screen") return "a screen";
   return `the device role ${role ?? ""}`.trim();
 }
 

@@ -1,19 +1,14 @@
 // A running client's settings and its first admin (stage 66 step 9, ADR 0618 "The first client's
 // day one"): `cos client setting list|set|unset`, `cos client first-admin`, `cos client
-// first-admin-token` and `cos client add --admin --name`, against the registry's real migrations
-// on Node's SQLite.
+// first-admin-token` and `cos client add --admin --name`, against the registry's real schema
+// (registry.sql) on the local test Postgres.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applyMigrations, type MigrationLevel } from "@composable-os/db";
-import {
-  type ClientId,
-  operatorSettingProblem,
-  parseFirstAdmin,
-  REGISTRY_MIGRATIONS_TABLE,
-  readRegistry,
-} from "@composable-os/db/registry";
+import type { MigrationLevel } from "@composable-os/db";
+import type { RegistryStatements } from "@composable-os/db/postgres-operator";
+import { type ClientId, operatorSettingProblem, parseFirstAdmin } from "@composable-os/db/registry";
 import {
   addClientRows,
   readClientSettings,
@@ -29,9 +24,7 @@ import {
   type PackCatalogue,
   packCatalogue,
 } from "../src/fleet/clients.ts";
-import { nodeD1 } from "../src/fleet/node-d1.ts";
 import type { Operator } from "../src/fleet/operator-client.ts";
-import { registryMigrations } from "../src/fleet/run.ts";
 import {
   addSettingsProblems,
   firstAdminCommand,
@@ -42,6 +35,7 @@ import {
   setupTokenSource,
 } from "../src/fleet/settings.ts";
 import type { Io } from "../src/io.ts";
+import { readRegistry, testRegistry } from "./registry.ts";
 
 /** Just enough of the operator's Worker for `cos client add`. */
 const operator = {
@@ -68,7 +62,7 @@ const release: PackCatalogue = {
   products: releasedProducts(),
 };
 
-let registry: D1Database;
+let registry: RegistryStatements;
 let lines: string[];
 const io = (answers: string[] = [], interactive = false): Io => ({
   interactive,
@@ -97,8 +91,7 @@ const set = (name: string, value: string, over: Partial<FleetContext> = {}) =>
   settingCommand(ctx(over), release, "set", "gym-a", name, value);
 
 beforeEach(async () => {
-  registry = nodeD1();
-  await applyMigrations(registry, registryMigrations(), { table: REGISTRY_MIGRATIONS_TABLE });
+  registry = await testRegistry();
   lines = [];
   // No web hostname: a client's own domain needs the fleet's zone (stage 66 step 8), which these
   // registry-only tests have not got. Its staff hostname is its own verified hostname.
@@ -632,41 +625,6 @@ describe("cos client first-admin (G5)", () => {
 
   it("never lets the setting command write it", () => {
     expect(operatorSettingProblem("COS_FIRST_ADMIN", "{}")).toMatch(/cos client first-admin/);
-  });
-});
-
-describe("the client's name moves to COS_CLIENT_NAME (registry migration 1590, stage 81 step 3)", () => {
-  it("keeps each client's own name under the new name, and a client that has both keeps the new one", async () => {
-    const fresh = nodeD1();
-    const all = registryMigrations();
-    const before = all.filter((m) => m.name < "1590");
-    expect(before.length).toBeLessThan(all.length);
-    await applyMigrations(fresh, before, { table: REGISTRY_MIGRATIONS_TABLE });
-    const now = new Date().toISOString();
-    for (const id of ["gym-old", "gym-both"]) {
-      await fresh
-        .prepare(
-          "INSERT INTO registry_clients (id, environment, status, tier, created_at, updated_at) VALUES (?, 'live', 'active', 'standard', ?, ?)",
-        )
-        .bind(id, now, now)
-        .run();
-    }
-    const setting = (client: string, name: string, value: string) =>
-      fresh
-        .prepare("INSERT INTO registry_settings (client, name, value) VALUES (?, ?, ?)")
-        .bind(client, name, value)
-        .run();
-    await setting("gym-old", "COS_PRODUCT_LABEL", "Old Gym");
-    await setting("gym-both", "COS_PRODUCT_LABEL", "Before");
-    await setting("gym-both", "COS_CLIENT_NAME", "After");
-    await applyMigrations(fresh, all, { table: REGISTRY_MIGRATIONS_TABLE });
-    const { results } = await fresh
-      .prepare("SELECT client, name, value FROM registry_settings ORDER BY client, name")
-      .all<{ client: string; name: string; value: string }>();
-    expect(results).toEqual([
-      { client: "gym-both", name: "COS_CLIENT_NAME", value: "After" },
-      { client: "gym-old", name: "COS_CLIENT_NAME", value: "Old Gym" },
-    ]);
   });
 });
 

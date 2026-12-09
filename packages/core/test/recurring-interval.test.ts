@@ -4,8 +4,6 @@
 // days ends at the same wall-clock time across a change of clocks; one done late leaves the next on
 // its date; one moved by hand is never moved back; a run costs what a weekly run of as many dates
 // costs. Weekly series are recurring.test.ts's, unchanged. Every clock is injected.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -18,6 +16,7 @@ import {
   ruleOf,
   runRecurringDue,
 } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -165,11 +164,14 @@ interface Made {
 }
 
 async function made(planId: string): Promise<Made[]> {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    local_date: string;
+    record_id: string;
+    edited_at: string | null;
+  }>(
     "SELECT local_date, record_id, edited_at FROM core_recurrence_occurrence WHERE series_id = ? ORDER BY local_date",
-  )
-    .bind(planId)
-    .all<{ local_date: string; record_id: string; edited_at: string | null }>();
+    planId,
+  );
   const out: Made[] = [];
   for (const row of results) {
     const record = await invoke(
@@ -444,42 +446,9 @@ describe("generation", () => {
 });
 
 describe("cost", () => {
-  let queries = 0;
-  let batched = 0;
-  /** env.DB, counting every query (a batch's statements counted, then subtracted). */
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-            new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-                if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                  return async (...args: unknown[]) => {
-                    queries += 1;
-                    return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                  };
-                }
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-          return wrap(target.prepare(query));
-        };
-      }
-      if (prop === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          queries += statements.length;
-          batched += statements.length;
-          return target.batch(statements);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const meteredDb = createCrmDb(metered);
+  // Every statement the code runs, counted the same on both databases.
+  const meter = meterDatabase();
+  const meteredDb = meter.db;
   const NOW = "2027-06-01T00:00:00.000Z";
   const ctx = (): InvocationContext => ({
     actor: "human",
@@ -489,7 +458,7 @@ describe("cost", () => {
     clock: () => new Date(NOW),
   });
 
-  /** The queries read on their own by one run making 25 dates (the batch is one more). */
+  /** The round trips of one run making 25 dates: each read on its own, and each batch once. */
   async function reads(values: Record<string, unknown>) {
     const created = (await invokeByName(
       "record.create",
@@ -506,15 +475,14 @@ describe("cost", () => {
       },
       ctx(),
     )) as { id: string };
-    queries = 0;
-    batched = 0;
+    meter.reset();
     const result = (await invokeByName(
       "recurring.generate",
       { object: PLAN, id: created.id, limit: 25 },
       { ...ctx(), actor: "automation", origin: { surface: "system" } },
     )) as { made: number; more: boolean };
     expect(result).toMatchObject({ made: 25, more: true });
-    return queries - batched;
+    return meter.roundTrips;
   }
 
   it("a run of the interval rule reads what a weekly run of as many dates reads", async () => {

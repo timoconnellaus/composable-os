@@ -10,13 +10,14 @@
 // - When dispatch throws, the batch stays unconsumed and the next tick tries again; runs are
 //   idempotent per event id, so a partly dispatched batch starts nothing twice.
 // - With nothing waiting, a tick costs one indexed read that returns no rows.
+
 import {
   type IntegrationEventMessage,
   type IntegrationEventRow,
   integrationEventMessage,
   jsonList,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { type DispatchEnv, dispatchAutomationMessages, type StartResult } from "./dispatch.ts";
 
 export const POLL_BATCH = 100;
@@ -35,7 +36,7 @@ export async function pollIntegrationEvents(
   env: DispatchEnv,
   options: { now?: Date; batch?: number; maxBatches?: number } = {},
 ): Promise<PollResult> {
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const db = crm.query;
   const result: PollResult = { consumed: 0, dispatched: 0, runIds: [] };
   const batch = options.batch ?? POLL_BATCH;
@@ -77,7 +78,7 @@ export async function pollIntegrationEvents(
 
 /** Drops sync events whose activity is private or missing (one PK read per batch). */
 async function withoutPrivate(
-  db: ReturnType<typeof createCrmDb>["query"],
+  db: CrmDb["query"],
   messages: IntegrationEventMessage[],
 ): Promise<IntegrationEventMessage[]> {
   const activityIds = new Set<string>();

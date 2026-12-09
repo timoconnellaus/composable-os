@@ -86,14 +86,17 @@ export async function createEraseRequestStatements(
   return {
     request,
     statements: [
-      db.insertInto("core_erase_request").orIgnore().values({
-        id: request.id,
-        person_id: request.personId,
-        customer_id: request.customerId,
-        requested_at: request.requestedAt,
-        due_at: request.dueAt,
-        status: "open",
-      }),
+      db
+        .insertInto("core_erase_request")
+        .onConflict((oc) => oc.doNothing())
+        .values({
+          id: request.id,
+          person_id: request.personId,
+          customer_id: request.customerId,
+          requested_at: request.requestedAt,
+          due_at: request.dueAt,
+          status: "open",
+        }),
       ...plan.statements,
     ],
   };

@@ -10,6 +10,8 @@
 // and one statement of EXISTS checks (one row, a column each) over every named object and the
 // subscriptions the caller pays. The checks are split over more statements only past
 // `CHECKS_PER_STATEMENT`, which the packs in the repository (seven objects) do not reach.
+
+import { jsonColumn } from "@composable-os/db";
 import type { PortalSectionManifest } from "@composable-os/sdk";
 import { type RawBuilder, sql } from "kysely";
 import { OperationError } from "../errors.ts";
@@ -63,17 +65,17 @@ export async function portalOf(
   const me = ctx.principal.personId;
   // Shipped packs only: a runtime extension's `portal` is refused at check and install, and
   // ignored here.
-  const { rows } = await sql<{ id: string; portal: string }>`SELECT id,
-      json_extract(manifest, '$.portal') AS portal
+  const { rows } = await sql<{ id: string; portal: unknown }>`SELECT id,
+      manifest -> 'portal' AS portal
     FROM core_extensions
     WHERE status = 'active' AND source = 'shipped'
-      AND json_extract(manifest, '$.portal') IS NOT NULL
+      AND manifest ->> 'portal' IS NOT NULL
     ORDER BY id`.execute(ctx.db);
 
   const candidates: { pack: string; key: string; section: PortalSectionManifest }[] = [];
   for (const row of rows) {
     try {
-      const declared = JSON.parse(row.portal) as Record<string, PortalSectionManifest>;
+      const declared = jsonColumn<Record<string, PortalSectionManifest>>(row.portal);
       for (const [key, section] of Object.entries(declared)) {
         if (Array.isArray(section?.has) && section.has.length) {
           candidates.push({ pack: row.id, key, section });
@@ -113,7 +115,7 @@ export async function portalOf(
   let paysSubscription = false;
   for (let at = 0; at < checks.length; at += CHECKS_PER_STATEMENT) {
     const part = checks.slice(at, at + CHECKS_PER_STATEMENT);
-    // One row of EXISTS columns, not a compound SELECT: D1 limits a compound's terms.
+    // One row of EXISTS columns, not a compound SELECT: SQLite limited a compound's terms.
     const row = (
       await sql<Record<string, number>>`SELECT ${sql.join(
         part.map((check, i) => sql`${check.query} AS ${sql.ref(`c${i}`)}`),

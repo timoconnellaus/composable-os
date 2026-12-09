@@ -15,6 +15,11 @@
 //   fallback origin, `fleetClientTarget`) exists, its certificate by HTTP; and once Cloudflare
 //   reports both active and the client's `_cos-client` TXT names it (`recordsFor`), a route
 //   `<hostname>/*` to cos-front.
+// - **A staff or desk hostname on the client's own domain** (stage 67 step 13, ADR 0619 amended
+//   2026-12-09) takes the same path, the same CNAME and TXT, and once verified a route
+//   `<hostname>/*` to **cos-app** instead: our code only, deciding the client from the registry as
+//   on the fleet's own hostnames. Its CNAME must be DNS only: a proxied one (Orange-to-Orange)
+//   carries no WebSockets, and the staff app's assistant uses one.
 //
 // Every call here finds before it makes, so a re-run of any command converges.
 import type {
@@ -31,6 +36,14 @@ export interface DnsRecordLine {
   name: string;
   value: string;
   why: string;
+}
+
+/** Which Worker a hostname on a client's own domain is routed to: cos-front (web) or cos-app. */
+export type OwnDomainWorker = "front" | "app";
+
+/** The Worker a surface's hostname on the client's own domain is routed to. */
+export function ownDomainWorker(surface: string): OwnDomainWorker {
+  return surface === "web" ? "front" : "app";
 }
 
 /** A client's own domain as Cloudflare sees it. */
@@ -76,13 +89,25 @@ export interface FleetEdge {
   customHostnameState(hostname: string, ours: string): Promise<CustomHostnameState | null>;
   /** Its route to cos-front, made once; another Worker's route of it is refused (`NotOursError`). */
   routeToFront(hostname: string): Promise<void>;
-  /** Its route (when cos-front's) and its custom hostname (when `ours`) gone: what was done. */
-  removeCustomHostname(hostname: string, ours: string | null): Promise<string>;
   /**
-   * The Worker of a route of `<hostname>/*` on the zone when it is not this deployment's cos-front
-   * (another deployment's, or someone's own), else null.
+   * A staff or desk hostname on the client's own domain: its route to cos-app, made once; another
+   * Worker's route of it is refused (`NotOursError`). Stage 67 step 13.
    */
-  otherRouteWorker(hostname: string): Promise<string | null>;
+  routeToApp(hostname: string): Promise<void>;
+  /**
+   * Its route (when this deployment's `worker`'s: cos-front for a web hostname, cos-app for a
+   * staff or desk one) and its custom hostname (when `ours`) gone: what was done.
+   */
+  removeCustomHostname(
+    hostname: string,
+    ours: string | null,
+    worker?: OwnDomainWorker,
+  ): Promise<string>;
+  /**
+   * The Worker of a route of `<hostname>/*` on the zone when it is not this deployment's `worker`
+   * (cos-front by default; another deployment's, or someone's own), else null.
+   */
+  otherRouteWorker(hostname: string, worker?: OwnDomainWorker): Promise<string | null>;
   /**
    * Sets the zone's fallback origin to `clients.<domain>` when the zone has none (a throwaway run's
    * teardown can leave it so): what was done, or null when there was nothing to do.
@@ -286,9 +311,19 @@ export function cloudflareEdge(input: EdgeInput): FleetEdge | null {
         throw error;
       }
     },
-    async otherRouteWorker(hostname) {
+    async routeToApp(hostname) {
+      // A route, whatever `attach` is: the wildcard covers the fleet's own domain only.
+      try {
+        await api.putRoute(zone.id, `${hostname}/*`, appWorker);
+      } catch (error) {
+        if (error instanceof RouteTakenError) throw new NotOursError(error.message);
+        throw error;
+      }
+    },
+    async otherRouteWorker(hostname, worker = "front") {
+      const mine = worker === "app" ? appWorker : frontWorker;
       const route = (await api.listRoutes(zone.id)).find((r) => r.pattern === `${hostname}/*`);
-      if (!route || route.script === frontWorker) return null;
+      if (!route || route.script === mine) return null;
       return route.script ?? "another Worker";
     },
     async repairFallbackOrigin() {
@@ -298,10 +333,9 @@ export function cloudflareEdge(input: EdgeInput): FleetEdge | null {
       await api.putFallbackOrigin(zone.id, target);
       return `the zone had no fallback origin: set to ${target}`;
     },
-    async removeCustomHostname(hostname, ours) {
-      const routed = frontWorker
-        ? await api.deleteRoute(zone.id, `${hostname}/*`, frontWorker)
-        : false;
+    async removeCustomHostname(hostname, ours, worker = "front") {
+      const mine = worker === "app" ? appWorker : frontWorker;
+      const routed = mine ? await api.deleteRoute(zone.id, `${hostname}/*`, mine) : false;
       const found = ours ? await api.findCustomHostname(zone.id, hostname) : null;
       const deleted = Boolean(found && found.id === ours);
       if (found && deleted) await api.deleteCustomHostname(zone.id, found.id);

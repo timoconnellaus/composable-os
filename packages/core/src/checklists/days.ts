@@ -15,9 +15,9 @@
 // - **Who manages checklists** (an admin, or an account granted checklists:write, never a pack
 //   role) reads how every day went and may tick or finish one for someone who may do it, with why.
 // - A finished or missed run never changes (migration 0815's triggers hold for these as for any).
-import type { CoreDatabase } from "@composable-os/db";
-import { CompiledQuery, type Kysely, sql } from "kysely";
-import { packRoleKey, samePackRole } from "../pack-roles.ts";
+import { type CoreDatabase, jsonColumn, jsonRows } from "@composable-os/db";
+import { type CompiledQuery, type Kysely, type SqlBool, sql } from "kysely";
+import { packRoleKey, parseGrants, samePackRole } from "../pack-roles.ts";
 import { jsonList } from "../records/common.ts";
 import {
   addLocalDays,
@@ -27,6 +27,7 @@ import {
   wallClockToInstant,
 } from "../time/local.ts";
 import {
+  instantOf,
   MAX_STEPS,
   RUN_CHUNK_BYTES,
   type RunStep,
@@ -75,7 +76,7 @@ export function scheduleOf(row: {
   if (!row.days) return null;
   let days: number[] = [];
   try {
-    const parsed = JSON.parse(row.days) as unknown;
+    const parsed = jsonColumn(row.days) as unknown;
     if (Array.isArray(parsed)) {
       days = [
         ...new Set(parsed.filter((d): d is number => Number.isInteger(d) && d >= 1 && d <= 7)),
@@ -135,15 +136,8 @@ interface Account {
   support_grant_id: string | null;
 }
 
-const grantsOf = (stored: string | null): string[] => {
-  if (!stored) return [];
-  try {
-    const value = JSON.parse(stored) as unknown;
-    return Array.isArray(value) ? value.filter((p): p is string => typeof p === "string") : [];
-  } catch {
-    return [];
-  }
-};
+/** An account's grants (SQLite's JSON text, or Postgres's `jsonb` as read). */
+const grantsOf = (stored: unknown): string[] => parseGrants(stored);
 
 /**
  * Whether an account may do a checklist with these doers: an active person on the staff who may
@@ -225,7 +219,7 @@ export async function doersOf(
         // By its key, exactly (case and all), as migration 1550's triggers compare it.
         key === null
           ? eb("pack_role", "=", value)
-          : sql<boolean>`substr(pack_role, instr(pack_role, '.') + 1) = ${key}`,
+          : sql<boolean>`substr(pack_role, ${sql`strpos(pack_role, '.')`} + 1) = ${key}`,
         eb.and([eb("pack_role", "is", null), eb("role", "=", value as never)]),
       ]),
     );
@@ -263,7 +257,7 @@ export async function checklistManagers(db: Kysely<CoreDatabase>): Promise<strin
     .where((eb) =>
       eb.or([
         eb("role", "=", "admin"),
-        sql<boolean>`json_valid(granted_permissions) AND EXISTS (SELECT 1 FROM json_each(granted_permissions) g WHERE g.value = 'checklists:write')`,
+        sql<SqlBool>`granted_permissions @> CAST('["checklists:write"]' AS jsonb)`,
       ]),
     )
     .orderBy("id")
@@ -292,7 +286,7 @@ async function scheduledRows(
   let q = db
     .selectFrom("core_checklist")
     .select(["id", "purpose", "days", "due_by", "doers_kind", "doers_value"])
-    .where("active", "=", 1)
+    .where(sql<boolean>`active`)
     .where("days", "is not", null)
     .orderBy("name")
     .orderBy("id")
@@ -347,10 +341,11 @@ export function newDayRunValues(id: string, s: Scheduled, date: string, zone: st
 
 /**
  * The statements making day runs, each bound as one JSON value of at most `RUN_CHUNK_BYTES` (well
- * under D1's limit on a bound value: 200 runs of 50 long steps are several), each run only where
+ * under the limits on a bound value: 200 runs of 50 long steps are several), each run only where
  * its day has none (so none fails on one made meanwhile).
  */
 export function makeDayRunsStatements(
+  db: Kysely<CoreDatabase>,
   runs: readonly ReturnType<typeof newDayRunValues>[],
 ): CompiledQuery[] {
   const out: CompiledQuery[] = [];
@@ -358,20 +353,19 @@ export function makeDayRunsStatements(
   let size = 2;
   const flush = () => {
     if (!chunk.length) return;
+    // The chunk is the statement's first bound value.
     out.push(
-      CompiledQuery.raw(
-        `INSERT INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name,
+      sql`INSERT INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name,
           steps, account_id, opens, closes, state, made_at, doers_kind, doers_value, due_at)
-        SELECT json_extract(j.value, '$.id'), '${DAY_OBJECT}', json_extract(j.value, '$.record'),
-          json_extract(j.value, '$.checklist'), json_extract(j.value, '$.version'),
-          json_extract(j.value, '$.name'), json_extract(j.value, '$.steps'), NULL,
-          json_extract(j.value, '$.opens'), json_extract(j.value, '$.closes'), 'open',
-          json_extract(j.value, '$.madeAt'), json_extract(j.value, '$.doersKind'),
-          json_extract(j.value, '$.doersValue'), json_extract(j.value, '$.dueAt')
-        FROM json_each(?) j
+        SELECT (j.value ->> 'id'), ${sql.lit(DAY_OBJECT)}, (j.value ->> 'record'),
+          (j.value ->> 'checklist'), CAST(j.value ->> 'version' AS bigint), (j.value ->> 'name'),
+          (j.value -> 'steps'), NULL, CAST(j.value ->> 'opens' AS bigint),
+          CAST(j.value ->> 'closes' AS bigint), 'open', ${instantOf(sql`(j.value ->> 'madeAt')`)},
+          (j.value ->> 'doersKind'), (j.value ->> 'doersValue'), CAST(j.value ->> 'dueAt' AS bigint)
+        FROM ${jsonRows(db, `[${chunk.join(",")}]`)}
         WHERE NOT EXISTS (SELECT 1 FROM core_checklist_run r
-          WHERE r.object_type = '${DAY_OBJECT}' AND r.record_id = json_extract(j.value, '$.record'))`,
-        [`[${chunk.join(",")}]`],
+          WHERE r.object_type = ${sql.lit(DAY_OBJECT)} AND r.record_id = (j.value ->> 'record'))`.compile(
+        db,
       ),
     );
     chunk = [];
@@ -423,10 +417,9 @@ export async function dayRunsEnded(
     db
       .selectFrom("core_checklist_run")
       .selectAll()
-      // core_checklist_run_open's predicate written out, and `+` so the planner does not walk the
-      // (object_type, ...) key instead: that read every day run ever made, every minute.
+      // core_checklist_run_open's predicate written out.
       .where(sql<boolean>`state = 'open'`)
-      .where(sql<boolean>`+object_type = ${DAY_OBJECT}`)
+      .where(sql<SqlBool>`object_type = ${DAY_OBJECT}`)
       .where("closes", "<=", now)
       .orderBy("closes")
       .limit(limit)

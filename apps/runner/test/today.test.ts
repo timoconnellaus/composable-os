@@ -26,7 +26,8 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
-import { createAdmin, db, host, queriesOf, refusal, run, unique } from "./helpers.ts";
+import { meterDatabase, rawSql } from "./database.ts";
+import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
 const ZONE = "Australia/Sydney";
@@ -136,11 +137,14 @@ async function fixedRole(name: string, role: string): Promise<ActingUser> {
   const id = newId("user");
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    email,
+    now,
+    now,
+  );
   await run("user.setPackRole", { id, role }, staff());
   return { id, email, name, role: "viewer" };
 }
@@ -282,26 +286,23 @@ describe("an admin's Today with the gym's packs", () => {
         timezone: ZONE,
         staff: admin.id,
       });
-      await env.DB.prepare(
+      await rawSql.run(
         `INSERT INTO core_checklist_run (id, object_type, record_id, checklist_id, version, name, steps, account_id, opens, closes, state, made_at)
          VALUES (?, 'rostering.shift', ?, ?, 1, 'Close-down', '[{"text":"Mop the floor","required":true,"note":false}]', ?, ?, ?, 'open', ?)`,
-      )
-        .bind(
-          id,
-          shift,
-          checklist,
-          admin.id,
-          opens,
-          Math.min(opens + 120, now - 60),
-          new Date().toISOString(),
-        )
-        .run();
+        id,
+        shift,
+        checklist,
+        admin.id,
+        opens,
+        Math.min(opens + 120, now - 60),
+        new Date().toISOString(),
+      );
       if (state === "missed") {
-        await env.DB.prepare(
+        await rawSql.run(
           "UPDATE core_checklist_run SET state = 'missed', closed_at = ?, closed_by = 'host', missed_steps = '[0]' WHERE id = ?",
-        )
-          .bind(new Date().toISOString(), id)
-          .run();
+          new Date().toISOString(),
+          id,
+        );
       }
     };
     const before =
@@ -356,9 +357,16 @@ describe("a coach's Today (proof b)", () => {
 
 describe("cost (proof d)", () => {
   it("today.get's statements are the same with few records and many", async () => {
+    // Counted on a handle of its own: the file's handle also carries what the records made
+    // below start in the background (their automations' runs), which may still be running.
     const measure = async () => {
       forgetSchemaNames();
-      return queriesOf(() => today(staff({ widgetCache: memoryWidgetCache() })));
+      const meter = meterDatabase();
+      const outcome = await today(staff({ db: meter.db, widgetCache: memoryWidgetCache() })).then(
+        () => "ok",
+        (e: { code?: string }) => String(e.code),
+      );
+      return { queries: meter.statements, outcome };
     };
     const few = await measure();
     for (let i = 0; i < 5; i++) {

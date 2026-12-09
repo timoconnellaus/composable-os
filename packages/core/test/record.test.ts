@@ -1,8 +1,8 @@
 // record.* and the generic features extension objects get through the field registry: timeline
 // links, history (audit diffs), search, saved views, CSV export, Trash and timeline tracking.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, invokeByName, resolveActingUser } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -203,11 +203,11 @@ describe("record operations", () => {
 
   it("never resolves an extension principal as a signed-in user", async () => {
     const now = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:zz', 'zz', 'zz@extensions.crm.invalid', 0, ?, ?, 'extension')",
-    )
-      .bind(now, now)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, kind) VALUES ('extension:zz', 'zz', 'zz@extensions.crm.invalid', false, ?, ?, 'extension')",
+      now,
+      now,
+    );
     await expect(
       resolveActingUser(db, {
         userId: "extension:zz",

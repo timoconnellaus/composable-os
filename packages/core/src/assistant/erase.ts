@@ -1,7 +1,7 @@
 // The assistant side of an erase (ADR 0019 and ADR 0200 amendments, 2026-11-05; ADR 0340): threads
 // that referenced the erased records are found through `core_assistant_thread_refs`, and each
 // thread object redacts its stored messages (scrub.ts) before the erase commits. Their bookkeeping
-// rows in D1 (the preview) are redacted in the erase's own batch, and the subject's refs are
+// rows in the database (the preview) are redacted in the erase's own batch, and the subject's refs are
 // deleted with it.
 import { ConfigError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -19,7 +19,7 @@ export interface ConversationSubject {
 }
 
 /**
- * Scrubs the subject from every assistant thread that referenced it, and queues the D1 side. The
+ * Scrubs the subject from every assistant thread that referenced it, and queues the database side. The
  * objects are scrubbed now, before the commit: if one cannot be reached the erase fails and
  * nothing is erased, so it can be retried (scrubbing is idempotent). While the erase is only
  * being simulated (an approval preview, test mode) nothing is scrubbed. Returns how many threads

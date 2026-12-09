@@ -10,13 +10,11 @@ import {
   fleetDeploymentNames,
   fleetDurableObjectMigration,
   installRelease,
-  neededResources,
   openBundle,
   provisionDeployment,
   renamedPrefix,
 } from "../src/index.ts";
-import { buildFixtureRelease, FakeCloudflare } from "../src/testing/index.ts";
-import { nodeSqliteEngine } from "../src/testing/node-sqlite.ts";
+import { buildFixtureRelease, FakeCloudflare, testPostgres } from "../src/testing/index.ts";
 
 const ACCOUNT = "acc0000000000000000000000000test";
 const KEYS: FleetDeployInput = {
@@ -27,8 +25,6 @@ const KEYS: FleetDeployInput = {
     propsKey: "props-key-props-key-props-key-props-key-pro",
   },
   props: {
-    clientDbApp: { caller: "cos-app", proof: "p-app" },
-    clientDbRunner: { caller: "cos-runner", proof: "p-runner" },
     runnerCaller: { caller: "cos-app", proof: "p-caller" },
     operatorCaller: { caller: "cos-operator", proof: "p-operator" },
   },
@@ -58,7 +54,7 @@ const fleet = (environment: "live" | "staging") => ({
 });
 
 async function setup() {
-  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT, sql: nodeSqliteEngine });
+  const cf = new FakeCloudflare({ token: "t", accountId: ACCOUNT });
   const api = new CloudflareClient({
     token: "t",
     apiBase: "https://cf.test/client/v4",
@@ -90,22 +86,19 @@ describe("a fleet deployment", () => {
       state: state({ fleet: fleet("live") }),
       secrets,
       fleet: KEYS,
+      postgres: testPostgres(),
     });
-    for (const [worker, caller, q] of [
-      ["demo-app", "clientDbApp", "demo-app"],
-      ["demo-runner", "clientDbRunner", "demo-runner"],
+    for (const [worker, q] of [
+      ["demo-app", "demo-app"],
+      ["demo-runner", "demo-runner"],
     ] as const) {
       const b = bindingsOf(cf, worker);
-      expect(named(b, "REGISTRY")).toMatchObject({ type: "d1" });
+      // The registry is a schema in the fleet's database, reached through HYPERDRIVE.
+      expect(named(b, "COS_REGISTRY")).toMatchObject({ text: "postgres" });
+      expect(named(b, "HYPERDRIVE")).toMatchObject({ type: "hyperdrive" });
+      expect(named(b, "REGISTRY")).toBeUndefined();
       expect(named(b, "COS_HOST_ENVIRONMENT")).toMatchObject({ text: "live" });
       expect(named(b, "COS_CALLBACK_HOSTNAME")).toMatchObject({ text: "callback.fleet.example" });
-      expect(named(b, "CLIENT_DB_QUERIES")).toEqual({
-        type: "service",
-        name: "CLIENT_DB_QUERIES",
-        service: "demo-client-db",
-        entrypoint: "ClientDbQueries",
-        props: KEYS.props[caller],
-      });
       expect(named(b, "CLIENT_FANOUT")).toMatchObject({ type: "queue", queue_name: `${q}-fanout` });
       expect(named(b, "CLIENT_PARKING")).toMatchObject({
         type: "queue",
@@ -135,20 +128,14 @@ describe("a fleet deployment", () => {
       service: "demo-runner",
       props: KEYS.props.runnerCaller,
     });
-    // cos-client-db holds the props key and its environment, nothing else of the host's.
-    const db = cf.scripts.get("demo-client-db");
-    expect([...(db?.secrets.keys() ?? [])].sort()).toEqual(["COS_PROPS_KEY"]);
-    expect(named(bindingsOf(cf, "demo-client-db"), "COS_HOST_ENVIRONMENT")).toMatchObject({
-      text: "live",
-    });
     // The operator's Worker: the registry, files, exports, key-value, and the keys to open secrets.
     const op = bindingsOf(cf, "demo-operator");
     for (const name of [
-      "REGISTRY",
+      "HYPERDRIVE",
+      "COS_REGISTRY",
       "BLOBS",
       "EXPORTS",
       "OAUTH_KV",
-      "CLIENT_DB",
       "COS_HOST_ENVIRONMENT",
     ]) {
       expect(named(op, name), name).toBeTruthy();
@@ -200,8 +187,8 @@ describe("a fleet deployment", () => {
       expect(consumers.get(`${queue}-dlq`)?.[0]?.script).toBe(script);
     }
     expect(consumers.get("demo-automation-events-dlq")?.[0]?.script).toBe("demo-runner");
-    // The registry, and the exports bucket that keeps a removed client's export 90 days.
-    expect([...cf.d1.values()].map((d) => d.name).sort()).toEqual(["demo", "demo-registry"]);
+    // The fleet's database, and the exports bucket that keeps a removed client's export 90 days.
+    expect([...cf.hyperdrive.values()].map((h) => h.name)).toEqual(["demo"]);
     expect(cf.r2Lifecycle.get("demo-exports")).toMatchObject({
       rules: [{ deleteObjectsTransition: { condition: { maxAge: 90 * 24 * 60 * 60 } } }],
     });
@@ -214,10 +201,23 @@ describe("a fleet deployment", () => {
     );
     const same = { ...KEYS, keys: { ...KEYS.keys, propsKey: KEYS.keys.bindingKey } };
     await expect(
-      installRelease({ api, bundle, state: state({ fleet: fleet("live") }), secrets, fleet: same }),
+      installRelease({
+        api,
+        bundle,
+        state: state({ fleet: fleet("live") }),
+        secrets,
+        fleet: same,
+        postgres: testPostgres(),
+      }),
     ).rejects.toThrow(/must differ/);
     await expect(
-      installRelease({ api, bundle, state: state({ fleet: fleet("live") }), secrets }),
+      installRelease({
+        api,
+        bundle,
+        state: state({ fleet: fleet("live") }),
+        secrets,
+        postgres: testPostgres(),
+      }),
     ).rejects.toThrow(/needs its keys/);
   });
 
@@ -232,6 +232,7 @@ describe("a fleet deployment", () => {
       state: state({ fleet: fleet("live") }),
       secrets,
       fleet: KEYS,
+      postgres: testPostgres(),
     });
     const names = fleetDeploymentNames(bundle.manifest, "staging");
     await installRelease({
@@ -244,16 +245,11 @@ describe("a fleet deployment", () => {
       }),
       secrets,
       fleet: KEYS,
+      postgres: testPostgres(),
     });
-    expect([...cf.d1.values()].map((d) => d.name).sort()).toEqual([
-      "demo",
-      "demo-registry",
-      "demo-registry-staging",
-      "demo-staging",
-    ]);
+    expect([...cf.hyperdrive.values()].map((h) => h.name).sort()).toEqual(["demo", "demo-staging"]);
     const app = bindingsOf(cf, "demo-app-staging");
     expect(named(app, "COS_HOST_ENVIRONMENT")).toMatchObject({ text: "staging" });
-    expect(named(app, "CLIENT_DB_QUERIES")).toMatchObject({ service: "demo-client-db-staging" });
     expect(named(app, "CLIENT_FANOUT")).toMatchObject({ queue_name: "demo-app-fanout-staging" });
     expect(named(app, "RUNNER")).toMatchObject({ service: "demo-runner-staging" });
     // The runner's Workflows exist, by their staging names: uploading the runner makes none.
@@ -264,61 +260,6 @@ describe("a fleet deployment", () => {
 });
 
 describe("a resource a later release declares, on a fleet (the beta.25 staging upgrade)", () => {
-  const databases = [
-    { binding: "NOTES_DB", name: "demo-notes" },
-    { binding: "DRAFT_DB", name: "demo-draft" },
-  ];
-
-  it("is made under staging's name and recorded; the preview copy's database is neither made nor bound", async () => {
-    const { cf, api } = await setup();
-    const v1 = await openBundle(
-      (await buildFixtureRelease({ version: "1.0.0", fleet: true })).bundle,
-    );
-    const names = fleetDeploymentNames(v1.manifest, "staging");
-    const installed = await installRelease({
-      api,
-      bundle: v1,
-      state: state({
-        fleet: fleet("staging"),
-        workerNames: names.workers,
-        resourceNames: names.resources,
-      }),
-      secrets,
-      fleet: KEYS,
-    });
-    const v2 = (await buildFixtureRelease({ version: "1.1.0", fleet: true, databases })).bundle;
-    const manifest = (await openBundle(v2)).manifest;
-    const made = await provisionDeployment(api, manifest, installed.state, { only: "missing" });
-    expect(made.resources).toEqual({
-      ...installed.state.resources,
-      "D1_ID(demo-notes)": expect.any(String),
-    });
-    expect(made.resourceNames).toEqual({
-      ...installed.state.resourceNames,
-      "demo-notes": "demo-notes-staging",
-    });
-    // A second run (a re-run after a failure, or the next upgrade) finds it: nothing new.
-    const again = await provisionDeployment(
-      api,
-      manifest,
-      { ...installed.state, ...made },
-      { only: "missing" },
-    );
-    expect(again).toEqual(made);
-    expect([...cf.d1.values()].map((d) => d.name).sort()).toEqual([
-      "demo-notes-staging",
-      "demo-registry-staging",
-      "demo-staging",
-    ]);
-    expect(
-      neededResources(manifest, [], { fleet: fleet("staging") }).map((r) => r.name),
-    ).not.toContain("demo-draft");
-    // A single-client deployment needs both.
-    expect(neededResources(manifest, []).map((r) => r.name)).toEqual(
-      expect.arrayContaining(["demo-notes", "demo-draft"]),
-    );
-  });
-
   it("names a client product's new resource with the prefix its others were given", () => {
     const names = {
       demo: "gym",
@@ -346,6 +287,7 @@ describe("email sending on a fleet (issue #529)", () => {
       state: state({ ...withEmail, fleet: fleet("live") }),
       secrets,
       fleet: KEYS,
+      postgres: testPostgres(),
     });
     expect(
       named(bindingsOf(fleetSide.cf, "demo-gatekeeper-email-send"), "SENDER_DOMAINS_PER_CLIENT"),
@@ -354,7 +296,13 @@ describe("email sending on a fleet (issue #529)", () => {
       text: "true",
     });
     const single = await setup();
-    await installRelease({ api: single.api, bundle, state: state(withEmail), secrets });
+    await installRelease({
+      api: single.api,
+      bundle,
+      state: state(withEmail),
+      secrets,
+      postgres: testPostgres(),
+    });
     expect(
       named(bindingsOf(single.cf, "demo-gatekeeper-email-send"), "SENDER_DOMAINS_PER_CLIENT")?.text,
     ).not.toBe("true");
@@ -378,13 +326,20 @@ describe('INTERNAL_DOMAINS on a fleet (ADR 0618, "A fleet\'s gatekeepers")', () 
       state: state({ ...over, fleet: fleet("live") }),
       secrets,
       fleet: KEYS,
+      postgres: testPostgres(),
     });
     const onFleet = bindingsOf(fleetSide.cf, "demo-gatekeeper-email-send").filter(
       (b) => b.name === "INTERNAL_DOMAINS",
     );
     expect(onFleet).toEqual([{ type: "plain_text", name: "INTERNAL_DOMAINS", text: "" }]);
     const single = await setup();
-    await installRelease({ api: single.api, bundle, state: state(over), secrets });
+    await installRelease({
+      api: single.api,
+      bundle,
+      state: state(over),
+      secrets,
+      postgres: testPostgres(),
+    });
     expect(
       named(bindingsOf(single.cf, "demo-gatekeeper-email-send"), "INTERNAL_DOMAINS")?.text,
     ).toBe("gym-a.example");
@@ -411,7 +366,7 @@ describe("a single-client deployment", () => {
     const bundle = await openBundle(
       (await buildFixtureRelease({ version: "1.0.0", fleet: true })).bundle,
     );
-    await installRelease({ api, bundle, state: state(), secrets });
+    await installRelease({ api, bundle, state: state(), secrets, postgres: testPostgres() });
     expect([...cf.scripts.keys()].sort()).toEqual([
       "demo-app",
       "demo-gatekeeper-test",
@@ -422,7 +377,7 @@ describe("a single-client deployment", () => {
     );
     for (const fleetName of [
       "REGISTRY",
-      "CLIENT_DB_QUERIES",
+      "COS_REGISTRY",
       "CLIENT_FANOUT",
       "CLIENT_PARKING",
       "CLIENT_PARKING_LEDGER",
@@ -433,7 +388,7 @@ describe("a single-client deployment", () => {
       expect(names).not.toContain(fleetName);
     }
     expect(named(bindingsOf(cf, "demo-app"), "RUNNER")?.props).toBeUndefined();
-    expect([...cf.d1.values()].map((d) => d.name)).toEqual(["demo"]);
+    expect([...cf.hyperdrive.values()].map((h) => h.name)).toEqual(["demo"]);
   });
 });
 
@@ -494,6 +449,7 @@ describe("the checks sandbox on a fleet", () => {
       state: state({ fleet: fleet("live") }),
       secrets,
       fleet: KEYS,
+      postgres: testPostgres(),
     });
     expect(cf.scripts.get("demo-checks")?.versions.at(-1)?.metadata.containers).toEqual([
       { class_name: "ChecksContainer" },
@@ -529,6 +485,7 @@ describe("the checks sandbox on a fleet", () => {
       state: state({ fleet: fleet("staging") }),
       secrets,
       fleet: KEYS,
+      postgres: testPostgres(),
     });
     expect(cf.scripts.has("demo-checks")).toBe(false);
     expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toBeUndefined();
@@ -596,6 +553,7 @@ describe("the checks sandbox on a fleet", () => {
       secrets,
       fleet: KEYS,
       log: (line) => lines.push(line),
+      postgres: testPostgres(),
     });
     // cos-checks is deployed, as a plain Worker: no container, no application, nothing bound.
     expect(cf.scripts.get("demo-checks")?.versions.at(-1)?.metadata.containers).toBeUndefined();
@@ -630,6 +588,7 @@ describe("the checks sandbox on a fleet", () => {
       secrets,
       fleet: KEYS,
       log: (line) => lines.push(line),
+      postgres: testPostgres(),
     });
     expect(cf.scripts.get("demo-checks")?.versions.at(-1)?.metadata.containers).toBeUndefined();
     expect(cf.containerApplications.size).toBe(0);
@@ -658,6 +617,7 @@ describe("the checks sandbox on a fleet", () => {
       secrets,
       fleet: KEYS,
       log: (line) => lines.push(line),
+      postgres: testPostgres(),
     });
     expect(cf.scripts.has("demo-checks")).toBe(true);
     expect(cf.containerApplications.size).toBe(0);
@@ -683,6 +643,7 @@ describe("the checks sandbox on a fleet", () => {
         state: state({ fleet: fleet("live") }),
         secrets,
         fleet: KEYS,
+        postgres: testPostgres(),
       }),
     ).rejects.toThrow(/another Durable Object namespace/);
   });
@@ -692,7 +653,7 @@ describe("the checks sandbox on a fleet", () => {
     const bundle = await openBundle(
       (await buildFixtureRelease({ version: "1.0.0", fleet: true, checks: true })).bundle,
     );
-    await installRelease({ api, bundle, state: state(), secrets });
+    await installRelease({ api, bundle, state: state(), secrets, postgres: testPostgres() });
     expect(cf.scripts.has("demo-checks")).toBe(false);
     expect(cf.containerApplications.size).toBe(0);
     expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toBeUndefined();

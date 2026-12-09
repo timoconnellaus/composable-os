@@ -9,7 +9,7 @@ common work are in `skills/` (start with `start-client-app` and `add-block`).
 - **Call operations through the typed client only.** Apps reach the host through
   `@composable-os/client` and the generated client (`cos client generate`): the web app over its
   `HOST` service binding, the mobile app over HTTPS. Never open a database, and never give the web
-  app a D1, R2 or KV binding or a secret of its own.
+  app a database, R2 or KV binding or a secret of its own.
 - **One set of screens, two builds.** `apps/web` builds as the Worker (`pnpm build`) and as static
   files (`pnpm build:browser`, over `/api/v1` with tokens). A screen reaches the host only through
   `useScreenHost()` (`src/screen-host/`), never `fetch("/auth/...")`, the binding or a server
@@ -27,6 +27,9 @@ common work are in `skills/` (start with `start-client-app` and `add-block`).
   icon, colours and listing. `apps/mobile/app.config.ts` and `src/blocks/brand.ts` are made from
   it; never write a host address or a store id in the app. Run `cos app check` before a store
   build. Nothing is bought in the app: buying and billing stay on the website.
+- **The TV app's identity is product.ts's too** (`tv`): its id, its name and the desk it loads.
+  `apps/tv-android/tv.properties` is written from it (`cos client generate`); never write an
+  address or an id in the TV app. Its runbook is its `README.md`.
 - **Signing and store keys are a person's.** Never create, see, hold or set a signing key, a store
   key or the deploy credential, never approve the app workflow's run, submit for review or release
   to the public. `cos app credentials` names what a person sets.

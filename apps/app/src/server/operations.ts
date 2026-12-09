@@ -1,3 +1,4 @@
+import type { CrmDb } from "@composable-os/db";
 // The UI adapter for the operations registry (ADR 0003): turns a signed-in Principal plus an
 // operation name and input into a pipeline invocation. Framework-free so it is tested directly in
 // workerd; `call-operation.ts` wraps it in a TanStack Start server function, and `#/lib/operations`
@@ -28,7 +29,6 @@ import {
   toOperationError,
   withCodeModeRateLimit,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { type AiAppEnv, aiContextFor } from "./ai.ts";
 import { approvalExpiryDays } from "./approval-expiry.ts";
 import type { AssistantAgent } from "./assistant/agent.ts";
@@ -45,7 +45,7 @@ import { runner } from "./runner.ts";
 import { updaterRuntimeFor } from "./updater.ts";
 
 export interface OperationsEnv extends AiAppEnv, DeskEnv {
-  DB: D1Database;
+  DB: CrmDb;
   /** Deploy-time approval floor (ADR 0011), JSON. Empty means none. */
   APPROVAL_FLOOR?: string;
   /** Days before a pending action expires (ADR 0022). Default 7. */
@@ -417,7 +417,7 @@ export async function staffContext(
   appOrigin?: string,
 ): Promise<InvocationContext> {
   await ensureShippedExtensions(env);
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const extensionHost = extensionHostFor(env);
   const integrations = integrationRuntimeFor(env, appOrigin);
   const blobs = blobStoreFor(env);

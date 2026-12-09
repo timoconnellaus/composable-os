@@ -4,7 +4,6 @@
 // carry first, writing nothing, and the shipped install then carries every participant's deal,
 // person, role and note onto the deal's parties and retires `deals.participant` (hidden, its rows
 // kept for the usual 30 days). Installed again, it carries nothing twice.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   applyPlan,
@@ -15,6 +14,7 @@ import {
 import { type ExtensionManifest, manifestSchema, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import deals from "../../../packs/deals/index.ts";
+import { rawSql } from "./database.ts";
 import { call, createAdmin, db, host, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -50,8 +50,7 @@ function dealsBefore(): ExtensionManifest {
   return manifestSchema.parse(m);
 }
 
-const count = async (sql: string) =>
-  Number((await env.DB.prepare(sql).first<{ n: number }>())?.n ?? 0);
+const count = async (sql: string) => Number((await rawSql.first<{ n: number }>(sql))?.n ?? 0);
 
 type Before = { deal: string; person: string; role: string; note: string | null };
 const before: Before[] = [];
@@ -131,9 +130,9 @@ describe("Deals' participants become parties", () => {
     expect(carried).toEqual(before);
     expect(carried.some((c) => c.deal === before[3]?.deal && c.person === trashed)).toBe(false);
     // deals.participant is retired: no longer an object of the host's, its rows kept, hidden.
-    const object = await env.DB.prepare(
+    const object = await rawSql.first<{ status: string }>(
       "SELECT status FROM core_extension_objects WHERE name = 'deals.participant'",
-    ).first<{ status: string }>();
+    );
     expect(object?.status).toBe("hidden");
     await expect(call(admin, "record.list", { object: "deals.participant" })).rejects.toMatchObject(
       { code: "invalid_input" },

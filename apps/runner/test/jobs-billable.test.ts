@@ -1,5 +1,5 @@
 // Stage 39 step 8 (ADR 0757): `billable`, a job's lines invoiced by stage 35's invoices, with the
-// real Jobs pack installed as a product installs it and real D1.
+// real Jobs pack installed as a product installs it and real Postgres.
 //
 // By step 8's acceptance criteria: "Invoice this job" makes a draft of a fixed-price job's approved
 // estimate and variation lines (a time and materials job's labour and material lines), priced from
@@ -11,7 +11,6 @@
 // unpriced line is refused, and a caller without jobs:prices adds no job line (7); a line on a
 // draft cannot be voided in Jobs (8). And what the pack shows: unbilled and the CSV leave billed
 // lines out and mark one on a draft.
-import { env } from "cloudflare:workers";
 import {
   type ActingUser,
   type ExtensionHost,
@@ -20,6 +19,7 @@ import {
   refreshSchemaRegistry,
 } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { createAdmin, createMember, db, host, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
@@ -95,11 +95,14 @@ async function refusal(call: Promise<unknown>) {
 async function staffAccount(name: string, permissions: string[]) {
   const id = `usr_${unique("b")}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, 'member')",
-  )
-    .bind(id, name, `${unique("b")}@example.com`, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, 'member')",
+    id,
+    name,
+    `${unique("b")}@example.com`,
+    now,
+    now,
+  );
   const user = { id, email: "", name, role: "member" } as ActingUser;
   await run("user.setPermissions", { id, permissions }, staff(admin));
   return user;
@@ -219,7 +222,7 @@ const fromJob = (jobId: string, user = office, lineIds?: string[]) =>
 
 const versionOf = async (id: string) =>
   (
-    (await env.DB.prepare("SELECT version FROM core_invoice WHERE id = ?").bind(id).first()) as {
+    (await rawSql.first("SELECT version FROM core_invoice WHERE id = ?", id)) as {
       version: number;
     }
   ).version;
@@ -232,9 +235,10 @@ const voidInvoice = async (id: string) =>
 
 async function claimCount(recordId: string) {
   return (
-    (await env.DB.prepare("SELECT count(*) AS n FROM core_billable_claim WHERE record_id = ?")
-      .bind(recordId)
-      .first()) as { n: number }
+    (await rawSql.first(
+      "SELECT count(*) AS n FROM core_billable_claim WHERE record_id = ?",
+      recordId,
+    )) as { n: number }
   ).n;
 }
 
@@ -270,9 +274,9 @@ beforeAll(async () => {
       staff(admin),
     )
   ).id;
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ id: string; name: string; pipeline: string }>(
     "SELECT s.id AS id, s.name AS name, p.name AS pipeline FROM rec_x_jobs_stage s JOIN rec_x_jobs_pipeline p ON p.id = s.pipeline",
-  ).all<{ id: string; name: string; pipeline: string }>();
+  );
   for (const r of results) stages[`${r.pipeline}:${r.name}`] = r.id;
 }, 180_000);
 
@@ -382,19 +386,23 @@ describe("invoicing a job (step 8)", () => {
     );
     const freeLine = typed.lines.find((l) => l.description === "Call-out")?.id;
     const claim = (recordId: string) =>
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_billable_claim (object, record_id, invoice_id, invoice_line_id, of_object, of_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      )
-        .bind(LINE, recordId, other.id, freeLine, JOB, job.jobId, new Date().toISOString())
-        .run();
+        LINE,
+        recordId,
+        other.id,
+        freeLine,
+        JOB,
+        job.jobId,
+        new Date().toISOString(),
+      );
     await expect(claim(job.tiling)).rejects.toThrow(
-      /UNIQUE constraint failed: core_billable_claim\.object, core_billable_claim\.record_id/,
+      // SQLite's words, or Postgres's for the same key.
+      /UNIQUE constraint failed: core_billable_claim\.object, core_billable_claim\.record_id|duplicate key value violates unique constraint "core_billable_claim/,
     );
     // The same row for a record nobody holds is taken: the refusal was the claim already made.
     await claim(job.draftEstimate);
-    await env.DB.prepare("DELETE FROM core_billable_claim WHERE record_id = ?")
-      .bind(job.draftEstimate)
-      .run();
+    await rawSql.run("DELETE FROM core_billable_claim WHERE record_id = ?", job.draftEstimate);
     // Two drafts at once: exactly one holds the line.
     const race = await fixedJob();
     const results = await Promise.allSettled([
@@ -494,12 +502,12 @@ describe("invoicing a job (step 8)", () => {
     const after = (await get(JOB, job.jobId)).values;
     expect(after.invoicedAt).toBeNull();
     expect(after.stage).toBe(stages["Trades:Invoiced"]);
-    const told = await env.DB.prepare(
+    const told = await rawSql.all(
       "SELECT title FROM core_notifications WHERE user_id = ? AND title LIKE ?",
-    )
-      .bind(admin.id, "%no longer invoiced%")
-      .all();
-    expect(told.results.length).toBeGreaterThan(0);
+      admin.id,
+      "%no longer invoiced%",
+    );
+    expect(told.length).toBeGreaterThan(0);
     // Billed again on a new invoice.
     expect((await fromJob(job.jobId)).lines).toHaveLength(3);
   });

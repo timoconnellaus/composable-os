@@ -20,6 +20,8 @@
 //   understood, the pack with its notices and review reminder, the blocks and admin screens).
 //   Not built, and the card says so: the roster warning (4), the assistant's answers (7), a
 //   checklist's "how to" (8) and training (10).
+// - Screens: stage 83 steps 4 and 5 (screens in core, the Signage pack and the views, Programs'
+//   class view and the classes view from a booking system's timetable file). Not tried on a TV.
 // The last card is the piece built only for this business.
 import { STATUS } from "../status.ts";
 import Icon from "./Icon.astro";
@@ -76,6 +78,11 @@ const pieces = [
     soon: BUILT,
     title: "Knowledge",
     body: "How the business does things, written down once. Procedures are read by staff on the web and in the app, always in the wording last published, never a draft. Whoever must read one (everyone, or some roles) confirms it with one tap, and is asked again when a change that matters is published; managers see who has confirmed and who has not, and anyone still to read one is reminded after a week. Help pages answer customers' common questions on the business's own website and app, with a search box. Staff use the screens in the product's admin, a coach or a cleaner too, though they see a procedure's words and not yet its pictures, and in the app (not yet tried on phones); the web screens are not yet tried on a live host. Not built yet: a warning on the roster for someone still to read one, the assistant answering from procedures, and training courses for staff.",
+  },
+  {
+    soon: BUILT,
+    title: "Screens",
+    body: "What the TVs on a business's walls show. Staff pair a TV once with the code it shows, then choose from the web or through the assistant what each one shows: slides the business writes, a message, a timer, a clock. Someone at the TV chooses with its remote. Slides are checked when they are saved, and anything a screen never shows is refused with the reason. With Programs a screen shows a class's workout, block by block, and with a booking system's timetable file, today's classes. Not yet tried on a real TV or a live host.",
   },
 ];
 ---

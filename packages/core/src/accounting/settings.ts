@@ -3,7 +3,7 @@
 // connection of a gatekeeper the catalogue marks `implements: "accounting"`, and a resource bound
 // on it. One settings row (`core_accounting_settings`, id 1); the mapping is per connection, since
 // its refs are the books' own.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { CATALOGUE, catalogueEntry } from "../integrations/catalogue.ts";
@@ -72,7 +72,7 @@ export async function loadAccountingSettings(
     approvedDays,
     approveUntil,
     settleDays: row?.settle_days ?? DEFAULT_SETTLE_DAYS,
-    enabled: row?.enabled === 1,
+    enabled: flag(row?.enabled),
     automatic: approvedDays >= approveUntil,
     updatedBy: row?.updated_by ?? null,
     updatedAt: row?.updated_at ?? null,
@@ -93,10 +93,10 @@ export interface BooksChoice {
   resources: { key: string; url: string | null }[];
 }
 
-function boundResources(raw: string): { key: string; url: string | null }[] {
+function boundResources(raw: unknown): { key: string; url: string | null }[] {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = jsonColumn(raw);
   } catch {
     return [];
   }

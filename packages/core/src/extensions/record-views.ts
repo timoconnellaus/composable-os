@@ -10,12 +10,16 @@
 // table is its own object's (or its side table) and its column a real column there, and every
 // relation names an object that passes too. Anything else refuses the import and empties the
 // database, so no view is ever made over a core table from imported rows.
-import { createDb } from "@composable-os/db";
-import { emptyDatabase } from "@composable-os/db/sql-export";
+//
+// It takes the database's handle and runs on both databases (stage 67 step 9); on Postgres a view
+// is dropped with what depends on it, and emptying drops the schema's tables and views.
+import { type CrmDb, catalogue, jsonColumn, tableColumns } from "@composable-os/db";
+import { queryReaderGrantsHere } from "@composable-os/db/query-reader";
+import { CompiledQuery } from "kysely";
 import { isCoreTarget, objectTable, sideTable, splitObjectName } from "./naming.ts";
 import { buildViews, loadSchemaState } from "./schema.ts";
 
-/** One view as `sqlite_master` holds it. */
+/** One view: its name and its `CREATE VIEW` text. */
 export interface ViewDefinition {
   name: string;
   sql: string;
@@ -39,35 +43,20 @@ function derived(fn: () => string): string | null {
  * object, field and relation is the reconciler's own shape over the database's own extension
  * tables.
  */
-export async function importedStateProblems(db: D1Database): Promise<string[]> {
+export async function importedStateProblems(db: CrmDb): Promise<string[]> {
   const tables = new Set(
-    (
-      await db
-        .prepare(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'x\\_%' ESCAPE '\\'",
-        )
-        .all<{ name: string }>()
-    ).results.map((r) => r.name),
+    (await catalogue(db, ["table"]))
+      .map((entry) => entry.name)
+      .filter((name) => name.startsWith("x_")),
   );
-  const objects = (
-    await db
-      .prepare("SELECT name, extension_id, local_name, table_name FROM core_extension_objects")
-      .all<{ name: string; extension_id: string; local_name: string; table_name: string }>()
-  ).results;
-  const fields = (
-    await db
-      .prepare(
-        "SELECT extension_id, object, local_name, table_name, column_name, definition FROM core_extension_fields",
-      )
-      .all<{
-        extension_id: string;
-        object: string;
-        local_name: string;
-        table_name: string;
-        column_name: string | null;
-        definition: string;
-      }>()
-  ).results;
+  const objects = await db.query
+    .selectFrom("core_extension_objects")
+    .select(["name", "extension_id", "local_name", "table_name"])
+    .execute();
+  const fields = await db.query
+    .selectFrom("core_extension_fields")
+    .select(["extension_id", "object", "local_name", "table_name", "column_name", "definition"])
+    .execute();
   const problems: string[] = [];
   const good = new Set<string>();
   for (const object of objects) {
@@ -89,11 +78,7 @@ export async function importedStateProblems(db: D1Database): Promise<string[]> {
   const columnsOf = async (table: string) => {
     let known = columns.get(table);
     if (!known) {
-      const { results } = await db
-        .prepare(`SELECT name FROM pragma_table_info(?)`)
-        .bind(table)
-        .all<{ name: string }>();
-      known = new Set(results.map((r) => r.name));
+      known = new Set(await tableColumns(db, table));
       columns.set(table, known);
     }
     return known;
@@ -121,7 +106,7 @@ export async function importedStateProblems(db: D1Database): Promise<string[]> {
     }
     let to: unknown;
     try {
-      to = (JSON.parse(field.definition) as { to?: unknown }).to;
+      to = (jsonColumn(field.definition) as { to?: unknown }).to;
     } catch {
       problems.push(`${where}: its definition is not JSON`);
       continue;
@@ -134,44 +119,60 @@ export async function importedStateProblems(db: D1Database): Promise<string[]> {
 }
 
 /**
- * Makes `db`'s views again: `coreViews` (from the host's migrations), then the record views built
- * from the database's own extension state, once that state is checked (`importedStateProblems`;
- * a problem empties the database and throws `ImportedStateRefused`). Returns how many views were
- * made, and the formulas that did not compile (each becomes NULL, as the reconciler leaves it).
+ * Empties the database `db` reaches: the schema's tables and views,
+ * twenty a transaction (dropping a table takes a lock for it and each of its indexes).
+ */
+async function emptyAll(db: CrmDb): Promise<void> {
+  const objects = await catalogue(db, ["view", "table"]);
+  const drops = [
+    ...objects.filter((o) => o.type === "view"),
+    ...objects.filter((o) => o.type === "table"),
+  ].map(
+    (o) =>
+      `DROP ${o.type === "view" ? "VIEW" : "TABLE"} IF EXISTS "${o.name.replaceAll('"', '""')}" CASCADE`,
+  );
+  for (let i = 0; i < drops.length; i += 20) {
+    await db.batch(drops.slice(i, i + 20).map((sql) => CompiledQuery.raw(sql)));
+  }
+}
+
+/**
+ * Makes `db`'s views again: `coreViews` (from the host's migrations, in the order they were
+ * made), then the record views built from the database's own extension state, once that state is
+ * checked (`importedStateProblems`; a problem empties the database and throws
+ * `ImportedStateRefused`). Returns how many views were made, and the formulas that did not compile
+ * (each becomes NULL, as the reconciler leaves it). On Postgres the query reader is given the
+ * views again, as the reconciler gives them.
  */
 export async function rebuildRecordViews(
-  db: D1Database,
+  db: CrmDb,
   coreViews: readonly ViewDefinition[],
 ): Promise<{ views: number; formulaErrors: number }> {
   // A database older than the extensions' tables has no record views to make.
-  const extensible = await db
-    .prepare(
-      "SELECT 1 AS one FROM sqlite_master WHERE type = 'table' AND name = 'core_extension_objects'",
-    )
-    .first();
+  const extensible = (await catalogue(db, ["table"])).some(
+    (entry) => entry.name === "core_extension_objects",
+  );
   if (extensible) {
     const problems = await importedStateProblems(db);
     if (problems.length) {
-      await emptyDatabase(db);
+      await emptyAll(db);
       throw new ImportedStateRefused(
         `the import was refused and the database emptied: its extension state is not the reconciler's (${problems.slice(0, 5).join("; ")}${problems.length > 5 ? `; and ${problems.length - 5} more` : ""})`,
       );
     }
   }
-  const existing = await db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'view'")
-    .all<{ name: string }>();
+  // Postgres refuses to drop a view another reads without CASCADE; SQLite has no CASCADE.
+  const cascade = " CASCADE";
+  const existing = await catalogue(db, ["view"]);
   const statements = [
-    ...existing.results.map((row) => `DROP VIEW IF EXISTS "${row.name.replaceAll('"', '""')}"`),
+    ...existing.map((row) => `DROP VIEW IF EXISTS "${row.name.replaceAll('"', '""')}"${cascade}`),
     ...coreViews.map((view) => view.sql),
   ];
-  if (statements.length) await db.batch(statements.map((sql) => db.prepare(sql)));
+  if (statements.length) await db.batch(statements.map((sql) => CompiledQuery.raw(sql)));
   if (!extensible) return { views: coreViews.length, formulaErrors: 0 };
-  const build = buildViews(await loadSchemaState(createDb(db)));
-  const rebuilt = [...build.drops, ...build.creates];
-  if (rebuilt.length) await db.batch(rebuilt.map((sql) => db.prepare(sql)));
-  const { results } = await db
-    .prepare("SELECT count(*) AS n FROM sqlite_master WHERE type = 'view'")
-    .all<{ n: number }>();
-  return { views: Number(results[0]?.n ?? 0), formulaErrors: build.errors.length };
+  const build = buildViews(await loadSchemaState(db.query));
+  const rebuilt = [...build.drops, ...build.creates, ...[queryReaderGrantsHere()]];
+  if (rebuilt.length) await db.batch(rebuilt.map((sql) => CompiledQuery.raw(sql)));
+  const views = (await catalogue(db, ["view"])).length;
+  return { views, formulaErrors: build.errors.length };
 }

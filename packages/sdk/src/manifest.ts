@@ -705,6 +705,20 @@ export const deviceRoleManifestSchema = z
   .strict();
 export type DeviceRoleManifest = z.infer<typeof deviceRoleManifestSchema>;
 
+/** A view a screen can show (ADRs 1030 and 1032): see `ScreenViewSpec`. */
+export const screenViewManifestSchema = z
+  .object({
+    label: z.string().min(1).max(60),
+    description: z.string().min(10).max(500).optional(),
+    block: z.string().min(1).max(80),
+    export: z.string().min(1).max(80),
+    read: z.string().min(1).max(40),
+    selfSelect: z.literal(true).optional(),
+    over: z.literal(true).optional(),
+  })
+  .strict();
+export type ScreenViewManifest = z.infer<typeof screenViewManifestSchema>;
+
 /** A role's or a tool's permission: `<extension id>:<word>`. */
 export const EXTENSION_PERMISSION_RE = /^([a-z][a-z0-9]{1,29}):([a-z][a-zA-Z0-9]{0,39})$/;
 
@@ -1002,6 +1016,13 @@ export const manifestSchema = z.object({
   roles: z.record(z.string(), roleManifestSchema).default({}),
   /** A shipped pack's device roles, for an enrolled device (ADR 0781). */
   deviceRoles: z.record(z.string(), deviceRoleManifestSchema).optional(),
+  /** A shipped pack's views a screen can show (ADRs 1030 and 1032). */
+  screenViews: z.record(z.string(), screenViewManifestSchema).optional(),
+  /** A shipped pack's page a paired screen draws (stage 83 step 5). */
+  screenPage: z
+    .object({ block: z.string().min(1).max(80), export: z.string().min(1).max(80) })
+    .strict()
+    .optional(),
   /** Tool permissions an admin may grant one by one (ADR 0449). */
   grantable: z.array(z.string().max(80)).max(20).optional(),
   /** A shipped extension's routine mail (ADR 0590). */
@@ -1342,6 +1363,27 @@ export function toManifest(extension: Extension): ExtensionManifest {
             ]),
           ),
         }
+      : {}),
+    ...(extension.screenViews && Object.keys(extension.screenViews).length
+      ? {
+          screenViews: Object.fromEntries(
+            Object.entries(extension.screenViews).map(([name, view]) => [
+              name,
+              {
+                label: view.label,
+                ...(view.description !== undefined ? { description: view.description } : {}),
+                block: view.block,
+                export: view.export,
+                read: view.read,
+                ...(view.selfSelect ? { selfSelect: true as const } : {}),
+                ...(view.over ? { over: true as const } : {}),
+              },
+            ]),
+          ),
+        }
+      : {}),
+    ...(extension.screenPage
+      ? { screenPage: { block: extension.screenPage.block, export: extension.screenPage.export } }
       : {}),
     ...(extension.todayItems && Object.keys(extension.todayItems).length
       ? {
@@ -1720,7 +1762,15 @@ export function deviceRoleIssues(m: ExtensionManifest): { path: string; message:
   const issues: { path: string; message: string }[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
   const roles = m.deviceRoles ?? {};
-  const held = new Set(Object.values(roles).flatMap((role) => role.permissions));
+  // A screen view's read (ADR 1032) is a device tool too: its permission is held by the screens
+  // showing it, as a device role's is by the devices holding the role.
+  const viewReads = new Set(Object.values(m.screenViews ?? {}).map((view) => view.read));
+  const held = new Set([
+    ...Object.values(roles).flatMap((role) => role.permissions),
+    ...Object.entries(m.tools)
+      .filter(([name]) => viewReads.has(name))
+      .flatMap(([, tool]) => toolPermissions(tool)),
+  ]);
   const staffHeld = new Set([
     ...Object.values(m.roles).flatMap((role) => role.permissions),
     ...(m.grantable ?? []),
@@ -1788,6 +1838,146 @@ export function deviceRoleIssues(m: ExtensionManifest): { path: string; message:
         `${path}.screen.export`,
         `"${role.screen.export}" must be the name of a component (PascalCase)`,
       );
+    }
+  }
+  return issues;
+}
+
+/** At most this many views a pack declares for screens. */
+export const MAX_SCREEN_VIEWS = 30;
+
+/**
+ * Keys that name a person in a view's read (its input or output): a view about one person is
+ * never one a screen may choose for itself (ADR 0781's note of 2026-12-09, ADR 1032).
+ */
+export const PERSON_KEY_RE = /person|people|client|member|customer|contact|patient|user/i;
+
+/** The property names of a JSON Schema, at any depth, that name a person (`PERSON_KEY_RE`). */
+export function personKeysOf(schema: unknown, at = ""): string[] {
+  if (!schema || typeof schema !== "object") return [];
+  const out: string[] = [];
+  const node = schema as Record<string, unknown>;
+  const properties = node.properties;
+  if (properties && typeof properties === "object") {
+    for (const [key, value] of Object.entries(properties as Record<string, unknown>)) {
+      const path = at ? `${at}.${key}` : key;
+      if (PERSON_KEY_RE.test(key)) out.push(path);
+      out.push(...personKeysOf(value, path));
+    }
+  }
+  for (const key of ["items", "additionalProperties", "anyOf", "oneOf", "allOf"]) {
+    const child = node[key];
+    if (Array.isArray(child)) for (const c of child) out.push(...personKeysOf(c, at));
+    else out.push(...personKeysOf(child, at));
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * A shipped pack's screen views (stage 83 step 4, ADRs 1030 and 1032), against its own manifest:
+ *   - a view's block is a web block of this pack, and its read a tool of this pack open to
+ *     `device` only, a read, naming a permission of this pack no staff role, grant or restriction
+ *     holds, waiting for no person, no record action, lifting no role's limits;
+ *   - `selfSelect` only on a view about no one person: its read's input and output name no
+ *     person (`PERSON_KEY_RE`).
+ * That only a shipped pack declares views is the host's check (`cos ext check` and install refuse
+ * a runtime one).
+ */
+export function screenViewIssues(m: ExtensionManifest): { path: string; message: string }[] {
+  const issues: { path: string; message: string }[] = [];
+  const add = (path: string, message: string) => issues.push({ path, message });
+  const views = Object.entries(m.screenViews ?? {});
+  if (m.screenPage) {
+    const { block, export: name } = m.screenPage;
+    if (!BLOCK_NAME_RE.test(block) || !block.startsWith(`${m.id}-`) || block.includes("-native-")) {
+      add(
+        "screenPage.block",
+        `"${block}" must be a web block of this pack (${m.id}-<name>, never a native one or another pack's)`,
+      );
+    }
+    if (!COMPONENT_NAME_RE.test(name)) {
+      add("screenPage.export", `"${name}" must be the name of a component (PascalCase)`);
+    }
+  }
+  if (views.length > MAX_SCREEN_VIEWS) {
+    add("screenViews", `A pack declares at most ${MAX_SCREEN_VIEWS} screen views`);
+  }
+  const staffHeld = new Set([
+    ...Object.values(m.roles).flatMap((role) => role.permissions),
+    ...(m.grantable ?? []),
+    ...(m.restricted ?? []),
+  ]);
+  for (const [name, view] of views) {
+    const path = `screenViews.${name}`;
+    if (!FIELD_NAME_RE.test(name)) add(path, `Screen view name "${name}" must be camelCase`);
+    if (
+      !BLOCK_NAME_RE.test(view.block) ||
+      !view.block.startsWith(`${m.id}-`) ||
+      view.block.includes("-native-")
+    ) {
+      add(
+        `${path}.block`,
+        `"${view.block}" must be a web block of this pack (${m.id}-<name>, never a native one or another pack's)`,
+      );
+    }
+    if (!COMPONENT_NAME_RE.test(view.export)) {
+      add(`${path}.export`, `"${view.export}" must be the name of a component (PascalCase)`);
+    }
+    const tool = Object.hasOwn(m.tools, view.read) ? m.tools[view.read] : undefined;
+    if (!tool) {
+      add(`${path}.read`, `"${view.read}" must be a tool of this pack`);
+      continue;
+    }
+    const audiences = tool.audiences ?? [];
+    if (audiences.length !== 1 || audiences[0] !== "device") {
+      add(`${path}.read`, `A screen view's read is open to device only: tools.${view.read}`);
+    }
+    if (tool.risk !== "read") add(`${path}.read`, "A screen view's read is a read (risk read)");
+    if (
+      tool.personApproves ||
+      tool.humanOnly ||
+      tool.recordAction ||
+      tool.grantLiftsRoleLimits ||
+      tool.anyStaff ||
+      tool.corePermission !== undefined
+    ) {
+      add(
+        `${path}.read`,
+        "A screen view's read waits for no person, is no record action, names no core permission and lifts no role's limits",
+      );
+    }
+    const permissions = toolPermissions(tool);
+    if (!permissions.length) {
+      add(`${path}.read`, "A screen view's read names a permission of this pack");
+    }
+    for (const permission of permissions) {
+      if (EXTENSION_PERMISSION_RE.exec(permission)?.[1] !== m.id) {
+        add(`${path}.read`, `"${permission}" must be a permission of this pack`);
+      }
+      if (staffHeld.has(permission)) {
+        add(
+          `${path}.read`,
+          `"${permission}" is a staff role's, grantable or restricted: a screen view's read is held by screens only`,
+        );
+      }
+    }
+    if (view.over && !view.selfSelect) {
+      add(
+        `${path}.over`,
+        "A view runs over another only when the screen may choose it itself: add selfSelect",
+      );
+    }
+    if (view.selfSelect) {
+      const named = [
+        ...personKeysOf(tool.inputSchema).map((k) => `input ${k}`),
+        ...personKeysOf(tool.outputSchema).map((k) => `output ${k}`),
+      ];
+      if (named.length) {
+        add(
+          `${path}.selfSelect`,
+          `A screen chooses for itself only a view about no one person; tools.${view.read} names a person (${named.join(", ")}): leave selfSelect out, so staff put it on a screen`,
+        );
+      }
     }
   }
   return issues;
@@ -3454,6 +3644,7 @@ function validateWhole(
   }
 
   for (const issue of deviceRoleIssues(m)) contract(issue.path, issue.message);
+  for (const issue of screenViewIssues(m)) contract(issue.path, issue.message);
 
   for (const issue of screenIssues(m)) contract(issue.path, issue.message);
   for (const issue of portalIssues(m)) contract(issue.path, issue.message);

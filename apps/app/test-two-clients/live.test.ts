@@ -4,7 +4,6 @@
 // socket at the other's, even one holding a ticket for the same topic.
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { type LiveCaller, liveTicketSigner, newId } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { environmentFor } from "@composable-os/db/client-environment";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -58,8 +57,8 @@ async function staffTicket(clientId: string, topics: string[]) {
   const clientEnvironment = await clientEnv(clientId);
   const id = newId("user");
   const at = new Date().toISOString();
-  await createCrmDb(clientEnvironment.DB)
-    .query.insertInto("core_user")
+  await clientEnvironment.DB.query
+    .insertInto("core_user")
     .values({
       id,
       name: "Fixture coach",

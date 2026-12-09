@@ -16,6 +16,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 | `bookings:staffmember` | [findPeople](/packs/bookings/tools/#findpeople), [bookFor](/packs/bookings/tools/#bookfor), [day](/packs/bookings/tools/#day), [roster](/packs/bookings/tools/#roster), [markAttended](/packs/bookings/tools/#markattended), [undoAttended](/packs/bookings/tools/#undoattended), [markNoShow](/packs/bookings/tools/#marknoshow), [markAll](/packs/bookings/tools/#markall) |   |   | `bookings.staffmember` |   |
 | `bookings:cancelClasses` | [cancelClass](/packs/bookings/tools/#cancelclass) |   |   |   |   |
 | `bookings:appointments` | [bookAppointment](/packs/bookings/tools/#bookappointment), [moveAppointment](/packs/bookings/tools/#moveappointment), [cancelAppointment](/packs/bookings/tools/#cancelappointment), [cancelAppointmentByUs](/packs/bookings/tools/#cancelappointmentbyus), [markAppointment](/packs/bookings/tools/#markappointment), [excuseAppointment](/packs/bookings/tools/#excuseappointment), [reassignAppointment](/packs/bookings/tools/#reassignappointment), [staffMemberDay](/packs/bookings/tools/#staffmemberday) |   | yes |   | Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a session back, give a session to another coach, and see any coach's day. For a coach who manages the others' sessions. |
+| `bookings:screen` | [screenClasses](/packs/bookings/tools/#screenclasses) |   |   |   |   |
 
 ## Roles
 

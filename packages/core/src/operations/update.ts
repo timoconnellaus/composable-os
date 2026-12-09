@@ -5,10 +5,12 @@
 // - update.setChannel  stable or beta (human admins)
 // - update.preflight   what an update would do and what blocks it
 // - update.apply       the update itself: human admins only, never from MCP, audited
-// - update.rollback    redeploy the previous release and restore its bookmark
+// - update.rollback    redeploy the previous release (its data restored from the provider's backup)
 //
 // Everything that leaves the Worker goes through ctx.updater (src/server/updater.ts in cos-app).
 // No telemetry: the only outbound reads are public GitHub release pages (ADR 0166).
+
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import {
   CHANNELS,
@@ -49,6 +51,7 @@ const runSchema = z.object({
   canRollBack: z.boolean(),
 });
 
+/** A run as update.status gives it. */
 function runOut(row: RunRecord, latestFinished: string | null) {
   return {
     id: row.id,
@@ -66,7 +69,7 @@ function runOut(row: RunRecord, latestFinished: string | null) {
       row.id === latestFinished &&
       row.kind === "update" &&
       row.status === "succeeded" &&
-      Boolean(row.bookmark && row.from_version),
+      Boolean(row.from_version),
   };
 }
 
@@ -80,7 +83,7 @@ export async function loadDeploymentState(
     .executeTakeFirst();
   if (!row) return null;
   try {
-    return JSON.parse(row.value) as DeploymentState;
+    return jsonColumn<DeploymentState>(row.value);
   } catch {
     return null;
   }
@@ -93,7 +96,7 @@ async function loadChannel(ctx: Pick<HandlerContext, "db">, state: DeploymentSta
     .where("key", "=", UPDATE_CHANNEL_SETTING)
     .executeTakeFirst();
   try {
-    const value = row ? (JSON.parse(row.value) as unknown) : null;
+    const value = row ? jsonColumnOf(ctx.db, row.value) : null;
     if (value === "stable" || value === "beta") return value;
   } catch {}
   return state?.channel ?? "stable";
@@ -104,6 +107,7 @@ async function loadRuns(ctx: Pick<HandlerContext, "db">, limit = 20) {
     .selectFrom("core_update_runs")
     .selectAll()
     .orderBy("started_at", "desc")
+    .orderBy("id", "desc")
     .limit(limit)
     .execute()) as RunRecord[];
 }
@@ -193,7 +197,7 @@ export const updateReleases = defineOperation({
       .selectAll()
       .where("channel", "=", channel)
       .executeTakeFirst();
-    let releases: ReleaseInfo[] = cached ? (JSON.parse(cached.releases) as ReleaseInfo[]) : [];
+    let releases: ReleaseInfo[] = cached ? (jsonColumn(cached.releases) as ReleaseInfo[]) : [];
     let fetchedAt = cached?.fetched_at ?? null;
     let error: string | null = null;
     const stale = !fetchedAt || Date.parse(ctx.now) - Date.parse(fetchedAt) > RELEASE_CACHE_MS;
@@ -336,7 +340,7 @@ async function runPreflight(
       let contractVersion = 0;
       try {
         contractVersion = Number(
-          (JSON.parse(e.manifest) as { contractVersion?: number }).contractVersion ?? 0,
+          (jsonColumn(e.manifest) as { contractVersion?: number }).contractVersion ?? 0,
         );
       } catch {}
       return { id: e.id, source: e.source, status: e.status, contractVersion };
@@ -368,9 +372,8 @@ export const updatePreflight = defineOperation({
 
 /**
  * Writes a run row immediately, outside the operation's batch: an update's progress must be
- * visible while it runs, and the row must be written again after a Time Travel restore (which
- * rewinds the whole database). The operation's own audit row commits after the handler, so it
- * survives a restore.
+ * visible while it runs, and written again after the admin restores the provider's backup (which
+ * rewinds the whole database).
  */
 function runRecorder(ctx: HandlerContext) {
   return async (run: RunRecord) => {
@@ -393,11 +396,22 @@ function runRecorder(ctx: HandlerContext) {
 export const updateApply = defineOperation({
   name: "update.apply",
   description:
-    "Update this deployment to a release: pause automations, take a D1 Time Travel bookmark, run " +
-    "core migrations, switch all Workers together, smoke-check, resume. A failure rolls back to " +
-    "the installed release and restores the bookmark. Refused when preflight finds a blocker. " +
-    "Human admins only, never from AI or MCP; audited.",
-  input: z.object({ version: versionSchema }),
+    "Update this deployment to a release: the admin confirms the database provider's backup was " +
+    "taken just before (backupTaken), and the update is refused without it; then pause " +
+    "automations, run core migrations in one transaction, switch all Workers together, " +
+    "smoke-check, resume. A failed migration changes nothing; a failure after it redeploys the " +
+    "installed release and keeps the update's migrations. Refused when preflight finds a " +
+    "blocker. Human admins only, never from AI or MCP; audited.",
+  input: z.object({
+    version: versionSchema,
+    backupTaken: z
+      .boolean()
+      .optional()
+      .describe(
+        "The database provider's backup was taken just before this update. Required: the " +
+          "update is refused without it",
+      ),
+  }),
   output: z.object({
     runId: z.string(),
     status: z.enum(["succeeded", "rolled_back", "failed"]),
@@ -454,6 +468,7 @@ export const updateApply = defineOperation({
       run,
       record,
       automations: automationControlFor(ctx.db),
+      backupTaken: input.backupTaken === true,
     });
     ctx.recordChange({
       object: "deployment",
@@ -463,7 +478,6 @@ export const updateApply = defineOperation({
       after: {
         version: outcome.status === "succeeded" ? outcome.to : outcome.from,
         update: outcome.status,
-        ...(outcome.bookmark ? { bookmark: outcome.bookmark } : {}),
       },
     });
     return {
@@ -482,9 +496,20 @@ export const updateApply = defineOperation({
 export const updateRollback = defineOperation({
   name: "update.rollback",
   description:
-    "Undo the last update: redeploy the release it replaced and restore the database to the " +
-    "bookmark taken before it (changes since then are lost). Human admins only; audited.",
-  input: z.object({ runId: z.string() }),
+    "Undo the last update: redeploy the release it replaced. No data is restored: after an " +
+    "update that applied migrations the admin first restores the database from the backup " +
+    "taken before it and confirms so (databaseRestored), and the rollback is refused without " +
+    "it. Human admins only; audited.",
+  input: z.object({
+    runId: z.string(),
+    databaseRestored: z
+      .boolean()
+      .optional()
+      .describe(
+        "The database was restored from the backup taken before the update. Required after an " +
+          "update that applied migrations",
+      ),
+  }),
   output: z.object({ version: z.string() }),
   permission: "settings:manage",
   risk: "destructive",
@@ -508,8 +533,14 @@ export const updateRollback = defineOperation({
     ) {
       throw new ConflictError("Only the most recent successful update can be rolled back");
     }
-    await updater.rollback({ run, state, automations: automationControlFor(ctx.db) });
-    // The restore rewound core_update_runs: record the update as rolled back, and this rollback.
+    await updater.rollback({
+      run,
+      state,
+      automations: automationControlFor(ctx.db),
+      databaseRestored: input.databaseRestored === true,
+    });
+    // A restore from the backup rewound core_update_runs: record the update as rolled back, and
+    // this rollback.
     const record = runRecorder(ctx);
     await record({ ...run, status: "rolled_back" });
     await record({

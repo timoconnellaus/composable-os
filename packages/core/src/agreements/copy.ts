@@ -18,7 +18,7 @@
 // Nothing here puts a name typed, a signature or an answer in a log, an error or the approval
 // card; the error column holds a category, never the gatekeeper's or the provider's words.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import type { AgreementPdf } from "@composable-os/pdf";
 // The PDF's page estimate only (a few hundred bytes); the writer is the gatekeeper's and the
@@ -99,13 +99,13 @@ export async function versionDocument(db: Db, versionId: string): Promise<Agreem
     });
   }
   const { name } = await businessName(db);
-  const questions = v.questions ? (JSON.parse(v.questions) as Question[]) : null;
+  const questions = v.questions ? (jsonColumn(v.questions) as Question[]) : null;
   return {
     business: name,
     title: v.title,
     versionNumber: v.number,
     versionHash: v.hash,
-    body: JSON.parse(v.body) as { blocks: unknown[] },
+    body: jsonColumn(v.body) as { blocks: unknown[] },
     tickLabel: v.tick_label,
     ...(questions?.length
       ? { questions: questions.map((q) => ({ key: q.key, text: q.text })) }
@@ -335,7 +335,7 @@ export async function acceptanceDocument(
       .select("strokes")
       .where("acceptance_id", "=", a.id)
       .executeTakeFirst();
-    if (row) signature = JSON.parse(row.strokes) as Signature;
+    if (row) signature = jsonColumn(row.strokes) as Signature;
   }
 
   let answers: AgreementDocument["answers"];
@@ -355,7 +355,7 @@ export async function acceptanceDocument(
         .select("answers")
         .where("acceptance_id", "=", a.id)
         .executeTakeFirst();
-      if (row) answers = JSON.parse(row.answers) as DocumentAnswer[];
+      if (row) answers = jsonColumn(row.answers) as DocumentAnswer[];
     }
   }
   return {
@@ -661,11 +661,7 @@ async function sendDocumentCopies(
         attempts = attempts + 1,
         -- The gatekeeper this try goes to: an erase scrubs it there, whatever channel is current
         -- by then (the review of PR #288).
-        via = CASE
-          WHEN via IS NULL THEN json_array(${viaOf(resolved.target)})
-          WHEN EXISTS (SELECT 1 FROM json_each(via) WHERE value = ${viaOf(resolved.target)})
-            THEN via
-          ELSE json_insert(via, '$[#]', ${viaOf(resolved.target)}) END
+        via = ${viaAdded(viaOf(resolved.target))}
       WHERE acceptance_id = ${id} AND state IN ('queued', 'sending', 'waiting')
         AND next_at <= ${at}
         AND (guardian_id IS NULL OR ${liveGuardianLink("core_agreement_copy")})
@@ -817,6 +813,13 @@ async function sendDocumentCopies(
 /** A gatekeeper a send reached, as `via` lists it: `<connection id> <resource key>`. */
 const viaOf = (target: { connectionId: string; resource: string }) =>
   `${target.connectionId} ${target.resource}`;
+
+/** `via` with `entry` added at its end, once (a JSON list: `jsonb` on Postgres). */
+const viaAdded = (entry: string) =>
+  sql`CASE
+      WHEN via IS NULL THEN jsonb_build_array(CAST(${entry} AS text))
+      WHEN via @> jsonb_build_array(CAST(${entry} AS text)) THEN via
+      ELSE via || jsonb_build_array(CAST(${entry} AS text)) END`;
 
 /** A scrub is owed again, from now: the sender's send outlived the erase. */
 async function owesScrub(db: Db, acceptanceId: string, at: string): Promise<void> {
@@ -987,7 +990,7 @@ export async function scrubErasedCopies(
 async function scrubTargets(db: Db, via: string | null): Promise<ScrubTarget[]> {
   let listed: string[] = [];
   try {
-    listed = via ? (JSON.parse(via) as string[]) : [];
+    listed = via ? (jsonColumn(via) as string[]) : [];
   } catch {}
   if (!listed.length) {
     const settings = await loadDeliverySettings(db);
@@ -1359,13 +1362,13 @@ export async function recordCopyMessage(
     .where("id", "=", acceptanceId)
     .executeTakeFirst();
   if (!a) throw new NotFoundError("acceptance", acceptanceId);
-  const snapshot = JSON.parse(a.snapshot) as import("./record.ts").Snapshot;
+  const snapshot = jsonColumn(a.snapshot) as import("./record.ts").Snapshot;
   const settings = await loadGeneralSettings(db);
   const { name: business, timezone } = await businessName(db);
   const wording = a.version_id ? await versionDocument(db, a.version_id) : null;
   const how = await recordAcceptanceWords(db, a);
   const title = oneLine(`${snapshot.label}: ${snapshot.title ?? ""}`, 200);
-  const signature = a.signature ? (JSON.parse(a.signature) as Signature) : undefined;
+  const signature = a.signature ? (jsonColumn(a.signature) as Signature) : undefined;
   const body = [
     ...snapshotBlocks(snapshot, settings.baseCurrency, timezone),
     ...(wording ? [{ type: "divider" }, ...wording.body.blocks] : []),

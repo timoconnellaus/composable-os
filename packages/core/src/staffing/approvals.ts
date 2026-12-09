@@ -6,7 +6,7 @@
 //   person, a coach profile's account), its restore of a shift or series with someone on it from
 //   the Trash, or of a version that carries who works it (issue #285), is approved only by a person
 //   who rosters, where a pack declares who rosters.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { checklistTemplateFields, checklistViaFields } from "../checklists/index.ts";
 import { overseenBy, overseesOf } from "../checklists/overseers.ts";
@@ -182,7 +182,7 @@ export async function assertRosterApprover(
   targets: readonly { id: string; operation: string; input: string | null }[],
 ): Promise<void> {
   for (const target of targets) {
-    const input = target.input ? (JSON.parse(target.input) as unknown) : {};
+    const input = target.input ? (jsonColumn(target.input) as unknown) : {};
     const op = target.operation.startsWith("x.")
       ? await resolveExtensionOperation(db, target.operation)
       : undefined;

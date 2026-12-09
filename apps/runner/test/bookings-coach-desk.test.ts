@@ -11,6 +11,7 @@
 // Clocks: a tool's own calls read the real clock, so classes are placed from now. The coach's work
 // on a class minutes away runs at its start, so its day is the coach's today even when the run
 // crosses local midnight (#290).
+
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -22,9 +23,11 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
 const packFiles = (glob: Record<string, string>) =>
@@ -161,11 +164,14 @@ async function member(label: string): Promise<CustomerPrincipal> {
   );
   const customerId = `cus_${tag}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { kind: "customer", customerId, personId: person.id };
 }
 
@@ -174,11 +180,15 @@ async function account(name: string, role: "member" | "viewer"): Promise<ActingU
   const id = newId("user");
   const email = `${unique("staff")}@example.com`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
-  )
-    .bind(id, name, email, now, now, role)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, TRUE, ?, ?, ?)",
+    id,
+    name,
+    email,
+    now,
+    now,
+    role,
+  );
   return { id, email, name, role };
 }
 
@@ -561,12 +571,11 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
     expect(
       await run<Out>("x.bookings.bookFor", { classId: ahead, personId: who.personId }, asUser(jo)),
     ).toMatchObject({ result: "booked" });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ user_id: string; actor: string; diff: string }>(
       "SELECT a.user_id, a.actor, c.diff FROM core_audit_changes c JOIN core_audit a ON a.id = c.audit_id WHERE c.record_id = ? AND a.operation = 'user.setPermissions' ORDER BY c.id",
-    )
-      .bind(jo.id)
-      .all<{ user_id: string; actor: string; diff: string }>();
-    expect(audit.results.map((r) => [r.user_id, r.actor, JSON.parse(r.diff)])).toEqual([
+      jo.id,
+    );
+    expect(audit.map((r) => [r.user_id, r.actor, jsonColumn(r.diff)])).toEqual([
       [admin.id, "human", { permissions: { before: [], after: [DESK] } }],
     ]);
     // Taken away: the very next call is refused, whatever the adapter built the account as.

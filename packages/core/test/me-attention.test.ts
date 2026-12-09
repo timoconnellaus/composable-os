@@ -9,15 +9,16 @@
 // order operations and a verified payment; the subscriptions are rows as the provider's verified
 // events leave them (as agreement-erase.test.ts does).
 //
-// It also counts what one call runs on D1 (the local runtime enforces neither 1,000 statements
+// It also counts what one call runs (the local runtime enforces neither 1,000 statements
 // per invocation nor 100 bound variables per statement): a fixed number, the same after another
 // pack with holders and an agreement point is installed.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+
+import type { CrmDb } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ActingUser, AttentionItem, CustomerPrincipal } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, unique } from "./helpers.ts";
 import { type Buyer, CURRENCY, createBuyer, outside, run } from "./order-fixtures.ts";
@@ -191,7 +192,7 @@ const ids: Record<string, string> = {};
 const iso = (offset: number) => new Date(Date.now() + offset).toISOString();
 const as = (buyer: Buyer | CustomerPrincipal) =>
   outside("principal" in buyer ? buyer.principal : buyer);
-const attention = (buyer: Buyer, db?: ReturnType<typeof createCrmDb>) =>
+const attention = (buyer: Buyer, db?: CrmDb) =>
   run<{ days: number; items: AttentionItem[] }>(
     "me.attention",
     {},
@@ -253,11 +254,10 @@ async function subscription(
     ...extra,
   };
   const names = Object.keys(columns);
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_subscription (${names.join(", ")}) VALUES (${names.map(() => "?").join(", ")})`,
-  )
-    .bind(...Object.values(columns))
-    .run();
+    ...Object.values(columns),
+  );
   return id;
 }
 
@@ -267,11 +267,11 @@ async function moveSubscription(
   set: Record<string, string | number | null>,
 ) {
   const names = Object.keys(set);
-  await env.DB.prepare(
+  await rawSql.run(
     `UPDATE core_subscription SET ${names.map((n) => `${n} = ?`).join(", ")}, version = version + 1 WHERE id = ?`,
-  )
-    .bind(...Object.values(set), id)
-    .run();
+    ...Object.values(set),
+    id,
+  );
 }
 
 async function liveDocument(title: string): Promise<string> {
@@ -459,43 +459,14 @@ describe("me.attention lists the eight kinds (stage 48 criterion 3)", () => {
 });
 
 describe("me.attention is bounded (stage 48 criterion 4)", () => {
-  /** What one call ran on D1: each statement's bound variables. */
-  let ran: number[] = [];
-  const counted = new Proxy(env.DB, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (query: string) => {
-          const statement = target.prepare(query);
-          return new Proxy(statement, {
-            get(inner, name) {
-              if (name === "bind") {
-                return (...values: unknown[]) => {
-                  ran.push(values.length);
-                  return inner.bind(...values);
-                };
-              }
-              const value = Reflect.get(inner, name);
-              if (typeof value === "function") {
-                if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                  ran.push(0);
-                }
-                return value.bind(inner);
-              }
-              return value;
-            },
-          });
-        };
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const countedDb = createCrmDb(counted);
+  /** The meter (test/database.ts): what one call ran, each statement's bound variables. */
+  const meter = meterDatabase();
+  const countedDb = () => meter.db;
 
   async function measure(buyer: Buyer = member): Promise<number[]> {
-    ran = [];
-    await attention(buyer, countedDb);
-    return ran;
+    meter.reset();
+    await attention(buyer, countedDb());
+    return [...meter.bound];
   }
 
   it("reads a fixed number of statements, each well under 100 bound variables, whatever the packs", async () => {
@@ -546,7 +517,7 @@ describe("me.attention is bounded (stage 48 criterion 4)", () => {
   });
 
   // The review of PR #467, F4 and F7: the holder objects were terms of one compound SELECT, which
-  // D1 refuses past five. Six holder objects with a listed pass each: all six listed, with their
+  // SQLite refused past five. Six holder objects with a listed pass each: all six listed, with their
   // titles, in as many statements as one, each under 100 bound variables.
   it("lists passes on six holder objects in the same statements as on one", async () => {
     const six = extId("at6");
@@ -661,19 +632,21 @@ describe("a document is listed as me.agreements.due answers it", () => {
     const doc = await liveDocument("Fixture tampered");
     const before = await attention(buyer);
     expect(before.items.some((i) => i.kind === "agree" && i.record.id === doc)).toBe(true);
-    await env.DB.prepare("DROP TRIGGER core_agreement_version_no_update").run();
+    // The trigger calls a function of its own (packages/db/postgres/triggers): it is turned off
+    // and on again rather than dropped and made again.
+    await rawSql.run(
+      "ALTER TABLE core_agreement_version DISABLE TRIGGER core_agreement_version_no_update",
+    );
     try {
-      await env.DB.prepare("UPDATE core_agreement_version SET body = ? WHERE document_id = ?")
-        .bind(JSON.stringify({ blocks: [] }), doc)
-        .run();
+      await rawSql.run(
+        "UPDATE core_agreement_version SET body = ? WHERE document_id = ?",
+        JSON.stringify({ blocks: [] }),
+        doc,
+      );
     } finally {
-      await env.DB.prepare(
-        `CREATE TRIGGER core_agreement_version_no_update
-         BEFORE UPDATE ON core_agreement_version
-         BEGIN
-           SELECT RAISE(ABORT, 'core_agreement_version_immutable');
-         END`,
-      ).run();
+      await rawSql.run(
+        "ALTER TABLE core_agreement_version ENABLE TRIGGER core_agreement_version_no_update",
+      );
     }
     const due = await run<{ people: { due: { documentId: string }[] }[] }>(
       "me.agreements.due",

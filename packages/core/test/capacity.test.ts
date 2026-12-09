@@ -1,10 +1,9 @@
 // Stage 26, the spine (ADR 0430): the counter, the claim rows and the refusing constraint, and the
-// pool claim in the same batch, under concurrency, against the real D1 binding in workerd.
+// pool claim in the same batch, under concurrency, against the real Postgres binding in workerd.
 //
 // Claims are made by a fixture claimant (`fixture.claim`) through the real pipeline, as an order or
 // a booking will make them: the claim statements go into the operation's own batch with its other
 // writes and its audit row, and a refusal fails the whole batch.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import {
@@ -19,6 +18,7 @@ import {
   newId,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
 const OBJECT = "fixture.ticket";
@@ -101,7 +101,7 @@ const naiveClaimOp = defineOperation({
       .where("record_id", "=", input.record)
       .executeTakeFirstOrThrow();
     if (row.held >= input.limit) throw new ValidationError("Sold out");
-    // A remote D1 read is a round trip of milliseconds; locally it is nearly instant, which
+    // A remote database read is a round trip of milliseconds; locally it is nearly instant, which
     // hides the race. Widen the window to what production would have.
     await new Promise((resolve) => setTimeout(resolve, 5));
     const { statements } = claimStatements(
@@ -134,19 +134,18 @@ async function counter(object: string, record: string, places: number | null, po
 }
 
 async function counterRow(object: string, record: string) {
-  return env.DB.prepare(
+  return rawSql.first<{ places: number | null; held: number; taken: number }>(
     "SELECT places, held, taken FROM core_capacity WHERE object_type = ? AND record_id = ?",
-  )
-    .bind(object, record)
-    .first<{ places: number | null; held: number; taken: number }>();
+    object,
+    record,
+  );
 }
 
 async function claimRows(where: string, ...params: string[]) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     `SELECT * FROM core_capacity_claim WHERE ${where} ORDER BY id`,
-  )
-    .bind(...params)
-    .all<Record<string, unknown>>();
+    ...params,
+  );
   return results;
 }
 
@@ -307,9 +306,7 @@ describe("criterion 2: all or nothing", () => {
     expect(await counterRow(OBJECT, first)).toEqual({ places: 10, held: 0, taken: 0 });
     expect(await counterRow(OBJECT, second)).toEqual({ places: 2, held: 0, taken: 0 });
     expect(await claimRows("for_id = ?", forId)).toEqual([]);
-    const person = await env.DB.prepare("SELECT id FROM core_person WHERE id = ?")
-      .bind(personId)
-      .first();
+    const person = await rawSql.first("SELECT id FROM core_person WHERE id = ?", personId);
     expect(person).toBeNull();
   });
 
@@ -373,11 +370,12 @@ describe("the counter", () => {
     await counter(OBJECT, record, 5);
     expect((await claimOnce(unique("o"), [{ object: OBJECT, record, quantity: 4 }])).ok).toBe(true);
     // Straight at the database: the rule holds whatever writes the row.
-    const lowered = await env.DB.prepare(
-      "UPDATE core_capacity SET places = 3 WHERE object_type = ? AND record_id = ?",
-    )
-      .bind(OBJECT, record)
-      .run()
+    const lowered = await rawSql
+      .run(
+        "UPDATE core_capacity SET places = 3 WHERE object_type = ? AND record_id = ?",
+        OBJECT,
+        record,
+      )
       .then(
         () => null,
         (error: unknown) => error,

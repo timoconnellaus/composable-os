@@ -3,6 +3,8 @@
 // signals (bounces, a new signature, a new domain). Nothing is created automatically: adding a
 // contact runs person.create (and organisation.create / affiliation.create), and confirming a job
 // change runs person.changeJob, each through the pipeline as the caller.
+
+import { jsonColumn } from "@composable-os/db";
 import { z } from "zod";
 import { NotFoundError, ValidationError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -270,6 +272,7 @@ export const jobChangeList = defineOperation({
       .where("s.status", "=", "open")
       .where("p.deleted_at", "is", null)
       .orderBy("s.created_at", "desc")
+      .orderBy("s.id", "desc")
       .limit(input.limit)
       .execute();
     return {
@@ -279,8 +282,8 @@ export const jobChangeList = defineOperation({
         personName: r.display_name,
         currentOrganisation: r.org_name ?? null,
         signal: r.signal,
-        evidence: JSON.parse(r.evidence) as Record<string, unknown>,
-        proposal: JSON.parse(r.proposal) as Record<string, unknown>,
+        evidence: jsonColumn(r.evidence) as Record<string, unknown>,
+        proposal: jsonColumn(r.proposal) as Record<string, unknown>,
         createdAt: r.created_at,
       })),
     };
@@ -310,7 +313,7 @@ export const jobChangeApply = defineOperation({
       .where("id", "=", input.id)
       .executeTakeFirst();
     if (row?.status !== "open") throw new NotFoundError("job change suggestion", input.id);
-    const proposal = JSON.parse(row.proposal) as {
+    const proposal = jsonColumn(row.proposal) as {
       organisationId?: string | null;
       title?: string | null;
     };

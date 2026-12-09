@@ -49,6 +49,12 @@ Native. The timetable in the gym's app (stage 31a, decision 9): book and cancel 
 
 <img class="cos-screen cos-screen-native" src="/screens/bookings-native-timetable.png" alt="bookings-native-timetable, drawn with dummy data" width="390" height="844" loading="lazy" decoding="async" />
 
+### bookings-screen-classes
+
+Web. Today's classes on a wall screen (stage 83 step 5; decision 17): from the booking system's timetable as last loaded from a file (`x.bookings.screenClasses`), not this pack's classes. [The block](/reference/blocks/bookings-screen-classes/).
+
+<img class="cos-screen" src="/screens/bookings-screen-classes.png" alt="bookings-screen-classes, drawn with dummy data" width="1248" height="723" loading="lazy" decoding="async" />
+
 ### bookings-timetable
 
 Web. The timetable for a gym's site (stage 31a): the week's classes, and for a signed-in member a Book or Cancel button on each. [The block](/reference/blocks/bookings-timetable/).

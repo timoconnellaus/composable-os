@@ -1,12 +1,11 @@
 // Stage 36 step 3 (ADR 0749): saved replies, Settings → Inbox and a conversation's category,
-// against real D1.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+// against real Postgres.
 import { beforeAll, describe, expect, it } from "vitest";
 import { PendingApprovalError, toOperationError } from "../src/errors.ts";
 import { checkManifest } from "../src/extensions/install.ts";
 import { messageStatements, newConversationStatement } from "../src/inbox/index.ts";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest } from "./extension-helpers.ts";
 import { createPerson } from "./fixtures.ts";
 import { context, createUser, db, refusal, setPreset, unique } from "./helpers.ts";
@@ -165,8 +164,8 @@ describe("saved replies: whose they are", () => {
       ).code,
     ).toBe("conflict");
     // At commit, the stale guards (migrations 1050 and 1051) are conflicts, not internal errors.
-    expect(toOperationError(new Error("D1_ERROR: core_saved_reply_stale")).code).toBe("conflict");
-    expect(toOperationError(new Error("D1_ERROR: core_conversation_stale")).code).toBe("conflict");
+    expect(toOperationError(new Error("core_saved_reply_stale")).code).toBe("conflict");
+    expect(toOperationError(new Error("core_conversation_stale")).code).toBe("conflict");
   });
 
   it("filters by channel", async () => {
@@ -307,12 +306,11 @@ describe("saved replies: people only", () => {
 
   it("audits a saved reply's title and channels, never its words", async () => {
     const reply = await create(member, { body: "The secret password is swordfish" });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ input: string; diff: string }>(
       `SELECT a.input, c.diff FROM core_audit a JOIN core_audit_changes c ON c.audit_id = a.id
        WHERE c.record_id = ?`,
-    )
-      .bind(reply.id)
-      .all<{ input: string; diff: string }>();
+      reply.id,
+    );
     expect(results.length).toBeGreaterThan(0);
     expect(JSON.stringify(results)).not.toContain("swordfish");
   });
@@ -417,45 +415,38 @@ describe("Settings → Inbox and categories", () => {
 });
 
 describe("the saved replies' cost", () => {
-  let statements = 0;
-  const metered = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          statements += 1;
-          return target.prepare(query);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  const meteredDb = createCrmDb(metered);
+  const meter = meterDatabase();
 
   it("lists a page in the same statements for 3 saved replies as for 150", async () => {
     const few = await createUser("member");
     const many = await createUser("member");
     const seed = async (owner: string, count: number) => {
       const now = new Date().toISOString();
-      await env.DB.prepare(
-        `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
-         INSERT INTO core_saved_reply (id, title, body, channels, owner_id, created_at, updated_at)
-         SELECT 'svr_' || ? || '_' || i, 'Reply ' || printf('%04d', i), 'Hello', '["email","chat"]',
-           ?, ?, ? FROM n`,
-      )
-        .bind(count, owner, owner, now, now)
-        .run();
+      const rows = Array.from({ length: count }, (_, n) => ({
+        id: `svr_${owner}_${n + 1}`,
+        title: `Reply ${String(n + 1).padStart(4, "0")}`,
+        body: "Hello",
+        channels: JSON.stringify(["email", "chat"]),
+        owner_id: owner,
+        created_at: now,
+        updated_at: now,
+      }));
+      const inserts = [];
+      for (let i = 0; i < rows.length; i += 12) {
+        inserts.push(db.query.insertInto("core_saved_reply").values(rows.slice(i, i + 12)));
+      }
+      await db.batch(inserts);
     };
     await seed(few.id, 3);
     await seed(many.id, 150);
     const page = async (user: ActingUser) => {
-      statements = 0;
+      meter.reset();
       const out = await invoke(
         "savedReply.list",
         { scope: "mine", limit: 100 },
-        { ...context(user), db: meteredDb },
+        { ...context(user), db: meter.db },
       );
-      return { statements, items: out.items.length, next: out.nextCursor };
+      return { statements: meter.statements, items: out.items.length, next: out.nextCursor };
     };
     const small = await page(few);
     const large = await page(many);
@@ -535,11 +526,10 @@ describe("making a Person from an unknown sender is one write (review of PR #494
       ),
     );
     expect(again.code).toBe("conflict");
-    const named = await env.DB.prepare(
+    const named = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_person_emails WHERE email = ?",
-    )
-      .bind(sender.toLowerCase())
-      .first<{ n: number }>();
+      sender.toLowerCase(),
+    );
     expect(named?.n).toBe(1);
   });
 
@@ -560,11 +550,10 @@ describe("making a Person from an unknown sender is one write (review of PR #494
         )
       ).code,
     ).toBe("conflict");
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_person_emails WHERE email = ?",
-    )
-      .bind(sender.toLowerCase())
-      .first<{ n: number }>();
+      sender.toLowerCase(),
+    );
     expect(left?.n).toBe(0);
   });
 

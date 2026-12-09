@@ -100,7 +100,7 @@ export interface SyncConfig {
 export interface IntegrationRuntime {
   /** Vendors whose gatekeeper Worker is bound in this deployment (`GATEKEEPER_<NAME>`). */
   availableVendors(): Promise<string[]>;
-  /** Starts an OAuth connect flow for a new connection (the D1 mirror row already exists). */
+  /** Starts an OAuth connect flow for a new connection (the database mirror row already exists). */
   startConnect(input: {
     connectionId: string;
     vendor: string;

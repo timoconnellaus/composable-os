@@ -542,7 +542,7 @@ describe("Sheets reads with structure queued", () => {
   });
 
   it("moves text starting with = as text, rewriting and pending only formulas", () => {
-    // A1 and C1 hold text, B1 and D1 the same characters as formulas; a row goes in above them.
+    // A1 and C1 hold text, B1 and the fourth the same characters as formulas; a row goes in above them.
     let g = planSheet(gridOf({ sheets: [SHEET] }), [insertRows(0, 1)]).grid;
     let piece = { sheetId: 0, rect: rect(0, 0, 1, 4) };
     let entered = baseValues<EnteredValue>([piece], [[["=A1", { formula: "=A1" }, "=ROW()", { formula: "=ROW()" }]]]);

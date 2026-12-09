@@ -7,12 +7,15 @@
 // Cost (cost audit): nothing here runs on the actor's path. With the mode off a run is one
 // primary-key settings read and no writes. The sweep's query walks core_pending_action's
 // (status, expires_at) index and core_adjudication's unique action index, bounded by `limit`.
-import type {
-  AdjudicationMode,
-  AdjudicationOutcome,
-  CoreDatabase,
-  CrmDb,
-  ReviewSource,
+import {
+  type AdjudicationMode,
+  type AdjudicationOutcome,
+  type CoreDatabase,
+  type CrmDb,
+  flag,
+  jsonColumn,
+  jsonColumnOf,
+  type ReviewSource,
 } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
@@ -107,7 +110,7 @@ export async function loadAdjudicatorSettings(
     .executeTakeFirst();
   if (!row) return ADJUDICATOR_OFF;
   try {
-    const parsed = adjudicatorSettingsSchema.safeParse(JSON.parse(row.value));
+    const parsed = adjudicatorSettingsSchema.safeParse(jsonColumnOf(db, row.value));
     return parsed.success ? parsed.data : ADJUDICATOR_OFF;
   } catch {
     return ADJUDICATOR_OFF;
@@ -181,7 +184,7 @@ export async function loadVerdicts(
         confidence: r.confidence,
         reason: r.reason,
         outcome: r.outcome,
-        acted: r.acted === 1,
+        acted: flag(r.acted),
         note: r.note,
         model: r.model,
         policyVersion: r.policy_version,
@@ -228,10 +231,10 @@ async function loadActingUser(db: Kysely<CoreDatabase>, id: string): Promise<Act
   return { id: row.id, email: row.email, name: row.name, role };
 }
 
-function parse<T>(text: string | null, fallback: T): T {
-  if (text === null) return fallback;
+function parse<T>(text: unknown, fallback: T): T {
+  if (text === null || text === undefined) return fallback;
   try {
-    return JSON.parse(text) as T;
+    return jsonColumn<T>(text);
   } catch {
     return fallback;
   }
@@ -718,7 +721,7 @@ export async function loadAgreementRows(
   return rows.map((r) => ({
     judgedAt: r.judged_at,
     verdict: r.verdict,
-    acted: r.acted === 1,
+    acted: flag(r.acted),
     human: humanDecision(r.status, r.decided_by),
   }));
 }

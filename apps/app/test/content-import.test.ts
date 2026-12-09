@@ -21,7 +21,6 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -34,10 +33,11 @@ import content from "../../../packs/content/index.ts";
 import { apiContext, handleApi } from "../src/server/http/api.ts";
 import { mediaStoreFor } from "../src/server/media.ts";
 import { boundTestEnv } from "./bound-env.ts";
+import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, unique } from "./mcp-helpers.ts";
 
 const hostEnv = boundTestEnv(env);
-const db = createCrmDb(env.DB);
+const db = env.DB;
 const POST = "content.post";
 
 /** cos-app's own dispatch for these paths (src/server.ts): the media route, then the surface. */
@@ -146,17 +146,16 @@ beforeAll(async () => {
 }, 60_000);
 
 const auditOf = async (operation: string) =>
-  (await env.DB.prepare(
+  (await rawSql.first<{ actor: string; user_id: string }>(
     "SELECT actor, user_id FROM core_audit WHERE operation = ? ORDER BY at DESC LIMIT 1",
-  )
-    .bind(operation)
-    .first<{ actor: string; user_id: string }>()) ?? null;
+    operation,
+  )) ?? null;
 
 describe("cos content import against the real host (ADR 0470)", () => {
   it("a bad file stops the run before any write, with every problem and its file", async () => {
-    const before = await env.DB.prepare("SELECT count(*) AS n FROM core_import_key").first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_import_key");
     const broken = readFolder({
       posts: new Map([
         [
@@ -181,9 +180,9 @@ describe("cos content import against the real host (ADR 0470)", () => {
       (posts[`second-${tag}.json`] as Record<string, unknown>).byline = "y".repeat(1001);
     });
     expect(long.problems.map((p) => p.file)).toContain(`second-${tag}.json`);
-    const after = await env.DB.prepare("SELECT count(*) AS n FROM core_import_key").first<{
+    const after = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_import_key");
     expect(after?.n).toBe(before?.n);
   });
 
@@ -340,9 +339,9 @@ describe("cos content import against the real host (ADR 0470)", () => {
   });
 
   it("a dry run writes nothing and says what would happen", async () => {
-    const before = await env.DB.prepare("SELECT count(*) AS n FROM core_import_key").first<{
+    const before = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_import_key");
     const report = await runImport(
       blog((posts) => {
         posts[`new-${tag}.json`] = { title: "Brand new", slug: `new-${tag}` };
@@ -352,9 +351,9 @@ describe("cos content import against the real host (ADR 0470)", () => {
     );
     expect(report.records.find((r) => r.key === `new-${tag}`)?.outcome).toBe("created");
     expect(report.wroteNothing).toBe(true);
-    const after = await env.DB.prepare("SELECT count(*) AS n FROM core_import_key").first<{
+    const after = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_import_key");
     expect(after?.n).toBe(before?.n);
   });
 });

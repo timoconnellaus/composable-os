@@ -1,6 +1,7 @@
 // cos-runner's unit tests: the bundle, then the main workerd suite (vitest.config.ts), the
 // products suite (vitest.products.config.ts), the two-client suite (vitest.two-client.config.ts)
-// and the bundle budget. Unsharded, all of them, in that order.
+// and the bundle budget. Unsharded, all of them, in that order. Every suite runs on Postgres
+// (stage 67): `node scripts/postgres.mjs` locally, the service container in CI.
 //
 // With CI's `--shard=i/n` (scripts/ci-unit-shards.mjs) the main suite is split by file across the
 // n shards, and the two other suites, each a few files that a file split could leave some shard

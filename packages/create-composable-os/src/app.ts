@@ -2,7 +2,8 @@
 // phone app stores, from the client's own store accounts.
 //
 //   cos app check          everything a store build needs, before any build: ids, icon, listing,
-//                          nothing bought in the app, account deletion, no key file in the repo
+//                          nothing bought in the app, account deletion, no key file in the repo;
+//                          and the TV app's (stage 83 step 6): its id, its desk and tv.properties
 //   cos app credentials    the CI secrets the workflow needs and the command that sets each; never
 //                          a value (--check: fail on any one missing, for one job)
 //   cos app build-info     the next build number and the API version of the app's generated client
@@ -24,21 +25,24 @@ import {
   contrastRatio,
   environmentNames,
   LIVE_ENVIRONMENT,
+  type TvBuild,
+  tvBuild,
 } from "@composable-os/product";
 import {
   APP_PLATFORMS,
   type AppBuildRecord,
   AppBuildRefused,
   type AppPlatform,
-  appBuildsViaApi,
+  appBuilds,
   CloudflareClient,
-  locateDeployment,
+  type DeploymentDatabase,
   nextBuildNumber,
-  recordAppBuildViaApi,
+  recordAppBuild,
   recordedIdProblem,
 } from "@composable-os/release";
 import { loadClientProduct } from "./client-repo.ts";
 import { CliError, type Deps, type Flags, parseArgs, str } from "./main.ts";
+import { findDeployment } from "./postgres-deployment.ts";
 import { scanPurchases } from "./purchase-rules.ts";
 
 export const APP_USAGE = `Usage:
@@ -95,6 +99,105 @@ export function writeBrand(root: string, product: ClientProductDefinition): stri
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, text);
   return path;
+}
+
+// ---- The TV app ---------------------------------------------------------------------------------
+
+/** The TV app's settings file, which its Gradle build reads (stage 83 step 6). */
+export const TV_PROPERTIES = "tv.properties";
+
+/** A value as a Java properties file reads it (ISO 8859-1, so anything past it as \uXXXX). */
+function propertiesValue(value: string): string {
+  let out = "";
+  for (const char of value) {
+    const code = char.codePointAt(0) as number;
+    if (char === "\\") out += "\\\\";
+    else if (code < 0x20 || code > 0x7e) {
+      for (const unit of char.split("")) {
+        out += `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`;
+      }
+    } else out += char;
+  }
+  return out.startsWith(" ") ? `\\${out}` : out;
+}
+
+/** Every environment's TV build, in the order of the product's environments. */
+export function tvBuilds(product: ClientProductDefinition): TvBuild[] {
+  const envs = environmentNames(product);
+  return (envs.length ? envs : [undefined]).map((env) => {
+    try {
+      return tvBuild(product, env);
+    } catch (error) {
+      throw new CliError((error as Error).message);
+    }
+  });
+}
+
+/**
+ * `tv.properties` as cos writes it from product.ts's `tv`: each environment's app id, name and
+ * screen address. The app's `build.gradle.kts` reads it, and `COS_ENV` picks the environment.
+ */
+export function tvPropertiesText(product: ClientProductDefinition): string {
+  const builds = tvBuilds(product);
+  const lines = [
+    "# Written by cos from product.ts (tv): do not edit. Change product.ts and run",
+    "# `pnpm cos client generate`. app/build.gradle.kts reads it; COS_ENV picks the environment.",
+    `environments=${builds.map((b) => b.environment).join(",")}`,
+  ];
+  for (const build of builds) {
+    lines.push(
+      `${build.environment}.applicationId=${propertiesValue(build.ids.android)}`,
+      `${build.environment}.name=${propertiesValue(build.name)}`,
+      `${build.environment}.url=${propertiesValue(build.url ?? "")}`,
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** Writes the TV app's tv.properties; returns its path, or null when the product has no TV app. */
+export function writeTvProperties(root: string, product: ClientProductDefinition): string | null {
+  if (!product.tv || !existsSync(join(root, product.tv.dir))) return null;
+  const path = join(product.tv.dir, TV_PROPERTIES);
+  const text = tvPropertiesText(product);
+  const file = join(root, path);
+  if (existsSync(file) && readFileSync(file, "utf8") === text) return path;
+  writeFileSync(file, text);
+  return path;
+}
+
+/** What `cos app check` finds wrong with the TV app: its address, its settings file, its build. */
+function tvProblems(root: string, product: ClientProductDefinition): string[] {
+  const tv = product.tv as NonNullable<ClientProductDefinition["tv"]>;
+  const problems: string[] = [];
+  const envs = environmentNames(product);
+  for (const build of tvBuilds(product)) {
+    const where = envs.length ? `environment ${build.environment}` : "the TV app";
+    if (!build.url) {
+      problems.push(
+        envs.length
+          ? `${where}: product.ts gives the TV no desk to load: environments.${build.environment}.hostname (its desk is desk.<hostname>), or tv.environments.${build.environment}.desk`
+          : "product.ts gives the TV no desk to load: tv.desk (the host's desk hostname), or environments with a hostname",
+      );
+    }
+    if (/^com\.example(\.|$)/.test(build.ids.android)) {
+      problems.push(
+        `${where}: the TV app's id ${build.ids.android} is the template's: give it the company's own (never changed once a TV has it)`,
+      );
+    }
+  }
+  if (!existsSync(join(root, tv.dir, "app", "build.gradle.kts"))) {
+    problems.push(
+      `${tv.dir} has no app/build.gradle.kts: the TV app is the template's (cos create --with-tv)`,
+    );
+  }
+  const settings = join(tv.dir, TV_PROPERTIES);
+  if (
+    !existsSync(join(root, settings)) ||
+    readFileSync(join(root, settings), "utf8") !== tvPropertiesText(product)
+  ) {
+    problems.push(`${settings} is not product.ts's tv: run pnpm cos client generate`);
+  }
+  return problems;
 }
 
 // ---- What cos app check reads -------------------------------------------------------------------
@@ -326,9 +429,8 @@ export function buildFor(
 }
 
 interface Host {
-  api: CloudflareClient;
-  accountId: string;
-  databaseId: string;
+  /** The host's deployment database, where core_app_build is. */
+  database: DeploymentDatabase;
 }
 
 /**
@@ -358,19 +460,21 @@ async function hostOf(
     accountId = (accounts[0] as { id: string }).id;
   }
   const named = environmentNames(product).length ? build.environment : undefined;
-  let located = await locateDeployment(api, accountId, clientNames(product, named).database);
+  const find = (name: string) =>
+    findDeployment(api, accountId as string, name, deps, flags, { fleet: false });
+  let located = await find(clientNames(product, named).database);
   // A live host deployed before client names keeps the release's (as cos deploy finds it).
   if (!located?.state && build.environment === LIVE_ENVIRONMENT) {
     const known = deps.products ?? { all: hosts, default: DEFAULT_HOST };
     const release = known.all[product.platform.release];
-    if (release) located = await locateDeployment(api, accountId, release.names.database);
+    if (release) located = await find(release.names.database);
   }
   if (!located?.state) {
     throw new CliError(
       `There is no ${build.environment} host in this account to record builds in: deploy it first (cos deploy${named ? ` --env ${named}` : ""}).`,
     );
   }
-  return { api, accountId, databaseId: located.databaseId };
+  return { database: located.database };
 }
 
 /** The API version the app's generated client calls (`API_VERSION` in its customer.ts). */
@@ -404,9 +508,52 @@ async function check(flags: Flags, deps: Deps): Promise<number> {
   const root = resolve(str(flags, "dir") ?? process.cwd());
   const product = await loadClientProduct(root);
   const mobile = product.mobile;
-  if (!mobile) throw new CliError("product.ts has no mobile app (mobile: { dir }).");
+  if (!mobile && !product.tv) {
+    throw new CliError(
+      "product.ts has no mobile app (mobile: { dir }) and no TV app (tv: { dir, ids }).",
+    );
+  }
   const problems: string[] = [];
   const notes: string[] = [];
+  const tv = product.tv ? tvBuilds(product) : [];
+  if (product.tv) problems.push(...tvProblems(root, product));
+  for (const file of keyFiles(root)) {
+    problems.push(
+      `${file} looks like a signing or store key: keys are CI secrets a person sets, never in the repository (cos app credentials). Remove it, and revoke the key if it was ever pushed`,
+    );
+  }
+  const builds = mobile ? await mobileProblems(flags, deps, root, product, problems, notes) : [];
+  for (const note of notes) io.out(`note: ${note}`);
+  for (const problem of problems) io.err(`✗ ${problem}`);
+  if (problems.length) {
+    io.err(
+      `cos app check: ${problems.length} problem${problems.length > 1 ? "s" : ""}. No store build until each is fixed.`,
+    );
+    return 1;
+  }
+  if (mobile) {
+    io.out(
+      `cos app check: ready for the stores' testing tracks (${builds.map((b) => `${b.environment}: ${b.name}, ${b.store?.ids.ios} / ${b.store?.ids.android}`).join("; ")}).`,
+    );
+  }
+  if (tv.length) {
+    io.out(
+      `cos app check: the TV app is ready to build (${tv.map((b) => `${b.environment}: ${b.name}, ${b.ids.android}, ${b.url}`).join("; ")}).`,
+    );
+  }
+  return 0;
+}
+
+/** The mobile app's checks (stage 63): its problems and notes added; its builds returned. */
+async function mobileProblems(
+  flags: Flags,
+  deps: Deps,
+  root: string,
+  product: ClientProductDefinition,
+  problems: string[],
+  notes: string[],
+): Promise<AppBuild[]> {
+  const mobile = product.mobile as NonNullable<ClientProductDefinition["mobile"]>;
   if (!mobile.app) {
     problems.push(
       "product.ts gives no mobile.app: the app's name, version, store ids, icon, splash, colours and listing",
@@ -472,11 +619,6 @@ async function check(flags: Flags, deps: Deps): Promise<number> {
       `${mobile.dir} has no "Delete my account" (nothing in it calls me.deleteAccount): the stores require it of an app accounts are made in. Add the native account shell's delete section (stage 48)`,
     );
   }
-  for (const file of keyFiles(root)) {
-    problems.push(
-      `${file} looks like a signing or store key: keys are CI secrets a person sets, never in the repository (cos app credentials). Remove it, and revoke the key if it was ever pushed`,
-    );
-  }
   // A store id never changes once published: compared with each environment's recorded builds.
   if (mobile.app) {
     const env = deps.env as Record<string, string | undefined>;
@@ -487,12 +629,7 @@ async function check(flags: Flags, deps: Deps): Promise<number> {
           return null;
         });
         if (!host) continue;
-        const recorded = await appBuildsViaApi(
-          host.api,
-          host.accountId,
-          host.databaseId,
-          build.environment,
-        );
+        const recorded = await appBuilds(host.database.appBuilds(), build.environment);
         for (const platform of APP_PLATFORMS) {
           const store = build.store as NonNullable<AppBuild["store"]>;
           const problem = recordedIdProblem(recorded ?? [], platform, store.ids[platform]);
@@ -505,18 +642,7 @@ async function check(flags: Flags, deps: Deps): Promise<number> {
       );
     }
   }
-  for (const note of notes) io.out(`note: ${note}`);
-  for (const problem of problems) io.err(`✗ ${problem}`);
-  if (problems.length) {
-    io.err(
-      `cos app check: ${problems.length} problem${problems.length > 1 ? "s" : ""}. No store build until each is fixed.`,
-    );
-    return 1;
-  }
-  io.out(
-    `cos app check: ready for the stores' testing tracks (${builds.map((b) => `${b.environment}: ${b.name}, ${b.store?.ids.ios} / ${b.store?.ids.android}`).join("; ")}).`,
-  );
-  return 0;
+  return builds;
 }
 
 /** A CI secret the workflow needs: set by a person, never read back, never in the repo. */
@@ -655,12 +781,7 @@ async function buildInfo(flags: Flags, deps: Deps): Promise<number> {
       "The next build number is read from the host's recorded builds: give the deploy credential (CLOUDFLARE_API_TOKEN).",
     );
   }
-  const recorded = await appBuildsViaApi(
-    host.api,
-    host.accountId,
-    host.databaseId,
-    build.environment,
-  );
+  const recorded = await appBuilds(host.database.appBuilds(), build.environment);
   const info = {
     environment: build.environment,
     version: build.version,
@@ -739,7 +860,7 @@ async function record(flags: Flags, deps: Deps): Promise<number> {
     };
     let result: "recorded" | "already";
     try {
-      result = await recordAppBuildViaApi(host.api, host.accountId, host.databaseId, row);
+      result = await recordAppBuild(host.database.appBuilds(), row);
     } catch (error) {
       if (error instanceof AppBuildRefused) throw new CliError(`Not recorded: ${error.message}.`);
       throw error;

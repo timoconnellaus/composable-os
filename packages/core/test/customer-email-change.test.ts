@@ -1,12 +1,11 @@
 // Stage 48 steps 2, 3 and 3b (ADR 0712): a recent sign-in, changing the sign-in address, staff
 // starting a change, the payment provider given the new address, and erase taking a former
 // address only while no other identified Person holds it (#302). Acceptance criteria 6 to 9 and
-// 16, against real D1. The host's mail and the payments gatekeeper are a double that applies only
+// 16, against real Postgres. The host's mail and the payments gatekeeper are a double that applies only
 // what the real gatekeepers would apply at once: a send of one of the host's fixed sign-in
 // templates from its sign-in queue (the email gatekeeper's own rule, imported), and the host's
 // own provider calls.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { flag, jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { isSignInCodeMessage } from "../../gatekeeper-email-send/src/sign-in.ts";
 import {
@@ -21,6 +20,7 @@ import {
   newId,
 } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db, setPreset, unique } from "./helpers.ts";
 
 let admin: ActingUser;
@@ -86,54 +86,48 @@ beforeAll(async () => {
   member = await createUser("member");
   const now = iso();
   const mail = newId("connection");
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'email-send', 'org', ?, 'Mail', 'active', ?, ?, ?)",
-  )
-    .bind(
-      mail,
-      admin.id,
-      JSON.stringify([
-        {
-          key: "k1",
-          url: "email-send://sender/crm%40example.com",
-          pattern: "email-send://sender/:address",
-          title: "Mail",
-          tsType: "X",
-          bindingName: "X",
-        },
-      ]),
-      now,
-      now,
-    )
-    .run();
+    mail,
+    admin.id,
+    JSON.stringify([
+      {
+        key: "k1",
+        url: "email-send://sender/crm%40example.com",
+        pattern: "email-send://sender/:address",
+        title: "Mail",
+        tsType: "X",
+        bindingName: "X",
+      },
+    ]),
+    now,
+    now,
+  );
   await invoke("customer.settings.update", { emailConnectionId: mail }, staff());
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_outbound_kind (tag, vendor, label, auto_approvable, auto_approve, first_seen_at, updated_at)
-     VALUES ('email.signin', 'email-send', 'Send sign-in codes', 1, 1, ?, ?)
-     ON CONFLICT (tag) DO UPDATE SET auto_approve = 1, auto_approvable = 1`,
-  )
-    .bind(now, now)
-    .run();
-  await env.DB.prepare(
+     VALUES ('email.signin', 'email-send', 'Send sign-in codes', true, true, ?, ?)
+     ON CONFLICT (tag) DO UPDATE SET auto_approve = true, auto_approvable = true`,
+    now,
+    now,
+  );
+  await rawSql.run(
     "INSERT INTO core_integration_connection (id, vendor, scope, owner_user_id, title, status, resources, created_at, updated_at) VALUES (?, 'payments', 'org', ?, 'Payments', 'active', ?, ?, ?)",
-  )
-    .bind(
-      newId("connection"),
-      admin.id,
-      JSON.stringify([
-        {
-          key: "merchant",
-          url: "payments://merchant/fake",
-          pattern: "payments://merchant/:provider",
-          title: "Payments with Fake provider",
-          tsType: "PaymentsSession",
-          bindingName: "PAYMENTS",
-        },
-      ]),
-      now,
-      now,
-    )
-    .run();
+    newId("connection"),
+    admin.id,
+    JSON.stringify([
+      {
+        key: "merchant",
+        url: "payments://merchant/fake",
+        pattern: "payments://merchant/:provider",
+        title: "Payments with Fake provider",
+        tsType: "PaymentsSession",
+        bindingName: "PAYMENTS",
+      },
+    ]),
+    now,
+    now,
+  );
 });
 
 // --- Fixtures -----------------------------------------------------------------------------------
@@ -165,27 +159,27 @@ async function newMember(): Promise<Member> {
   );
   const customerId = newId("customer");
   const now = iso();
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_customer (id, person_id, email, email_verified, status, created_at, updated_at)
-     VALUES (?, ?, ?, 1, 'active', ?, ?)`,
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+     VALUES (?, ?, ?, true, 'active', ?, ?)`,
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   const session = async (signedInAgoMs: number) => {
     const id = `ses_${unique("s")}`;
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        id,
-        customerId,
-        `token-${id}`,
-        iso(Date.now() + 86_400_000),
-        iso(Date.now() - signedInAgoMs),
-        now,
-      )
-      .run();
+      id,
+      customerId,
+      `token-${id}`,
+      iso(Date.now() + 86_400_000),
+      iso(Date.now() - signedInAgoMs),
+      now,
+    );
     return id;
   };
   const device = await issueDeviceSession(
@@ -237,27 +231,26 @@ const confirm = (m: Member, code: string, sessionId?: string | null, clock?: () 
 
 async function accountEmail(customerId: string) {
   return (
-    await env.DB.prepare("SELECT email FROM core_customer WHERE id = ?")
-      .bind(customerId)
-      .first<{ email: string }>()
+    await rawSql.first<{ email: string }>(
+      "SELECT email FROM core_customer WHERE id = ?",
+      customerId,
+    )
   )?.email;
 }
 
 async function personEmails(personId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ email: string; label: string | null; is_primary: unknown }>(
     "SELECT email, label, is_primary FROM core_person_emails WHERE person_id = ? ORDER BY position",
-  )
-    .bind(personId)
-    .all<{ email: string; label: string | null; is_primary: number }>();
-  return results;
+    personId,
+  );
+  return results.map((row) => ({ ...row, is_primary: flag(row.is_primary) }));
 }
 
 async function sessionIds(customerId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ id: string }>(
     "SELECT id FROM core_customer_session WHERE customer_id = ?1 UNION ALL SELECT id FROM core_device_session WHERE customer_id = ?1",
-  )
-    .bind(customerId)
-    .all<{ id: string }>();
+    customerId,
+  );
   return results.map((r) => r.id).sort();
 }
 
@@ -281,9 +274,10 @@ describe("a recent sign-in (criterion 8)", () => {
     expect(
       sent.filter((s) => s.to.endsWith("@change.example") && s.text.includes(m.email)),
     ).toEqual([]);
-    const status = await env.DB.prepare("SELECT status FROM core_customer WHERE id = ?")
-      .bind(m.principal.customerId)
-      .first<{ status: string }>();
+    const status = await rawSql.first<{ status: string }>(
+      "SELECT status FROM core_customer WHERE id = ?",
+      m.principal.customerId,
+    );
     expect(status?.status).toBe("active");
   });
 
@@ -320,24 +314,21 @@ describe("changing the sign-in address (criterion 6)", () => {
     // They pay a subscription through a provider customer: it is given the new address.
     const customerRef = `fcus_${unique("c")}`;
     const now = iso();
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_subscription (id, payer_person_id, holder_person_id, email, placed_as,
          plan_object, plan_id, plan_title, amount, currency, interval, state, provider, provider_ref,
          customer_ref, cancel_at_period_end, observed_at, created_at, updated_at, version)
        VALUES (?, ?, ?, NULL, 'customer', 'plan', 'pln_1', 'Monthly', 4000, 'AUD', 'month',
-         'active', 'fake', ?, ?, 0, ?, ?, ?, 0)`,
-    )
-      .bind(
-        newId("subscription"),
-        m.principal.personId,
-        m.principal.personId,
-        unique("sub"),
-        customerRef,
-        now,
-        now,
-        now,
-      )
-      .run();
+         'active', 'fake', ?, ?, false, ?, ?, ?, 0)`,
+      newId("subscription"),
+      m.principal.personId,
+      m.principal.personId,
+      unique("sub"),
+      customerRef,
+      now,
+      now,
+      now,
+    );
 
     const next = address("next");
     const asked = await ask(m, next);
@@ -349,11 +340,10 @@ describe("changing the sign-in address (criterion 6)", () => {
     expect(code).toMatch(/^\d{6}$/);
     // Nothing changed yet; the code is kept only as a hash.
     expect(await accountEmail(m.principal.customerId)).toBe(m.email);
-    const row = await env.DB.prepare(
+    const row = await rawSql.first<Record<string, unknown>>(
       "SELECT * FROM core_customer_email_change WHERE customer_id = ?",
-    )
-      .bind(m.principal.customerId)
-      .first<Record<string, unknown>>();
+      m.principal.customerId,
+    );
     expect(row).toMatchObject({ new_email: next, old_email: m.email, started_by: "customer" });
     expect(JSON.stringify(row)).not.toContain(code);
 
@@ -365,8 +355,8 @@ describe("changing the sign-in address (criterion 6)", () => {
     expect(me).toMatchObject({ signInEmail: next, primaryEmail: next, signInEmailVerified: true });
     // The old sign-in address left the Person; the other address stayed.
     expect(await personEmails(m.principal.personId)).toEqual([
-      { email: next, label: "home", is_primary: 1 },
-      { email: m.work, label: "work", is_primary: 0 },
+      { email: next, label: "home", is_primary: true },
+      { email: m.work, label: "work", is_primary: false },
     ]);
     // They sign in with the new address only: the old one has no account now.
     expect(await customerCodeReason(db.query, next)).toBe("account");
@@ -381,22 +371,20 @@ describe("changing the sign-in address (criterion 6)", () => {
       { customerRef, email: next, changeId: row?.id },
     ]);
     // On the timeline, naming no address; the code is nowhere in the audit.
-    const activity = await env.DB.prepare(
+    const activity = await rawSql.first<{ subject: string; payload: string }>(
       `SELECT a.subject, a.payload FROM core_activity a JOIN core_activity_links l ON l.activity_id = a.id
        WHERE l.object_type = 'person' AND l.record_id = ? AND a.subject = 'Sign-in address changed'`,
-    )
-      .bind(m.principal.personId)
-      .first<{ subject: string; payload: string }>();
-    expect(JSON.parse(activity?.payload ?? "{}")).toEqual({
+      m.principal.personId,
+    );
+    expect(jsonColumn(activity?.payload ?? "{}")).toEqual({
       kind: "sign_in_address",
       action: "changed",
       startedBy: "customer",
     });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string; actor: string; outcome: string }>(
       "SELECT input, actor, outcome FROM core_audit WHERE operation = 'me.email.confirm' AND user_id = ?",
-    )
-      .bind(m.principal.customerId)
-      .first<{ input: string; actor: string; outcome: string }>();
+      m.principal.customerId,
+    );
     expect(audit).toMatchObject({ actor: "customer", outcome: "ok" });
     expect(audit?.input).not.toContain(code);
     // The code works once.
@@ -447,11 +435,12 @@ describe("an address in use at the business (criterion 7)", () => {
       staff(member),
     );
     const erased = address("erased");
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at, erased_by) VALUES (?, 'person', ?, ?)",
-    )
-      .bind(await erasedAddressHash(erased), iso(), admin.id)
-      .run();
+      await erasedAddressHash(erased),
+      iso(),
+      admin.id,
+    );
 
     for (const used of [personAddress, taken.email, erased]) {
       const m = await newMember();
@@ -491,11 +480,10 @@ describe("wrong codes (criterion 8)", () => {
       });
     }
     expect(await refusal(confirm(m, code))).toMatchObject({ code: "invalid_input" });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT end_reason, tries_left FROM core_customer_email_change WHERE customer_id = ?",
-    )
-      .bind(m.principal.customerId)
-      .first();
+      m.principal.customerId,
+    );
     expect(row).toEqual({ end_reason: "tries", tries_left: 0 });
     expect(await accountEmail(m.principal.customerId)).toBe(m.email);
   });
@@ -506,9 +494,11 @@ describe("wrong codes (criterion 8)", () => {
     await ask(m, next);
     const later = new Date(Date.now() + 16 * 60_000);
     // Signed in again just before, so only the code's age is in question.
-    await env.DB.prepare("UPDATE core_customer_session SET created_at = ? WHERE id = ?")
-      .bind(iso(later.getTime() - 60_000), m.fresh)
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer_session SET created_at = ? WHERE id = ?",
+      iso(later.getTime() - 60_000),
+      m.fresh,
+    );
     expect(await refusal(confirm(m, codeIn(lastTo(next)), m.fresh, () => later))).toMatchObject({
       code: "invalid_input",
     });
@@ -530,19 +520,16 @@ describe("wrong codes (criterion 8)", () => {
 // --- Races and limits (the review of PR #384) -----------------------------------------------------
 
 const changeRows = async (customerId: string) =>
-  (
-    await env.DB.prepare(
-      "SELECT id, old_email, new_email, confirmed_at, end_reason FROM core_customer_email_change WHERE customer_id = ? ORDER BY created_at, id",
-    )
-      .bind(customerId)
-      .all<{
-        id: string;
-        old_email: string;
-        new_email: string;
-        confirmed_at: string | null;
-        end_reason: string | null;
-      }>()
-  ).results;
+  await rawSql.all<{
+    id: string;
+    old_email: string;
+    new_email: string;
+    confirmed_at: string | null;
+    end_reason: string | null;
+  }>(
+    "SELECT id, old_email, new_email, confirmed_at, end_reason FROM core_customer_email_change WHERE customer_id = ? ORDER BY created_at, id",
+    customerId,
+  );
 
 describe("races (criteria 6, 8 and 9)", () => {
   it("a confirm racing a staff cancel: one of them wins, and a cancel that answers true held", async () => {
@@ -610,12 +597,11 @@ describe("races (criteria 6, 8 and 9)", () => {
       expect(await accountEmail(m.principal.customerId)).toBe(next);
       expect((await sessionIds(m.principal.customerId)).length, `run ${run}`).toBe(1);
       expect(sent.filter((x) => x.to === m.email).length - before, `run ${run}`).toBe(1);
-      const activities = await env.DB.prepare(
+      const activities = await rawSql.first<{ n: number }>(
         `SELECT count(*) AS n FROM core_activity a JOIN core_activity_links l ON l.activity_id = a.id
          WHERE l.object_type = 'person' AND l.record_id = ? AND a.subject = 'Sign-in address changed'`,
-      )
-        .bind(m.principal.personId)
-        .first<{ n: number }>();
+        m.principal.personId,
+      );
       expect(activities?.n, `run ${run}`).toBe(1);
     }
   });
@@ -669,33 +655,7 @@ describe("a recent sign-in at confirm (criterion 8, decision 4)", () => {
   });
 });
 
-describe("the Person's addresses (D1's limits)", () => {
-  /** env.DB, noting each statement's bound variables. */
-  const bound: number[] = [];
-  const counted = new Proxy(env.DB, {
-    get(target, key) {
-      if (key === "prepare") {
-        return (query: string) => {
-          const statement = target.prepare(query);
-          return new Proxy(statement, {
-            get(inner, name) {
-              if (name === "bind") {
-                return (...values: unknown[]) => {
-                  bound.push(values.length);
-                  return inner.bind(...values);
-                };
-              }
-              const value = Reflect.get(inner, name);
-              return typeof value === "function" ? value.bind(inner) : value;
-            },
-          });
-        };
-      }
-      const value = Reflect.get(target, key);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-
+describe("the Person's addresses (the limits)", () => {
   it("a Person with twenty addresses changes theirs with every statement under 100 variables", async () => {
     const m = await newMember();
     // Twenty in all: the sign-in address, the work one and eighteen more.
@@ -711,11 +671,12 @@ describe("the Person's addresses (D1's limits)", () => {
     const next = address("wide");
     await ask(m, next);
     const code = codeIn(lastTo(next));
-    bound.length = 0;
-    await invokeByName("me.email.confirm", { code }, { ...as(m), db: createCrmDb(counted) });
+    const meter = meterDatabase();
+    meter.reset();
+    await invokeByName("me.email.confirm", { code }, { ...as(m), db: meter.db });
     expect(await accountEmail(m.principal.customerId)).toBe(next);
     expect((await personEmails(m.principal.personId)).length).toBe(20);
-    expect(Math.max(...bound)).toBeLessThan(100);
+    expect(Math.max(...meter.bound)).toBeLessThan(100);
   });
 
   it("refuses, before a try is spent, a change that would give the Person a 21st address", async () => {
@@ -729,12 +690,10 @@ describe("the Person's addresses (D1's limits)", () => {
       code: "conflict",
       details: { rule: "too_many_emails" },
     });
-    const [row] = await env.DB.prepare(
+    const [row] = await rawSql.all<{ tries_left: number }>(
       "SELECT tries_left FROM core_customer_email_change WHERE customer_id = ? AND end_reason IS NULL",
-    )
-      .bind(m.principal.customerId)
-      .all<{ tries_left: number }>()
-      .then((r) => r.results);
+      m.principal.customerId,
+    );
     expect(row?.tries_left).toBe(5);
   });
 
@@ -742,9 +701,11 @@ describe("the Person's addresses (D1's limits)", () => {
     const m = await newMember();
     const next = address("moved-on");
     await ask(m, next);
-    await env.DB.prepare("UPDATE core_customer SET email = ? WHERE id = ?")
-      .bind(address("elsewhere"), m.principal.customerId)
-      .run();
+    await rawSql.run(
+      "UPDATE core_customer SET email = ? WHERE id = ?",
+      address("elsewhere"),
+      m.principal.customerId,
+    );
     expect(await refusal(confirm(m, codeIn(lastTo(next))))).toMatchObject({
       code: "conflict",
       details: { rule: "change_stale" },
@@ -782,12 +743,11 @@ describe("staff start a change (criterion 9)", () => {
       },
       eraseRequest: null,
     });
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.all<{ input: string; result: string }>(
       "SELECT input, result FROM core_audit WHERE operation = 'customer.changeEmail' AND user_id = ?",
-    )
-      .bind(admin.id)
-      .all<{ input: string; result: string }>();
-    expect(JSON.stringify(audit.results)).not.toContain(code);
+      admin.id,
+    );
+    expect(JSON.stringify(audit)).not.toContain(code);
     // Only the member's own session finishes it, signed in within 15 minutes (decision 4): an
     // older one is sent to sign in again, and the code keeps working.
     expect(await refusal(confirm(m, code, m.old))).toMatchObject({ code: "sign_in_again" });
@@ -849,12 +809,15 @@ describe("erase and a former sign-in address (criterion 16, #302)", () => {
       staff(),
     );
     const bAccount = newId("customer");
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_customer (id, person_id, email, email_verified, status, created_at, updated_at)
-       VALUES (?, ?, ?, 1, 'active', ?, ?)`,
-    )
-      .bind(bAccount, b.id, moved, iso(), iso())
-      .run();
+       VALUES (?, ?, ?, true, 'active', ?, ?)`,
+      bAccount,
+      b.id,
+      moved,
+      iso(),
+      iso(),
+    );
 
     await invoke(
       "person.erase",
@@ -870,11 +833,10 @@ describe("erase and a former sign-in address (criterion 16, #302)", () => {
     expect((await status(next)).erased).toBe(true);
     // A's account and its change records are gone.
     expect(await accountEmail(a.principal.customerId)).toBeUndefined();
-    const left = await env.DB.prepare(
+    const left = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_customer_email_change WHERE customer_id = ?",
-    )
-      .bind(a.principal.customerId)
-      .first<{ n: number }>();
+      a.principal.customerId,
+    );
     expect(left?.n).toBe(0);
   });
 
@@ -911,12 +873,14 @@ describe("erase and a former sign-in address (criterion 16, #302)", () => {
     await ask(a, next);
     await confirm(a, codeIn(lastTo(next)));
     const unlinked = newId("customer");
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_customer (id, person_id, email, email_verified, status, link_state, created_at, updated_at)
-       VALUES (?, NULL, ?, 1, 'active', 'needs_merge', ?, ?)`,
-    )
-      .bind(unlinked, moved, iso(), iso())
-      .run();
+       VALUES (?, NULL, ?, true, 'active', 'needs_merge', ?, ?)`,
+      unlinked,
+      moved,
+      iso(),
+      iso(),
+    );
     await invoke(
       "person.erase",
       { id: a.principal.personId },

@@ -1,0 +1,12 @@
+{
+  "name": "programs-screen-class",
+  "pack": "programs",
+  "skin": "web",
+  "operations": ["x.programs.screenClass"],
+  "files": ["class-program.tsx", "LICENSE"],
+  "dependsOn": ["ui-wall"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-signage": "*"
+  }
+}

@@ -5,7 +5,7 @@
 // and a single-client deployment's uploads are byte for byte what they were.
 //
 // Live and staging are two deployments, each with every item here of its own: its own Workers
-// (staging's names end in `-staging`), registry, queues, cos-client-db and keys.
+// (staging's names end in `-staging`), registry schema, queues and keys.
 //
 // The keys are never in the deployment state: the operator's keys file holds them (`cos`, which
 // writes it only where the operator says, never into a repository), and each fleet deploy reads
@@ -13,17 +13,17 @@
 // already set stay (`keep_bindings`); a deploy sets them again only with the same values.
 import type { CloudflareClient } from "./cloudflare.ts";
 import { type DeploymentState, type Log, provisionResources } from "./deploy.ts";
-import type {
-  DurableObjectMigration,
-  ManifestBinding,
-  ReleaseManifest,
-  ResourceEntry,
-  WorkerEntry,
+import {
+  type DurableObjectMigration,
+  type ManifestBinding,
+  type ReleaseManifest,
+  type ResourceEntry,
+  releaseDatabaseName,
+  type WorkerEntry,
 } from "./manifest.ts";
 
 /** The packages of a release's fleet Workers, deployed only on a fleet deployment. */
 export const FLEET_PACKAGES = Object.freeze({
-  clientDb: "apps/client-db",
   operator: "apps/operator",
   /** cos-front: clients' own web hostnames (stage 66 step 8, ADR 0619). */
   front: "apps/front",
@@ -33,11 +33,11 @@ export const FLEET_PACKAGES = Object.freeze({
 
 /**
  * Bindings a release declares for a single-client deployment only, left out of a fleet's
- * uploads, with any resource only they name never provisioned on a fleet. `DRAFT_DB` (stage 87
- * step 2, ADR 1091): a single-client deployment's preview copy; on a host of many clients each
- * client's copy is a second `ClientDb` (`COS_PREVIEW_COPY`), and nothing there reads `DRAFT_DB`.
+ * uploads, with any resource only they name never provisioned on a fleet. None today: the
+ * builder's preview copy (stage 87 step 2, ADR 1091) is a schema beside the client's on Postgres,
+ * reached through the same HYPERDRIVE.
  */
-export const SINGLE_CLIENT_BINDINGS: ReadonlySet<string> = new Set(["DRAFT_DB"]);
+export const SINGLE_CLIENT_BINDINGS: ReadonlySet<string> = new Set<string>();
 
 /** Whether a deployment uploads `binding`: on a fleet, never a single-client one's. */
 export function boundHere(
@@ -48,7 +48,7 @@ export function boundHere(
 }
 
 /**
- * The placeholders (`$D1_ID(cos-draft)`) that only single-client bindings name, so a fleet needs
+ * The placeholders that only single-client bindings name, so a fleet needs
  * none of their resources.
  */
 export function singleClientPlaceholders(manifest: ReleaseManifest): Set<string> {
@@ -123,19 +123,17 @@ export interface FleetKeys {
   secretsPrivateKeyPrevious?: string;
   /** Names objects; never rotated in place (ADR 0615, S4). */
   bindingKey: string;
-  /** Signs every props proof and every call on cos-client-db; rotates with a previous one. */
+  /** Signs every props proof; rotates with a previous one. */
   propsKey: string;
   propsKeyPrevious?: string;
 }
 
 /**
  * The props of the bindings the engine adds, signed with the props key by the caller (`cos`,
- * with packages/db's `clientDbCallerProps`, `runnerCallerProps` and `operatorCallerProps`): this
+ * with packages/db's `runnerCallerProps` and `operatorCallerProps`): this
  * package names no key scheme of its own.
  */
 export interface FleetProps {
-  clientDbApp: Record<string, string>;
-  clientDbRunner: Record<string, string>;
   runnerCaller: Record<string, string>;
   /** The operator's Worker's binding to the runner's `WorkspaceTransfer` (stage 87 step 11). */
   operatorCaller: Record<string, string>;
@@ -161,7 +159,6 @@ const STAGING_SUFFIX = "-staging";
 export function isFleetWorker(worker: Pick<WorkerEntry, "package" | "role">): boolean {
   return (
     worker.role === "fleet" ||
-    worker.package === FLEET_PACKAGES.clientDb ||
     worker.package === FLEET_PACKAGES.operator ||
     worker.package === FLEET_PACKAGES.front ||
     worker.package === FLEET_PACKAGES.checks
@@ -225,15 +222,18 @@ export function fleetDeploymentNames(
     if (r.type === "durable_object") continue;
     resources[r.name] = `${r.name}${STAGING_SUFFIX}`;
   }
+  // The database's (its Hyperdrive configuration's) name: staging's own, never live's.
+  const database = releaseDatabaseName(manifest);
+  if (database) resources[database] = `${database}${STAGING_SUFFIX}`;
   return { workers, resources };
 }
 
 const placeholderKey = (kind: string, name: string) => `${kind}(${name})`;
 
-/** The resources a fleet adds: the registry, the exports bucket, and its queues and their DLQs. */
+/** The resources a fleet adds: the exports bucket, and its queues and their DLQs. */
 export function fleetResources(
   manifest: ReleaseManifest,
-  state: Pick<DeploymentState, "fleet">,
+  state: Pick<DeploymentState, "fleet" | "postgres">,
 ): ResourceEntry[] {
   const names = fleetNames(manifest, state);
   const app = roleWorker(manifest, "app").name;
@@ -246,15 +246,8 @@ export function fleetResources(
     usedBy: [by],
     optional: false,
   });
+  // The registry is a schema in the fleet's database (stage 67 step 10), made by its `prepare`.
   return [
-    {
-      type: "d1",
-      name: names.registry,
-      placeholder: `$${placeholderKey("D1_ID", names.registry)}`,
-      implicit: false,
-      usedBy: [app, runner],
-      optional: false,
-    },
     {
       type: "r2",
       name: names.exportsBucket,
@@ -291,7 +284,7 @@ function bindingOf(worker: WorkerEntry, name: string): ManifestBinding | undefin
 }
 
 /** The secrets of the host's keys a Worker of a fleet holds. */
-function keySecrets(keys: FleetKeys, which: "host" | "client-db" | "operator") {
+function keySecrets(keys: FleetKeys, which: "host" | "operator") {
   const out: Record<string, string> = {};
   if (which === "host" || which === "operator") {
     out.COS_ROOT_KEY = keys.rootKey;
@@ -300,8 +293,8 @@ function keySecrets(keys: FleetKeys, which: "host" | "client-db" | "operator") {
       out.COS_SECRETS_PRIVATE_KEY_PREVIOUS = keys.secretsPrivateKeyPrevious;
     }
   }
-  if (which === "host") out.COS_BINDING_KEY = keys.bindingKey;
-  if (which === "host" || which === "client-db") {
+  if (which === "host") {
+    out.COS_BINDING_KEY = keys.bindingKey;
     out.COS_PROPS_KEY = keys.propsKey;
     if (keys.propsKeyPrevious) out.COS_PROPS_KEY_PREVIOUS = keys.propsKeyPrevious;
   }
@@ -322,7 +315,6 @@ export function fleetSecrets(
   return {
     [roleWorker(manifest, "app").name]: keySecrets(keys, "host"),
     [roleWorker(manifest, "runner").name]: keySecrets(keys, "host"),
-    [packageWorker(manifest, FLEET_PACKAGES.clientDb).name]: keySecrets(keys, "client-db"),
     [packageWorker(manifest, FLEET_PACKAGES.operator).name]: keySecrets(keys, "operator"),
   };
 }
@@ -343,14 +335,9 @@ export function fleetBindings(
   const names = fleetNames(manifest, state);
   const app = roleWorker(manifest, "app");
   const runner = roleWorker(manifest, "runner");
-  const clientDb = packageWorker(manifest, FLEET_PACKAGES.clientDb);
   const operator = packageWorker(manifest, FLEET_PACKAGES.operator);
   const env = (name: string, text: string): ManifestBinding => ({ type: "plain_text", name, text });
-  const registry: ManifestBinding = {
-    type: "d1",
-    name: "REGISTRY",
-    database_id: resourceOf(state, "D1_ID", names.registry),
-  };
+  // The registry is a schema reached through HYPERDRIVE (postgresBindings).
   const add: ManifestBinding[] = [];
   let change = (b: ManifestBinding) => b;
   if (worker.name === app.name || worker.name === runner.name) {
@@ -359,16 +346,8 @@ export function fleetBindings(
       ? { fanout: names.queues.appFanout, parking: names.queues.appParking }
       : { fanout: names.queues.runnerFanout, parking: names.queues.runnerParking };
     add.push(
-      registry,
       env("COS_HOST_ENVIRONMENT", f.environment),
       env("COS_CALLBACK_HOSTNAME", f.callbackHostname),
-      {
-        type: "service",
-        name: "CLIENT_DB_QUERIES",
-        service: workerName(clientDb.name),
-        entrypoint: "ClientDbQueries",
-        props: isApp ? fleet.props.clientDbApp : fleet.props.clientDbRunner,
-      },
       { type: "queue", name: "CLIENT_FANOUT", queue_name: q.fanout },
       { type: "queue", name: "CLIENT_PARKING", queue_name: q.parking },
       {
@@ -388,23 +367,16 @@ export function fleetBindings(
       change = (b) =>
         b.type === "service" && b.name === "RUNNER" ? { ...b, props: fleet.props.runnerCaller } : b;
     }
-  } else if (worker.name === clientDb.name) {
-    add.push(env("COS_HOST_ENVIRONMENT", f.environment));
   } else if (worker.package === FLEET_PACKAGES.front) {
     // cos-front (ADR 0619): the registry to look a hostname up, the environment it serves and the
     // fleet's domain, under whose registrable domain it serves nothing. No client's database, no
     // secret, no key.
-    add.push(
-      registry,
-      env("COS_HOST_ENVIRONMENT", f.environment),
-      env("COS_FLEET_DOMAIN", f.domain),
-    );
+    add.push(env("COS_HOST_ENVIRONMENT", f.environment), env("COS_FLEET_DOMAIN", f.domain));
   } else if (worker.name === operator.name) {
     const blobs = bindingOf(app, "BLOBS");
     const kv = bindingOf(app, "OAUTH_KV");
     const index = bindingOf(app, "VECTORIZE");
     add.push(
-      registry,
       env("COS_HOST_ENVIRONMENT", f.environment),
       {
         type: "r2_bucket",
@@ -557,7 +529,7 @@ export const EXPORTS_KEPT_DAYS = 90;
 export async function provisionFleet(
   api: CloudflareClient,
   manifest: ReleaseManifest,
-  state: Pick<DeploymentState, "accountId" | "fleet" | "locationHint" | "resources">,
+  state: Pick<DeploymentState, "accountId" | "fleet" | "locationHint" | "postgres" | "resources">,
   log: Log = () => {},
   options: { only?: "all" | "missing" } = {},
 ): Promise<Record<string, string>> {

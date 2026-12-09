@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextList, parseSpec, summarise } from "./stage-status.mjs";
+import { isSpecFile, nextList, parseSpec, summarise } from "./stage-status.mjs";
 
 const spec = (stage, status) =>
   parseSpec(
@@ -98,4 +98,10 @@ test("a step bullet's needs may wrap onto its indented lines", () => {
     ["stage 30 step 3", "the first client"],
   );
   assert.equal(steps[0].text, "Go live at the first client.");
+});
+
+test("a step's companion under docs/stages is not a spec", () => {
+  assert.equal(isSpecFile("67-postgres.md"), true);
+  assert.equal(isSpecFile("67-step-5-worklist.md"), false);
+  assert.equal(isSpecFile("README.md"), false);
 });

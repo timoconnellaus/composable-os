@@ -18,12 +18,7 @@ import {
 } from "@composable-os/release";
 import { describe, expect, it } from "vitest";
 import { collectAssets, productsOfArgs, productsToBuild } from "../build-release.ts";
-import {
-  generateManifest,
-  readDeployablePackages,
-  readMigrations,
-  type WorkerBuild,
-} from "../manifest-lib.ts";
+import { generateManifest, readDeployablePackages, type WorkerBuild } from "../manifest-lib.ts";
 import { mergeReleaseParts } from "../merge.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -61,7 +56,6 @@ async function manifestOf(product: HostDefinition): Promise<ReleaseManifest> {
       wranglerVersion: "0.0.0-fixture",
     },
     builds,
-    readMigrations(ROOT),
   );
 }
 
@@ -189,11 +183,10 @@ describe("the hosted product's release manifest", () => {
       expect(ACCOUNT_HOLDS).not.toContain(name);
     }
     // A fleet installs the app, the runner, the email-send gatekeeper and every fleet Worker
-    // (client-db and operator; cos-front too, once it is a fleet Worker of the repository).
+    // (the operator, cos-front and the checks sandbox).
     for (const name of [
       "composable-app",
       "composable-runner",
-      "composable-client-db",
       "composable-operator",
       "composable-gatekeeper-email-send",
     ]) {
@@ -204,7 +197,7 @@ describe("the hosted product's release manifest", () => {
     for (const name of fleet) expect(name.startsWith("composable-")).toBe(true);
     // No name of the CRM's, nor a package's own cos-* name, is left anywhere in it.
     const text = stableStringify(manifest);
-    for (const prefix of [CRM.names.resourcePrefix, "cos-app", "cos-runner", "cos-client-db"]) {
+    for (const prefix of [CRM.names.resourcePrefix, "cos-app", "cos-runner", "cos-operator"]) {
       expect(text).not.toContain(`"${prefix}`);
       expect(text).not.toContain(`(${prefix}`);
     }

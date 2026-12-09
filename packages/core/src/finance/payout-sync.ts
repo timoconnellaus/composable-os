@@ -29,7 +29,7 @@
 //   longer bound is retired, so it is not due every minute.
 // - **Told once.** A payout whose lines do not sum to it, or with lines the gatekeeper could not
 //   read, tells whoever may close the books (`finance:close` holders), once per payout.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn } from "@composable-os/db";
 import { type Compilable, CompiledQuery, type Kysely } from "kysely";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -249,13 +249,10 @@ export function lineInserts(
     CompiledQuery.raw(
       `INSERT INTO core_payout_line (provider, ref, payout_ref, kind, amount, fee, currency,
          payment_ref, refund_ref, reversal_of, occurred_at)
-       SELECT ?1, json_extract(j.value, '$.r'), ?2, json_extract(j.value, '$.k'),
-         json_extract(j.value, '$.a'), json_extract(j.value, '$.f'), json_extract(j.value, '$.c'),
-         json_extract(j.value, '$.pr'), json_extract(j.value, '$.rr'),
-         json_extract(j.value, '$.rv'), json_extract(j.value, '$.o')
-       FROM json_each(?3) j
-       WHERE NOT EXISTS (SELECT 1 FROM core_payout_line l
-           WHERE l.provider = ?1 AND l.ref = json_extract(j.value, '$.r'))
+       SELECT ?1, j.r, ?2, j.k, j.a, j.f, j.c, j.pr, j.rr, j.rv, j.o
+       FROM ${`jsonb_to_recordset(CAST(?3 AS jsonb)) AS j(r text, k text, a bigint, f bigint,
+           c text, pr text, rr text, rv text, o timestamptz)`}
+       WHERE NOT EXISTS (SELECT 1 FROM core_payout_line l WHERE l.provider = ?1 AND l.ref = j.r)
          AND NOT EXISTS (SELECT 1 FROM core_payout p WHERE p.provider = ?1 AND p.ref = ?2)`,
       [provider, payoutRef, JSON.stringify(rows)],
     ),
@@ -280,7 +277,7 @@ export function payoutInsert(provider: string, payout: Reading, now: string): Co
       payout.currency,
       payout.arrivalDate,
       payout.record,
-      payout.itemised ? 1 : 0,
+      payout.itemised,
       payout.unreadable,
       payout.createdAt || now,
       now,
@@ -303,8 +300,7 @@ function failureInsert(provider: string, ref: string, date: string, now: string)
 async function closers(db: Db): Promise<string[]> {
   const rows = await CompiledQuery.raw(
     `SELECT id FROM core_user WHERE kind = 'human' AND (role = 'admin' OR (pack_role IS NULL
-       AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(granted_permissions)
-         THEN granted_permissions ELSE '[]' END) g WHERE g.value = 'finance:close')))
+       AND ${`granted_permissions @> '["finance:close"]'`}))
      ORDER BY id`,
     [],
   );
@@ -379,7 +375,7 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
   }
   const firstDay = monthDates(clock.firstMonth).start;
   const row: SyncRow =
-    !stored || stored.done
+    !stored || flag(stored.done)
       ? {
           provider,
           account,
@@ -421,7 +417,7 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
   const tell: Reading[] = [];
   /** Each payout's lines read this run (not yet written): line ref → amount less fee. */
   const readNow = new Map<string, Map<string, number>>();
-  const pending: Reading[] = row.pending ? (JSON.parse(row.pending) as Reading[]) : [];
+  const pending: Reading[] = row.pending ? (jsonColumn(row.pending) as Reading[]) : [];
 
   const isRecorded = async (ref: string) =>
     recordedNow.has(ref) ||
@@ -464,7 +460,7 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
       if (!(await isFailed(ref))) fail(ref);
       return;
     }
-    const reading = row.reading ? (JSON.parse(row.reading) as Reading).ref : null;
+    const reading = row.reading ? (jsonColumn(row.reading) as Reading).ref : null;
     if (ref === reading || pending.some((p) => p.ref === ref)) return;
     pending.push({
       provider,
@@ -482,7 +478,7 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
 
   /** Reads the rest of `row.reading`'s lines; true once all are read and the payout is staged. */
   const readLines = async (): Promise<boolean> => {
-    const payout = JSON.parse(row.reading as string) as Reading;
+    const payout = jsonColumn(row.reading as string) as Reading;
     if (!payout.itemised) {
       record(payout);
       row.reading = null;
@@ -562,17 +558,18 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
       if (page.next && page.next === asked) throw new StuckCursor("payouts");
       const refs = page.payouts.map((p) => p.ref);
       const list = JSON.stringify(refs);
+      const refList = "(SELECT jsonb_array_elements_text(CAST(? AS jsonb)))";
       const [recorded, failed] = refs.length
         ? await Promise.all([
             ctx.db.executeQuery<{ ref: string }>(
               CompiledQuery.raw(
-                "SELECT ref FROM core_payout WHERE provider = ? AND ref IN (SELECT value FROM json_each(?))",
+                `SELECT ref FROM core_payout WHERE provider = ? AND ref IN ${refList}`,
                 [provider, list],
               ),
             ),
             ctx.db.executeQuery<{ ref: string }>(
               CompiledQuery.raw(
-                "SELECT payout_ref AS ref FROM core_payout_failure WHERE provider = ? AND payout_ref IN (SELECT value FROM json_each(?))",
+                `SELECT payout_ref AS ref FROM core_payout_failure WHERE provider = ? AND payout_ref IN ${refList}`,
                 [provider, list],
               ),
             ),
@@ -712,7 +709,7 @@ export async function syncPayouts(ctx: HandlerContext): Promise<PayoutSyncResult
     ...out,
     provider,
     state: row.state,
-    more: !row.done && row.state !== "failing",
+    more: !flag(row.done) && row.state !== "failing",
   };
 }
 
@@ -758,7 +755,7 @@ export async function payoutReadState(db: Db): Promise<string[]> {
           `The last read of payouts (${r.provider}) failed and the connection may need attention: ${r.reason ?? "the provider could not be read"}. It is tried again from ${r.next_at}; payouts since the last full read may be missing.`,
         ];
       }
-      if (!r.done || r.pending || r.reading) {
+      if (!flag(r.done) || r.pending || r.reading) {
         return [
           `The read of payouts (${r.provider}) is part-way through: payouts still to be read may be missing here.`,
         ];

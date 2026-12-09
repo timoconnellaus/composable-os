@@ -879,7 +879,7 @@ export function birthdayInput(
 
 /**
  * Orders a page holds. The page's lines are read in one `my.list` whose filter names every order
- * of the page, each a bound variable: kept well under D1's 100 per statement.
+ * of the page, each a bound variable: kept to 100 per statement.
  */
 export const ORDERS_PAGE = 20;
 /** Lines read per call, and the most calls for one page's lines. */
