@@ -17,6 +17,7 @@
 //        [--native | --web] [--literal] [--words <module exporting t>]
 //        [--shared] [--local] [--press <layer,layer>] [--edit <layer,layer>]
 //        [--phone <layer id>] [--needs <prop,prop>]
+//        [--page] [--states <name=id,name@phone=id>] [--fixture <file.ts>]
 //   node design/tools/gen.mjs --check [file …]      fails when a marked region differs from what
 //                                                   its design gives now (the drift check; lint)
 //   node design/tools/gen.mjs --write [file …]      writes every marked region again from its
@@ -44,6 +45,17 @@
 //              window's width (md: and max-md:).
 //   --needs    the named props, which a part inside leaves to the code, must be given (a
 //              stepper's label and its change); the others it leaves stay optional.
+//
+// A screen (stage 96, ADR 1220): a frame is a state of a code screen, generated as one region.
+//   --page     the region is the frame's page: what its shell's page slot holds (the slice
+//              shell), or its phone app's screen; the shell is the app's.
+//   --phone    (a screen) the same screen's frame at a phone's width: one region, drawn by the
+//              window's width.
+//   --states   the screen's other frames, each a boolean prop given true (open, refused, undo);
+//              name@phone=id is that state's phone frame.
+//   --fixture  writes each frame's sample data (its rows, its {field} data, its state) to this
+//              file, once, for the step to edit into the operation's output shape. A list's rows
+//              (the instances of one part side by side) are mapped over an array prop.
 import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
@@ -57,7 +69,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { FAULTS } from "./gen/core.mjs";
 import { faultsOf } from "./gen/faults.mjs";
-import { generate } from "./gen/generate.mjs";
+import { fixtureModule, formatTsx, generate } from "./gen/generate.mjs";
 import { ROOT } from "./gen/read.mjs";
 import { findRegions, parseSpec, specLine, splice } from "./gen/regions.mjs";
 
@@ -166,7 +178,14 @@ if (flag("--check")) {
     );
     process.exit(2);
   }
-  const spec = parseSpec(args.filter((a, i) => a !== "--out" && args[i - 1] !== "--out").join(" "));
+  const spec = parseSpec(
+    args
+      .filter(
+        (a, i) =>
+          !["--out", "--fixture"].includes(a) && !["--out", "--fixture"].includes(args[i - 1]),
+      )
+      .join(" "),
+  );
   const out = option("--out");
   const result = generate({ ...spec, out });
   if (result.faults.length) {
@@ -188,6 +207,16 @@ if (flag("--check")) {
       `${relative(ROOT, path)}: ${result.name} from ${spec.file}#${spec.id} (${result.platform})`,
     );
     exportPictures(spec, result, path);
+    const fixture = option("--fixture");
+    if (fixture && result.fixture) {
+      const at = resolve(ROOT, fixture);
+      if (existsSync(at)) console.log(`${relative(ROOT, at)}: there already, left as it is`);
+      else {
+        mkdirSync(dirname(at), { recursive: true });
+        writeFileSync(at, formatTsx(fixtureModule(result, { ...spec, out }, at), fixture));
+        console.log(`${relative(ROOT, at)}: the frames' sample data`);
+      }
+    }
   }
 }
 

@@ -2,7 +2,7 @@
 // it gives, and the faults it refuses with.
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf } from "./core.mjs";
-import { generateFrom } from "./generate.mjs";
+import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate } from "./template.mjs";
@@ -306,7 +306,8 @@ describe("text", () => {
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("{formatMinor(total, currency)}");
-    expect(r.code).toContain("{formatDay(due)}");
+    // Drawn as the sample is: its weekday, no year.
+    expect(r.code).toContain('{formatDay(due, { weekday: "short", year: false })}');
     expect(r.code).toContain("{formatClock(at)}");
     expect(r.code).toContain(">·</span>");
     expect(r.code).toContain(
@@ -1727,5 +1728,60 @@ describe("what a part's layers are (headings, landmarks, roles, props, links)", 
     expect(r.faults).toEqual([]);
     expect(r.code).toMatch(/className="[^"]*line-through[^"]*">\{t\("trade\.task\.done"\)\}/);
     expect(r.code).toMatch(/className="[^"]*underline[^"]*">\{t\("trade\.task\.more"\)\}/);
+  });
+});
+
+// Stage 96: screens from the product files' frames, their rows as lists of records and their
+// sample data as the fixture. These read the design files as they are.
+describe("a screen from its frame", () => {
+  const roster = {
+    file: "design/apps/trade.figcraft",
+    id: "229369",
+    name: "RosterWeekView",
+    page: true,
+    literal: true,
+    phone: "229945",
+    states: "added=255510,added@phone=255995",
+    out: "packs/rostering/blocks/rostering-week/week-view.tsx",
+  };
+  it("draws repeated rows as a map over a list of records, nested as the design nests them", () => {
+    // A day's shift drawn with and without its van is one row: the van is optional.
+    const r = generate(roster);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("crewWeeks: RosterWeekViewCrewWeek[];");
+    expect(r.code).toContain("{crewWeeks.map((crewWeek) =>");
+    expect(r.code).toContain("{crewWeek.weekDays.map((weekDay) =>");
+    expect(r.code).toContain("where?: string;");
+  });
+  it("takes a frame's state from a prop and the phone's layout at its width", () => {
+    const r = generate(roster);
+    expect(r.code).toContain("added?: boolean;");
+    expect(r.code).toContain("{added && (");
+    expect(r.code).toMatch(/className="[^"]*md:hidden/);
+    expect(r.code).toMatch(/className="[^"]*max-md:hidden/);
+  });
+  it("writes each frame's rows and data as the fixture", () => {
+    const r = generate(roster);
+    const fixture = fixtureModule(r, roster, "apps/screens/previews/frames/rostering-week.ts");
+    expect(fixture).toContain("export const fixture = {");
+    for (const state of ["main:", "mainPhone:", "added:", "addedPhone:"])
+      expect(fixture).toContain(state);
+    expect(fixture).toContain('"name": "Dale Nguyen"');
+    expect(fixture).toContain("satisfies Record<string, Partial<RosterWeekViewProps>>");
+  });
+  it("lists a phone screen's groups and their rows, with a count as the part takes it", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "24219",
+      name: "ClassesView",
+      page: true,
+      literal: true,
+      out: "packs/bookings/blocks/bookings-native-timetable/classes-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("groupHeadings: ClassesViewGroupHeading[];");
+    expect(r.code).toContain('count: NonNullable<ComponentProps<typeof GroupHeading>["count"]>;');
+    expect(r.code).toContain("<List>\n");
+    expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
 });

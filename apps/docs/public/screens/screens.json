@@ -33,19 +33,19 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "3dacdf3086b6e118"
+    "fingerprint": "1502b568a45f0aed"
   },
   "bookings-parts": {
     "skin": "web",
     "width": 1024,
     "height": 1833,
-    "fingerprint": "1cf2d72e5724f0c1"
+    "fingerprint": "9c3a5805f52a13d1"
   },
   "bookings-screen-classes": {
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "1d5494167ed40b46"
+    "fingerprint": "f420cc95224b691e"
   },
   "bookings-timetable": {
     "skin": "web",
@@ -459,7 +459,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "40968f6f123c42f6"
+    "fingerprint": "718d0e3b1578492a"
   },
   "programs-session": {
     "skin": "web",
@@ -573,7 +573,7 @@
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "89059fdc9267e0ef"
+    "fingerprint": "1547d676321c1741"
   },
   "shop-basket": {
     "skin": "web",
@@ -602,26 +602,26 @@
   "signage-control": {
     "skin": "web",
     "width": 1024,
-    "height": 909,
-    "fingerprint": "3b0daee366c54791"
+    "height": 925,
+    "fingerprint": "bcac48febce11196"
   },
   "signage-slides": {
     "skin": "web",
     "width": 1024,
     "height": 656,
-    "fingerprint": "f2debd3fc3ecb02b"
+    "fingerprint": "d329f0db57c9f7a7"
   },
   "signage-tv": {
     "skin": "web",
     "width": 1280,
     "height": 730,
-    "fingerprint": "8d4af242eff7f93d"
+    "fingerprint": "494a386c1b5b794f"
   },
   "signage-views": {
     "skin": "web",
     "width": 1264,
     "height": 1073,
-    "fingerprint": "c18cfdd2c7d6080b"
+    "fingerprint": "c86d18a7b8025ba7"
   },
   "ticketing-checkout": {
     "skin": "web",
@@ -873,7 +873,7 @@
     "skin": "web",
     "width": 1248,
     "height": 723,
-    "fingerprint": "29975e9d63da30ad"
+    "fingerprint": "d188f8415e8eabf5"
   },
   "web-account": {
     "skin": "web",

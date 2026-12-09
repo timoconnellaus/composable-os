@@ -336,7 +336,21 @@ Block DD: no migrations; ADRs 1220 to 1229 (ADR 1220 written).
 Spec agreed (2026-12-10). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — not built — The generator and the check for screens
+- **Step 1** — in progress — branch `stage/screens` — The generator and the check for screens
+  (built locally, its PR the branch's one at the end).
+  `design/tools/gen.mjs`: `--page` (the frame's page, a product part around it unwrapped),
+  `--states name=id,name@phone=id` (each a boolean prop; the phone frame is the width), `--fixture`
+  (each frame's rows and data, written once); repeated rows are a map over a record list, nested as
+  drawn, fields from `{field}` names (`gen/lists.mjs`). `design/tools/frames.mjs` draws each
+  frame of `design/frames.json` on `apps/screens/frames.html` in its brand and theme (the library's
+  modes, `design/tokens/tokens.css`) and measures it; `--numbers`, `--inventory`.
+  `design/tools/fields.mjs` named 8,431 data layers `{field}` in the two files (design commit
+  959dc2c61); refusals without `--literal` 438 to 283. Proof: the roster (`RosterWeekView`, desk,
+  phone, dark, added; 6 frames, worst 1.0%) and the member's Classes (`ClassesView`; layout matches,
+  listed in `frames-checks.json`: the phone's theme takes no brand). TODO-words: 15. Found: the
+  measure passes a phone roster missing its + icon and the chosen day (thin marks wear away); the
+  roster imports the Jobs pack's week parts (move them to the shared parts in step 4); the Button
+  link draws no icon for `icon-touch`.
 
 - **Step 2** — not built — needs: step 1 — Tradies: the Jobs office (work orders, properties, agencies, job reports, invoices, Home, settings)
 

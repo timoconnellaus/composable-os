@@ -6,7 +6,17 @@ import { besideBlock, blockImport } from "./blocks.mjs";
 import { addImport, build, buildSet, createContext, DRAWING, merge, pascal } from "./core.mjs";
 import { readConnect } from "./links.mjs";
 import { entryJs, printMerged } from "./print.mjs";
-import { componentOf, find, node, pageOf, pathOf, ROOT, readDocument, variable } from "./read.mjs";
+import {
+  children,
+  componentOf,
+  find,
+  node,
+  pageOf,
+  pathOf,
+  ROOT,
+  readDocument,
+  variable,
+} from "./read.mjs";
 import { importsOf, regionsIn } from "./regions.mjs";
 
 export const TOOL = "design/tools/gen.mjs";
@@ -93,6 +103,8 @@ export function generateFrom(
     local: spec.local,
     edit: spec.edit,
     needs: spec.needs,
+    // Where a frame's words differ from row to row, the layers to name {field} (fields.mjs).
+    suggest: spec.suggest,
     partProps: (spec) => partProps(spec, { connect, webRoles, nativeRoles, nativeShadows }),
     webRoles,
     nativeRoles,
@@ -124,7 +136,30 @@ export function generateFrom(
     });
     return { code: null, faults: ctx.faults, name, platform };
   }
-  if (isComponent) {
+  if (!isComponent && (spec.page || spec.states || spec.phone)) {
+    // A screen in its states: each frame (its page, with --page) drawn as a variant of one region,
+    // a state a boolean prop (open, refused, undo) and a phone frame the phone's width.
+    ctx.ownProps = {};
+    ctx.screenName = name;
+    const frames = screenFrames(doc, root, spec);
+    const trees = frames.map((f, i) => {
+      ctx.variantAt = i;
+      return build(ctx, f.page, { isRoot: true, key: "root" });
+    });
+    ctx.variantAt = null;
+    ctx.frames = frames;
+    const stateNames = [...new Set(frames.flatMap((f) => f.state ?? []))];
+    const axes = [
+      ...(spec.phone || frames.some((f) => f.values.breakpoint) ? ["breakpoint"] : []),
+      ...stateNames,
+    ];
+    set = {
+      trees,
+      variants: frames.map((f) => ({ values: f.values })),
+      props: stateNames.map((s) => ({ axis: s, prop: s, values: ["false", "true"], bool: true })),
+      axes,
+    };
+  } else if (isComponent) {
     // The part's design at a phone's width, where it is a component of its own (ToCheckItem /
     // phone): both are one part, drawn by the window's width.
     const phone = spec.phone ? find(doc, spec.phone) : null;
@@ -144,6 +179,7 @@ export function generateFrom(
     );
   } else {
     ctx.ownProps = {};
+    ctx.screenName = name;
     const tree = build(ctx, root, { isRoot: true, key: "root" });
     set = { trees: [tree], variants: [{ values: {} }], props: [], axes: [] };
   }
@@ -181,7 +217,134 @@ export function generateFrom(
     words: ctx.words,
     props: ctx.props,
     pictures: ctx.pictures,
+    fixture: ctx.mode === "screen" ? fixtureOf(ctx, set) : null,
+    frames: (ctx.frames ?? [{ frame: root, page: root, values: {} }]).map((f) => ({
+      frame: f.frame.id,
+      page: f.page.id,
+      state: f.state ?? null,
+      phone: f.values.breakpoint === "phone",
+    })),
   };
+}
+
+/**
+ * The frames a screen region draws: the main frame, its phone frame (--phone) and each state's
+ * (--states open=13228,refused=31218, a state's phone frame open@phone=14472), each with the layer
+ * it is generated from: the frame, or with --page the page its shell holds.
+ */
+export function screenFrames(doc, root, spec) {
+  const phone = Boolean(spec.phone) || /@phone=/.test(spec.states ?? "");
+  const out = [{ frame: root, values: phone ? { breakpoint: "desktop" } : {} }];
+  if (spec.phone) out.push({ frame: find(doc, spec.phone), values: { breakpoint: "phone" } });
+  for (const entry of String(spec.states ?? "")
+    .split(",")
+    .filter(Boolean)) {
+    const [key, id] = entry.split("=");
+    const [state, at] = key.split("@");
+    if (!/^[a-z][A-Za-z0-9]*$/.test(state ?? "") || !id)
+      throw new Error(`--states takes name=id[,name@phone=id]: "${entry}"`);
+    out.push({
+      frame: find(doc, id),
+      state,
+      values: phone ? { breakpoint: at === "phone" ? "phone" : "desktop" } : {},
+    });
+  }
+  const states = [...new Set(out.flatMap((f) => f.state ?? []))];
+  for (const f of out) {
+    for (const s of states) f.values[s] = f.state === s ? "true" : "false";
+    f.page = spec.page ? pageLayer(doc, f.frame) : f.frame;
+  }
+  return out;
+}
+
+/**
+ * The page a frame's shell holds (the slice shell's page slot; the phone app's screen): the layer
+ * the code screen draws, its shell the app's. A page that is one part of the product file (the
+ * screen drawn once and placed) is that part's own layers.
+ */
+export function pageLayer(doc, frame) {
+  const queue = [frame];
+  while (queue.length) {
+    const n = queue.shift();
+    if (n !== frame && (n.prop_refs?.slot === "page" || n.prop_refs?.slot === "screen")) {
+      const kids = children(doc, n).filter((k) => k.visible !== false);
+      if (kids.length === 1 && kids[0].type === "instance") {
+        const info = componentOf(doc, kids[0]);
+        if (info && !doc.fromLibrary.has(info.comp.id) && !doc.fromLibrary.has(info.set?.id))
+          return { ...kids[0], type: "frame", child_layout: n.child_layout, pageOf: n.id };
+      }
+      return n;
+    }
+    queue.push(...children(doc, n));
+  }
+  throw new Error(`${doc.file}#${frame.id}: no shell's page or app's screen in "${frame.name}"`);
+}
+
+/**
+ * Each frame's sample props (its rows, its data, its state), for the fixture file. A screen draws
+ * its phone and desk layouts at once (each hidden at the other width), so a frame is given what
+ * the other frames drew too: its own state's other width first, then the main frame's.
+ */
+function fixtureOf(ctx, set) {
+  const frames = ctx.frames ?? [{ values: {} }];
+  const own = (i) => {
+    const props = {};
+    for (const [name, value] of ctx.samples.get(i) ?? []) {
+      if (ctx.rowed.has(`${i}:${name}`) || !shownProp(ctx, name)) continue;
+      props[name] = value;
+    }
+    return props;
+  };
+  return frames.map((f, i) => {
+    const order = frames
+      .map((_, j) => j)
+      .filter((j) => j !== i)
+      .sort(
+        (a, b) =>
+          Number(frames[b].state === f.state) - Number(frames[a].state === f.state) || a - b,
+      );
+    const props = {};
+    for (const j of order.reverse()) Object.assign(props, own(j));
+    Object.assign(props, own(i));
+    for (const a of set.props ?? []) delete props[a.prop];
+    for (const a of set.props ?? [])
+      if (a.bool && f.values[a.axis] === "true") props[a.prop] = true;
+    return {
+      name: f.state ?? "main",
+      phone: f.values.breakpoint === "phone",
+      frame: f.frame?.id,
+      props,
+    };
+  });
+}
+
+/** Whether a screen's prop is its own, not only a field of a list's rows. */
+function shownProp(ctx, name) {
+  const users = [...(ctx.usedIn ?? new Map())].filter(([, s]) => s.has(name)).map(([v]) => v);
+  return !users.length || !users.every((v) => ctx.rowed.has(`${v}:${name}`));
+}
+
+/**
+ * The fixture file of a screen region: each frame's sample props, which the step edits into the
+ * operation's output shape. Written once; a file that exists is left as the step made it.
+ */
+export function fixtureModule(result, spec, path) {
+  const out = resolve(ROOT, spec.out);
+  let from = relative(join(path, ".."), out);
+  if (!from.startsWith(".")) from = `./${from}`;
+  const entries = result.fixture.map((f) => {
+    const key = f.phone ? `${f.name}Phone` : f.name;
+    return `  /** Frame ${f.frame}. */\n  ${key}: ${JSON.stringify(f.props, null, 2).replace(/\n/g, "\n  ")},`;
+  });
+  return `// The sample data of ${result.name}'s frames (${spec.file}#${spec.id}), written by design/tools/gen.mjs
+// --fixture: each frame's rows and data as the design draws them, edited by the step into the
+// operation's output shape. A frames check draws the screen with each (design/frames.json).
+import type { ${result.name}Props } from ${JSON.stringify(from)};
+
+export const fixture = {
+${entries.join("\n")}
+} satisfies Record<string, Partial<${result.name}Props>>;
+`;
 }
 
 /**
@@ -306,6 +469,8 @@ function assemble(ctx, set, name, body, spec) {
     });
   }
   for (const [n, p] of ctx.props) {
+    // A row's own data is a field of its list's rows, not the screen's (lists.mjs).
+    if (ctx.mode === "screen" && !shownProp(ctx, n)) continue;
     props.push({
       name: n,
       type: p.type,
@@ -317,6 +482,10 @@ function assemble(ctx, set, name, body, spec) {
   }
   if (ctx.mode === "component" && ctx.platform === "web")
     props.push({ name: "className", type: "string", optional: true });
+  // A list's row type, one interface a shape (lists.mjs).
+  for (const [type, body] of ctx.rowTypes ?? []) {
+    lines.push(`${exported}interface ${type} {`, body, "}", "");
+  }
   if (props.length) {
     // The element's own props the part takes too, but for those it names itself (a title that
     // is its words, not a tooltip) and children, which a part takes through its slots.

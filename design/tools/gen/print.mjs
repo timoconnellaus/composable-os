@@ -77,8 +77,14 @@ function partJsx(ctx, set, el) {
       };
     } else if (v.elements) {
       const inner = v.elements.map((e) => printSingle(ctx, set, e)).join("\n");
+      // A slot that holds a list alone is the list's array (a native List counts its rows).
       values[k] = {
-        expr: v.elements.length === 1 && !inner.startsWith("{") ? inner : `<>${inner}</>`,
+        expr:
+          v.elements.length === 1 && v.elements[0].tag === "list" && /^\{[\s\S]*\}$/.test(inner)
+            ? inner.slice(1, -1)
+            : v.elements.length === 1 && !inner.startsWith("{")
+              ? inner
+              : `<>${inner}</>`,
       };
     } else values[k] = v;
   }
@@ -148,7 +154,9 @@ function partJsx(ctx, set, el) {
     const fills = el.tokens.filter((t) =>
       /^(flex:1|minWidth:0|minHeight:0|alignSelf:"stretch")$/.test(t),
     );
-    if (!attr && fills.length && !el.press && el.link.generated) {
+    // On a screen this tool writes, a hand-written part that fills its place sits in such a view
+    // too: the screen's own layout is the design's, which may not stretch what it holds.
+    if (!attr && fills.length && !el.press && (el.link.generated || ctx.mode === "screen")) {
       addImport(ctx, "react-native", "View");
       jsx = `<View style={{ ${fills.map((t) => t.replace(":", ": ")).join(", ")} }}>${jsx}</View>`;
     }
@@ -161,6 +169,22 @@ function partJsx(ctx, set, el) {
     jsx = jsx.replace(open, (m) => `${m} {...${given}}`);
   }
   return jsx;
+}
+
+/**
+ * A list's rows (lists.mjs): the row drawn for each item of its prop, known by the item's id. A row
+ * of one part takes the key; a row of several layers is a fragment that does.
+ */
+function listJsx(ctx, set, el) {
+  const rows = el.template.map((e) => printSingle(ctx, set, e));
+  let row;
+  if (rows.length === 1 && /^<[A-Za-z]/.test(rows[0]))
+    row = rows[0].replace(/^<([A-Za-z][\w.]*)/, `<$1 key={${el.item}.id}`);
+  else {
+    addImport(ctx, "react", "Fragment");
+    row = `<Fragment key={${el.item}.id}>${rows.join("\n")}</Fragment>`;
+  }
+  return `{${el.source}.map((${el.item}) => (${row}))}`;
 }
 
 /** A single variant's element, as JSX (slot contents, which belong to one variant). */
@@ -285,21 +309,29 @@ export function printMerged(ctx, set, m, present, isRoot) {
       e.slot === first.slot,
   );
   let out;
-  if (!same || first.tag === "part") {
+  if (!same || first.tag === "part" || first.tag === "list") {
     // Alternatives: each group of variants that print the same.
     const groups = new Map();
     for (const [vi, el] of m.per) {
       const jsx =
         el.tag === "part"
           ? partJsx(ctx, set, el)
-          : printMerged(ctx, set, merge(new Map([[vi, el]])), new Set([vi]), false);
+          : el.tag === "list"
+            ? listJsx(ctx, set, el)
+            : printMerged(ctx, set, merge(new Map([[vi, el]])), new Set([vi]), false);
       if (!groups.has(jsx)) groups.set(jsx, new Set());
       groups.get(jsx).add(vi);
     }
     // A part drawn at one width only is hidden at the other, as a layer is.
-    if (hide.length && first.tag === "part" && ctx.platform !== "native") {
+    if (hide.length && ctx.platform !== "native") {
       const hidden = new Map();
-      for (const [jsx, H] of groups) hidden.set(withClass(jsx, hide), H);
+      for (const [jsx, H] of groups)
+        hidden.set(
+          /^<[A-Za-z]/.test(jsx)
+            ? withClass(jsx, hide)
+            : `<div className="contents ${hide.join(" ")}">${jsx}</div>`,
+          H,
+        );
       groups.clear();
       for (const [jsx, H] of hidden) groups.set(jsx, H);
     }
@@ -307,7 +339,29 @@ export function printMerged(ctx, set, m, present, isRoot) {
     else {
       const list = [...groups];
       const conds2 = list.map(([, H]) => set.conditionsFor(H, has));
-      if (conds2.some((cs) => cs.some((c) => c.prefix))) {
+      // A screen's layer drawn one way on a phone and another on a desk (a header's actions, a
+      // list's rows): both, each hidden at the other width.
+      const byWidth =
+        ctx.mode === "screen" &&
+        ctx.platform !== "native" &&
+        conds2.every((cs) => cs.every((c) => /^(|md:|max-md:)$/.test(c.prefix)));
+      if (byWidth) {
+        const pieces = [];
+        list.forEach(([jsx], i) => {
+          for (const c of conds2[i]) {
+            const hide =
+              c.prefix === "md:" ? "max-md:hidden" : c.prefix === "max-md:" ? "md:hidden" : null;
+            let piece = !hide
+              ? jsx
+              : /^<[A-Za-z]/.test(jsx)
+                ? withClass(jsx, [hide])
+                : `<div className="contents ${hide}">${jsx}</div>`;
+            if (c.pred) piece = `{${paren(c.pred)} && (${unwrap(piece)})}`;
+            pieces.push(piece);
+          }
+        });
+        out = pieces.length === 1 ? pieces[0] : `<>${pieces.join("\n")}</>`;
+      } else if (conds2.some((cs) => cs.some((c) => c.prefix))) {
         fault(
           ctx,
           "variant-mismatch",

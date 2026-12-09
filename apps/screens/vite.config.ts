@@ -27,6 +27,8 @@ export default defineConfig({
       { find: /^lucide-react-native$/, replacement: LUCIDE },
       { find: /^react-native-svg$/, replacement: SVG },
     ],
+    // One React for the page: a pack's own node_modules may hold another copy.
+    dedupe: ["react", "react-dom"],
     extensions: [".web.tsx", ".web.ts", ".web.js", ".tsx", ".ts", ".mjs", ".js", ".jsx", ".json"],
   },
   define: { __DEV__: "false" },

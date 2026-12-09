@@ -1,4 +1,5 @@
 import { linkOf } from "./links.mjs";
+import { groupRows } from "./lists.mjs";
 import { children, componentOf, node, parseVariant, pathOf } from "./read.mjs";
 import { parseTemplate, placements } from "./template.mjs";
 import * as tokens from "./tokens.mjs";
@@ -98,7 +99,25 @@ export const DATA = [
     ),
     helper: "formatDay",
     type: "string",
-    call: (x) => `formatDay(${x})`,
+    // Drawn as the sample is: a weekday before it, the month's whole name, the year left out.
+    call: (x, sample) => {
+      const s = String(sample ?? "");
+      // A day without its month (Mon 7, Today) is words the operation gives: formatDay always
+      // names the month.
+      if (sample !== undefined && !new RegExp(`\\d ${MONTH}`, "i").test(s)) return x;
+      const opts = [];
+      const day = s.match(new RegExp(`^(${DAY})`, "i"));
+      if (day) opts.push(`weekday: "${/^[A-Za-z]{4,}day/i.test(day[0]) ? "long" : "short"}"`);
+      if (
+        new RegExp(`\\d ${MONTH}`, "i").test(s) &&
+        /\d (January|February|March|April|June|July|August|September|October|November|December)\b/i.test(
+          s,
+        )
+      )
+        opts.push('month: "long"');
+      if (!/\d{4}/.test(s)) opts.push("year: false");
+      return opts.length ? `formatDay(${x}, { ${opts.join(", ")} })` : `formatDay(${x})`;
+    },
   },
   {
     kind: "time",
@@ -140,6 +159,11 @@ export function createContext(doc, opts) {
     semanticsUsed: new Set(),
     // Lines of the part's function before it returns (a heading's element, by its level).
     statements: [],
+    // A screen's data props as they are added (lists.mjs: a row's own props become its fields),
+    // the ones a list took (variant:prop), and each prop's sample by the frame it was drawn in.
+    propLog: [],
+    rowed: new Set(),
+    samples: new Map(),
     shown: [],
     words: new Map(),
     names: new Set(),
@@ -191,8 +215,13 @@ function addImport(ctx, from, name, type = false) {
   map.get(from).add(name);
 }
 
-/** A prop of the generated component, made unique. */
+/**
+ * A prop of the generated component, made unique. On a screen, data (def.unique) is one prop a
+ * layer: two rows' {title} are two props, which a list then makes one field of its rows; the same
+ * layer drawn in another state (another frame of the screen) is the same prop.
+ */
 function addProp(ctx, wanted, def) {
+  if (def.unique) return addScreenProp(ctx, wanted, def);
   let name = camel(wanted);
   if (
     ctx.props.has(name) &&
@@ -203,6 +232,52 @@ function addProp(ctx, wanted, def) {
   ctx.props.set(name, { ...def, sig: def.sig ?? def.type });
   return name;
 }
+/** A screen's data prop: unique within the frame being built, shared across its states. */
+function addScreenProp(ctx, wanted, def) {
+  const at = ctx.variantAt ?? 0;
+  ctx.usedIn ??= new Map();
+  if (!ctx.usedIn.has(at)) ctx.usedIn.set(at, new Set());
+  const used = ctx.usedIn.get(at);
+  const base = camel(wanted);
+  let name = base;
+  for (let i = 2; ; i++) {
+    const known = ctx.props.get(name);
+    const free =
+      !used.has(name) &&
+      !RESERVED.has(name) &&
+      (!known || JSON.stringify(known.sig) === JSON.stringify(def.sig ?? def.type));
+    if (free) break;
+    name = `${base}${i}`;
+  }
+  used.add(name);
+  const { unique: _unique, sample, ...rest } = def;
+  if (!ctx.props.has(name))
+    ctx.props.set(name, { ...rest, wanted: base, sig: def.sig ?? def.type });
+  ctx.propLog?.push(name);
+  if (sample !== undefined) {
+    ctx.samples ??= new Map();
+    if (!ctx.samples.has(at)) ctx.samples.set(at, new Map());
+    ctx.samples.get(at).set(name, sample);
+  }
+  return name;
+}
+
+/** Builds a frame's children in order, each knowing the props its build added (for lists). */
+function buildKids(ctx, kids, each) {
+  const out = [];
+  for (const [i, k] of kids.entries()) {
+    const mark = ctx.propLog.length;
+    const child = each(k, i);
+    if (child) {
+      child.added = ctx.propLog
+        .slice(mark)
+        .filter((p) => !ctx.rowed.has(`${ctx.variantAt ?? 0}:${p}`));
+      out.push(child);
+    }
+  }
+  return groupRows(ctx, out);
+}
+
 const RESERVED = new Set([
   "t",
   "cn",
@@ -1084,22 +1159,23 @@ export function build(
       if (s.fault) fault(ctx, "raw-value", n, `gap: ${s.fault}`);
       else el.tokens.push(`gap-${axis}-${s.step}`);
     }
-    grid.order.forEach((k, i) => {
-      const child = build(
-        ctx,
-        {
-          ...k,
-          child_layout: {
-            ...(k.child_layout ?? {}),
-            sizing_h: "fill",
-            sizing_v: "fill",
-            absolute: false,
+    el.children.push(
+      ...buildKids(ctx, grid.order, (k, i) =>
+        build(
+          ctx,
+          {
+            ...k,
+            child_layout: {
+              ...(k.child_layout ?? {}),
+              sizing_h: "fill",
+              sizing_v: "fill",
+              absolute: false,
+            },
           },
-        },
-        { parentLayout: { mode: "grid" }, key: `${el.key}/${k.name ?? "layer"}#${i + 1}` },
-      );
-      if (child) el.children.push(child);
-    });
+          { parentLayout: { mode: "grid" }, key: `${el.key}/${k.name ?? "layer"}#${i + 1}` },
+        ),
+      ),
+    );
     return el;
   }
   if (!n.layout && visibleKids.length) {
@@ -1135,16 +1211,17 @@ export function build(
   const seen = new Map();
   // What a boolean already shows needs no second test inside it.
   if (when) ctx.shown.push(when);
-  for (const k of kids) {
-    const nm = k.name ?? "layer";
-    const count = (seen.get(nm) ?? 0) + 1;
-    seen.set(nm, count);
-    const child = build(ctx, k, {
-      parentLayout: n.layout,
-      key: `${el.key}/${nm}${count > 1 ? `#${count}` : ""}`,
-    });
-    if (child) el.children.push(child);
-  }
+  el.children.push(
+    ...buildKids(ctx, kids, (k) => {
+      const nm = k.name ?? "layer";
+      const count = (seen.get(nm) ?? 0) + 1;
+      seen.set(nm, count);
+      return build(ctx, k, {
+        parentLayout: n.layout,
+        key: `${el.key}/${nm}${count > 1 ? `#${count}` : ""}`,
+      });
+    }),
+  );
   if (when) ctx.shown.pop();
   return el;
 }
@@ -1337,7 +1414,8 @@ function wordsExpr(ctx, n, layerName, sample) {
       fault(ctx, "word-mismatch", n, `"${k.key}" says "${sample}" here and "${said}" elsewhere`);
     else ctx.words.set(k.key, String(sample ?? ""));
     // Before the product has a words module, --literal writes a keyed text as its words, marked.
-    if (!ctx.opts.words && ctx.opts.literal) return { literal: String(sample ?? ""), todo: true };
+    if (!ctx.opts.words && ctx.opts.literal)
+      return { literal: String(sample ?? ""), todo: true, wordKey: k.key };
     if (!ctx.opts.words)
       fault(ctx, "no-words-module", null, "the region uses t(key): pass --words <module>");
     else addImport(ctx, ctx.opts.words, "t");
@@ -1346,8 +1424,9 @@ function wordsExpr(ctx, n, layerName, sample) {
   if (k.kind === "mark") return { literal: k.text };
   if (k.kind === "data") {
     const d = k.data;
-    // A screen drawn with --literal shows its sample data as it is.
-    if (ctx.opts.literal && ctx.mode === "screen") {
+    // A screen drawn with --literal shows its sample data as it is, but for a layer named by its
+    // {field}: that is data, whatever the words.
+    if (ctx.opts.literal && ctx.mode === "screen" && !/^\{/.test(String(layerName ?? "").trim())) {
       if ((d?.shape ?? d?.type) === "number" && /^-?\d+(\.\d+)?$/.test(String(sample)))
         return { expr: String(sample) };
       return { literal: String(sample), todo: true };
@@ -1362,6 +1441,9 @@ function wordsExpr(ctx, n, layerName, sample) {
       ctx.wordsAnyNode && !d?.helper && (d?.shape ?? d?.type ?? "string") === "string";
     if (anyNode) addImport(ctx, "react", "ReactNode", true);
     const prop = addProp(ctx, k.field, {
+      // A screen's data is one prop a layer, its sample kept for the fixture (lists.mjs).
+      unique: ctx.mode === "screen",
+      sample: sampleOf(d, sample),
       type: anyNode ? "ReactNode" : (d?.shape ?? d?.type ?? "string"),
       // The layer's sources, for a file that draws the layer through another copy of them.
       chain: n?.id != null ? mirrorChain(ctx.doc, n) : [],
@@ -1389,7 +1471,8 @@ function wordsExpr(ctx, n, layerName, sample) {
         });
       }
     }
-    if (d?.helper) {
+    // A helper the call does not use (a day without its month is drawn as it is) is not imported.
+    if (d?.helper && d.call(prop, sample).includes(`${d.helper}(`)) {
       addImport(ctx, ctx.opts.display ?? "@composable-os/client", d.helper);
       if (d.helper === "formatMinor")
         ctx.props.set("currency", {
@@ -1397,7 +1480,7 @@ function wordsExpr(ctx, n, layerName, sample) {
           sig: "string",
           design: "the money's currency",
         });
-      return { expr: d.call(prop) };
+      return { expr: d.call(prop, sample) };
     }
     return { expr: prop };
   }
@@ -1409,6 +1492,37 @@ function wordsExpr(ctx, n, layerName, sample) {
     `"${String(sample).slice(0, 40)}" is in a layer named "${layerName}", not a word key`,
   );
   return { literal: sample, todo: true };
+}
+
+const MONTHS3 = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+];
+
+/** A sample as the operation would give it: a number for a count or money, else its words. */
+function sampleOf(d, sample) {
+  const s = String(sample ?? "");
+  if (d?.kind === "count" && /^\d+$/.test(s)) return Number(s);
+  // A day as the operation gives it, a calendar date, in the story's year (the design's are 2026).
+  if (d?.kind === "date") {
+    const m = s.match(/(\d{1,2}) ([A-Za-z]{3})[a-z]*(?: (\d{4}))?/);
+    const month = m ? MONTHS3.indexOf(m[2].toLowerCase()) : -1;
+    if (m && month >= 0)
+      return `${m[3] ?? "2026"}-${String(month + 1).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  }
+  if (d?.kind === "money") return Math.round(Number(s.replace(/[^\d.-]/g, "")) * 100);
+  if (d?.shape) return { start: s.split(/\s?[–-]\s?/)[0], end: s.split(/\s?[–-]\s?/)[1] };
+  return s;
 }
 
 /** An instance: our code part through its link, never inlined. */
@@ -1478,10 +1592,13 @@ function buildPart(ctx, n, el, parentLayout) {
   const mirrors = descendants(doc, n);
   for (const [axis, value] of Object.entries(info.variant)) {
     const mapped = link.values?.[axis]?.[value] ?? value;
+    // A variant whose values are numbers (a group's spacing) is a number prop in the code.
     values[axis] =
       mapped === "true" || mapped === "false" || typeof mapped === "boolean"
         ? { bool: mapped === "true" || mapped === true }
-        : { literal: String(mapped) };
+        : typeof mapped === "number" || /^-?\d+(\.\d+)?$/.test(String(mapped))
+          ? { expr: String(mapped) }
+          : { literal: String(mapped) };
   }
   ctx.wordsAnyNode = ctx.mode === "component" && Boolean(el.sem?.node);
   for (const [prop, def] of Object.entries(defs)) {
@@ -1519,20 +1636,27 @@ function buildPart(ctx, n, el, parentLayout) {
           );
         }
         if (values[to]?.todo)
-          values[to] = { expr: `${JSON.stringify(values[to].literal)} /* TODO-words */` };
+          values[to] = {
+            expr: `${JSON.stringify(values[to].literal)} /* TODO-words */`,
+            wordKey: values[to].wordKey,
+          };
         continue;
       }
       const name =
         bound && bound.name !== (node(doc, bound.mirrorOf)?.name ?? bound.name)
           ? bound.name
           : bound?.name;
+      // The words drawn are the layer's: an instance's prop can lag what its layer says.
+      const drawn = typeof bound?.characters === "string" ? bound.characters : v;
       const w = wordsExpr(
         ctx,
         bound ?? n,
         KEY.test(name ?? "") || /^\{/.test(name ?? "") ? name : (bound?.name ?? prop),
-        v,
+        drawn,
       );
-      values[prop] = w.todo ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */` } : w;
+      values[prop] = w.todo
+        ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey }
+        : w;
     } else if (def.type === "slot") {
       // A slot the part's own link leaves to the caller is passed on, not filled with the sample.
       if (ctx.mode === "component" && ctx.given.has(camel(prop))) {
@@ -1548,20 +1672,21 @@ function buildPart(ctx, n, el, parentLayout) {
       );
       // A slot the instance hides (its boolean is off) holds nothing the code draws.
       if (!frame || !shownIn(doc, frame, n, given, defs)) continue;
-      const kids = [];
       const seen = new Map();
-      for (const k of children(doc, frame)) {
-        if (k.visible === false) continue;
-        const nm = k.name ?? "layer";
-        const count = (seen.get(nm) ?? 0) + 1;
-        seen.set(nm, count);
-        const child = build(ctx, k, {
-          parentLayout: frame.layout,
-          key: `${el.key}/${prop}/${nm}${count > 1 ? `#${count}` : ""}`,
-          inSlot: true,
-        });
-        if (child) kids.push(child);
-      }
+      const kids = buildKids(
+        ctx,
+        children(doc, frame).filter((k) => k.visible !== false),
+        (k) => {
+          const nm = k.name ?? "layer";
+          const count = (seen.get(nm) ?? 0) + 1;
+          seen.set(nm, count);
+          return build(ctx, k, {
+            parentLayout: frame.layout,
+            key: `${el.key}/${prop}/${nm}${count > 1 ? `#${count}` : ""}`,
+            inSlot: true,
+          });
+        },
+      );
       if (!kids.length) continue;
       if (!(prop in placed))
         fault(
@@ -1615,7 +1740,11 @@ function buildPart(ctx, n, el, parentLayout) {
       const shown = m ? shownText(doc, m, n) : null;
       if (shown == null) continue;
       values[prop] = wordsExpr(ctx, m, `{${prop}}`, shown);
-      if (values[prop].todo) values[prop] = { expr: `${JSON.stringify(shown)} /* TODO-words */` };
+      if (values[prop].todo)
+        values[prop] = {
+          expr: `${JSON.stringify(shown)} /* TODO-words */`,
+          wordKey: values[prop].wordKey,
+        };
       if (!new RegExp(`\\s${prop}=`).test(el.template))
         el.template = el.template.replace(/\s*\/>$/, ` ${prop}={${prop}} />`);
     }
@@ -1643,7 +1772,9 @@ function buildPart(ctx, n, el, parentLayout) {
         named ? bound.name : p.prop,
         hostGiven[p.prop] ?? def.default,
       );
-      values[p.prop] = w.todo ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */` } : w;
+      values[p.prop] = w.todo
+        ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey }
+        : w;
       continue;
     }
     const frame =
@@ -1655,20 +1786,21 @@ function buildPart(ctx, n, el, parentLayout) {
           )
         : within.find((m) => m.type === "frame" && m.name === p.prop);
     if (!frame || !shownIn(doc, frame, host, hostGiven, hostDefs)) continue;
-    const kids = [];
     const seen = new Map();
-    for (const k of children(doc, frame)) {
-      if (k.visible === false) continue;
-      const nm = k.name ?? "layer";
-      const count = (seen.get(nm) ?? 0) + 1;
-      seen.set(nm, count);
-      const child = build(ctx, k, {
-        parentLayout: frame.layout,
-        key: `${el.key}/${p.prop}/${nm}${count > 1 ? `#${count}` : ""}`,
-        inSlot: true,
-      });
-      if (child) kids.push(child);
-    }
+    const kids = buildKids(
+      ctx,
+      children(doc, frame).filter((k) => k.visible !== false),
+      (k) => {
+        const nm = k.name ?? "layer";
+        const count = (seen.get(nm) ?? 0) + 1;
+        seen.set(nm, count);
+        return build(ctx, k, {
+          parentLayout: frame.layout,
+          key: `${el.key}/${p.prop}/${nm}${count > 1 ? `#${count}` : ""}`,
+          inSlot: true,
+        });
+      },
+    );
     if (kids.length) values[p.prop] = { elements: kids, slotFrame: frame };
   }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
@@ -1750,6 +1882,31 @@ function buildPart(ctx, n, el, parentLayout) {
   )
     el.tokens.push(sizeCls("size", n.width), "shrink-0");
   el.tokens.push(...overrideTokens(ctx, n));
+  // A slot frame the instance stretches across the part (a day's cell whose chips fill it) where
+  // the part's own hugs: its children stretch (the slot is a child of the part's root).
+  if (
+    ctx.platform !== "native" &&
+    (n.children ?? []).some((k) => {
+      const m = node(doc, k);
+      const own = m?.mirrorOf ? node(doc, m.mirrorOf) : null;
+      return (
+        m?.prop_refs?.slot &&
+        m.overrides?.includes("resizing") &&
+        m.child_layout?.sizing_h === "fill" &&
+        own?.child_layout?.sizing_h !== "fill"
+      );
+    })
+  )
+    el.tokens.push("*:self-stretch");
+  // A part that hugs (its root is w-fit) stretched across its parent on a screen is as wide as
+  // the parent: the stretch alone loses to the part's own width.
+  if (
+    ctx.mode === "screen" &&
+    ctx.platform !== "native" &&
+    el.tokens.includes("self-stretch") &&
+    sizingOf(info.comp).h === "hug"
+  )
+    el.tokens.push("w-auto");
   // An icon whose glyph the instance colours (a quiet chevron beside quiet words) is drawn in
   // that colour: an icon takes its colour from the words' colour around it.
   if (ctx.platform !== "native" && info.name?.startsWith("icon/")) {

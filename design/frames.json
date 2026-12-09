@@ -1,0 +1,54 @@
+{
+  "$comment": "The frames check (design/tools/frames.mjs, stage 96): each code screen's view and fixture, and each frame drawn by it, in a state of its fixture and a theme. Sorted by screen, then frame.",
+  "screens": {
+    "bookings-classes": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-timetable/classes-view.tsx#ClassesView",
+      "fixture": "apps/screens/previews/frames/bookings-classes.ts"
+    },
+    "rostering-week": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-week/week-view.tsx#RosterWeekView",
+      "fixture": "apps/screens/previews/frames/rostering-week.ts"
+    }
+  },
+  "frames": [
+    {
+      "id": "24219",
+      "screen": "bookings-classes",
+      "state": "main"
+    },
+    {
+      "id": "229369",
+      "screen": "rostering-week",
+      "state": "main"
+    },
+    {
+      "id": "229945",
+      "screen": "rostering-week",
+      "state": "mainPhone"
+    },
+    {
+      "id": "234326",
+      "screen": "rostering-week",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "234810",
+      "screen": "rostering-week",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "255510",
+      "screen": "rostering-week",
+      "state": "added"
+    },
+    {
+      "id": "255995",
+      "screen": "rostering-week",
+      "state": "addedPhone"
+    }
+  ]
+}

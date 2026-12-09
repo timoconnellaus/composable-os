@@ -117,6 +117,8 @@ builds is in [Step 7: the Jobs seam](#step-7-the-jobs-seam-amended-2026-12-04); 
   Left: `recordedFrom` (step 3), the screens (step 6).
 
 - **Step 6** — not built — needs: step 5 — Screens: My time; leave in My time off and Time off; Time to approve, Differences, Leave types and balances, Pay's additions; stage 47 declarations
+  (2026-12-10: stage 96 takes over the screens this step's frames design, generated from the
+  trade file by its steps 4 and 6; what is left here is what no frame draws.)
 
 - **Step 7** — built — PR #755 — The Jobs seam
   (branch `factory/s58-7`; no migration; dated notes on ADRs 0850 and 0851): `workedOn` on an

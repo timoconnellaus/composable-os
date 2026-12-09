@@ -802,6 +802,11 @@
     "packages/ui/src/components/sheet.tsx#SheetBody": "drawn inside Sheet (its content's place)",
     "blocks/native-base/tab-bar.tsx#TabBarTab": "drawn inside TabBar (one tab; Native / Tab links to TabBar as an entry of its tabs)",
     "packages/ui/src/components/page-layout.tsx#PageLayout": "the page's frame: PageHeader, which is its part, over the scrolling body; it has no look of its own",
-    "blocks/native-base/sheet.tsx#Sheet": "a SheetPanel over a Scrim in a Modal: its look is those two parts'"
+    "blocks/native-base/sheet.tsx#Sheet": "a SheetPanel over a Scrim in a Modal: its look is those two parts'",
+    "packages/ui/src/components/wall.tsx#WallClock": "the Signage pack's screen views (stage 83 step 5, merged from main), drawn for a television with no frame in the design library yet",
+    "packages/ui/src/components/wall.tsx#WallEmpty": "the Signage pack's screen views (stage 83 step 5, merged from main), drawn for a television with no frame in the design library yet",
+    "packages/ui/src/components/wall.tsx#WallHeader": "the Signage pack's screen views (stage 83 step 5, merged from main), drawn for a television with no frame in the design library yet",
+    "packages/ui/src/components/wall.tsx#WallHints": "the Signage pack's screen views (stage 83 step 5, merged from main), drawn for a television with no frame in the design library yet",
+    "packages/ui/src/components/wall.tsx#WallPage": "the Signage pack's screen views (stage 83 step 5, merged from main), drawn for a television with no frame in the design library yet"
   }
 }
