@@ -308,10 +308,12 @@ function firstText(nodes, n) {
 }
 
 /** The drawn part's look, measured in the page: its outer element, and its first words. */
-export async function codeLook(page, exportName, { wordsInOrder = false } = {}) {
+export async function codeLook(page, exportName, { wordsInOrder = false, slot } = {}) {
   return page.evaluate(
-    ([name, inOrder]) => {
-      const kebab = name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+    ([name, inOrder, slot]) => {
+      // The part's outer element is the one its data-slot names; a part whose box is drawn by an
+      // element inside that one (Sidebar's container) names it in parts-checks.json (slot).
+      const kebab = slot ?? name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
       const frame = document.getElementById("frame");
       let el = document.querySelector('[data-slot="' + kebab + '"]');
       if (!el) {
@@ -326,6 +328,20 @@ export async function codeLook(page, exportName, { wordsInOrder = false } = {}) 
       // text in the part. A part whose words sit before its field (a cell's label over the number
       // typed under it) says so in parts-checks.json (words: "in order"): the first of the two then.
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      // Words nobody sees are not the part's first words: faded to nothing, or cut away whole by
+      // a box that clips (a collapsed sidebar's labels, beside its icons).
+      const shown = (node) => {
+        const r = node.getBoundingClientRect();
+        for (let up = node; up && up !== el.parentElement; up = up.parentElement) {
+          const s = getComputedStyle(up);
+          if (Number(s.opacity) === 0) return false;
+          if (up === node || s.overflow === "visible") continue;
+          const c = up.getBoundingClientRect();
+          if (r.right <= c.left || r.left >= c.right || r.bottom <= c.top || r.top >= c.bottom)
+            return false;
+        }
+        return true;
+      };
       let textEl = el.matches("input, textarea")
         ? el
         : inOrder
@@ -342,7 +358,8 @@ export async function codeLook(page, exportName, { wordsInOrder = false } = {}) 
           t.parentElement &&
           // A style or script element's text is not words.
           !t.parentElement.matches("style, script") &&
-          getComputedStyle(t.parentElement).visibility !== "hidden"
+          getComputedStyle(t.parentElement).visibility !== "hidden" &&
+          shown(t.parentElement)
         ) {
           textEl = t.parentElement;
           break;
@@ -356,6 +373,7 @@ export async function codeLook(page, exportName, { wordsInOrder = false } = {}) 
         : null;
       const px = (v) => Number.parseFloat(v) || 0;
       const hex = window.__hex;
+      const clear = (v) => !v || (v.length === 9 && v.endsWith("00"));
       let border = [
         px(cs.borderTopWidth),
         px(cs.borderRightWidth),
@@ -374,7 +392,14 @@ export async function codeLook(page, exportName, { wordsInOrder = false } = {}) 
       }
       return {
         rect: { x: box.x, y: box.y, width: box.width, height: box.height },
-        fill: hex(cs.backgroundColor),
+        // A box with no fill and no padding that holds one element is drawn by that element's fill.
+        fill:
+          clear(hex(cs.backgroundColor)) &&
+          el.childElementCount === 1 &&
+          !px(cs.paddingTop) &&
+          !px(cs.paddingLeft)
+            ? hex(getComputedStyle(el.firstElementChild).backgroundColor)
+            : hex(cs.backgroundColor),
         border,
         borderColor,
         radius: [
@@ -399,7 +424,7 @@ export async function codeLook(page, exportName, { wordsInOrder = false } = {}) 
           : null,
       };
     },
-    [exportName, wordsInOrder],
+    [exportName, wordsInOrder, slot ?? null],
   );
 }
 
