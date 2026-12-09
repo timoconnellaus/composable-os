@@ -90,7 +90,23 @@ function gitFilesWithRegions() {
   }
 }
 
-/** The file's text with the region for spec replaced, or the region added at its top. */
+/** The names a piece of code imports, by the module they come from. */
+export function importsOf(code) {
+  const out = new Map();
+  for (const m of code.matchAll(/^import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+"([^"]+)";/gm)) {
+    if (!out.has(m[2])) out.set(m[2], new Set());
+    for (const name of m[1].split(",")) {
+      const n = name.trim().replace(/^type\s+/, "");
+      if (n) out.get(m[2]).add(n);
+    }
+  }
+  return out;
+}
+
+/**
+ * The file's text with the region for spec replaced; a new region goes under the file's last
+ * region, or at the top of a file that has none.
+ */
 export function splice(before, spec, region) {
   const lines = before.split("\n");
   const key = `${spec.file}#${spec.id}`;
@@ -103,5 +119,8 @@ export function splice(before, spec, region) {
     return [...lines.slice(0, i), region.trimEnd(), ...lines.slice(end + 1)].join("\n");
   }
   if (!before.trim()) return region;
+  const last = lines.findLastIndex((l) => l.startsWith(END));
+  if (last >= 0)
+    return [...lines.slice(0, last + 1), "", region.trimEnd(), ...lines.slice(last + 1)].join("\n");
   return `${region}\n${before}`;
 }

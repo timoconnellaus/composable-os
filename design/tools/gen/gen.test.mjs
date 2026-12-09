@@ -3,7 +3,7 @@
 import { classifyText } from "./core.mjs";
 import { generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
-import { regionsIn, specLine, splice } from "./regions.mjs";
+import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate } from "./template.mjs";
 
 const THEME = "C:theme";
@@ -183,6 +183,11 @@ describe("auto layout", () => {
     );
     expect(r.code).toBeNull();
     expect(r.faults[0].kind).toBe("drawing");
+    // Every chart part is one, whatever its layers: its marks sit on a scale its code works out.
+    for (const name of ["MeasureRow", "HeatCell", "Tick", "LegendKey"]) {
+      const part = gen([{ id: 2, parent: 1, type: "component", name, width: 10, height: 10 }], 2);
+      expect(part.faults.map((f) => f.kind)).toEqual(["drawing"]);
+    }
   });
 });
 
@@ -491,6 +496,36 @@ describe("regions", () => {
     expect(after).toBe(`${specLine(spec)}\nnew\n// @end generated\nconst hand = 1;\n`);
     expect(splice("const hand = 1;\n", spec, "R\n")).toBe("R\n\nconst hand = 1;\n");
   });
+  it("go under the file's last region when the file holds a family of parts", () => {
+    const first = `${specLine(spec)}\nfirst\n// @end generated\n`;
+    const other = { file: "design/library.figcraft", id: "13521", name: "QueueGroup" };
+    const second = `${specLine(other)}\nsecond\n// @end generated\n`;
+    expect(splice(`${first}const hand = 1;\n`, other, second)).toBe(
+      `${first.trimEnd()}\n\n${second.trimEnd()}\nconst hand = 1;\n`,
+    );
+  });
+  it("leave out an import a region above them in the file makes", () => {
+    const above = importsOf(
+      'import { cn } from "@composable-os/ui/lib/utils";\nimport type {\n  ComponentProps,\n  ReactNode,\n} from "react";\n',
+    );
+    expect([...above.get("react")]).toEqual(["ComponentProps", "ReactNode"]);
+    const layers = [
+      frame(2, 1, { type: "component", name: "Heading", layout: row(), props: {} }),
+      frame(3, 2, { child_layout: fixed }),
+    ];
+    const { doc, links } = documentOf(layers);
+    const options = { connect: links, format: false, webRoles: ROLES, nativeRoles: NATIVE };
+    const alone = generateFrom(doc, doc.nodes[2], { file: doc.file, id: "2" }, options);
+    expect(alone.code).toContain('import { cn } from "@composable-os/ui/lib/utils";');
+    const under = generateFrom(
+      doc,
+      doc.nodes[2],
+      { file: doc.file, id: "2" },
+      { ...options, above },
+    );
+    expect(under.code).not.toContain("import");
+    expect(under.code).toContain("export function Heading(");
+  });
 });
 
 describe("code connect templates", () => {
@@ -632,6 +667,45 @@ describe("parts and overlays", () => {
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('<Sheet open side="left" />');
+  });
+});
+
+describe("an icon-only part", () => {
+  const button = {
+    component: "Button",
+    importPath: "@composable-os/ui/components/button",
+    name: "Button",
+    template: "<Button size={size}>{label}</Button>",
+  };
+  const parts = [
+    { id: 60, parent: 1, type: "componentSet", name: "Button" },
+    {
+      id: 61,
+      parent: 60,
+      type: "component",
+      name: "size=icon",
+      layout: row(),
+      props: { label: { type: "text", default: "Button" } },
+    },
+    frame(2, 1, { layout: row() }),
+  ];
+  const inst = (name) => ({
+    id: 3,
+    parent: 2,
+    kind: { type: "instance", component: 61, props: { label: "Next week" } },
+    source: 61,
+    name,
+  });
+  it("is named by its aria-label, keyed by the instance's layer name", () => {
+    const r = gen([...parts, inst("gym.programs.week.next")], 2, {}, { connect: [button] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain(
+      '<Button aria-label={t("gym.programs.week.next")} size="icon"></Button>',
+    );
+  });
+  it("with an instance not named by a key is refused", () => {
+    const r = gen([...parts, inst("Button")], 2, {}, { connect: [button] });
+    expect(r.faults).toMatchObject([{ kind: "text-not-key", path: "Screens / f2 / Button" }]);
   });
 });
 
@@ -796,5 +870,32 @@ describe("a slot on the phone", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("<View style={styles.actions}>{actions}</View>");
     expect(r.code).toMatch(/actions: \{[^}]*alignItems: "stretch"/);
+  });
+});
+
+describe("what a part's link leaves to the caller", () => {
+  const bar = (template) => ({
+    component: "Masthead",
+    importPath: "@composable-os/ui/components/masthead",
+    name: "Masthead",
+    template,
+  });
+  const layers = [
+    frame(2, 1, { type: "component", name: "Masthead", layout: row(), props: {} }),
+    frame(3, 2, { name: "search", width: 256, height: 36, child_layout: fixed }),
+    text(4, 3, "label", "Search or jump to"),
+  ];
+  it("is a place of the layer's size, drawn when the caller gives it", () => {
+    const r = gen(layers, 2, {}, { connect: [bar("<Masthead search={…} />")] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("search?: ReactNode;");
+    expect(r.code).toContain(
+      '{search && (<div className="grid w-64 shrink-0 h-9">{search}</div>)}',
+    );
+    expect(r.code).not.toContain("Search or jump to");
+  });
+  it("is refused when the design has no layer of that name", () => {
+    const r = gen(layers, 2, {}, { connect: [bar("<Masthead search={…} bell={…} />")] });
+    expect(r.faults).toMatchObject([{ kind: "link-incomplete" }]);
   });
 });

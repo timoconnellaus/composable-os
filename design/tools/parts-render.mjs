@@ -1,7 +1,6 @@
 // What checks 2 and 3 share (stage 95, ADR 1210): the parts page (apps/screens/parts.html) on
 // Vite's dev server in Chromium, the props a design variant maps to, and a variant's look as the
 // design gives it.
-
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -54,6 +53,11 @@ export async function openHarness({ scale = 1, warm = [] } = {}) {
   return {
     page,
     async render(spec) {
+      // A variant drawn at a breakpoint is drawn in a window of that width, so the part's own
+      // breakpoint classes (md:, max-md:) follow it; every other part keeps the wide window.
+      const wide = spec.viewport ?? 1440;
+      if (page.viewportSize()?.width !== wide)
+        await page.setViewportSize({ width: wide, height: 1000 });
       await page.mouse.move(0, 0);
       return page.evaluate((s) => window.__renderPart(s), spec);
     },
@@ -66,6 +70,12 @@ export async function openHarness({ scale = 1, warm = [] } = {}) {
 
 const bool = (v) => (v === "true" ? true : v === "false" ? false : v);
 
+/** Whether a part has a preview of its own (apps/screens/parts/<Part name>.tsx), as the page names it. */
+export function hasPreview(name) {
+  const file = `${name.replaceAll(" / ", "-").replaceAll(" ", "-")}.tsx`;
+  return existsSync(join(SCREENS, "parts", file));
+}
+
 /**
  * What the code is given for one variant: its props, its words, the browser state, the frame's
  * width. What cannot be drawn without a preview of the part's own is in why.
@@ -75,21 +85,14 @@ export function propsFor(part, link, links, variant, code) {
   const props = {};
   let pseudo = null;
   let width = Math.round(node?.width ?? 320);
+  let viewport;
   let why = null;
   let empty = false;
-  // A part's own preview (apps/screens/parts/<Part-name>.tsx) draws it from the variant's values,
-  // so an axis that is data, a parent or a method is drawn after all.
-  const previewed = existsSync(
-    join(
-      ROOT,
-      "apps/screens/parts",
-      part.name.replaceAll(" / ", "-").replaceAll(" ", "-") + ".tsx",
-    ),
-  );
   for (const [axis, value] of Object.entries(variant.values)) {
     const { rule, prop, values } = axisPlan(part, link, links, axis);
     if (rule?.as === "width") {
       width = Number(rule[value] ?? width);
+      viewport = width;
       continue;
     }
     if (rule?.as === "text") {
@@ -106,7 +109,8 @@ export function propsFor(part, link, links, variant, code) {
       rule?.as === "inside" ||
       rule?.as === "method"
     ) {
-      if (value !== "default" && value !== "false" && !previewed)
+      // The part's own preview takes the variant's values and draws what a prop cannot say.
+      if (value !== "default" && value !== "false" && !hasPreview(part.name))
         why = axis + "=" + value + " needs a preview of the part's own (" + rule.as + ")";
       continue;
     }
@@ -142,7 +146,8 @@ export function propsFor(part, link, links, variant, code) {
     !("children" in code.props)
   )
     children = undefined;
-  return { props, children, pseudo, width, why };
+  // A part named like another export of its file (BarCell beside Bar) but drawn alone says so.
+  return { props, children, pseudo, width, viewport, why, alone: link.entry.alone === true };
 }
 
 /** A node as drawn: an instance's layer is its main's layer with the instance's overrides. */

@@ -60,6 +60,8 @@ export interface PartSpec {
   /** The frame's height, when the variant's is fixed. */
   height?: number;
   native: boolean;
+  /** Drawn alone: not put inside the export its name starts with. */
+  alone?: boolean;
 }
 
 class Boundary extends Component<
@@ -153,7 +155,7 @@ async function renderPart(
     const Part = mod[name ?? ""];
     if (!Part) return { ok: false, error: `${path} exports no ${name}` };
     element = createElement(Part as ComponentType, spec.props, spec.children);
-    if (!spec.native) {
+    if (!spec.native && !spec.alone) {
       const chain = wrappers(name ?? "", mod);
       wrapped = chain.length;
       for (const w of [...chain].reverse())

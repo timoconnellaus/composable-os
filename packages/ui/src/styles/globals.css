@@ -45,6 +45,21 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  /* The frame of a product with slices (ADR 1080): the top bar, the line under the open slice,
+     the bar beside the open place, and the dot on a slice with something waiting. In the default
+     theme they are the page's own colours; a brand darkens the frame and leaves the page light. */
+  --topbar: var(--background);
+  --topbar-foreground: var(--foreground);
+  --topbar-muted-foreground: oklch(0.517 0 0);
+  --topbar-border: var(--sidebar-border);
+  --topbar-muted: var(--sidebar-accent);
+  --topbar-primary: var(--primary);
+  --topbar-primary-foreground: var(--primary-foreground);
+  --topbar-field: var(--background);
+  --topbar-field-border: var(--input);
+  --slice-current: var(--foreground);
+  --sidebar-current: transparent;
+  --attention: oklch(0.666 0.157 58.318);
 }
 
 .dark {
@@ -80,6 +95,8 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --topbar-muted-foreground: var(--muted-foreground);
+  --topbar-field: oklch(1 0 0 / 4.5%);
 }
 
 @theme inline {
@@ -122,6 +139,18 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-topbar: var(--topbar);
+  --color-topbar-foreground: var(--topbar-foreground);
+  --color-topbar-muted-foreground: var(--topbar-muted-foreground);
+  --color-topbar-border: var(--topbar-border);
+  --color-topbar-muted: var(--topbar-muted);
+  --color-topbar-primary: var(--topbar-primary);
+  --color-topbar-primary-foreground: var(--topbar-primary-foreground);
+  --color-topbar-field: var(--topbar-field);
+  --color-topbar-field-border: var(--topbar-field-border);
+  --color-slice-current: var(--slice-current);
+  --color-sidebar-current: var(--sidebar-current);
+  --color-attention: var(--attention);
 }
 
 @layer base {

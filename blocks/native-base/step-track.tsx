@@ -1,4 +1,4 @@
-import { Children, type ReactNode } from "react";
+import { Children, Fragment, isValidElement, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { theme } from "./theme.ts";
 
@@ -17,7 +17,13 @@ function StepTrackLook({ steps }: StepTrackLookProps) {
 
 const stepTrackLookStyles = StyleSheet.create({
   root: { flexDirection: "row", alignItems: "flex-start" },
-  steps: { flexDirection: "row", gap: theme.space.xs, alignItems: "stretch", flex: 1, minWidth: 0 },
+  steps: {
+    flexDirection: "row",
+    gap: theme.space.xs,
+    alignItems: "flex-start",
+    flex: 1,
+    minWidth: 0,
+  },
 });
 // @end generated
 
@@ -52,8 +58,19 @@ const stepStyles = StyleSheet.create({
 export function StepTrack({ steps }: { steps?: ReactNode }) {
   return (
     <StepTrackLook
-      steps={Children.map(steps, (step) => <View style={stepCellStyles.cell}>{step}</View>)}
+      steps={Children.map(eachStep(steps), (step) => (
+        <View style={stepCellStyles.cell}>{step}</View>
+      ))}
     />
+  );
+}
+
+/** The steps given, one by one: a fragment around them counts as its steps. */
+function eachStep(steps: ReactNode): ReactNode[] {
+  return Children.toArray(steps).flatMap((step) =>
+    isValidElement<{ children?: ReactNode }>(step) && step.type === Fragment
+      ? eachStep(step.props.children)
+      : [step],
   );
 }
 
