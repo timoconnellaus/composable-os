@@ -2003,6 +2003,21 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
 
+  it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "108210",
+      name: "ClientSessionView",
+      page: true,
+      literal: true,
+      phone: "111078",
+      states: "log=108664",
+      out: "packs/programs/blocks/programs-coach-client/client-session-view.tsx",
+    });
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open>/);
+    expect(r.code).not.toMatch(/<Sheet className=/);
+  });
+
   it("gives each row its own press, picked from the part's props", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
