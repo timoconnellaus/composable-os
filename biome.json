@@ -107,6 +107,7 @@
         "packs/dailychecks/blocks/dailychecks-today/**",
         "packs/dailychecks/blocks/dailychecks-history/**",
         "packs/signage/blocks/signage-tv/**",
+        "packs/bookings/blocks/bookings-check-in-code/**",
         "packs/signage/blocks/signage-views/**",
         "packs/signage/blocks/signage-control/**",
         "packs/signage/blocks/signage-slides/**",

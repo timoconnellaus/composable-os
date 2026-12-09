@@ -46,6 +46,11 @@
       "view": "packs/bookings/blocks/bookings-today/today-classes.tsx#TodayClassesView",
       "fixture": "apps/screens/previews/frames/bookings-today.ts"
     },
+    "bookings-website-my-code": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-check-in-code/my-code-view.tsx#WebsiteMyCodeView",
+      "fixture": "apps/screens/previews/frames/bookings-website-my-code.ts"
+    },
     "jobs-agencies": {
       "file": "design/apps/trade.figcraft",
       "view": "packs/jobs/blocks/jobs-agencies/view.tsx#AgenciesView",
@@ -450,6 +455,16 @@
       "screen": "bookings-today",
       "state": "owner",
       "box": "117224"
+    },
+    {
+      "id": "90146",
+      "screen": "bookings-website-my-code",
+      "state": "main"
+    },
+    {
+      "id": "90147",
+      "screen": "bookings-website-my-code",
+      "state": "mainPhone"
     },
     {
       "id": "49242",
