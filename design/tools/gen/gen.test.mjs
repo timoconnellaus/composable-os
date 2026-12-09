@@ -46,7 +46,13 @@ const STYLE = {
 /** A document from layers given as {id, parent, …}; the page is 1. */
 function documentOf(
   layers,
-  { pageName = "Screens", connect = [], designOnly = [], styles = [] } = {},
+  {
+    pageName = "Screens",
+    connect = [],
+    designOnly = [],
+    styles = [],
+    file = "design/test.figcraft",
+  } = {},
 ) {
   const nodes = { 1: { id: 1, type: "page", name: pageName, children: [] } };
   for (const l of layers) {
@@ -72,7 +78,7 @@ function documentOf(
       })),
     },
   };
-  const doc = openDocument(json, "design/test.figcraft");
+  const doc = openDocument(json, file);
   const links = new Map(connect.map((l) => [l.component, l]));
   links.regions = new Map();
   links.designOnly = new Set(designOnly);
@@ -752,6 +758,23 @@ describe("parts and overlays", () => {
     );
     expect(keyed.faults).toEqual([]);
     expect(keyed.code).toContain('empty={t("trade.jobs.empty")}');
+  });
+
+  it("leave a slot of a part in a library part to its caller, the sample a picture of a use", () => {
+    const layers = [
+      ...cardParts,
+      frame(2, 1, { type: "component", name: "Panel", layout: row() }),
+      { id: 30, parent: 2, kind: { type: "instance", component: 21, props: { hasNote: true } }, source: 21, name: "Card" },
+      { id: 31, parent: 30, mirror: true, source: 22, visible: true },
+      { id: 32, parent: 31, mirror: true, source: 23, overrides: ["slot"] },
+      text(33, 32, "label", "Try again"),
+    ];
+    const r = gen(layers, 2, {}, { connect: [card], file: "design/library.figcraft" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('cardBody?: ComponentProps<typeof Card>["body"];');
+    expect(r.code).not.toContain("Try again");
+    // In a product's file, the slot holds what the design draws (its words keyed).
+    expect(gen(layers, 2, {}, { connect: [card] }).faults).toMatchObject([{ kind: "text-not-key" }]);
   });
 
   const sheet = {

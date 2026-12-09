@@ -1988,6 +1988,13 @@ function buildPart(ctx, n, el, parentLayout) {
         values[prop] = { expr: givenProp(ctx, camel(prop)) };
         continue;
       }
+      // A part of the library leaves what a nested part's slot holds to its caller, as it does the
+      // nested part's other properties: the sample in the slot (an ErrorState's "Try again") is a
+      // picture of a use, not words of the part's own.
+      if (ctx.mode === "component" && ctx.doc.file?.endsWith("library.figcraft")) {
+        values[prop] = { expr: "…" };
+        continue;
+      }
       const frame = mirrors.find(
         (m) =>
           m.prop_refs?.slot === prop ||
