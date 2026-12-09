@@ -129,7 +129,24 @@ function partJsx(ctx, set, el) {
     return `{/* On the action that raises it: ${call} */}`;
   }
   let jsx = fill(el.template ?? el.link.template, values);
+  // A chooser a person uses (a Select the screen gives its value) lists its own choices, named for
+  // what it holds (workSelect's are workOptions), and shows the chosen one's words once it has a
+  // value; until then, the design's.
+  const chooser = el.press && !el.press.includes(".") && /Select$/.test(el.press) ? el.press : null;
+  if (chooser)
+    jsx = jsx.replace(
+      /(<SelectValue\b[^>]*>)\{([\s\S]*?)\}(<\/SelectValue>)/,
+      `$1{${chooser}?.value === undefined ? $2 : undefined}$3`,
+    );
   jsx = fillHoles(jsx, (h) => {
+    if (chooser && !h.attr && h.element === "SelectContent") {
+      addImport(ctx, "react", "ReactNode", true);
+      return addProp(ctx, `${chooser.replace(/Select$/, "")} options`, {
+        type: "ReactNode",
+        optional: true,
+        design: "the choices (SelectItems), from the hand-written export",
+      });
+    }
     const base = `${camel(el.name)}${pascal(h.attr ?? "children")}`;
     const isElement = h.element && /^[A-Z]/.test(h.element);
     const type =
@@ -633,6 +650,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
             : pressAttrs
           : "";
     let inner = "";
+    const callers = first.callers && !native ? " data-callers" : "";
     if (first.slot) inner = `{${first.slot}}`;
     else if (isText) {
       const texts = new Map();
@@ -672,8 +690,8 @@ export function printMerged(ctx, set, m, present, isRoot) {
     if (first.slot && els.some((e) => e.bare)) out = inner;
     else
       out = inner
-        ? `<${tag}${link}${attrs}${shows}${lines}>${inner}</${tag}>`
-        : `<${tag}${link}${attrs}${shows}${lines} />`;
+        ? `<${tag}${link}${attrs}${callers}${shows}${lines}>${inner}</${tag}>`
+        : `<${tag}${link}${attrs}${callers}${shows}${lines} />`;
     // On the phone a pressed layer filled with a picture is the picture in a Pressable: a
     // Pressable draws no picture of its own.
     if (native && pressed && picture) {
@@ -710,7 +728,8 @@ export function printMerged(ctx, set, m, present, isRoot) {
 /** A part's JSX with more classes on its first element. */
 function withClass(jsx, classes) {
   const open = jsx.match(/^<[A-Za-z][\w.]*/);
-  if (!open) return jsx;
+  // AtWidth draws its part at one width only already, and takes no class.
+  if (!open || open[0] === "<AtWidth") return jsx;
   const rest = jsx.slice(open[0].length);
   const has = rest.match(/^ className="([^"]*)"/);
   if (has)

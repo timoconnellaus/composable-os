@@ -13,7 +13,7 @@ export function TileRow({ tilesProps, tiles, className, ...props }: TileRowProps
     <div className={cn("flex flex-col items-start", className)} {...props}>
       <ul
         {...tilesProps}
-        className={cn("flex gap-3 items-start self-stretch", tilesProps?.className)}
+        className={cn("flex flex-wrap gap-3 items-start self-stretch", tilesProps?.className)}
       >
         {tiles}
       </ul>

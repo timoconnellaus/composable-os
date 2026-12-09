@@ -133,7 +133,8 @@ export interface AssessmentRecordsViewProps {
   setCellSetCell2?: Partial<ComponentProps<typeof SetCell>>;
   week2: string;
   title9: string;
-  selectTriggerChildren?: ReactNode;
+  selectTriggerOptions?: ReactNode;
+  nameOptions?: ReactNode;
   dropdownMenuOnOpenChange?: ComponentProps<typeof DropdownMenu>["onOpenChange"];
 }
 
@@ -224,7 +225,8 @@ export function AssessmentRecordsView({
   setCellSetCell2,
   week2,
   title9,
-  selectTriggerChildren,
+  selectTriggerOptions,
+  nameOptions,
   dropdownMenuOnOpenChange,
 }: AssessmentRecordsViewProps) {
   return (
@@ -705,18 +707,24 @@ export function AssessmentRecordsView({
               <>
                 <Select defaultValue={"An assessment" /* TODO-words */} {...selectTriggerSelect}>
                   <SelectTrigger className="h-8 self-stretch" size="sm">
-                    <SelectValue>{"An assessment" /* TODO-words */}</SelectValue>
+                    <SelectValue>
+                      {selectTriggerSelect?.value === undefined
+                        ? "An assessment" /* TODO-words */
+                        : undefined}
+                    </SelectValue>
                   </SelectTrigger>
-                  <SelectContent>{selectTriggerChildren}</SelectContent>
+                  <SelectContent>{selectTriggerOptions}</SelectContent>
                 </Select>
                 <PanelGroup
                   className="self-stretch"
                   content={
                     <Select defaultValue={name25} {...nameSelect}>
                       <SelectTrigger className="h-8 self-stretch" size="sm">
-                        <SelectValue>{name25}</SelectValue>
+                        <SelectValue>
+                          {nameSelect?.value === undefined ? name25 : undefined}
+                        </SelectValue>
                       </SelectTrigger>
-                      <SelectContent>{selectTriggerChildren}</SelectContent>
+                      <SelectContent>{nameOptions}</SelectContent>
                     </Select>
                   }
                   label={"Assessment" /* TODO-words */}

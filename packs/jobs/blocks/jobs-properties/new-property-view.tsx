@@ -19,7 +19,7 @@ export interface NewPropertyViewProps {
   tenantInput?: Partial<ComponentProps<typeof Input>>;
   tenantMobileInput?: Partial<ComponentProps<typeof Input>>;
   gettingInTextarea?: Partial<ComponentProps<typeof Textarea>>;
-  selectTriggerChildren?: ReactNode;
+  agencyOptions?: ReactNode;
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
 }
 
@@ -33,7 +33,7 @@ export function NewPropertyView({
   tenantInput,
   tenantMobileInput,
   gettingInTextarea,
-  selectTriggerChildren,
+  agencyOptions,
   itemSheetOnOpenChange,
 }: NewPropertyViewProps) {
   return (
@@ -101,9 +101,13 @@ export function NewPropertyView({
                     {...agencySelect}
                   >
                     <SelectTrigger className="h-11 self-stretch" size="touch">
-                      <SelectValue>{"Belle & Hart Real Estate" /* TODO-words */}</SelectValue>
+                      <SelectValue>
+                        {agencySelect?.value === undefined
+                          ? "Belle & Hart Real Estate" /* TODO-words */
+                          : undefined}
+                      </SelectValue>
                     </SelectTrigger>
-                    <SelectContent>{selectTriggerChildren}</SelectContent>
+                    <SelectContent>{agencyOptions}</SelectContent>
                   </Select>
                 </>
               }

@@ -40,13 +40,18 @@ export interface TimesheetsViewWorkRow3 {
 }
 
 export interface TimesheetsViewProps {
+  weekTitle: string;
   detail: string;
+  toApprove: ComponentProps<typeof TodayTile>["value"];
   attentionLabel: string;
   detail2: string;
+  hoursWorked: string;
   attentionLabel2: string;
   detail3: string;
+  overtime: string;
   attentionLabel3: string;
   detail4: string;
+  payRun: string;
   attentionLabel4: string;
   workRows: TimesheetsViewWorkRow[];
   count: number;
@@ -54,18 +59,21 @@ export interface TimesheetsViewProps {
   count2: number;
   workRows3: TimesheetsViewWorkRow3[];
   count3: number;
-  value: string;
-  value2: string;
 }
 
 export function TimesheetsView({
+  weekTitle,
   detail,
+  toApprove,
   attentionLabel,
   detail2,
+  hoursWorked,
   attentionLabel2,
   detail3,
+  overtime,
   attentionLabel3,
   detail4,
+  payRun,
   attentionLabel4,
   workRows,
   count,
@@ -73,16 +81,10 @@ export function TimesheetsView({
   count2,
   workRows3,
   count3,
-  value,
-  value2,
 }: TimesheetsViewProps) {
   return (
     <div className="flex flex-col items-start">
-      <PageHeader
-        className="self-stretch"
-        title={"Week to Sunday 6 December" /* TODO-words */}
-        count={false}
-      />
+      <PageHeader className="self-stretch" title={weekTitle} count={false} />
       <div className="flex flex-col gap-6 md:px-6 md:pt-5 md:pb-8 items-start self-stretch max-md:px-4 max-md:pt-4 max-md:pb-6">
         <>
           <TileRow
@@ -90,9 +92,9 @@ export function TimesheetsView({
             tiles={
               <>
                 <TodayTile
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 min-w-35"
                   label={"Timesheets to approve" /* TODO-words */}
-                  value="5"
+                  value={toApprove}
                   detail={detail}
                   hasDetail
                   hasCompare={false}
@@ -101,9 +103,9 @@ export function TimesheetsView({
                   attentionLabel={attentionLabel}
                 />
                 <TodayTile
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 min-w-35"
                   label={"Hours worked" /* TODO-words */}
-                  value={"190 h" /* TODO-words */}
+                  value={hoursWorked}
                   detail={detail2}
                   hasDetail
                   hasCompare={false}
@@ -112,9 +114,9 @@ export function TimesheetsView({
                   attentionLabel={attentionLabel2}
                 />
                 <TodayTile
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 min-w-35"
                   label={"Overtime" /* TODO-words */}
-                  value={"6 h" /* TODO-words */}
+                  value={overtime}
                   detail={detail3}
                   hasDetail
                   hasCompare={false}
@@ -123,9 +125,9 @@ export function TimesheetsView({
                   attentionLabel={attentionLabel3}
                 />
                 <TodayTile
-                  className="min-w-0 flex-1"
+                  className="min-w-0 flex-1 min-w-35"
                   label={"Pay run" /* TODO-words */}
-                  value={"Wed 9 Dec" /* TODO-words */}
+                  value={formatDay(payRun, { weekday: "short", year: false })}
                   detail={detail4}
                   hasDetail
                   hasCompare={false}
@@ -142,9 +144,9 @@ export function TimesheetsView({
               tiles={
                 <>
                   <TodayTile
-                    className="min-w-0 flex-1 self-stretch"
+                    className="min-w-0 flex-1 h-29.5 min-w-35"
                     label={"Timesheets to approve" /* TODO-words */}
-                    value="5"
+                    value={toApprove}
                     detail={detail}
                     hasDetail
                     hasCompare={false}
@@ -153,9 +155,9 @@ export function TimesheetsView({
                     attentionLabel={attentionLabel}
                   />
                   <TodayTile
-                    className="min-w-0 flex-1"
+                    className="min-w-0 flex-1 min-w-35"
                     label={"Hours worked" /* TODO-words */}
-                    value={value}
+                    value={hoursWorked}
                     detail={detail2}
                     hasDetail
                     hasCompare={false}
@@ -163,17 +165,10 @@ export function TimesheetsView({
                     twoLineLabel
                     attentionLabel={attentionLabel2}
                   />
-                </>
-              }
-            />
-            <TileRow
-              className="self-stretch"
-              tiles={
-                <>
                   <TodayTile
-                    className="min-w-0 flex-1 self-stretch"
+                    className="min-w-0 flex-1 h-33.5 min-w-35"
                     label={"Overtime" /* TODO-words */}
-                    value={"6 h" /* TODO-words */}
+                    value={overtime}
                     detail={detail3}
                     hasDetail
                     hasCompare={false}
@@ -182,9 +177,9 @@ export function TimesheetsView({
                     attentionLabel={attentionLabel3}
                   />
                   <TodayTile
-                    className="min-w-0 flex-1"
+                    className="min-w-0 flex-1 min-w-35"
                     label={"Pay run" /* TODO-words */}
-                    value={formatDay(value2, { weekday: "short", year: false })}
+                    value={formatDay(payRun, { weekday: "short", year: false })}
                     detail={detail4}
                     hasDetail
                     hasCompare={false}

@@ -25,7 +25,7 @@ export function AgencyTilesPhone({
         tiles={
           <>
             <TodayTile
-              className="min-w-0 flex-1 self-stretch"
+              className="min-w-0 flex-1 h-28.5 min-w-35"
               label={"Unpaid invoices" /* TODO-words */}
               value={formatMinor(value, currency)}
               detail={"4 invoices" /* TODO-words */}
@@ -36,7 +36,7 @@ export function AgencyTilesPhone({
               attentionLabel={attentionLabel}
             />
             <TodayTile
-              className="min-w-0 flex-1"
+              className="min-w-0 flex-1 min-w-35"
               label={"Overdue invoices" /* TODO-words */}
               value={formatMinor(value, currency)}
               detail={"3 invoices, oldest 34 days" /* TODO-words */}
@@ -46,23 +46,18 @@ export function AgencyTilesPhone({
               twoLineLabel={false}
               attentionLabel={attentionLabel}
             />
+            <TodayTile
+              className="min-w-0 flex-1 min-w-35"
+              label={"Usual time to pay" /* TODO-words */}
+              value={"47 days" /* TODO-words */}
+              detail={"Terms are 14 days" /* TODO-words */}
+              hasDetail
+              hasCompare={false}
+              attention={false}
+              twoLineLabel={false}
+              attentionLabel={attentionLabel}
+            />
           </>
-        }
-      />
-      <TileRow
-        className="self-stretch"
-        tiles={
-          <TodayTile
-            className="min-w-0 flex-1"
-            label={"Usual time to pay" /* TODO-words */}
-            value={"47 days" /* TODO-words */}
-            detail={"Terms are 14 days" /* TODO-words */}
-            hasDetail
-            hasCompare={false}
-            attention={false}
-            twoLineLabel={false}
-            attentionLabel={attentionLabel}
-          />
         }
       />
     </div>
