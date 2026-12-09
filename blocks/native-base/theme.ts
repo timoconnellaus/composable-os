@@ -6,24 +6,42 @@
 // lucide's (`icon.tsx`), the set the web blocks use.
 import { brand } from "../brand.ts";
 
-/** True when a `#rrggbb` colour is darker than mid grey (WCAG relative luminance under 0.18). */
-export function isDark(hex: string): boolean {
+/** A `#rrggbb` colour's WCAG relative luminance, 0 (black) to 1 (white). */
+function luminance(hex: string): number {
   const channel = (at: number) => {
     const value = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   };
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5) < 0.18;
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
+/** True when a `#rrggbb` colour is darker than mid grey (WCAG relative luminance under 0.18). */
+export function isDark(hex: string): boolean {
+  return luminance(hex) < 0.18;
+}
+
+/** True when words in one `#rrggbb` colour can be read on another (WCAG contrast of 4.5 to 1). */
+export function readsOn(ink: string, ground: string): boolean {
+  const [a, b] = [luminance(ink), luminance(ground)];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5;
+}
+
+/** A `#rrggbb` colour, see-through: `alpha` is 0 (clear) to 1 (solid). */
+export function alpha(hex: string, alpha: number): string {
+  const channel = (at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+  return `rgba(${channel(1)},${channel(3)},${channel(5)},${alpha})`;
 }
 
 /** The base layer's own colours, for a light background and for a dark one. */
 export const palettes = {
   light: {
     surface: "#f4f4f5",
-    muted: "#63636b",
-    border: "#e4e4e7",
-    danger: "#dc2626",
+    popover: "#ffffff",
+    muted: "#686868",
+    border: "#e5e5e5",
+    danger: "#c9000a",
     dangerText: "#b91c1c",
-    success: "#10b981",
+    success: "#16a34a",
     successSurface: "#dcfce7",
     dangerSurface: "#fee2e2",
     info: "#0ea5e9",
@@ -32,11 +50,12 @@ export const palettes = {
   },
   dark: {
     surface: "#18181b",
-    muted: "#a1a1aa",
-    border: "#27272a",
-    danger: "#ef4444",
+    popover: "#171717",
+    muted: "#a1a1a1",
+    border: "rgba(255,255,255,0.1)",
+    danger: "#ff6467",
     dangerText: "#fca5a5",
-    success: "#10b981",
+    success: "#26c55f",
     successSurface: "#052e16",
     dangerSurface: "#450a0a",
     info: "#0ea5e9",
@@ -45,17 +64,50 @@ export const palettes = {
   },
 } as const;
 
-const base = palettes[isDark(brand.background) ? "dark" : "light"];
+/**
+ * The map's own colours (the library's `map/` roles), for a light map and a dark one: the pins,
+ * the driven part of a route and the card over the map. The route itself takes the brand's colour.
+ */
+export const mapPalettes = {
+  light: {
+    land: "#eeeef0",
+    pin: "#ffffff",
+    pinInk: "#18181b",
+    pinDone: "#52525b",
+    pinDoneInk: "#ffffff",
+    routeDriven: "#8f8f99",
+    card: "#ffffff",
+    halo: 0.3,
+  },
+  dark: {
+    land: "#1a1a1e",
+    pin: "#26262b",
+    pinInk: "#fafafa",
+    pinDone: "#3f3f46",
+    pinDoneInk: "#d4d4d8",
+    routeDriven: "#5f5f69",
+    card: "#18181b",
+    halo: 0.28,
+  },
+} as const;
+
+const dark = isDark(brand.background);
+const base = palettes[dark ? "dark" : "light"];
+const map = mapPalettes[dark ? "dark" : "light"];
 
 export const theme = {
   color: {
     background: brand.background,
     surface: base.surface,
+    /** The ground of what floats over the screen: a notice. */
+    popover: base.popover,
     text: brand.text,
     /** Quiet words, readable (4.5:1) on the background and on `surface`. */
     muted: base.muted,
     primary: brand.primary,
     onPrimary: brand.onPrimary,
+    /** The brand's colour for words: the brand colour where it reads on the background, else the text's. */
+    primaryText: readsOn(brand.primary, brand.background) ? brand.primary : brand.text,
     border: base.border,
     /** What went wrong, as a border, an icon or a fill: 3:1 on the background. */
     danger: base.danger,
@@ -71,6 +123,29 @@ export const theme = {
     scrim: base.scrim,
     /** Behind a code to be scanned: a scanner reads dark on light, whatever the theme. */
     codeBackground: "#ffffff",
+    /** The camera's ground, and what is drawn over its view: the same whatever the theme. */
+    black: "#000000",
+    white: "#ffffff",
+  },
+  /** The map's colours: the pins and markers, the route and its casing, the card over the map. */
+  map: {
+    land: map.land,
+    pin: map.pin,
+    pinInk: map.pinInk,
+    pinDone: map.pinDone,
+    pinDoneInk: map.pinDoneInk,
+    route: brand.primary,
+    routeCasing: brand.onPrimary,
+    routeDriven: map.routeDriven,
+    vanHalo: alpha(brand.primary, map.halo),
+    card: map.card,
+  },
+  /** What lifts a layer off the one under it: a chosen segment, a notice, a pulled-up sheet, a card on the map. */
+  shadow: {
+    segment: "0px 1px 2px 0px rgba(0,0,0,0.12)",
+    notice: "0px 4px 12px 0px rgba(0,0,0,0.16)",
+    sheet: "0px -2px 16px 0px rgba(24,24,27,0.14)",
+    card: "0px 4px 14px 0px rgba(24,24,27,0.16)",
   },
   space: { xs: 4, sm: 8, md: 16, lg: 24 },
   radius: 8,
