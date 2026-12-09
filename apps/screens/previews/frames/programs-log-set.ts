@@ -6,8 +6,6 @@ import type { LogSetViewProps } from "../../../../packs/programs/blocks/programs
 export const fixture = {
   /** Frame 111236. */
   main: {
-    // The cell being typed in: a change is what opens it.
-    setCellSetCell: { onValueChange: () => undefined },
     sessionName: "Lower strength and handstand line",
     setTitle: "Back squat, set 4",
     unit: "kg",

@@ -214,8 +214,6 @@ export const fixture = {
   },
   /** Frame 108664. */
   log: {
-    // The cell being typed in: a change is what opens it.
-    setCellSetCell: { onValueChange: () => undefined },
     clientName: "Nina Kowalski",
     summary: "Nina Kowalski · today",
     sessionName: "Lower strength and handstand line",
