@@ -1526,7 +1526,7 @@ export function openPart(ctx, n, key) {
       /\sonOpenChange=/.test(part.template) ? "$1 open" : "$1 open onOpenChange={…}",
     );
   // A dialog's or a sheet's content draws in its root (its portal needs it): the root, open.
-  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover)Content$/.exec(
+  const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover|DropdownMenu|Select)Content$/.exec(
     part.link?.name ?? "",
   )?.[1];
   if (part.template && root && !part.template.startsWith(`<${root} `))
@@ -1856,6 +1856,9 @@ function buildPart(ctx, n, el, parentLayout) {
       !(prop in defs)
     )
       continue;
+    // A variant the link maps to "…" (RadarChart's axes=types, a sample set of names) is data the
+    // code gives: the hole stays, a prop of the screen.
+    if (Object.values(link.values?.[prop] ?? {}).includes("…")) continue;
     const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
     template = template
       .split('"')
