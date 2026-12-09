@@ -27,6 +27,17 @@ Marsh Plumbing & Gas, Unit 4, 14 Sydenham Road, Marrickville NSW 2204. Three van
 
 A work order can carry its own limit, lower or higher than the agency's.
 
+## The words
+
+- **Tenant:** the person at the property on an agency's work order.
+- **Agency:** the business that sends the work order and pays for it.
+- **Customer:** a person or business that books directly, on a customer job. Leo Marchetti of Corner
+  Bakehouse is one.
+- "Client" is not used. A list that holds tenants and customers drops the noun: "Not contacted",
+  "Agreed Thu 10 Dec, 12 to 2 pm".
+- A work order that waits is "Waiting on tenant" or "Waiting on agency", in every card, group and
+  badge.
+
 ## The days
 
 - **Tue 8 Dec 2026 is today** for the office and for Stock. Each screen is drawn at one moment of
@@ -134,7 +145,17 @@ visit booked (BH-11885), and a dripping mixer tap that came in later (BH-11907).
     "Kevin Tran",
     "Joan Petrov"
   ],
-  "not": [],
+  "not": [
+    "Awaiting tenant",
+    "Awaiting agency",
+    "Waiting on the tenant",
+    "Waiting on the agency",
+    "Client not",
+    "Client texted",
+    "Client agreed",
+    "Client rang",
+    "The client"
+  ],
   "cutLists": [
     "C · Counts, then every work order in one table",
     "C · Counts, then every work order in one table · phone",

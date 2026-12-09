@@ -244,6 +244,8 @@ one for each flow, stay beside them until the owner removes them.
   event: the same class, time, reason and people. The screen behind a dialog shows the state before
   the dialog's action. A phone's clock is just after the latest time its screen calls today. A new
   person or number goes into the story first. The check reads the story (below).
+- A product's story also fixes its words for people and states (its "The words" section), and the
+  check fails a screen that uses a retired one.
 - A page title has no sentence under it. The count beside the title and the counts on the groups
   say it (U34.2, U51). A record page keeps its line of identity ("6/30 Stanmore Road · WO-48177").
 - A product's shell is one component set on its Components page, with a desktop and a phone variant:
