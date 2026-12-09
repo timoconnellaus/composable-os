@@ -2165,6 +2165,9 @@ describe("a screen from its frame", () => {
     // The footer's buttons and the fields' values are the design's, not the link's sample.
     expect(r.code).toContain('"Ask Marcus to approve" /* TODO-words */');
     expect(r.code).not.toMatch(/>Save</);
+    expect(r.code).toMatch(
+      /<DialogFooter>[^/]*<Button[\s\S]*?Ask Marcus to approve[\s\S]*?<\/DialogFooter>/,
+    );
     expect(r.code).toContain('defaultValue={"$1,840.00" /* TODO-words */}');
   });
 

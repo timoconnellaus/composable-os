@@ -2063,6 +2063,27 @@ function buildPart(ctx, n, el, parentLayout) {
       }
     }
   }
+  // A hole that is no property of the part but names a layer it holds (a Dialog's {footer}): the
+  // parts that layer holds, as the design draws them.
+  for (const p of pieces) {
+    if (p.prop === undefined || p.yes !== undefined || p.prop in values || p.prop in defs) continue;
+    if (!/^[a-z]\w*$/.test(p.prop)) continue;
+    const layer = children(doc, n).find(
+      (k) => k.type === "frame" && k.visible !== false && camel(k.name ?? "") === p.prop,
+    );
+    if (!layer) continue;
+    const kids = children(doc, layer).filter((k) => k.visible !== false);
+    const built = kids
+      .map((k, i) =>
+        build(ctx, k, {
+          parentLayout: layer.layout,
+          key: `${el.key}/${p.prop}/${k.name ?? "part"}#${i + 1}`,
+          inSlot: true,
+        }),
+      )
+      .filter(Boolean);
+    if (built.length) values[p.prop] = { elements: built, slotFrame: layer };
+  }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
   el.names = [];
   for (const p of pieces) {
