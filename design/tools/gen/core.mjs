@@ -1806,6 +1806,15 @@ function overrideTokens(ctx, n) {
     if (r && own && dashed(own) !== dashed(n))
       out.push(dashed(n) ? "border-dashed" : "border-solid");
   }
+  // An instance that changes its part's corners (a record's square avatar) says the new ones.
+  if (changed.has("corners")) {
+    const radii = n.corners?.radii;
+    if (radii?.length && radii.every((r) => r === radii[0])) {
+      const r = tokens.corner(ctx.doc, radii[0], b.cornerRadius);
+      if (r.fault) fault(ctx, "raw-value", n, `corner: ${r.fault}`);
+      else if (r.cls) out.push(`rounded-${r.cls}`);
+    }
+  }
   if (changed.has("padding") && n.layout) out.push(...paddingTokens(ctx, n));
   // A part that is one frame under its own (a line tab's trigger over its underline) is padded
   // on that frame: the instance changes the padding there.
@@ -2050,8 +2059,13 @@ export function buildSet(ctx, set) {
 
 // ---- printing
 
-/** Merges one element across variants: {key, per: Map(variant -> element), children}. */
-export function merge(perVariant) {
+/**
+ * Merges one element across variants: {key, per: Map(variant -> element), children}. The children
+ * are written in the first variant's order; with `reorder` (the web), a variant that draws another
+ * layer first (a phone's side column before its main one) gives that layer `order-first`, which
+ * the variant's condition then prefixes (max-md:order-first).
+ */
+export function merge(perVariant, { reorder = false } = {}) {
   const keyOrder = [];
   const byKey = new Map();
   for (const [vi, el] of perVariant) {
@@ -2065,7 +2079,15 @@ export function merge(perVariant) {
       last = keyOrder.indexOf(ch.key);
     }
   }
-  return { per: perVariant, children: keyOrder.map((k) => merge(byKey.get(k))) };
+  if (reorder)
+    for (const [, el] of perVariant) {
+      const own = el.children.map((ch) => ch.key);
+      const written = keyOrder.filter((k) => own.includes(k));
+      const first = el.children[0];
+      if (own.length > 1 && own[0] !== written[0] && !first.tokens.includes("order-first"))
+        first.tokens.push("order-first");
+    }
+  return { per: perVariant, children: keyOrder.map((k) => merge(byKey.get(k), { reorder })) };
 }
 
 export { addImport, addProp, camel, DRAWING, fault, pascal };

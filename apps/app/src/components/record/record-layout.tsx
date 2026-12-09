@@ -15,6 +15,7 @@ import {
 } from "@composable-os/ui/components/record";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Tabs, TabsContent, TabsList } from "@composable-os/ui/components/tabs";
+import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";
 import { cn } from "@composable-os/ui/lib/utils";
 import { type LinkProps, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -102,6 +103,8 @@ export function RecordLayout({
   }, []);
 
   const router = useRouter();
+  // On a phone the tabs are as tall as a finger needs (the design's touch size).
+  const phone = useIsMobile();
   // The list the record belongs to, as an address the header's link goes to.
   const backHref = back
     ? router.buildLocation({ to: back.to, params: back.params } as never).href
@@ -131,11 +134,6 @@ export function RecordLayout({
             className={MAX}
             data-testid="record-header"
             avatar={squareAvatar ? "square" : "round"}
-            avatarProps={
-              squareAvatar
-                ? { className: "rounded-md *:data-[slot=avatar-fallback]:rounded-md" }
-                : {}
-            }
             avatarChildren={
               picture ? (
                 <img
@@ -180,7 +178,7 @@ export function RecordLayout({
             titleProps={{ "data-testid": "record-compact-title", "aria-hidden": true }}
             tabsProps={{ className: "mx-auto w-full max-w-[77rem]" }}
             tabs={
-              <TabsList variant="line" className="h-10 w-full justify-start gap-4 p-0">
+              <TabsList variant="line" className="h-10 w-full justify-start gap-4 p-0 max-md:h-11">
                 {tabsPending && (
                   <>
                     <Skeleton className="h-4 w-16" />
@@ -193,6 +191,7 @@ export function RecordLayout({
                     key={t.value}
                     className="flex-none"
                     active={t.value === tab}
+                    size={phone ? "touch" : "default"}
                     tabsTriggerValue={t.value}
                     label={t.label}
                     hasCount={t.count !== undefined && t.count > 0}
@@ -228,7 +227,7 @@ export function RecordLayout({
           "aria-label": "Record details",
           className: cn(
             "min-w-0 items-stretch md:overflow-y-auto md:overscroll-contain",
-            overview ? "max-md:order-first" : "max-md:hidden",
+            !overview && "max-md:hidden",
           ),
           "data-testid": "record-side",
         }}

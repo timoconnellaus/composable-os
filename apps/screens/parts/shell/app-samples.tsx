@@ -270,50 +270,65 @@ export function RowsSample() {
   );
 }
 
-/** A record's four tabs, the first the one shown and the second with a count. */
-export function RecordTabsSample() {
+/** A record's four tabs, the first the one shown and the second with a count; on a phone, at touch size. */
+export function RecordTabsSample({ phone = false }: { phone?: boolean }) {
+  const size = phone ? "touch" : "default";
   return (
     <Tabs value="Overview" className="contents">
       <TabsList variant="line" className="contents">
-        <RecordTab active label="Overview" tabsTriggerValue="Overview" />
-        <RecordTab active={false} label="Jobs" tabsTriggerValue="Jobs" hasCount count="3" />
-        <RecordTab active={false} label="Quotes" tabsTriggerValue="Quotes" />
-        <RecordTab active={false} label="History" tabsTriggerValue="History" />
+        <RecordTab active size={size} label="Overview" tabsTriggerValue="Overview" />
+        <RecordTab
+          active={false}
+          size={size}
+          label="Jobs"
+          tabsTriggerValue="Jobs"
+          hasCount
+          count="3"
+        />
+        <RecordTab active={false} size={size} label="Quotes" tabsTriggerValue="Quotes" />
+        <RecordTab active={false} size={size} label="History" tabsTriggerValue="History" />
       </TabsList>
     </Tabs>
   );
 }
 
-/** A record page's parts, as RecordLayout's design holds them: a property. */
-export const RecordSample = {
-  header: (
-    <RecordHeader
-      avatar="square"
-      back
-      backLabel="Properties"
-      title="14 Kent Street"
-      hasSubtitle
-      subtitle="Harbour Strata · 6 units"
-      avatarChildren={<AvatarFallback>KS</AvatarFallback>}
-      actions={
-        <>
-          <Button variant="outline" size="sm">
-            <PlusIcon />
-            Task
-          </Button>
-          <Button variant="outline" size="icon" className="size-8" aria-label="More">
-            <EllipsisIcon />
-          </Button>
-        </>
-      }
-    />
-  ),
-  tabs: <RecordTabsBar tabs={<RecordTabsSample />} />,
-  main: <RecordSection className="self-stretch" label="Open jobs" />,
-  side: (
-    <>
-      <DetailItem className="self-stretch" label="Getting in" value="Key safe by the side gate" />
-      <DetailItem className="self-stretch" label="Owner" value="Harbour Strata" />
-    </>
-  ),
-};
+/** A record page's parts, as RecordLayout's design holds them: a property; on a phone, its buttons and tabs at touch size. */
+export function recordSample(phone: boolean) {
+  return {
+    header: (
+      <RecordHeader
+        avatar="square"
+        back
+        backLabel="Properties"
+        title="14 Kent Street"
+        hasSubtitle
+        subtitle="Harbour Strata · 6 units"
+        avatarChildren="KS"
+        actions={
+          <>
+            <Button variant="outline" size={phone ? "touch" : "sm"}>
+              <PlusIcon />
+              Task
+            </Button>
+            <Button
+              variant="outline"
+              size={phone ? "icon-touch" : "icon"}
+              className={phone ? undefined : "size-8"}
+              aria-label="More"
+            >
+              <EllipsisIcon />
+            </Button>
+          </>
+        }
+      />
+    ),
+    tabs: <RecordTabsBar tabs={<RecordTabsSample phone={phone} />} />,
+    main: <RecordSection className="self-stretch" label="Open jobs" />,
+    side: (
+      <>
+        <DetailItem className="self-stretch" label="Getting in" value="Key safe by the side gate" />
+        <DetailItem className="self-stretch" label="Owner" value="Harbour Strata" />
+      </>
+    ),
+  };
+}

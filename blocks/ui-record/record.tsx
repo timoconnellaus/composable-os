@@ -141,7 +141,6 @@ export function RecordHeader({
 }: RecordHeaderProps) {
   return (
     <header
-      data-avatar={avatar}
       className={cn(
         "flex flex-col gap-2 md:px-6 py-3 items-start bg-background max-md:px-4",
         className,
@@ -155,9 +154,15 @@ export function RecordHeader({
         </Link>
       )}
       <div className="flex gap-3 items-center self-stretch max-md:flex-wrap">
-        <Avatar size="lg" {...avatarProps}>
-          <AvatarFallback>{avatarChildren}</AvatarFallback>
-        </Avatar>
+        {avatar === "round" ? (
+          <Avatar size="lg" {...avatarProps}>
+            <AvatarFallback>{avatarChildren}</AvatarFallback>
+          </Avatar>
+        ) : (
+          <Avatar className="rounded-md" size="lg" {...avatarProps}>
+            <AvatarFallback>{avatarChildren}</AvatarFallback>
+          </Avatar>
+        )}
         <div className="flex flex-col gap-0.5 items-start min-w-0 flex-1">
           <div className="flex gap-2 items-center self-stretch">
             <h1
@@ -305,7 +310,7 @@ export function RecordLayout({
         <aside
           {...sideProps}
           className={cn(
-            "flex flex-col gap-4 md:pl-4 md:pr-6 pt-4 md:pb-6 items-start md:w-88 md:shrink-0 self-stretch md:border-l md:border-border max-md:px-4",
+            "flex flex-col gap-4 md:pl-4 md:pr-6 pt-4 md:pb-6 items-start md:w-88 md:shrink-0 self-stretch md:border-l md:border-border max-md:px-4 max-md:order-first",
             sideProps?.className,
           )}
         >

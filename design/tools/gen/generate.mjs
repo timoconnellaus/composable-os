@@ -158,7 +158,9 @@ export function generateFrom(
     return { code: out, faults: ctx.faults, name, platform, words: ctx.words, props: ctx.props };
   }
   set.conditionsFor = (H, P) => conditions(set, H, P);
-  const merged = merge(new Map(set.trees.map((t, i) => [i, t])));
+  const merged = merge(new Map(set.trees.map((t, i) => [i, t])), {
+    reorder: platform !== "native",
+  });
   let body = printMerged(ctx, set, merged, new Set(set.trees.map((_, i) => i)), true);
   // A variant the code draws no differently (a square avatar is the avatar's own class, a tab's
   // being the one shown is its list's) is still told to the part's element, as data-<property>:
