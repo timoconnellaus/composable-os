@@ -2038,18 +2038,23 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/<Select\s[^>]*\{\.\.\.agencySelect\}\s*>/);
   });
   it("draws a sample count in a part's words as words", () => {
-    // A tile's value is its words ("6"), so a drawn count goes in as a string, not 6.
-    const r = generate({
+    // A tile's value is its words ("6"): the count it shows, {workingToday}, is of the type the
+    // tile takes, and its sample is "6", not 6.
+    const spec = {
       file: "design/apps/trade.figcraft",
       id: "220436",
       name: "TeamHomeView",
       page: true,
       literal: true,
       out: "packs/rostering/blocks/rostering-home/home-view.tsx",
-    });
+    };
+    const r = generate(spec);
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('value="6"');
+    expect(r.code).toContain('workingToday: ComponentProps<typeof TodayTile>["value"];');
+    expect(r.code).toContain("value={workingToday}");
     expect(r.code).not.toContain("value={6}");
+    const fixture = fixtureModule(r, spec, "apps/screens/previews/frames/rostering-home.ts");
+    expect(fixture).toMatch(/"?workingToday"?: "6"/);
   });
   it("writes each frame's rows and data as the fixture", () => {
     const r = generate(roster);
@@ -2143,6 +2148,21 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("onPress={itemRow.onPress}");
   });
 
+  it("leaves out an element a part's link gives a prop when the design's boolean of it is off", () => {
+    const template =
+      "<PageHeader title={title} back={<PageBack href={…}><PageBackMark />{backLabel}</PageBack>} />";
+    expect(fill(template, { title: { literal: "Home" }, back: { bool: false } })).toBe(
+      '<PageHeader title="Home" />',
+    );
+    expect(
+      fill(template, {
+        title: { literal: "Home" },
+        back: { bool: true },
+        backLabel: { literal: "Jobs" },
+      }),
+    ).toBe('<PageHeader title="Home" back={<PageBack href={…}><PageBackMark />Jobs</PageBack>} />');
+  });
+
   it("finds a hole's element past a slot filled with elements of its own", () => {
     const jsx =
       '<SessionItem open content={<><View><Step state="done" /></View>{rows.map((r) => (<SetRow set={r.set} onTick={…} />))}</>} onToggle={…} />';
@@ -2198,6 +2218,29 @@ describe("a screen from its frame", () => {
     // The timetable's chips are rows the screen maps from its data.
     expect(r.code).toMatch(/\.map\(\(visitChip\) =>/);
     expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
+  });
+
+  it("opens a desk's dialog and a phone's sheet each at its own width, with the design's words", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "29265",
+      phone: "29809",
+      name: "WorkOrderView",
+      page: true,
+      literal: true,
+      states: "askOver=30232,askOver@phone=30785",
+      out: "packs/jobs/blocks/jobs-work-order/view.tsx",
+    });
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Dialog\s+open/);
+    expect(r.code).toMatch(/<AtWidth phone>\s*<ItemSheet\s/);
+    expect(r.code).not.toMatch(/<Dialog className=/);
+    // The footer's buttons and the fields' values are the design's, not the link's sample.
+    expect(r.code).toContain('"Ask Marcus to approve" /* TODO-words */');
+    expect(r.code).not.toMatch(/>Save</);
+    expect(r.code).toMatch(
+      /<DialogFooter>[^/]*<Button[\s\S]*?Ask Marcus to approve[\s\S]*?<\/DialogFooter>/,
+    );
+    expect(r.code).toContain('defaultValue={"$1,840.00" /* TODO-words */}');
   });
 
   it("names a part's role property for the part, never the ARIA attribute", () => {

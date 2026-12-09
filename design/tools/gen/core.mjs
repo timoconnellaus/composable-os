@@ -1645,11 +1645,18 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
       (!d?.type || d.type === "string") &&
       !d?.helper &&
       /^-?\d+(\.\d+)?$/.test(String(sample));
+    // A count a part's text property shows (a tile's value) is words, as the part takes them.
+    const countAsWords = ctx.mode === "screen" && partType && d?.kind === "count";
+    if ((asPart || countAsWords) && !anyNode) addImport(ctx, "react", "ComponentProps", true);
     const prop = addProp(ctx, k.field, {
       // A screen's data is one prop a layer, its sample kept for the fixture (lists.mjs).
       unique: ctx.mode === "screen",
-      sample: asPart ? Number(sample) : sampleOf(d, sample),
-      type: anyNode ? "ReactNode" : asPart ? partType : (d?.shape ?? d?.type ?? "string"),
+      sample: asPart ? Number(sample) : countAsWords ? String(sample) : sampleOf(d, sample),
+      type: anyNode
+        ? "ReactNode"
+        : asPart || countAsWords
+          ? partType
+          : (d?.shape ?? d?.type ?? "string"),
       // The layer's sources, for a file that draws the layer through another copy of them.
       chain: n?.id != null ? mirrorChain(ctx.doc, n) : [],
       // Data drawn only when a boolean says so need not be given when it is not.
@@ -2122,6 +2129,27 @@ function buildPart(ctx, n, el, parentLayout) {
         el.template = el.template.replace(/>\{…\}</, ">{children}<");
       }
     }
+  }
+  // A hole that is no property of the part but names a layer it holds (a Dialog's {footer}): the
+  // parts that layer holds, as the design draws them.
+  for (const p of pieces) {
+    if (p.prop === undefined || p.yes !== undefined || p.prop in values || p.prop in defs) continue;
+    if (!/^[a-z]\w*$/.test(p.prop)) continue;
+    const layer = children(doc, n).find(
+      (k) => k.type === "frame" && k.visible !== false && camel(k.name ?? "") === p.prop,
+    );
+    if (!layer) continue;
+    const kids = children(doc, layer).filter((k) => k.visible !== false);
+    const built = kids
+      .map((k, i) =>
+        build(ctx, k, {
+          parentLayout: layer.layout,
+          key: `${el.key}/${p.prop}/${k.name ?? "part"}#${i + 1}`,
+          inSlot: true,
+        }),
+      )
+      .filter(Boolean);
+    if (built.length) values[p.prop] = { elements: built, slotFrame: layer };
   }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
   el.names = [];

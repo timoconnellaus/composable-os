@@ -6,6 +6,7 @@ import type { RosterWeekViewProps } from "../../../../packs/rostering/blocks/ros
 export const fixture = {
   /** Frame 229369. */
   main: {
+    weekTitle: "Week of Monday 7 December",
     toggleGroupItems2: [
       {
         id: "1",
@@ -414,6 +415,7 @@ export const fixture = {
   },
   /** Frame 229945. */
   mainPhone: {
+    weekTitle: "Week of Monday 7 December",
     toggleGroupItems2: [
       {
         id: "1",
@@ -822,6 +824,7 @@ export const fixture = {
   },
   /** Frame 255510. */
   added: {
+    weekTitle: "Week of Monday 7 December",
     toggleGroupItems: [
       {
         id: "1",
@@ -1231,6 +1234,7 @@ export const fixture = {
   },
   /** Frame 255995. */
   addedPhone: {
+    weekTitle: "Week of Monday 7 December",
     toggleGroupItems: [
       {
         id: "1",

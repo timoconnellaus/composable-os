@@ -38,11 +38,14 @@ export function parseTemplate(template, { deep = false } = {}) {
       if (text) out.push({ text });
       text = "";
       out.push({ prop: inner });
-    } else if ((deep || /^</.test(inner)) && template[j - 1] === "}" && /\{[A-Za-z_]/.test(inner)) {
-      // An element given as a prop (back={<PageBack …>{backLabel}</PageBack>}) has its
-      // placeholders filled too.
+    } else if (
+      (deep || inner.startsWith("<")) &&
+      template[j - 1] === "}" &&
+      /\{[A-Za-z_]/.test(inner)
+    ) {
       // In a call (deep), braces around more than a placeholder (the object it is given) are kept
-      // as written, and the placeholders inside them are filled.
+      // as written, and the placeholders inside them are filled; so are an element's given as a
+      // prop (back={<PageBack …>{backLabel}</PageBack>}).
       text += "{";
       i += 1;
       continue;
@@ -78,7 +81,7 @@ const SAFE_TEXT = /^[^{}<>\n\\]*\S[^{}<>\n\\]*$/;
  * holes ("…") as {at, element, attr | children}.
  */
 export function fill(template, values, { deep = false } = {}) {
-  const pieces = parseTemplate(template, { deep });
+  const pieces = parseTemplate(withoutOffElements(template, values), { deep });
   let out = "";
   for (const p of pieces) {
     if (p.text !== undefined) {
@@ -125,6 +128,30 @@ export function fill(template, values, { deep = false } = {}) {
       out += `{${v.expr ?? JSON.stringify(v.literal)}}`;
   }
   return out;
+}
+
+/**
+ * An element the template gives a prop (back={<PageBack …/>}) is drawn when the design's boolean
+ * of that name is on: off, the prop is left out.
+ */
+function withoutOffElements(template, values) {
+  let out = template;
+  for (;;) {
+    const m = [...out.matchAll(/\s([A-Za-z_][\w-]*)=\{</g)].find(
+      (x) => values[x[1]]?.bool === false,
+    );
+    if (!m) return out;
+    let j = m.index + m[0].length - 2;
+    let depth = 0;
+    for (; j < out.length; j++) {
+      if (out[j] === '"') {
+        j++;
+        while (j < out.length && out[j] !== '"') j += out[j] === "\\" ? 2 : 1;
+      } else if (out[j] === "{") depth++;
+      else if (out[j] === "}" && --depth === 0) break;
+    }
+    out = out.slice(0, m.index) + out.slice(j + 1);
+  }
 }
 
 /** The holes left in filled JSX: attr=… or attr={…} or >…<. Each with the element it is on. */
