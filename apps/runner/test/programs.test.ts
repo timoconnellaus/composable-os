@@ -15,9 +15,12 @@
 import {
   type ActingUser,
   type CustomerPrincipal,
+  type DeskHost,
+  type DeviceInvocationContext,
   type ExtensionHost,
   getObject,
   type InvocationContext,
+  invokeByName,
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
@@ -1133,5 +1136,264 @@ describe("the statement budget of an assignment (ADR 0448)", () => {
       staff(admin),
     );
     expect(out).toEqual(expect.objectContaining({ sessions: 728, endDate: "2028-12-31" }));
+  }, 120_000);
+});
+
+describe("a class program on a wall screen (stage 83 step 5)", () => {
+  const DESK: DeskHost = {
+    secret: "fixture-desk-secret-fixture-desk-secret",
+    origin: "https://desk.crm.example.test",
+  };
+  /** A TV's browser on the desk origin: the cookies the host set. */
+  const jar: { credential: string | null; pairing: string | null } = {
+    credential: null,
+    pairing: null,
+  };
+  async function tv(name: string, input: unknown = {}, device = true) {
+    const pending: { credential?: string; pairing?: string | null } = {};
+    const request = {
+      credential: jar.credential,
+      token: null,
+      pairing: jar.pairing,
+      userAgent: "Fixture TV browser",
+      address: "192.0.2.41",
+      issue: (cookies: typeof pending) => Object.assign(pending, cookies),
+    };
+    const desk = { ...DESK, request };
+    const ctx = device
+      ? ({
+          principal: { kind: "device" },
+          db,
+          extensionHost: shippedHost,
+          desk,
+        } as DeviceInvocationContext)
+      : ({
+          principal: { kind: "public" },
+          db,
+          extensionHost: shippedHost,
+          desk,
+        } as OutsideInvocationContext);
+    const out = await invokeByName(name, input, ctx);
+    if (pending.credential !== undefined) jar.credential = pending.credential;
+    if (pending.pairing !== undefined) jar.pairing = pending.pairing;
+    return out as Record<string, unknown>;
+  }
+
+  it("shows a session written as data through the operations, every level of it, as the screen reads it", async () => {
+    // As an agent would put it in over MCP: the class type, the exercises, the program as data.
+    const strength = await create(CLASSTYPE, { name: "Strength", order: 2 });
+    const ex = {
+      lsit: await create(EXERCISE, { name: "L sit", measure: "time" }),
+      lean: await create(EXERCISE, { name: "Planche lean", measure: "reps" }),
+      pushThrough: await create(EXERCISE, { name: "Pike push through", measure: "reps" }),
+      walkUp: await create(EXERCISE, { name: "L-sit walk up", measure: "reps" }),
+      raise: await create(EXERCISE, { name: "Leg raise", measure: "reps" }),
+      dips: await create(EXERCISE, { name: "Dips", measure: "reps" }),
+    };
+    const reps = (n: number, tempo?: string) => [
+      { kind: "reps" as const, reps: n, ...(tempo ? { tempo } : {}) },
+    ];
+    const session: Layout["weeks"][number]["sessions"][number] = {
+      name: "Monday",
+      day: 1,
+      warmup: {
+        text: "Wrists, shoulders and a light forward fold",
+        exercises: [{ exercise: bank.hollow, sets: [{ kind: "time", seconds: 30 }] }],
+      },
+      blocks: [
+        {
+          label: "A",
+          roundsText: "Approx 4-7 rounds",
+          items: [
+            {
+              kind: "levels",
+              label: "A1",
+              name: "L sit to planche",
+              levels: [
+                {
+                  mode: "together",
+                  level: 1,
+                  exercises: [
+                    { exercise: ex.lsit, sets: [{ kind: "time", seconds: 8 }], rx: "8-12 sec" },
+                    { exercise: ex.lean, sets: reps(3), rx: "3 reps with a 5 sec hold each rep" },
+                  ],
+                },
+                { mode: "one", level: 2, exercise: { exercise: ex.lean, sets: reps(5) } },
+                {
+                  mode: "alternatives",
+                  level: 3,
+                  exercises: [
+                    { exercise: ex.pushThrough, sets: reps(3, "32X3"), rx: "3" },
+                    { exercise: ex.walkUp, sets: reps(1), rx: "" },
+                  ],
+                  notes: [{ text: "Coach: hips to shoulder height first" }],
+                },
+                {
+                  mode: "one",
+                  level: 4,
+                  exercise: { exercise: ex.pushThrough, sets: reps(3, "32X3"), rx: "3" },
+                },
+                {
+                  mode: "one",
+                  level: 5,
+                  exercise: { exercise: ex.pushThrough, sets: reps(5, "32X3"), rx: "5" },
+                },
+              ],
+              notes: [
+                { text: "Coach: level 4 can go bigger" },
+                { text: "Stay tall", members: true },
+              ],
+            },
+          ],
+        },
+        {
+          label: "B",
+          roundsText: "3 rounds, decent rest here",
+          items: [
+            {
+              // For everyone; its levels only a choice of set-up.
+              kind: "levels",
+              label: "B1",
+              exercises: [
+                { exercise: ex.raise, sets: reps(7), rx: "7 to half way, then 7 full reps" },
+              ],
+              levels: [
+                {
+                  mode: "one",
+                  level: 1,
+                  exercise: { exercise: ex.raise, sets: reps(7), rx: "", note: "floor" },
+                },
+                {
+                  mode: "one",
+                  level: 2,
+                  exercise: { exercise: ex.raise, sets: reps(7), rx: "", note: "hanging" },
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: "C",
+          loading:
+            "Pyramid loading: Round 1 = 8 reps, Round 2 = 5 reps, Round 3 = 8 reps\nHeavier as the reps drop",
+          items: [
+            {
+              kind: "all",
+              label: "C1",
+              exercises: [{ exercise: ex.dips, sets: reps(8), rx: "controlled tempo" }],
+            },
+          ],
+        },
+      ],
+    };
+    const id = await create(PROGRAM, {
+      title: "Strength block",
+      kind: "class",
+      guidance: "Coaches only",
+      layout: { weeks: [{ sessions: [session] }] },
+    });
+    await publish(id);
+    await run(
+      "x.programs.assign",
+      { programId: id, classTypeId: strength, startDate: "2027-06-07" },
+      staff(admin),
+    );
+
+    // A TV paired on the desk origin, shown the class's program by staff.
+    const started = await tv("screen.pairStart", {}, false);
+    const screen = await run<{ id: string }>(
+      "screen.pair",
+      { code: String(started.code).toLowerCase(), name: unique("Floor TV") },
+      staff(admin, { desk: DESK }),
+    );
+    expect(await tv("screen.pairPoll", {}, false)).toMatchObject({ state: "paired" });
+    type Page = {
+      label: string;
+      warmup: boolean;
+      rounds: string | null;
+      roundsNote: string | null;
+      loading: { title: string; rounds: { round: number; count: string }[]; note: string } | null;
+      text: string | null;
+      drills: { name: string; rx: string }[];
+      groups: {
+        kind: string;
+        rows: unknown[];
+        movements: {
+          label: string;
+          name: string;
+          kind: string;
+          everyone: { name: string; rx: string }[];
+          levels: {
+            level: number;
+            exercises: { name: string; rx: string; tempo: string }[];
+            alternatives: { name: string; rx: string }[];
+            notes: string[];
+          }[];
+          notes: string[];
+        }[];
+      }[];
+    };
+    const read = async (args: Record<string, unknown>) => {
+      await run("screen.show", { deviceId: screen.id, view: "programs.class", args }, staff(admin));
+      const shown = (await tv("screen.current")).showing as { args: Record<string, unknown> };
+      return (await tv("x.programs.screenClass", shown.args)) as {
+        session: { pages: Page[] } | null;
+      };
+    };
+    const pages =
+      (await read({ date: "2027-06-07", classTypeId: strength, page: 0 })).session?.pages ?? [];
+    expect(pages.map((p) => p.label)).toEqual(["Warm-up", "A", "B", "C"]);
+    expect(pages[0]).toMatchObject({
+      warmup: true,
+      text: "Wrists, shoulders and a light forward fold",
+      drills: [{ name: "Hollow hold", rx: "30 sec" }],
+    });
+
+    // Every level, side by side: together, an alternative ("or"), the tempo; no coach's note.
+    const a = (await read({ date: "2027-06-07", classTypeId: strength, page: 1 })).session
+      ?.pages[1];
+    expect(a).toMatchObject({ rounds: "Approx 4-7 rounds", roundsNote: null });
+    const a1 = a?.groups[0]?.movements[0];
+    expect(a1).toMatchObject({
+      label: "A1",
+      name: "L sit to planche",
+      kind: "levels",
+      notes: ["Stay tall"],
+    });
+    expect(a1?.levels.map((l) => l.level)).toEqual([1, 2, 3, 4, 5]);
+    expect(a1?.levels[0]?.exercises.map((e) => [e.name, e.rx])).toEqual([
+      ["L sit", "8–12 sec"],
+      ["Planche lean", "3 reps · 5 sec hold each"],
+    ]);
+    expect(a1?.levels[2]).toEqual({
+      level: 3,
+      exercises: [{ name: "Pike push through", rx: "× 3", tempo: "32X3", note: "" }],
+      alternatives: [{ name: "L-sit walk up", rx: "", tempo: "", note: "" }],
+      notes: [],
+    });
+
+    // For everyone, with a set-up per level; the rounds and the rest of the line apart.
+    const b = (await read({ date: "2027-06-07", classTypeId: strength, page: 2 })).session
+      ?.pages[2];
+    expect(b).toMatchObject({ rounds: "3 rounds", roundsNote: "decent rest here" });
+    expect(b?.groups.map((g) => [g.kind, g.movements.map((m) => m.kind)])).toEqual([
+      ["all", ["setup"]],
+    ]);
+    expect(b?.groups[0]?.movements[0]?.everyone).toEqual([
+      { name: "Leg raise", rx: "7 to half way, then 7 full reps", tempo: "", note: "" },
+    ]);
+
+    // Loading across rounds, one box each.
+    const c = (await read({ date: "2027-06-07", classTypeId: strength, page: 3 })).session
+      ?.pages[3];
+    expect(c?.loading).toEqual({
+      title: "Pyramid loading",
+      rounds: [
+        { round: 1, count: "8", unit: "reps" },
+        { round: 2, count: "5", unit: "reps" },
+        { round: 3, count: "8", unit: "reps" },
+      ],
+      note: "Heavier as the reps drop",
+    });
   }, 120_000);
 });

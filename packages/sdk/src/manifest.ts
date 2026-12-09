@@ -711,8 +711,10 @@ export const screenViewManifestSchema = z
     label: z.string().min(1).max(60),
     description: z.string().min(10).max(500).optional(),
     block: z.string().min(1).max(80),
+    export: z.string().min(1).max(80),
     read: z.string().min(1).max(40),
     selfSelect: z.literal(true).optional(),
+    over: z.literal(true).optional(),
   })
   .strict();
 export type ScreenViewManifest = z.infer<typeof screenViewManifestSchema>;
@@ -1016,6 +1018,11 @@ export const manifestSchema = z.object({
   deviceRoles: z.record(z.string(), deviceRoleManifestSchema).optional(),
   /** A shipped pack's views a screen can show (ADRs 1030 and 1032). */
   screenViews: z.record(z.string(), screenViewManifestSchema).optional(),
+  /** A shipped pack's page a paired screen draws (stage 83 step 5). */
+  screenPage: z
+    .object({ block: z.string().min(1).max(80), export: z.string().min(1).max(80) })
+    .strict()
+    .optional(),
   /** Tool permissions an admin may grant one by one (ADR 0449). */
   grantable: z.array(z.string().max(80)).max(20).optional(),
   /** A shipped extension's routine mail (ADR 0590). */
@@ -1366,12 +1373,17 @@ export function toManifest(extension: Extension): ExtensionManifest {
                 label: view.label,
                 ...(view.description !== undefined ? { description: view.description } : {}),
                 block: view.block,
+                export: view.export,
                 read: view.read,
                 ...(view.selfSelect ? { selfSelect: true as const } : {}),
+                ...(view.over ? { over: true as const } : {}),
               },
             ]),
           ),
         }
+      : {}),
+    ...(extension.screenPage
+      ? { screenPage: { block: extension.screenPage.block, export: extension.screenPage.export } }
       : {}),
     ...(extension.todayItems && Object.keys(extension.todayItems).length
       ? {
@@ -1875,6 +1887,18 @@ export function screenViewIssues(m: ExtensionManifest): { path: string; message:
   const issues: { path: string; message: string }[] = [];
   const add = (path: string, message: string) => issues.push({ path, message });
   const views = Object.entries(m.screenViews ?? {});
+  if (m.screenPage) {
+    const { block, export: name } = m.screenPage;
+    if (!BLOCK_NAME_RE.test(block) || !block.startsWith(`${m.id}-`) || block.includes("-native-")) {
+      add(
+        "screenPage.block",
+        `"${block}" must be a web block of this pack (${m.id}-<name>, never a native one or another pack's)`,
+      );
+    }
+    if (!COMPONENT_NAME_RE.test(name)) {
+      add("screenPage.export", `"${name}" must be the name of a component (PascalCase)`);
+    }
+  }
   if (views.length > MAX_SCREEN_VIEWS) {
     add("screenViews", `A pack declares at most ${MAX_SCREEN_VIEWS} screen views`);
   }
@@ -1895,6 +1919,9 @@ export function screenViewIssues(m: ExtensionManifest): { path: string; message:
         `${path}.block`,
         `"${view.block}" must be a web block of this pack (${m.id}-<name>, never a native one or another pack's)`,
       );
+    }
+    if (!COMPONENT_NAME_RE.test(view.export)) {
+      add(`${path}.export`, `"${view.export}" must be the name of a component (PascalCase)`);
     }
     const tool = Object.hasOwn(m.tools, view.read) ? m.tools[view.read] : undefined;
     if (!tool) {
@@ -1933,6 +1960,12 @@ export function screenViewIssues(m: ExtensionManifest): { path: string; message:
           `"${permission}" is a staff role's, grantable or restricted: a screen view's read is held by screens only`,
         );
       }
+    }
+    if (view.over && !view.selfSelect) {
+      add(
+        `${path}.over`,
+        "A view runs over another only when the screen may choose it itself: add selfSelect",
+      );
     }
     if (view.selfSelect) {
       const named = [

@@ -1849,6 +1849,11 @@ export interface CoreDeviceTable {
   /** Who set it: a staff user's id, or the screen's own device id (a view it chose itself). */
   showing_by: Defaulted<string | null>;
   showing_at: Defaulted<string | null>;
+  /** Migration 1880: a view running over the one it shows (a timer), kept as `showing` is. */
+  over_view: Defaulted<string | null>;
+  over_args: Defaulted<string | null>;
+  over_by: Defaulted<string | null>;
+  over_at: Defaulted<string | null>;
 }
 
 /** Migration 1630 (stage 83 step 4, ADR 1032): a TV asking to be paired as a screen. */
@@ -1863,6 +1868,21 @@ export interface CoreScreenPairingTable {
   device_id: Defaulted<string | null>;
   paired_by: Defaulted<string | null>;
   paired_at: Defaulted<string | null>;
+}
+
+/**
+ * Migration 1631 (stage 83 step 5): a screen's settings. Its home view and arguments (JSON), its
+ * idle hours (local HH:MM, the business's zone) and the interval a carousel turns at.
+ */
+export interface CoreScreenSettingsTable {
+  device_id: string;
+  home_view: Defaulted<string | null>;
+  home_args: Defaulted<string | null>;
+  idle_from: Defaulted<string | null>;
+  idle_until: Defaulted<string | null>;
+  interval_seconds: Defaulted<number>;
+  updated_by: string;
+  updated_at: string;
 }
 
 /** Migration 1630: wrong pairing codes an admin typed, and their lock-out. */
@@ -5148,6 +5168,7 @@ export interface CoreDatabase {
   core_device_guard: { device_id: string; credential_hash: string };
   core_screen_pairing: CoreScreenPairingTable;
   core_screen_pair_lock: CoreScreenPairLockTable;
+  core_screen_settings: CoreScreenSettingsTable;
   core_agreement_desk_guard: { session_id: string; device_id: string };
   core_agreement_copy: CoreAgreementCopyTable;
   core_agreement_hold: CoreAgreementHoldTable;

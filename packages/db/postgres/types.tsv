@@ -909,6 +909,10 @@ core_device	showing_view	TEXT	text	judgment	a view key (<pack>.<view>), not JSON
 core_device	showing_args	TEXT	jsonb	check-json	
 core_device	showing_by	TEXT	text	kysely-text	
 core_device	showing_at	TEXT	timestamptz	name-instant	
+core_device	over_view	TEXT	text	judgment	a view key (<pack>.<view>), not JSON, as showing_view: the migration comment names the arguments beside it
+core_device	over_args	TEXT	jsonb	judgment	a view's arguments as JSON, as showing_args (migration 1880)
+core_device	over_by	TEXT	text	kysely-text	
+core_device	over_at	TEXT	timestamptz	name-instant	
 core_device_guard	device_id	TEXT	text	kysely-text	
 core_device_guard	credential_hash	TEXT	text	kysely-text	
 core_device_session	id	TEXT	text	kysely-text	
@@ -2384,6 +2388,14 @@ core_screen_pairing	expires_at	TEXT	timestamptz	name-instant
 core_screen_pairing	device_id	TEXT	text	kysely-text	
 core_screen_pairing	paired_by	TEXT	text	kysely-text	
 core_screen_pairing	paired_at	TEXT	timestamptz	name-instant	
+core_screen_settings	device_id	TEXT	text	kysely-text	
+core_screen_settings	home_view	TEXT	text	kysely-text	
+core_screen_settings	home_args	TEXT	jsonb	check-json	
+core_screen_settings	idle_from	TEXT	time	check-time	
+core_screen_settings	idle_until	TEXT	time	check-time	
+core_screen_settings	interval_seconds	INTEGER	bigint	kysely-number	
+core_screen_settings	updated_by	TEXT	text	kysely-text	
+core_screen_settings	updated_at	TEXT	timestamptz	name-instant	
 core_screen_version	id	TEXT	text	kysely-text	
 core_screen_version	kind	TEXT	text	kysely-text	
 core_screen_version	state	TEXT	text	kysely-text	

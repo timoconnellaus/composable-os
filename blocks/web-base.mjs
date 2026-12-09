@@ -47,6 +47,7 @@ export const COMPONENTS = [
   "textarea",
   "toggle",
   "toggle-group",
+  "wall",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */

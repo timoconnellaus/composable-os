@@ -2536,14 +2536,28 @@ time (`showing`: the view and its arguments), which staff with `screens:control`
 (`screen.show`) or, for a view about no one person, the screen itself from its remote
 (`screen.select`). It reads only that view, with exactly those arguments. Not a **Screen** (a
 pack's staff screen in the admin).
-_Avoid_: TV (in code and docs), display, signage, kiosk
+_Avoid_: TV (in code and docs), display, signage (the pack's id, not the screen), kiosk
 
 **Screen view** (stage 83 step 4: ADR 1032)
 What a **Paired screen** can show, declared by a shipped pack (`screenViews`): a label, a web
 block of the pack that draws it, and a read tool of the pack open to `device` only, whose input is
 the view's arguments. `selfSelect` lets the screen choose it itself, and is refused on a view whose
 read names a person.
-_Avoid_: slide (one of the Screens pack's records), channel
+_Avoid_: slide (one of the Signage pack's records), channel
+
+**Slide** (stage 83 step 5: ADR 1032's note of 2026-12-09)
+A record of the Signage pack (`signage.slide`): HTML for a 1920 by 1080 frame, on or off, its place
+in the turn, its first and last days and how long it stays up. Its HTML is checked on every write
+(no script, event attribute, `javascript:` link, frame or form, picture from outside the media
+library or font from outside Google Fonts) and drawn on a **Paired screen** in a sandboxed frame
+under a content security policy, never in the screen's page.
+_Avoid_: page, post, banner
+
+**Signage** (stage 83 step 5)
+The general pack of a business's screens: slides, the menu, message, timer, slides and clock views,
+the page a **Paired screen** draws (its `screenPage`) and the Screens place's control. Its id is
+`signage` because `screens` is a core permission namespace.
+_Avoid_: the Screens pack
 
 **Desk origin** (stage 44 step 6: ADR 0649)
 The host's second hostname, `desk.` before its name (`DESK_HOSTNAME`, set by `cos deploy` on a

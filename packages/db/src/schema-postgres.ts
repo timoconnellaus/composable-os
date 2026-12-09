@@ -1473,6 +1473,10 @@ export interface CoreDeviceTable {
   showing_args: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
   showing_by: ColumnType<string | null, string | null | undefined, string | null>;
   showing_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
+  over_view: ColumnType<string | null, string | null | undefined, string | null>;
+  over_args: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  over_by: ColumnType<string | null, string | null | undefined, string | null>;
+  over_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
 export interface CoreDeviceGuardTable {
@@ -3662,6 +3666,17 @@ export interface CoreScreenPairingTable {
   paired_at: ColumnType<Instant | null, Instant | Date | null | undefined, Instant | Date | null>;
 }
 
+export interface CoreScreenSettingsTable {
+  device_id: string;
+  home_view: ColumnType<string | null, string | null | undefined, string | null>;
+  home_args: ColumnType<JsonValue | null, JsonInput | null | undefined, JsonInput | null>;
+  idle_from: ColumnType<TimeOfDay | null, TimeOfDay | null | undefined, TimeOfDay | null>;
+  idle_until: ColumnType<TimeOfDay | null, TimeOfDay | null | undefined, TimeOfDay | null>;
+  interval_seconds: ColumnType<number, number | undefined, number>;
+  updated_by: string;
+  updated_at: ColumnType<Instant, Instant | Date, Instant | Date>;
+}
+
 export interface CoreScreenVersionTable {
   id: string;
   kind: "web";
@@ -4663,6 +4678,7 @@ export interface PostgresCoreDatabase {
   core_screen_day: CoreScreenDayTable;
   core_screen_pair_lock: CoreScreenPairLockTable;
   core_screen_pairing: CoreScreenPairingTable;
+  core_screen_settings: CoreScreenSettingsTable;
   core_screen_version: CoreScreenVersionTable;
   core_screen_version_file: CoreScreenVersionFileTable;
   core_screen_version_hold: CoreScreenVersionHoldTable;

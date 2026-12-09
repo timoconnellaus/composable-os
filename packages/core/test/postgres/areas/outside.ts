@@ -32,6 +32,7 @@ export const area: PostgresArea = {
     "test/me-portal.test.ts",
     "test/native-redirects.test.ts",
     "test/outside-bounds.test.ts",
+    "test/outside-classes.test.ts",
     "test/outside-erase-scenarios.test.ts",
     "test/outside-erase.test.ts",
     "test/outside-file-bounds.test.ts",

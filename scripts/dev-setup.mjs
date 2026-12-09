@@ -280,6 +280,13 @@ if (devDatabase(process.env) === "postgres") {
       readFileSync(join(root, "packs/dailychecks", file), "utf8"),
     ]),
   );
+  // And Signage (stage 83 step 5), which requires nothing, the same way: the screens on the wall.
+  const signage = Object.fromEntries(
+    ["index.ts", "tools.ts", "slide-html.ts"].map((file) => [
+      file,
+      readFileSync(join(root, "packs/signage", file), "utf8"),
+    ]),
+  );
   // And Content (stage 28), the same way, for its e2e spec.
   const content = Object.fromEntries(
     ["index.ts", "tools.ts"].map((file) => [
@@ -338,6 +345,7 @@ if (devDatabase(process.env) === "postgres") {
     "memberships",
     "rostering",
     "dailychecks",
+    "signage",
     "forms",
     "knowledge",
     "shop",
@@ -378,6 +386,7 @@ if (devDatabase(process.env) === "postgres") {
       { id: "memberships", version: "0.1.0", optional: true, files: memberships },
       { id: "rostering", version: "0.1.0", optional: true, files: rostering },
       { id: "dailychecks", version: "0.1.0", optional: true, files: dailychecks },
+      { id: "signage", version: "0.1.0", optional: true, files: signage },
       { id: "forms", version: "0.1.0", optional: true, files: forms },
       { id: "knowledge", version: "0.1.0", optional: true, files: knowledge },
       { id: "shop", version: "0.1.0", optional: true, files: shop },

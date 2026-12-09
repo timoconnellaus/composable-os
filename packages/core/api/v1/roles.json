@@ -525,6 +525,7 @@
     "programs": "domain",
     "rostering": "general",
     "shop": "general",
+    "signage": "general",
     "ticketing": "general"
   },
   "owner": {

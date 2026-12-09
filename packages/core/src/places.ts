@@ -167,6 +167,7 @@ export const NEUTRAL_PLACE_ICONS: Readonly<Record<string, string>> = Object.free
   team: "contact",
   equipment: "wrench",
   website: "globe",
+  screens: "monitor",
   payments: "credit-card",
   reports: "chart-column",
   settings: "settings",
