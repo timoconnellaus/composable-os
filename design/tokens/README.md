@@ -19,8 +19,11 @@ and `style.list {type: "text"}`, then `biome check --write design/tokens`. Space
 ## The web: `globals.css`
 
 **Names that match: all 32.** Every custom property in `:root` and `.dark` has a Theme role of
-the same name, and in the Composable OS brand every one resolves to the same colour in light and
-in dark (32 of 32; the code's oklch values converted to sRGB).
+the same name. In the Composable OS brand 30 of 32 resolve to the same colour in light and all 32
+in dark (the code's oklch values converted to sRGB). The two that differ in light, since 2026-12-09:
+`muted-foreground` is #686868 (the code: #737373) and `destructive` is #c9000a (the code: #e7000b),
+so that text in them reaches 4.5 to 1 on every ground (design/README.md, Variables). The code has
+not followed yet.
 
 `background`, `foreground`, `card`, `card-foreground`, `popover`, `popover-foreground`, `primary`, `primary-foreground`, `secondary`, `secondary-foreground`, `muted`, `muted-foreground`, `accent`, `accent-foreground`, `destructive`, `border`, `input`, `ring`, `success`, `chart-1`, `chart-2`, `chart-3`, `chart-4`, `chart-5`, `sidebar`, `sidebar-foreground`, `sidebar-primary`, `sidebar-primary-foreground`, `sidebar-accent`, `sidebar-accent-foreground`, `sidebar-border`, `sidebar-ring`.
 

@@ -187,6 +187,15 @@ async function renderPart(
 /** A CSS colour as sRGB hex (#rrggbb, or #rrggbbaa when see-through), as the design writes it. */
 function hex(color: string): string | null {
   if (!color || color === "transparent") return null;
+  // An rgb() colour is read as it is written: a canvas rounds a see-through one's channels.
+  const rgb = color.match(/^rgba?\(([\d.]+),? ([\d.]+),? ([\d.]+)(?:,? \/? ?([\d.]+%?))?\)$/);
+  if (rgb) {
+    const [r, g, b] = [rgb[1], rgb[2], rgb[3]].map((x) => Math.round(Number(x)));
+    const alpha = rgb[4] === undefined ? 1 : rgb[4].endsWith("%") ? Number.parseFloat(rgb[4]) / 100 : Number(rgb[4]);
+    if (!alpha) return null;
+    const to = (x: number) => x.toString(16).padStart(2, "0");
+    return `#${to(r ?? 0)}${to(g ?? 0)}${to(b ?? 0)}${alpha < 1 ? to(Math.round(alpha * 255)) : ""}`;
+  }
   const canvas = document.createElement("canvas");
   canvas.width = 1;
   canvas.height = 1;

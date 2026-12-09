@@ -406,6 +406,14 @@
           "hex": "#737373"
         }
       },
+      "550": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.40784314274787903, 0.40784314274787903, 0.40784314274787903],
+          "hex": "#686868"
+        }
+      },
       "600": {
         "$type": "color",
         "$value": {
@@ -544,6 +552,14 @@
       }
     },
     "indigo": {
+      "400": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.5058823823928833, 0.5490196347236633, 0.9725490212440491],
+          "hex": "#818cf8"
+        }
+      },
       "500": {
         "$type": "color",
         "$value": {
@@ -1082,6 +1098,14 @@
           "colorSpace": "srgb",
           "components": [0.8627451062202454, 0.14901961386203766, 0.14901961386203766],
           "hex": "#dc2626"
+        }
+      },
+      "550": {
+        "$type": "color",
+        "$value": {
+          "colorSpace": "srgb",
+          "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+          "hex": "#c9000a"
         }
       },
       "600": {
@@ -1661,11 +1685,25 @@
           "value": 28.0
         }
       },
+      "40": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 40.0
+        }
+      },
       "48": {
         "$type": "dimension",
         "$value": {
           "unit": "px",
           "value": 48.0
+        }
+      },
+      "64": {
+        "$type": "dimension",
+        "$value": {
+          "unit": "px",
+          "value": 64.0
         }
       },
       "8-5": {
@@ -2097,6 +2135,92 @@
       "$type": "color",
       "$value": "{Base.amber.530}"
     },
+    "brand-image": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Composable OS": "picture",
+            "Ghetto Movement": "none",
+            "Gym": "none",
+            "Tradies": "none"
+          },
+          "type": "string"
+        }
+      },
+      "$value": "picture"
+    },
+    "brand-radius": {
+      "card": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.corner.12}",
+              "Ghetto Movement": "{Base.corner.4}",
+              "Gym": "{Base.corner.12}",
+              "Tradies": "{Base.corner.12}"
+            }
+          }
+        },
+        "$type": "dimension",
+        "$value": "{Base.corner.12}"
+      },
+      "lg": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.corner.10}",
+              "Ghetto Movement": "{Base.corner.4}",
+              "Gym": "{Base.corner.10}",
+              "Tradies": "{Base.corner.10}"
+            }
+          }
+        },
+        "$type": "dimension",
+        "$value": "{Base.corner.10}"
+      },
+      "md": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.corner.8}",
+              "Ghetto Movement": "{Base.corner.4}",
+              "Gym": "{Base.corner.8}",
+              "Tradies": "{Base.corner.8}"
+            }
+          }
+        },
+        "$type": "dimension",
+        "$value": "{Base.corner.8}"
+      },
+      "sm": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.corner.6}",
+              "Ghetto Movement": "{Base.corner.2}",
+              "Gym": "{Base.corner.6}",
+              "Tradies": "{Base.corner.6}"
+            }
+          }
+        },
+        "$type": "dimension",
+        "$value": "{Base.corner.6}"
+      },
+      "xl": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.corner.14}",
+              "Ghetto Movement": "{Base.corner.6}",
+              "Gym": "{Base.corner.14}",
+              "Tradies": "{Base.corner.14}"
+            }
+          }
+        },
+        "$type": "dimension",
+        "$value": "{Base.corner.14}"
+      }
+    },
     "button-radius": {
       "$extensions": {
         "ai.storyteller.figcraft": {
@@ -2181,6 +2305,20 @@
         },
         "$type": "color",
         "$value": "{Base.grey.900}"
+      },
+      "chart-1": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.blue.500}",
+              "Ghetto Movement": "{Base.indigo.400}",
+              "Gym": "{Base.indigo.400}",
+              "Tradies": "{Base.blue.500}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.blue.500}"
       },
       "foreground": {
         "$extensions": {
@@ -2746,6 +2884,20 @@
         "$type": "color",
         "$value": "{Base.grey.200}"
       },
+      "chart-1": {
+        "$extensions": {
+          "ai.storyteller.figcraft": {
+            "modes": {
+              "Composable OS": "{Base.orange.500}",
+              "Ghetto Movement": "{Base.indigo.500}",
+              "Gym": "{Base.indigo.500}",
+              "Tradies": "{Base.orange.500}"
+            }
+          }
+        },
+        "$type": "color",
+        "$value": "{Base.orange.500}"
+      },
       "foreground": {
         "$extensions": {
           "ai.storyteller.figcraft": {
@@ -2792,7 +2944,7 @@
         "$extensions": {
           "ai.storyteller.figcraft": {
             "modes": {
-              "Composable OS": "{Base.grey.500}",
+              "Composable OS": "{Base.grey.550}",
               "Ghetto Movement": "{Base.grey.600}",
               "Gym": "{Base.navy.500}",
               "Tradies": "{Base.stone.600}"
@@ -2800,7 +2952,7 @@
           }
         },
         "$type": "color",
-        "$value": "{Base.grey.500}"
+        "$value": "{Base.grey.550}"
       },
       "native": {
         "buttonBorder": {
@@ -3144,7 +3296,7 @@
         "$extensions": {
           "ai.storyteller.figcraft": {
             "modes": {
-              "Composable OS": "{Base.grey.500}",
+              "Composable OS": "{Base.grey.550}",
               "Ghetto Movement": "{Base.grey.400}",
               "Gym": "{Base.navy.400}",
               "Tradies": "{Base.stone.400}"
@@ -3152,7 +3304,7 @@
           }
         },
         "$type": "color",
-        "$value": "{Base.grey.500}"
+        "$value": "{Base.grey.550}"
       },
       "transparent": {
         "$extensions": {
@@ -3210,6 +3362,20 @@
         "$type": "color",
         "$value": "{Base.orange.700}"
       }
+    },
+    "section-head-size": {
+      "$extensions": {
+        "ai.storyteller.figcraft": {
+          "modes": {
+            "Composable OS": "{Base.text.16}",
+            "Ghetto Movement": "{Base.text.20}",
+            "Gym": "{Base.text.16}",
+            "Tradies": "{Base.text.16}"
+          }
+        }
+      },
+      "$type": "dimension",
+      "$value": "{Base.text.16}"
     }
   },
   "Radius": {
@@ -3218,21 +3384,25 @@
         "modes": ["Mode 1"]
       }
     },
+    "radius-card": {
+      "$type": "dimension",
+      "$value": "{Brand.brand-radius.card}"
+    },
     "radius-lg": {
       "$type": "dimension",
-      "$value": "{Base.corner.10}"
+      "$value": "{Brand.brand-radius.lg}"
     },
     "radius-md": {
       "$type": "dimension",
-      "$value": "{Base.corner.8}"
+      "$value": "{Brand.brand-radius.md}"
     },
     "radius-sm": {
       "$type": "dimension",
-      "$value": "{Base.corner.6}"
+      "$value": "{Brand.brand-radius.sm}"
     },
     "radius-xl": {
       "$type": "dimension",
-      "$value": "{Base.corner.14}"
+      "$value": "{Brand.brand-radius.xl}"
     }
   },
   "Theme": {
@@ -3502,13 +3672,13 @@
       "$extensions": {
         "ai.storyteller.figcraft": {
           "modes": {
-            "Dark": "{Base.blue.500}",
-            "Light": "{Base.orange.500}"
+            "Dark": "{Brand.dark.chart-1}",
+            "Light": "{Brand.light.chart-1}"
           }
         }
       },
       "$type": "color",
-      "$value": "{Base.orange.500}"
+      "$value": "{Brand.light.chart-1}"
     },
     "chart-2": {
       "$extensions": {
@@ -3563,12 +3733,12 @@
         "ai.storyteller.figcraft": {
           "modes": {
             "Dark": "{Base.red.400}",
-            "Light": "{Base.red.500}"
+            "Light": "{Base.red.550}"
           }
         }
       },
       "$type": "color",
-      "$value": "{Base.red.500}"
+      "$value": "{Base.red.550}"
     },
     "destructive-10": {
       "$description": "destructive/10 (Tailwind opacity modifier)",
@@ -3584,8 +3754,8 @@
             "Light": {
               "alpha": 0.10000000149011612,
               "colorSpace": "srgb",
-              "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-              "hex": "#e7000b"
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
             }
           }
         }
@@ -3594,8 +3764,8 @@
       "$value": {
         "alpha": 0.10000000149011612,
         "colorSpace": "srgb",
-        "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-        "hex": "#e7000b"
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
       }
     },
     "destructive-20": {
@@ -3612,8 +3782,8 @@
             "Light": {
               "alpha": 0.20000000298023224,
               "colorSpace": "srgb",
-              "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-              "hex": "#e7000b"
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
             }
           }
         }
@@ -3622,8 +3792,8 @@
       "$value": {
         "alpha": 0.20000000298023224,
         "colorSpace": "srgb",
-        "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-        "hex": "#e7000b"
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
       }
     },
     "destructive-30": {
@@ -3639,8 +3809,8 @@
             "Light": {
               "alpha": 0.30000001192092896,
               "colorSpace": "srgb",
-              "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-              "hex": "#e7000b"
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
             }
           }
         }
@@ -3649,8 +3819,8 @@
       "$value": {
         "alpha": 0.30000001192092896,
         "colorSpace": "srgb",
-        "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-        "hex": "#e7000b"
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
       }
     },
     "destructive-40": {
@@ -3667,8 +3837,8 @@
             "Light": {
               "alpha": 0.4000000059604645,
               "colorSpace": "srgb",
-              "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-              "hex": "#e7000b"
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
             }
           }
         }
@@ -3677,8 +3847,8 @@
       "$value": {
         "alpha": 0.4000000059604645,
         "colorSpace": "srgb",
-        "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-        "hex": "#e7000b"
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
       }
     },
     "destructive-5": {
@@ -3694,8 +3864,8 @@
             "Light": {
               "alpha": 0.05000000074505806,
               "colorSpace": "srgb",
-              "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-              "hex": "#e7000b"
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
             }
           }
         }
@@ -3704,8 +3874,8 @@
       "$value": {
         "alpha": 0.05000000074505806,
         "colorSpace": "srgb",
-        "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-        "hex": "#e7000b"
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
       }
     },
     "destructive-60": {
@@ -3722,8 +3892,8 @@
             "Light": {
               "alpha": 0.6000000238418579,
               "colorSpace": "srgb",
-              "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-              "hex": "#e7000b"
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
             }
           }
         }
@@ -3732,8 +3902,8 @@
       "$value": {
         "alpha": 0.6000000238418579,
         "colorSpace": "srgb",
-        "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-        "hex": "#e7000b"
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
       }
     },
     "destructive-90": {
@@ -3750,8 +3920,8 @@
             "Light": {
               "alpha": 0.8999999761581421,
               "colorSpace": "srgb",
-              "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-              "hex": "#e7000b"
+              "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+              "hex": "#c9000a"
             }
           }
         }
@@ -3760,8 +3930,8 @@
       "$value": {
         "alpha": 0.8999999761581421,
         "colorSpace": "srgb",
-        "components": [0.9058823585510254, 0.0, 0.04313725605607033],
-        "hex": "#e7000b"
+        "components": [0.7882353067398071, 0.0, 0.03921568766236305],
+        "hex": "#c9000a"
       }
     },
     "destructive-focus-bg": {

@@ -5,7 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -39,11 +39,15 @@ export function readDocument(file = LIBRARY) {
 export function readLinks(file = CHECKS) {
   const checks = JSON.parse(readFileSync(file, "utf8"));
   checks.connect = {};
+  // Every repository link of a part, by file: the two files must not disagree about one.
+  checks.connectFrom = {};
   for (const path of CONNECT) {
     if (!existsSync(path)) continue;
     for (const link of JSON.parse(readFileSync(path, "utf8")).links ?? []) {
-      if ((link.language ?? "react") === "react" || link.source)
+      if ((link.language ?? "react") === "react" || link.source) {
         checks.connect[link.component] ??= link;
+        (checks.connectFrom[link.component] ??= []).push({ link, file: basename(path) });
+      }
     }
   }
   return checks;
@@ -164,7 +168,14 @@ export function linkOf(part, links) {
     fromLibrary?.startsWith("apps/") && fromRepo && !fromRepo.startsWith("apps/"),
   );
   if (moved) found.length = 0;
-  if (fromRepo) found.push({ ref: fromRepo, from: "figcraft.connect.json" });
+  // Each repository file's link, so that two files that disagree are a problem as well.
+  const fromFiles = links.connectFrom?.[part.name] ?? [];
+  if (fromFiles.length)
+    for (const { link, file } of fromFiles) {
+      const ref = codeLinkRef(link);
+      if (ref) found.push({ ref, from: file });
+    }
+  else if (fromRepo) found.push({ ref: fromRepo, from: "figcraft.connect.json" });
   if (links.designOnly?.[part.name]) found.push({ ref: "design-only", from: "parts-checks.json" });
   const refs = [...new Set(found.map((f) => f.ref))];
   return {

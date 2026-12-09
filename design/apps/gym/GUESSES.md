@@ -116,11 +116,23 @@ draw these on top; each is platform work or a pack change, not built.
    and lift.
 8. **Publishing changes to a running program** from a named week, leaving logged sets as they are.
 9. **Training type and body area on an exercise,** which every chart here counts by.
-10. **The intended balance:** a share for each training type, for the gym and for a class type.
+10. **The intended balance:** a level (none, light, some, main) for each training type and body
+    area, for the gym and for a class type.
 11. **Goals.** A member's goal, measured by a progression step, an assessment or a lift, set with a
     coach or by the member.
 12. **Coverage, member profiles and the coaches' view** are reports over the above. None exists.
 13. **Charts in the product.** The chart parts are designed in the library and not built.
+14. **Radar, heat and line charts** (`RadarChart`, `HeatCell`, a line over `BarChart`): designed,
+    not built.
+15. **Reports the pictures add:** classes and programs that fit a member's goals, a member's step
+    changes over time, members' goals against classes a week, results by program, who to develop
+    or hire, and the assistant checking a draft against the balance and the class's goals.
+16. **Progress photos** (stage 93 step 3a, specified, not built): private photo storage with no
+    public address, visibility photo by photo (the member, and the coaches a photo is shared
+    with), deletion for good with no Trash, a "photo" kind of assessment result that writes no
+    result row, a member's upload, and a coach's camera that sends at once and keeps nothing.
+17. **A phone size for the web controls** (`size=touch`, 44 high; `icon-touch` for an icon button):
+    in the library, not in the built parts.
 
 Guessed for the pictures: the nine training types and five body areas, the gym's intended shares,
 and every number in the charts.

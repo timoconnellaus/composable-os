@@ -13,6 +13,15 @@ A frame the owner has agreed is the design its screen must match (U33 in
 | `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, when the cards in a row differ in height, when a set's variants are copies of one another, when a product file carries another product's words, when a screen differs from its product's story (a person the story lacks, a phone clock before a time the screen calls today, a group whose count is not its rows), when a phone screen's table or tab strip runs off its side, and when a file has a broken library link or an update it has not accepted. |
 | `tools/overlaps.mjs` | Fails when screens or sections on a page overlap, sit closer than 16 with their names, or hang outside their section. Reads the files directly, needs no FigCraft, and runs in `pnpm lint`, so an overlapping page cannot be committed past the lint |
 | `tools/cutoff.mjs` | Fails when a screen's content runs past its edge: a desktop or tablet screen grows to its content; a phone may run off at the bottom only. Needs FigCraft to lay the screens out, so `check.mjs` runs it (about a minute a file), not `pnpm lint` |
+| `tools/doc.mjs` | What the checks below share: reading a file's document.json from a copy (other sessions write the files), its screens, texts and parts, and running steps in FigCraft on a copy that is never saved |
+| `tools/names.mjs` | Fails when a layer in a screen or a part has a name that says nothing: "Frame 12", "Group", "cell-1", "Rectangle", a single letter. Reads the files directly and runs in `pnpm lint` |
+| `tools/leftovers.mjs` | Fails on what is left over in a screen: a hidden layer no property shows, a slot's sample content hidden instead of replaced, an empty frame or section, and an instance whose part is gone. Runs in `pnpm lint` |
+| `tools/dark.mjs` | Fails when a staff area has no dark screen, desktop and phone, or a "… · dark" screen has lost its light screen or is not set to Theme Dark. Runs in `pnpm lint` |
+| `tools/words.mjs` | Fails on dates, times and money written another way than the house: ISO or numeric dates, 24-hour times, and one amount written both "$65" and "$65.00" (a price a week beside an amount charged is allowed). Runs in `pnpm lint` |
+| `tools/pictures.mjs` | Fails when a screen has no picture or a picture has no screen (`pnpm lint`); with `--stale` (`check.mjs`) it renders every screen and fails a picture that differs from it |
+| `tools/textfit.mjs` | Fails when text is cut short with room beside it, or runs out of its box, as FigCraft lays it out. Runs from `check.mjs` |
+| `tools/contrast.mjs` | Fails text below WCAG AA (4.5 to 1, or 3 to 1 at 18 px or bold 14 px) on what it sits on, in the theme each screen is drawn in. Runs from `check.mjs` |
+| `tools/targets.mjs` | Fails a control on a phone screen (440 wide or less) that is not at its phone size (`size=touch`) or is smaller than 44 by 44, one line for each part. Runs from `check.mjs` |
 | `tools/componentize.mjs` | Makes the parts a product file draws three times or more into components on its Components page, and swaps each for an instance. It refuses a part if any pixel of a screen changes |
 | `tools/slot-parts.mjs` | Merges components that are one part with different contents (a day's visits, a pane's buttons) into one component with a slot, and swaps every one over. It refuses if a screen's picture changes by more than an edge's shade; `--accept` takes a change that is meant and lists the screens; `--main-id` swaps them to a component that exists, such as the library's `TileRow` |
 | `tools/one-shell.mjs` | Turns a shell drawn as a set of whole-shell variants into one component, with a set for each slot whose content changes, and swaps every screen over. It refuses if a screen's picture changes |
@@ -53,12 +62,34 @@ A frame the owner has agreed is the design its screen must match (U33 in
   sized to fit. `node design/check.mjs` now compares the frames inside every section too, each
   with the strip above it where its name is drawn.
 - **Charts.** A chart is drawn from the library's chart parts (`Bar`, `Tick`, `MeasureRow`,
-  `BarColumn`, `BarChart`, `BarCell`, `LegendKey`) and follows the `dataviz` skill: the form is
+  `BarColumn`, `BarChart`, `BarCell`, `HeatCell`, `RadarChart`, `LegendKey`) and follows the `dataviz` skill: the form is
   chosen before the colour; one colour, the theme's `chart-1`, which follows the brand in light and
   dark; the dark ink only for "now" or "all"; a reference is a tick or a grey bar, never a second
   colour; a bar starts at zero; no second axis, no grid, no 3-D; a key when a chart has two series
   or a tick; words and numbers in the text colours. Red stays for a fault. Charts sit on their own
-  view or page (the gym's Picture view), not beside a form.
+  view or page (the gym's Picture view), not beside a form. Where the shape is what is read (a
+  program, a person or a coach against a balance), a `RadarChart` leads and the bars or table sit
+  under it as detail; the actual shape is filled `chart-1`, what it is held against is a dashed ink
+  outline, an earlier period a solid outline in `chart-2` (grey is lost under the filled shape). A second measure on a bar chart is an ink line over the
+  columns with its own numbers (`BarChart`'s overlay), never a second axis. A chart's shapes and
+  lines are a component of the product file (the gym's "Chart shapes"), so a screen holds instances
+  only.
+- **On a phone screen (440 wide or less) every control uses its phone size.** The web parts are
+  drawn at desktop size (a button 36, a tab 34, a small select 32, a tick box 16). Each has
+  `size=touch` beside it, 44 high, and an icon button `size=icon-touch`, 44 by 44: `Button`,
+  `Input`, `SelectTrigger`, `Textarea`, `Toggle`, `ToggleGroupItem`, `TabsTrigger`, `RecordTab`,
+  `Checkbox`, `Switch` and `ToastAction`. For `Checkbox`, `Switch` and `ToastAction` the box that is
+  pressed grows and the drawing stays as it is. A control is never set to 44 by hand, which the
+  code cannot follow; a control a shell draws is set once in the shell. The library's own phone
+  parts (`TopBar`, `PageHeader`, `RecordHeader`, `PlaceTabs`, `MessageDraft`, `AppHeader`,
+  `SiteHeader`, at their phone breakpoint) already hold the phone size. `tools/targets.mjs` fails a
+  phone screen with a control that has a phone size and does not use it, or that is under 44 by 44.
+  The code has one size: a phone size for the built parts is still to do.
+- **Red words are `destructive`.** It reaches 4.5 to 1 on every ground of every brand, light and
+  dark (Variables, below), so there is no second red for words: `destructive-ink` was folded into
+  it on 2026-12-09.
+- **What a role does not see is a property of the shell, not a hidden layer.** The gym shell's
+  `businessItems` takes Payments, Reports and Settings out of the sidebar for the front desk.
 - **A phone header's title wraps before it pushes the action off the screen.** At 320 wide the
   gym's program title ran under its Publish button (2026-12-09). The cause: `PageHeader` at phone
   width kept the title on one line. The part now has `longTitle`: set it on a phone header whose
@@ -148,6 +179,41 @@ do not use Display on a layer inside a component.
 
 Applying a text style clears a layer's OpenType features. Set tabular figures again afterwards
 (`text.setFeatures {features: {tnum: true}}`).
+
+### Text colours reach 4.5 to 1 (2026-12-09)
+
+`tools/contrast.mjs` failed 106 texts in the library and 15 in the product files. The cause was
+two roles, not the screens, so the roles changed:
+
+- **`muted-foreground` and `topbar-muted-foreground`, Composable OS, light:** `grey/500` (#737373)
+  to the new `grey/550` (#686868). #737373 is 4.74 on white and 4.34 on `muted` (#F5F5F5), where
+  avatars, kbd, chips and table heads put it. #686868 is 4.5 or more on every ground the brand has,
+  the red tints included. The other brands' muted greys already passed.
+- **`destructive`, light, every brand:** `red/500` (#E7000B) to the new `red/550` (#C9000A).
+  #E7000B is 4.3 on `muted` for Tradies and Gym and 3.6 on Ghetto Movement's `destructive-10`.
+  #C9000A is the lightest red of that hue that reaches 4.5 on every brand's `background`, `card`,
+  `muted`, `accent`, `secondary`, `warning-bg` and the `destructive-5` and `-10` tints.
+  `native/danger` and the `destructive-N` tints follow it; `button-destructive-bg` keeps `red/500`.
+- Dark was checked the same way, each brand's `muted-foreground` and `destructive` against each
+  ground, and nothing failed, so dark is unchanged.
+- `Alert`'s destructive description was `muted-foreground` at 90%, which no grey that light can
+  carry. It is at 100% now, as the other levels are.
+
+The code has not followed: `globals.css` still has the old `--muted-foreground` and
+`--destructive` for light (`tokens/README.md`). A new text colour is checked against every ground
+of every brand, light and dark, before it is a role.
+
+### A control's target on a phone is 44 by 44
+
+`tools/targets.mjs` measures the box of the part. A control that looks smaller keeps its look and
+grows its box:
+
+- `SheetClose` and `DialogClose` are 44 by 44 with the 16 cross (`mark`) in the middle; `Sheet`,
+  `Dialog` and `CommandDialog` place them 2 from the corner, so the cross is where it was.
+- `TopBar` `breakpoint=phone`: the menu button and the bell are 44 by 44. The bar's left padding
+  and gap went to 0 and its right padding to 12, so each icon and the name are where they were.
+- Every other web control has `size=touch` (Rules, above): the drawing is 44 high, except
+  `Checkbox`, `Switch` and `ToastAction`, whose box grows around the same drawing.
 
 ## Themes
 
@@ -301,7 +367,8 @@ one for each flow, stay beside them until the owner removes them.
   high, never a shorter part of their own: a day away says what it is and how long ("At TAFE", "All
   day"). A chip that needs attention in a grid row drops its third line (`hasWhat` off) and carries
   that fact on its first. A cell with no shift takes `empty`, not a gap. The check compares the
-  cards in the cells of a grid row by height whatever part each is, and fails a cell with none.
+  cards in the cells of a grid row by height whatever part each is, and fails a cell with none. A chart's legend is not a grid: a row
+  of `LegendKey` is left out of the check, and nothing else is.
 - A screen's shell is as tall as the screen: a shell shorter than its frame cuts the page off
   inside a frame that looks long enough.
 - A variant exists only where a component's own structure changes, such as desktop and phone. State
@@ -502,7 +569,13 @@ not at all; each step prints its result (a created layer's id) as a line of JSON
 - A new app file adds the library first: `library.add {path: "design/library.figcraft"}`, then
   `library.place` or `library.import` for each component, and `library.setVariableMode` for dark.
 - After a change to the library: `codeConnect.export {path: "design/figcraft.connect.json"}` and
-  `library.publish`. App files take the change with `library.acceptUpdates`. A product's shell
+  `library.publish`. App files take the change with `library.acceptUpdates`, which gives the layers
+  of each changed part their library names back: put the product's word keys back with
+  `node design/tools/keys.mjs <file>` (or do both with `keys.mjs --accept <file>`). The names are
+  kept in `design/apps/<product>/keys.json`; after naming a new layer, `keys.mjs --save <file>`. The
+  update also drops a picture a screen put in a part's layer (a Photo's picture): `--save` records
+  those too and every run puts a lost one back. `keys.mjs --check` lists nothing after `--save`. An
+  icon button's label has no layer, so its instance carries the key. A product's shell
   file takes it first and is published again, then every flow file. `codeConnect.export` writes every
   link in the file: the `Native / …` ones go to `design/figcraft.native.connect.json` and the rest
   to `design/figcraft.connect.json`. Other files use the component, property and slot names, so

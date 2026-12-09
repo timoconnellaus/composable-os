@@ -62,6 +62,22 @@ const cutRun = spawnSync(
   { stdio: "inherit" },
 );
 if (cutRun.status !== 0) process.exitCode = 1;
+// Then the checks that need laid-out sizes or rendered colours, so FigCraft, and so run here: text
+// cut with room to spare, contrast in light and dark, phone tap targets, and pictures that no
+// longer show their screen (pictures.mjs without --stale runs in pnpm lint).
+for (const [tool, ...flags] of [
+  ["textfit.mjs"],
+  ["contrast.mjs"],
+  ["targets.mjs"],
+  ["pictures.mjs", "--stale"],
+]) {
+  const toolRun = spawnSync(
+    process.execPath,
+    [new URL(`./tools/${tool}`, import.meta.url).pathname, ...flags, ...process.argv.slice(2)],
+    { stdio: "inherit" },
+  );
+  if (toolRun.status !== 0) process.exitCode = 1;
+}
 
 const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const root = new URL(".", import.meta.url).pathname;
@@ -245,7 +261,9 @@ function unevenRows(file) {
  * cell with no card counts as a different height. A shift and a day away in one week row are two parts and must still be one height. A row
  * where a cell stacks several cards is a column of a calendar and grows with what it holds. A layer
  * an instance brings takes its layout and its height from the component when it has none of its
- * own. Returns "page / screen / row: grid cells (heights)".
+ * own. A chart's legend is not a grid: a row of LegendKey holds each series' own mark (a bar's
+ * swatch, a dashed line), which are not cards, and is left out. Returns
+ * "page / screen / row: grid cells (heights)".
  */
 function unevenGridRows(file) {
   const { pages, nodes } = documentOf(file);
@@ -283,7 +301,11 @@ function unevenGridRows(file) {
         new Set(cells.map((cell) => Math.round(cell.transform?.[5] ?? 0))).size === 1;
       const samePart = new Set(cells.map((cell) => cell.kind.component)).size === 1;
       const cards = cells.map((cell) => cardsIn(cell.id));
-      if (sameLine && samePart && cards.every((held) => held.length < 2)) {
+      const part = nodes[cells[0].kind.component];
+      const legend =
+        (nodes[part?.parent]?.type === "componentSet" ? nodes[part.parent].name : part?.name) ===
+        "LegendKey";
+      if (sameLine && samePart && !legend && cards.every((held) => held.length < 2)) {
         // A cell with no card beside cells that hold one is a gap in the grid: it takes the
         // part's empty kind.
         const heights = cards.map(([card]) =>
@@ -731,7 +753,7 @@ if (problems.length > 0) {
 if (behind.length > 0) {
   console.error(behind.join("\n"));
   console.error(
-    "\nAccept the library's updates in each file (library.acceptUpdates), or mend the link.",
+    "\nAccept the library's updates in each file and put its word keys back (node design/tools/keys.mjs --accept <file>), or mend the link.",
   );
 }
 if (uneven.length > 0) {

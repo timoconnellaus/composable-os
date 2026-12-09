@@ -24,6 +24,7 @@ import {
   designLook,
   openHarness,
   propsFor,
+  boxOf,
   rest,
   textsOf,
 } from "./parts-render.mjs";
@@ -90,7 +91,7 @@ for (const { part, link } of linked) {
       skipped++;
       continue;
     }
-    const design = designLook(library, variant.id, {});
+    const design = designLook(library, boxOf(library.nodes, variant.id, link.entry), {});
     const result = await harness
       .render({
         ref: link.ref,
@@ -222,10 +223,16 @@ function colour(kind, d, codeValue, native) {
   return kind + " " + designSide + " in design, " + codeSide + " in code";
 }
 
-function compare(d, c, native) {
+function compare(d, measured, native) {
+  let c = measured;
   const out = [];
   const add = (x) => x && out.push(x);
   add(colour("fill", d.fill, c.fill, native));
+  // A stroke outside the box is the code's ring, where the code draws no border.
+  if (d.stroke?.align === "outside" && !c.border.some((w) => w > 0) && c.outerRing) {
+    const w = c.outerRing.width;
+    c = { ...c, border: [w, w, w, w], borderColor: c.outerRing.color };
+  }
   if (d.stroke) {
     const sides = c.border.filter((w) => w > 0);
     if (!sides.length)

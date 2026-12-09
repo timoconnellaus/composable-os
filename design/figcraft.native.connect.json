@@ -479,10 +479,10 @@
       "component": "Native / Scrim",
       "importPath": "./native-base/sheet.tsx",
       "language": "react",
-      "name": "Sheet",
-      "notes": "The scrim is drawn by Sheet.",
+      "name": "Scrim",
+      "notes": "What dims the screen behind a sheet; Sheet draws it.",
       "source": "blocks/native-base/sheet.tsx",
-      "template": "<Sheet open … />"
+      "template": "<Scrim onPress={…} />"
     },
     {
       "component": "Native / SearchField",
@@ -545,9 +545,10 @@
       "component": "Native / Sheet",
       "importPath": "./native-base/sheet.tsx",
       "language": "react",
-      "name": "Sheet",
+      "name": "SheetPanel",
       "source": "blocks/native-base/sheet.tsx",
-      "template": "<Sheet open title={title} onClose={…}>…</Sheet>"
+      "template": "<SheetPanel title={title}>…</SheetPanel>",
+      "notes": "The sheet itself; Sheet draws it over a Scrim in a Modal."
     },
     {
       "component": "Native / StatusBar",

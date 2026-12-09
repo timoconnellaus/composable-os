@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: theme.color.onPrimary,
   },
-  kicker2: { color: theme.color.chromeText },
+  kicker2: { color: theme.color.onImage },
   title: {
     alignSelf: "stretch",
     fontFamily: theme.font.family,
@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     color: theme.color.onPrimary,
   },
-  title2: { color: theme.color.chromeText },
+  title2: { color: theme.color.onImage },
   line: {
     alignSelf: "stretch",
     fontFamily: theme.font.family,
@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: theme.color.onPrimary,
   },
-  line2: { color: theme.color.chromeText },
+  line2: { color: theme.color.onImage },
 });
 
 // @end generated

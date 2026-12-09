@@ -26,7 +26,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "no
 import { join } from "node:path";
 import { LIBRARY, ROOT, readCode } from "./parts-lib.mjs";
 import { checkLinks } from "./parts-links.mjs";
-import { openHarness, propsFor, rest, textsOf } from "./parts-render.mjs";
+import { boxOf, openHarness, propsFor, rest, textsOf } from "./parts-render.mjs";
 
 const FIGCRAFT =
   process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
@@ -72,7 +72,7 @@ for (const { part, link } of linked) {
       problems.push(label + ": not drawn: " + plan.why);
       continue;
     }
-    todo.push({ part, link, c, variant: v, plan, label });
+    todo.push({ part, link, c, variant: v, plan, label, box: boxOf(library.nodes, variant.id, link.entry) });
   }
 }
 
@@ -167,13 +167,13 @@ for (let i = 0; i < taken.length; i += 100) {
       batch.flatMap((t) => [
         {
           command: "inspect.compare",
-          params: { id: t.variant.id, path: t.path, density: 2, tolerance: CHANNEL },
+          params: { id: t.box, path: t.path, density: 2, tolerance: CHANNEL },
         },
         {
           command: "file.export",
           // Its own box, as the photograph is the element's: a shadow or an outside stroke is cut off.
           params: {
-            ids: [t.variant.id],
+            ids: [t.box],
             path: designPath(t),
             scale: 2,
             format: "png",
