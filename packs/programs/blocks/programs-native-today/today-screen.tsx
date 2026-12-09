@@ -83,8 +83,8 @@ export function trainingProps(
       onPress: () => onOpen(s),
     })),
     detail4: plural(done, "session") + " done",
-    // The host does not say who programs the member yet (x.programs.today has no coach).
-    coachName: "Your coach",
+    // Who assigned the member's program (x.programs.today); none named, their coach.
+    coachName: today?.coachName ?? "Your coach",
     historyPress: onHistory,
     progressPress: onProgress,
   };
