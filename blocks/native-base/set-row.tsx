@@ -148,7 +148,8 @@ export function SetRow({
       tickPress={{
         accessibilityRole: "checkbox",
         accessibilityLabel: tickLabel,
-        "aria-checked": look.state === "done", "aria-disabled": !onTick,
+        "aria-checked": look.state === "done",
+        "aria-disabled": !onTick,
         disabled: !onTick,
         onPress: onTick,
       }}

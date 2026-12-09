@@ -213,7 +213,6 @@ function rowHandler(ctx, row, attr, element, type) {
   return `${row.item}.${field}`;
 }
 
-
 /**
  * A list's rows (lists.mjs): the row drawn for each item of its prop, known by the item's id. A row
  * of one part takes the key; a row of several layers is a fragment that does.

@@ -1715,7 +1715,12 @@ function buildPart(ctx, n, el, parentLayout) {
     // current=…, drawn 1, 2 or 3) is the screen's data, not the design's place number: the hole
     // stays, a prop of the screen.
     const places = Object.keys(link.values?.[prop] ?? {});
-    if (ctx.mode === "screen" && places.length && places.every((k) => /^\d+$/.test(k)) && !(prop in defs))
+    if (
+      ctx.mode === "screen" &&
+      places.length &&
+      places.every((k) => /^\d+$/.test(k)) &&
+      !(prop in defs)
+    )
       continue;
     const hole = new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g");
     template = template
@@ -1927,7 +1932,11 @@ function buildPart(ctx, n, el, parentLayout) {
           );
         });
       // The words drawn are the layer's: an instance's prop can lag what its layer says.
-      const shown = m ? (typeof m.characters === "string" ? m.characters : shownText(doc, m, n)) : null;
+      const shown = m
+        ? typeof m.characters === "string"
+          ? m.characters
+          : shownText(doc, m, n)
+        : null;
       if (shown == null) continue;
       values[prop] = wordsExpr(ctx, m, `{${prop}}`, shown);
       if (values[prop].todo)

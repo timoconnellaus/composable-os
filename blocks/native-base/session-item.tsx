@@ -145,7 +145,8 @@ export function SessionItem({
       open={open ? "true" : "false"}
       rowPress={{
         accessibilityRole: "button",
-        "aria-expanded": open, "aria-disabled": !onToggle,
+        "aria-expanded": open,
+        "aria-disabled": !onToggle,
         disabled: !onToggle,
         onPress: onToggle,
       }}
