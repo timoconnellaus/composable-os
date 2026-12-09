@@ -2511,7 +2511,7 @@ function mirrorChain(doc, k) {
 
 /** The parts a person types in or chooses with: a screen gives each its value and its change. */
 const INPUT =
-  /^(Input|Textarea|Select|SelectTrigger|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP)$/;
+  /^(Input|Textarea|Select|SelectTrigger|Checkbox|Switch|RadioGroup|Slider|DatePicker|Combobox|InputOTP|SetCell)$/;
 
 /**
  * What an input holds, for its prop's name: the last word of its Field's label key, else of its
