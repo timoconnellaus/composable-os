@@ -4,8 +4,14 @@ import type { VariantProps } from "class-variance-authority";
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
 import * as React from "react";
 
+// A group's look: Toggle's variants, in the sizes a group is drawn at (the library draws no large
+// group; `touch` is 44 high, for a group pressed on a phone).
+type ToggleGroupLook = Pick<VariantProps<typeof toggleVariants>, "variant"> & {
+  size?: "default" | "sm" | "touch";
+};
+
 const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants> & {
+  ToggleGroupLook & {
     spacing?: number;
   }
 >({
@@ -22,7 +28,7 @@ function ToggleGroup({
   children,
   ...props
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
-  VariantProps<typeof toggleVariants> & {
+  ToggleGroupLook & {
     spacing?: number;
   }) {
   return (
@@ -51,7 +57,7 @@ function ToggleGroupItem({
   variant,
   size,
   ...props
-}: React.ComponentProps<typeof ToggleGroupPrimitive.Item> & VariantProps<typeof toggleVariants>) {
+}: React.ComponentProps<typeof ToggleGroupPrimitive.Item> & ToggleGroupLook) {
   const context = React.useContext(ToggleGroupContext);
 
   return (

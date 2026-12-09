@@ -69,23 +69,17 @@ function Item({
 /**
  * A row that is pressed: the whole row is one button (a thing to open, a choice to make, with
  * `aria-pressed` while it is the one chosen). Not shadcn's: `Item asChild` needs a hand-written
- * `<button>` under it.
+ * `<button>` under it. It has one look, the outlined small row the library draws.
  */
-function ItemButton({
-  className,
-  variant = "outline",
-  size = "sm",
-  type = "button",
-  ...props
-}: React.ComponentProps<"button"> & VariantProps<typeof itemVariants>) {
+function ItemButton({ className, type = "button", ...props }: React.ComponentProps<"button">) {
   return (
     <button
       type={type}
       data-slot="item"
-      data-variant={variant}
-      data-size={size}
+      data-variant="outline"
+      data-size="sm"
       className={cn(
-        itemVariants({ variant, size }),
+        itemVariants({ variant: "outline", size: "sm" }),
         "w-full text-left hover:bg-accent/50 disabled:pointer-events-none disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-accent max-sm:min-h-11 pointer-coarse:min-h-11",
         className,
       )}

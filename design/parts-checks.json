@@ -296,6 +296,121 @@
           "phone": 318
         }
       }
+    },
+    "TabsTrigger": {
+      "axes": {
+        "variant": {
+          "as": "parent",
+          "parent": "packages/ui/src/components/tabs.tsx#TabsList"
+        },
+        "state": {
+          "as": "pseudo",
+          "default": "rest",
+          "hover": "hover",
+          "focus": "focus",
+          "active": "active"
+        }
+      }
+    },
+    "Tabs": {
+      "axes": {
+        "variant": {
+          "as": "data"
+        }
+      }
+    },
+    "ToggleGroup": {
+      "axes": {
+        "items": {
+          "as": "data"
+        }
+      }
+    },
+    "ToggleGroupItem": {
+      "axes": {
+        "pressed": {
+          "as": "data"
+        }
+      }
+    },
+    "ItemButton": {
+      "values": {
+        "pressed": {
+          "true": {
+            "aria-pressed": true
+          }
+        }
+      }
+    },
+    "Label": {
+      "axes": {
+        "disabled": {
+          "as": "data"
+        }
+      }
+    },
+    "SearchSelect": {
+      "props": {
+        "invalid": "invalid"
+      }
+    },
+    "SelectItem": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "default": "rest",
+          "hover": "hover",
+          "focus": "focus",
+          "selected": "selected"
+        }
+      }
+    },
+    "CommandItem": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "default": "rest",
+          "hover": "hover",
+          "focus": "focus",
+          "selected": "selected"
+        }
+      }
+    },
+    "DropdownMenuSubTrigger": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "default": "rest",
+          "hover": "hover",
+          "focus": "focus",
+          "open": "open"
+        }
+      }
+    },
+    "DropdownMenuRadioItem": {
+      "axes": {
+        "checked": {
+          "as": "data"
+        }
+      }
+    },
+    "TableRow": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "default": "rest",
+          "hover": "hover",
+          "focus": "focus",
+          "selected": "selected"
+        }
+      }
+    },
+    "AlertDialog": {
+      "axes": {
+        "action": {
+          "as": "data"
+        }
+      }
     }
   },
   "designOnly": {

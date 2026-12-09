@@ -233,13 +233,15 @@ function ChartLegendContent({
   className?: string;
   hideIcon?: boolean;
   payload?: readonly { value?: unknown; dataKey?: unknown; color?: string }[];
-  verticalAlign?: "top" | "bottom" | "middle";
+  // Recharts also has "middle", for a key beside the chart; the library draws the key above or below.
+  verticalAlign?: "top" | "bottom";
   nameKey?: string;
 }) {
   const { config } = useChart();
   if (!payload?.length) return null;
   return (
     <div
+      data-slot="chart-legend-content"
       className={cn(
         "flex flex-wrap items-center justify-center gap-x-4 gap-y-1",
         verticalAlign === "top" ? "pb-3" : "pt-3",
