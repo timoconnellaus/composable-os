@@ -1962,6 +1962,24 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
+  it("samples a badge's count from the badge, not a group label of the same prop name", () => {
+    // The group's label and its count badge's label are both "label": the badge's layer says 3.
+    const today = {
+      file: "design/apps/gym.figcraft",
+      id: "117220",
+      name: "TodayClassesView",
+      literal: true,
+      unwrap: true,
+      states: "owner=117224",
+      out: "packs/bookings/blocks/bookings-today/today-classes.tsx",
+    };
+    const r = generate(today);
+    expect(r.faults).toEqual([]);
+    expect(r.code).not.toContain("count: string;");
+    const fixture = fixtureModule(r, today, "apps/screens/previews/frames/bookings-today.ts");
+    expect(fixture).not.toMatch(/"?count"?: "Done"/);
+    expect(fixture).toMatch(/"?count"?: 3,\s+"?label"?: "Done"/);
+  });
   const timetable = {
     file: "design/apps/gym.figcraft",
     id: "10150",

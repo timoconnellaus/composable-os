@@ -2192,7 +2192,9 @@ function shownText(doc, m, root) {
     for (let k = doc.nodes[m.parent]; k; k = k.id === root.id ? null : doc.nodes[k.parent]) {
       const v = k.kind?.props?.[ref];
       if (v != null) return String(v);
-      if (k.id === root.id) break;
+      // Only the nearest instance binds the layer: an outer part's prop of the same name (a
+      // group's label over its count badge's label) is another prop.
+      if (k.id === root.id || node(doc, k.id)?.type === "instance") break;
     }
   }
   return m.characters ?? null;

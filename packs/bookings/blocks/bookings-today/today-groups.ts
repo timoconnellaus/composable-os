@@ -46,15 +46,37 @@ function rowsOf(classes: DayClass[]): TodayRow[] {
   }));
 }
 
+/** The classes on today that are not cancelled, split into still to run and ended. */
+function split(classes: DayClass[], now: number) {
+  const on = classes.filter((c) => c.state !== "cancelled");
+  const ended = (c: DayClass) => Date.parse(c.endsAt ?? c.startsAt ?? "") <= now;
+  return { toRun: on.filter((c) => !ended(c)), done: on.filter(ended) };
+}
+
+/**
+ * Today's classes still to run, for the owner. (The owner's Today also lists the week's classes
+ * that are full or nearly empty: which those are is for the host to say, and it does not yet.)
+ */
+export function ownerGroups(classes: DayClass[], now: number): TodayGroup[] {
+  const { toRun } = split(classes, now);
+  return toRun.length
+    ? [
+        {
+          id: "toRun",
+          label: "Still to run today" /* TODO-words */,
+          count: toRun.length,
+          workRows: rowsOf(toRun),
+        },
+      ]
+    : [];
+}
+
 /**
  * Today's classes still to run and done, for the front desk: a class is done once it has ended;
  * a cancelled class is on neither list.
  */
 export function deskGroups(classes: DayClass[], now: number): TodayGroup[] {
-  const on = classes.filter((c) => c.state !== "cancelled");
-  const ended = (c: DayClass) => Date.parse(c.endsAt ?? c.startsAt ?? "") <= now;
-  const toRun = on.filter((c) => !ended(c));
-  const done = on.filter(ended);
+  const { toRun, done } = split(classes, now);
   const groups: TodayGroup[] = [];
   if (toRun.length)
     groups.push({
