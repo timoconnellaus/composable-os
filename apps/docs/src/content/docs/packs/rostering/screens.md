@@ -45,6 +45,12 @@ Web. How checklists went (stage 45 step 4b, ADR 0650), for whoever rosters: ever
 
 <img class="cos-screen" src="/screens/rostering-checklists.png" alt="rostering-checklists, drawn with dummy data" width="800" height="1786" loading="lazy" decoding="async" />
 
+### rostering-home
+
+Web. Team home (stage 96 step 4): what the team needs from the office today. [The block](/reference/blocks/rostering-home/).
+
+<img class="cos-screen" src="/screens/rostering-home.png" alt="rostering-home, drawn with dummy data" width="1440" height="1045" loading="lazy" decoding="async" />
+
 ### rostering-my-availability
 
 Web. My availability (stage 45 step 7), for every rostered person: the times I said I cannot work (leave and other one-off times, and regular time off such as every Wednesday afternoon), to add and to end. [The block](/reference/blocks/rostering-my-availability/).

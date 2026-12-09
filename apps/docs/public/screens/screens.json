@@ -477,103 +477,109 @@
     "skin": "web",
     "width": 800,
     "height": 1059,
-    "fingerprint": "4a0f7003ee21c5da"
+    "fingerprint": "9f6ad3a027ad2a72"
   },
   "rostering-checklist": {
     "skin": "web",
     "width": 720,
     "height": 984,
-    "fingerprint": "f8745e32fa843361"
+    "fingerprint": "af43085e698e5291"
   },
   "rostering-checklists": {
     "skin": "web",
     "width": 800,
     "height": 1786,
-    "fingerprint": "b3644a90e732811b"
+    "fingerprint": "bd9518da4affcfb8"
+  },
+  "rostering-home": {
+    "skin": "web",
+    "width": 1440,
+    "height": 1045,
+    "fingerprint": "d0eabeec902d3352"
   },
   "rostering-my-availability": {
     "skin": "web",
     "width": 800,
     "height": 868,
-    "fingerprint": "4995569b0b2e2ed2"
+    "fingerprint": "295721eb3806ed35"
   },
   "rostering-my-calendar": {
     "skin": "web",
     "width": 720,
     "height": 365,
-    "fingerprint": "3306a723b92420d8"
+    "fingerprint": "c57011249bbc8b4d"
   },
   "rostering-my-shifts": {
     "skin": "web",
     "width": 800,
     "height": 1106,
-    "fingerprint": "40a1177fb46677d1"
+    "fingerprint": "e6548bddf50463c1"
   },
   "rostering-native-checklist": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "c41f385d721a7877"
+    "fingerprint": "2c78dcb3428f54f7"
   },
   "rostering-native-my-availability": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "d036f299d6799032"
+    "fingerprint": "3b3ac3a213f5d08f"
   },
   "rostering-native-my-calendar": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "65dde3c60a9455a6"
+    "fingerprint": "67a1ec0c3ed9a65a"
   },
   "rostering-native-my-shifts": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "7b44efee70181c88"
+    "fingerprint": "601e03ec5572efca"
   },
   "rostering-native-offers": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "38ff3bfb5e4adbf2"
+    "fingerprint": "d16a1b89a0b6e7db"
   },
   "rostering-native-roster": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "08fb7b3092b82c05"
+    "fingerprint": "f95c2ca10686488d"
   },
   "rostering-offers": {
     "skin": "web",
     "width": 720,
     "height": 472,
-    "fingerprint": "d0691b388a0d0d83"
+    "fingerprint": "6914ac1272f4e393"
   },
   "rostering-patterns": {
     "skin": "web",
     "width": 1280,
     "height": 598,
-    "fingerprint": "f951692745d14dce"
+    "fingerprint": "2f0344c183d093dd"
   },
   "rostering-pay": {
     "skin": "web",
     "width": 900,
     "height": 1310,
-    "fingerprint": "d830cc8af06100ef"
+    "fingerprint": "4b42039e9a5d2308"
   },
   "rostering-qualifications": {
     "skin": "web",
     "width": 900,
     "height": 462,
-    "fingerprint": "ad87c637c8c5d51d"
+    "fingerprint": "541c8e09368a37ae"
   },
   "rostering-week": {
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "aa0808ec87be9f03"
+    "fingerprint": "650e8e9d0feb064f"
   },
   "shop-basket": {
     "skin": "web",
