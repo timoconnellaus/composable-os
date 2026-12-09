@@ -637,6 +637,15 @@
       "template": "<Text{tone}>{text}</Text>"
     },
     {
+      "component": "PinDots",
+      "language": "react",
+      "importPath": "./native-base/pin-dots.tsx",
+      "name": "PinDots",
+      "notes": "The dots of a PIN entry (the gym's kiosk): how many of four are entered.",
+      "template": "<PinDots entered={entered} />",
+      "source": "blocks/native-base/pin-dots.tsx"
+    },
+    {
       "component": "Native / VanMarker",
       "language": "react",
       "importPath": "./native-base/map-markers.tsx",

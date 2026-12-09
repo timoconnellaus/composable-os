@@ -1,5 +1,6 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
+import { nativeBaseImport } from "./blocks.mjs";
 import { classifyText } from "./core.mjs";
 import { generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
@@ -1204,5 +1205,16 @@ describe("a part with a phone's design of its own (--phone)", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("export function Item(");
     expect(r.code).toContain("max-md:flex-col");
+  });
+});
+
+describe("a pack's native block", () => {
+  it("imports the phone's base layer as the block beside it", () => {
+    const rel = "../../../../blocks/native-base/item-row.tsx";
+    expect(nativeBaseImport("packs/bookings/blocks/bookings-native-parts/list.tsx", rel)).toBe(
+      "../native-base/item-row.tsx",
+    );
+    expect(nativeBaseImport("apps/mobile/src/list.tsx", rel)).toBe(rel);
+    expect(nativeBaseImport("blocks/native-base/pin-dots.tsx", "./theme.ts")).toBe("./theme.ts");
   });
 });

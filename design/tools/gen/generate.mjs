@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
-import { blockImport } from "./blocks.mjs";
+import { blockImport, nativeBaseImport } from "./blocks.mjs";
 import { addImport, build, buildSet, createContext, DRAWING, merge, pascal } from "./core.mjs";
 import { readConnect } from "./links.mjs";
 import { printMerged } from "./print.mjs";
@@ -288,7 +288,7 @@ function themeImport(ctx) {
   if (!out) return "./native-base/theme.ts";
   let rel = relative(join(ROOT, out, ".."), join(ROOT, "blocks/native-base/theme.ts"));
   if (!rel.startsWith(".")) rel = `./${rel}`;
-  return rel;
+  return nativeBaseImport(out, rel);
 }
 
 const BIOME = join(ROOT, "node_modules/.bin/biome");

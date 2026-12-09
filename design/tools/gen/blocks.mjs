@@ -12,6 +12,16 @@ export function inBlock(out) {
   );
 }
 
+/**
+ * A file of the phone's base layer as a pack's block imports it: the base layer is beside the
+ * pack's blocks in a client app (and in the pack's tsconfig, rootDirs), so "../native-base/x.tsx".
+ */
+export function nativeBaseImport(out, rel) {
+  const inPack = /(?:^|\/)packs\/[^/]+\/blocks\/[^/]+\/[^/]+$/.test(out ?? "");
+  const file = /(?:^|\/)blocks\/native-base\/([^/]+)$/.exec(rel)?.[1];
+  return inPack && file ? `../native-base/${file}` : rel;
+}
+
 /** An import as the file written takes it: packages/ui's as the base layer's block in a block. */
 export function blockImport(ctx, from, spec = {}, components = COMPONENTS) {
   if (ctx.platform === "native" || !inBlock(spec.out ?? ctx.opts?.out)) return from;

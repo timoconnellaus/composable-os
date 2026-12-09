@@ -1,7 +1,7 @@
 // Prints a merged element tree as TSX: Tailwind classes on web elements (cn() where a class depends
 // on a prop), React Native styles in a StyleSheet on phone ones.
 import { dirname, relative } from "node:path";
-import { inBlock } from "./blocks.mjs";
+import { inBlock, nativeBaseImport } from "./blocks.mjs";
 import { addImport, addProp, camel, fault, merge, pascal } from "./core.mjs";
 import { elements, fill, fillHoles } from "./template.mjs";
 
@@ -26,7 +26,7 @@ function importFrom(ctx, link) {
     // A block writes it too: a client app's bundler takes the file as it is named.
     if (link.generated && ctx.platform !== "native" && !inBlock(ctx.opts.out))
       rel = rel.replace(/\.tsx?$/, "");
-    return rel;
+    return nativeBaseImport(ctx.opts.out, rel);
   }
   return from;
 }

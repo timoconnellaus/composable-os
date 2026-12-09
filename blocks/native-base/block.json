@@ -40,6 +40,7 @@
     "segments.tsx",
     "session-item.tsx",
     "set-row.tsx",
+    "pin-dots.tsx",
     "step-track.tsx",
     "stock-row.tsx",
     "strip-card.tsx",
