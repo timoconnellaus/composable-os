@@ -428,11 +428,11 @@
     },
     {
       "component": "DetailItem",
-      "importPath": "#/components/record/details-parts",
+      "importPath": "@composable-os/ui/components/record",
       "language": "react",
-      "name": "Item",
-      "source": "apps/app/src/components/record/details-parts.tsx",
-      "template": "<Item label={label}>{value}</Item>"
+      "name": "DetailItem",
+      "source": "packages/ui/src/components/record.tsx",
+      "template": "<DetailItem label={label} value={value} />"
     },
     {
       "component": "Dialog",
@@ -1346,7 +1346,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/item-sheet",
       "name": "ItemSheet",
-      "template": "<ItemSheet />",
+      "template": "<ItemSheet title={title} description={description} footer={footer}>{content}</ItemSheet>",
       "source": "packages/ui/src/components/item-sheet.tsx"
     },
     {
@@ -1399,11 +1399,11 @@
     },
     {
       "component": "ListToolbar",
-      "importPath": "#/components/layout/page-layout",
+      "importPath": "@composable-os/ui/components/page-layout",
       "language": "react",
       "name": "PageLayout",
       "notes": "The toolbar row of a list page (PageLayout's toolbar prop).",
-      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "source": "packages/ui/src/components/page-layout.tsx",
       "template": "toolbar={\n  <>\n    <FilterBuilder … />\n    <div className=\"flex-1\" />\n    <ViewTypeSwitcher info={info} view={view} />\n    <ColumnPicker … />\n  </>\n}"
     },
     {
@@ -1798,11 +1798,11 @@
     },
     {
       "component": "PageHeader",
-      "importPath": "#/components/layout/page-layout",
+      "importPath": "@composable-os/ui/components/page-layout",
       "language": "react",
       "name": "PageLayout",
       "notes": "The header region of PageLayout; tabs and toolbar are its tabs and toolbar props.",
-      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "source": "packages/ui/src/components/page-layout.tsx",
       "template": "<PageLayout title={title} description={description} titleAddon={titleAddon} actions={…} tabs={tabs} toolbar={toolbar}>\n  …\n</PageLayout>"
     },
     {
@@ -2166,10 +2166,10 @@
     },
     {
       "component": "SaveBar",
-      "importPath": "#/components/layout/page-layout",
+      "importPath": "@composable-os/ui/components/page-layout",
       "language": "react",
       "name": "SaveBar",
-      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "source": "packages/ui/src/components/page-layout.tsx",
       "template": "<SaveBar dirty message={message}>…</SaveBar>"
     },
     {

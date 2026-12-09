@@ -1155,8 +1155,15 @@ function wordsExpr(ctx, n, layerName, sample) {
         return { expr: String(sample) };
       return { literal: String(sample), todo: true };
     }
+    if (ctx.variantAt != null && ctx.mode === "component") {
+      const field = camel(k.field);
+      if (!ctx.dataSeen.has(field)) ctx.dataSeen.set(field, new Set());
+      ctx.dataSeen.get(field).add(ctx.variantAt);
+    }
     const prop = addProp(ctx, k.field, {
       type: d?.shape ?? d?.type ?? "string",
+      // The layer's sources, for a file that draws the layer through another copy of them.
+      chain: n?.id != null ? mirrorChain(ctx.doc, n) : [],
       // Data drawn only when a boolean says so need not be given when it is not.
       // (A display helper takes a value, so data shown through one stays required.)
       optional: Boolean(
@@ -1165,6 +1172,20 @@ function wordsExpr(ctx, n, layerName, sample) {
       design: `sample "${sample}"`,
       layer: n?.id,
     });
+    // Every variant's layer of the prop, each with its own sources, and the nested part that
+    // draws it (with the property of that part the layer shows).
+    const known = ctx.props.get(prop);
+    if (known?.chain && n?.id != null) {
+      known.chain = [...new Set([...known.chain, ...mirrorChain(ctx.doc, n)])];
+      let host = node(ctx.doc, n.parent);
+      while (host && host.type !== "instance" && host.type !== "component")
+        host = node(ctx.doc, host.parent);
+      if (host?.type === "instance" && n.prop_refs?.characters)
+        (known.hosts ??= []).push({
+          ids: [host.id, ...mirrorChain(ctx.doc, host)],
+          ref: n.prop_refs.characters,
+        });
+    }
     if (d?.helper) {
       addImport(ctx, ctx.opts.display ?? "@composable-os/client", d.helper);
       if (d.helper === "formatMinor")
@@ -1348,6 +1369,11 @@ function buildPart(ctx, n, el, parentLayout) {
     const deep = deepDescendants(doc, n);
     for (const [prop, p] of ctx.opts.partProps(link.spec)) {
       if (p.layer == null || prop in values) continue;
+      if (
+        p.variants &&
+        !p.variants.some((v) => Object.entries(v).every(([a, x]) => (info.variant[a] ?? x) === x))
+      )
+        continue;
       // The library's part is known by its layer's id in the library as it is now; a product file
       // that holds an earlier copy knows the layer by the field it is named for.
       const m =
@@ -1356,7 +1382,26 @@ function buildPart(ctx, n, el, parentLayout) {
           ? deep.find((d) =>
               [d.id, ...mirrorChain(doc, d)].some((id) => node(doc, id)?.name === `{${prop}}`),
             )
-          : undefined);
+          : undefined) ??
+        // A nested part the file swapped (another size of the button) draws the layer from the
+        // nested part's own copy: the same layer further up its sources.
+        deep.find(
+          (d) =>
+            d.type === "text" &&
+            d.visible !== false &&
+            (p.chain ?? []).some((s) => mirrorChain(doc, d).includes(s)),
+        ) ??
+        // Swapped for another variant of the nested part, the layer is that variant's: the one
+        // that shows the same property, in the instance that is the nested part here.
+        deep.find((d) => {
+          if (d.type !== "text" || d.visible === false) return false;
+          const host = node(doc, d.parent);
+          if (host?.type !== "instance") return false;
+          const ids = [host.id, ...mirrorChain(doc, host)];
+          return (p.hosts ?? []).some(
+            (h) => h.ref === d.prop_refs?.characters && h.ids.some((id) => ids.includes(id)),
+          );
+        });
       const shown = m ? shownText(doc, m, n) : null;
       if (shown == null) continue;
       values[prop] = wordsExpr(ctx, m, `{${prop}}`, shown);
@@ -1364,6 +1409,52 @@ function buildPart(ctx, n, el, parentLayout) {
       if (!new RegExp(`\\s${prop}=`).test(el.template))
         el.template = el.template.replace(/\s*\/>$/, ` ${prop}={${prop}} />`);
     }
+  }
+  // A hole the part has no property for is the nested part's, when the part wraps one part (a
+  // sheet for an item is a sheet): that part's property of the name (its words, its slot's
+  // content), or its frame of the name (what the frame holds).
+  const wrapped = children(doc, n).filter((k) => k.type === "instance" && k.visible !== false);
+  const host = wrapped.length === 1 && children(doc, n).length === 1 ? wrapped[0] : null;
+  const hostInfo = host ? componentOf(doc, host) : null;
+  for (const p of hostInfo ? pieces : []) {
+    if (p.prop === undefined || p.yes !== undefined) continue;
+    if (p.prop in values || p.prop in defs || p.prop in info.variant) continue;
+    const hostDefs = hostInfo.comp.props ?? {};
+    const hostGiven = host.kind?.props ?? {};
+    const within = descendants(doc, host);
+    const def = hostDefs[p.prop];
+    if (def?.type === "text") {
+      const bound = within.find((m) => m.prop_refs?.characters === p.prop);
+      if (!bound || !shownIn(doc, bound, host, hostGiven, hostDefs)) continue;
+      const named = KEY.test(bound.name ?? "") || /^\{/.test(bound.name ?? "");
+      const w = wordsExpr(ctx, bound, named ? bound.name : p.prop, hostGiven[p.prop] ?? def.default);
+      values[p.prop] = w.todo ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */` } : w;
+      continue;
+    }
+    const frame =
+      def?.type === "slot"
+        ? within.find(
+            (m) =>
+              m.prop_refs?.slot === p.prop ||
+              (m.overrides?.includes("slot") && node(doc, m.mirrorOf)?.prop_refs?.slot === p.prop),
+          )
+        : within.find((m) => m.type === "frame" && m.name === p.prop);
+    if (!frame || !shownIn(doc, frame, host, hostGiven, hostDefs)) continue;
+    const kids = [];
+    const seen = new Map();
+    for (const k of children(doc, frame)) {
+      if (k.visible === false) continue;
+      const nm = k.name ?? "layer";
+      const count = (seen.get(nm) ?? 0) + 1;
+      seen.set(nm, count);
+      const child = build(ctx, k, {
+        parentLayout: frame.layout,
+        key: `${el.key}/${p.prop}/${nm}${count > 1 ? `#${count}` : ""}`,
+        inSlot: true,
+      });
+      if (child) kids.push(child);
+    }
+    if (kids.length) values[p.prop] = { elements: kids, slotFrame: frame };
   }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
   el.names = [];
@@ -1586,11 +1677,20 @@ export function buildSet(ctx, set) {
   const ownLink = ctx.opts.connect?.get?.(set.name);
   ctx.given = givenOf(ownLink);
   ctx.textSeen = new Map();
+  ctx.dataSeen = new Map();
   const trees = variants.map((v, i) => {
     ctx.variantAt = i;
     return build(ctx, v.comp, { isRoot: true, key: "root" });
   });
   ctx.variantAt = null;
+  // Data only some variants draw is theirs: the others need not give it, and an instance of
+  // another variant does not look for it.
+  for (const [name, seen] of ctx.dataSeen) {
+    const prop = ctx.props.get(name);
+    if (!prop || seen.size >= variants.length) continue;
+    prop.optional = true;
+    prop.variants = [...seen].map((i) => variants[i].values);
+  }
   // Words only some variants draw need not be given to the others.
   for (const [ref, seen] of ctx.textSeen) {
     const prop = ctx.props.get(camel(ref));
