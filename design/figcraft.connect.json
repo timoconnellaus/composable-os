@@ -415,8 +415,8 @@
       "source": "packages/ui/src/components/schedule.tsx",
       "values": {
         "today": {
-          "false": "false",
-          "true": "true"
+          "false": false,
+          "true": true
         }
       }
     },
@@ -1574,8 +1574,8 @@
       "source": "packages/ui/src/components/queue.tsx",
       "values": {
         "touch": {
-          "false": "false",
-          "true": "true"
+          "false": false,
+          "true": true
         },
         "state": {
           "ready": "ready",
@@ -1939,8 +1939,8 @@
           "phone": "phone"
         },
         "current": {
-          "true": "true",
-          "false": "false"
+          "true": true,
+          "false": false
         }
       }
     },
@@ -2266,8 +2266,8 @@
       "source": "packages/ui/src/components/told-card.tsx",
       "values": {
         "told": {
-          "true": "true",
-          "false": "false"
+          "true": true,
+          "false": false
         }
       }
     },
