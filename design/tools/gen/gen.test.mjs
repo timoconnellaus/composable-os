@@ -2218,6 +2218,19 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/<DropdownMenu open onOpenChange=\{\w+\}>\s*<DropdownMenuContent/);
   });
 
+  it("gives a second instance of a part its own props for the data its link leaves to the code", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "170230",
+      name: "CoverageView",
+      page: true,
+      literal: true,
+    });
+    // Two radar charts: each draws its own axes, not the first's.
+    expect(r.code).toMatch(/axes=\{radarChartAxes\}/);
+    expect(r.code).toMatch(/axes=\{radarChartAxes2\}/);
+  });
+
   it("leaves a variant the link maps to \"…\" to the code (a radar chart's axes)", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",

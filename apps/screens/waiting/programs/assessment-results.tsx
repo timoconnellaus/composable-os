@@ -94,6 +94,10 @@ export interface AssessmentResultsViewProps {
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   chartTitle: string;
   barColumnShare?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare2?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare3?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare4?: ComponentProps<typeof BarColumn>["share"];
+  barColumnShare5?: ComponentProps<typeof BarColumn>["share"];
   barChartLabel?: ComponentProps<typeof BarChart>["label"];
   selectTriggerChildren?: ReactNode;
   sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
@@ -135,6 +139,10 @@ export function AssessmentResultsView({
   cancelPress,
   chartTitle,
   barColumnShare,
+  barColumnShare2,
+  barColumnShare3,
+  barColumnShare4,
+  barColumnShare5,
   barChartLabel,
   selectTriggerChildren,
   sheetOnOpenChange,
@@ -307,13 +315,13 @@ export function AssessmentResultsView({
                                   tone="main"
                                   value="42"
                                   label={week4}
-                                  share={barColumnShare}
+                                  share={barColumnShare2}
                                 />
                                 <BarColumn
                                   tone="main"
                                   value="44"
                                   label={week5}
-                                  share={barColumnShare}
+                                  share={barColumnShare3}
                                 />
                                 <BarColumn
                                   tone="main"
@@ -327,7 +335,7 @@ export function AssessmentResultsView({
                                   tone="main"
                                   value="46"
                                   label={week7}
-                                  share={barColumnShare}
+                                  share={barColumnShare4}
                                 />
                                 <BarColumn
                                   tone="strong"
@@ -341,7 +349,7 @@ export function AssessmentResultsView({
                                   tone="main"
                                   value="40"
                                   label={week9}
-                                  share={barColumnShare}
+                                  share={barColumnShare5}
                                 />
                                 <BarColumn
                                   tone="main"

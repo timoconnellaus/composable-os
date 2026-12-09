@@ -88,6 +88,21 @@ export interface CoachesViewProps {
   radarChartCurrent?: ComponentProps<typeof RadarChart>["current"];
   radarChartAxes?: ComponentProps<typeof RadarChart>["axes"];
   radarChartLabel?: ComponentProps<typeof RadarChart>["label"];
+  radarChartIntended2?: ComponentProps<typeof RadarChart>["intended"];
+  radarChartEarlier2?: ComponentProps<typeof RadarChart>["earlier"];
+  radarChartCurrent2?: ComponentProps<typeof RadarChart>["current"];
+  radarChartAxes2?: ComponentProps<typeof RadarChart>["axes"];
+  radarChartLabel2?: ComponentProps<typeof RadarChart>["label"];
+  radarChartIntended3?: ComponentProps<typeof RadarChart>["intended"];
+  radarChartEarlier3?: ComponentProps<typeof RadarChart>["earlier"];
+  radarChartCurrent3?: ComponentProps<typeof RadarChart>["current"];
+  radarChartAxes3?: ComponentProps<typeof RadarChart>["axes"];
+  radarChartLabel3?: ComponentProps<typeof RadarChart>["label"];
+  radarChartIntended4?: ComponentProps<typeof RadarChart>["intended"];
+  radarChartEarlier4?: ComponentProps<typeof RadarChart>["earlier"];
+  radarChartCurrent4?: ComponentProps<typeof RadarChart>["current"];
+  radarChartAxes4?: ComponentProps<typeof RadarChart>["axes"];
+  radarChartLabel4?: ComponentProps<typeof RadarChart>["label"];
 }
 
 export function CoachesView({
@@ -155,6 +170,21 @@ export function CoachesView({
   radarChartCurrent,
   radarChartAxes,
   radarChartLabel,
+  radarChartIntended2,
+  radarChartEarlier2,
+  radarChartCurrent2,
+  radarChartAxes2,
+  radarChartLabel2,
+  radarChartIntended3,
+  radarChartEarlier3,
+  radarChartCurrent3,
+  radarChartAxes3,
+  radarChartLabel3,
+  radarChartIntended4,
+  radarChartEarlier4,
+  radarChartCurrent4,
+  radarChartAxes4,
+  radarChartLabel4,
 }: CoachesViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -226,11 +256,11 @@ export function CoachesView({
                               ))}
                             />
                             <RadarChart
-                              label={radarChartLabel}
-                              axes={radarChartAxes}
-                              current={radarChartCurrent}
-                              earlier={radarChartEarlier}
-                              intended={radarChartIntended}
+                              label={radarChartLabel2}
+                              axes={radarChartAxes2}
+                              current={radarChartCurrent2}
+                              earlier={radarChartEarlier2}
+                              intended={radarChartIntended2}
                             />
                           </>
                         }
@@ -266,11 +296,11 @@ export function CoachesView({
                               ))}
                             />
                             <RadarChart
-                              label={radarChartLabel}
-                              axes={radarChartAxes}
-                              current={radarChartCurrent}
-                              earlier={radarChartEarlier}
-                              intended={radarChartIntended}
+                              label={radarChartLabel3}
+                              axes={radarChartAxes3}
+                              current={radarChartCurrent3}
+                              earlier={radarChartEarlier3}
+                              intended={radarChartIntended3}
                             />
                           </>
                         }
@@ -300,11 +330,11 @@ export function CoachesView({
                               ))}
                             />
                             <RadarChart
-                              label={radarChartLabel}
-                              axes={radarChartAxes}
-                              current={radarChartCurrent}
-                              earlier={radarChartEarlier}
-                              intended={radarChartIntended}
+                              label={radarChartLabel4}
+                              axes={radarChartAxes4}
+                              current={radarChartCurrent4}
+                              earlier={radarChartEarlier4}
+                              intended={radarChartIntended4}
                             />
                           </>
                         }

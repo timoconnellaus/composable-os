@@ -186,6 +186,12 @@ export interface IntendedBalanceViewProps {
   radarChartCurrent?: ComponentProps<typeof RadarChart>["current"];
   radarChartAxes?: ComponentProps<typeof RadarChart>["axes"];
   radarChartLabel?: ComponentProps<typeof RadarChart>["label"];
+  barShare2?: ComponentProps<typeof Bar>["share"];
+  radarChartIntended2?: ComponentProps<typeof RadarChart>["intended"];
+  radarChartEarlier2?: ComponentProps<typeof RadarChart>["earlier"];
+  radarChartCurrent2?: ComponentProps<typeof RadarChart>["current"];
+  radarChartAxes2?: ComponentProps<typeof RadarChart>["axes"];
+  radarChartLabel2?: ComponentProps<typeof RadarChart>["label"];
   sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
@@ -328,6 +334,12 @@ export function IntendedBalanceView({
   radarChartCurrent,
   radarChartAxes,
   radarChartLabel,
+  barShare2,
+  radarChartIntended2,
+  radarChartEarlier2,
+  radarChartCurrent2,
+  radarChartAxes2,
+  radarChartLabel2,
   sheetOnOpenChange,
 }: IntendedBalanceViewProps) {
   return (
@@ -401,7 +413,7 @@ export function IntendedBalanceView({
                               content={
                                 <>
                                   <LegendKey
-                                    mark={<Bar tone="main" share={barShare} />}
+                                    mark={<Bar tone="main" share={barShare2} />}
                                     label={"All four programs" /* TODO-words */}
                                   />
                                   <LegendKey
@@ -412,11 +424,11 @@ export function IntendedBalanceView({
                               }
                             />
                             <RadarChart
-                              label={radarChartLabel}
-                              axes={radarChartAxes}
-                              current={radarChartCurrent}
-                              earlier={radarChartEarlier}
-                              intended={radarChartIntended}
+                              label={radarChartLabel2}
+                              axes={radarChartAxes2}
+                              current={radarChartCurrent2}
+                              earlier={radarChartEarlier2}
+                              intended={radarChartIntended2}
                             />
                           </>
                         }
