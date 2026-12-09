@@ -2004,6 +2004,37 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
 
+  it("names a phone control's press for its words, one per instance, as the part takes it", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "105373",
+      name: "FinishView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-native-session/finish-view.tsx",
+    });
+    // The part's onPress is required: so is the screen's, and each button has its own.
+    expect(r.code).toMatch(/\n {2}keepGoingPress: ComponentProps<typeof Button>\["onPress"\];/);
+    expect(r.code).toMatch(/\n {2}finishAnywayPress: ComponentProps<typeof Button>\["onPress"\];/);
+    expect(r.code).toContain("onPress={keepGoingPress}");
+    expect(r.code).not.toMatch(/nativeButtonOnPress/);
+  });
+
+  it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "108210",
+      name: "ClientSessionView",
+      page: true,
+      literal: true,
+      phone: "111078",
+      states: "log=108664",
+      out: "packs/programs/blocks/programs-coach-client/client-session-view.tsx",
+    });
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open>/);
+    expect(r.code).not.toMatch(/<Sheet className=/);
+  });
+
   it("gives each row its own press, picked from the part's props", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",

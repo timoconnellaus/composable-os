@@ -125,6 +125,19 @@ function partJsx(ctx, set, el) {
     if (screenHandler(ctx, h)) {
       const row = ctx.rowStack?.at(-1);
       if (row) return rowHandler(ctx, row, h.attr, isElement ? h.element : null, type);
+      // On the phone, a handler a control's link leaves to the code (a button's onPress={…}) is named, as a
+      // web control's press, for its words' key (gym.training.finish's onPress is finishPress), the
+      // same name at each width; the part's own type says whether it may be left out.
+      // Anything else it leaves (a stepper's name, a header's line) is the instance's too. An
+      // instance no key names is told apart by its place (nativeStepperChange2).
+      if (ctx.platform === "native" && isElement && h.element === el.link.name) {
+        const what = /^on[A-Z]/.test(h.attr) ? h.attr.slice(2) : pascal(h.attr);
+        return addProp(ctx, instanceName(ctx, el, what), {
+          type,
+          optional: false,
+          design: `what ${el.component}'s link leaves to the code`,
+        });
+      }
     }
     return addProp(ctx, base, {
       type,
@@ -189,6 +202,25 @@ function partJsx(ctx, set, el) {
     jsx = jsx.replace(open, (m) => `${m} {...${given}}`);
   }
   return jsx;
+}
+
+/**
+ * The screen prop for what one instance's link leaves to the code: named for its words' key, else
+ * for the part and its place among the unkeyed instances of it (the same instance in every state).
+ */
+function instanceName(ctx, el, what) {
+  const base = el.said ?? camel(el.name);
+  ctx.instanceNames ??= new Map();
+  const at = `${base}|${what}`;
+  const taken = ctx.instanceNames.get(at) ?? [];
+  let k = taken.indexOf(el.key);
+  if (k < 0) {
+    k = taken.length;
+    taken.push(el.key);
+    ctx.instanceNames.set(at, taken);
+  }
+  // A keyed instance drawn again (at the other width) is the same press.
+  return camel(`${base} ${what}${el.said || k === 0 ? "" : k + 1}`);
 }
 
 /** A press or a change a part leaves to the code, on a screen: its handler is said where it lands. */
@@ -376,13 +408,19 @@ export function printMerged(ctx, set, m, present, isRoot) {
     // A part drawn at one width only is hidden at the other, as a layer is.
     if (hide.length && ctx.platform !== "native") {
       const hidden = new Map();
-      for (const [jsx, H] of groups)
+      for (const [jsx, H] of groups) {
+        // A part open in a portal is drawn outside the screen, where a class cannot hide it.
+        const portal = OPEN_PART.test(jsx);
+        if (portal) addImport(ctx, "@composable-os/ui/components/at-width", "AtWidth");
         hidden.set(
-          /^<[A-Za-z]/.test(jsx)
-            ? withClass(jsx, hide)
-            : `<div className="contents ${hide.join(" ")}">${jsx}</div>`,
+          portal
+            ? `<AtWidth${hide.includes("md:hidden") ? " phone" : " phone={false}"}>${jsx}</AtWidth>`
+            : /^<[A-Za-z]/.test(jsx)
+              ? withClass(jsx, hide)
+              : `<div className="contents ${hide.join(" ")}">${jsx}</div>`,
           H,
         );
+      }
       groups.clear();
       for (const [jsx, H] of hidden) groups.set(jsx, H);
     }
