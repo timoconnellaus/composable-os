@@ -1,0 +1,277 @@
+// Prints a merged element tree as TSX: Tailwind classes on web elements (cn() where a class depends
+// on a prop), React Native styles in a StyleSheet on phone ones.
+import { dirname, relative } from "node:path";
+import { addImport, addProp, camel, fault, merge, pascal } from "./core.mjs";
+import { elements, fill, fillHoles } from "./template.mjs";
+
+const JSX_SAFE = /^[^{}<>\n]*$/;
+
+function textOf(t) {
+  if (!t) return "";
+  if (t.expr !== undefined) return `{${t.expr}}`;
+  const s = t.literal ?? "";
+  const todo = t.todo ? " /* TODO-words */" : "";
+  if (!todo && JSX_SAFE.test(s) && s === s.trim() && s) return s;
+  return `{${JSON.stringify(s)}${todo}}`;
+}
+
+/** Where an import from a code link comes from, seen from the file written. */
+function importFrom(ctx, link) {
+  const from = link.importPath;
+  if (from?.startsWith(".") && link.source && ctx.opts.out) {
+    let rel = relative(dirname(ctx.opts.out), link.source);
+    if (!rel.startsWith(".")) rel = `./${rel}`;
+    // The web imports a module by its name; native-base writes the extension.
+    if (link.generated && ctx.platform !== "native") rel = rel.replace(/\.tsx?$/, "");
+    return rel;
+  }
+  return from;
+}
+
+/** One part's JSX for one variant. */
+function partJsx(ctx, set, el) {
+  const values = {};
+  for (const [k, v] of Object.entries(el.values ?? {})) {
+    if (v.elements) {
+      const inner = v.elements.map((e) => printSingle(ctx, set, e)).join("\n");
+      values[k] = {
+        expr: v.elements.length === 1 && !inner.startsWith("{") ? inner : `<>${inner}</>`,
+      };
+    } else values[k] = v;
+  }
+  let jsx = fill(el.template ?? el.link.template, values);
+  jsx = fillHoles(jsx, (h) => {
+    const base = `${camel(el.name)}${pascal(h.attr ?? "children")}`;
+    const isElement = h.element && /^[A-Z]/.test(h.element);
+    const type =
+      h.attr && isElement
+        ? `ComponentProps<typeof ${h.element}>[${JSON.stringify(h.attr)}]`
+        : "ReactNode";
+    if (type.startsWith("ComponentProps")) addImport(ctx, "react", "ComponentProps", true);
+    else addImport(ctx, "react", "ReactNode", true);
+    return addProp(ctx, base, {
+      type,
+      optional: true,
+      design: `what ${el.component}'s link leaves to the code`,
+    });
+  });
+  const from = importFrom(ctx, el.link);
+  addImport(ctx, from, el.link.name);
+  for (const name of elements(jsx)) {
+    if (name === el.link.name) continue;
+    if (/Icon$/.test(name))
+      addImport(ctx, ctx.platform === "native" ? "lucide-react-native" : "lucide-react", name);
+    else addImport(ctx, from, name);
+  }
+  if (el.tokens.length) {
+    const attr = ctx.platform === "native" ? null : ` className="${el.tokens.join(" ")}"`;
+    if (attr) jsx = jsx.replace(/^(<[A-Za-z][\w.]*)/, `$1${attr}`);
+  }
+  return jsx;
+}
+
+/** A single variant's element, as JSX (slot contents, which belong to one variant). */
+function printSingle(ctx, set, el) {
+  const m = merge(new Map([[0, el]]));
+  return printMerged(ctx, { ...set, single: true }, m, new Set([0]), false);
+}
+
+function classAttr(ctx, base, conditional) {
+  if (ctx.platform === "native") return "";
+  const lit = base.join(" ");
+  if (!conditional.length && !ctx.className) return lit ? ` className="${lit}"` : "";
+  addImport(ctx, ctx.opts.cn ?? "@composable-os/ui/lib/utils", "cn");
+  const args = [
+    lit ? JSON.stringify(lit) : null,
+    ...conditional.map(([pred, toks]) => `${paren(pred)} && ${JSON.stringify(toks.join(" "))}`),
+  ];
+  if (ctx.className) args.push("className");
+  return ` className={cn(${args.filter(Boolean).join(", ")})}`;
+}
+
+/** Native styles: tokens "key:value" grouped into named StyleSheet entries. */
+function styleAttr(ctx, el, base, conditional) {
+  if (ctx.platform !== "native") return "";
+  const name = uniqueStyle(ctx, el.key === "root" ? "root" : camel(el.name));
+  const entries = [];
+  if (base.length) {
+    ctx.styles.set(name, base);
+    entries.push(`styles.${name}`);
+  }
+  conditional.forEach(([pred, toks], i) => {
+    const n2 = uniqueStyle(ctx, `${name}${i + 2}`);
+    ctx.styles.set(n2, toks);
+    entries.push(`${paren(pred)} && styles.${n2}`);
+  });
+  if (!entries.length) return "";
+  return entries.length === 1 && base.length
+    ? ` style={${entries[0]}}`
+    : ` style={[${entries.join(", ")}]}`;
+}
+
+function uniqueStyle(ctx, name) {
+  let n = name;
+  for (let i = 2; ctx.styles.has(n); i++) n = `${name}${i}`;
+  return n;
+}
+
+function tokensOf(ctx, set, m, present) {
+  const has = new Map();
+  for (const [vi, el] of m.per)
+    for (const t of el.tokens) {
+      if (!has.has(t)) has.set(t, new Set());
+      has.get(t).add(vi);
+    }
+  const base = [];
+  const cond = new Map();
+  for (const [t, H] of has) {
+    for (const c of set.conditionsFor(H, present)) {
+      const tok = ctx.platform === "native" ? t : `${c.prefix}${t}`;
+      if (c.pred === null) base.push(tok);
+      else {
+        if (!cond.has(c.pred)) cond.set(c.pred, []);
+        cond.get(c.pred).push(tok);
+      }
+    }
+  }
+  return { base, conditional: [...cond] };
+}
+
+/** One merged element as JSX. present: the variants its parent is drawn in. */
+export function printMerged(ctx, set, m, present, isRoot) {
+  const has = new Set(m.per.keys());
+  const els = [...m.per.values()];
+  const first = els[0];
+  const conds = set.conditionsFor(has, present);
+  let wrapPred = null;
+  const hide = [];
+  if (!(conds.length === 1 && conds[0].pred === null && conds[0].prefix === "")) {
+    const preds = [...new Set(conds.map((c) => c.pred))];
+    const prefixes = new Set(conds.map((c) => c.prefix));
+    if (preds.length === 1) {
+      // One condition on the props, drawn at some widths only.
+      wrapPred = preds[0];
+      if (prefixes.has("md:") && !prefixes.has("max-md:") && !prefixes.has(""))
+        hide.push("max-md:hidden");
+      else if (prefixes.has("max-md:") && !prefixes.has("md:") && !prefixes.has(""))
+        hide.push("md:hidden");
+    } else if (conds.every((c) => c.prefix === ""))
+      wrapPred = conds.map((c) => c.pred).join(" || ");
+    else {
+      fault(
+        ctx,
+        "variant-mismatch",
+        { id: first.id },
+        `"${first.name}" is drawn under one condition at one width and another at another`,
+      );
+    }
+  }
+  const same = els.every(
+    (e) =>
+      e.tag === first.tag &&
+      (e.tag !== "part" || e.component === first.component) &&
+      e.slot === first.slot,
+  );
+  let out;
+  if (!same || first.tag === "part") {
+    // Alternatives: each group of variants that print the same.
+    const groups = new Map();
+    for (const [vi, el] of m.per) {
+      const jsx =
+        el.tag === "part"
+          ? partJsx(ctx, set, el)
+          : printMerged(ctx, set, merge(new Map([[vi, el]])), new Set([vi]), false);
+      if (!groups.has(jsx)) groups.set(jsx, new Set());
+      groups.get(jsx).add(vi);
+    }
+    if (groups.size === 1) out = [...groups.keys()][0];
+    else {
+      const list = [...groups];
+      const conds2 = list.map(([, H]) => set.conditionsFor(H, has));
+      if (conds2.some((cs) => cs.some((c) => c.prefix))) {
+        fault(
+          ctx,
+          "variant-mismatch",
+          { id: first.id },
+          `"${first.name}" differs between widths in a way classes cannot draw`,
+        );
+        out = list[0][0];
+      } else {
+        out = list.reduceRight((acc, [jsx, _H], i) => {
+          if (acc === null) return jsx;
+          const pred = conds2[i].map((c) => c.pred).join(" || ");
+          return `(${pred}) ? (${unwrap(jsx)}) : (${unwrap(acc)})`;
+        }, null);
+        out = `{${out}}`;
+      }
+    }
+  } else {
+    const { base, conditional } = tokensOf(ctx, set, m, has);
+    base.push(...hide);
+    const native = ctx.platform === "native";
+    const isText = first.tag === "text";
+    const tag = native ? (isText ? "Text" : "View") : isText ? "span" : "div";
+    if (native) addImport(ctx, "react-native", tag);
+    const saveClass = ctx.className;
+    ctx.className = isRoot && ctx.mode === "component" && !native;
+    const attrs = native
+      ? styleAttr(ctx, first, base, conditional)
+      : classAttr(ctx, base, conditional);
+    ctx.className = saveClass;
+    const lines = native && isText && first.lines ? ` numberOfLines={${first.lines}}` : "";
+    let inner = "";
+    if (first.slot) inner = `{${first.slot}}`;
+    else if (isText) {
+      const texts = new Map();
+      for (const [vi, el] of m.per) {
+        const s = textOf(el.text);
+        if (!texts.has(s)) texts.set(s, new Set());
+        texts.get(s).add(vi);
+      }
+      if (texts.size === 1) inner = [...texts.keys()][0];
+      else {
+        const list = [...texts];
+        const expr = list.reduceRight((acc, [s, H], _i) => {
+          const e = s.startsWith("{") ? s.slice(1, -1) : JSON.stringify(s);
+          if (acc === null) return e;
+          const pred = set
+            .conditionsFor(H, has)
+            .map((c) => c.pred)
+            .join(" || ");
+          return `(${pred}) ? ${e} : ${acc}`;
+        }, null);
+        inner = `{${expr}}`;
+      }
+    } else inner = m.children.map((c) => printMerged(ctx, set, c, has, false)).join("\n");
+    out = inner ? `<${tag}${attrs}${lines}>${inner}</${tag}>` : `<${tag}${attrs}${lines} />`;
+  }
+  // A boolean property that shows the layer: one for every variant, or only where the variant binds it.
+  const whens = new Map();
+  for (const [vi, el] of m.per) {
+    const w = el.when ?? "";
+    if (!whens.has(w)) whens.set(w, new Set());
+    whens.get(w).add(vi);
+  }
+  let when = null;
+  if (whens.size === 1) when = [...whens.keys()][0] || null;
+  else {
+    when = [...whens]
+      .filter(([w]) => w)
+      .map(([w, H]) => {
+        const pred = set
+          .conditionsFor(H, has)
+          .map((c) => c.pred)
+          .join(" || ");
+        return `(!(${pred}) || ${w})`;
+      })
+      .join(" && ");
+  }
+  if (when) out = `{${when} && (${unwrap(out)})}`;
+  if (wrapPred) out = `{${paren(wrapPred)} && (${unwrap(out)})}`;
+  return out;
+}
+
+/** A condition, in parentheses only when it needs them before &&. */
+const paren = (pred) => (/\|\||\?/.test(pred) ? `(${pred})` : pred);
+
+const unwrap = (jsx) => (jsx.startsWith("{") && jsx.endsWith("}") ? jsx.slice(1, -1) : jsx);

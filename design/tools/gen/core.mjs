@@ -1,0 +1,1036 @@
+import { linkOf } from "./links.mjs";
+import { children, componentOf, node, parseVariant, pathOf } from "./read.mjs";
+import { parseTemplate, placements } from "./template.mjs";
+import * as tokens from "./tokens.mjs";
+
+/** The kinds of fault, each with what fixes it. */
+export const FAULTS = {
+  "unlinked-instance":
+    "link the component to its code part (code connect), or add the part to packages/ui",
+  "raw-value":
+    "bind the value to a library variable (Theme role, Base space or corner step, text style)",
+  "missing-role": "the code's theme lacks the role: add it to the theme, or bind one the code has",
+  "absolute-position":
+    "put the layer in auto layout; only a drawing part (chart, map) places by position",
+  "not-auto-layout": "turn on auto layout for the frame",
+  drawing: "a drawing part (chart, map) is written by hand",
+  shape: "a drawn shape outside an icon or drawing part: use an icon part, or a drawing part",
+  image: "an image fill: the code takes the picture as data",
+  effect: "an effect with no class: use a shadow the theme has",
+  "text-not-key":
+    "name the text layer by its word key (trade.<screen>.<what>), or {field} for data",
+  "variant-mismatch":
+    "the variants differ in a way one component cannot draw: make the layer the same kind in each",
+  "no-words-module": "pass --words <module that exports t>",
+  "native-token": "the native theme has no value for this design token",
+};
+
+const PSEUDO = { hover: "hover:", focus: "focus-visible:" };
+const DRAWING =
+  /(chart|^map|mapbase|radar|sparkline|marker|pin$|route|^bars?$|^bar(column|cell)$|^tick$|legend|camera)/i;
+const SHAPES = new Set([
+  "vector",
+  "ellipse",
+  "polygon",
+  "star",
+  "line",
+  "arrow",
+  "booleanOperation",
+  "group",
+]);
+
+const camel = (s) => {
+  const words = String(s)
+    .replace(/[{}]/g, "")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean);
+  if (!words.length) return "value";
+  const id = words
+    .map((w, i) => (i === 0 ? w[0].toLowerCase() + w.slice(1) : w[0].toUpperCase() + w.slice(1)))
+    .join("");
+  return /^[0-9]/.test(id) ? `v${id}` : id;
+};
+const pascal = (s) => {
+  const c = camel(s);
+  return c[0].toUpperCase() + c.slice(1);
+};
+
+/** Words, data, or a fault: what a text layer's sample text becomes. */
+export const KEY = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9-]+)+$/;
+const MONTH = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
+const DAY = "(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*";
+const CLOCK = "\\d{1,2}(:\\d{2})?\\s?(am|pm)";
+export const DATA = [
+  {
+    kind: "money",
+    re: /^-?\$\s?\d{1,3}(,\d{3})*(\.\d{2})?$/,
+    helper: "formatMinor",
+    type: "number",
+    call: (x) => `formatMinor(${x}, currency)`,
+  },
+  {
+    kind: "time range",
+    re: new RegExp(`^${CLOCK}\\s?[–-]\\s?${CLOCK}$`, "i"),
+    helper: "formatClockRange",
+    type: "string",
+    call: (x) => `formatClockRange(${x}.start, ${x}.end)`,
+    shape: "{ start: string; end: string }",
+  },
+  {
+    kind: "day and time",
+    re: new RegExp(`^(${DAY},? )?\\d{1,2} ${MONTH}( \\d{4})?,? ${CLOCK}$`, "i"),
+    helper: "formatDayTime",
+    type: "string",
+    call: (x) => `formatDayTime(${x})`,
+  },
+  {
+    kind: "date",
+    re: new RegExp(`^(${DAY},? )?\\d{1,2} ${MONTH}( \\d{4})?$|^(Today|Tomorrow|Yesterday)$`, "i"),
+    helper: "formatDay",
+    type: "string",
+    call: (x) => `formatDay(${x})`,
+  },
+  {
+    kind: "time",
+    re: new RegExp(`^${CLOCK}$`, "i"),
+    helper: "formatClock",
+    type: "string",
+    call: (x) => `formatClock(${x})`,
+  },
+  { kind: "count", re: /^\d+$/, helper: null, type: "number", call: (x) => x },
+];
+
+export function classifyText(name, text) {
+  const n = String(name ?? "").trim();
+  if (KEY.test(n)) return { kind: "key", key: n };
+  const braces = n.match(/^\{([A-Za-z_][\w.]*)\}$/);
+  const sample = String(text ?? "").trim();
+  const data = DATA.find((d) => d.re.test(sample));
+  if (braces) return { kind: "data", field: braces[1], data: data ?? null };
+  if (data) return { kind: "data", field: n, data };
+  if (sample === "" || !/[\p{L}\p{N}]/u.test(sample)) return { kind: "mark", text: sample };
+  return { kind: "words" };
+}
+
+export function createContext(doc, opts) {
+  return {
+    doc,
+    opts,
+    faults: [],
+    imports: new Map(),
+    typeImports: new Map(),
+    props: new Map(),
+    holes: new Map(),
+    names: new Set(),
+    platform: opts.platform ?? "web",
+    roles:
+      opts.platform === "native"
+        ? (opts.nativeRoles ?? tokens.nativeColours())
+        : (opts.webRoles ?? tokens.webColours()),
+  };
+}
+
+function fault(ctx, kind, n, message) {
+  const id = n?.id ?? null;
+  const key = `${kind}|${id}|${message}`;
+  if (ctx.faults.some((f) => f.key === key)) return;
+  ctx.faults.push({
+    key,
+    kind,
+    id,
+    path: id === null ? ctx.doc.file : pathOf(ctx.doc, id),
+    message,
+    file: ctx.doc.file,
+  });
+}
+
+function addImport(ctx, from, name, type = false) {
+  const map = type ? ctx.typeImports : ctx.imports;
+  if (!map.has(from)) map.set(from, new Set());
+  map.get(from).add(name);
+}
+
+/** A prop of the generated component, made unique. */
+function addProp(ctx, wanted, def) {
+  let name = camel(wanted);
+  if (
+    ctx.props.has(name) &&
+    JSON.stringify(ctx.props.get(name).sig) === JSON.stringify(def.sig ?? def.type)
+  )
+    return name;
+  for (let i = 2; ctx.props.has(name) || RESERVED.has(name); i++) name = `${camel(wanted)}${i}`;
+  ctx.props.set(name, { ...def, sig: def.sig ?? def.type });
+  return name;
+}
+const RESERVED = new Set([
+  "t",
+  "cn",
+  "currency",
+  "styles",
+  "theme",
+  "key",
+  "ref",
+  "class",
+  "default",
+]);
+
+// ---- pixels and sizes
+
+const px = (v) => Math.round(v * 100) / 100;
+function sizeCls(prefix, v) {
+  if (typeof v !== "number" || Number.isNaN(v)) return null;
+  const p = px(v);
+  if (p === 1) return `${prefix}-px`;
+  if (Number.isInteger(p)) return `${prefix}-${p % 4 === 0 ? p / 4 : String(p / 4)}`;
+  return `${prefix}-[${p}px]`;
+}
+
+// ---- web tokens for one layer
+
+function layoutTokens(ctx, n) {
+  const out = [];
+  const L = n.layout;
+  const b = n.bound ?? {};
+  if (!L) return out;
+  if (ctx.platform === "native") return nativeLayout(ctx, n);
+  if (L.mode === "grid") {
+    out.push("grid");
+    const cols = L.column_tracks?.length ? L.column_tracks : null;
+    if (cols?.some((t) => typeof t !== "object" || t.sizing !== "flex")) {
+      out.push(
+        `grid-cols-[${cols.map((t) => (typeof t === "number" ? `${t}px` : typeof t === "object" ? (t.sizing === "fixed" ? `${t.value}px` : t.sizing === "flex" ? `${t.value ?? 1}fr` : "auto") : String(t))).join("_")}]`,
+      );
+    } else out.push(`grid-cols-${L.grid_columns}`);
+  } else out.push(...(L.mode === "vertical" ? ["flex", "flex-col"] : ["flex"]));
+  if (L.wrap && L.mode !== "grid") out.push("flex-wrap");
+  const spaced =
+    L.main_align === "spaceBetween" ||
+    L.main_align === "spaceAround" ||
+    L.main_align === "spaceEvenly";
+  const gap = spaced ? null : tokens.space(ctx.doc, L.gap, b.gap);
+  if (gap?.fault) fault(ctx, "raw-value", n, `gap: ${gap.fault}`);
+  const wrapped = L.wrap || L.mode === "grid";
+  const cross = wrapped
+    ? tokens.space(ctx.doc, L.cross_gap, b.crossGap ?? b.counterAxisSpacing)
+    : null;
+  if (cross?.fault) fault(ctx, "raw-value", n, `row gap: ${cross.fault}`);
+  if (wrapped && gap?.step && cross?.step && gap.step !== cross.step) {
+    const [x, y] = L.mode === "vertical" ? [cross, gap] : [gap, cross];
+    if (x.step !== "0") out.push(`gap-x-${x.step}`);
+    if (y.step !== "0") out.push(`gap-y-${y.step}`);
+  } else if (gap?.step && gap.step !== "0") out.push(`gap-${gap.step}`);
+  out.push(...paddingTokens(ctx, n));
+  const main = {
+    min: null,
+    center: "justify-center",
+    max: "justify-end",
+    spaceBetween: "justify-between",
+    spaceAround: "justify-around",
+    spaceEvenly: "justify-evenly",
+  }[L.main_align];
+  if (main) out.push(main);
+  const crossAlign = {
+    min: "items-start",
+    center: "items-center",
+    max: "items-end",
+    baseline: "items-baseline",
+  }[L.cross_align];
+  if (crossAlign && L.mode !== "grid") out.push(crossAlign);
+  return out;
+}
+
+function paddingSides(ctx, n) {
+  const [t, r, bt, l] = n.layout.padding ?? [0, 0, 0, 0];
+  const b = n.bound ?? {};
+  const side = (v, ...keys) => {
+    const id = keys.map((k) => b[k]).find(Boolean);
+    const s = tokens.space(ctx.doc, v, id);
+    if (s.fault) fault(ctx, "raw-value", n, `padding: ${s.fault}`);
+    return s;
+  };
+  return {
+    t: side(t, "paddingTop", "paddingVertical"),
+    r: side(r, "paddingRight", "paddingHorizontal"),
+    b: side(bt, "paddingBottom", "paddingVertical"),
+    l: side(l, "paddingLeft", "paddingHorizontal"),
+  };
+}
+
+function paddingTokens(ctx, n) {
+  const p = paddingSides(ctx, n);
+  const s = (x) => x.step ?? "0";
+  const out = [];
+  if (s(p.t) === s(p.b) && s(p.l) === s(p.r) && s(p.t) === s(p.l)) {
+    if (s(p.t) !== "0") out.push(`p-${s(p.t)}`);
+    return out;
+  }
+  if (s(p.l) === s(p.r)) {
+    if (s(p.l) !== "0") out.push(`px-${s(p.l)}`);
+  } else {
+    if (s(p.l) !== "0") out.push(`pl-${s(p.l)}`);
+    if (s(p.r) !== "0") out.push(`pr-${s(p.r)}`);
+  }
+  if (s(p.t) === s(p.b)) {
+    if (s(p.t) !== "0") out.push(`py-${s(p.t)}`);
+  } else {
+    if (s(p.t) !== "0") out.push(`pt-${s(p.t)}`);
+    if (s(p.b) !== "0") out.push(`pb-${s(p.b)}`);
+  }
+  return out;
+}
+
+/** A layer's sizing each way (hug, fill, fixed); a layer that says nothing is fixed, a text as it resizes. */
+export function sizingOf(n) {
+  const c = n.child_layout ?? {};
+  const text = n.type === "text";
+  const h = c.sizing_h ?? (text && n.auto_resize === "width" ? "hug" : "fixed");
+  const v =
+    c.sizing_v ??
+    (text && (n.auto_resize === "width" || n.auto_resize === "height") ? "hug" : "fixed");
+  return { h, v };
+}
+
+/** How a layer sizes in its parent's auto layout. */
+function sizeTokens(ctx, n, parentLayout, isRoot) {
+  const out = [];
+  const c = { ...(n.child_layout ?? {}), sizing_h: sizingOf(n).h, sizing_v: sizingOf(n).v };
+  const native = ctx.platform === "native";
+  if (isRoot) {
+    if (native) return [];
+    if (c.sizing_h === "hug" || (!c.sizing_h && n.layout && n.layout.mode)) {
+      if (c.sizing_h === "hug") out.push("w-fit");
+    }
+    if (c.sizing_v === "fixed" && ctx.mode === "component") out.push(sizeCls("h", n.height));
+    return out;
+  }
+  if (c.absolute) return out;
+  const mode = parentLayout?.mode;
+  const horizontal = mode === "horizontal";
+  const vertical = mode === "vertical";
+  const grid = mode === "grid";
+  const minmax = [];
+  if (c.min_w != null) minmax.push(native ? `minWidth:${c.min_w}` : sizeCls("min-w", c.min_w));
+  if (c.max_w != null) minmax.push(native ? `maxWidth:${c.max_w}` : sizeCls("max-w", c.max_w));
+  if (c.min_h != null) minmax.push(native ? `minHeight:${c.min_h}` : sizeCls("min-h", c.min_h));
+  if (c.max_h != null) minmax.push(native ? `maxHeight:${c.max_h}` : sizeCls("max-h", c.max_h));
+  if (native) {
+    const w = c.sizing_h ?? "fixed";
+    const h = c.sizing_v ?? "fixed";
+    if (horizontal) {
+      if (w === "fill") out.push("flex:1", "minWidth:0");
+      else if (w === "fixed") out.push(`width:${px(n.width)}`, "flexShrink:0");
+      if (h === "fill") out.push('alignSelf:"stretch"');
+      else if (h === "fixed") out.push(`height:${px(n.height)}`);
+    } else if (vertical) {
+      if (h === "fill") out.push("flex:1", "minHeight:0");
+      else if (h === "fixed") out.push(`height:${px(n.height)}`, "flexShrink:0");
+      if (w === "fill") out.push('alignSelf:"stretch"');
+      else if (w === "fixed") out.push(`width:${px(n.width)}`);
+    } else {
+      if (w === "fixed") out.push(`width:${px(n.width)}`);
+      if (h === "fixed") out.push(`height:${px(n.height)}`);
+    }
+    return [...out, ...minmax].filter(Boolean);
+  }
+  const w = c.sizing_h;
+  const h = c.sizing_v;
+  if (grid) {
+    if (c.grid_column_span > 1) out.push(`col-span-${c.grid_column_span}`);
+    if (c.grid_row_span > 1) out.push(`row-span-${c.grid_row_span}`);
+    if (w === "fixed") out.push(sizeCls("w", n.width));
+    if (h === "fixed") out.push(sizeCls("h", n.height));
+    if (w === "hug") out.push("justify-self-start");
+  } else if (horizontal) {
+    if (w === "fill") out.push("min-w-0", "flex-1");
+    else if (w === "fixed") out.push(sizeCls("w", n.width), "shrink-0");
+    else out.push("shrink-0");
+    if (h === "fill") out.push("self-stretch");
+    else if (h === "fixed") out.push(sizeCls("h", n.height));
+  } else if (vertical) {
+    if (h === "fill") out.push("min-h-0", "flex-1");
+    else if (h === "fixed") out.push(sizeCls("h", n.height), "shrink-0");
+    if (w === "fill") out.push("self-stretch");
+    else if (w === "fixed") out.push(sizeCls("w", n.width));
+  } else {
+    if (w === "fixed") out.push(sizeCls("w", n.width));
+    if (h === "fixed") out.push(sizeCls("h", n.height));
+  }
+  return [...out, ...minmax].filter(Boolean);
+}
+
+const SHADOWS = [
+  ["shadow-2xs", [[0, 1, 0, 0, 0.05]]],
+  ["shadow-xs", [[0, 1, 2, 0, 0.05]]],
+  [
+    "shadow-sm",
+    [
+      [0, 1, 3, 0, 0.1],
+      [0, 1, 2, -1, 0.1],
+    ],
+  ],
+  [
+    "shadow-md",
+    [
+      [0, 4, 6, -1, 0.1],
+      [0, 2, 4, -2, 0.1],
+    ],
+  ],
+  [
+    "shadow-lg",
+    [
+      [0, 10, 15, -3, 0.1],
+      [0, 4, 6, -4, 0.1],
+    ],
+  ],
+  [
+    "shadow-xl",
+    [
+      [0, 20, 25, -5, 0.1],
+      [0, 8, 10, -6, 0.1],
+    ],
+  ],
+  ["shadow-2xl", [[0, 25, 50, -12, 0.25]]],
+];
+
+function surfaceTokens(ctx, n, { text = false } = {}) {
+  const out = [];
+  const native = ctx.platform === "native";
+  const b = n.bound ?? {};
+  const fills = (n.fills ?? []).filter((f) => f.visible !== false);
+  if (fills.length > 1)
+    fault(ctx, "raw-value", n, `${fills.length} fills: a layer takes one Theme role`);
+  const f = fills[fills.length - 1];
+  if (f) {
+    if (f.type === "image") fault(ctx, "image", n, "image fill");
+    else if (f.type !== "solid")
+      fault(ctx, "raw-value", n, `${f.type} fill: a layer takes one Theme role`);
+    else {
+      const id = b.fill ?? b["fills/0/color"];
+      if (native) {
+        const c = tokens.nativeColour(ctx.doc, id, ctx.roles, f);
+        if (c.fault)
+          fault(
+            ctx,
+            c.fault.startsWith("raw") ? "raw-value" : "missing-role",
+            n,
+            `${text ? "text colour" : "fill"}: ${c.fault}`,
+          );
+        else out.push(`${text ? "color" : "backgroundColor"}:${c.expr}`);
+      } else {
+        const c = tokens.webColour(ctx.doc, id, ctx.roles, f);
+        if (c.fault)
+          fault(
+            ctx,
+            c.fault.startsWith("raw") ? "raw-value" : "missing-role",
+            n,
+            `${text ? "text colour" : "fill"}: ${c.fault}`,
+          );
+        else out.push(`${text ? "text" : "bg"}-${c.role}`);
+      }
+      if (f.opacity !== undefined && f.opacity < 1 && f.opacity > 0)
+        fault(
+          ctx,
+          "raw-value",
+          n,
+          `fill at ${Math.round(f.opacity * 100)}%: bind the role at that opacity`,
+        );
+    }
+  }
+  if (text) return out;
+  const strokes = (n.strokes ?? []).filter((s) => s.visible !== false);
+  // A stroke with no settings saved is FigCraft's default: 1, inside.
+  const st = n.stroke ?? (strokes.length ? { weight: 1, align: "inside" } : null);
+  if (strokes.length && st && st.weight > 0) {
+    const s = strokes[0];
+    const sides = st.sides ?? [st.weight, st.weight, st.weight, st.weight];
+    const names = ["t", "r", "b", "l"];
+    const nativeNames = ["Top", "Right", "Bottom", "Left"];
+    const all = sides.every((x) => x === sides[0]);
+    const width = (w) =>
+      w === 1 ? "" : w === 2 ? "-2" : w === 4 ? "-4" : w === 8 ? "-8" : `-[${w}px]`;
+    if (native) {
+      if (all) out.push(`borderWidth:${sides[0]}`);
+      else
+        sides.forEach((w, i) => {
+          if (w) out.push(`border${nativeNames[i]}Width:${w}`);
+        });
+      const c = tokens.nativeColour(ctx.doc, b.stroke ?? b["strokes/0/color"], ctx.roles, s);
+      if (c.fault)
+        fault(
+          ctx,
+          c.fault.startsWith("raw") ? "raw-value" : "missing-role",
+          n,
+          `stroke: ${c.fault}`,
+        );
+      else out.push(`borderColor:${c.expr}`);
+      if (st.dashes?.length) out.push('borderStyle:"dashed"');
+    } else {
+      if (all) out.push(`border${width(sides[0])}`);
+      else
+        sides.forEach((w, i) => {
+          if (w) out.push(`border-${names[i]}${width(w)}`);
+        });
+      const c = tokens.webColour(ctx.doc, b.stroke ?? b["strokes/0/color"], ctx.roles, s);
+      if (c.fault)
+        fault(
+          ctx,
+          c.fault.startsWith("raw") ? "raw-value" : "missing-role",
+          n,
+          `stroke: ${c.fault}`,
+        );
+      else out.push(`border-${c.role}`);
+      if (st.dashes?.length) out.push("border-dashed");
+    }
+  }
+  const radii = n.corners?.radii;
+  if (radii?.some((r) => r > 0)) {
+    const same = radii.every((r) => r === radii[0]);
+    if (same) {
+      const r =
+        n.type === "ellipse"
+          ? { cls: "full", value: 9999 }
+          : tokens.corner(ctx.doc, radii[0], b.cornerRadius);
+      if (r.fault) fault(ctx, "raw-value", n, `corner: ${r.fault}`);
+      if (r.cls)
+        out.push(native ? `borderRadius:${r.value >= 999 ? 9999 : r.value}` : `rounded-${r.cls}`);
+    } else {
+      const keys = ["topLeftRadius", "topRightRadius", "bottomRightRadius", "bottomLeftRadius"];
+      const web = ["tl", "tr", "br", "bl"];
+      const nat = [
+        "borderTopLeftRadius",
+        "borderTopRightRadius",
+        "borderBottomRightRadius",
+        "borderBottomLeftRadius",
+      ];
+      radii.forEach((v, i) => {
+        if (!v) return;
+        const r = tokens.corner(ctx.doc, v, b[keys[i]] ?? b.cornerRadius);
+        if (r.fault) fault(ctx, "raw-value", n, `corner: ${r.fault}`);
+        else out.push(native ? `${nat[i]}:${r.value}` : `rounded-${web[i]}-${r.cls}`);
+      });
+    }
+  } else if (n.type === "ellipse") out.push(native ? "borderRadius:9999" : "rounded-full");
+  const effects = (n.effects ?? []).filter((e) => e.visible !== false);
+  const ring =
+    effects.length === 1 &&
+    !effects[0].radius &&
+    !effects[0].offset?.[0] &&
+    !effects[0].offset?.[1] &&
+    effects[0].spread > 0
+      ? effects[0]
+      : null;
+  if (ring) {
+    // A shadow with no blur and no offset is a ring: inside (innerShadow) or out.
+    const inset = ring.type === "innerShadow" ? "inset-" : "";
+    const c = native ? null : tokens.webColour(ctx.doc, b["effects/0/color"], ctx.roles, ring);
+    if (native) fault(ctx, "native-token", n, "a ring: native-base has no ring");
+    else if (c.fault)
+      fault(ctx, c.fault.startsWith("raw") ? "raw-value" : "missing-role", n, `ring: ${c.fault}`);
+    else {
+      // FigCraft draws an inner shadow from the outer edge, over an inside stroke; CSS draws an
+      // inset ring inside the border, so the stroke's width is taken off.
+      const under =
+        ring.type === "innerShadow" && (n.strokes ?? []).some((s) => s.visible !== false)
+          ? (n.stroke?.weight ?? 1)
+          : 0;
+      const w = Math.max(ring.spread - under, 0);
+      if (w) out.push(`${inset}ring${w === 1 ? "" : `-${w}`}`, `${inset}ring-${c.role}`);
+    }
+  } else if (effects.length) {
+    if (effects.some((e) => e.type !== "dropShadow"))
+      fault(ctx, "effect", n, `${effects.map((e) => e.type).join(", ")}`);
+    else {
+      const got = effects.map((e) => [
+        e.offset?.[0] ?? 0,
+        e.offset?.[1] ?? 0,
+        e.radius ?? 0,
+        e.spread ?? 0,
+        Math.round((e.color?.a ?? 0) * 100) / 100,
+      ]);
+      const hit = SHADOWS.find(
+        ([, s]) =>
+          s.length === got.length &&
+          s.every((x, i) => x.every((v, j) => Math.abs(v - got[i][j]) < 0.02)),
+      );
+      if (!hit)
+        fault(ctx, "effect", n, `shadow ${JSON.stringify(got)} is none of the theme's shadows`);
+      else if (!native) out.push(hit[0]);
+      else fault(ctx, "native-token", n, `${hit[0]}: native-base has no shadow`);
+    }
+  }
+  if (n.opacity !== undefined && n.opacity < 1) {
+    const o = Math.round(n.opacity * 100);
+    out.push(native ? `opacity:${o / 100}` : o % 5 === 0 ? `opacity-${o}` : `opacity-[${o / 100}]`);
+  }
+  if (n.clip && n.layout) out.push(native ? 'overflow:"hidden"' : "overflow-hidden");
+  return out;
+}
+
+function nativeLayout(ctx, n) {
+  const L = n.layout;
+  const b = n.bound ?? {};
+  const out = [];
+  if (L.mode === "grid") {
+    fault(ctx, "native-token", n, "grid layout: React Native has no grid");
+    return out;
+  }
+  out.push(L.mode === "vertical" ? 'flexDirection:"column"' : 'flexDirection:"row"');
+  if (L.wrap) out.push('flexWrap:"wrap"');
+  const named = {
+    4: "theme.space.xs",
+    8: "theme.space.sm",
+    16: "theme.space.md",
+    24: "theme.space.lg",
+  };
+  const sp = (v, id, what) => {
+    const s = tokens.space(ctx.doc, v, id);
+    if (s.fault) {
+      fault(ctx, "raw-value", n, `${what}: ${s.fault}`);
+      return null;
+    }
+    return s.value ? (named[s.value] ?? String(s.value)) : null;
+  };
+  const spaced = ["spaceBetween", "spaceAround", "spaceEvenly"].includes(L.main_align);
+  const gap = spaced ? null : sp(L.gap, b.gap, "gap");
+  if (gap) out.push(`gap:${gap}`);
+  const [t, r, bt, l] = L.padding ?? [0, 0, 0, 0];
+  const pt = sp(t, b.paddingTop ?? b.paddingVertical, "padding");
+  const pr = sp(r, b.paddingRight ?? b.paddingHorizontal, "padding");
+  const pb = sp(bt, b.paddingBottom ?? b.paddingVertical, "padding");
+  const pl = sp(l, b.paddingLeft ?? b.paddingHorizontal, "padding");
+  if (pt === pb && pl === pr && pt === pl) {
+    if (pt) out.push(`padding:${pt}`);
+  } else {
+    if (pl === pr) pl && out.push(`paddingHorizontal:${pl}`);
+    else {
+      if (pl) out.push(`paddingLeft:${pl}`);
+      if (pr) out.push(`paddingRight:${pr}`);
+    }
+    if (pt === pb) pt && out.push(`paddingVertical:${pt}`);
+    else {
+      if (pt) out.push(`paddingTop:${pt}`);
+      if (pb) out.push(`paddingBottom:${pb}`);
+    }
+  }
+  const main = {
+    center: "center",
+    max: "flex-end",
+    spaceBetween: "space-between",
+    spaceAround: "space-around",
+    spaceEvenly: "space-evenly",
+  }[L.main_align];
+  if (main) out.push(`justifyContent:"${main}"`);
+  const cross = { min: "flex-start", center: "center", max: "flex-end", baseline: "baseline" }[
+    L.cross_align
+  ];
+  if (cross) out.push(`alignItems:"${cross}"`);
+  return out;
+}
+
+// ---- the element tree
+
+/**
+ * One layer as an element: {key, id, tag, tokens, when, text, children, part}. Returns null for a
+ * layer that is not drawn.
+ */
+export function build(
+  ctx,
+  n,
+  { parentLayout = null, key = "", isRoot = false, inSlot = false } = {},
+) {
+  const refs = n.prop_refs ?? {};
+  let when = null;
+  if (n.visible === false) {
+    if (refs.visible && ctx.mode === "component") when = ownProp(ctx, refs.visible);
+    else return null;
+  } else if (refs.visible && ctx.mode === "component") when = ownProp(ctx, refs.visible);
+  const name = n.name ?? "layer";
+  const el = {
+    key: key || name,
+    id: n.id,
+    name,
+    tag: "box",
+    tokens: [],
+    when,
+    children: [],
+    text: null,
+    part: null,
+  };
+  const c = n.child_layout ?? {};
+  if (c.absolute && !isRoot) {
+    fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
+    return null;
+  }
+  if (n.type === "instance") return buildPart(ctx, n, el, parentLayout);
+  if (SHAPES.has(n.type)) {
+    if (n.type === "ellipse" && !n.children?.length) {
+      el.tokens = [...sizeTokens(ctx, n, parentLayout, isRoot), ...surfaceTokens(ctx, n)];
+      return el;
+    }
+    fault(
+      ctx,
+      n.type === "group" ? "not-auto-layout" : "shape",
+      n,
+      n.type === "group" ? "a group: use an auto layout frame" : `a drawn ${n.type}`,
+    );
+    return null;
+  }
+  if (n.type === "text") {
+    el.tag = "text";
+    const font = tokens.fontOf(ctx.doc, n);
+    if (ctx.platform === "native") {
+      const nf = tokens.nativeFont(ctx.doc, font);
+      for (const m of nf.faults) fault(ctx, "raw-value", n, m);
+      el.tokens.push(...Object.entries(nf.style).map(([k, v]) => `${k}:${v}`));
+    } else {
+      const wf = tokens.webFont(ctx.doc, font);
+      for (const m of wf.faults) fault(ctx, "raw-value", n, m);
+      el.tokens.push(...wf.classes);
+    }
+    el.tokens.push(...surfaceTokens(ctx, n, { text: true }));
+    if (ctx.platform !== "native") {
+      if (n.max_lines === 1 || n.auto_resize === "truncate") el.tokens.push("truncate");
+      else if (n.max_lines > 1) el.tokens.push(`line-clamp-${n.max_lines}`);
+      else if (n.auto_resize === "width") el.tokens.push("whitespace-nowrap");
+      const align = { center: "text-center", right: "text-right", justified: "text-justify" }[
+        n.align_h
+      ];
+      if (align) el.tokens.push(align);
+    } else {
+      if (n.max_lines) el.lines = n.max_lines;
+      else if (n.auto_resize === "truncate") el.lines = 1;
+      const align = { center: '"center"', right: '"right"' }[n.align_h];
+      if (align) el.tokens.push(`textAlign:${align}`);
+    }
+    el.tokens.unshift(...sizeTokens(ctx, n, parentLayout, isRoot).filter(Boolean));
+    el.text = textExpr(
+      ctx,
+      n,
+      refs.characters && ctx.mode === "component" ? refs.characters : null,
+      n.characters,
+      name,
+    );
+    if (el.text === null) return null;
+    return el;
+  }
+  // A frame, a component, a rectangle.
+  el.tokens.push(
+    ...[
+      ...layoutTokens(ctx, n),
+      ...sizeTokens(ctx, n, parentLayout, isRoot),
+      ...surfaceTokens(ctx, n),
+    ].filter(Boolean),
+  );
+  const kids = children(ctx.doc, n);
+  if (refs.slot && ctx.mode === "component" && !inSlot) {
+    el.slot = addProp(ctx, refs.slot, {
+      type: "ReactNode",
+      optional: true,
+      imports: [["react", "ReactNode", true]],
+    });
+    addImport(ctx, "react", "ReactNode", true);
+    return el;
+  }
+  const visibleKids = kids.filter(
+    (k) => k.visible !== false || (k.prop_refs?.visible && ctx.mode === "component"),
+  );
+  // A frame with no auto layout around one layer at its corner (a screen around its shell) holds it.
+  const at = (k) => k.transform ?? [1, 0, 0, 1, 0, 0];
+  if (!n.layout && visibleKids.length === 1 && !at(visibleKids[0])[4] && !at(visibleKids[0])[5]) {
+    el.tokens.unshift("flex", "flex-col");
+    const only = visibleKids[0];
+    const child = build(
+      ctx,
+      {
+        ...only,
+        child_layout: {
+          ...(only.child_layout ?? {}),
+          sizing_h: "fill",
+          sizing_v: only.child_layout?.sizing_v === "fill" ? "fill" : "hug",
+          absolute: false,
+        },
+      },
+      { parentLayout: { mode: "vertical" }, key: `${el.key}/${only.name ?? "layer"}` },
+    );
+    if (child) el.children.push(child);
+    return el;
+  }
+  if (!n.layout && visibleKids.length) {
+    if (DRAWING.test(name))
+      fault(ctx, "drawing", n, `"${name}" draws by position: write it by hand`);
+    else
+      fault(
+        ctx,
+        "not-auto-layout",
+        n,
+        `${visibleKids.length} layer${visibleKids.length === 1 ? "" : "s"} placed by position`,
+      );
+    return el;
+  }
+  const seen = new Map();
+  for (const k of kids) {
+    const nm = k.name ?? "layer";
+    const count = (seen.get(nm) ?? 0) + 1;
+    seen.set(nm, count);
+    const child = build(ctx, k, {
+      parentLayout: n.layout,
+      key: `${el.key}/${nm}${count > 1 ? `#${count}` : ""}`,
+    });
+    if (child) el.children.push(child);
+  }
+  return el;
+}
+
+function ownProp(ctx, ref) {
+  const def = ctx.ownProps?.[ref];
+  const type = def?.type === "boolean" ? "boolean" : def?.type === "text" ? "string" : "ReactNode";
+  return addProp(ctx, ref, {
+    type,
+    optional: def?.type === "boolean",
+    default: def?.type === "boolean" ? def.default : undefined,
+    design: ref,
+  });
+}
+
+/** The expression a text layer shows. */
+function textExpr(ctx, n, propRef, sample, layerName) {
+  if (propRef) {
+    const p = ownProp(ctx, propRef);
+    return { expr: p };
+  }
+  return wordsExpr(ctx, n, layerName, sample);
+}
+
+function wordsExpr(ctx, n, layerName, sample) {
+  const k = classifyText(layerName, sample);
+  if (k.kind === "key") {
+    if (!ctx.opts.words)
+      fault(ctx, "no-words-module", null, "the region uses t(key): pass --words <module>");
+    else addImport(ctx, ctx.opts.words, "t");
+    return { expr: `t(${JSON.stringify(k.key)})` };
+  }
+  if (k.kind === "mark") return { literal: k.text };
+  if (k.kind === "data") {
+    const d = k.data;
+    const prop = addProp(ctx, k.field, {
+      type: d?.shape ?? d?.type ?? "string",
+      design: `sample "${sample}"`,
+    });
+    if (d?.helper) {
+      addImport(ctx, ctx.opts.display ?? "@composable-os/client", d.helper);
+      if (d.helper === "formatMinor")
+        ctx.props.set("currency", {
+          type: "string",
+          sig: "string",
+          design: "the money's currency",
+        });
+      return { expr: d.call(prop) };
+    }
+    return { expr: prop };
+  }
+  if (ctx.opts.literal) return { literal: sample, todo: true };
+  fault(
+    ctx,
+    "text-not-key",
+    n,
+    `"${String(sample).slice(0, 40)}" is in a layer named "${layerName}", not a word key`,
+  );
+  return { literal: sample, todo: true };
+}
+
+/** An instance: our code part through its link, never inlined. */
+function buildPart(ctx, n, el, parentLayout) {
+  const doc = ctx.doc;
+  const info = componentOf(doc, n);
+  if (!info) {
+    fault(ctx, "unlinked-instance", n, "an instance of a component the file lacks");
+    return null;
+  }
+  const link = linkOf(doc, info.comp, info.set, ctx.opts.connect);
+  if (!link?.template) {
+    fault(ctx, "unlinked-instance", n, `"${info.name}" has no code link`);
+    // What the instance's slots hold is the screen's own: look there too, so every fault is listed.
+    for (const m of descendants(doc, n)) {
+      if (!(m.overrides?.includes("slot") || m.prop_refs?.slot)) continue;
+      for (const k of children(doc, m))
+        if (k.visible !== false) build(ctx, k, { parentLayout: m.layout, key: `${el.key}/slot` });
+    }
+    return null;
+  }
+  el.tag = "part";
+  el.link = link;
+  el.component = info.name;
+  const defs = info.comp.props ?? {};
+  const given = n.kind?.props ?? {};
+  const values = {};
+  // A prop the template leaves to the code (label=…, actions={…}) takes the design's value when it has one.
+  let template = link.template;
+  for (const prop of Object.keys(defs)) {
+    template = template.replace(new RegExp(`(\\s${prop})=(\\{…\\}|…)`, "g"), `$1={${prop}}`);
+  }
+  el.template = template;
+  const pieces = parseTemplate(template);
+  const placed = placements(pieces);
+  const mirrors = descendants(doc, n);
+  for (const [axis, value] of Object.entries(info.variant)) {
+    const mapped = link.values?.[axis]?.[value] ?? value;
+    values[axis] =
+      mapped === "true" || mapped === "false"
+        ? { bool: mapped === "true" }
+        : { literal: String(mapped) };
+  }
+  for (const [prop, def] of Object.entries(defs)) {
+    const v = given[prop] ?? def.default;
+    if (def.type === "boolean") values[prop] = { bool: v === true || v === "true" };
+    else if (def.type === "variant") values[prop] = { literal: String(v) };
+    else if (def.type === "text") {
+      if (!(prop in placed)) continue;
+      const bound = mirrors.find((m) => m.prop_refs?.characters === prop);
+      const visibleProp = bound?.prop_refs?.visible;
+      if (visibleProp && (given[visibleProp] ?? defs[visibleProp]?.default) === false) continue;
+      const name =
+        bound && bound.name !== (node(doc, bound.mirrorOf)?.name ?? bound.name)
+          ? bound.name
+          : bound?.name;
+      const w = wordsExpr(
+        ctx,
+        bound ?? n,
+        KEY.test(name ?? "") || /^\{/.test(name ?? "") ? name : (bound?.name ?? prop),
+        v,
+      );
+      values[prop] = w.todo ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */` } : w;
+    } else if (def.type === "slot") {
+      const frame = mirrors.find(
+        (m) =>
+          m.prop_refs?.slot === prop ||
+          (m.overrides?.includes("slot") && node(doc, m.mirrorOf)?.prop_refs?.slot === prop),
+      );
+      if (!frame) continue;
+      const kids = [];
+      const seen = new Map();
+      for (const k of children(doc, frame)) {
+        if (k.visible === false) continue;
+        const nm = k.name ?? "layer";
+        const count = (seen.get(nm) ?? 0) + 1;
+        seen.set(nm, count);
+        const child = build(ctx, k, {
+          parentLayout: frame.layout,
+          key: `${el.key}/${prop}/${nm}${count > 1 ? `#${count}` : ""}`,
+          inSlot: true,
+        });
+        if (child) kids.push(child);
+      }
+      if (!kids.length) continue;
+      if (!(prop in placed))
+        fault(
+          ctx,
+          "unlinked-instance",
+          frame,
+          `"${info.name}"'s link has no {${prop}} for the slot's content`,
+        );
+      values[prop] = { elements: kids, slotFrame: frame };
+    }
+  }
+  el.values = values;
+  // An instance is sized as it sits in its parent only when it says so; else the part sizes itself.
+  el.tokens = n.child_layout
+    ? sizeTokens(ctx, n, parentLayout, false).filter((t) => t && t !== "shrink-0")
+    : [];
+  return el;
+}
+
+function descendants(doc, n, out = []) {
+  for (const k of children(doc, n)) {
+    out.push(k);
+    if (k.type !== "instance") descendants(doc, k, out);
+  }
+  return out;
+}
+
+// ---- variants
+
+/** The variants of a component set, with hover and focus folded into their resting variant. */
+export function variantsOf(ctx, set) {
+  const comps = set.type === "componentSet" ? children(ctx.doc, set) : [set];
+  const all = comps.map((c, i) => ({
+    comp: c,
+    values: parseVariant(set.type === "componentSet" ? c.name : ""),
+    index: i,
+  }));
+  const axes = [...new Set(all.flatMap((v) => Object.keys(v.values)))];
+  const rest = all.filter((v) => !Object.values(v.values).some((x) => PSEUDO[x]));
+  const pseudo = all.filter((v) => Object.values(v.values).some((x) => PSEUDO[x]));
+  return { axes, variants: rest, pseudo };
+}
+
+/** Folds a pseudo variant's extra tokens into its resting sibling's tree as hover:/focus-visible:. */
+function foldPseudo(restTree, pseudoTree, prefix) {
+  const index = new Map();
+  const walk = (e) => {
+    index.set(e.key, e);
+    e.children.forEach(walk);
+  };
+  walk(restTree);
+  const visit = (p) => {
+    const r = index.get(p.key);
+    if (r && r.tag === p.tag) {
+      for (const t of p.tokens) if (!r.tokens.includes(t)) r.tokens.push(`${prefix}${t}`);
+    }
+    p.children.forEach(visit);
+  };
+  visit(pseudoTree);
+}
+
+/** Builds every variant and merges them into one tree. */
+export function buildSet(ctx, set) {
+  const { axes, variants, pseudo } = variantsOf(ctx, set);
+  ctx.ownProps = {};
+  for (const c of set.type === "componentSet" ? children(ctx.doc, set) : [set])
+    Object.assign(ctx.ownProps, c.props ?? {});
+  const trees = variants.map((v) => build(ctx, v.comp, { isRoot: true, key: "root" }));
+  for (const p of pseudo) {
+    const [axis, value] = Object.entries(p.values).find(([, x]) => PSEUDO[x]);
+    const restValues = { ...p.values, [axis]: "default" };
+    const i = variants.findIndex((v) =>
+      Object.entries(restValues).every(([k, x]) => v.values[k] === x),
+    );
+    if (i < 0) continue;
+    const tree = build(
+      { ...ctx, faults: [], props: new Map(ctx.props), imports: new Map(), typeImports: new Map() },
+      p.comp,
+      { isRoot: true, key: "root" },
+    );
+    if (tree && trees[i]) foldPseudo(trees[i], tree, PSEUDO[value]);
+  }
+  const props = axes
+    .filter((a) => a !== "breakpoint")
+    .map((a) => ({
+      axis: a,
+      prop: camel(a),
+      values: [...new Set(variants.map((v) => v.values[a]).filter(Boolean))],
+    }))
+    .filter((a) => a.values.length > 1);
+  return { trees, variants, props, axes };
+}
+
+// ---- printing
+
+/** Merges one element across variants: {key, per: Map(variant -> element), children}. */
+export function merge(perVariant) {
+  const keyOrder = [];
+  const byKey = new Map();
+  for (const [vi, el] of perVariant) {
+    let last = -1;
+    for (const ch of el.children) {
+      if (!byKey.has(ch.key)) {
+        byKey.set(ch.key, new Map());
+        keyOrder.splice(last + 1, 0, ch.key);
+      }
+      byKey.get(ch.key).set(vi, ch);
+      last = keyOrder.indexOf(ch.key);
+    }
+  }
+  return { per: perVariant, children: keyOrder.map((k) => merge(byKey.get(k))) };
+}
+
+export { addImport, addProp, camel, DRAWING, fault, pascal };
