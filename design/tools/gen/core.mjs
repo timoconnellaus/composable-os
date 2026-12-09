@@ -338,6 +338,10 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
         : [];
     if (c.sizing_h === "hug" || (!c.sizing_h && n.layout && n.layout.mode)) {
       if (c.sizing_h === "hug") out.push("w-fit");
+      // As with its height: a part that hugs its words but is never narrower than a floor (a
+      // tab a finger presses) keeps the floor.
+      if (c.sizing_h === "hug" && c.min_w != null && ctx.mode === "component")
+        out.push(sizeCls("min-w", c.min_w));
     }
     if (c.sizing_v === "fixed" && ctx.mode === "component") out.push(sizeCls("h", n.height));
     // A part that hugs its height but is never shorter than a floor (a row a finger presses, a
@@ -1390,6 +1394,24 @@ function buildPart(ctx, n, el, parentLayout) {
   )
     el.tokens.push(sizeCls("size", n.width), "shrink-0");
   el.tokens.push(...overrideTokens(ctx, n));
+  // An icon whose glyph the instance colours (a quiet chevron beside quiet words) is drawn in
+  // that colour: an icon takes its colour from the words' colour around it.
+  if (ctx.platform !== "native" && info.name?.startsWith("icon/")) {
+    const inks = new Set();
+    for (const m of descendants(ctx.doc, n)) {
+      if (m.visible === false || !m.overrides?.includes("strokes")) continue;
+      const s = (m.strokes ?? []).filter((x) => x.visible !== false)[0];
+      const id = m.bound?.stroke ?? m.bound?.["strokes/0/color"];
+      const c = s && id ? tokens.webColour(ctx.doc, id, ctx.roles, s) : null;
+      if (c && !c.fault) inks.add(`text-${c.role}`);
+    }
+    if (inks.size === 1) {
+      // Coloured by hand, it stands outside a part that would size it: it says its size too.
+      if (!el.tokens.some((t) => /^(size|w|h)-/.test(t)) && n.width === n.height)
+        el.tokens.push(sizeCls("size", n.width), "shrink-0");
+      el.tokens.push(...inks);
+    }
+  }
   return el;
 }
 
@@ -1424,6 +1446,16 @@ function overrideTokens(ctx, n) {
     if (r) out.push(`border-${r}`);
   }
   if (changed.has("padding") && n.layout) out.push(...paddingTokens(ctx, n));
+  // A part that is one frame under its own (a line tab's trigger over its underline) is padded
+  // on that frame: the instance changes the padding there.
+  else {
+    const padded = children(ctx.doc, n).filter((m) => m.layout && m.overrides?.includes("padding"));
+    if (padded.length === 1) {
+      const p = paddingTokens(ctx, padded[0]);
+      // No padding at all is said too: the part's own would stay otherwise.
+      out.push(...(p.length ? p : ["p-0"]));
+    }
+  }
   const words = new Set();
   for (const m of descendants(ctx.doc, n)) {
     if (m.type !== "text" || m.visible === false || !m.overrides?.includes("fills")) continue;
