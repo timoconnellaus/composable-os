@@ -21,7 +21,7 @@ A frame the owner has agreed is the design its screen must match (U33 in
 | `tools/pictures.mjs` | Fails when a screen has no picture or a picture has no screen (`pnpm lint`); with `--stale` (`check.mjs`) it renders every screen and fails a picture that differs from it |
 | `tools/textfit.mjs` | Fails when text is cut short with room beside it, or runs out of its box, as FigCraft lays it out. Runs from `check.mjs` |
 | `tools/contrast.mjs` | Fails text below WCAG AA (4.5 to 1, or 3 to 1 at 18 px or bold 14 px) on what it sits on, in the theme each screen is drawn in. Runs from `check.mjs` |
-| `tools/targets.mjs` | Fails a control on a phone screen (440 wide or less) smaller than 44 by 44, one line for each part. Runs from `check.mjs` |
+| `tools/targets.mjs` | Fails a control on a phone screen (440 wide or less) that is not at its phone size (`size=touch`) or is smaller than 44 by 44, one line for each part. Runs from `check.mjs` |
 | `tools/componentize.mjs` | Makes the parts a product file draws three times or more into components on its Components page, and swaps each for an instance. It refuses a part if any pixel of a screen changes |
 | `tools/slot-parts.mjs` | Merges components that are one part with different contents (a day's visits, a pane's buttons) into one component with a slot, and swaps every one over. It refuses if a screen's picture changes by more than an edge's shade; `--accept` takes a change that is meant and lists the screens; `--main-id` swaps them to a component that exists, such as the library's `TileRow` |
 | `tools/one-shell.mjs` | Turns a shell drawn as a set of whole-shell variants into one component, with a set for each slot whose content changes, and swaps every screen over. It refuses if a screen's picture changes |
@@ -74,13 +74,20 @@ A frame the owner has agreed is the design its screen must match (U33 in
   columns with its own numbers (`BarChart`'s overlay), never a second axis. A chart's shapes and
   lines are a component of the product file (the gym's "Chart shapes"), so a screen holds instances
   only.
-- **A control on a phone is 44 high.** The web parts are drawn at desktop size (a button 36, a tab
-  34, a small select 32, a close mark 16). On a phone screen each one is set to 44 high, and 44 wide
-  when it is only an icon; a control a shell draws is set once in the shell. `tools/targets.mjs`
-  checks it.
-- **Red words on a tinted ground take `destructive-ink`.** `destructive` reaches 4.5 to 1 on the
-  page ground only; on a selected row it is 4.3. A fault's words in a row that can be selected (the
-  outline row to check) are `destructive-ink`: red 600 in light, red 300 in dark.
+- **On a phone screen (440 wide or less) every control uses its phone size.** The web parts are
+  drawn at desktop size (a button 36, a tab 34, a small select 32, a tick box 16). Each has
+  `size=touch` beside it, 44 high, and an icon button `size=icon-touch`, 44 by 44: `Button`,
+  `Input`, `SelectTrigger`, `Textarea`, `Toggle`, `ToggleGroupItem`, `TabsTrigger`, `RecordTab`,
+  `Checkbox`, `Switch` and `ToastAction`. For `Checkbox`, `Switch` and `ToastAction` the box that is
+  pressed grows and the drawing stays as it is. A control is never set to 44 by hand, which the
+  code cannot follow; a control a shell draws is set once in the shell. The library's own phone
+  parts (`TopBar`, `PageHeader`, `RecordHeader`, `PlaceTabs`, `MessageDraft`, `AppHeader`,
+  `SiteHeader`, at their phone breakpoint) already hold the phone size. `tools/targets.mjs` fails a
+  phone screen with a control that has a phone size and does not use it, or that is under 44 by 44.
+  The code has one size: a phone size for the built parts is still to do.
+- **Red words are `destructive`.** It reaches 4.5 to 1 on every ground of every brand, light and
+  dark (Variables, below), so there is no second red for words: `destructive-ink` was folded into
+  it on 2026-12-09.
 - **What a role does not see is a property of the shell, not a hidden layer.** The gym shell's
   `businessItems` takes Payments, Reports and Settings out of the sidebar for the front desk.
 - **A phone header's title wraps before it pushes the action off the screen.** At 320 wide the
@@ -205,12 +212,8 @@ grows its box:
   `Dialog` and `CommandDialog` place them 2 from the corner, so the cross is where it was.
 - `TopBar` `breakpoint=phone`: the menu button and the bell are 44 by 44. The bar's left padding
   and gap went to 0 and its right padding to 12, so each icon and the name are where they were.
-- `TabsTrigger` (`variant=line`) and `RecordTab` have `size`: `default` (34 and 36 high, the
-  desktop) and `touch` (44 high). A product's phone tabs (`… shell phone · tabs`, a record's tabs
-  on a phone) use `size=touch`; the strip is 10 taller there.
-- Still under 44 on a phone, and not changed: `Button` (36, 32), `Input`, `SelectTrigger`,
-  `Textarea`, `Toggle`, `ToggleGroupItem`, `Checkbox`, `Switch` and `ToastAction`. Their size is
-  the code's (`h-9`), and a phone size for them changes every form, so it is the owner's call.
+- Every other web control has `size=touch` (Rules, above): the drawing is 44 high, except
+  `Checkbox`, `Switch` and `ToastAction`, whose box grows around the same drawing.
 
 ## Themes
 

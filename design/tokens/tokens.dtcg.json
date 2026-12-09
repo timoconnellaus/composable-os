@@ -3947,19 +3947,6 @@
       "$type": "color",
       "$value": "{Base.red.500-a10}"
     },
-    "destructive-ink": {
-      "$description": "Red words on a tinted ground (a selected row), where destructive falls below 4.5 to 1.",
-      "$extensions": {
-        "ai.storyteller.figcraft": {
-          "modes": {
-            "Dark": "{Base.red.300}",
-            "Light": "{Base.red.600}"
-          }
-        }
-      },
-      "$type": "color",
-      "$value": "{Base.red.600}"
-    },
     "field-bg": {
       "$description": "Input/Textarea/SelectTrigger/Checkbox/Radio: bg-transparent dark:bg-input/30",
       "$extensions": {

@@ -781,7 +781,6 @@
   --map-landveil: var(--zinc-210-a90-2);
   --native-buttonborder: var(--light-native-buttonborder);
   --native-primarytext: var(--light-native-primarytext);
-  --destructive-ink: var(--red-600);
 }
 /* Theme · Dark */
 [data-theme="Dark"] {
@@ -934,7 +933,6 @@
   --map-landveil: var(--zinc-910-a90-2);
   --native-buttonborder: var(--dark-native-buttonborder);
   --native-primarytext: var(--dark-native-primarytext);
-  --destructive-ink: var(--red-300);
 }
 /* Radius · Mode 1 */
 :root {

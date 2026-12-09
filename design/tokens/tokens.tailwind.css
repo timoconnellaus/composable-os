@@ -783,7 +783,6 @@
   --color-landveil: var(--color-210-a90-2);
   --color-native-buttonborder: var(--color-light-native-buttonborder);
   --color-native-primarytext: var(--color-light-native-primarytext);
-  --color-destructive-ink: var(--color-red-600);
 }
 /* Theme · Dark */
 [data-theme="Dark"] {
@@ -936,7 +935,6 @@
   --color-landveil: var(--color-910-a90-2);
   --color-native-buttonborder: var(--color-dark-native-buttonborder);
   --color-native-primarytext: var(--color-dark-native-primarytext);
-  --color-destructive-ink: var(--color-red-300);
 }
 /* Radius · Mode 1 */
 @theme static {
