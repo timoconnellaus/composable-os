@@ -114,6 +114,7 @@ export function generateFrom(
     press: spec.press,
     local: spec.local,
     edit: spec.edit,
+    draw: spec.draw,
     needs: spec.needs,
     unwrap: spec.unwrap,
     // Where a frame's words differ from row to row, the layers to name {field} (fields.mjs).
