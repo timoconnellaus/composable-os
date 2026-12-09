@@ -26,7 +26,7 @@ Web. The basket for a site (stage 84 step 1): what the buyer has put in it, kept
 
 Web. Checkout for a site (stage 84 step 1): how the basket gets to the buyer (posted or collected), the address for post, their email when they are not signed in, what must be agreed to first, then the payment provider's page and back. [The block](/reference/blocks/shop-checkout/).
 
-<img class="cos-screen" src="/screens/shop-checkout.png" alt="shop-checkout, drawn with dummy data" width="640" height="966" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/shop-checkout.png" alt="shop-checkout, drawn with dummy data" width="640" height="1098" loading="lazy" decoding="async" />
 
 ### shop-item
 
