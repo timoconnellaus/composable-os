@@ -604,7 +604,10 @@ in a `kim review`, checked against its frame.
 **Rule:** every screen passes nine tests:
 1. It shows things as people know them: pictures, names, prices, and dates and states in words,
    never ids or raw field values.
-2. It answers the job's question (what's waiting, what's on, what sold) before any list.
+2. It answers the job's question (what's waiting, what's on, what sold) before any list. The
+   answer is the page's own counts: the count beside the title and beside each group. It is not a
+   sentence under the title that repeats them. (Changed 2026-12-09, the owner: the sentence is
+   removed everywhere.)
 3. It has one obvious main action, placed where the work is.
 4. It shows only the fields this job needs, never one shown because the object happens to have it.
 5. Its density suits the job: roomy for a front-desk tablet, compact for a back-office list.
@@ -947,3 +950,19 @@ across the row, passes. "Waiting on the tenant" on two lines beside "Order recei
 the count below each, breaks it.
 
 **Source:** the owner, 2026-12-09.
+
+### U51. A count is the number of rows under it
+
+**Rule:** a count beside a heading, a tab or a group is the number of rows that heading holds, on
+every screen and at every width. A screen drawn after an action shows the count after it.
+
+**Why:** a badge that says 2 above three rows makes the reader count the rows and then doubt both.
+
+**Check:** count the rows under each heading with a count. `node design/check.mjs` fails a design
+file where a group's count is not its rows, unless the product's story names the screen as a list
+that runs past the picture.
+
+**Example:** "Waiting on the tenant 3" above three work orders passes. The same heading still
+saying 2 after a third tenant is texted breaks it.
+
+**Source:** the review by eye of 2026-12-09.

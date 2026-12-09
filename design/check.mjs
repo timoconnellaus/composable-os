@@ -26,9 +26,16 @@
 // Fails when a product file carries another product's words, in text, in a property or in a
 // layer's name.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 
 const CLI = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const root = new URL(".", import.meta.url).pathname;
@@ -308,6 +315,123 @@ function otherProductWords(file) {
   return [...found].map(([line, count]) => (count > 1 ? `${line} ×${count}` : line));
 }
 
+/**
+ * The sample story of a product (apps/<product>/story.md): its people, its day. A screen that
+ * shows a person the story does not have, a phone clock earlier than a time it calls today, or a
+ * group whose count is not its rows, has drifted from the others.
+ */
+const PAST_TODAY =
+  /\b(?:asked for|sent|received|finished|started|counted|joined|approved|recorded|as (?:it|they) w(?:as|ere))\b[^.]{0,40}?\b(?:today,? (?:at )?|at )(\d{1,2})(?::(\d\d))? ?(am|pm)/gi;
+const NOT_A_FIRST_NAME =
+  /^(Hi|To|From|Dear|Email|Emailed|Text|Texted|Call|Called|Asked|Told|Landlord|Tenant|Coach|What|For|With|And|By|Send|Thanks)$/;
+
+function againstStory(file) {
+  const product = /\/apps\/([^/]+)\.figcraft$/.exec(file)?.[1];
+  const storyFile = product && join(dirname(file), product, "story.md");
+  if (!storyFile || !existsSync(storyFile)) return [];
+  const block = /```json\n([\s\S]*?)\n```/.exec(readFileSync(storyFile, "utf8"))?.[1];
+  if (!block) return [`${storyFile} has no json block`];
+  const story = JSON.parse(block);
+  const people = new Set(story.people);
+  const lasts = new Set(story.people.map((name) => name.split(" ").slice(1).join(" ")));
+  const { nodes } = documentOf(file);
+  const up = (id, read) => {
+    for (let node = nodes[id], n = 0; node && n < 80; node = nodes[node.source], n++) {
+      const value = read(node);
+      if (value != null) return value;
+    }
+  };
+  const shown = (id) => up(id, (node) => node.visible) !== false;
+  const words = (id) =>
+    up(id, (node) => node.characters ?? (node.kind?.type === "text" ? node.kind.characters : null));
+  const partName = (id) => {
+    const part = nodes[up(id, (node) => node.kind?.component ?? node.component)];
+    if (!part) return null;
+    const set = nodes[part.parent];
+    return set?.type === "componentSet"
+      ? set.name
+      : (part.name ?? up(part.id, (node) => node.name));
+  };
+  const isSlot = (id) =>
+    up(id, (node) => (node.prop_refs?.slot || node.overrides?.includes("slot") ? true : null));
+  const minutes = (text) => {
+    let latest = -1;
+    // Only a time something happened at: "Sent today 4:10 pm", not a class "today 5:30 pm".
+    for (const m of text.matchAll(PAST_TODAY)) {
+      const at = ((Number(m[1]) % 12) + (m[3] === "pm" ? 12 : 0)) * 60 + Number(m[2] ?? 0);
+      latest = Math.max(latest, at);
+    }
+    return latest;
+  };
+  const found = new Map();
+  const say = (screen, line) => {
+    const key = `"${screen}": ${line}`;
+    found.set(key, (found.get(key) ?? 0) + 1);
+  };
+  const screens = Object.values(nodes).filter(
+    (node) => node.type === "frame" && nodes[node.parent]?.type === "section",
+  );
+  for (const screen of screens) {
+    let clock = null;
+    let latest = -1;
+    const walk = (id) => {
+      if (!shown(id)) return;
+      const text = words(id);
+      if (typeof text === "string") {
+        if (partName(nodes[id].parent) === "Native / StatusBar" && /^\d{1,2}:\d\d$/.test(text))
+          clock = text;
+        latest = Math.max(latest, minutes(text));
+        for (const wrong of story.not ?? [])
+          if (text.includes(wrong)) say(screen.name, `"${wrong}"`);
+        for (const m of text.matchAll(/\b([A-Z][a-z]+) ((?:O'|Mc)?[A-Z][a-z]+)\b/g)) {
+          if (people.has(m[0]) || NOT_A_FIRST_NAME.test(m[1])) continue;
+          if (lasts.has(m[2])) say(screen.name, `"${m[0]}" is not a person in the story`);
+        }
+        const day = /Today, (\w{3} \d+ \w{3})|(\w{3} \d+ \w{3}) \(today\)/.exec(text);
+        if (day && (day[1] ?? day[2]) !== story.today)
+          say(screen.name, `"${day[0]}" but the story's today is ${story.today}`);
+      }
+      const part = partName(id);
+      if (part === "QueueGroup" || part === "BoardColumn") {
+        let rows = 0;
+        let count = null;
+        const inside = (at) => {
+          for (const child of nodes[at].children ?? []) {
+            if (!shown(child)) continue;
+            if (isSlot(child))
+              rows += (nodes[child].children ?? []).filter(
+                (row) => shown(row) && partName(row),
+              ).length;
+            else {
+              const number = words(child);
+              if (count == null && /^\d+$/.test(number ?? "")) count = Number(number);
+              inside(child);
+            }
+          }
+        };
+        inside(id);
+        // A group with no rows is behind a sheet; a list the story names runs past the picture.
+        if (count != null && rows > 0 && rows !== count && !story.cutLists?.includes(screen.name))
+          say(screen.name, `a group says ${count} and has ${rows} rows`);
+      }
+      for (const child of nodes[id].children ?? []) walk(child);
+    };
+    walk(screen.id);
+    if (clock === "9:41") say(screen.name, "the phone's clock is still 9:41");
+    else if (clock && latest >= 0) {
+      const [hour, minute] = clock.split(":").map(Number);
+      // The clock has no am or pm: it passes when either reading is within 6 hours after that time.
+      const at = (hour % 12) * 60 + minute;
+      if (![at, at + 720].some((time) => time >= latest && time - latest <= 360))
+        say(
+          screen.name,
+          `the phone's clock, ${clock}, is not just after a time the screen calls today`,
+        );
+    }
+  }
+  return [...found].map(([line, count]) => (count > 1 ? `${line} ×${count}` : line));
+}
+
 const files = process.argv.length > 2 ? process.argv.slice(2) : filesUnder(root);
 const problems = [];
 const plain = [];
@@ -316,11 +440,13 @@ const behind = [];
 const uneven = [];
 const copies = [];
 const foreign = [];
+const drifted = [];
 for (const file of files) {
   copies.push(...copiedVariants(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
   foreign.push(
     ...otherProductWords(file).map((line) => `${relative(process.cwd(), file)}, ${line}`),
   );
+  drifted.push(...againstStory(file).map((line) => `${relative(process.cwd(), file)}, ${line}`));
   const [linked] = run(file, [{ command: "library.list", params: {} }]);
   for (const library of linked.libraries ?? []) {
     const name = relative(process.cwd(), file);
@@ -419,7 +545,14 @@ if (foreign.length > 0) {
     `\n${foreign.length} place${foreign.length === 1 ? "" : "s"} where a product file carries another product's words.\n`,
   );
 }
+if (drifted.length > 0) {
+  console.error(drifted.join("\n"));
+  console.error(
+    `\n${drifted.length} place${drifted.length === 1 ? "" : "s"} where a screen differs from its product's story (apps/<product>/story.md).\n`,
+  );
+}
 if (
+  drifted.length > 0 ||
   unbound.length > 0 ||
   behind.length > 0 ||
   uneven.length > 0 ||

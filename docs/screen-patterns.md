@@ -84,7 +84,7 @@ For a `work` object. Screen standard: a day's-work screen (D1 to D6).
 | (`queue`) | yes | The object's own: the waiting states, in order, and how they are sorted |
 | (`act.inPlace`, `act.sheet`, `act.expanded`) | yes | The object's own: the action on the row for each waiting state, the sheet and what it asks |
 | `act.more` | no | Other actions, under More: tools or sheets as `act.sheet` is (added to `act` by step 11) |
-| `answers` | yes | Message key for the line over the list: the count and what it means (U34.2) |
+| `answers` | yes | Message key for the line over the list: the count and what it means (U34.2). The owner removed this line from the designs on 2026-12-09; the binding still asks for it until the code follows |
 | `groups` | no | A message key for a waiting state's heading, where the state's own label will not do |
 | `row.title` | yes | A value |
 | `row.line` | no | One or two values, joined |
