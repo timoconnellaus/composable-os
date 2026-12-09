@@ -476,14 +476,9 @@
       }
     },
     "Native / Text": {
-      "values": {
-        "weight": {
-          "regular": null,
-          "semibold": "semibold"
-        },
+      "axes": {
         "fit": {
-          "fill": null,
-          "hug": "hug"
+          "as": "data"
         }
       }
     },
@@ -641,6 +636,7 @@
     "packages/ui/src/components/tooltip.tsx#TooltipTrigger": "no look of its own",
     "packages/ui/src/components/radar-chart.tsx#RadarMark": "drawn inside LegendKey (a radar line's mark in the chart's key)",
     "packages/ui/src/components/pressable.tsx#Pressable": "no look of its own (a pressed layer of a generated part)",
-    "blocks/native-base/photo.tsx#PhotoFigure": "drawn inside Photo and Camera (the subject's figure)"
+    "blocks/native-base/photo.tsx#PhotoFigure": "drawn inside Photo and Camera (the subject's figure)",
+    "blocks/native-base/tab-bar.tsx#TabBarTab": "drawn inside TabBar (one tab; Native / Tab links to TabBar as an entry of its tabs)"
   }
 }

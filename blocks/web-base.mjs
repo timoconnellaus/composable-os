@@ -38,6 +38,8 @@ export const COMPONENTS = [
   "label",
   "paper",
   "photo",
+  "queue",
+  "schedule",
   "picker",
   "radio-group",
   "select",

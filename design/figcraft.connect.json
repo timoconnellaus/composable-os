@@ -1048,10 +1048,12 @@
       "component": "Native / Tab",
       "importPath": "./native-base/tab-bar.tsx",
       "language": "react",
-      "name": "TabBarTab",
-      "notes": "One tab of TabBar. icon (lucide) is optional and is not drawn in the designs.",
+      "name": "TabBar",
+      "notes": "One entry of TabBar's tabs, an object: its key is the design's, or the last part of the instance's word key. icon (lucide) is optional and is not drawn in the designs.",
       "source": "blocks/native-base/tab-bar.tsx",
-      "template": "<TabBarTab label={label} current={current} onPress={…} />"
+      "template": "{ key: {key}, label: {label} }",
+      "entry": true,
+      "supersedes": "{ key: …, label: {label} }"
     },
     {
       "component": "Native / TabBar",
@@ -1068,8 +1070,8 @@
       "language": "react",
       "name": "Text",
       "source": "blocks/native-base/text.tsx",
-      "template": "<Text size={size}{weight ? \" weight=…\" : \"\"}{fit ? \" fit=…\" : \"\"}{tone}>{text}</Text>",
-      "notes": "weight=regular and fit=fill are the part with neither prop."
+      "template": "<Text size={size} tone={tone} weight={weight}>{text}</Text>",
+      "supersedes": "<Text{tone}>{text}</Text>"
     },
     {
       "component": "NowLine",

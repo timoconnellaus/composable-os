@@ -1,7 +1,7 @@
 // Prints a merged element tree as TSX: Tailwind classes on web elements (cn() where a class depends
 // on a prop), React Native styles in a StyleSheet on phone ones.
 import { dirname, relative } from "node:path";
-import { inBlock } from "./blocks.mjs";
+import { besideBlock, inBlock } from "./blocks.mjs";
 import { addImport, addProp, camel, fault, merge, pascal } from "./core.mjs";
 import { elements, fill, fillHoles } from "./template.mjs";
 
@@ -20,6 +20,8 @@ function textOf(t) {
 function importFrom(ctx, link) {
   const from = link.importPath;
   if (from?.startsWith(".") && link.source && ctx.opts.out) {
+    const beside = besideBlock(ctx.opts.out, link.source);
+    if (beside) return beside;
     let rel = relative(dirname(ctx.opts.out), link.source);
     if (!rel.startsWith(".")) rel = `./${rel}`;
     // The web imports a module by its name; native-base writes the extension.
@@ -38,11 +40,42 @@ function otherPart(ctx, name, link) {
   return null;
 }
 
+/** An entry of a list (a tab) as the object its link's template writes. */
+export function entryJs(_ctx, el) {
+  return (el.template ?? el.link.template).replace(/\{([A-Za-z_]\w*)\}/g, (_, prop) => {
+    const v = el.values?.[prop];
+    if (!v) return "undefined";
+    if (v.expr !== undefined) return v.expr;
+    return `${JSON.stringify(v.literal ?? "")}${v.todo ? " /* TODO-words */" : ""}`;
+  });
+}
+
+/** A list part (a file's own part holding entries) where it is used: its variant's list. */
+function listJs(ctx, el) {
+  addImport(ctx, importFrom(ctx, el.link), el.list.name);
+  if (el.list.pick == null) return el.list.name;
+  return /^[A-Za-z_]\w*$/.test(el.list.pick)
+    ? `${el.list.name}.${el.list.pick}`
+    : `${el.list.name}[${JSON.stringify(el.list.pick)}]`;
+}
+
+const isData = (e) => Boolean(e?.link?.entry || e?.list);
+
 /** One part's JSX for one variant. */
 function partJsx(ctx, set, el) {
   const values = {};
   for (const [k, v] of Object.entries(el.values ?? {})) {
-    if (v.elements) {
+    // A prop that takes a list of entries (a tab bar's tabs): an array of their objects, or the
+    // list part that holds them.
+    if (v.elements?.length && v.elements.every(isData)) {
+      const items = v.elements.map((e) => (e.list ? listJs(ctx, e) : entryJs(ctx, e)));
+      values[k] = {
+        expr:
+          v.elements.length === 1 && v.elements[0].list
+            ? items[0]
+            : `[${v.elements.map((e, i) => (e.list ? `...${items[i]}` : items[i])).join(", ")}]`,
+      };
+    } else if (v.elements) {
       const inner = v.elements.map((e) => printSingle(ctx, set, e)).join("\n");
       values[k] = {
         expr: v.elements.length === 1 && !inner.startsWith("{") ? inner : `<>${inner}</>`,
@@ -51,6 +84,8 @@ function partJsx(ctx, set, el) {
   }
   // A call, not an element (a toast): the screen says it where the design draws it, as a note
   // for the action that raises it. Nothing is drawn and nothing imported.
+  // Something the phone draws itself (its status bar) is no code at all: a note where it sits.
+  if (el.link.raw && el.link.drawnBy) return `{/* ${el.link.template} */}`;
   if (el.link.raw) {
     const call = fill(el.template ?? el.link.template, values)
       .replace(/"\{([^{}]+)\}"/g, "$1")
@@ -108,6 +143,15 @@ function partJsx(ctx, set, el) {
     // The classes go on the part itself: a link may wrap it (a Select around its SelectTrigger).
     const named = new RegExp(`(<${el.link.name})(?![\\w.])`);
     if (attr) jsx = jsx.replace(named.test(jsx) ? named : /^(<[A-Za-z][\w.]*)/, `$1${attr}`);
+    // A phone's part this tool wrote takes no style: one that fills its place sits in a view that
+    // does (a hand-written part of the base layer places itself).
+    const fills = el.tokens.filter((t) =>
+      /^(flex:1|minWidth:0|minHeight:0|alignSelf:"stretch")$/.test(t),
+    );
+    if (!attr && fills.length && !el.press && el.link.generated) {
+      addImport(ctx, "react-native", "View");
+      jsx = `<View style={{ ${fills.map((t) => t.replace(":", ": ")).join(", ")} }}>${jsx}</View>`;
+    }
   }
   // A pressed part (--press) takes its handler and its accessibility after its own props.
   if (el.press) {

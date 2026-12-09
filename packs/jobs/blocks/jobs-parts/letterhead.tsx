@@ -3,19 +3,20 @@ import { PaperHead } from "../ui-paper/paper.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
 export interface LetterheadProps {
+  from: string;
+  fromLines: string;
+  number: string;
   className?: string;
 }
 
-export function Letterhead({ className }: LetterheadProps) {
+export function Letterhead({ from, fromLines, number, className }: LetterheadProps) {
   return (
     <div className={cn("flex flex-col items-start", className)}>
       <PaperHead
         className="self-stretch"
-        from={"Marsh Plumbing & Gas" /* TODO-words */}
-        fromLines={
-          "ABN 51 824 753 556\nLicence 284719C\nUnit 4, 14 Sydenham Road\nMarrickville NSW 2204\n02 9555 0142\noffice@marshplumbing.example" /* TODO-words */
-        }
-        number={"INV‑1042 · 8 December 2026" /* TODO-words */}
+        from={from}
+        fromLines={fromLines}
+        number={number}
         title={"Tax invoice" /* TODO-words */}
       />
     </div>

@@ -332,10 +332,16 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
   if (isRoot) {
     // A part of a fixed height keeps it on the phone too (a key, a step of a track); its width is
     // its place's.
-    if (native)
-      return c.sizing_v === "fixed" && ctx.mode === "component" && typeof n.height === "number"
-        ? [`height:${px(n.height)}`]
-        : [];
+    if (native) {
+      if (c.sizing_v !== "fixed" || ctx.mode !== "component" || typeof n.height !== "number")
+        return [];
+      // A part one of whose layers fills its height (an app's frame: the screen between its bars)
+      // is as tall as its place: the design can only draw that at a phone's height.
+      const fills =
+        n.layout?.mode === "vertical" &&
+        children(ctx.doc, n).some((k) => k.visible !== false && sizingOf(k).v === "fill");
+      return fills ? ["flex:1"] : [`height:${px(n.height)}`];
+    }
     if (c.sizing_h === "hug" || (!c.sizing_h && n.layout && n.layout.mode)) {
       if (c.sizing_h === "hug") out.push("w-fit");
       // As with its height: a part that hugs its words but is never narrower than a floor (a
@@ -1142,6 +1148,8 @@ function wordsExpr(ctx, n, layerName, sample) {
     if (said !== undefined && said !== String(sample ?? ""))
       fault(ctx, "word-mismatch", n, `"${k.key}" says "${sample}" here and "${said}" elsewhere`);
     else ctx.words.set(k.key, String(sample ?? ""));
+    // Before the product has a words module, --literal writes a keyed text as its words, marked.
+    if (!ctx.opts.words && ctx.opts.literal) return { literal: String(sample ?? ""), todo: true };
     if (!ctx.opts.words)
       fault(ctx, "no-words-module", null, "the region uses t(key): pass --words <module>");
     else addImport(ctx, ctx.opts.words, "t");
@@ -1211,6 +1219,12 @@ function buildPart(ctx, n, el, parentLayout) {
   el.tag = "part";
   el.link = link;
   el.component = info.name;
+  // A part that is a list of entries (the tabs of a tab bar) is data: its variant's list.
+  if (link.list) {
+    el.list = { name: link.name, pick: Object.values(info.variant)[0] ?? null };
+    el.values = {};
+    return el;
+  }
   const defs = info.comp.props ?? {};
   const given = n.kind?.props ?? {};
   const values = {};
@@ -1343,11 +1357,19 @@ function buildPart(ctx, n, el, parentLayout) {
   }
   // A part this tool wrote shows data its design gives no property for (a count in a nested part):
   // pass what this instance's layer shows.
-  if (link.generated && link.spec && ctx.opts.partProps) {
+  if (link.spec && ctx.opts.partProps) {
     const deep = deepDescendants(doc, n);
     for (const [prop, p] of ctx.opts.partProps(link.spec)) {
       if (p.layer == null || prop in values) continue;
-      const m = deep.find((d) => mirrorChain(doc, d).includes(p.layer));
+      // The library's part is known by its layer's id in the library as it is now; a product file
+      // that holds an earlier copy knows the layer by the field it is named for.
+      const m =
+        deep.find((d) => mirrorChain(doc, d).includes(p.layer)) ??
+        (link.spec.file !== doc.file
+          ? deep.find((d) =>
+              [d.id, ...mirrorChain(doc, d)].some((id) => node(doc, id)?.name === `{${prop}}`),
+            )
+          : undefined);
       const shown = m ? shownText(doc, m, n) : null;
       if (shown == null) continue;
       values[prop] = wordsExpr(ctx, m, `{${prop}}`, shown);
@@ -1367,6 +1389,37 @@ function buildPart(ctx, n, el, parentLayout) {
   }
   if (values.ariaLabel && !/\saria-label=/.test(el.template))
     el.template = el.template.replace(/^<([\w.]+)/, "<$1 aria-label={ariaLabel}");
+  // An entry of a list (a tab bar's tab) is an object, not an element: its words are keyed by the
+  // instance's name, and its key, where the design gives none, is that name's last part (else the
+  // words, as one name).
+  if (link.entry) {
+    for (const [prop, def] of Object.entries(defs)) {
+      if (def.type !== "text") continue;
+      const said = given[prop] ?? def.default;
+      if (KEY.test(n.name ?? "")) values[prop] = wordsExpr(ctx, n, n.name, said);
+      else if (ctx.opts.literal) values[prop] = { literal: String(said), todo: true };
+      else
+        fault(
+          ctx,
+          "text-not-key",
+          n,
+          `"${String(said).slice(0, 40)}" is the ${info.name}'s ${prop}: name the instance by its word key`,
+        );
+    }
+    delete values.ariaLabel;
+    if (!values.key) {
+      const said = Object.entries(defs).find(([, d]) => d.type === "text");
+      const words = said ? String(given[said[0]] ?? said[1].default ?? "") : "";
+      values.key = {
+        literal: KEY.test(n.name ?? "")
+          ? n.name.split(".").at(-1)
+          : camel(words || n.name || "entry"),
+      };
+    }
+    el.values = values;
+    el.tokens = [];
+    return el;
+  }
   el.values = values;
   // A part a press lands on (--press) takes the rest of its props from the hand-written export.
   if (ctx.mode === "component" && ctx.press.has(n.name ?? "")) {

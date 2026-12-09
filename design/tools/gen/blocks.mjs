@@ -12,6 +12,16 @@ export function inBlock(out) {
   );
 }
 
+/**
+ * A base layer's file as a pack's block imports it: beside it ("../native-base/text.tsx"), where a
+ * client app and the pack's tsconfig (rootDirs) put the base layer's blocks. Null outside a pack.
+ */
+export function besideBlock(out, source) {
+  if (!out || !source || !/(?:^|\/)packs\/[^/]+\/blocks\/[^/]+\/[^/]+$/.test(out)) return null;
+  const inBase = /^blocks\/([^/]+\/[^/]+)$/.exec(source)?.[1];
+  return inBase ? `../${inBase}` : null;
+}
+
 /** An import as the file written takes it: packages/ui's as the base layer's block in a block. */
 export function blockImport(ctx, from, spec = {}, components = COMPONENTS) {
   if (ctx.platform === "native" || !inBlock(spec.out ?? ctx.opts?.out)) return from;

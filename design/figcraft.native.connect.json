@@ -164,6 +164,16 @@
       }
     },
     {
+      "component": "Native / HomeIndicator",
+      "importPath": "",
+      "language": "raw",
+      "name": "HomeIndicator",
+      "notes": "The phone draws its own home indicator: there is no code for it.",
+      "source": "",
+      "template": "The phone draws its own home indicator.",
+      "drawnBy": "phone"
+    },
+    {
       "component": "Native / Icon / arrow-down",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
@@ -340,7 +350,8 @@
       "language": "react",
       "name": "List",
       "source": "blocks/native-base/list.tsx",
-      "template": "<List empty={empty}>…</List>"
+      "template": "<List empty={empty}>{rows}</List>",
+      "supersedes": "<List empty={empty}>…</List>"
     },
     {
       "component": "Native / MessageDraft",
@@ -461,7 +472,8 @@
       "language": "react",
       "name": "Screen",
       "source": "blocks/native-base/screen.tsx",
-      "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>…</Screen>"
+      "template": "<Screen title={title}>{body}</Screen>",
+      "supersedes": "<Screen{hasTitle ? \" title=…\" : \"\"}>…</Screen>"
     },
     {
       "component": "Native / Scrim",
@@ -538,6 +550,16 @@
       "template": "<Sheet open title={title} onClose={…}>…</Sheet>"
     },
     {
+      "component": "Native / StatusBar",
+      "importPath": "",
+      "language": "raw",
+      "name": "StatusBar",
+      "notes": "The phone draws its own status bar: there is no code for it.",
+      "source": "",
+      "template": "The phone draws its own status bar.",
+      "drawnBy": "phone"
+    },
+    {
       "component": "Native / Step",
       "language": "react",
       "importPath": "./native-base/step-track.tsx",
@@ -553,6 +575,14 @@
       }
     },
     {
+      "component": "Native / StepTrack",
+      "language": "react",
+      "importPath": "./native-base/step-track.tsx",
+      "name": "StepTrack",
+      "template": "<StepTrack steps={steps} />",
+      "source": "blocks/native-base/step-track.tsx"
+    },
+    {
       "component": "Native / Stepper",
       "importPath": "./native-base/stepper.tsx",
       "language": "react",
@@ -560,14 +590,6 @@
       "notes": "size=large is size=\"large\"; size=row leaves size out. least=true is the value at min.",
       "source": "blocks/native-base/stepper.tsx",
       "template": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"}{hasCaption ? \" caption=…\" : \"\"} onChange={…} />"
-    },
-    {
-      "component": "Native / StepTrack",
-      "language": "react",
-      "importPath": "./native-base/step-track.tsx",
-      "name": "StepTrack",
-      "template": "<StepTrack steps={steps} />",
-      "source": "blocks/native-base/step-track.tsx"
     },
     {
       "component": "Native / StockRow",
@@ -613,10 +635,12 @@
       "component": "Native / Tab",
       "importPath": "./native-base/tab-bar.tsx",
       "language": "react",
-      "name": "TabBarTab",
-      "notes": "One tab of TabBar. icon (lucide) is optional and is not drawn in the designs.",
+      "name": "TabBar",
+      "notes": "One entry of TabBar's tabs, an object: its key is the design's, or the last part of the instance's word key. icon (lucide) is optional and is not drawn in the designs.",
       "source": "blocks/native-base/tab-bar.tsx",
-      "template": "<TabBarTab label={label} current={current} onPress={…} />"
+      "template": "{ key: {key}, label: {label} }",
+      "entry": true,
+      "supersedes": "{ key: …, label: {label} }"
     },
     {
       "component": "Native / TabBar",
@@ -633,8 +657,8 @@
       "language": "react",
       "name": "Text",
       "source": "blocks/native-base/text.tsx",
-      "template": "<Text size={size}{weight ? \" weight=…\" : \"\"}{fit ? \" fit=…\" : \"\"}{tone}>{text}</Text>",
-      "notes": "weight=regular and fit=fill are the part with neither prop."
+      "template": "<Text size={size} tone={tone} weight={weight}>{text}</Text>",
+      "supersedes": "<Text{tone}>{text}</Text>"
     },
     {
       "component": "Native / VanMarker",
