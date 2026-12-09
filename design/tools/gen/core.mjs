@@ -2426,7 +2426,10 @@ function overrideTokens(ctx, n) {
   // A part that is one frame under its own (a line tab's trigger over its underline) is padded
   // on that frame: the instance changes the padding there.
   else {
-    const padded = children(ctx.doc, n).filter((m) => m.layout && m.overrides?.includes("padding"));
+    // (a frame of its own: a part it holds, a Field's Textarea, pads itself)
+    const padded = children(ctx.doc, n).filter(
+      (m) => m.type !== "instance" && m.layout && m.overrides?.includes("padding"),
+    );
     if (padded.length === 1) {
       const p = paddingTokens(ctx, padded[0]);
       // No padding at all is said too: the part's own would stay otherwise.

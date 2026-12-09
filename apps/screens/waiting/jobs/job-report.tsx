@@ -304,7 +304,7 @@ export function JobReportView({
                 className="self-stretch"
                 label={"What we found and did" /* TODO-words */}
                 content={
-                  <Field className="self-stretch px-3 py-2" orientation="vertical">
+                  <Field className="self-stretch" orientation="vertical">
                     {
                       <>
                         <Textarea
@@ -326,7 +326,7 @@ export function JobReportView({
               />
             )}
             {!noPhoto && (
-              <Field className="self-stretch px-3 py-2" orientation="vertical">
+              <Field className="self-stretch" orientation="vertical">
                 {
                   <>
                     <FieldLabel>{"Recommendations" /* TODO-words */}</FieldLabel>
