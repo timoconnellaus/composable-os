@@ -111,13 +111,21 @@ Assign, copy a week, the member's phone and one exercise's sets all open in the 
 the bank is. Considered: a dialog over the sheet for each. **Drawn: the pane**, since each of them
 is checked against the session, which a dialog would cover.
 
-### Supersets and levels
+### Blocks, supersets and levels
 
-A superset is two or more rows joined by a lavender line down their left edge, with the rounds
-beside the block's letter. The labels (B1, B2) are written by the builder. An item with levels
-(the gym's class programs) is a heading row with a row for each level under it, marked L1 to L5.
-Considered: a column of level tabs, as the built screen has. **Drawn: rows**, so a coach sees
+A block has no heading of its own: its letter is in each row's label (A1, B1, B2), written by the
+builder. A superset is two or more rows joined by a lavender line down their left edge, with one
+line above them saying "Superset" and the rounds. An exercise with levels (the gym's class
+programs) is a row that says which levels are written ("Levels 1, 3 and 5"), with a row for each
+under it, labelled L1 to L5 in the same style as A1. Considered: a tile with the block's letter
+above every block, and a coloured chip for each level. **Drawn: the labels alone**, since the tile
+repeated the letter the rows already carry and the chip was a second badge style in one column.
+Considered also: a column of level tabs, as the built screen has. **Drawn: rows**, so a coach sees
 every level of a class at once, as on the gym's own sheets.
+
+A cell with no value is a dash, for rest as for load, tempo and RPE.
+
+The map has a key of three marks under it (Written, To write, Open); a rest day is a dot.
 
 ### Where Programs sits in the menu
 
@@ -126,6 +134,10 @@ Exercise bank, drawn as the two tabs under the bar with no sidebar: the builder 
 and two places do not fill a sidebar (the same reasoning as "Today for a role with nothing to
 list" above). The Gym shell has no Programs slice yet, so these frames fill the library's shell
 themselves.
+
+A list page (Programs, Exercise bank) has no sentence under its title. A program's page keeps
+its line of identity ("Client program · Nina Kowalski · version 2"). Exercises with no video are
+found with the bank's Video filter.
 
 ### Versions and assigning
 
