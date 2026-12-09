@@ -189,6 +189,20 @@ one for each flow, stay beside them until the owner removes them.
 - A screen is built only from instances: library components, or the product file's own components
   on its "Components" page. `node design/check.mjs` lists the plain layers left inside screens.
 - A part drawn twice becomes a component. If a second product needs it, it moves to the library.
+- A part is named for what it is, in capitals (`ExerciseRow`, `BankRow`). A lowercase layer (`name`,
+  `more`) is layout inside a part and is never a component of its own. `tools/componentize.mjs` names
+  a component after its layer, so layers are named before it runs: "T", "V 2" and "Name 3" came from
+  wrappers that were made into components and numbered where two had one name.
+- One part is one component. Where the tool makes `X` and `X 2`, they become one set whose property
+  says what differs (`ExerciseRow` `kind=with note`), or one component when a person sees no
+  difference.
+- A cell that holds a value or a dash is its own small part (`SheetCell`, `empty`), so a row is one
+  component whatever its cells hold.
+- A variable mode is set on a screen's frame and nowhere inside it. A mode left on an inner layer,
+  even the same mode, makes two copies of one part look different to the tool.
+- A hand-drawn copy of a library part is swapped for the part: a switch between views is
+  `ToggleGroup` (two choices use its first and last item), and a row's menu is `DropdownMenu`, whose
+  `items` slot takes `DropdownMenuItem` and `DropdownMenuSeparator`.
 - A page holds more than one theme, so the theme is set on each screen's frame, not on the page.
 - A library publish is followed by accepting the update in every file that uses it, in the same
   commit. `node design/check.mjs` fails on a broken library link or an update not accepted.
@@ -253,6 +267,17 @@ one for each flow, stay beside them until the owner removes them.
   of 7 Dec"). A record's tabs fit the width; the rest go under "More". A table fits the width, and
   drops the column the row's marks already say (U46, U48). A reference or a phone number is drawn
   with a non-breaking hyphen or spaces, so it never splits ("WO‑48177", "02 9555 0188").
+- A picture a person chooses from is drawn in full, ticked or not. The tick alone shows the choice:
+  a chosen photo is never a blank block and one left out is never faded (`Photo`, `pick`).
+- A business's letterhead is one component in its product's file (`Letterhead` in Tradies: the
+  name, ABN, licence, address, phone and email). A paper sets only its title and number, so a tax
+  invoice and a job report carry the same head, and no paper repeats those details in a footer.
+- An opened item's buttons have one place. The action that finishes it (the filled button, with at
+  most one quiet button) is the last thing in the pane or sheet, after whatever it sends (a paper,
+  a message draft): right-aligned in a pane with the filled button on the right (`Pane actions`),
+  and stacked full width with the filled button first where two do not fit side by side (a sheet,
+  a phone, a side column). A quiet action on the item itself ("Call", "Cancel transfer") sits top
+  right in the pane's heading. No button sits part-way down a pane.
 - A bar that compares two amounts is drawn to scale: the limit's share of the bar is the limit's
   share of the cost.
 - An empty period keeps its way out: an empty week still has "Previous week" and "Next week".
