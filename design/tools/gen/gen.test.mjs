@@ -1753,6 +1753,13 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{crewWeek.weekDays.map((weekDay) =>");
     expect(r.code).toContain("where?: string;");
   });
+  it("imports a product file's part written into packages/ui as the base layer's block", () => {
+    // The week's parts (Crew week, Week day) are the trade file's, written to packages/ui.
+    const r = generate(roster);
+    expect(r.code).toContain(
+      'import { CrewWeek, WeekDay, WeekDays, WeekHead } from "../ui-week/week.tsx";',
+    );
+  });
   it("takes a frame's state from a prop and the phone's layout at its width", () => {
     const r = generate(roster);
     expect(r.code).toContain("added?: boolean;");

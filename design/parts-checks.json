@@ -701,6 +701,10 @@
     "Native / MapBase": "the map's tiles, drawn by the map provider"
   },
   "codeOnly": {
+    "packages/ui/src/components/week.tsx#WeekHead": "the trade file's part (design/apps/trade.figcraft), not the library's",
+    "packages/ui/src/components/week.tsx#WeekDays": "the trade file's part (design/apps/trade.figcraft), not the library's",
+    "packages/ui/src/components/week.tsx#WeekDay": "the trade file's part (design/apps/trade.figcraft), not the library's",
+    "packages/ui/src/components/week.tsx#CrewWeek": "the trade file's part (design/apps/trade.figcraft), not the library's",
     "packages/ui/src/components/line-chart.tsx#LineChart": "the gym file's part (design/apps/gym.figcraft), not the library's",
     "packages/ui/src/components/line-chart.tsx#LineMark": "the gym file's part (design/apps/gym.figcraft), not the library's",
     "packages/ui/src/components/line-chart.tsx#ChartPair": "the gym file's part (design/apps/gym.figcraft), not the library's",

@@ -2,15 +2,12 @@
 import { formatDay } from "@composable-os/client";
 import { PlusIcon } from "lucide-react";
 import { type ComponentProps, Fragment } from "react";
-import { CrewWeek } from "../../../jobs/blocks/jobs-parts/crew-week.tsx";
-import { WeekDay } from "../../../jobs/blocks/jobs-parts/week-day.tsx";
-import { WeekDays } from "../../../jobs/blocks/jobs-parts/week-days.tsx";
-import { WeekHead } from "../../../jobs/blocks/jobs-parts/week-head.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { DayHead, PersonBand, VisitChip } from "../ui-schedule/schedule.tsx";
 import { Separator } from "../ui-separator/separator.tsx";
 import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
+import { CrewWeek, WeekDay, WeekDays, WeekHead } from "../ui-week/week.tsx";
 
 export interface RosterWeekViewDayHead {
   id: string;

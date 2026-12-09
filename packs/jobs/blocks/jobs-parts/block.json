@@ -4,7 +4,6 @@
   "skin": "web",
   "operations": [],
   "files": [
-    "crew-week.tsx",
     "field-pair-phone.tsx",
     "field-pair-tenant.tsx",
     "field-pair.tsx",
@@ -22,9 +21,6 @@
     "visit-photos-wrapped.tsx",
     "visit-photos.tsx",
     "visits-to-arrange-phone.tsx",
-    "week-day.tsx",
-    "week-days.tsx",
-    "week-head.tsx",
     "work-order-steps-phone.tsx",
     "work-order-steps.tsx",
     "LICENSE"
