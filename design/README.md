@@ -8,15 +8,13 @@ A frame the owner has agreed is the design its screen must match (U33 in
 | Here | What it holds |
 | --- | --- |
 | `library.figcraft` | The one library ("Composable OS library"): the variables, the text styles, every shared part of [`packages/ui`](../packages/ui/README.md), the staff app's own frame and pattern parts, and the phone apps' parts. Web pages: Foundations, Components, App shell, Patterns, Components · Dark. Phone pages, each named `Native · …`: Foundations, Components (`packages/blocks/native-base`: Text, Button, Row, List, Field, DatePickerField, EmptyState, Tab, TabBar, Screen, Sheet), Patterns (the Tradies phone app's designed-not-built parts), Device, Dark, and Map and run (`MapBase`, `VanMarker`, `StopPin`, `DepotMarker`, `PullUpSheet`, `MessageDraft`, `RunStop`, `DriveLeg`, `StripCard`, coloured by the `map/*` roles). A phone component is named `Native / <name>`, since five names are in both (Button, Field, EmptyState, Sheet, MessageDraft) |
-| `library-native.figcraft` | The phone apps' old library, merged into `library.figcraft`. Kept until the owner has looked; nothing new goes in it |
 | `figcraft.connect.json`, `figcraft.native.connect.json` | Each component's link to its code (code connect), both exported from `library.figcraft`: the web parts in the first, the `Native / …` parts in the second |
-| `apps/<product>/<app>/_shell.figcraft` | A product's own frame, filled once and published as a library: `apps/trade/staff/_shell` ("Trade shell", the slices) and `apps/trade/mobile/_shell` ("Trade mobile shell", the phone app's tabs by role) |
-| `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, when the cards in a row differ in height, when a set's variants are copies of one another, when a product file carries another product's words, when a screen differs from its product's story (a person the story lacks, a phone clock before a time the screen calls today, a group whose count is not its rows), when a phone screen's table or tab strip runs off its side, and when a file has a broken library link or an update it has not accepted. It skips the old file for each flow |
+| `apps/<product>.figcraft` | One file per product (`apps/trade.figcraft`, `apps/gym.figcraft`), a page per area, every screen drawn from the library |
+| `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, when the cards in a row differ in height, when a set's variants are copies of one another, when a product file carries another product's words, when a screen differs from its product's story (a person the story lacks, a phone clock before a time the screen calls today, a group whose count is not its rows), when a phone screen's table or tab strip runs off its side, and when a file has a broken library link or an update it has not accepted. |
 | `tools/componentize.mjs` | Makes the parts a product file draws three times or more into components on its Components page, and swaps each for an instance. It refuses a part if any pixel of a screen changes |
 | `tools/slot-parts.mjs` | Merges components that are one part with different contents (a day's visits, a pane's buttons) into one component with a slot, and swaps every one over. It refuses if a screen's picture changes by more than an edge's shade; `--accept` takes a change that is meant and lists the screens; `--main-id` swaps them to a component that exists, such as the library's `TileRow` |
 | `tools/one-shell.mjs` | Turns a shell drawn as a set of whole-shell variants into one component, with a set for each slot whose content changes, and swaps every screen over. It refuses if a screen's picture changes |
 | `tokens/` | The library's variables exported for the code (DTCG, CSS, Tailwind v4, the text styles), and `tokens/README.md`: how they match `globals.css` and the native theme |
-| `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/trade/mobile/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
 
 ## Rules
 
@@ -411,7 +409,7 @@ A staff screen starts from the shell (page App shell), then fills its slots:
   business's name and `SliceLinks` (its `links` slot takes `SliceLink`s), the nested
   `SliceSidebar` takes the open slice's menu in `menu` and the places across the business in
   `across`. A product fills them once in its own shell file and publishes it as a library
-  (`apps/trade/staff/_shell.figcraft`, "Trade shell": see [`apps/trade/README.md`](apps/trade/README.md)).
+  (`apps/trade.figcraft`, "Trade shell": see [`apps/trade/README.md`](apps/trade/README.md)).
 - The queue, board and record parts designed on 2026-12-08 and not built yet (`Queue`,
   `QueueGroup`, `WorkRow`, `RowAction`, `ItemSheet`, `PartyCard`, `StatusStep`,
   `TimelineEntry`, `SpendingLimit`, `BoardColumn`, `BoardCard`, `TextMessage`, `MessageDraft`,
