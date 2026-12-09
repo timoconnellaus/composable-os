@@ -1052,7 +1052,10 @@ function wordsExpr(ctx, n, layerName, sample) {
     const prop = addProp(ctx, k.field, {
       type: d?.shape ?? d?.type ?? "string",
       // Data drawn only when a boolean says so need not be given when it is not.
-      optional: Boolean(n?.id != null && ctx.mode === "component" && shownByProp(ctx.doc, n)),
+      // (A display helper takes a value, so data shown through one stays required.)
+      optional: Boolean(
+        !d?.helper && n?.id != null && ctx.mode === "component" && shownByProp(ctx.doc, n),
+      ),
       design: `sample "${sample}"`,
       layer: n?.id,
     });
