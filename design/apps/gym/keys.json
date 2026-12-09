@@ -18,7 +18,7 @@
       "Memberships": "gym.bookings.memberships",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
       "Timetable": "gym.bookings.timetable",
-      "Today": "gym.app.bookings.today",
+      "Today": "{when}",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / A class opened": {
@@ -29,7 +29,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Book": "gym.app.class.book",
       "Book someone in": "gym.timetable.bookSomeoneIn",
-      "Booked with The Athlete.": "gym.bookings.bookedWith",
+      "Booked with The Athlete.": "gym.bookings.bookedWith: Booked with {membershipName}.",
       "Cancel for free": "gym.bookings.cancelForFree",
       "Classes": "gym.bookings.classes",
       "Coach": "gym.bookings.coach",
@@ -135,7 +135,7 @@
       "Coming up": "{day}",
       "Handstands": "{className}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
-      "Today": "gym.app.bookings.today",
+      "Today": "{when}",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / A place came free, with undo": {
@@ -207,7 +207,7 @@
       "Coming up": "{day}",
       "Handstands": "{className}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
-      "Today": "gym.app.bookings.today",
+      "Today": "{when}",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / Bookings · Ghetto Movement": {
@@ -809,6 +809,10 @@
       "This week": "gym.bookings.thisWeek",
       "Wed 9 Dec · Pull and push": "{title}"
     },
+    "Components / Check-in code": {
+      "482 915": "{code}",
+      "New code in 18 seconds": "gym.app.newCodeIn: New code in {seconds} seconds"
+    },
     "Components / CheckInCode": {
       "482 915": "{code}",
       "New code in 18 seconds": "gym.app.newCodeIn: New code in {seconds} seconds"
@@ -927,7 +931,9 @@
       "5:30 pm · Handstands": "{title}",
       "60 min · Kai Mercer": "{lengthAndCoach}",
       "60 min · Tess Walker": "{lengthAndCoach}",
+      "Cancel booking": "gym.app.booking.cancel",
       "Coming up": "{day}",
+      "Leave the waitlist": "gym.app.class.leaveWaitlist",
       "My bookings": "gym.website.myBookings",
       "Nina Kowalski · The Athlete": "{summary}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
@@ -940,7 +946,9 @@
       "5:30 pm · Handstands": "{title}",
       "60 min · Kai Mercer": "{lengthAndCoach}",
       "60 min · Tess Walker": "{lengthAndCoach}",
+      "Cancel booking": "gym.app.booking.cancel",
       "Coming up": "{day}",
+      "Leave the waitlist": "gym.app.class.leaveWaitlist",
       "My bookings": "gym.website.myBookings",
       "Nina Kowalski · The Athlete": "{summary}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
@@ -6926,6 +6934,7 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
+      "Planned 5 reps @ 67.5 kg": "gym.session.planned: Planned {reps} reps @ {load} kg",
       "Save set 3": "gym.session.saveSet: Save set {n}",
       "Set 3": "{setTitle}"
     },
@@ -6935,7 +6944,20 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat, set 4": "{setTitle}",
+      "Logged 3 reps @ 65 kg": "gym.session.logged: Logged {reps} reps @ {load} kg",
       "Mon 30 Nov": "{day}",
+      "Remove this set": "gym.training.removeThisSet",
+      "Save set 4": "gym.session.saveSet: Save set {n}"
+    },
+    "Today's training / Correct a set, refused": {
+      "@Native / Tab: Account": "gym.app.tab.account",
+      "@Native / Tab: Bookings": "gym.app.tab.bookings",
+      "@Native / Tab: Classes": "gym.app.tab.classes",
+      "@Native / Tab: Training": "gym.app.tab.training",
+      "Back squat, set 4": "{setTitle}",
+      "Logged 3 reps @ 65 kg": "gym.session.logged: Logged {reps} reps @ {load} kg",
+      "Mon 30 Nov": "{day}",
+      "Not saved. Sets of a finished week cannot change.": "{reason}",
       "Remove this set": "gym.training.removeThisSet",
       "Save set 4": "gym.session.saveSet: Save set {n}"
     },
@@ -7073,7 +7095,8 @@
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
-      "No sessions this week": "gym.training.noSessionsThisWeek"
+      "No sessions this week": "gym.training.noSessionsThisWeek",
+      "Tess Walker has not sent a program.": "gym.training.noProgram: {coachName} has not sent a program."
     },
     "Today's training / One exercise": {
       "5 @ 55 kg": "{value}",
@@ -7113,6 +7136,7 @@
       "Ring row": "{exerciseName}",
       "Romanian deadlift": "{exerciseName}",
       "Sessions done": "gym.training.sessionsDone",
+      "Since Mon 3 Aug": "{since}",
       "This week": "gym.training.thisWeek",
       "Training": "gym.training.training",
       "Up 10 kg": "{status}",
