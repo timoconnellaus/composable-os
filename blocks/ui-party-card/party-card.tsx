@@ -2,9 +2,9 @@
 import { cn } from "../ui-utils/utils.ts";
 import type { ComponentProps, ReactNode } from "react";
 
-export interface PartyCardProps extends Omit<ComponentProps<"div">, "children" | "role"> {
+export interface PartyCardProps extends Omit<ComponentProps<"div">, "children"> {
   frame?: "plain" | "card";
-  role: string;
+  partyRole: string;
   name: string;
   hasDetail?: boolean;
   detail?: string;
@@ -17,7 +17,7 @@ export interface PartyCardProps extends Omit<ComponentProps<"div">, "children" |
 
 export function PartyCard({
   frame = "plain",
-  role,
+  partyRole,
   name,
   hasDetail = true,
   detail,
@@ -38,7 +38,7 @@ export function PartyCard({
       {...props}
     >
       <div className="flex flex-col gap-0.5 items-start min-w-0 flex-1">
-        <span className="text-xs text-muted-foreground">{role}</span>
+        <span className="text-xs text-muted-foreground">{partyRole}</span>
         <span className="self-stretch text-sm font-medium text-foreground">{name}</span>
         {hasDetail && (
           <span className="self-stretch text-[13px] leading-4.5 text-muted-foreground">

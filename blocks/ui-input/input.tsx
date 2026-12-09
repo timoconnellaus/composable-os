@@ -1,3 +1,4 @@
+import { useFieldId } from "../ui-field/field.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import type * as React from "react";
 
@@ -5,13 +6,16 @@ function Input({
   className,
   type,
   size = "default",
+  id,
   ...props
 }: Omit<React.ComponentProps<"input">, "size"> & {
   /** Not shadcn's: `touch` is 44 high, for a field on a phone. */
   size?: "default" | "touch";
 }) {
+  const fieldId = useFieldId();
   return (
     <input
+      id={id ?? fieldId}
       type={type}
       data-slot="input"
       data-size={size}

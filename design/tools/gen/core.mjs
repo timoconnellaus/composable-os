@@ -223,6 +223,10 @@ function addImport(ctx, from, name, type = false) {
 function addProp(ctx, wanted, def) {
   if (def.unique) return addScreenProp(ctx, wanted, def);
   let name = camel(wanted);
+  // A property named for an attribute Biome checks on every element (role: an ARIA role) is the
+  // part's own: PartyCard's role is partyRole (its link writes partyRole={role}).
+  if (CHECKED_ATTRS.has(name) && ctx.setName)
+    name = camel(`${ctx.setName.match(/^[A-Z][a-z0-9]*/)?.[0] ?? ""} ${wanted}`);
   if (
     ctx.props.has(name) &&
     JSON.stringify(ctx.props.get(name).sig) === JSON.stringify(def.sig ?? def.type)
@@ -326,6 +330,7 @@ export function listSlotsIn(doc, roots) {
   return out;
 }
 
+const CHECKED_ATTRS = new Set(["role"]);
 const RESERVED = new Set([
   "t",
   "cn",
@@ -2487,6 +2492,7 @@ export function buildSet(ctx, set) {
       : [set])
     Object.assign(ctx.ownProps, c.props ?? {});
   const ownLink = ctx.opts.connect?.get?.(set.name);
+  ctx.setName = set.name;
   ctx.given = givenOf(ownLink);
   ctx.semantics = ctx.platform === "native" ? new Map() : semanticsOf(ownLink);
   ctx.textSeen = new Map();

@@ -778,6 +778,7 @@
     "packages/ui/src/components/select.tsx#SelectValue": "no look of its own",
     "packages/ui/src/components/sheet.tsx#Sheet": "no look of its own",
     "packages/ui/src/components/sheet.tsx#SheetBody": "drawn inside Sheet (its content's place)",
+    "packages/ui/src/components/sheet.tsx#SheetContent": "drawn inside Sheet's link (the panel that takes its side)",
     "packages/ui/src/components/sheet.tsx#SheetDescription": "drawn inside Sheet",
     "packages/ui/src/components/sheet.tsx#SheetFooter": "drawn inside Sheet",
     "packages/ui/src/components/sheet.tsx#SheetHeader": "drawn inside Sheet",
