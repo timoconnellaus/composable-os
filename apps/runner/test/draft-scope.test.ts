@@ -73,7 +73,7 @@ beforeAll(async () => {
 describe("nothing sends from a draft", () => {
   it("an automation on the copy that sends an email is refused, recorded, and sends nothing", async () => {
     const copy = previewCopyOf(env);
-    if (!copy) throw new Error("the runner's tests bind DRAFT_DB");
+    if (!copy) throw new Error("the runner's tests make a preview copy");
     await copy.fill();
     const draft = copy.environment<Env>();
     const draftDb = draft.DB;

@@ -175,6 +175,7 @@ export async function previewViewersOf(db: CrmDb): Promise<PreviewViewers | null
     .executeTakeFirst();
   if (!row) return null;
   try {
+    // postgres-forms: core_meta's value is text.
     const parsed = JSON.parse(String(row.value)) as PreviewViewers;
     return typeof parsed.staff === "string" && typeof parsed.customer?.customerId === "string"
       ? parsed

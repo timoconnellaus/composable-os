@@ -545,7 +545,7 @@ export function ownWorkflows(
  * `items` ordered so every Worker comes after the Workers of this deploy it binds (`deps`, by
  * deployed name), keeping `items`' order otherwise. The release's `dependsOn` knows only the
  * bindings in each Worker's committed configuration; the engine adds others (a gatekeeper on the
- * runner, a fleet's client-db on the app), so the order is taken from what is uploaded. A cycle
+ * runner, the runner on the operator's Worker), so the order is taken from what is uploaded. A cycle
  * is refused: no order uploads it (it would need a two-pass upload, which nothing needs today).
  */
 export function bindingOrder<T extends { deployedName: string; deps: string[] }>(items: T[]): T[] {

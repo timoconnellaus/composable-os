@@ -259,8 +259,7 @@ export function stepsOf(json: unknown): RunStep[] {
   }
 }
 
-/** A flag as written: a JavaScript boolean, which both databases take (Kysely's column types are
- * SQLite's, a number, until the switch, stage 67 step 14). */
+/** A flag as written: a JavaScript boolean (Kysely's column types, schema.ts, say a number). */
 export const flagValue = (value: boolean) => value as unknown as number;
 
 /** An ISO instant read out of JSON as text, for a `timestamptz` column (SQLite keeps the text). */

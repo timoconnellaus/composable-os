@@ -325,15 +325,14 @@ export function guarded(
 }
 
 /**
- * A flag written as SQL's `true` or `false` (both databases take them): core's table types
- * still read a flag as SQLite's number until the switch, so a JavaScript boolean is refused there.
+ * A flag written as SQL's `true` or `false`: core's table types (schema.ts) read a flag as a
+ * number, so a JavaScript boolean is refused there.
  */
 export const flagValue = (value: boolean) => sql<number>`${sql.raw(value ? "true" : "false")}`;
 
 /**
- * An entry whose finish is not marked missing (over `alias`, if given), as each database's
- * partial index core_time_entry_open_starts writes it: SQLite matches a partial index by its
- * terms' text (`finish_missing = 0`), Postgres's is `NOT finish_missing`. Until the switch.
+ * An entry whose finish is not marked missing (over `alias`, if given), as the partial index
+ * core_time_entry_open_starts writes it: `NOT finish_missing`.
  */
 export const finishNotMissing = (alias?: string) => {
   const column = sql.ref(alias ? `${alias}.finish_missing` : "finish_missing");

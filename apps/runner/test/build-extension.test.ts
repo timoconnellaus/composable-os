@@ -28,7 +28,7 @@ import { rawSql } from "./database.ts";
 import { context, createAdmin, db, install, refusal, source, unique } from "./helpers.ts";
 
 const copy = previewCopyOf(env);
-if (!copy) throw new Error("the runner's tests bind DRAFT_DB");
+if (!copy) throw new Error("the runner's tests make a preview copy");
 const draftEnv = copy.environment<Env>();
 const copyDb = draftEnv.DB;
 

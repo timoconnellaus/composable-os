@@ -193,7 +193,7 @@ const amountsInput = z
 type TypeRow = import("@composable-os/db").CoreDatabase["core_leave_type"];
 /**
  * A flag written through Kysely: a JavaScript boolean (Postgres's column is
- * boolean), typed as schema.ts's number until the switch (stage 67 step 14), when this goes.
+ * boolean), typed as schema.ts's number.
  */
 const asFlag = (value: boolean) => value as unknown as number;
 

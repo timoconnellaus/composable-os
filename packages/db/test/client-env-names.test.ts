@@ -41,8 +41,6 @@ describe("the names of the host's environment", () => {
   it("list nothing no Worker declares or reads (except the host's own bindings to come)", () => {
     const toCome = new Set([
       "REGISTRY",
-      "CLIENT_DB",
-      "CLIENT_DB_QUERIES",
       "COS_HOST_ENVIRONMENT",
       "CLIENT_FANOUT",
       "COS_BINDING_KEY",

@@ -251,8 +251,8 @@ export const MAX_SQL_LENGTH = 20_000;
 export const MAX_COMBINED_SQL_LENGTH = 90_000;
 
 /**
- * Validates read-only SQL over rec_* views. `schemaObjects` is every name in sqlite_master (any
- * case): identifiers naming one that is not a rec_* view are refused even outside FROM.
+ * Validates read-only SQL over rec_* views. `schemaObjects` is every name in the schema's
+ * catalogue (any case): identifiers naming one that is not a rec_* view are refused even outside FROM.
  * `maxLength` is MAX_SQL_LENGTH unless the host combined the SQL itself from checked parts.
  */
 export function validateReadOnlySql(
@@ -503,9 +503,8 @@ export interface ReadOnlySqlResult {
 }
 
 /**
- * Query SQL as Postgres reads it during the overlap: its `?` and `?NNN` placeholders (how the
- * operation's callers and `bindNamedParams` write them) numbered `$N`; text that already has a
- * `$N` is left as it is. Goes at the switch, when the placeholders are written `$N`.
+ * Query SQL as Postgres reads it: its `?` and `?NNN` placeholders (how the operation's callers
+ * and `bindNamedParams` write them) numbered `$N`; text that already has a `$N` is left as it is.
  */
 function postgresQueryText(source: string): string {
   return /\$\d/.test(source) ? source : numberPlaceholders(source);

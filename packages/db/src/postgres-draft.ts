@@ -332,8 +332,7 @@ const q = (name: string) => `"${name.replaceAll('"', '""')}"`;
 const qualified = (schema: string) => String.raw`(?:"${schema}"|${schema})\.`;
 
 /**
- * A statement as written. Until the switch the handle numbers a raw statement's `?` as SQLite's
- * placeholders unless it has a `$N` or a `$$` already (overlap.ts); a printed definition holding
+ * A statement as written. The handle numbers a raw statement's `?` as placeholders unless it has a `$N` or a `$$` already (overlap.ts); a printed definition holding
  * Postgres's `?` (jsonb's operator, a `?` in a string or in a `$function$` body) is marked so.
  */
 function asWritten(sql: string): string {

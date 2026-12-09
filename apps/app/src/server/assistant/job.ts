@@ -144,6 +144,7 @@ export class AgentJob extends ClientDurableObject(DurableObject<Cloudflare.Env>)
     const row = this.#sql
       .exec<{ value: string }>("SELECT value FROM job_meta WHERE key = ?", key)
       .toArray()[0];
+    // postgres-forms: the Durable Object's own SQLite storage, not the database.
     return row ? (JSON.parse(row.value) as T) : null;
   }
 

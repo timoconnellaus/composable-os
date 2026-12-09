@@ -204,7 +204,7 @@ export const outsideSettingsUpdate = defineOperation({
       largestAgeDays: input.largestAgeDays ?? before.largestAgeDays,
     };
     const row = {
-      // A flag as a boolean on both databases (the column's type is SQLite's until the switch).
+      // A flag as a boolean (schema.ts types the column a number).
       enabled: sql<number>`${sql.lit(next.enabled)}`,
       member_types: next.memberTypes === null ? null : JSON.stringify(next.memberTypes),
       manage_url: next.manageUrl,

@@ -119,7 +119,9 @@ async function read(
   db: CrmDb,
 ): Promise<{ stamp: Stamp | null; rows: string; shipped: { id: string; commit: string }[] }> {
   // The table's rows as one JSON array of [id, source, commit] (as text on both databases).
-  const rowsJson = sql<string | null>`(SELECT coalesce(jsonb_agg(jsonb_build_array(id, source, commit_oid)), '[]'::jsonb)::text FROM core_extensions)`;
+  const rowsJson = sql<
+    string | null
+  >`(SELECT coalesce(jsonb_agg(jsonb_build_array(id, source, commit_oid)), '[]'::jsonb)::text FROM core_extensions)`;
   const result = await sql<{ stamp: string | null; rows: string | null }>`
     SELECT
       (SELECT value FROM core_meta WHERE key = ${SHIPPED_STAMP_KEY}) AS stamp,

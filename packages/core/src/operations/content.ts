@@ -270,7 +270,7 @@ export const contentSearch = defineOperation({
       : cachedContent;
     return cached(ctx.db, object.name, ["search", terms, offset, input.limit], async () => {
       const reader = staffRead ? staffReader(ctx) : publicReader(ctx);
-      // Postgres: the generated `words` column (stage 67 step 6); SQLite: FTS5, until the switch.
+      // The generated `words` column (stage 67 step 6).
       const matches = await searchPublishedText({
         words: terms.join(" "),
         objectType: object.name,

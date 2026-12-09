@@ -18,7 +18,7 @@ export type EnvNameUse =
    * many-client host's marker) and its preview copy (`COS_PREVIEW_COPY`).
    */
   | { use: "client" }
-  /** The client's database: `clientDatabase(CLIENT_DB, client)`. */
+  /** The client's database: its schema, through `HYPERDRIVE`. */
   | { use: "database" }
   /** A deploy-time setting, per client, from the registry (`CLIENT_SETTINGS`). */
   | { use: "setting" }
@@ -82,9 +82,6 @@ const HOST = (why: string): EnvNameUse => ({ use: "host", why });
 export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   // --- The host's own -----------------------------------------------------------------------
   REGISTRY: HOST("the registry: the operator's only (stage 66)"),
-  // A namespace of `ClientDb` in its own Worker (`cos-client-db`), bound by script name.
-  CLIENT_DB: HOST("every client's database, the operator's raw namespace (step 7)"),
-  CLIENT_DB_QUERIES: HOST("every client's database's query path: a client's is its DB alone"),
   // Stage 67 step 10: a fleet on Postgres, one database of schemas through Hyperdrive.
   HYPERDRIVE: HOST(
     "the fleet's database, every client's schema and the registry's: a client's is its DB alone",
@@ -102,7 +99,7 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   CLIENT_PARKING_LEDGER: HOST("every client's parking ledger (client-parking.ts)"),
   // The host's two proof keys (client-proofs.ts; #515, S4): never in a client's environment.
   COS_BINDING_KEY: HOST("names every client's objects (client-proofs.ts): never rotated in place"),
-  COS_PROPS_KEY: HOST("signs props and calls on cos-client-db for every client (client-proofs.ts)"),
+  COS_PROPS_KEY: HOST("signs props for every client (client-proofs.ts)"),
   COS_PROPS_KEY_PREVIOUS: HOST(
     "the props key before a rotation, still accepted, never used to sign",
   ),
@@ -138,11 +135,8 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   // Which client the environment is for: set by the builder alone, never from the host's env.
   COS_CLIENT_ID: { use: "client" },
   // The client's preview copy (stage 87 step 2, ADR 1091): set by the builder alone, a second
-  // `ClientDb` object reached with the host's proof of the copy, and the draft scope over it.
+  // schema, and the draft scope over it.
   COS_PREVIEW_COPY: { use: "client" },
-  // A single-client deployment's preview copy, a second schema: never bound on a host of
-  // many clients, whose copies are `ClientDb` objects.
-  DRAFT_DB: HOST("a single-client deployment's preview copy; a client's is COS_PREVIEW_COPY"),
 
   // --- Secrets, per client (ADR 0616: derived, or given and stored sealed) -------------------
   BETTER_AUTH_SECRET: DERIVED("staff sessions, and the person-code keys derived from it"),

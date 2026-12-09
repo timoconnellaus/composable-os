@@ -103,12 +103,10 @@ type Reached = CrmDb | Kysely<CoreDatabase>;
 
 /**
  * A datetime (a column holding any ISO-8601 form, offsets included, or a bound ISO string) as an
- * instant both sides compare as: Postgres's `timestamptz`, SQLite's `julianday`. Without a
- * handle (a caller not yet passing one, until the switch) SQLite's form.
+ * instant both sides compare as: a `timestamptz`.
  */
-function instant(db: Reached | undefined, value: RawBuilder<unknown>) {
-  const sqlite = () => sql`julianday(${value})`;
-  return db ? sql`CAST(${value} AS timestamptz)` : sqlite();
+function instant(_db: Reached | undefined, value: RawBuilder<unknown>) {
+  return sql`CAST(${value} AS timestamptz)`;
 }
 
 /**

@@ -516,7 +516,9 @@ describe("a deployment's own secrets, imported as a client's", () => {
     ).rejects.toThrow(/only for a client added as imported/);
     // Nor can a client become imported after it was added.
     await expect(
-      real.REGISTRY.prepare("UPDATE registry_clients SET imported = TRUE WHERE id = ?").bind(B).run(),
+      real.REGISTRY.prepare("UPDATE registry_clients SET imported = TRUE WHERE id = ?")
+        .bind(B)
+        .run(),
     ).rejects.toThrow(/set when it is added/);
   });
 
@@ -552,7 +554,11 @@ describe("a deployment's own secrets, imported as a client's", () => {
     const imported = known("imported-to-drop");
     await writeImportedSecret(real.REGISTRY, PUBLIC, live(A, "BETTER_AUTH_SECRET"), imported);
     let now = 0;
-    const directory = new ClientDirectory(manyClientEnv(), { ...directoryOptions, refreshMs: 1_000, now: () => now });
+    const directory = new ClientDirectory(manyClientEnv(), {
+      ...directoryOptions,
+      refreshMs: 1_000,
+      now: () => now,
+    });
     expect(fields(served(await directory.environmentFor(A))).BETTER_AUTH_SECRET).toBe(imported);
     expect(await dropImportedSecrets(real.REGISTRY, A)).toBe(1);
     now = 2_000;
@@ -774,7 +780,6 @@ describe("a client's environment (criterion 10)", () => {
       "COS_SECRETS_PRIVATE_KEY_PREVIOUS",
       "COS_CALLBACK_HOSTNAME",
       "REGISTRY",
-      "CLIENT_DB",
       "AI_KEY_OPENAI",
       "TURNSTILE_SECRET_KEY",
     ]) {
@@ -873,7 +878,11 @@ describe("a client's environment (criterion 10)", () => {
     await seedTwoClients();
     await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "TURNSTILE_SITE_KEY"), known("site-1"));
     let now = 0;
-    const directory = new ClientDirectory(manyClientEnv(), { ...directoryOptions, refreshMs: 1_000, now: () => now });
+    const directory = new ClientDirectory(manyClientEnv(), {
+      ...directoryOptions,
+      refreshMs: 1_000,
+      now: () => now,
+    });
     const first = served(await directory.environmentFor(A));
     const second = known("site-2");
     await writeClientSecret(real.REGISTRY, PUBLIC, live(A, "TURNSTILE_SITE_KEY"), second);
@@ -886,7 +895,10 @@ describe("a client's environment (criterion 10)", () => {
 
   it("has no derived secret when the host has no root key, and says so once", async () => {
     await seedTwoClients();
-    const directory = new ClientDirectory(manyClientEnv({ COS_ROOT_KEY: undefined }), directoryOptions);
+    const directory = new ClientDirectory(
+      manyClientEnv({ COS_ROOT_KEY: undefined }),
+      directoryOptions,
+    );
     const a = fields(served(await directory.environmentFor(A)));
     const b = fields(served(await directory.environmentFor(B)));
     for (const name of Object.keys(DERIVED_SECRETS)) {

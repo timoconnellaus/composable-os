@@ -1377,7 +1377,7 @@ export function planFromState(
       ...occupies.statements,
       ...seedWrites,
       ...capacityBackfill(next, ext, now, pg),
-      ...allowanceBackfill(next, ext, orgZone, now, pg),
+      ...allowanceBackfill(next, ext, orgZone, now),
       ...titleBackfill(next, ext),
       ...exceptionCleanup(next, ext),
       ...signalCleanup(current, next, ext),
@@ -1820,7 +1820,6 @@ function allowanceBackfill(
   ext: string,
   orgZone: string,
   now: string,
-  pg: boolean,
 ): CompiledQuery[] {
   const statements: CompiledQuery[] = [];
   for (const object of state.objects) {
@@ -1873,7 +1872,6 @@ function allowanceBackfill(
         "all",
         orgZone,
         now,
-        pg,
       ),
     );
   }

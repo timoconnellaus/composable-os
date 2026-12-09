@@ -28,9 +28,7 @@ export interface RelatedSource {
   where?: string;
   /**
    * A multi-valued extension field kept as a JSON array in `column` of the view `source` (both
-   * trusted identifiers). `from` is SQLite's form (`json_each`); on Postgres the filter reads the
-   * array with `jsonb_array_elements_text` (filter.ts). At the switch `from` is Postgres's form and
-   * this goes (stage 67).
+   * trusted identifiers); the filter reads the array with `jsonb_array_elements_text` (filter.ts).
    */
   values?: { source: string; column: string };
 }

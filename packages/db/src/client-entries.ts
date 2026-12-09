@@ -128,7 +128,7 @@ export async function decideRequest<E extends HostBindings>(
   const directory = hostDirectory(env);
   if (!directory) {
     // A single-client deployment's preview (stage 87 step 2): its own origin, `COS_PREVIEW_ORIGIN`,
-    // runs in the draft scope over `DRAFT_DB`; every other request is the one client's.
+    // runs in the draft scope over its preview copy's schema; every other request is the one client's.
     // The one client's environment (`singleClientEnv`: on Postgres, `DB` its schema's handle).
     const single = singleClientEnv(env);
     if (surfaces.includes("preview") && isSingleClientPreview(env, request)) {

@@ -18,11 +18,7 @@ import {
 } from "@composable-os/release";
 import { describe, expect, it } from "vitest";
 import { collectAssets, productsOfArgs, productsToBuild } from "../build-release.ts";
-import {
-  generateManifest,
-  readDeployablePackages,
-  type WorkerBuild,
-} from "../manifest-lib.ts";
+import { generateManifest, readDeployablePackages, type WorkerBuild } from "../manifest-lib.ts";
 import { mergeReleaseParts } from "../merge.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

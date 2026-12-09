@@ -3,7 +3,7 @@
 // (`c_<client id>`), reached through one Hyperdrive binding. This module names the schemas, makes
 // the database ready, makes and drops a client's schema, opens a client's handle and reads the
 // registry. Chosen by configuration
-// (`COS_REGISTRY = "postgres"`, client-environment.ts) until the switch (step 14).
+// (`COS_REGISTRY = "postgres"`, client-environment.ts).
 //
 // - **A schema's name is the registry's rule, never input:** `clientSchemaName` of a client id
 //   `validateClientId` accepts, hyphens as underscores (an id has no underscore, so two ids never

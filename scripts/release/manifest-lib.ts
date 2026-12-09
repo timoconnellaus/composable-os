@@ -108,11 +108,7 @@ export interface DeployablePackage {
  * sandbox (apps/checks, stage 87 step 4, ADR 1092): cos-checks and its container, whose image
  * release.yml pushes to the fleet's account.
  */
-const NOT_RELEASED = new Set([
-  "apps/marketing",
-  "apps/docs",
-  "apps/pg-proof",
-]);
+const NOT_RELEASED = new Set(["apps/marketing", "apps/docs", "apps/pg-proof"]);
 
 /** Every wrangler.jsonc under apps/ and packages/, sorted by directory. */
 export function readDeployablePackages(root: string): DeployablePackage[] {
@@ -204,11 +200,7 @@ export function checkAiGateway(dir: string, value: unknown): AiGatewayConfig {
 function roleOf(dir: string): WorkerRole {
   if (dir === "apps/app") return "app";
   if (dir === "apps/runner") return "runner";
-  if (
-    dir === "apps/operator" ||
-    dir === "apps/front" ||
-    dir === "apps/checks"
-  ) {
+  if (dir === "apps/operator" || dir === "apps/front" || dir === "apps/checks") {
     return "fleet";
   }
   if (dir.startsWith("packages/gatekeeper-")) return "gatekeeper";

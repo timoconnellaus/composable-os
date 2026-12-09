@@ -17,7 +17,7 @@ const bindings = env as unknown as Record<string, unknown>;
 bindings.DB = db;
 if (bindings.DB !== db) throw new Error("COS_TEST_DB=postgres: env.DB could not be replaced");
 // The builder's preview copy, as singleClientEnv gives a single-client deployment on Postgres: a
-// schema beside the file's (the DRAFT_DB of a single-client deployment).
+// schema beside the file's.
 bindings[PREVIEW_COPY_NAME] = previewCopyOverSchema(
   { connection, source: schema, draft: singleClientDraftSchema(schema) },
   (database) => buildDraftEnvironment(env, { database, client: null }),

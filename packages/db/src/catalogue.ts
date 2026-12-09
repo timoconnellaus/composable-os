@@ -1,7 +1,6 @@
 // The schema's own catalogue (stage 67 step 5): the tables, views and indexes of the database a
-// handle reaches, in place of SQLite's `sqlite_master`. On Postgres it is the client's schema only
-// (`current_schema()`, the first on the unit's path), never another client's or the catalogue's.
-// The one place core reads what the schema holds; at the switch the SQLite form goes.
+// handle reaches: the client's schema only (`current_schema()`, the first on the unit's path),
+// never another client's or the catalogue's. The one place core reads what the schema holds.
 //
 // On Postgres every read goes by index from the schema's namespace oid, never by a scan of
 // `pg_class` or `pg_constraint`, which hold every schema's objects: a fleet's database holds
@@ -20,7 +19,7 @@ type AnyKysely = Kysely<any>;
 
 export type CatalogueKind = "table" | "view" | "index";
 
-/** One object of the schema, as `sqlite_master` names it. */
+/** One object of the schema: its name, its kind, the table it is on and its SQL. */
 export interface CatalogueEntry {
   name: string;
   type: CatalogueKind;

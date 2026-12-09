@@ -297,6 +297,7 @@ describe("what an agent is told and may do", () => {
         async (_o, s: DurableObjectState) => ({
           tables: s.storage.sql
             .exec<{ n: number }>(
+              // d1-names: the Durable Object's own SQLite storage, not the database.
               "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name LIKE 'job_%'",
             )
             .toArray()[0]?.n,

@@ -108,8 +108,22 @@ test("the repository is read, and reports every form by name", () => {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const result = report(root);
   assert.deepEqual(Object.keys(result.byForm), FORMS);
-  assert.ok(result.files.length > 0);
-  assert.ok(result.files.every((f) => !f.file.includes(".test.")));
+  // Since the switch (stage 67 step 14) none is left, and `pnpm lint` runs it with --fail.
+  assert.equal(result.left, 0, JSON.stringify(result.files));
+});
+
+test("Postgres's json_each, and a form a comment keeps, are not counted", () => {
+  assert.deepEqual(forms(`const q = "SELECT j.value ->> 'a' FROM json_each(?) j";`), []);
+  assert.deepEqual(forms('const q = "FROM json_each(r.tags) j";'), ["json_each"]);
+  const kept = [
+    "// postgres-forms: the Durable Object's own SQLite storage, not the database.",
+    'sql.exec("INSERT OR IGNORE INTO notices (a) VALUES (?)", a);',
+    "const v = JSON.parse(row.payload); // postgres-forms: not a column's value",
+  ].join("\n");
+  assert.deepEqual(forms(kept), []);
+  assert.deepEqual(forms('sql.exec("INSERT OR IGNORE INTO notices (a) VALUES (?)", a);'), [
+    "INSERT OR",
+  ]);
 });
 
 const silent = (text) => silentFormsIn(text).map((f) => f.form);

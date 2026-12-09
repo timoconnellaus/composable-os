@@ -265,10 +265,6 @@ export const MODULE_STATE = {
     "client",
     "which client environment each draft scope was made over, keyed by the draft scope (stage 87)",
   ],
-  "packages/db/src/client-draft.ts#singleClientCopies": [
-    "independent",
-    "a single-client deployment's preview copy, keyed by its one env; a client's is in its environment",
-  ],
   "packages/db/src/client-objects.ts#insideCall": [
     "call",
     "whether a call is already inside a checked one: one call's (#520)",

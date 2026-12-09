@@ -92,7 +92,7 @@ export const VERSIONS = Object.freeze({ from: "0.1.0", to: "0.1.1" });
  * removed): each client's upgrade to it changes its schema and its rows, so a client left as it
  * was and one migrated differ, and a success shows (review of #541, F5). On Postgres (stage 67
  * step 13) it is one of the release's `postgres/migrations/`, after the baseline: the code's
- * schema version on Postgres is the baseline's until the switch, so no client is "behind" for it.
+ * schema version on Postgres is the baseline's while no migration follows it, so no client is "behind" for it.
  */
 export const STAGING_MIGRATION = Object.freeze({
   dir: "packages/db/postgres/migrations",

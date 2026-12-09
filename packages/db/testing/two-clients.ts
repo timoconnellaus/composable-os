@@ -160,4 +160,3 @@ async function setUpPostgres(env: { HYPERDRIVE: Hyperdrive }): Promise<void> {
   // whole baseline is one transaction, and the lock table is the server's.
   for (const c of WITH_DATABASES) await fleet.createClientSchema(connection, c.id, baseline());
 }
-

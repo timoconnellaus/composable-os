@@ -653,7 +653,7 @@ describe("one fetch is bounded (the limits)", () => {
   const countedDb = () => meter.db;
 
   async function measure(token: string): Promise<number[]> {
-    // Warm the schema cache first: a cold call's scan of sqlite_master is the schema's, not the
+    // Warm the schema cache first: a cold call's read of the catalogue is the schema's, not the
     // feed's (CONTRIBUTING.md, Working in parallel).
     await readCustomerFeed(db.query, token, NOW);
     meter.reset();

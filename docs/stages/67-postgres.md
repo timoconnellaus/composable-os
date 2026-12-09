@@ -1649,6 +1649,21 @@ here (CONTRIBUTING.md, Working in parallel).
     `registry-readers.test.ts` (Postgres), `scripts/fleet-operate.test.mjs`. **Left:** a run on a
     real zone with the owner (the staging check's step 3b with a staff hostname that signs in).
 
-- **Step 14** — not built — needs: step 13 — The switch
+- **Step 14** — in progress — branch `postgres-14` — The switch (built; the one PR into `main` to come)
+  - **D1 gone from the code:** the D1 bindings and paths, `ClientDb`, `apps/client-db`,
+    `apps/client-db-proof` and the SQLite migrations before the baseline are deleted; the baseline
+    and any later migration are in `packages/db/postgres` (the release ships them there; its
+    manifest's `migrations` is empty). cos runs on Postgres only (no `--postgres` for an install,
+    no D1 registry, bookmark or `--import`); `pnpm run deploy` is a dry run only.
+  - **Lint:** `check-postgres-forms --fail` (none left; SQLite's `julianday`, `unixepoch`,
+    `randomblob`, `json_valid`, `json_group_*` added; Postgres's own `json_each` and a form a
+    `// postgres-forms:` comment keeps, a Durable Object's own SQLite, are not counted) and the new
+    `check-d1-names.mjs`: no file outside the docs and the records names D1, its commands, its API
+    path or `sqlite_master`.
+  - **Dashboards:** the Overview and the packs carry their Postgres SQL; `overview-postgres.ts` is
+    deleted. The query validator's reserved names are Postgres's.
+  - **CI:** every suite on Postgres, no lane continue-on-error. The install test takes a new
+    secret, `CF_TEST_DATABASE_URL`, and its forced failure is a Postgres migration.
+  - Every dropped test, with its reason, and the deviations are in the PR.
 
 - **Step 15** — not built — needs: step 14 — Docs, skills, the docs site, the site and the ADR notes

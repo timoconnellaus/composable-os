@@ -247,9 +247,9 @@ describe("the client's environment on Postgres", () => {
     await addClient("gym-none");
     const admission = await directory().environmentFor("gym-none");
     if (!admission.served) throw new Error("gym-none refused");
-    await expect(
-      rows(dbOf(admission.env), "SELECT value FROM core_meta"),
-    ).rejects.toMatchObject({ failure: { sqlState: "42P01" } });
+    await expect(rows(dbOf(admission.env), "SELECT value FROM core_meta")).rejects.toMatchObject({
+      failure: { sqlState: "42P01" },
+    });
   });
 });
 
@@ -302,9 +302,9 @@ describe("a client's schema, made and dropped", () => {
     await dropClientSchema(connection, "gym-b", { prefix });
     expect(await schemaExists(clientSchemaName("gym-b", prefix))).toBe(false);
     expect(await schemaExists(clientSchemaName("gym-a", prefix))).toBe(true);
-    await expect(
-      rows(dbOf(admission.env), "SELECT value FROM core_meta"),
-    ).rejects.toMatchObject({ failure: { sqlState: "42P01" } });
+    await expect(rows(dbOf(admission.env), "SELECT value FROM core_meta")).rejects.toMatchObject({
+      failure: { sqlState: "42P01" },
+    });
   });
 });
 

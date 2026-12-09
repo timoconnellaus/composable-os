@@ -245,7 +245,7 @@ export async function hostFetch(
   parts: AppParts,
 ): Promise<Response> {
   if (!servesManyClients(env)) {
-    // A single-client deployment's preview origin (stage 87 step 2): the draft scope over DRAFT_DB.
+    // A single-client deployment's preview origin (stage 87 step 2): the draft scope over its preview copy.
     const single = await decideRequest(env, request, APP_SURFACES);
     if ("response" in single) return single.response;
     if (single.surface === "preview") return previewRequest(request, single.env, ctx, parts);

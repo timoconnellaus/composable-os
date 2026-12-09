@@ -88,9 +88,7 @@ function normalRows(table: string, rows: Record<string, unknown>[]): string[] {
       for (const [column, value] of Object.entries(row)) {
         const random = RANDOM.get(`${table}.${column}`);
         out[column] =
-          random && Object.values(row).includes(random)
-            ? "<random>"
-            : normal(table, column, value);
+          random && Object.values(row).includes(random) ? "<random>" : normal(table, column, value);
       }
       return JSON.stringify(out);
     })
@@ -118,7 +116,10 @@ describe("the seed rows", () => {
     expect(seeded).toContain("core_agreement_rev");
     expect(seeded).toContain("core_document_counter");
     for (const table of seeded) {
-      expect({ table, rows: normalRows(table, await pgRows(`SELECT * FROM "${table}"`)) }).toMatchSnapshot();
+      expect({
+        table,
+        rows: normalRows(table, await pgRows(`SELECT * FROM "${table}"`)),
+      }).toMatchSnapshot();
     }
   });
 

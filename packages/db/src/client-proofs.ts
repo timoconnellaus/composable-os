@@ -1,7 +1,7 @@
 // Proofs the host puts on what it hands a client by a name or by props (stage 66 step 4, review of
 // PR #512, S1; hardening, #515; ADR 0615): a Durable Object's name, a web app's binding to
-// ClientApp, an entrypoint minted for a gatekeeper, the app's binding to the runner, the host's
-// bindings to cos-client-db's query path and each call on it. Each is an HMAC under one of the
+// ClientApp, an entrypoint minted for a gatekeeper, the app's binding to the runner and the
+// operator's binding to the runner's workspace transfer. Each is an HMAC under one of the
 // host's keys (never in a client's environment), so code that can reach a raw namespace or mint an
 // entrypoint (`exports`, `ctx.exports`) still cannot make one that names another client: it does
 // not hold the key, and the receiving side checks the proof before it decides the client.
@@ -10,7 +10,7 @@
 // - `COS_BINDING_KEY` names objects. An object's name is fixed for its life (its storage is found
 //   by it), so this key is never rotated in place: a new key names new, empty objects.
 // - `COS_PROPS_KEY` signs props (bindings' props set at deploy, entrypoints minted at run time)
-//   and the calls on cos-client-db. Props are made again at every deploy or call, so it rotates:
+//   and the calls minted at run time. Props are made again at every deploy or call, so it rotates:
 //   the new key goes in `COS_PROPS_KEY`, the old one in `COS_PROPS_KEY_PREVIOUS`, which is still
 //   accepted (never used to sign) until every binding has been redeployed with the new one.
 // A client's proofs also bind its secret generation (registry_clients.secret_generation, written
@@ -138,10 +138,10 @@ const ENVIRONMENTS = ["live", "staging"] as const;
 export type ProofEnvironment = (typeof ENVIRONMENTS)[number];
 
 /**
- * The environment a Worker's `env` holds (`COS_HOST_ENVIRONMENT`: the host's Workers and
- * cos-client-db each have it), or null when it holds none or another value. Every props proof
+ * The environment a Worker's `env` holds (`COS_HOST_ENVIRONMENT`: the host's Workers each
+ * have it), or null when it holds none or another value. Every props proof
  * binds it (review of #520, M4), so a staging host's proof is no proof on a live one even if the
- * two shared a key or a cos-client-db.
+ * two shared a key.
  */
 export function proofEnvironment(env: object): ProofEnvironment | null {
   const value = (env as Record<string, unknown>).COS_HOST_ENVIRONMENT;
@@ -246,23 +246,6 @@ export function operatorCallerProps(
   return { ...OPERATOR_CALLER, proof: bindingProof(propsKey, PROOF.operatorCaller, environment) };
 }
 
-/** The Workers that may call cos-client-db's query path: the host's two (#515, S1). */
-export const CLIENT_DB_CALLERS = Object.freeze(["cos-app", "cos-runner"] as const);
-export type ClientDbCaller = (typeof CLIENT_DB_CALLERS)[number];
-
-/**
- * The props of a host Worker's binding to cos-client-db's `ClientDbQueries`, as the deploy engine
- * writes them (step 7): `{ "binding": "CLIENT_DB_QUERIES", "service": "cos-client-db",
- * "entrypoint": "ClientDbQueries", "props": { "caller": "cos-app", "proof": … } }`.
- */
-export function clientDbCallerProps(
-  propsKey: string,
-  environment: ProofEnvironment,
-  caller: ClientDbCaller,
-): { caller: ClientDbCaller; proof: string } {
-  return { caller, proof: bindingProof(propsKey, PROOF.clientDbCaller, environment, caller) };
-}
-
 /** What each proof is for: one purpose a kind of thing, so a proof of one is never another's. */
 export const PROOF = Object.freeze({
   /** A Durable Object's name: `<client>:<proof>:<name>`, of the client, its generation, the name. */
@@ -273,8 +256,6 @@ export const PROOF = Object.freeze({
   callback: "callback",
   /** The app's binding to the runner: `props: { caller: "cos-app", proof }`. */
   runnerCaller: "runner-caller",
-  /** A host Worker's binding to cos-client-db's query path: `props: { caller, proof }`. */
-  clientDbCaller: "client-db-caller",
   /**
    * The operator's Worker's binding to the runner's `WorkspaceTransfer` (stage 87 step 11):
    * `props: { caller: "cos-operator", proof }`.
@@ -286,12 +267,4 @@ export const PROOF = Object.freeze({
    * the client is held still (ADR 0615, amended 2026-12-03).
    */
   workspaceTransfer: "workspace-transfer",
-  /** One call on cos-client-db's query path, for one client: its target's `proof`. */
-  clientDb: "client-db",
-  /**
-   * One call on a client's preview copy (stage 87 step 2, ADR 1091): its query path from the draft
-   * scope, or its fill, discard and restore from the client's own environment. A live proof never
-   * opens the copy, nor a copy's proof the live database.
-   */
-  clientDbCopy: "client-db-copy",
 });

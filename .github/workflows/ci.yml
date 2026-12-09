@@ -322,7 +322,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           playwright: "@composable-os/marketing"
-      # Builds the site and serves it with the real Worker and a local D1 (playwright.config.ts).
+      # Builds the site and serves it with the real Worker and its form's local database (playwright.config.ts).
       - run: pnpm --filter @composable-os/marketing test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()

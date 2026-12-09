@@ -158,7 +158,7 @@ export const invoiceAllowPartPayments = defineOperation({
         ctx.db
           .updateTable("core_invoice")
           .set({
-            // Bound, so Postgres reads it as its boolean (the column is SQLite-typed until the switch).
+            // Bound, so Postgres reads it as its boolean (schema.ts types the column a number).
             allow_part_payments: input.allow ? 1 : 0,
             version: doc.version + 1,
             updated_at: ctx.now,

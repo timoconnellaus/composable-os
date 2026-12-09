@@ -7,12 +7,12 @@
 import { env } from "cloudflare:workers";
 import { CompiledQuery } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { OVERVIEW_DASHBOARD } from "../../core/src/dashboards/overview.ts";
 import { bookingsDashboards } from "../../../packs/bookings/dashboards.ts";
 import { coursesDashboards } from "../../../packs/courses/dashboards.ts";
 import { membershipsDashboards } from "../../../packs/memberships/dashboards.ts";
 import { programsDashboards } from "../../../packs/programs/dashboards.ts";
 import { ticketingDashboards } from "../../../packs/ticketing/dashboards.ts";
+import { OVERVIEW_DASHBOARD } from "../../core/src/dashboards/overview.ts";
 import type { CrmDb } from "../src/handle.ts";
 import {
   clientDatabase,
@@ -252,9 +252,7 @@ describe("the packs' widgets over core's views on Postgres", () => {
   const views = new Set(["rec_order", "rec_order_line", "rec_subscription", "rec_allowance_use"]);
   // A widget over a pack's own views (rec_x_*) is validated here; it runs in the runner's tests
   // of its pack, which install it (leads, courses).
-  const overExtensions = Object.entries(PACK_SQL).filter(([, sql]) =>
-    /\brec_x_/.test(sql),
-  );
+  const overExtensions = Object.entries(PACK_SQL).filter(([, sql]) => /\brec_x_/.test(sql));
   for (const [id, sql] of overExtensions) {
     it(`${id} validates`, () => {
       const { text } = positional(sql, (n) => `$${n}`, { ...values, today: "2026-12-08" });
@@ -262,9 +260,7 @@ describe("the packs' widgets over core's views on Postgres", () => {
       expect(() => validateQuerySql(text, named)).not.toThrow();
     });
   }
-  for (const [id, sql] of Object.entries(PACK_SQL).filter(
-    ([, s]) => !/\brec_x_/.test(s),
-  )) {
+  for (const [id, sql] of Object.entries(PACK_SQL).filter(([, s]) => !/\brec_x_/.test(s))) {
     it(`${id} validates and runs as the query reader`, async () => {
       const { text, params } = positional(sql, (n) => `$${n}`, values);
       expect(() => validateQuerySql(text, views)).not.toThrow();

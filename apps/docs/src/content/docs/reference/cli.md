@@ -112,13 +112,11 @@ installing a product with no repository.
   cos rollback                           redeploy the previous release and restore its bookmark;
                                          on Postgres the Workers only (--database-restored)
   cos status                             installed version, channel, URL and available releases
-  cos uninstall                          delete the Workers, database, bucket and namespace (asks);
-                                         on Postgres the Hyperdrive configuration, never the
-                                         database itself
-  cos ext check <dir> | test <dir> [--postgres]
-                                         in a checkout of the repository: check an extension with
-                                         the checks the host runs, and run its tests; --postgres
-                                         installs it in Postgres (PGlite, in memory) first
+  cos uninstall                          delete the Workers, bucket, namespace and Hyperdrive
+                                         configuration (asks), never the database itself
+  cos ext check <dir> | test <dir>       in a checkout of the repository: check an extension with
+                                         the checks the host runs (installed in Postgres in PGlite,
+                                         in memory), and run its tests
   cos client generate --out <dir>        in a checkout: write a product's typed client (customer.ts
                                          and staff.ts) from its registry; see cos client --help
 ```
@@ -152,23 +150,21 @@ installing a product with no repository.
                                          0600, refused inside a git working tree), never printed
   cos fleet install --env <e> --keys-file <f> --callback-hostname <h> --domain <d>
                     [--location <hint>] [--ai on|off] [--zone z] [--attach custom-domains|wildcard]
-                                         the host, its registry, cos-client-db, the operator's
-                                         Worker and cos-front, with every binding a fleet needs
+                                         the host, its registry, the operator's Worker and
+                                         cos-front, with every binding a fleet needs
                                          (--location and --ai at the first install only); learns
                                          the domain's zone and attaches the callback hostname
                                          and the CNAME target of clients' own domains
   cos fleet upgrade --env <e> --keys-file <f> [--version x.y.z] [--dry-run] [--yes]
                     [--backup-taken]
-                                         every client paused, bookmarked and migrated, the Workers
-                                         uploaded once, smoke checked, resumed; a client whose
-                                         migration fails is restored and nothing is uploaded; live
-                                         only after staging (--skip-staging, deliberately). On
-                                         Postgres: after the provider's backup (--backup-taken),
-                                         each client migrated in one transaction (a failed one
-                                         left as it was, paused); staging's state is read with
-                                         COS_FLEET_STAGING_DATABASE_URL
-  Both fleet commands and cos client go on Postgres with --postgres or COS_FLEET_DATABASE_URL
-  (the fleet's connection string; one client's is COS_DATABASE_URL).
+                                         after the provider's backup (--backup-taken), every
+                                         client paused and migrated in one transaction each (a
+                                         failed one left as it was, paused), the Workers uploaded
+                                         once, smoke checked, resumed; live only after staging
+                                         (--skip-staging, deliberately); staging's state is read
+                                         with COS_FLEET_STAGING_DATABASE_URL
+  Both fleet commands and cos client read the fleet's connection string from
+  COS_FLEET_DATABASE_URL (one client's is COS_DATABASE_URL).
   cos client add <id> --product <id> [--add <pack>]… [--name n] [--env e] [--tier t]
                     [--location oc] [--setting NAME=VALUE]… [--dry-run]
                                          a client running a product, with what it adds: its
@@ -226,8 +222,8 @@ installing a product with no repository.
 
 ```text
   --token <t>            Cloudflare API token (or CLOUDFLARE_API_TOKEN). Needs, on the account:
-                         Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Workers KV
-                         Storage Edit, Queues Edit, Vectorize Edit, Account Settings Read; with AI
+                         Workers Scripts Edit, Hyperdrive Edit, Workers R2 Storage Edit, Workers
+                         KV Storage Edit, Queues Edit, Vectorize Edit, Account Settings Read; with AI
                          on, AI Gateway Edit, Account API Tokens Edit (to generate the gateway's
                          token) and Secrets Store Edit (for --provider-key); and for a custom
                          hostname, Zone Read + Workers Routes Edit on that zone.
@@ -237,7 +233,7 @@ installing a product with no repository.
   --hostname <h>         "workers.dev" (default) or a hostname on one of your zones
   --zone <name>          the zone of a custom hostname (default: inferred from it)
   --identity <i>         better-auth (default) or cloudflare-access
-  --location <hint>      a location hint for the D1 database and R2 buckets a first install
+  --location <hint>      a location hint for the R2 buckets a first install
                          creates: none (default), or wnam, enam, weur, eeur, apac, oc
                          (oc is Oceania). A preference Cloudflare follows where it can, not a
                          guarantee; KV, queues and Vectorize take none. An existing install is
@@ -275,20 +271,14 @@ installing a product with no repository.
                          against SHA256SUMS, no build attestation; only inside that repository's
                          own GitHub Actions run (GITHUB_REPOSITORY), with its token in GITHUB_TOKEN
   --wait                 after install, wait until /api/health answers
-  --postgres             a new install on Postgres (stage 67): a Hyperdrive configuration for it,
-                         no D1 database; also chosen when COS_DATABASE_URL is set. An install
-                         that exists stays on what it is on
   COS_DATABASE_URL       the Postgres connection string (postgres://user:password@host/db),
                          an environment variable or asked hidden, never a flag (a flag is kept in
                          shell history and process lists; --database-url is refused). Hyperdrive
                          keeps the password; cos never prints, logs or stores it
-  --backup-taken         cos upgrade on Postgres: you took a backup of the database with its
+  --backup-taken         cos upgrade: you took a backup of the database with its
                          provider (a Neon branch or snapshot) just before; refused without it
-  --database-restored    cos rollback on Postgres, when the update applied migrations: you
+  --database-restored    cos rollback, when the update applied migrations: you
                          restored the database from that backup first
-  --import <dir>         a client's export (cos client export --out) installed as this new
-                         deployment: its database, files and secrets; staff and customers stay
-                         signed in, and its search index is rebuilt (stage 66)
   --bundle-dir <dir>     use composable-os-<product>-<version>.tar.gz and SHA256SUMS from <dir> instead of downloading
                          (still verified against its build attestation)
   --yes                  don't ask; fail on anything that would need an answer

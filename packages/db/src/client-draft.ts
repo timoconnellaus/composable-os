@@ -119,7 +119,6 @@ export function previewCopyOf(env: object): PreviewCopy | null {
  */
 export type SchemaPreviewCopy = (scope: (database: CrmDb) => object) => PreviewCopy;
 
-
 // --- Refusing what sends -------------------------------------------------------------------------
 
 /** What a gatekeeper call made in a draft scope throws: nothing sends from a draft. */
@@ -158,10 +157,7 @@ export function wouldHaveSentWords(method: string, args: readonly unknown[]): st
  * Records a refused call in the copy (the copy's handle); a failure to
  * record never hides the refusal.
  */
-export async function recordWouldHaveSent(
-  db: CrmDb,
-  refused: WouldHaveSent,
-): Promise<void> {
+export async function recordWouldHaveSent(db: CrmDb, refused: WouldHaveSent): Promise<void> {
   try {
     await sql`INSERT INTO core_build_would_send (id, at, target, method, words)
       VALUES (${crypto.randomUUID()}, ${new Date().toISOString()}, ${refused.target},
@@ -178,9 +174,7 @@ export async function wouldHaveSent(
 ): Promise<(WouldHaveSent & { id: string; at: string })[]> {
   const { rows } = await sql<WouldHaveSent & { id: string; at: string }>`
     SELECT id, at, target, method, words FROM core_build_would_send
-    ORDER BY at DESC, id LIMIT ${Math.max(1, Math.min(500, Math.floor(limit)))}`.execute(
-    db.query,
-  );
+    ORDER BY at DESC, id LIMIT ${Math.max(1, Math.min(500, Math.floor(limit)))}`.execute(db.query);
   return [...rows];
 }
 

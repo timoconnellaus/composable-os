@@ -89,7 +89,7 @@ beforeAll(async () => {
 
 describe("rows read on the AI paths", () => {
   it("summary.get reads the record, its links and the cache row by key", async () => {
-    // About 20 rows of its own; the cold call's one scan of sqlite_master is counted apart.
+    // About 20 rows of its own; the cold call's one read of the catalogue is counted apart.
     await measure(
       "summary.get",
       { subject: { kind: "record", object: "person", id: personId } },

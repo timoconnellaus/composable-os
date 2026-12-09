@@ -3,8 +3,8 @@
 // connection string, as the Workers reach their database through Hyperdrive (stage 67).
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
-import { addProbeObjects, POSTGRES_GLOBAL_SETUP, TEST_PROPS_KEY } from "./testing/vitest.ts";
 import { postgresUrl } from "./testing/postgres-url.ts";
+import { addProbeObjects, POSTGRES_GLOBAL_SETUP, TEST_PROPS_KEY } from "./testing/vitest.ts";
 import { workerEnvNames } from "./testing/worker-env-names.ts";
 
 export default defineConfig({

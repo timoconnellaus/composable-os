@@ -85,7 +85,7 @@ export interface StaffedTables {
     | undefined;
   /**
    * Written for Postgres (stage 67 step 7): the times are `timestamptz`, the triggers PL/pgSQL.
-   * SQLite when absent, until the switch.
+   * The reconciler always sets it since the switch.
    */
   pg?: boolean | undefined;
 }

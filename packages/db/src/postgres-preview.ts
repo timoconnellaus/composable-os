@@ -3,7 +3,7 @@
 // schema copied inside the database in one unit holding the client's lock) and dropped by
 // `dropSchemaCopy`. The directory hands it to a fleet client's environment (`ClientPart.copy`),
 // and `singleClientEnv` to a single-client deployment's; `previewCopyOf` finds it there. Apart
-// from client-draft.ts, which cos-client-db bundles and which never reaches Postgres's driver.
+// from client-draft.ts, which does not import Postgres's driver.
 import type { CopyFilled, PreviewCopy, SchemaPreviewCopy } from "./client-draft.ts";
 import type { CrmDb } from "./handle.ts";
 import { createPostgresCrmDb, type PostgresConnection } from "./postgres.ts";

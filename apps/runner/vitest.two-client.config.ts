@@ -23,54 +23,52 @@ const config = defineWorkersTestConfig({
     },
     // A fleet on Postgres: the registry and the clients' schemas in the run's own database through
     // HYPERDRIVE (stage 67 step 10).
-    miniflare: twoClientRegistry(
-        {
-          // Each client's parked messages, counted and capped (client-parking.ts), as step 7 binds it.
-          durableObjects: {
-            CLIENT_PARKING_LEDGER: { className: "ParkingLedger", useSQLite: true },
-          },
-          bindings: {
-            COS_PROPS_KEY: TEST_PROPS_KEY,
-            COS_HOST_ENVIRONMENT: "live",
-            COS_BINDING_KEY: "two-client-suite-binding-key-0123456789abcdef",
-            TURNSTILE_SECRET_KEY: "",
-          },
-          // The email-send gatekeeper as a many-client deployment runs it (ADR 0616, "Email
-          // sending per client"): SENDER_DOMAINS_PER_CLIENT set, and a deployment's list it must
-          // never read; Email Service is the fake, whose outbox the suite reads.
-          serviceBindings: {
-            GATEKEEPER_EMAIL_SEND: {
-              name: "cos-gatekeeper-email-send",
-              entrypoint: "GatekeeperVendor",
-            },
-            TEST_EMAIL_OUTBOX: { name: "fake-email-service", entrypoint: "Outbox" },
-          },
-          workers: [
-            {
-              name: "cos-gatekeeper-email-send",
-              modules: true,
-              scriptPath: await bundleGatekeeper("email-send"),
-              compatibilityDate: "2026-09-04",
-              compatibilityFlags: ["allow_irrevocable_stub_storage"],
-              bindings: {
-                ALLOWED_SENDER_DOMAINS: "everyone.test",
-                INTERNAL_DOMAINS: "",
-                SENDER_DOMAINS_PER_CLIENT: "true",
-              },
-              serviceBindings: { EMAIL: { name: "fake-email-service", entrypoint: "FakeEmail" } },
-              durableObjects: {
-                EMAIL_SEND_GATEKEEPER: { className: "EmailSendGatekeeper", useSQLite: true },
-              },
-            },
-            {
-              name: "fake-email-service",
-              modules: [{ type: "ESModule", path: "fake-email.mjs", contents: FAKE_EMAIL_SERVICE }],
-              compatibilityDate: "2026-09-04",
-              durableObjects: { SENT: { className: "Sent", useSQLite: true } },
-            },
-          ],
+    miniflare: twoClientRegistry({
+      // Each client's parked messages, counted and capped (client-parking.ts), as step 7 binds it.
+      durableObjects: {
+        CLIENT_PARKING_LEDGER: { className: "ParkingLedger", useSQLite: true },
       },
-    ),
+      bindings: {
+        COS_PROPS_KEY: TEST_PROPS_KEY,
+        COS_HOST_ENVIRONMENT: "live",
+        COS_BINDING_KEY: "two-client-suite-binding-key-0123456789abcdef",
+        TURNSTILE_SECRET_KEY: "",
+      },
+      // The email-send gatekeeper as a many-client deployment runs it (ADR 0616, "Email
+      // sending per client"): SENDER_DOMAINS_PER_CLIENT set, and a deployment's list it must
+      // never read; Email Service is the fake, whose outbox the suite reads.
+      serviceBindings: {
+        GATEKEEPER_EMAIL_SEND: {
+          name: "cos-gatekeeper-email-send",
+          entrypoint: "GatekeeperVendor",
+        },
+        TEST_EMAIL_OUTBOX: { name: "fake-email-service", entrypoint: "Outbox" },
+      },
+      workers: [
+        {
+          name: "cos-gatekeeper-email-send",
+          modules: true,
+          scriptPath: await bundleGatekeeper("email-send"),
+          compatibilityDate: "2026-09-04",
+          compatibilityFlags: ["allow_irrevocable_stub_storage"],
+          bindings: {
+            ALLOWED_SENDER_DOMAINS: "everyone.test",
+            INTERNAL_DOMAINS: "",
+            SENDER_DOMAINS_PER_CLIENT: "true",
+          },
+          serviceBindings: { EMAIL: { name: "fake-email-service", entrypoint: "FakeEmail" } },
+          durableObjects: {
+            EMAIL_SEND_GATEKEEPER: { className: "EmailSendGatekeeper", useSQLite: true },
+          },
+        },
+        {
+          name: "fake-email-service",
+          modules: [{ type: "ESModule", path: "fake-email.mjs", contents: FAKE_EMAIL_SERVICE }],
+          compatibilityDate: "2026-09-04",
+          durableObjects: { SENT: { className: "Sent", useSQLite: true } },
+        },
+      ],
+    }),
   }),
 });
 

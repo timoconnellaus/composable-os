@@ -114,6 +114,7 @@ async function alarms(m: Member) {
   return runInDurableObject(await stubFor(m), async (_agent, s) => {
     const sql = s.storage.sql;
     const table = sql
+      // d1-names: the Durable Object's own SQLite storage, not the database.
       .exec("SELECT 1 FROM sqlite_master WHERE name = 'cf_agents_jobs'")
       .toArray().length;
     if (!table) return [];

@@ -426,7 +426,7 @@ export default defineExtension({
 describe("the runner's way to the clients' databases", () => {
   it("is each client's schema through HYPERDRIVE: the runner has no database of its own", async () => {
     const host = env as unknown as Record<string, unknown>;
-    for (const name of ["DB", "DRAFT_DB", "CLIENT_DB", "CLIENT_DB_QUERIES"]) {
+    for (const name of ["DB"]) {
       expect(name in host, name).toBe(false);
     }
     const aEnv = await clientEnv(a.id);
@@ -595,8 +595,6 @@ describe("Durable Objects, Workflows and minted entrypoints decide their client 
         "COS_PROPS_KEY",
         "COS_ROOT_KEY",
         "REGISTRY",
-        "CLIENT_DB",
-        "CLIENT_DB_QUERIES",
         "CLIENT_FANOUT",
         "CLIENT_PARKING",
         "CLIENT_PARKING_LEDGER",

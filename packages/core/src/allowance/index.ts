@@ -68,13 +68,9 @@ export function termsSyncStatements(
   target: { id: string } | "all",
   orgZone: string,
   now: string,
-  /**
-   * Whether the database is Postgres (stage 67 step 7), where the holder's columns are typed: a
-   * number is a number, a date a `date`, an instant a `timestamptz`, so nothing need be tested
-   * for its kind. Until the switch, SQLite by default.
-   */
-  pg = false,
 ): CompiledQuery[] {
+  // The holder's columns are typed (stage 67): a number is a number, a date a `date`, an instant
+  // a `timestamptz`, so nothing need be tested for its kind.
   const t = (column: string) => `t.${column}`;
   const uses = `CASE WHEN ${t(storage.uses)} >= 0 AND ${t(storage.uses)} = trunc(${t(storage.uses)}) THEN CAST(${t(storage.uses)} AS bigint) WHEN ${t(storage.uses)} IS NULL THEN ${storage.emptyIsUnlimited ? "NULL" : "0"} ELSE 0 END`;
   const per =
@@ -86,11 +82,7 @@ export function termsSyncStatements(
     ? `coalesce(nullif(${t(storage.zone)}, ''), ${stored}, ?)`
     : `coalesce(${stored}, ?)`;
   const instant = (bound: HolderStorage["from"]) =>
-    bound && !bound.date && pg
-      ? t(bound.column)
-      : bound && !bound.date
-        ? `CASE WHEN ${t(bound.column)} IS NULL OR ${t(bound.column)} = '' THEN NULL ELSE strftime('%Y-%m-%dT%H:%M:%fZ', ${t(bound.column)}) END`
-        : "NULL";
+    bound && !bound.date ? t(bound.column) : "NULL";
   const day = (bound: HolderStorage["from"]) => (bound?.date ? t(bound.column) : "NULL");
   const live = storage.live
     ? `CASE WHEN ${t(storage.live.column)} IN (${storage.live.states.map(q).join(", ") || "NULL"}) THEN true ELSE false END`

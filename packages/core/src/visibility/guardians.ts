@@ -270,9 +270,8 @@ export interface AddressHolder {
  * The mailbox an address column reaches, in SQL: migration 0916's indexed expression, which must
  * stay exactly this one (`mailboxKey` in customers/limits.ts is the same rule in code, and the
  * suppression list hashes addresses by it): the `+tag` dropped on every domain, and on gmail.com
- * and googlemail.com the dots too, the domain gmail.com. `db` says which database's form: SQLite's
- * `instr` is Postgres's `strpos` (the baseline's index is written with it); with no `db`,
- * SQLite's (until the switch, when `db` goes and the form is `strpos`).
+ * and googlemail.com the dots too, the domain gmail.com, with `strpos` (the baseline's index is
+ * written with it).
  */
 export function mailboxSql(column: string) {
   const e = sql.ref(column);

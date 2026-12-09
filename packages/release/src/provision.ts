@@ -1,7 +1,7 @@
 // The resources a deployment has, made to be what a release declares: one function for an install
 // (`installRelease`, `cos install`), an upgrade (`runUpdate`, the self-updater, `cos upgrade`) and
-// a fleet's upgrade (`cos fleet upgrade`), so a resource a later release adds (stage 87's
-// `DRAFT_DB`, which no install before it made) is created on a deployment that exists exactly as
+// a fleet's upgrade (`cos fleet upgrade`), so a resource a later release adds (a
+// resource no install before it made) is created on a deployment that exists exactly as
 // on a new one, and recorded in its state where an install records it.
 //
 // Every resource is found by its deployed name before anything is created, so a re-run after a

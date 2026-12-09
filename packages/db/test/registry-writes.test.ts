@@ -376,7 +376,12 @@ describe("a client's Stripe keys (the owner's payments decision, 2026-11-27)", (
           COS_PROPS_KEY: "registry-writes-test-props-key-0123456789",
           COS_HOST_ENVIRONMENT: "live",
         } as never,
-        { client: record, settings: {}, database: registryHandle, given: { TYPESAFE_API_KEY: "ts-key" } },
+        {
+          client: record,
+          settings: {},
+          database: registryHandle,
+          given: { TYPESAFE_API_KEY: "ts-key" },
+        },
       ) as unknown as Record<string, unknown>,
     ).toHaveProperty("TYPESAFE_API_KEY", "ts-key");
     expect(built.STRIPE_SECRET_KEY).toBeUndefined();

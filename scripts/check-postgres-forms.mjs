@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// Step 5's lint check, reporting only (stage 67, docs/stages/67-postgres.md): the SQLite-only forms
-// left in core's source and the apps, counted by area and file, so the areas see what is left and
-// the switch (step 14) knows when none is. It never fails until then: step 14 runs it with
-// `--fail` in `pnpm lint`, and then a form fails the lint.
+// Stage 67's lint check (docs/stages/67-postgres.md): the SQLite-only forms in core's source and
+// the apps, counted by area and file. Since the switch (step 14) none is left and `pnpm lint` runs
+// it with `--fail`, so a form fails the lint.
 //
 //   node scripts/check-postgres-forms.mjs            the counts by form and by area
 //   node scripts/check-postgres-forms.mjs --files    and every file, with its forms and lines
@@ -23,7 +22,7 @@
 // too. Each is a place to look at, not always a fault, so they are listed and counted on their own
 // and never fail the run, `--fail` included.
 //
-// A form inside a fork is SQLite's half, kept until the switch deletes it, and is counted apart
+// A form inside a fork is SQLite's half (none is left since the switch), and is counted apart
 // ("kept in forks"), not as left: an arm of `dialectSql(…)` or `dialectValue(…)`, the other branch
 // of `if (onPostgres(db))` (its `else`, or the statements after it when its branch returns), and
 // the second arm of `onPostgres(db) ? … : …`.
@@ -49,7 +48,19 @@ export const SQL_FORMS = [
   ["PRAGMA", /\bPRAGMA\s+\w|\bpragma_\w+\s*\(/gi],
   ["GLOB", /\bGLOB\b/g],
   ["COLLATE NOCASE", /\bCOLLATE\s+NOCASE\b/gi],
+  ["julianday", /\bjulianday\s*\(/gi],
+  ["unixepoch", /\bunixepoch\s*\(/gi],
+  ["randomblob", /\brandomblob\s*\(/gi],
+  ["json_valid", /\bjson_valid\s*\(/gi],
+  ["json_group_array", /\bjson_group_(?:array|object)\s*\(/gi],
 ];
+
+/**
+ * The comment that keeps a form out of the count, on its line or the line before, with the reason:
+ * `// postgres-forms: <why>`. For what is not the database's: a Durable Object's own SQLite
+ * storage (`ctx.storage.sql`), or a `JSON.parse` of a value that is not a `jsonb` column's.
+ */
+export const KEPT_MARK = /\/\/ postgres-forms: \S/;
 
 /** Every form's name, in the order the report gives them. */
 export const FORMS = [
@@ -265,15 +276,21 @@ export function formsIn(text, kinds, fileName = "file.ts") {
   const forks = forkRanges(source);
   const flagSql = flagInSql(kinds.booleans);
   const found = [];
+  const lines = text.split("\n");
   const record = (form, at) => {
     const forked = forks.some(([start, end]) => at >= start && at < end);
     const line = source.getLineAndCharacterOfPosition(at).line + 1;
+    // A form a comment on its line or the line before says is not the database's (KEPT_MARK).
+    if (KEPT_MARK.test(lines[line - 1] ?? "") || KEPT_MARK.test(lines[line - 2] ?? "")) return;
     found.push({ form, line, forked });
   };
   const literal = (node) => {
     const raw = node.text;
     const start = node.getStart(source);
     for (const [form, pattern] of SQL_FORMS) {
+      // Postgres has `json_each` too (over a `json` object): one in SQL that reads with `->` or
+      // `->>` is Postgres's.
+      if (form === "json_each" && /->/.test(raw)) continue;
       for (const match of raw.matchAll(pattern)) record(form, start + 1 + match.index);
     }
     if (flagSql) {
@@ -648,7 +665,7 @@ export function report(root) {
 function print(result, { files: everyFile }) {
   const fileCount = result.files.filter((f) => f.found.some((x) => !x.forked)).length;
   console.log(
-    `check-postgres-forms: ${result.left} SQLite-only forms left in ${fileCount} files (${result.forked} kept in forks); reporting only until the switch (stage 67 step 14)`,
+    `check-postgres-forms: ${result.left} SQLite-only forms left in ${fileCount} files (${result.forked} kept in forks)`,
   );
   const forms = Object.entries(result.byForm).filter(([, n]) => n > 0);
   console.log(`  by form: ${forms.map(([form, n]) => `${form} ${n}`).join(", ")}`);

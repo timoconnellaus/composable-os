@@ -129,17 +129,12 @@ describe("the upload order", () => {
   it("orders by the bindings as uploaded, and refuses a cycle", () => {
     const item = (deployedName: string, deps: string[]) => ({ deployedName, deps });
     const ordered = bindingOrder([
-      item("app", ["runner", "client-db"]),
-      item("runner", ["gatekeeper", "client-db"]),
-      item("client-db", []),
+      item("app", ["runner", "operator"]),
+      item("runner", ["gatekeeper", "operator"]),
+      item("operator", []),
       item("gatekeeper", []),
     ]);
-    expect(ordered.map((i) => i.deployedName)).toEqual([
-      "gatekeeper",
-      "client-db",
-      "runner",
-      "app",
-    ]);
+    expect(ordered.map((i) => i.deployedName)).toEqual(["gatekeeper", "operator", "runner", "app"]);
     expect(() => bindingOrder([item("a", ["b"]), item("b", ["a"])])).toThrow(/cycle \(a → b → a\)/);
     expect(
       boundWorkers(

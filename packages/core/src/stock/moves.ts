@@ -145,7 +145,7 @@ export function stockMoveStatements(input: {
   // A line's key as text, its numbers as integers (`->>` reads both databases' JSON).
   const at = (key: string) =>
     key === "q" || key === "c" ? `CAST(j.value ->> '${key}' AS bigint)` : `j.value ->> '${key}'`;
-  // The lines as rows (`j.value`, one line's JSON): until the switch each database's own.
+  // The lines as rows (`j.value`, one line's JSON).
   const lines = (alias: string) => `jsonb_array_elements(CAST(? AS jsonb)) AS ${alias}(value)`;
   const records = `SELECT r.value ->> 'r' FROM ${lines("r")}`;
   // A bound time an INSERT … SELECT writes: text on Postgres unless named.

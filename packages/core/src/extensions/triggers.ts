@@ -1,9 +1,7 @@
-// Triggers the reconciler builds on extension tables (stage 67 step 7), written once for SQLite or
-// Postgres: a SQLite trigger is `CREATE TRIGGER … BEGIN … END`; a Postgres one is a PL/pgSQL
-// function and a trigger that runs it, both under the trigger's name, as the baseline's ported
-// triggers are (packages/db/postgres/triggers/). A step that refuses (`raise`) is SQLite's
-// `SELECT RAISE(ABORT, 'code') [FROM …] WHERE …` and Postgres's `IF … THEN RAISE EXCEPTION 'code'`,
-// so the error decoder reads the same rule code from both. At the switch the SQLite form goes.
+// Triggers the reconciler builds on extension tables (stage 67 step 7): a PL/pgSQL function and a
+// trigger that runs it, both under the trigger's name, as the baseline's triggers are
+// (packages/db/postgres/triggers/). A step that refuses (`raise`) is `IF … THEN RAISE EXCEPTION
+// 'code'`, so the error decoder reads the rule code.
 import { fitName, ident } from "./naming.ts";
 
 /** One step of a trigger's body: a statement, or a refusal with the rule code it raises. */
@@ -28,7 +26,7 @@ export interface TriggerSpec {
 export const POSTGRES_NAME_MAX = 63;
 
 /**
- * A name as the database keeps it: SQLite's `fitName` (121 characters); on Postgres a name past
+ * A name as the database keeps it: `fitName` (121 characters), then a name past
  * 63 bytes is cut and ended with eight hex digits of a hash of the whole name (FNV-1a), so two long
  * names that share a start stay two, and a name is the same every time it is made.
  */
@@ -53,8 +51,7 @@ function postgresStep(step: TriggerStep): string {
 }
 
 /**
- * The statements that make a trigger: one on SQLite; on Postgres its function, then the trigger
- * (`FOR EACH ROW`, as every SQLite trigger is). A `BEFORE` trigger lets the row through as it is.
+ * The statements that make a trigger: its function, then the trigger (`FOR EACH ROW`). A `BEFORE` trigger lets the row through as it is.
  * A Postgres trigger's `WHEN` reads no subquery, so there the condition opens the function's body.
  */
 export function createTrigger(spec: TriggerSpec): string[] {
@@ -72,7 +69,7 @@ export function createTrigger(spec: TriggerSpec): string[] {
 }
 
 /**
- * The statement that drops a trigger, safe when it does not exist: on Postgres its function, with
+ * The statement that drops a trigger, safe when it does not exist: its function, with
  * the trigger that runs it (`CASCADE`), so the table need not be named or still be there.
  */
 export function dropTrigger(name: string): string {
@@ -80,10 +77,10 @@ export function dropTrigger(name: string): string {
   return `DROP FUNCTION IF EXISTS ${fitted}() CASCADE`;
 }
 
-/** `a` and `b` differ, nulls compared as values: SQLite's `IS NOT`, Postgres's `IS DISTINCT FROM`. */
+/** `a` and `b` differ, nulls compared as values. */
 export const differs = (a: string, b: string) => `${a} IS DISTINCT FROM ${b}`;
 
-/** An instant column's whole unix seconds (null when SQLite cannot read the text). */
+/** An instant column's whole unix seconds (null when it is null). */
 export const unixSeconds = (expr: string) => `CAST(floor(extract(epoch FROM ${expr})) AS bigint)`;
 
 /** The database's clock, whole unix seconds. */

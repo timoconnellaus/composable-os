@@ -86,7 +86,7 @@ export async function lowStatements(
     sql`CASE WHEN ${ref(column)} = CAST(${ref(column)} AS INTEGER) THEN CAST(CAST(${ref(column)} AS INTEGER) AS TEXT) ELSE CAST(${ref(column)} AS TEXT) END`;
   const onHand = "coalesce(c.places, 0) - c.taken";
   const unique = [...new Set(records)];
-  // A list of text as rows named `alias` with the column `value`: until the switch each database's own.
+  // A list of text as rows named `alias` with the column `value`.
   const textRows = (values: readonly string[], alias: string) =>
     sql`jsonb_array_elements_text(CAST(${JSON.stringify(values)} AS jsonb)) AS ${sql.id(alias)}(value)`;
   // 16 random hex characters made by the statement (Postgres has no randomblob).

@@ -463,7 +463,7 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
 
   /**
    * One of the runner's methods in the draft scope of a single-client deployment (stage 87 step
-   * 2): on `DRAFT_DB`, with every gatekeeper refused.
+   * 2): on its preview copy's schema, with every gatekeeper refused.
    */
   async callDraft(method: string, args: unknown[]): Promise<unknown> {
     if (servesManyClients(this.env)) {
@@ -473,7 +473,7 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
       throw new NoClientError(`${method} is not one of the runner's methods`);
     }
     const draft = previewCopyOf(singleClientEnv(this.env))?.environment<Env>();
-    if (!draft) throw new NoClientError("This deployment has no preview copy (no DRAFT_DB)");
+    if (!draft) throw new NoClientError("This deployment has no preview copy");
     return this.#runAs(draft, method, args);
   }
 

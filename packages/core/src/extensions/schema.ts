@@ -235,7 +235,7 @@ export interface FieldState {
 export interface SchemaState {
   objects: ObjectState[];
   fields: FieldState[];
-  /** Indexes on x_* tables (from sqlite_master), so the reconciler can add and drop its own. */
+  /** Indexes on x_* tables (from the schema's catalogue), so the reconciler can add and drop its own. */
   indexes?: { name: string; table: string }[];
 }
 
@@ -1492,7 +1492,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(multi
       ? {
           related: {
-            from: `${ident(source)} r2, json_each(r2.${column}) r`,
+            from: `${ident(source)} r2, jsonb_array_elements_text(r2.${column}) AS r(value)`,
             link: "r2.id",
             column: "r.value",
             values: { source: ident(source), column },

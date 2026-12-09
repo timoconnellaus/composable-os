@@ -275,7 +275,6 @@ function testedPackages(args) {
 export const GENERATE = [
   ["node", "packages/db/scripts/schema-version.mjs"],
   ["node", "scripts/gatekeeper-configurator-frames.mjs"],
-  ["pnpm", "--filter", "@composable-os/client-db-proof", "run", "migrations"],
   ["pnpm", "--filter", "@composable-os/runner", "run", "bundle"],
 ];
 

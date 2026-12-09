@@ -56,13 +56,10 @@ export interface OccupiesTables {
   after?: MarginColumn | undefined;
   /**
    * Written for Postgres (stage 67 step 7): times are `timestamptz`, a thing's flag `boolean`, a
-   * list of things `jsonb`, the triggers PL/pgSQL. SQLite when absent, until the switch.
+   * list of things `jsonb`, the triggers PL/pgSQL. The reconciler always sets it since the switch.
    */
   pg?: boolean | undefined;
 }
-
-/** The database's clock, unix seconds (a claim that has ended is history). */
-export const DB_NOW = "CAST(strftime('%s', 'now') AS INTEGER)";
 
 const seconds = (column: string) => unixSeconds(`r.${ident(column)}`);
 
@@ -98,11 +95,8 @@ export function marginVias(
 function thingsJoin(t: OccupiesTables): string {
   const holder = ident(t.holder.table);
   const column = `r.${ident(t.thing)}`;
-  if (t.many && t.pg) {
-    return ` CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(${column}) = 'array' THEN ${column} ELSE CAST('[]' AS jsonb) END) AS j(value) JOIN ${holder} h ON h.id = j.value`;
-  }
   return t.many
-    ? ` JOIN json_each(CASE WHEN json_valid(${column}) THEN ${column} ELSE '[]' END) j JOIN ${holder} h ON h.id = j.value`
+    ? ` CROSS JOIN LATERAL jsonb_array_elements_text(CASE WHEN jsonb_typeof(${column}) = 'array' THEN ${column} ELSE CAST('[]' AS jsonb) END) AS j(value) JOIN ${holder} h ON h.id = j.value`
     : ` JOIN ${holder} h ON h.id = ${column}`;
 }
 

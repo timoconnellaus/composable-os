@@ -253,6 +253,7 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
     if (usage?.state !== "nearly") return null;
     void this.#messages;
     const said = this.ctx.storage.sql.exec(
+      // postgres-forms: the Durable Object's own SQLite storage, not the database.
       "INSERT OR IGNORE INTO build_notices (month, said_at) VALUES (?, ?)",
       usage.month,
       new Date().toISOString(),
@@ -664,6 +665,7 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
       store.append(newMessages);
       for (const line of running.checklist) {
         this.ctx.storage.sql.exec(
+          // postgres-forms: the Durable Object's own SQLite storage, not the database.
           "INSERT OR IGNORE INTO build_turn_changes (turn, change_id, words, label) VALUES (?, ?, ?, ?)",
           running.turn,
           line.change,

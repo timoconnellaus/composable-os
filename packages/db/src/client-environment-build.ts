@@ -75,7 +75,7 @@ export interface HostBindings {
   COS_CALLBACK_HOSTNAME?: string;
   /** The key that names clients' objects (client-proofs.ts). The host's own. */
   COS_BINDING_KEY?: string;
-  /** The key props and cos-client-db's calls are signed with, and the one before (#515, S4). */
+  /** The key props are signed with, and the one before (#515, S4). */
   COS_PROPS_KEY?: string;
   COS_PROPS_KEY_PREVIOUS?: string;
 }

@@ -40,9 +40,8 @@ export function foldAddress(email: string): string | null {
 /**
  * The folded form of a stored address column (`core_person_emails.email`, already lower-cased
  * and trimmed), as migration 0955 indexes it: it must stay the same expression as the index's,
- * or the index does not serve it. Literals only, nothing bound. `db` says which database's form:
- * SQLite's `instr` is Postgres's `strpos` (the baseline's index is written with it); with no
- * `db`, SQLite's (until the switch, when `db` goes and the form is `strpos`).
+ * or the index does not serve it. Literals only, nothing bound; `strpos`, as the baseline's index
+ * is written.
  */
 export function foldedSql(column: string): RawBuilder<string> {
   const e = sql.ref(column);

@@ -77,7 +77,7 @@ describe("a Today item's SQL (criterion 12)", () => {
   });
 
   it("refuses SQL that reads a table that is not a rec_* view", async () => {
-    for (const table of ["core_user", "x_todaypk_visit", "sqlite_master"]) {
+    for (const table of ["core_user", "x_todaypk_visit", "pg_class"]) {
       const [issue] = await issues({ visits: item(`SELECT count(*) AS value FROM ${table}`) });
       expect(issue).toBe(`todayItems.visits.sql: ${table} is not readable; query the rec_* views`);
     }

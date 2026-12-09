@@ -295,7 +295,7 @@ export async function holderWrite(
     }
   }
   const zone = await orgZone(ctx);
-  const statements = termsSyncStatements(holderStorage(object), { id }, zone, ctx.now, true);
+  const statements = termsSyncStatements(holderStorage(object), { id }, zone, ctx.now);
   if (before === null) return statements;
   const stored = await storedTerms(ctx, { object: object.name, id });
   if (!stored) return statements;
@@ -379,7 +379,7 @@ export async function holderTrash(
   id: string,
 ): Promise<CompiledQuery[]> {
   if (!holderOf(object)) return [];
-  return termsSyncStatements(holderStorage(object), { id }, await orgZone(ctx), ctx.now, true);
+  return termsSyncStatements(holderStorage(object), { id }, await orgZone(ctx), ctx.now);
 }
 
 // --- Spenders ------------------------------------------------------------------------------------
