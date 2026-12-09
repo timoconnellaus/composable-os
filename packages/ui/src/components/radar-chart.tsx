@@ -53,9 +53,10 @@ function radarGeometry(count: number) {
   const labels = angles.map((angle) => {
     const sin = Math.sin(angle);
     const anchor = Math.abs(sin) < 0.01 ? "middle" : sin > 0 ? "start" : "end";
+    // At whole pixels, as the design library places them (its two variants follow this one rule).
     return {
-      x: round(cx + LABEL_X * sin),
-      y: round(cy - LABEL_Y * Math.cos(angle) + BASELINE),
+      x: Math.round(cx + LABEL_X * sin),
+      y: Math.round(cy - LABEL_Y * Math.cos(angle)) + BASELINE,
       anchor: anchor as "middle" | "start" | "end",
     };
   });

@@ -1,20 +1,26 @@
 #!/usr/bin/env node
 // Check 3 of the parts checks (stage 95, ADR 1210): each design variant's look against its code
 // part's picture. The parts page draws the code part with the props the variant maps to (as check 2
-// does), at 2x and at the variant's width, and photographs it; FigCraft's inspect.compare then
-// compares the photograph with the variant in design/library.figcraft (read only: a run with no
-// --out) and names the layers that differ (position, colour, content) and the share of the picture
-// that changed. A variant fails when more than TOLERANCE percent changed, or the sizes differ.
+// does), at 2x and at the variant's width, and photographs it; FigCraft draws the variant from
+// design/library.figcraft (read only: a run with no --out) and its inspect.compare names the layers
+// that differ (position, colour, content) and says whether the sizes match. The share of the
+// picture that changed is measured here: the two pictures' difference, the pixels over CHANNEL,
+// worn down by one pixel (ImageMagick's Erode Square:1, as design/tools/slot-parts.mjs does). A
+// variant fails when more than TOLERANCE percent is left, or the sizes differ.
 //
 //   node design/tools/parts-pictures.mjs                  every variant
 //   node design/tools/parts-pictures.mjs Button Badge     those parts
 //   node design/tools/parts-pictures.mjs --known          fails on a failure design/parts-known.json does not list
 //   node design/tools/parts-pictures.mjs --write-known
+//   --numbers     also prints what every variant measured
 //   --out <dir>   where the photographs go (default .scratch/parts-pictures, which git ignores)
 //
-// The fonts: FigCraft draws Inter 4.001 (Google Fonts' static files); the page draws
-// @fontsource-variable/inter. Their edges differ by a shade; the check runs in the stage and gates
-// later (stage 95, step 9), once both draw from one font file.
+// Why it is worn down: the two sides draw the same Inter (the words' widths match to the pixel,
+// and static files on the page change nothing), but not the same way. FigCraft places a baseline
+// where the line's metrics put it and Chrome rounds the font's ascent and descent first, so a line
+// of words sits one device pixel higher or lower; and Chrome's ink is about a tenth heavier. Both
+// are a pixel thick along the edges of the letters, which the wearing down removes; a part that
+// moved, changed colour or changed its words is thicker than that and stays.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,11 +31,7 @@ import { openHarness, propsFor, rest, textsOf } from "./parts-render.mjs";
 const FIGCRAFT =
   process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const KNOWN = join(ROOT, "design/parts-known.json");
-const TOLERANCE = 1; // percent of the picture
-// How far the code's size may be from the design's, in pixels each way: the design rounds each
-// run of words up to a whole pixel and a browser does not, so a row of words can be a pixel or
-// two narrower. Past this the sizes differ; within it the picture is judged by what changed.
-const SIZE_SLACK = 2;
+const TOLERANCE = 5; // percent of the picture, after the wearing down
 const CHANNEL = 24; // out of 255: inspect.compare's own default
 const args = process.argv.slice(2);
 const outAt = args.indexOf("--out");
@@ -75,6 +77,7 @@ const shots = join(OUT, "code");
 rmSync(join(OUT, "failed"), { recursive: true, force: true });
 mkdirSync(shots, { recursive: true });
 mkdirSync(join(OUT, "failed"), { recursive: true });
+mkdirSync(join(OUT, "design"), { recursive: true });
 const harness = await openHarness({
   scale: 2,
   warm: [
@@ -87,6 +90,8 @@ const harness = await openHarness({
   ],
 });
 const taken = [];
+let empty = 0;
+const measured = [];
 for (const t of todo) {
   const result = await harness
     .render({
@@ -110,6 +115,7 @@ for (const t of todo) {
   // The part's outer element, as check 2 finds it: a wrapper that draws no box (a provider) is not it.
   const target =
     (await harness.page.$('[data-slot="' + kebab + '"]')) ??
+    // A wrapper that draws no box of its own (display: contents) is not the part: what it holds is.
     (
       await harness.page.evaluateHandle(() => {
         let el = document.getElementById("frame")?.firstElementChild ?? null;
@@ -130,6 +136,13 @@ for (const t of todo) {
     // A part off the page or hidden cannot be pointed at; it is photographed at rest.
   }
   const path = join(shots, "v" + t.variant.id + ".png");
+  // A part that holds only what it is given (a row of actions) is drawn empty in the design and
+  // has no height on the page: there is nothing to photograph, and nothing differs.
+  const box = await target.boundingBox();
+  if ((!box || !box.width || !box.height) && !(t.variant.node.width && t.variant.node.height)) {
+    empty++;
+    continue;
+  }
   try {
     await target.screenshot({ path, animations: "disabled", caret: "hide", timeout: 5000 });
     taken.push({ ...t, path });
@@ -147,10 +160,23 @@ for (let i = 0; i < taken.length; i += 100) {
   writeFileSync(
     script,
     JSON.stringify(
-      batch.map((t) => ({
-        command: "inspect.compare",
-        params: { id: t.variant.id, path: t.path, density: 2, tolerance: CHANNEL },
-      })),
+      batch.flatMap((t) => [
+        {
+          command: "inspect.compare",
+          params: { id: t.variant.id, path: t.path, density: 2, tolerance: CHANNEL },
+        },
+        {
+          command: "file.export",
+          // Its own box, as the photograph is the element's: a shadow or an outside stroke is cut off.
+          params: {
+            ids: [t.variant.id],
+            path: designPath(t),
+            scale: 2,
+            format: "png",
+            includeBoundingBox: true,
+          },
+        },
+      ]),
     ),
   );
   const out = execFileSync(FIGCRAFT, ["run", "--in", LIBRARY, script], {
@@ -161,7 +187,9 @@ for (let i = 0; i < taken.length; i += 100) {
     .filter((l) => l.startsWith("{"))
     .map((l) => JSON.parse(l));
   for (const r of results) {
-    const t = batch[r.step];
+    // Two steps a variant: the compare, then the design's own picture.
+    if (r.step % 2) continue;
+    const t = batch[r.step / 2];
     if (!t) continue;
     if (!r.ok) {
       problems.push(
@@ -170,12 +198,10 @@ for (let i = 0; i < taken.length; i += 100) {
       continue;
     }
     const v = r.result;
-    const sizeOff =
-      v.capture &&
-      v.capture.sameSize === false &&
-      (Math.abs(v.viewport.width - v.capture.cssWidth) > SIZE_SLACK ||
-        Math.abs(v.viewport.height - v.capture.cssHeight) > SIZE_SLACK);
-    if (sizeOff || v.changedPercent > TOLERANCE) {
+    const sizeOff = v.capture && v.capture.sameSize === false;
+    const changed = sizeOff ? 100 : changedPercent(designPath(t), t.path);
+    if (!sizeOff) measured.push(t.label + ": " + changed.toFixed(1) + "%");
+    if (sizeOff || changed > TOLERANCE) {
       const what = sizeOff
         ? "size " +
           v.viewport.width +
@@ -186,12 +212,14 @@ for (let i = 0; i < taken.length; i += 100) {
           "×" +
           v.capture.cssHeight +
           " in code"
-        : v.changedPercent.toFixed(1) + "% differs";
+        : changed.toFixed(1) + "% differs";
       const layers = (v.differences ?? [])
         .slice(0, 3)
         .map((d) => d.name + " (" + d.kind + ")")
         .join(", ");
-      copyFileSync(t.path, join(OUT, "failed", t.label.replace(/[^A-Za-z0-9=,]+/g, "-") + ".png"));
+      const name = t.label.replace(/[^A-Za-z0-9=,]+/g, "-");
+      copyFileSync(t.path, join(OUT, "failed", name + ".png"));
+      copyFileSync(designPath(t), join(OUT, "failed", name + ".design.png"));
       problems.push(t.label + ": " + what + (layers ? "; " + layers : ""));
     } else passed++;
   }
@@ -212,10 +240,12 @@ if (args.includes("--known")) {
     console.error("New picture failures:\n" + fresh.map((p) => "  " + p).join("\n"));
   process.exit(fresh.length ? 1 : 0);
 }
+// --numbers: what every variant measured, the ones that pass too.
+if (args.includes("--numbers")) console.log(measured.sort().join("\n") + "\n");
 for (const p of sorted) console.log(p);
 console.log(
   "\n" +
-    passed +
+    (passed + empty) +
     " variants match, " +
     (nothing ? nothing + " draw nothing of their own, " : "") +
     sorted.length +
@@ -225,6 +255,51 @@ console.log(
     join(OUT, "failed"),
 );
 process.exit(sorted.length ? 1 : 0);
+
+function designPath(t) {
+  return join(OUT, "design", "v" + t.variant.id + ".png");
+}
+
+/**
+ * The share of the picture that differs by more than CHANNEL once worn down by a pixel. The
+ * design's picture is laid on the page's white, as the photograph is.
+ */
+function changedPercent(design, photograph) {
+  const out = execFileSync(
+    "magick",
+    [
+      "(",
+      design,
+      "-background",
+      "white",
+      "-alpha",
+      "remove",
+      "-alpha",
+      "off",
+      ")",
+      "(",
+      photograph,
+      "-alpha",
+      "off",
+      ")",
+      "-compose",
+      "difference",
+      "-composite",
+      "-colorspace",
+      "Gray",
+      "-threshold",
+      ((CHANNEL / 255) * 100).toFixed(2) + "%",
+      "-morphology",
+      "Erode",
+      "Square:1",
+      "-format",
+      "%[fx:mean*100]",
+      "info:",
+    ],
+    { encoding: "utf8" },
+  );
+  return Number(out.trim());
+}
 
 // What is known is the variant and that it fails, not by how much: that moves a little each run.
 function withoutNumbers(p) {

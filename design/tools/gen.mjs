@@ -15,7 +15,8 @@
 // Usage:
 //   node design/tools/gen.mjs <file.figcraft>#<layer id or name> --out <file.tsx> [--name Export]
 //        [--native | --web] [--literal] [--words <module exporting t>]
-//        [--shared] [--local] [--press <layer,layer>] [--needs <prop,prop>]
+//        [--shared] [--local] [--press <layer,layer>] [--edit <layer,layer>]
+//        [--phone <layer id>] [--needs <prop,prop>]
 //   node design/tools/gen.mjs --check [file …]      fails when a marked region differs from what
 //                                                   its design gives now (the drift check; lint)
 //   node design/tools/gen.mjs --faults <file.figcraft …> [--json]
@@ -31,7 +32,14 @@
 //              design cannot say (handlers, state, accessibility).
 //   --press    the named layers ("root" for the part itself) are pressed: each is a Pressable
 //              (phone) that takes its handler and accessibility from a prop, rootPress or
-//              <layer>Press, which the hand-written export fills.
+//              <layer>Press, which the hand-written export fills. On the web a pressed layer is
+//              packages/ui's Pressable (a button when the press is given), and a pressed part
+//              (a Button) takes the prop's fields after its own.
+//   --edit     the named text layers are typed in: each shows its field, from the prop
+//              <layer>Edit, in the words' place when the hand-written export gives one.
+//   --phone    the part's design at a phone's width is a component of its own (ToCheckItem /
+//              phone), named here by its id: the two are written as one part, drawn by the
+//              window's width (md: and max-md:).
 //   --needs    the named props, which a part inside leaves to the code, must be given (a
 //              stepper's label and its change); the others it leaves stay optional.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

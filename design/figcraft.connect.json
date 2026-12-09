@@ -45,9 +45,14 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/assistant-message",
       "name": "AssistantMessage",
-      "template": "<AssistantMessage />",
+      "template": "<AssistantMessage from={from} text={text} under={under} />",
       "source": "packages/ui/src/components/assistant-message.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "from": {
+          "you": "you",
+          "assistant": "assistant"
+        }
+      }
     },
     {
       "component": "Avatar",
@@ -290,18 +295,27 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/contents",
       "name": "ContentsGroup",
-      "template": "<ContentsGroup />",
-      "source": "packages/ui/src/components/contents.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<ContentsGroup label={label} rows={rows} />",
+      "source": "packages/ui/src/components/contents.tsx"
     },
     {
       "component": "ContentsRow",
       "language": "react",
       "importPath": "@composable-os/ui/components/contents",
       "name": "ContentsRow",
-      "template": "<ContentsRow />",
+      "template": "<ContentsRow level={level} state={state} detail={detail} hasDetail={hasDetail} title={title} />",
       "source": "packages/ui/src/components/contents.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "level": {
+          "top": "top",
+          "inner": "inner"
+        },
+        "state": {
+          "rest": "rest",
+          "open": "open",
+          "current": "current"
+        }
+      }
     },
     {
       "component": "CountryPicker",
@@ -596,9 +610,18 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/inline-edit",
       "name": "InlineEdit",
-      "template": "<InlineEdit />",
+      "template": "<InlineEdit size={size} state={state} value={value} />",
       "source": "packages/ui/src/components/inline-edit.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "size": {
+          "title": "title",
+          "text": "text"
+        },
+        "state": {
+          "rest": "rest",
+          "editing": "editing"
+        }
+      }
     },
     {
       "component": "Input",
@@ -613,9 +636,8 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/inline-edit",
       "name": "InsertPoint",
-      "template": "<InsertPoint />",
-      "source": "packages/ui/src/components/inline-edit.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<InsertPoint label={label} />",
+      "source": "packages/ui/src/components/inline-edit.tsx"
     },
     {
       "component": "Item",
@@ -1022,52 +1044,57 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/outline",
       "name": "OutlineBody",
-      "template": "<OutlineBody />",
-      "source": "packages/ui/src/components/outline.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<OutlineBody content={content} />",
+      "source": "packages/ui/src/components/outline.tsx"
     },
     {
       "component": "OutlineGroup",
       "language": "react",
       "importPath": "@composable-os/ui/components/outline",
       "name": "OutlineGroup",
-      "template": "<OutlineGroup />",
-      "source": "packages/ui/src/components/outline.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<OutlineGroup hasNote={hasNote} label={label} note={note} rows={rows} />",
+      "source": "packages/ui/src/components/outline.tsx"
     },
     {
       "component": "OutlineRow",
       "language": "react",
       "importPath": "@composable-os/ui/components/outline",
       "name": "OutlineRow",
-      "template": "<OutlineRow />",
+      "template": "<OutlineRow state={state} tone={tone} facts={facts} hasFacts={hasFacts} hasMore={hasMore} hasNote={hasNote} hasNoteFor={hasNoteFor} hasTag={hasTag} hasUnder={hasUnder} label={label} note={note} noteFor={noteFor} tag={tag} title={title} under={under} />",
       "source": "packages/ui/src/components/outline.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "state": {
+          "rest": "rest",
+          "selected": "selected"
+        },
+        "tone": {
+          "plain": "plain",
+          "check": "check"
+        }
+      }
     },
     {
       "component": "OutlineSubRow",
       "language": "react",
       "importPath": "@composable-os/ui/components/outline",
       "name": "OutlineSubRow",
-      "template": "<OutlineSubRow />",
-      "source": "packages/ui/src/components/outline.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<OutlineSubRow facts={facts} label={label} title={title} />",
+      "source": "packages/ui/src/components/outline.tsx"
     },
     {
       "component": "OutlineText",
       "language": "react",
       "importPath": "@composable-os/ui/components/outline",
       "name": "OutlineText",
-      "template": "<OutlineText />",
-      "source": "packages/ui/src/components/outline.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<OutlineText text={text} />",
+      "source": "packages/ui/src/components/outline.tsx"
     },
     {
       "component": "PageCount",
-      "importPath": "#/components/layout/page-layout",
+      "importPath": "@composable-os/ui/components/page-header",
       "language": "react",
       "name": "PageCount",
-      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "source": "packages/ui/src/components/page-header.tsx",
       "template": "<PageCount value={value} />"
     },
     {
@@ -1093,45 +1120,40 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/side-panel",
       "name": "PanelGroup",
-      "template": "<PanelGroup />",
-      "source": "packages/ui/src/components/side-panel.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PanelGroup content={content} label={label} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
     },
     {
       "component": "PanelNote",
       "language": "react",
       "importPath": "@composable-os/ui/components/side-panel",
       "name": "PanelNote",
-      "template": "<PanelNote />",
-      "source": "packages/ui/src/components/side-panel.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PanelNote text={text} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
     },
     {
       "component": "PanelRow",
       "language": "react",
       "importPath": "@composable-os/ui/components/side-panel",
       "name": "PanelRow",
-      "template": "<PanelRow />",
-      "source": "packages/ui/src/components/side-panel.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PanelRow content={content} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
     },
     {
       "component": "PanelStack",
       "language": "react",
       "importPath": "@composable-os/ui/components/side-panel",
       "name": "PanelStack",
-      "template": "<PanelStack />",
-      "source": "packages/ui/src/components/side-panel.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PanelStack content={content} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
     },
     {
       "component": "PanelText",
       "language": "react",
       "importPath": "@composable-os/ui/components/side-panel",
       "name": "PanelText",
-      "template": "<PanelText />",
-      "source": "packages/ui/src/components/side-panel.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PanelText text={text} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
     },
     {
       "component": "Paper",
@@ -1208,54 +1230,63 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/plan-grid",
       "name": "PlanCell",
-      "template": "<PlanCell />",
+      "template": "<PlanCell state={state} hasSecond={hasSecond} second={second} value={value} />",
       "source": "packages/ui/src/components/plan-grid.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "state": {
+          "changed": "changed",
+          "same": "same",
+          "none": "none",
+          "selected": "selected",
+          "check": "check"
+        }
+      }
     },
     {
       "component": "PlanColumn",
       "language": "react",
       "importPath": "@composable-os/ui/components/plan-grid",
       "name": "PlanColumn",
-      "template": "<PlanColumn />",
-      "source": "packages/ui/src/components/plan-grid.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PlanColumn label={label} />",
+      "source": "packages/ui/src/components/plan-grid.tsx"
     },
     {
       "component": "PlanGrid",
       "language": "react",
       "importPath": "@composable-os/ui/components/plan-grid",
       "name": "PlanGrid",
-      "template": "<PlanGrid />",
-      "source": "packages/ui/src/components/plan-grid.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PlanGrid rows={rows} />",
+      "source": "packages/ui/src/components/plan-grid.tsx"
     },
     {
       "component": "PlanHead",
       "language": "react",
       "importPath": "@composable-os/ui/components/plan-grid",
       "name": "PlanHead",
-      "template": "<PlanHead />",
-      "source": "packages/ui/src/components/plan-grid.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PlanHead label={label} />",
+      "source": "packages/ui/src/components/plan-grid.tsx"
     },
     {
       "component": "PlanRow",
       "language": "react",
       "importPath": "@composable-os/ui/components/plan-grid",
       "name": "PlanRow",
-      "template": "<PlanRow />",
+      "template": "<PlanRow level={level} cells={cells} hasTag={hasTag} label={label} tag={tag} title={title} />",
       "source": "packages/ui/src/components/plan-grid.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "level": {
+          "item": "item",
+          "sub": "sub"
+        }
+      }
     },
     {
       "component": "PlanTop",
       "language": "react",
       "importPath": "@composable-os/ui/components/plan-grid",
       "name": "PlanTop",
-      "template": "<PlanTop />",
-      "source": "packages/ui/src/components/plan-grid.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PlanTop cells={cells} lead={lead} />",
+      "source": "packages/ui/src/components/plan-grid.tsx"
     },
     {
       "component": "Popover",
@@ -1480,18 +1511,24 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/set-line",
       "name": "SetCell",
-      "template": "<SetCell />",
+      "template": "<SetCell state={state} hasLabel={hasLabel} hasUnit={hasUnit} label={label} unit={unit} value={value} />",
       "source": "packages/ui/src/components/set-line.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "state": {
+          "rest": "rest",
+          "editing": "editing",
+          "invalid": "invalid",
+          "none": "none"
+        }
+      }
     },
     {
       "component": "SetLine",
       "language": "react",
       "importPath": "@composable-os/ui/components/set-line",
       "name": "SetLine",
-      "template": "<SetLine />",
-      "source": "packages/ui/src/components/set-line.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<SetLine cells={cells} hasSet={hasSet} set={set} />",
+      "source": "packages/ui/src/components/set-line.tsx"
     },
     {
       "component": "SettingSentence",
@@ -1524,9 +1561,8 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/side-panel",
       "name": "SidePanel",
-      "template": "<SidePanel />",
-      "source": "packages/ui/src/components/side-panel.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<SidePanel content={content} hasClose={hasClose} hasMore={hasMore} title={title} />",
+      "source": "packages/ui/src/components/side-panel.tsx"
     },
     {
       "component": "Sidebar",
@@ -1720,27 +1756,32 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/inline-edit",
       "name": "StatusText",
-      "template": "<StatusText />",
-      "source": "packages/ui/src/components/inline-edit.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<StatusText text={text} />",
+      "source": "packages/ui/src/components/inline-edit.tsx"
     },
     {
       "component": "Step",
       "language": "react",
       "importPath": "@composable-os/ui/components/step-track",
       "name": "Step",
-      "template": "<Step />",
+      "template": "<Step state={state} name={name} number={number} />",
       "source": "packages/ui/src/components/step-track.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "state": {
+          "covered": "covered",
+          "planned": "planned",
+          "current": "current",
+          "done": "done"
+        }
+      }
     },
     {
       "component": "StepTrack",
       "language": "react",
       "importPath": "@composable-os/ui/components/step-track",
       "name": "StepTrack",
-      "template": "<StepTrack />",
-      "source": "packages/ui/src/components/step-track.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<StepTrack steps={steps} />",
+      "source": "packages/ui/src/components/step-track.tsx"
     },
     {
       "component": "Switch",
@@ -1862,27 +1903,24 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/to-check",
       "name": "ToCheck",
-      "template": "<ToCheck />",
-      "source": "packages/ui/src/components/to-check.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<ToCheck items={items} title={title} />",
+      "source": "packages/ui/src/components/to-check.tsx"
     },
     {
       "component": "ToCheckItem",
       "language": "react",
       "importPath": "@composable-os/ui/components/to-check",
       "name": "ToCheckItem",
-      "template": "<ToCheckItem />",
-      "source": "packages/ui/src/components/to-check.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<ToCheckItem action={action} hasAction={hasAction} what={what} where={where} />",
+      "source": "packages/ui/src/components/to-check.tsx"
     },
     {
       "component": "ToCheckItem / phone",
       "language": "react",
       "importPath": "@composable-os/ui/components/to-check",
       "name": "ToCheckItem",
-      "template": "<ToCheckItem />",
-      "source": "packages/ui/src/components/to-check.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<ToCheckItem action={action} hasAction={hasAction} what={what} where={where} />",
+      "source": "packages/ui/src/components/to-check.tsx"
     },
     {
       "component": "Toast",

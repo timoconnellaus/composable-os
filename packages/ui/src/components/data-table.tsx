@@ -67,11 +67,11 @@ export function DataTableHead({ sort = "none", label, className }: DataTableHead
       </span>
       {sort !== "off" &&
         (sort === "none" ? (
-          <ArrowUpDownIcon />
+          <ArrowUpDownIcon className="size-3.5 shrink-0" />
         ) : sort === "asc" ? (
-          <ArrowUpIcon />
+          <ArrowUpIcon className="size-3.5 shrink-0" />
         ) : (
-          <ArrowDownIcon />
+          <ArrowDownIcon className="size-3.5 shrink-0" />
         ))}
     </div>
   );

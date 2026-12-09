@@ -112,7 +112,9 @@ for (const { part, link } of linked) {
     }
     if (plan.pseudo !== "focus") await rest(harness.page);
     if (plan.pseudo) await pseudo(harness.page, c.name, plan.pseudo);
-    const look = await codeLook(harness.page, c.name);
+    const look = await codeLook(harness.page, c.name, {
+      wordsInOrder: link.entry.words === "in order",
+    });
     if (!look) {
       say(label + ": not drawn: nothing on the page");
       skipped++;

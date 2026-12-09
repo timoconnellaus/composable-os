@@ -4,7 +4,7 @@ import { cn } from "@composable-os/ui/lib/utils";
 
 export interface TaskRowProps {
   state?: "open" | "overdue" | "done";
-  touch?: "false" | "true";
+  touch?: boolean;
   title: string;
   hasDue?: boolean;
   due?: string;
@@ -15,7 +15,7 @@ export interface TaskRowProps {
 
 export function TaskRow({
   state = "open",
-  touch = "false",
+  touch = false,
   title,
   hasDue = true,
   due,
@@ -27,12 +27,12 @@ export function TaskRow({
     <div
       className={cn(
         "flex",
-        touch === "false" && "gap-2 items-start",
-        touch === "true" && "gap-3 items-center",
+        !touch && "gap-2 items-start",
+        touch && "gap-3 items-center",
         className,
       )}
     >
-      <div className={cn("flex flex-col items-start shrink-0", touch === "false" && "pt-0.5")}>
+      <div className={cn("flex flex-col items-start shrink-0", !touch && "pt-0.5")}>
         {state !== "done" ? (
           <Checkbox className="h-4 shrink-0 w-4" />
         ) : (
@@ -74,18 +74,18 @@ export function TaskRow({
 import type { ReactNode } from "react";
 
 export interface TaskListProps {
-  touch?: "false" | "true";
+  touch?: boolean;
   tasks?: ReactNode;
   className?: string;
 }
 
-export function TaskList({ touch = "false", tasks, className }: TaskListProps) {
+export function TaskList({ touch = false, tasks, className }: TaskListProps) {
   return (
     <div
       className={cn(
         "flex flex-col items-start border border-border rounded-md",
-        touch === "false" && "p-3",
-        touch === "true" && "px-3 py-1",
+        !touch && "p-3",
+        touch && "px-3 py-1",
         className,
       )}
     >

@@ -53,12 +53,11 @@ export async function openHarness({ scale = 1, warm = [] } = {}) {
   return {
     page,
     async render(spec) {
-      // A variant drawn at a breakpoint is drawn in a window of that width, so the part's own
-      // breakpoint classes (md:, max-md:) follow it; every other part keeps the wide window.
+      // A breakpoint is the window's width: the part's md: classes follow it.
       const wide = spec.viewport ?? 1440;
       if (page.viewportSize()?.width !== wide)
         await page.setViewportSize({ width: wide, height: 1000 });
-      // Off the part: the far corner of the window (the part is drawn from the near one).
+      // The pointer rests in the window's far corner, off the part: one at the top left would hover it.
       await page.mouse.move(wide - 1, 999);
       return page.evaluate((s) => window.__renderPart(s), spec);
     },
@@ -86,7 +85,8 @@ export function propsFor(part, link, links, variant, code) {
   const props = {};
   let pseudo = null;
   let width = Math.round(node?.width ?? 320);
-  let viewport;
+  // A part drawn for one width (ToCheckItem / phone) names the window's in parts-checks.json.
+  let viewport = link.entry.viewport;
   let why = null;
   let empty = false;
   for (const [axis, value] of Object.entries(variant.values)) {
@@ -308,79 +308,99 @@ function firstText(nodes, n) {
 }
 
 /** The drawn part's look, measured in the page: its outer element, and its first words. */
-export async function codeLook(page, exportName) {
-  return page.evaluate((name) => {
-    const kebab = name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
-    const frame = document.getElementById("frame");
-    let el = document.querySelector('[data-slot="' + kebab + '"]');
-    if (!el) {
-      el = frame?.firstElementChild ?? null;
-      while (el && getComputedStyle(el).display === "contents" && el.firstElementChild)
-        el = el.firstElementChild;
-    }
-    if (!el) return null;
-    const cs = getComputedStyle(el);
-    const box = el.getBoundingClientRect();
-    // The first words as the page reads: a field (its value or placeholder) or a run of text,
-    // whichever comes first. A style or script element's text is not words.
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-    let textEl = el.matches("input, textarea") ? el : null;
-    while (!textEl && walker.nextNode()) {
-      const t = walker.currentNode;
-      if (t.nodeType === Node.ELEMENT_NODE) {
-        if (t.matches("input:not([type=hidden]), textarea")) textEl = t;
-        continue;
+export async function codeLook(page, exportName, { wordsInOrder = false } = {}) {
+  return page.evaluate(
+    ([name, inOrder]) => {
+      const kebab = name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+      const frame = document.getElementById("frame");
+      let el = document.querySelector('[data-slot="' + kebab + '"]');
+      if (!el) {
+        el = frame?.firstElementChild ?? null;
+        while (el && getComputedStyle(el).display === "contents" && el.firstElementChild)
+          el = el.firstElementChild;
       }
-      if (
-        t.textContent.trim() &&
-        t.parentElement &&
-        !t.parentElement.matches("style, script") &&
-        getComputedStyle(t.parentElement).visibility !== "hidden"
-      ) {
-        textEl = t.parentElement;
-        break;
+      if (!el) return null;
+      const cs = getComputedStyle(el);
+      const box = el.getBoundingClientRect();
+      // The first words: a field's own (what is typed in it, or its placeholder), else the first
+      // text in the part. A part whose words sit before its field (a cell's label over the number
+      // typed under it) says so in parts-checks.json (words: "in order"): the first of the two then.
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+      let textEl = el.matches("input, textarea")
+        ? el
+        : inOrder
+          ? null
+          : el.querySelector("input, textarea");
+      while (!textEl && walker.nextNode()) {
+        const t = walker.currentNode;
+        if (t.nodeType === Node.ELEMENT_NODE) {
+          if (t.matches("input:not([type=hidden]), textarea")) textEl = t;
+          continue;
+        }
+        if (
+          t.textContent.trim() &&
+          t.parentElement &&
+          // A style or script element's text is not words.
+          !t.parentElement.matches("style, script") &&
+          getComputedStyle(t.parentElement).visibility !== "hidden"
+        ) {
+          textEl = t.parentElement;
+          break;
+        }
       }
-    }
-    // An empty field shows its placeholder, in the placeholder's colour.
-    const ts = textEl
-      ? textEl.matches("input, textarea") && !textEl.value
-        ? getComputedStyle(textEl, "::placeholder")
-        : getComputedStyle(textEl)
-      : null;
-    const px = (v) => Number.parseFloat(v) || 0;
-    const hex = window.__hex;
-    return {
-      rect: { x: box.x, y: box.y, width: box.width, height: box.height },
-      fill: hex(cs.backgroundColor),
-      border: [
+      // An empty field shows its placeholder, in the placeholder's colour.
+      const ts = textEl
+        ? textEl.matches("input, textarea") && !textEl.value
+          ? getComputedStyle(textEl, "::placeholder")
+          : getComputedStyle(textEl)
+        : null;
+      const px = (v) => Number.parseFloat(v) || 0;
+      const hex = window.__hex;
+      let border = [
         px(cs.borderTopWidth),
         px(cs.borderRightWidth),
         px(cs.borderBottomWidth),
         px(cs.borderLeftWidth),
-      ],
-      borderColor: hex(cs.borderTopColor),
-      radius: [
-        px(cs.borderTopLeftRadius),
-        px(cs.borderTopRightRadius),
-        px(cs.borderBottomRightRadius),
-        px(cs.borderBottomLeftRadius),
-      ],
-      padding: [px(cs.paddingTop), px(cs.paddingRight), px(cs.paddingBottom), px(cs.paddingLeft)],
-      rowGap: px(cs.rowGap),
-      columnGap: px(cs.columnGap),
-      display: cs.display,
-      flexDirection: cs.flexDirection,
-      text: ts
-        ? {
-            family: ts.fontFamily.split(",")[0].replaceAll('"', "").trim(),
-            size: px(ts.fontSize),
-            weight: Number(ts.fontWeight),
-            lineHeight: ts.lineHeight === "normal" ? null : px(ts.lineHeight),
-            color: hex(ts.color),
-          }
-        : null,
-    };
-  }, exportName);
+      ];
+      let borderColor = hex(cs.borderTopColor);
+      // A stroke drawn over the padding (the design's strokesIncluded off) is an inset ring in code:
+      // a shadow with no offset and no blur, inside.
+      const ring = border.some((w) => w > 0)
+        ? null
+        : cs.boxShadow.match(/([a-z-]+\([^)]*\)|#[0-9a-f]+) 0px 0px 0px ([\d.]+)px inset/i);
+      if (ring && px(ring[2]) > 0 && hex(ring[1])) {
+        border = [px(ring[2]), px(ring[2]), px(ring[2]), px(ring[2])];
+        borderColor = hex(ring[1]);
+      }
+      return {
+        rect: { x: box.x, y: box.y, width: box.width, height: box.height },
+        fill: hex(cs.backgroundColor),
+        border,
+        borderColor,
+        radius: [
+          px(cs.borderTopLeftRadius),
+          px(cs.borderTopRightRadius),
+          px(cs.borderBottomRightRadius),
+          px(cs.borderBottomLeftRadius),
+        ],
+        padding: [px(cs.paddingTop), px(cs.paddingRight), px(cs.paddingBottom), px(cs.paddingLeft)],
+        rowGap: px(cs.rowGap),
+        columnGap: px(cs.columnGap),
+        display: cs.display,
+        flexDirection: cs.flexDirection,
+        text: ts
+          ? {
+              family: ts.fontFamily.split(",")[0].replaceAll('"', "").trim(),
+              size: px(ts.fontSize),
+              weight: Number(ts.fontWeight),
+              lineHeight: ts.lineHeight === "normal" ? null : px(ts.lineHeight),
+              color: hex(ts.color),
+            }
+          : null,
+      };
+    },
+    [exportName, wordsInOrder],
+  );
 }
 
 /** A variant at rest holds no focus: a list that opens gives its chosen item the focus, which is not its look at rest. */

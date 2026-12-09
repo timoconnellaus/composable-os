@@ -20,15 +20,17 @@
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
+  /* The brand's colour as ink: words and links on the page (the library's primary-ink). */
+  --primary-ink: oklch(0.205 0 0);
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  /* #686868, the library's: 5.7 to 1 on white, where shadcn's 0.556 is 4.7. */
-  --muted-foreground: oklch(0.517 0 0);
+  /* The library's grey/550: readable on the muted fill as well as the background. */
+  --muted-foreground: #686868;
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  /* #c9000a, the library's (its red-550): darker than shadcn's, so its words pass on white. */
-  --destructive: oklch(0.525 0.215 28.296);
+  /* The library's red/550: red words readable on the background. */
+  --destructive: #c9000a;
   /* What a destructive button is filled with (the library's button-destructive-bg): the brighter
      red, #e7000b, under white words. */
   --button-destructive-bg: oklch(0.577 0.245 27.325);
@@ -76,6 +78,7 @@
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
+  --primary-ink: oklch(0.922 0 0);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.269 0 0);
@@ -121,6 +124,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);

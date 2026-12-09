@@ -147,6 +147,12 @@ export function createContext(doc, opts) {
         .split(",")
         .filter(Boolean),
     ),
+    // The text layers a person types in (--edit), by layer name: each takes its field from a prop.
+    edit: new Set(
+      String(opts.edit ?? "")
+        .split(",")
+        .filter(Boolean),
+    ),
     // The props of the parts inside that this part cannot leave out (--needs).
     needs: new Set(
       String(opts.needs ?? "")
@@ -497,7 +503,15 @@ function surfaceTokens(ctx, n, { text = false } = {}) {
       else out.push(`borderColor:${c.expr}`);
       if (st.dashes?.length) out.push('borderStyle:"dashed"');
     } else {
-      if (all) out.push(`border${width(sides[0])}`);
+      // An inside stroke the frame's layout leaves out (strokesIncluded off) is drawn over its
+      // padding and takes no room: an inset ring, where a border would push the content in.
+      const over =
+        all &&
+        !st.dashes?.length &&
+        n.layout?.strokes_included === false &&
+        (st.align ?? "inside") === "inside";
+      if (over) out.push(`inset-ring${sides[0] === 1 ? "" : `-${sides[0]}`}`);
+      else if (all) out.push(`border${width(sides[0])}`);
       else
         sides.forEach((w, i) => {
           if (w) out.push(`border-${names[i]}${width(w)}`);
@@ -510,7 +524,7 @@ function surfaceTokens(ctx, n, { text = false } = {}) {
           n,
           `stroke: ${c.fault}`,
         );
-      else out.push(`border-${c.role}`);
+      else out.push(`${over ? "inset-ring" : "border"}-${c.role}`);
       if (st.dashes?.length) out.push("border-dashed");
     }
   }
@@ -778,6 +792,15 @@ export function build(
       }
     }
     if (el.text === null) return null;
+    if (ctx.mode === "component" && ctx.edit.has(name)) {
+      el.edit = addProp(ctx, `${name}Edit`, {
+        type: "ReactNode",
+        optional: true,
+        design: "the field a person types in, in the words' place, from the hand-written export",
+      });
+      addImport(ctx, "react", "ReactNode", true);
+    }
+    pressOf(ctx, el, name);
     return el;
   }
   // A frame, a component, a rectangle.
@@ -788,18 +811,7 @@ export function build(
       ...surfaceTokens(ctx, n),
     ].filter(Boolean),
   );
-  if (
-    ctx.platform === "native" &&
-    ctx.mode === "component" &&
-    ctx.press.has(isRoot ? "root" : name)
-  ) {
-    el.press = addProp(ctx, `${isRoot ? "root" : name}Press`, {
-      type: 'Omit<PressableProps, "style" | "children">',
-      optional: true,
-      design: "the press, its handler and its accessibility, from the hand-written export",
-    });
-    addImport(ctx, "react-native", "PressableProps", true);
-  }
+  pressOf(ctx, el, isRoot ? "root" : name);
   const kids = children(ctx.doc, n);
   if (refs.slot && ctx.mode === "component" && !inSlot) {
     el.slot = addProp(ctx, refs.slot, {
@@ -1080,6 +1092,28 @@ function shownByProp(doc, n) {
   return false;
 }
 
+/**
+ * A layer a press lands on (--press) takes the press, its handler and its accessibility, from a
+ * prop the hand-written export fills: a Pressable on the phone; on the web packages/ui's Pressable,
+ * a button when the press is given.
+ */
+function pressOf(ctx, el, layer) {
+  if (ctx.mode !== "component" || !ctx.press.has(layer)) return;
+  const native = ctx.platform === "native";
+  if (native && el.tag === "text") return;
+  el.press = addProp(ctx, `${layer}Press`, {
+    type: native ? 'Omit<PressableProps, "style" | "children">' : "PressProps",
+    optional: true,
+    design: "the press, its handler and its accessibility, from the hand-written export",
+  });
+  if (native) addImport(ctx, "react-native", "PressableProps", true);
+  else {
+    addImport(ctx, WEB_PRESSABLE, "Pressable");
+    addImport(ctx, WEB_PRESSABLE, "PressProps", true);
+  }
+}
+const WEB_PRESSABLE = "@composable-os/ui/components/pressable";
+
 /** The expression a text layer shows. */
 function textExpr(ctx, n, propRef, sample, layerName) {
   if (propRef) {
@@ -1178,6 +1212,22 @@ function buildPart(ctx, n, el, parentLayout) {
       .split('"')
       .map((piece, i) => (i % 2 ? piece : piece.replace(hole, `$1={${prop}}`)))
       .join('"');
+  }
+  // An icon the instance swaps is the icon the code draws: the template's own ({icon ? "<PlusIcon />"
+  // : ""}) names the part's default.
+  for (const p of parseTemplate(template)) {
+    if (p.yes === undefined || !/^<[A-Z]\w*Icon \/>$/.test(p.yes)) continue;
+    const layer = children(doc, n).find(
+      (m) => m.type === "instance" && (m.prop_refs?.visible === p.prop || m.name === p.prop),
+    );
+    const icon = layer ? componentOf(doc, layer) : null;
+    const iconLink = icon ? linkOf(doc, icon.comp, icon.set, ctx.opts.connect) : null;
+    if (!iconLink?.name || !/Icon$/.test(iconLink.name) || p.yes === `<${iconLink.name} />`)
+      continue;
+    template = template.replace(
+      `${p.prop} ? ${JSON.stringify(p.yes)}`,
+      `${p.prop} ? ${JSON.stringify(`<${iconLink.name} />`)}`,
+    );
   }
   el.template = template;
   const pieces = parseTemplate(template);
@@ -1303,12 +1353,31 @@ function buildPart(ctx, n, el, parentLayout) {
   if (values.ariaLabel && !/\saria-label=/.test(el.template))
     el.template = el.template.replace(/^<([\w.]+)/, "<$1 aria-label={ariaLabel}");
   el.values = values;
+  // A part a press lands on (--press) takes the rest of its props from the hand-written export.
+  if (ctx.mode === "component" && ctx.press.has(n.name ?? "")) {
+    el.press = addProp(ctx, `${n.name}Press`, {
+      type: `Partial<ComponentProps<typeof ${link.name}>>`,
+      optional: true,
+      design: "the press, its handler and its accessibility, from the hand-written export",
+    });
+    addImport(ctx, "react", "ComponentProps", true);
+  }
   // An instance is sized as it sits in its parent only when it says so; else the part sizes itself.
   el.tokens = n.child_layout
     ? sizeTokens(ctx, n, parentLayout, false).filter(
         (t) => t && !(t === "shrink-0" && sizingOf(n).h !== "fixed"),
       )
     : [];
+  // An icon drawn at a size of its own (not its component's) says the size: a button sizes the
+  // icons it holds, a bare one would be drawn at the icon's own 24.
+  if (
+    ctx.platform !== "native" &&
+    !n.child_layout &&
+    info.name?.startsWith("icon/") &&
+    n.overrides?.includes("size") &&
+    n.width === n.height
+  )
+    el.tokens.push(sizeCls("size", n.width), "shrink-0");
   el.tokens.push(...overrideTokens(ctx, n));
   return el;
 }
@@ -1428,18 +1497,26 @@ function descendants(doc, n, out = []) {
 /** The variants of a component set, with hover and focus folded into their resting variant. */
 export function variantsOf(ctx, set) {
   const comps = set.type === "componentSet" ? children(ctx.doc, set) : [set];
-  const all = comps.map((c, i) => ({
-    comp: c,
-    values: parseVariant(set.type === "componentSet" ? c.name : ""),
-    index: i,
-  }));
+  // A part whose phone design is a component of its own (--phone) is drawn as one part at two
+  // widths: its variants are the breakpoints.
+  const all = (
+    set.breakpoints ??
+    comps.map((c) => ({
+      comp: c,
+      values: parseVariant(set.type === "componentSet" ? c.name : ""),
+    }))
+  ).map((v, i) => ({ ...v, index: i }));
   const axes = [...new Set(all.flatMap((v) => Object.keys(v.values)))];
   const rest = all.filter((v) => !Object.values(v.values).some((x) => PSEUDO[x]));
   const pseudo = all.filter((v) => Object.values(v.values).some((x) => PSEUDO[x]));
   return { axes, variants: rest, pseudo };
 }
 
-/** Folds a pseudo variant's extra tokens into its resting sibling's tree as hover:/focus-visible:. */
+/**
+ * Folds a pseudo variant's extra tokens into its resting sibling's tree as hover:/focus-visible:.
+ * A layer inside the part changes when the part is pointed at, not when it is itself: the part is
+ * a group and the layer takes group-hover:.
+ */
 function foldPseudo(restTree, pseudoTree, prefix) {
   const index = new Map();
   const walk = (e) => {
@@ -1450,7 +1527,12 @@ function foldPseudo(restTree, pseudoTree, prefix) {
   const visit = (p) => {
     const r = index.get(p.key);
     if (r && r.tag === p.tag) {
-      for (const t of p.tokens) if (!r.tokens.includes(t)) r.tokens.push(`${prefix}${t}`);
+      const inner = r !== restTree;
+      for (const t of p.tokens) {
+        if (r.tokens.includes(t)) continue;
+        r.tokens.push(`${inner ? "group-" : ""}${prefix}${t}`);
+        if (inner && !restTree.tokens.includes("group")) restTree.tokens.unshift("group");
+      }
     }
     p.children.forEach(visit);
   };
@@ -1461,7 +1543,11 @@ function foldPseudo(restTree, pseudoTree, prefix) {
 export function buildSet(ctx, set) {
   const { axes, variants, pseudo } = variantsOf(ctx, set);
   ctx.ownProps = {};
-  for (const c of set.type === "componentSet" ? children(ctx.doc, set) : [set])
+  for (const c of set.breakpoints
+    ? set.breakpoints.map((b) => b.comp)
+    : set.type === "componentSet"
+      ? children(ctx.doc, set)
+      : [set])
     Object.assign(ctx.ownProps, c.props ?? {});
   const ownLink = ctx.opts.connect?.get?.(set.name);
   ctx.given = givenOf(ownLink);
@@ -1477,10 +1563,12 @@ export function buildSet(ctx, set) {
   }
   for (const p of pseudo) {
     const [axis, value] = Object.entries(p.values).find(([, x]) => PSEUDO[x]);
-    const restValues = { ...p.values, [axis]: "default" };
-    const i = variants.findIndex((v) =>
-      Object.entries(restValues).every(([k, x]) => v.values[k] === x),
-    );
+    // The resting variant is the axis's "default", or "rest" where a part names it so.
+    const at = (resting) =>
+      variants.findIndex((v) =>
+        Object.entries({ ...p.values, [axis]: resting }).every(([k, x]) => v.values[k] === x),
+      );
+    const i = at("default") >= 0 ? at("default") : at("rest");
     if (i < 0) continue;
     const tree = build(
       {
@@ -1504,12 +1592,14 @@ export function buildSet(ctx, set) {
       values: [...new Set(variants.map((v) => v.values[a]).filter(Boolean))],
     }))
     .filter((a) => a.values.length > 1)
-    // A property whose values the link maps to true and false is a boolean prop.
+    // A property drawn as true and false is a boolean prop, unless the part's link maps its
+    // values to something else (words the code's part takes).
     .map((a) => ({
       ...a,
       bool:
         a.values.every((v) => v === "true" || v === "false") &&
-        a.values.every((v) => typeof ownLink?.values?.[a.axis]?.[v] === "boolean"),
+        (!ownLink?.values?.[a.axis] ||
+          a.values.every((v) => typeof ownLink.values[a.axis][v] === "boolean")),
     }));
   return { trees, variants, props, axes };
 }
