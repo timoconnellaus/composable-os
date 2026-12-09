@@ -35,6 +35,9 @@ import {
   COMMANDS,
   childEnv,
   chooseProduct,
+  DATABASE_URLS,
+  databaseEnv,
+  databaseUrlSecrets,
   githubMask,
   jwkSecrets,
   MODEL_ROLE_CHOICES,
@@ -764,6 +767,8 @@ test("the keys and a secret value leave the environment before any import, and n
     FLEET_STREAM_API_TOKEN: "t",
     FLEET_STREAM_SIGNING_JWK: "j",
     ADMIN_EMAIL: "a",
+    FLEET_DATABASE_URL: "d",
+    FLEET_STAGING_DATABASE_URL: "s",
     PATH: "/bin",
   };
   const taken = takeSecrets(env);
@@ -773,6 +778,8 @@ test("the keys and a secret value leave the environment before any import, and n
     ADMIN_EMAIL: "a",
     FLEET_STREAM_API_TOKEN: "t",
     FLEET_STREAM_SIGNING_JWK: "j",
+    FLEET_DATABASE_URL: "d",
+    FLEET_STAGING_DATABASE_URL: "s",
   });
   assert.deepEqual(Object.keys(env), ["PATH"]);
   assert.deepEqual([...TAKEN].sort(), Object.keys(taken).sort());
@@ -1685,4 +1692,106 @@ test("client-product-set: a dry run first, the real run only with confirm <clien
   const old = harness({ help: "cos client setting list" });
   assert.equal(await old.run(move), 2);
   assert.equal(old.calls.length, 0);
+});
+
+// --- a fleet on Postgres (stage 67 step 13) ------------------------------------------------------
+
+const DB_PASSWORD = "npg_Fixture%2FPassw0rd";
+const DB_HOST = "ep-fixture-pooler-000000.ap-southeast-2.aws.neon.tech";
+const DB_URL = `postgresql://cos_fleet:${DB_PASSWORD}@${DB_HOST}/neondb?sslmode=require`;
+const STAGING_URL = "postgresql://cos_fleet:npg_StagingOnly0000@ep-staging-1.example/neondb";
+
+test("a connection string's secrets: the whole string, its password as written and decoded, its host", () => {
+  assert.deepEqual(databaseUrlSecrets(DB_URL), [
+    DB_URL,
+    DB_PASSWORD,
+    "npg_Fixture/Passw0rd",
+    DB_HOST,
+  ]);
+  assert.deepEqual(databaseUrlSecrets(""), []);
+  assert.deepEqual(databaseUrlSecrets(undefined), []);
+  assert.deepEqual(databaseUrlSecrets("not a url at all"), ["not a url at all"]);
+  assert.deepEqual([...DATABASE_URLS].sort(), ["FLEET_DATABASE_URL", "FLEET_STAGING_DATABASE_URL"]);
+});
+
+test("the fleet's connection string reaches cos alone, as COS_FLEET_DATABASE_URL; staging's only for a live upgrade; none of it written", async () => {
+  // cos prints what it was given: the run must cut every part of it out.
+  const leaky = ({ env }) => ({
+    code: 1,
+    out: [
+      `url ${env.COS_FLEET_DATABASE_URL}`,
+      `staging ${env.COS_FLEET_STAGING_DATABASE_URL ?? ""}`,
+      `password ${DB_PASSWORD} npg_Fixture/Passw0rd`,
+      `host ${DB_HOST}`,
+    ].join("\n"),
+  });
+  const urls = { FLEET_DATABASE_URL: DB_URL, FLEET_STAGING_DATABASE_URL: STAGING_URL };
+  for (const [inputs, staging] of [
+    [{ ENV: "staging", COMMAND: "client-list" }, false],
+    [{ ENV: "staging", COMMAND: "fleet-upgrade", VERSION: "0.1.0-beta.16" }, false],
+    [{ ENV: "live", COMMAND: "client-list" }, false],
+    [{ ENV: "live", COMMAND: "fleet-upgrade", VERSION: "0.1.0-beta.16" }, true],
+  ]) {
+    const h = harness({ cosAnswer: leaky });
+    const keys = inputs.ENV === "live" ? keys64({ ...KEYS, environment: "live" }) : keys64();
+    await h.run(inputs, { ...urls, FLEET_KEYS: keys });
+    const call = h.calls[0];
+    assert.ok(call, `${inputs.COMMAND} on ${inputs.ENV} reached cos`);
+    assert.equal(call.env.COS_FLEET_DATABASE_URL, DB_URL);
+    assert.equal(call.env.COS_FLEET_STAGING_DATABASE_URL, staging ? STAGING_URL : undefined);
+    // Under its own name only: never the workflow's.
+    assert.equal(call.env.FLEET_DATABASE_URL, undefined);
+    assert.equal(call.env.FLEET_STAGING_DATABASE_URL, undefined);
+    assert.ok(!call.argv.join(" ").includes("postgres"), "never on the command line");
+    const everything = everythingOf(h);
+    for (const secret of [DB_URL, DB_PASSWORD, "npg_Fixture/Passw0rd", DB_HOST, STAGING_URL]) {
+      assert.ok(!everything.includes(secret), `${secret} was written`);
+    }
+    for (const secret of [DB_URL, DB_PASSWORD, DB_HOST]) {
+      assert.ok(h.written.masked.includes(secret), `${secret} was not masked`);
+    }
+  }
+  // Without the secret, cos gets no variable (a fleet on D1, until the switch).
+  const h = harness();
+  await h.run({ ENV: "staging", COMMAND: "client-list" });
+  assert.equal(h.calls[0].env.COS_FLEET_DATABASE_URL, undefined);
+  assert.deepEqual(databaseEnv({}, { env: "live", command: "fleet-upgrade" }), {});
+});
+
+test("backup_taken: fleet-upgrade only, mapped to --backup-taken; refused before cos elsewhere", async () => {
+  const upgrade = { ENV: "staging", COMMAND: "fleet-upgrade", VERSION: "0.1.0-beta.16" };
+  const h = harness();
+  await h.run({ ...upgrade, DRY_RUN: "false", BACKUP_TAKEN: "true" }, { FLEET_KEYS: keys64() });
+  assert.ok(h.calls[0].argv.includes("--backup-taken"));
+  const without = harness();
+  await without.run({ ...upgrade, DRY_RUN: "false" }, { FLEET_KEYS: keys64() });
+  assert.ok(!without.calls[0].argv.includes("--backup-taken"));
+  const other = harness();
+  const code = await other.run({ ENV: "staging", COMMAND: "client-list", BACKUP_TAKEN: "true" });
+  assert.equal(code, 2);
+  assert.equal(other.calls.length, 0);
+  assert.match(everythingOf(other), /backup_taken is not taken by client-list/);
+});
+
+test("the workflow: the fleet's connection string only in the Run step, staging's only for a live upgrade", () => {
+  const text = readFileSync(
+    new URL("../.github/workflows/fleet-operate.yml", import.meta.url),
+    "utf8",
+  );
+  const lines = text.split("\n");
+  const fleet = lines.filter((l) => /^\s+FLEET_DATABASE_URL:/.test(l));
+  assert.equal(fleet.length, 1);
+  assert.match(fleet[0], /^\s+FLEET_DATABASE_URL: \$\{\{ secrets\.FLEET_DATABASE_URL \}\}$/);
+  const staging = lines.filter((l) => /^\s+FLEET_STAGING_DATABASE_URL:/.test(l));
+  assert.equal(staging.length, 1);
+  assert.match(
+    staging[0],
+    /inputs\.env == 'live' && inputs\.command == 'fleet-upgrade' && secrets\.FLEET_STAGING_DATABASE_URL \|\| ''/,
+  );
+  // Both in the Run step, after the steps that install dependencies.
+  const runStep = text.split("- name: Run\n")[1];
+  assert.ok(runStep.includes("FLEET_DATABASE_URL:"));
+  assert.ok(runStep.includes("FLEET_STAGING_DATABASE_URL:"));
+  assert.ok(!text.split("- name: Run\n")[0].includes("DATABASE_URL:"));
+  assert.ok(!text.includes("COS_FLEET_DATABASE_URL:"), "never handed to a step under cos's name");
 });

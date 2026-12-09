@@ -785,11 +785,12 @@ async function withContext(
   // A fleet on Postgres (stage 67 step 11): the registry is the database's `registry` schema,
   // reached from here with the fleet's connection string, as D1's is with the account's token.
   // Which database is the state's to say (stage 67 step 12): a fleet installed on Postgres has
-  // `postgres` in its state; its connection string is COS_FLEET_DATABASE_URL or asked hidden.
-  const fleetUrl =
-    state.postgres || deps.env.COS_FLEET_DATABASE_URL?.trim()
-      ? await databaseUrl(deps, flags, "The fleet is on Postgres", FLEET_DATABASE_URL_ENV)
-      : undefined;
+  // `postgres` in its state; its connection string is COS_FLEET_DATABASE_URL or asked hidden. The
+  // variable alone never moves a fleet on D1 (stage 67 step 13): fleet-operate.yml hands it to every
+  // command of an environment whose fleet may still be on D1.
+  const fleetUrl = state.postgres
+    ? await databaseUrl(deps, flags, "The fleet is on Postgres", FLEET_DATABASE_URL_ENV)
+    : undefined;
   const registryId = state.resources[`D1_ID(${fleetNames(manifest, state).registry})`];
   if (!fleetUrl && !registryId) {
     throw new CliError("The deployment's registry was not provisioned");

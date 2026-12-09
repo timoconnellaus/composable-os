@@ -27,8 +27,17 @@
 // `--bundle-dir` or `--unverified`), and refuses anything that names the staging check's throwaway
 // prefix (`cosstg-`): the staging check and this never meet. Before anything, it refuses a run
 // whose FLEET_ENVIRONMENT secret does not name the fleet asked for: the secrets are not that
-// fleet's own environment's. FLEET_KEYS, SECRET_VALUE and the Stream token and signing key leave
-// process.env before any import that is not Node's own.
+// fleet's own environment's. FLEET_KEYS, SECRET_VALUE, the Stream token and signing key, and the
+// fleet's Postgres connection strings leave process.env before any import that is not Node's own.
+//
+// A fleet on Postgres (stage 67 step 13): the environment secret FLEET_DATABASE_URL (the fleet's
+// Neon database, its direct connection string) reaches cos only, as COS_FLEET_DATABASE_URL in its
+// own environment, for every command (cos reads it only for a fleet whose state is on Postgres, and
+// for an install where no fleet exists yet). A live upgrade also gets staging's,
+// FLEET_STAGING_DATABASE_URL, as COS_FLEET_STAGING_DATABASE_URL, to check staging runs the release.
+// Each is masked (whole, its password raw and decoded, its host) and cut out of everything written.
+// `backup_taken` (fleet-upgrade only) passes --backup-taken: the owner says a Neon branch or
+// snapshot of the database was taken first (an upgrade on Postgres refuses without it).
 //
 // A client's first day (docs/deploying.md, "A client's first day"): `client-add` with its packs,
 // label and first admin (the SHA-256 of a setup token the owner made on his own machine, an
@@ -271,13 +280,18 @@ export function readInputs(
     confirm: words(env.OP_CONFIRM),
     dryRun: true,
     takeOver: false,
+    backupTaken: false,
     stream: null,
   };
   try {
     i.dryRun = bool(env.OP_DRY_RUN, true);
     i.takeOver = bool(env.OP_TAKE_OVER, false);
+    i.backupTaken = bool(env.OP_BACKUP_TAKEN, false);
   } catch (error) {
     fail(error.message);
+  }
+  if (i.backupTaken && i.command !== "fleet-upgrade") {
+    fail(`backup_taken is not taken by ${i.command} (fleet-upgrade only)`);
   }
   if (i.env !== "staging" && i.env !== "live") fail("env is staging or live");
   const command = COMMANDS[i.command];
@@ -481,6 +495,8 @@ export function plan(i) {
       "--version",
       i.version,
       ...(i.modelRoles === "as-installed" ? [] : ["--model-roles", i.modelRoles]),
+      // A fleet on Postgres: the provider's backup was taken (cos ignores it on D1).
+      ...(i.backupTaken ? ["--backup-taken"] : []),
     ],
     "client-list": () => ["client", "list"],
     "client-add": () => [
@@ -740,6 +756,8 @@ export async function operate(env, deps) {
   if (streamToken) secrets.push(streamToken);
   if (streamJwk) secrets.push(...jwkSecrets(streamJwk));
   if (words(env.FLEET_STREAM_ACCOUNT_ID)) secrets.push(words(env.FLEET_STREAM_ACCOUNT_ID));
+  // The fleet's Postgres connection strings (staging's too, for a live upgrade).
+  for (const name of DATABASE_URLS) secrets.push(...databaseUrlSecrets(env[name]));
   for (const s of secrets) deps.mask(s);
   const lines = [];
   const say = (line) => {
@@ -924,7 +942,7 @@ export async function operate(env, deps) {
           ? argv.filter((a, n) => !(a === "--value-file" || argv[n - 1] === "--value-file"))
           : argv;
       say(`$ cos ${shown} (${p.why})`);
-      return deps.cos(real, childEnv(env));
+      return deps.cos(real, { ...childEnv(env), ...databaseEnv(env, i) });
     },
     deps.process,
   );
@@ -1060,7 +1078,52 @@ export const TAKEN = Object.freeze([
   "ADMIN_EMAIL",
   "FLEET_STREAM_API_TOKEN",
   "FLEET_STREAM_SIGNING_JWK",
+  "FLEET_DATABASE_URL",
+  "FLEET_STAGING_DATABASE_URL",
 ]);
+
+/** The environment secrets holding a fleet's Postgres connection string (stage 67 step 13). */
+export const DATABASE_URLS = Object.freeze(["FLEET_DATABASE_URL", "FLEET_STAGING_DATABASE_URL"]);
+
+/**
+ * A connection string's secrets, to mask and cut out: the whole string, its password (as written
+ * and decoded) and its host. Nothing for an empty value; the whole value for one that is not a URL.
+ */
+export function databaseUrlSecrets(value) {
+  const url = String(value ?? "").trim();
+  if (!url) return [];
+  const out = [url];
+  try {
+    const parsed = new URL(url);
+    if (parsed.password) {
+      out.push(parsed.password);
+      try {
+        out.push(decodeURIComponent(parsed.password));
+      } catch {
+        // A password that is not valid percent-encoding is cut out as written.
+      }
+    }
+    if (parsed.hostname) out.push(parsed.hostname);
+  } catch {
+    // Not a URL: cos refuses it, naming no part of it; the whole value is still cut out.
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * cos's database variables for this run: the fleet's connection string for every command, and
+ * staging's for a live upgrade only. Never in the script's own environment (`takeSecrets`).
+ */
+export function databaseEnv(env, i) {
+  const out = {};
+  const fleet = String(env.FLEET_DATABASE_URL ?? "").trim();
+  if (fleet) out.COS_FLEET_DATABASE_URL = fleet;
+  const staging = String(env.FLEET_STAGING_DATABASE_URL ?? "").trim();
+  if (staging && i?.env === "live" && i?.command === "fleet-upgrade") {
+    out.COS_FLEET_STAGING_DATABASE_URL = staging;
+  }
+  return out;
+}
 
 // === THE PRODUCT IS CHOSEN HERE, and nowhere else ==============================================
 // Which host the real fleet is a release of (the host, stage 81: what was called its product):

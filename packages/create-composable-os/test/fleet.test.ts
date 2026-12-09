@@ -2009,6 +2009,46 @@ describe("cos fleet install", () => {
     }
   });
 
+  it("a fleet on D1 stays on D1 with COS_FLEET_DATABASE_URL set: the state says which database (stage 67 step 13)", async () => {
+    const { buildFixtureRelease } = await import("@composable-os/release/testing");
+    const { runIn, startWorld } = await import("./world.ts");
+    const world = await startWorld();
+    try {
+      await world.github.publish(
+        await buildFixtureRelease({ version: "1.0.0", fleet: true, clientGatekeepers: true }),
+      );
+      const keysPath = join(mkdtempSync(join(tmpdir(), "s67s13-keys-")), "staging.json");
+      expect(
+        (await runIn(world, "fleet", "keys", "--env", "staging", "--out", keysPath)).code,
+      ).toBe(0);
+      const installed = await runIn(
+        world,
+        "fleet",
+        "install",
+        "--env",
+        "staging",
+        "--keys-file",
+        keysPath,
+        "--callback-hostname",
+        "callback.fleet.example",
+        "--domain",
+        "fleet.example",
+      );
+      expect(installed.code, installed.output).toBe(0);
+      // The workflow hands every command the environment's connection string (fleet-operate.yml);
+      // nothing listens there, so a command that went to it would fail.
+      world.env = {
+        ...world.env,
+        COS_FLEET_DATABASE_URL: "postgres://fleet:fixture-password@127.0.0.1:9/fleet",
+      };
+      const listed = await runIn(world, "client", "list", "--env", "staging");
+      expect(listed.code, listed.output).toBe(0);
+      expect(listed.output).not.toContain("fixture-password");
+    } finally {
+      world.server.close();
+    }
+  });
+
   it("installs a host of many clients: its registry migrated, cos-client-db and the operator's Worker, and the keys set", async () => {
     const { buildFixtureRelease } = await import("@composable-os/release/testing");
     const { runIn, startWorld } = await import("./world.ts");
