@@ -38,8 +38,8 @@ The 23 older files under `staff/` and `mobile/` hold the same screens and are to
 the owner has looked at the new file.
 
 The Team slice's Roster, Time and Time off (the Rostering pack's screens) are on the Scheduling page
-below Team home; their pictures are `scheduling/team-*.png`. Not drawn yet: the forms to add a shift
-and to add time off.
+below Team home; their pictures are `scheduling/team-*.png`. The forms to add a shift and to add time off
+are sheets in each one's Flow: nothing chosen, ready, refused, and added with undo.
 
 ## The frame: slices
 

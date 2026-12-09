@@ -945,6 +945,16 @@ difference fails. A label fits on one line at the narrowest desktop width, or ev
 row keeps room for the same number of lines. `node design/check.mjs` fails a design file with a
 row of the same card at different heights.
 
+The cells of a grid (a week of shifts, one row per person) follow the same rule whatever each
+cell holds: a shift, a day away and a day with nothing are one part in three states, all one
+height. The roster drew "At TAFE" as a one-line part beside two-line shifts, and the check missed
+it because it compared only cards of the same part (2026-12-09). It now compares the cards in the
+cells of a grid row by height whatever part each is.
+
+A chart's legend is not a grid: its keys (`LegendKey`) each hold the mark of their own series, a
+bar's swatch beside a dashed line, and the marks are not cards. The check leaves a row of legend
+keys out, and nothing else (2026-12-09).
+
 **Example:** "Awaiting tenant" and "Order received" on one line each, their counts on one line
 across the row, passes. "Waiting on the tenant" on two lines beside "Order received" on one, with
 the count below each, breaks it.
