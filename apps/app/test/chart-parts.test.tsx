@@ -11,6 +11,12 @@ import {
   Tick,
 } from "@composable-os/ui/components/bar-chart";
 import { HeatCell } from "@composable-os/ui/components/heat-map";
+import {
+  ChartPair,
+  LineChart,
+  LineMark,
+  lineGeometry,
+} from "@composable-os/ui/components/line-chart";
 import { RadarChart, RadarMark, radarGeometry } from "@composable-os/ui/components/radar-chart";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -229,5 +235,46 @@ describe("RadarChart", () => {
       />,
     );
     expect(below).toMatch(/data-shape="current" points="260,165 260,165 260,165"/);
+  });
+});
+
+describe("LineChart, LineMark and ChartPair", () => {
+  const points = [
+    { label: "70%", value: 70 },
+    { label: "75%", value: 75 },
+    { label: "80%", value: 80 },
+  ];
+
+  it("puts each point in the middle of its column, the highest at the top of the span", () => {
+    const at = lineGeometry(points);
+    expect(at.map((p) => p.y)).toEqual([70, 47, 24]);
+    expect(at.map((p) => Number(p.x.toFixed(3)))).toEqual([0.167, 0.5, 0.833]);
+    expect(lineGeometry([points[0], points[0]] as typeof points).map((p) => p.y)).toEqual([47, 47]);
+  });
+
+  it("says the chart and its values in words, and hides the drawing", () => {
+    const html = renderToStaticMarkup(<LineChart label="Heaviest set" points={points} />);
+    expect(tag(html, "line-chart")).toContain('aria-label="Heaviest set: 70%, 75%, 80%"');
+    expect(tag(html, "line-chart")).toContain('role="img"');
+    expect(html).toContain('<svg aria-hidden="true"');
+    expect(html).toContain('points="0.16666666666666666,70 0.5,47 0.8333333333333334,24"');
+    expect(html.match(/>(70|75|80)%</g)).toHaveLength(3);
+  });
+
+  it("draws a key's mark as the line, or the quieter grey", () => {
+    expect(renderToStaticMarkup(<LineMark />)).toContain("stroke-foreground");
+    expect(renderToStaticMarkup(<LineMark tone="grey" />)).toContain("stroke-muted-foreground");
+    expect(renderToStaticMarkup(<LineMark />)).toContain('aria-hidden="true"');
+  });
+
+  it("sets two charts side by side", () => {
+    const html = renderToStaticMarkup(
+      <ChartPair>
+        <p>one</p>
+        <p>two</p>
+      </ChartPair>,
+    );
+    expect(tag(html, "chart-pair")).toContain("flex");
+    expect(html).toContain("<p>one</p><p>two</p>");
   });
 });

@@ -1346,7 +1346,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/item-sheet",
       "name": "ItemSheet",
-      "template": "<ItemSheet title={title} description={description} footer={footer}>{content}</ItemSheet>",
+      "template": "<ItemSheet open={…} onOpenChange={…} title={title} description={description} footer={footer}>{content}</ItemSheet>",
       "source": "packages/ui/src/components/item-sheet.tsx"
     },
     {
@@ -2947,6 +2947,64 @@
       "source": "packages/ui/src/components/slice-shell.tsx",
       "notes": "Tradies' shell: SliceShell with the product's name, slices, menus and tabs, which the app reads from the host.",
       "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />"
+    },
+    {
+      "component": "Gym shell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceShell",
+      "source": "packages/ui/src/components/slice-shell.tsx",
+      "notes": "The gym's shell: SliceShell with the product's name, slices, menus and tabs, which the app reads from the host.",
+      "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />"
+    },
+    {
+      "component": "Chart pair",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "ChartPair",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<ChartPair>{content}</ChartPair>"
+    },
+    {
+      "component": "Line chart / Bodyweight, heaviest set",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "LineChart",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<LineChart label=… points=… />",
+      "notes": "The points are data: each {label, value}."
+    },
+    {
+      "component": "Legend mark line",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "LineMark",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<LineMark tone=\"line\" />"
+    },
+    {
+      "component": "Legend mark dashed",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/radar-chart",
+      "name": "RadarMark",
+      "source": "packages/ui/src/components/radar-chart.tsx",
+      "template": "<RadarMark shape=\"intended\" />"
+    },
+    {
+      "component": "Legend mark grey",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "LineMark",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<LineMark tone=\"grey\" />"
+    },
+    {
+      "component": "Legend mark second",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/radar-chart",
+      "name": "RadarMark",
+      "source": "packages/ui/src/components/radar-chart.tsx",
+      "template": "<RadarMark shape=\"earlier\" />"
     }
   ],
   "version": 1

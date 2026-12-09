@@ -54,9 +54,10 @@ error line (`role="alert"`, or words in the destructive colour) or an `aria-pres
 
 A chart on a screen is drawn from the chart parts, as the design library draws it
 ([`design/README.md`](../../design/README.md), Charts): `bar-chart` (`Bar`, `Tick`,
-`MeasureRow`, `LegendKey`, `BarColumn`, `BarChart`, `BarCell`), `heat-map` (`HeatCell`) and
-`radar-chart` (`RadarChart`, with `RadarMark` for its key). The screen works out each value's
-share of the scale (the value over the largest) and passes it as `share`, so every bar starts at
+`MeasureRow`, `LegendKey`, `BarColumn`, `BarChart`, `BarCell`), `heat-map` (`HeatCell`),
+`radar-chart` (`RadarChart`, with `RadarMark` for its key) and `line-chart` (`LineChart`, with
+`LineMark` for its key, and `ChartPair` for two charts side by side). The screen works out each
+value's share of the scale (the value over the largest) and passes it as `share`, so every bar starts at
 zero; the parts draw it and say it: each figure is also there in words, a `BarChart` is a named
 list, and a `RadarChart` (up to three shapes: `current`, `earlier`, `intended`) carries its
 figures as a table for a screen reader. They are plain elements and SVG, with no chart library;

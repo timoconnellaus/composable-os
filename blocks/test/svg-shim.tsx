@@ -8,5 +8,7 @@ const el = (name: string) => (props: { children?: ReactNode }) =>
 const Svg = el("svg");
 export default Svg;
 export const Circle = el("circle");
+export const Line = el("line");
 export const Path = el("path");
+export const Polyline = el("polyline");
 export const Rect = el("rect");

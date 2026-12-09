@@ -337,39 +337,7 @@
         }
       }
     },
-    "WorkRow": {
-      "axes": {
-        "state": {
-          "as": "pseudo",
-          "hover": "hover",
-          "focus": "focus"
-        },
-        "breakpoint": {
-          "as": "width",
-          "desktop": 976,
-          "phone": 358
-        }
-      }
-    },
-    "VisitChip": {
-      "axes": {
-        "state": {
-          "as": "pseudo",
-          "hover": "hover",
-          "focus": "focus"
-        }
-      }
-    },
-    "VisitBlock": {
-      "axes": {
-        "state": {
-          "as": "pseudo",
-          "hover": "hover",
-          "focus": "focus"
-        }
-      }
-    },
-    "Queue": {
+    "PageHeader": {
       "axes": {
         "breakpoint": {
           "as": "width",
@@ -377,59 +345,34 @@
           "phone": 390
         }
       }
-    },
-    "QueueGroup": {
-      "axes": {
-        "breakpoint": {
-          "as": "width",
-          "desktop": 976,
-          "phone": 358
-        }
-      }
-    },
-    "MessageDraft": {
-      "axes": {
-        "breakpoint": {
-          "as": "width",
-          "desktop": 480,
-          "phone": 326
-        }
-      }
-    },
-    "ItemSheet": {
-      "axes": {
-        "breakpoint": {
-          "as": "width",
-          "desktop": 440,
-          "phone": 390
-        }
-      }
-    },
-    "Paper": {
-      "axes": {
-        "breakpoint": {
-          "as": "width",
-          "desktop": 640,
-          "phone": 358
-        }
-      }
-    },
-    "PaperHead": {
-      "axes": {
-        "breakpoint": {
-          "as": "width",
-          "desktop": 560,
-          "phone": 318
-        }
-      }
     }
   },
   "designOnly": {
+    "Gym shell desktop · tabs": "the gym product's tabs, which the app reads from the host (products/gym/product.ts)",
+    "Gym shell desktop · menu": "the gym product's menu, which the app reads from the host (products/gym/product.ts)",
+    "Gym shell phone · tabs": "the gym product's tabs, which the app reads from the host (products/gym/product.ts)",
+    "Radar / Bodyweight, types": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Bodyweight, areas": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Timetable, types": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Timetable, areas": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Nina, types": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coaches, supply and demand": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coach, Tess Walker": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coach, Kai Mercer": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coach, Rosa Delgado": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "ScanCamera": "the camera's view, which the app gives the door's scanner (ticketing-native-scanner's CodeScanner)",
     "Native / StatusBar": "the phone's own status bar, drawn by the system",
     "Native / HomeIndicator": "the phone's own home indicator, drawn by the system",
     "Native / MapBase": "the map's tiles, drawn by the map provider"
   },
   "codeOnly": {
+    "packages/ui/src/components/line-chart.tsx#LineChart": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/line-chart.tsx#LineMark": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/line-chart.tsx#ChartPair": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "blocks/native-base/trend-line.tsx#TrendLine": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "blocks/native-base/pin-dots.tsx#PinDots": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/page-layout.tsx#PageBack": "drawn inside PageHeader (the back link above the title)",
+    "packages/ui/src/components/page-layout.tsx#PageBackMark": "drawn inside PageHeader (the back link's mark)",
     "packages/ui/src/components/alert-dialog.tsx#AlertDialog": "no look of its own",
     "packages/ui/src/components/alert-dialog.tsx#AlertDialogAction": "drawn inside AlertDialog (its Button)",
     "packages/ui/src/components/alert-dialog.tsx#AlertDialogCancel": "drawn inside AlertDialog (its Button)",

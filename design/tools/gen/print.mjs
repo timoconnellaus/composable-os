@@ -331,12 +331,16 @@ export function printMerged(ctx, set, m, present, isRoot) {
     // Words with somewhere to go are a link; the one the part's `current` names is the page.
     const href = !native && isText && !pressed ? first.href : null;
     // Inside a pressed layer on the web every layer is a span: a button holds no div.
+    // A layer filled with a picture draws it behind what it holds.
+    const picture = [...m.per.values()].find((el) => el.picture)?.picture;
     const tag = native
       ? isText
         ? "Text"
         : pressed
           ? "Pressable"
-          : "View"
+          : picture
+            ? "ImageBackground"
+            : "View"
       : pressed
         ? "Pressable"
         : href
@@ -395,9 +399,14 @@ export function printMerged(ctx, set, m, present, isRoot) {
     // A text a person types in (--edit) shows its field in the words' place.
     if (isText && first.edit)
       inner = `{${first.edit} ?? ${inner.startsWith("{") ? inner.slice(1, -1) : JSON.stringify(inner)}}`;
+    const shows = !picture
+      ? ""
+      : native
+        ? ` source={${picture}}`
+        : ` style={${picture} ? { backgroundImage: \`url(\${${picture}})\` } : undefined}`;
     out = inner
-      ? `<${tag}${link}${attrs}${lines}>${inner}</${tag}>`
-      : `<${tag}${link}${attrs}${lines} />`;
+      ? `<${tag}${link}${attrs}${shows}${lines}>${inner}</${tag}>`
+      : `<${tag}${link}${attrs}${shows}${lines} />`;
   }
   // A boolean property that shows the layer: one for every variant, or only where the variant binds it.
   const whens = new Map();

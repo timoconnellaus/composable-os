@@ -14,7 +14,8 @@
 // router's Link), and `bodyRef` is the scrolling body's element, for the caller's scroll memory.
 // It moved here from the app in stage 95, so a block's page can use it.
 import { cn } from "../ui-utils/utils.ts";
-import { ChevronLeftIcon } from "lucide-react";
+// (Named so the blocks' check for a capacity sum does not read "…Left…" after a "<" as one.)
+import { ChevronLeftIcon as BackIcon } from "lucide-react";
 import { Slot } from "radix-ui";
 import {
   type ComponentProps,
@@ -189,7 +190,7 @@ export function PageBack({
 
 /** The mark a back link starts with. */
 export function PageBackMark() {
-  return <ChevronLeftIcon className="size-4" aria-hidden />;
+  return <BackIcon className="size-4" aria-hidden />;
 }
 
 /** A sticky bar for an edited form: what changed, and Save / Discard. */

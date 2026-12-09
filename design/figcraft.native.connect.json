@@ -677,6 +677,33 @@
       "name": "VanMarker",
       "template": "<VanMarker />",
       "source": "blocks/native-base/map-markers.tsx"
+    },
+    {
+      "component": "TrendLine",
+      "language": "react",
+      "importPath": "./native-base/trend-line.tsx",
+      "name": "TrendLine",
+      "source": "blocks/native-base/trend-line.tsx",
+      "notes": "The values are data, oldest first.",
+      "template": "<TrendLine values=… label=… />"
+    },
+    {
+      "component": "CheckInCode",
+      "language": "react",
+      "importPath": "./bookings-native-parts/check-in-code.tsx",
+      "name": "CheckInCode",
+      "source": "packs/bookings/blocks/bookings-native-parts/check-in-code.tsx",
+      "notes": "The pattern is a QR code the app draws (Qr).",
+      "template": "<CheckInCode Qr={…} value={…} code={code} next={…} />"
+    },
+    {
+      "component": "Classes list",
+      "language": "react",
+      "importPath": "./bookings-native-class-list/class-list-screen.tsx",
+      "name": "ClassListScreen",
+      "source": "packs/bookings/blocks/bookings-native-class-list/class-list-screen.tsx",
+      "notes": "The coach's classes of a day, read from the host.",
+      "template": "<ClassListScreen bookings={…} date={…} timeZone={…} />"
     }
   ],
   "version": 1

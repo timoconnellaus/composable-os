@@ -6,6 +6,7 @@
   },
   "include": [
     "src/fake.ts",
+    "src/assets.d.ts",
     "previews/native-*.tsx",
     "previews/*-native-*.tsx",
     "gen-proof/native-*.tsx"

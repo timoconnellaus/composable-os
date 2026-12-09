@@ -162,7 +162,15 @@ export function generateFrom(
   const body = printMerged(ctx, set, merged, new Set(set.trees.map((_, i) => i)), true);
   const code = assemble(ctx, set, name, body, spec);
   const out = format ? formatTsx(code, spec.out) : code;
-  return { code: out, faults: ctx.faults, name, platform, words: ctx.words, props: ctx.props };
+  return {
+    code: out,
+    faults: ctx.faults,
+    name,
+    platform,
+    words: ctx.words,
+    props: ctx.props,
+    pictures: ctx.pictures,
+  };
 }
 
 /**

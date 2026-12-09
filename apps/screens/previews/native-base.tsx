@@ -9,6 +9,7 @@ import { Screen } from "../../../blocks/native-base/screen.tsx";
 import { SearchField } from "../../../blocks/native-base/search-field.tsx";
 import { Stepper } from "../../../blocks/native-base/stepper.tsx";
 import { TabBar } from "../../../blocks/native-base/tab-bar.tsx";
+import { TrendLine } from "../../../blocks/native-base/trend-line.tsx";
 
 const tabs = [
   { key: "day", label: "My day", icon: CalendarDays },
@@ -51,6 +52,7 @@ export default function Preview() {
         />
         <Button size="large" label="Use 1 on this job" onPress={noop} />
         <PinDots entered="2" />
+        <TrendLine values={[60, 60, 65, 65, 72.5, 85]} label="Squat, up from 60 kg to 85 kg" />
       </Screen>
       <TabBar tabs={tabs} current="stock" onChange={noop} />
     </>

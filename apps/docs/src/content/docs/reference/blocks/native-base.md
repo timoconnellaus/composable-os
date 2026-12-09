@@ -15,7 +15,7 @@ Drawn with dummy data.
 | Skin | native |
 | Pack | the base layer |
 | Add it | `cos add native-base` |
-| Files | `theme.ts`, `screen.tsx`, `list.tsx`, `row.tsx`, `sheet.tsx`, `tab-bar.tsx`, `button.tsx`, `field.tsx`, `text.tsx`, `date-picker.tsx`, `empty-state.tsx`, `icon.tsx`, `back-header.tsx`, `search-field.tsx`, `stepper.tsx`, `action-bar.tsx`, `check-row.tsx`, `count-row.tsx`, `display.tsx`, `fact.tsx`, `group-heading.tsx`, `item-row.tsx`, `keypad.tsx`, `map-markers.tsx`, `message-draft.tsx`, `notice.tsx`, `option-row.tsx`, `photo.tsx`, `pick-row.tsx`, `pull-up-sheet.tsx`, `quantity-row.tsx`, `route.tsx`, `run-stop.tsx`, `segments.tsx`, `session-item.tsx`, `set-row.tsx`, `pin-dots.tsx`, `step-track.tsx`, `stock-row.tsx`, `strip-card.tsx`, `camera.tsx`, `LICENSE` |
+| Files | `theme.ts`, `screen.tsx`, `list.tsx`, `row.tsx`, `sheet.tsx`, `tab-bar.tsx`, `button.tsx`, `field.tsx`, `text.tsx`, `date-picker.tsx`, `empty-state.tsx`, `icon.tsx`, `back-header.tsx`, `search-field.tsx`, `stepper.tsx`, `action-bar.tsx`, `check-row.tsx`, `count-row.tsx`, `display.tsx`, `fact.tsx`, `group-heading.tsx`, `item-row.tsx`, `keypad.tsx`, `map-markers.tsx`, `message-draft.tsx`, `notice.tsx`, `option-row.tsx`, `photo.tsx`, `pick-row.tsx`, `pull-up-sheet.tsx`, `quantity-row.tsx`, `route.tsx`, `run-stop.tsx`, `segments.tsx`, `session-item.tsx`, `set-row.tsx`, `pin-dots.tsx`, `trend-line.tsx`, `step-track.tsx`, `stock-row.tsx`, `strip-card.tsx`, `camera.tsx`, `LICENSE` |
 | Depends on | nothing |
 | Packages | `@composable-os/client`, `lucide-react-native`, `react-native-svg` |
 

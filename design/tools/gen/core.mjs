@@ -133,6 +133,8 @@ export function createContext(doc, opts) {
     holes: new Map(),
     given: new Set(),
     givenUsed: new Set(),
+    // Layers filled with a picture: layer id -> the picture's hash in the file.
+    pictures: new Map(),
     shown: [],
     words: new Map(),
     names: new Set(),
@@ -441,8 +443,11 @@ function surfaceTokens(ctx, n, { text = false } = {}) {
     fault(ctx, "raw-value", n, `${fills.length} fills: a layer takes one Theme role`);
   const f = fills[fills.length - 1];
   if (f) {
-    if (f.type === "image") fault(ctx, "image", n, "image fill");
-    else if (f.type !== "solid")
+    // A picture is data: the part takes it as a prop (the sample is exported beside the file).
+    if (f.type === "image") {
+      ctx.pictures.set(n.id, f.image);
+      out.push(...(native ? ['overflow:"hidden"'] : ["bg-cover", "bg-center"]));
+    } else if (f.type !== "solid")
       fault(ctx, "raw-value", n, `${f.type} fill: a layer takes one Theme role`);
     else {
       const id = b.fill ?? b["fills/0/color"];
@@ -816,6 +821,15 @@ export function build(
       ...surfaceTokens(ctx, n),
     ].filter(Boolean),
   );
+  if (ctx.pictures.has(n.id)) {
+    const native = ctx.platform === "native";
+    el.picture = addProp(ctx, "picture", {
+      type: native ? "ImageSourcePropType" : "string",
+      optional: true,
+      design: "the picture the layer shows",
+    });
+    if (native) addImport(ctx, "react-native", "ImageSourcePropType", true);
+  }
   pressOf(ctx, el, isRoot ? "root" : name);
   const kids = children(ctx.doc, n);
   if (refs.slot && ctx.mode === "component" && !inSlot) {
@@ -1180,11 +1194,13 @@ function wordsExpr(ctx, n, layerName, sample) {
       let host = node(ctx.doc, n.parent);
       while (host && host.type !== "instance" && host.type !== "component")
         host = node(ctx.doc, host.parent);
-      if (host?.type === "instance" && n.prop_refs?.characters)
-        (known.hosts ??= []).push({
+      if (host?.type === "instance" && n.prop_refs?.characters) {
+        known.hosts ??= [];
+        known.hosts.push({
           ids: [host.id, ...mirrorChain(ctx.doc, host)],
           ref: n.prop_refs.characters,
         });
+      }
     }
     if (d?.helper) {
       addImport(ctx, ctx.opts.display ?? "@composable-os/client", d.helper);
@@ -1433,7 +1449,12 @@ function buildPart(ctx, n, el, parentLayout) {
       const bound = within.find((m) => m.prop_refs?.characters === p.prop);
       if (!bound || !shownIn(doc, bound, host, hostGiven, hostDefs)) continue;
       const named = KEY.test(bound.name ?? "") || /^\{/.test(bound.name ?? "");
-      const w = wordsExpr(ctx, bound, named ? bound.name : p.prop, hostGiven[p.prop] ?? def.default);
+      const w = wordsExpr(
+        ctx,
+        bound,
+        named ? bound.name : p.prop,
+        hostGiven[p.prop] ?? def.default,
+      );
       values[p.prop] = w.todo ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */` } : w;
       continue;
     }
