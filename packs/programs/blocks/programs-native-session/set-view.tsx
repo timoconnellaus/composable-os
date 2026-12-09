@@ -59,7 +59,7 @@ export function SetView({
               <View style={{ alignSelf: "stretch" }}>
                 <Stepper
                   label={nativeStepperLabel}
-                  value={4}
+                  value="4"
                   caption={nativeStepperCaption}
                   onChange={nativeStepperOnChange}
                 />
@@ -75,7 +75,7 @@ export function SetView({
               <View style={{ alignSelf: "stretch" }}>
                 <Stepper
                   label={nativeStepperLabel3}
-                  value={8}
+                  value="8"
                   caption={nativeStepperCaption3}
                   onChange={nativeStepperOnChange3}
                 />

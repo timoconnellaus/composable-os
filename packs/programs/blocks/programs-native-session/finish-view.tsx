@@ -49,7 +49,7 @@ export function FinishView({
                   tone="default"
                   label={"Not done" /* TODO-words */}
                   hasCount
-                  count={2}
+                  count="2"
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>

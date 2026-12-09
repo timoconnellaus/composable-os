@@ -314,7 +314,7 @@ export function ClientSessionView({
                         hasLabel
                         hasUnit={false}
                         label={"Reps" /* TODO-words */}
-                        value={5}
+                        value="5"
                       />
                       <SetCell
                         className="min-w-0 flex-1"
@@ -331,7 +331,7 @@ export function ClientSessionView({
                         hasLabel
                         hasUnit={false}
                         label={"RPE" /* TODO-words */}
-                        value={8}
+                        value="8"
                       />
                     </>
                   }

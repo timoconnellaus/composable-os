@@ -145,7 +145,7 @@ export function ClassSessionView({
                           <SetRow
                             state={setRow.state}
                             set={setRow.set}
-                            value={30}
+                            value="30"
                             unit={setRow.unit}
                             hasEffort={false}
                             onTick={setRow.onTick}

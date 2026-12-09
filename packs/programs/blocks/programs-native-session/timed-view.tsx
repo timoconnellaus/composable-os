@@ -91,7 +91,7 @@ export function TimedView({
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
-                  <Display size={64} text={3} />
+                  <Display size={64} text="3" />
                 </View>
               </>
             }

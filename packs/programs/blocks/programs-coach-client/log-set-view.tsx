@@ -54,7 +54,7 @@ export function LogSetView({
                     hasLabel
                     hasUnit={false}
                     label={"Reps" /* TODO-words */}
-                    value={5}
+                    value="5"
                     {...setCellPress}
                   />
                   <SetCell
@@ -73,7 +73,7 @@ export function LogSetView({
                     hasLabel
                     hasUnit={false}
                     label={"RPE" /* TODO-words */}
-                    value={8}
+                    value="8"
                     {...setCellPress3}
                   />
                 </>
