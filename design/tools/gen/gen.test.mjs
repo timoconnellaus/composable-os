@@ -2715,6 +2715,24 @@ describe("a part whose link's values name its variants", () => {
   });
 });
 
+describe("a shape the command names (--draw)", () => {
+  it("draws a code's pattern as a place the caller fills, where a shape would be refused", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "82871",
+      name: "MyCodeView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      draw: "pattern",
+      out: "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/\n {2}pattern: ReactNode;/);
+    expect(r.code).toContain("{pattern}");
+  });
+});
+
 describe("an icon a part's property shows in a slot frame (stage 96 step 9)", () => {
   it("draws the icon the instance swapped in, not the part's default", () => {
     // gym.figcraft 86724: the Alert's icon-slot frame (visible: icon) holds icon/circle-check.

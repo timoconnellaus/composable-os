@@ -1107,8 +1107,14 @@ export function build(
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
   }
-  // A part --draw names (the page a sheet is opened over) is the caller's place, as a drawing is.
-  if (n.type === "instance" && ctx.mode === "screen" && !isRoot && ctx.draw.has(name)) {
+  // A part or a shape --draw names (the page a sheet is opened over, a code's pattern) is the
+  // caller's place, as a drawing is.
+  if (
+    (n.type === "instance" || SHAPES.has(n.type)) &&
+    ctx.mode === "screen" &&
+    !isRoot &&
+    ctx.draw.has(name)
+  ) {
     el.tokens = sizeTokens(ctx, n, parentLayout, isRoot);
     return drawnPlace(ctx, el, n);
   }
