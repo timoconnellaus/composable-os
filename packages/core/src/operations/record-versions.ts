@@ -63,6 +63,7 @@ import type { StageCache } from "../records/stages.ts";
 import {
   createRecord,
   loadRecord,
+  type ReferenceCache,
   recordSchema,
   requireExtensionObject,
   updateRecord,
@@ -675,10 +676,12 @@ export const recordCreateMany = defineOperation({
   async handler(input, ctx) {
     const object = requireExtensionObject(input.object);
     const cache: StageCache = new Map();
+    // The records' references are read once for the call, not once a record (ReferenceCache).
+    const references: ReferenceCache = new Map();
     const ids: string[] = [];
     for (const [index, values] of input.records.entries()) {
       try {
-        ids.push(await createRecord(ctx, object, values, { cache }));
+        ids.push(await createRecord(ctx, object, values, { cache, references }));
       } catch (error) {
         if (error instanceof ValidationError) {
           throw new ValidationError(`Record ${index}: ${error.message}`, {
