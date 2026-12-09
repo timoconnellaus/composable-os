@@ -48,6 +48,7 @@ export interface ClientSessionViewWorkRow3 {
 export interface ClientSessionViewProps {
   log?: boolean;
   markDonePress?: Partial<ComponentProps<typeof Button>>;
+  clientName: string;
   summary: string;
   sessionName: string;
   label: string;
@@ -73,6 +74,7 @@ export interface ClientSessionViewProps {
 export function ClientSessionView({
   log = false,
   markDonePress,
+  clientName,
   summary,
   sessionName,
   label,
@@ -105,7 +107,7 @@ export function ClientSessionView({
           back={
             <PageBack href={pageHeaderHref}>
               <PageBackMark />
-              {backLabel}
+              {clientName}
             </PageBack>
           }
           actions={
@@ -122,7 +124,7 @@ export function ClientSessionView({
           back={
             <PageBack href={pageHeaderHref}>
               <PageBackMark />
-              {backLabel}
+              {clientName}
             </PageBack>
           }
         />

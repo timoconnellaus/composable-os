@@ -66,7 +66,7 @@ export function CoachClientView({
             back={
               <PageBack href={pageHeaderHref}>
                 <PageBackMark />
-                {backLabel}
+                {"People" /* TODO-words */}
               </PageBack>
             }
             actions={
@@ -84,7 +84,7 @@ export function CoachClientView({
           back={
             <PageBack href={pageHeaderHref}>
               <PageBackMark />
-              {backLabel}
+              {"People" /* TODO-words */}
             </PageBack>
           }
         />
@@ -97,7 +97,7 @@ export function CoachClientView({
             back={
               <PageBack href={pageHeaderHref}>
                 <PageBackMark />
-                {backLabel}
+                {"People" /* TODO-words */}
               </PageBack>
             }
             actions={

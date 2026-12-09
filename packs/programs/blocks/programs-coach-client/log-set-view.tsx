@@ -7,6 +7,7 @@ import { DetailItem } from "../ui-record/record.tsx";
 import { SetCell, SetLine } from "../ui-set-line/set-line.tsx";
 
 export interface LogSetViewProps {
+  sessionName: string;
   setTitle: string;
   unit: string;
   value: ComponentProps<typeof SetCell>["value"];
@@ -19,6 +20,7 @@ export interface LogSetViewProps {
 }
 
 export function LogSetView({
+  sessionName,
   setTitle,
   unit,
   value,
@@ -39,7 +41,7 @@ export function LogSetView({
         back={
           <PageBack href={pageHeaderHref}>
             <PageBackMark />
-            {backLabel}
+            {sessionName}
           </PageBack>
         }
       />

@@ -6,6 +6,7 @@ import type { LogSetViewProps } from "../../../../packs/programs/blocks/programs
 export const fixture = {
   /** Frame 111236. */
   main: {
+    sessionName: "Lower strength and handstand line",
     setTitle: "Back squat, set 4",
     unit: "kg",
     value: 67.5,

@@ -6,6 +6,7 @@ import type { ClientSessionViewProps } from "../../../../packs/programs/blocks/p
 export const fixture = {
   /** Frame 108210. */
   main: {
+    clientName: "Nina Kowalski",
     summary: "Nina Kowalski · today",
     sessionName: "Lower strength and handstand line",
     label: "A1 Back squat · 4 × 5 @ 67.5 kg",
@@ -109,6 +110,7 @@ export const fixture = {
   },
   /** Frame 111078. */
   mainPhone: {
+    clientName: "Nina Kowalski",
     summary: "Nina Kowalski · today",
     sessionName: "Lower strength and handstand line",
     label: "A1 Back squat · 4 × 5 @ 67.5 kg",
@@ -212,6 +214,7 @@ export const fixture = {
   },
   /** Frame 108664. */
   log: {
+    clientName: "Nina Kowalski",
     summary: "Nina Kowalski · today",
     sessionName: "Lower strength and handstand line",
     label: "A1 Back squat · 4 × 5 @ 67.5 kg",
