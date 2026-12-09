@@ -72,6 +72,51 @@ with Kai Mercer, week 6 of term 4, level 2. She has done 14 sessions since Mon 3
 one (Fri 27 Nov, sore wrist). On Mon 30 Nov set 4 of back squat was logged as 3 reps; she corrects
 it to 4.
 
+## Programs
+
+Tess Walker is signed in on the staff screens of Programs. Six programs:
+
+| Program | Whose | State |
+| --- | --- | --- |
+| Bodyweight, term 1 | Class program, Bodyweight classes, Tess Walker | Draft, saved 2:08 pm, 2 to check |
+| Lower strength, 12 weeks | Nina Kowalski's, Tess Walker | Running, week 6; 2 changes not published |
+| Rings strength | Class program, Kai Mercer | Draft, not assigned |
+| Handstands, term 4 | Class program, Kai Mercer | Running, week 6 of 8, a class of 8 |
+| Hips and shoulders | Class program, Rosa Delgado | Running, week 2 of 6 |
+| Lower strength, 8 weeks | 3 members, Tess Walker | Running, weeks 2 to 7 |
+
+**Bodyweight, term 1** was written by the assistant today, when Tess asked for it. 8 weeks, 3
+sessions a week (Mon Push and planche, Wed Pull and handstand, Fri Legs and core), 24 sessions, in
+four phases: Base (weeks 1 to 3), Build (4 to 6), Peak (7), Test (8). Assessments in weeks 1 and 8.
+Two things to check: week 1 Monday C2, Pike compression lift, has no sets; week 1 Wednesday B3,
+"Ring support turn out", is not in the exercise bank. If she publishes it is at 2:15 pm, and week 1
+would start Mon 14 Dec.
+
+**Lower strength, 12 weeks** started as a copy of Lower strength, 8 weeks on Mon 26 Oct. Version 1
+was published and assigned to Nina on Thu 29 Oct, week 1 from Mon 2 Nov. Version 2 Mon 9 Nov,
+version 3 Mon 23 Nov. Today at 2:08 pm Tess changed week 7: back squat 4 × 5 to 5 × 4, and
+chest-to-wall handstand 3 × 30 s to 3 × 35 s. Nina would see them from Mon 14 Dec.
+
+**Handstands, term 4** runs on Tuesdays at 5:30 pm; week 1 was Tue 3 Nov. Its ladder is the
+Handstand line: Chest to wall, Heel pulls, Kick-up, Freestanding. The plan is at Kick-up. In week 5
+(Tue 1 Dec) 7 of 8 steps were recorded: Imogen Brandt at Chest to wall (Kai entered it); Callum
+Reid, Nina Kowalski and Noah Petrovic at Heel pulls (Kai corrected Noah's from Kick-up); Aroha
+Ngata and Priya Raman at Kick-up; Georgia Whitlam at Freestanding; Tom Ferreira not recorded. The
+Freestanding hold is assessed in weeks 1, 4, 6 and 8: 4 of 8 held 5 s in week 1, 6 of 8 in week 4.
+In today's class Nina is on Heel pulls at 5:42 pm, and at 6:21 pm she logs the assessment: 4 s,
+then 6 s (last time 4 s, Tue 24 Nov).
+
+**Nina's goals:** a freestanding handstand for 30 s (set with Tess, Mon 12 Oct; at Heel pulls since
+Tue 17 Nov); back squat 80 kg for 5 (set with Tess, Mon 12 Oct; 67.5 kg now, from 55 kg in
+August); pancake, chest to the floor (her own, Mon 2 Nov; hands 20 cm from the floor since Mon 26
+Oct). Her longest chest-to-wall hold went 18, 24, 28, 30, 32 s from August to December.
+
+**The gym's balance.** The intended share of sets: Strength 25%, Skill 20%, Mobility 15%, Muscle
+10%, Conditioning 10%, Power 5%, Muscular endurance 5%, Aerobic endurance 5%, Stability and balance
+5%. The four running programs are short on Conditioning (3%) and hold no Aerobic endurance. 38
+members have a mobility goal and only Rosa programs it; 11 have an aerobic goal and nobody does.
+The exercise bank has 212 exercises.
+
 ## The clock
 
 Every phone says 2:15, the story's now, except a screen that shows a later or earlier moment. Those
@@ -100,7 +145,11 @@ handstand holds at 2:41, finishing at 2:58.
     "A timed set, get ready": "2:41",
     "A timed set, running": "2:41",
     "Finishing with sets not done": "2:58",
-    "Session done": "2:58"
+    "Session done": "2:58",
+    "A class session, one item open": "5:42",
+    "A class session · 320 by 568": "5:42",
+    "A class session · 430 by 932": "5:42",
+    "An assessment in class": "6:21"
   },
   "people": [
     "Tess Walker",

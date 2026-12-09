@@ -96,6 +96,38 @@ with a failed payment may keep coming (drawn as 30 days).
 8. **Why a session was skipped** ("Sore wrist"): no note on a skip.
 9. Not drawn: the wall TV and its remote, chat with a coach, changing one session's plan.
 
+## Programs: what the platform does not do yet
+
+The Programs pack today has programs, an exercise bank, assignment and logged sets. The designs
+draw these on top; each is platform work or a pack change, not built.
+
+1. **Phases.** A program's weeks grouped and named (Base, Build, Peak, Test), with aims for each.
+2. **An item's kind.** Today an item is an exercise with sets. Drawn: an exercise for each level,
+   a progression (a named ladder of steps, with the steps planned for each week), and an
+   assessment (what it records, how many tries, who records it).
+3. **Assessment results.** A result for each member and assessment, logged by the member in the
+   app, entered or corrected by a coach, with who did which.
+4. **A member's step on a progression,** moved by the member or a coach, and kept over time.
+5. **To check.** A draft that knows what is unfinished (an item with no sets, a name not in the
+   exercise bank) and what each would look like to a member if published.
+6. **The assistant writing a program.** An operation that makes a whole draft program, and keeps
+   the assistant's own words for anything it could not place.
+7. **Load as a percentage of a max, tempo and a target RPE** on a set, and a max for each member
+   and lift.
+8. **Publishing changes to a running program** from a named week, leaving logged sets as they are.
+9. **Training type and body area on an exercise,** which every chart here counts by.
+10. **The intended balance:** a share for each training type, for the gym and for a class type.
+11. **Goals.** A member's goal, measured by a progression step, an assessment or a lift, set with a
+    coach or by the member.
+12. **Coverage, member profiles and the coaches' view** are reports over the above. None exists.
+13. **Charts in the product.** The chart parts are designed in the library and not built.
+14. **The phone header's title does not wrap.** `PageHeader` at phone width pushes its action off
+    the screen when the title is long; the 320 frame wraps the title by hand
+    (`design/README.md`, Rules).
+
+Guessed for the pictures: the nine training types and five body areas, the gym's intended shares,
+and every number in the charts.
+
 ## The brand
 
 - **Ghetto Movement has no picture in the design.** `brand-image` is `none` for it, so its Hero is

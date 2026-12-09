@@ -51,6 +51,17 @@ A frame the owner has agreed is the design its screen must match (U33 in
   out again: one row for each group of screens, 160 between frames, 200 between rows, the section
   sized to fit. `node design/check.mjs` now compares the frames inside every section too, each
   with the strip above it where its name is drawn.
+- **Charts.** A chart is drawn from the library's chart parts (`Bar`, `Tick`, `MeasureRow`,
+  `BarColumn`, `BarChart`, `BarCell`, `LegendKey`) and follows the `dataviz` skill: the form is
+  chosen before the colour; one colour, the theme's `chart-1`, which follows the brand in light and
+  dark; the dark ink only for "now" or "all"; a reference is a tick or a grey bar, never a second
+  colour; a bar starts at zero; no second axis, no grid, no 3-D; a key when a chart has two series
+  or a tick; words and numbers in the text colours. Red stays for a fault. Charts sit on their own
+  view or page (the gym's Picture view), not beside a form.
+- **A phone header's title wraps before it pushes the action off the screen.** At 320 wide the
+  gym's program title ran under its Publish button (2026-12-09). The cause: `PageHeader` at phone
+  width keeps the title on one line. Until the library part wraps it, a frame with a long title
+  sets the title to fill and wrap, and hides the spacer; `apps/gym/GUESSES.md` lists it.
 - **A row shows where its item is up to; it carries a button only when the row itself shows
   everything the button will do** ("Mark sent" on a packed order). Anything that says something to
   a person, or needs what happened earlier to judge, is done from the opened item: it shows what
@@ -374,6 +385,25 @@ one for each flow, stay beside them until the owner removes them.
   are the phone apps' frames. A slice's menu and a place's tabs are sets beside it (`Trade shell
   desktop · menu`, `for=Jobs`), swapped inside the shell's instance. A screen sets the current
   slice, menu item and tab on those parts and fills the `page` slot.
+
+### Parts for a document a person builds
+
+The gym's program builder is made of these library parts (Patterns page), and another product's
+builder (a quote, a checklist, a course) uses the same ones. All are designed, not built.
+
+| Part | What it is |
+| --- | --- |
+| `ContentsGroup`, `ContentsRow` | The contents list down the left: a heading and the rows under it |
+| `OutlineGroup`, `OutlineRow`, `OutlineSubRow`, `OutlineText`, `OutlineBody` | The document: a heading with its rows, a row (label, name, tag, facts, a note, and anything under it), a row under a row, a line of free text, and a body for anything else under a heading |
+| `StepTrack`, `Step` | A ladder of steps: done, current, planned |
+| `SetLine`, `SetCell` | A row of small cells to read and change numbers |
+| `SidePanel`, `PanelGroup`, `PanelRow`, `PanelStack`, `PanelText`, `PanelNote` | The panel that opens on a selection, and what goes in it |
+| `ToCheck`, `ToCheckItem`, `ToCheckItem / phone` | What a draft still needs, each with where, what and the action |
+| `PlanGrid`, `PlanTop`, `PlanHead`, `PlanColumn`, `PlanRow`, `PlanCell` | Rows against columns (items against weeks) |
+| `InlineEdit`, `InsertPoint`, `StatusText` | A name edited in place, the place a new row goes, a quiet line of state |
+| `AssistantMessage` | What was asked of the assistant and what it answered, with an action under the answer |
+| `Bar`, `Tick`, `MeasureRow`, `LegendKey`, `BarColumn`, `BarChart`, `BarCell` | The chart parts (Rules, Charts) |
+| `Native / SessionItem`, `Native / SetRow`, `Native / StepTrack`, `Native / Step` | The member's session in the app: an item that opens, a set to log, a ladder |
 
 ## Working on a file
 

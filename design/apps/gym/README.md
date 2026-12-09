@@ -14,16 +14,13 @@ One file holds the product: `design/apps/gym.figcraft`. This is a trial of one f
 | Page | What it holds |
 | --- | --- |
 | Cover | What the file is |
-| Components | The staff shell (`Gym shell / desktop`, `Gym shell / phone`), the member shell (`Gym member app`), and the parts drawn more than once: `Week timetable`, `Class sheet`, `Classes list`, and the website's timetable and bookings lists at desktop and phone width. Section "Programs parts" holds the builder's 59 parts, each named for what it is: the map (`MapPane`, `ProgramMap`, `MapWeek`, `MapCell`, `MapKey`, `PhaseLabel`), the sheet (`SessionHead`, `SheetHead`, `ExerciseRow` with `kind`, `SheetCell`, `BlockHead`, `WarmUp`, `QuickAdd`), the bank (`BankPane`, `BankRow`, `BankTableRow`), the week and across-weeks views (`DayColumn`, `DayCard`, `DayLine`, `MatrixRow`, `MatrixCell`), the shorthand (`ShorthandEditor`, `CodeLine`, `ParsedRow`, `FixRow`) and the lists (`ProgramList`, `ProgramRow`). The view switch and the row menu are the library's `ToggleGroup` and `DropdownMenu` |
+| Components | The staff shell (`Gym shell / desktop`, `Gym shell / phone`), the member shell (`Gym member app`), and the parts drawn more than once: `Week timetable`, `Class sheet`, `Classes list`, and the website's timetable and bookings lists at desktop and phone width. Section "Programs parts" holds the few parts only the gym uses for programs: `ProgramLine` and `ProgramLine / phone` (a row of the program list, the bank and the member list), `SessionTitle`, `ProgramPage`, `WeekBox`, `PageBand` and the page bodies. Everything else in the builder is a library part (`design/README.md`, Parts for a document a person builds) |
 | Bookings | Three sections, in the order a booking flows: Staff (brand Gym, Light), Member's phone app (brand Ghetto Movement, Dark), Member's website (brand Ghetto Movement, Light). Each screen is a section inside its side |
-| Programs | The program builder for staff: section Staff holds its 27 screens (the list, the builder at 1280, 1024, 390 and 320, the exercise bank, versions, assign, the AI draft, the shorthand and its import), section Options holds the three layouts the builder was chosen from (`OPTIONS.md`) |
+| Programs | One section, set out in rows: the two layouts the builder was chosen from, the program list, the builder and each kind of item, To check, Weeks, Picture, publishing and history, the states, dark, Coverage, Member profiles, Coaches, the exercise bank, then the coach on a phone and the member in the app. 57 screens; what each is for is in `OPTIONS.md`, Programs |
 | Front desk and the door, Memberships, Today's training | Empty: not drawn yet |
 
 The pictures are in `bookings/`, one for each frame, named for the side: `staff-`, `app-`, `website-`.
 The program builder's pictures are in `programs/`, named for the frame.
-
-`design/apps/gym-programs.figcraft` is the file the builder was drawn in. Its pages are now in
-`gym.figcraft`, and it is to be removed with the older files.
 
 The five older files under `staff/` and `member/` hold the same screens and are to be removed once
 the owner has looked at the new file.

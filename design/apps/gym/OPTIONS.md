@@ -143,96 +143,139 @@ done. A session lists every set with who logged it; a row opens to log it for th
 
 ## Programs
 
-The designs are in `../gym.figcraft` (page Programs, sections Staff and Options), the pictures in
-`programs/`, and the research in `programs-research.md`.
+The designs are in `../gym.figcraft` (page Programs, one section, set out in rows), the pictures in
+`programs/`, one for each frame, and the research in `programs-research.md`. The owner found the
+first builder overwhelming, so it was drawn again from nothing. Its parts are library components
+(`design/README.md`, Parts for a document a person builds).
 
 ### The builder
 
-| Option | What it is |
-| --- | --- |
-| A (drawn) | Three panes. The whole program as a map of weeks and days on the left, one session as a sheet of rows in the middle, and on the right the exercise bank or whatever the coach is doing to the selection |
-| B | The week as a board: seven days across, a session as a card, an exercise edited in a panel |
-| C | One session across the weeks: exercises down the side, weeks across the top, as strength coaches lay out a spreadsheet |
+| Option | What it is | Pictures |
+| --- | --- | --- |
+| A | The weeks as a strip of boxes across the top, the week's sessions listed on the left, one session in the middle, and a panel on the right that is always open | `option-a-week-strip-1440.png`, `option-a-week-strip-1280.png` |
+| B (drawn) | One document. A contents list on the left (phases, weeks, sessions), the week written out down the middle as a coach would write it, and a panel on the right only while something is selected | `option-b-one-document-1440.png`, `option-b-one-document-1280.png` |
 
-**Drawn: A, with B and C kept as two more views of the same program.** A coach asks three
-different questions while building, and each option answers one:
+**Drawn: B.** A coach reads a session top to bottom: warm-up, block A, block B. B is that page and
+little else. Each exercise is one line: its label, its name, and its sets written the way a coach
+says them ("4 × 5 at 70% · tempo 31X1 · rest 3:00"). Nothing is a box until it is being changed.
+A spends its first 250 pixels on the week strip and keeps a panel open that is empty most of the
+time, so at 1280 the session is the smallest thing on the screen. B's column stops at 760 wide so
+a line reads without the eye crossing the screen.
 
-- "What does Monday look like?" needs every number of one session on one screen. Only A shows
-  sets, reps, load, tempo, rest and RPE for ten exercises without opening anything. This is where
-  most of the typing happens, so it is the view the builder opens on.
-- "Is the week balanced?" is B. Its cards are too narrow to hold tempo and rest, so every edit
-  would open a panel. It is the Week view, and it is where a week is copied.
-- "How does the squat build to week 8?" is C. It cannot show a session's notes, levels or
-  supersets. It is the Across weeks view, and it is where a lift is progressed.
+What is on the screen, and why each is there:
 
-The switch between the three sits above the sheet, so the map and the program's header never move.
+- **Contents.** Phases, weeks and the open week's sessions. It answers "where am I in the eight
+  weeks" and is the only way to move. A phase is a heading in it, not a coloured band.
+- **To check** comes first when the draft has anything to check, and goes when it has nothing
+  (`nothing-to-check.png`). Each line says where, what is wrong, and the action that fixes it.
+- **The session.** Blocks are headings (A, B, "C · 3 rounds"). An item with levels lists each
+  level under it. A progression shows its steps as a track, with this week's steps outlined.
+- **The panel** opens on the selected item and holds the same facts as editable cells: sets, reps,
+  load, tempo, rest. "Set each one" gives every set its own line (`each-set-on-its-own-line.png`).
+  "Other weeks" says in a sentence how the item changes later, and copies it forward.
 
-**What A adds that the tools looked at do not have:**
+One view is open at a time: Sessions, Weeks, Picture, History. They are four views of the same
+program, switched under the title.
 
-- **The map.** Twelve weeks by seven days, one square a day: filled when a session is written,
-  outlined when it is not, lime for the open one. It replaces a row of week tabs, which runs out
-  of room at six weeks, and it shows how much of the program is still to write.
-- **A row is a line of shorthand.** The line at the foot of the sheet takes "pike push 3x8 21X1",
-  completes the name from the bank and fills the cells. The same shorthand fills a whole session
-  or a whole program (Shorthand, Import).
-- **Copy and progress in one step.** Copying week 6 to weeks 7 and 8 asks what changes each week
-  (load, holds, reps) and shows the numbers it will write.
+### One item, four kinds
 
-**Not chosen:** week tabs across the top (they hide weeks 7 to 12); a calendar of dates (a program
-has no dates until it is assigned); a floating exercise picker (the bank stays open beside the
-sheet, so adding ten exercises is ten presses).
+The kind is chosen at the top of the panel: Everyone does the same, An exercise for each level,
+A progression, An assessment. A progression names its ladder and the steps for this week
+(`a-progression-item.png`). An assessment names what it records, how many tries, who records it
+and when it is assessed again (`an-assessment-item.png`). The item's tag in the session says the
+kind in one word. "Assessment" is the word for the item; "Test" stays only as the name the gym
+gives its last phase.
 
-### The right pane
+### How a program is added
 
-Assign, copy a week, the member's phone and one exercise's sets all open in the right pane, where
-the bank is. Considered: a dialog over the sheet for each. **Drawn: the pane**, since each of them
-is checked against the session, which a dialog would cover.
+Two ways, and no others. The coach builds it in the builder: "New program" on the list opens an
+empty program (`a-new-program.png`). Or the assistant writes it: the coach asks in the assistant
+panel, or an agent adds it over MCP, and it arrives as a draft with To check first
+(`asking-the-assistant.png`, then `builder.png`; both in `ai-draft.png`). A draft the assistant
+wrote shows its own words for an item it could not finish, under "The assistant wrote"
+(`to-check-no-sets.png`, `to-check-not-in-the-bank.png`). There is no import and no way to bring
+in a document.
 
-### Blocks, supersets and levels
+### Publishing and assigning
 
-A block has no heading of its own: its letter is in each row's label (A1, B1, B2), written by the
-builder. A superset is two or more rows joined by a lavender line down their left edge, with one
-line above them saying "Superset" and the rounds. An exercise with levels (the gym's class
-programs) is a row that says which levels are written ("Levels 1, 3 and 5"), with a row for each
-under it, labelled L1 to L5 in the same style as A1. Considered: a tile with the block's letter
-above every block, and a coloured chip for each level. **Drawn: the labels alone**, since the tile
-repeated the letter the rows already carry and the chip was a second badge style in one column.
-Considered also: a column of level tabs, as the built screen has. **Drawn: rows**, so a coach sees
-every level of a class at once, as on the gym's own sheets.
+Publish, Assign and Publish changes are sheets from the right, each with one main action.
+Publish stays enabled with things still to check and lists what members would see for each
+(`publish-2-to-check.png`). Considered: blocking publish until the list is empty. Not chosen: a
+coach may publish week 1 today and finish week 7 next week. A red mark is on the item once
+(`weeks.png`: week 1 in red, the same fault in later weeks in grey), by the rule that one fact
+has one mark. History is a timeline of what was published, assigned and changed
+(`history.png`); changes to a running program say when the member sees them
+(`publish-changes.png`).
 
-A cell with no value is a dash, for rest as for load, tempo and RPE.
+### Weeks
 
-The map has a key of three marks under it (Written, To write, Open); a rest day is a dot.
+One session across the eight weeks: items down the side, weeks across the top, phases named above
+the weeks. A cell is strong where the item changes and grey where it repeats, so the progression
+reads along the row. Pressing a cell edits it in place (`weeks-a-cell-open.png`).
 
-### Where Programs sits in the menu
+### Picture
 
-The coach's top bar is Today, Classes, Programs, Members. Programs has two places, Programs and
-Exercise bank, drawn as the two tabs under the bar with no sidebar: the builder needs the width,
-and two places do not fill a sidebar (the same reasoning as "Today for a role with nothing to
-list" above). The Gym shell has no Programs slice yet, so these frames fill the library's shell
-themselves.
+The charts are on their own view so the builder stays plain (`picture.png`, `picture-dark.png`):
+sets by week under the phases, with assessment weeks marked; the heaviest set by week; training
+types and body areas as a share of sets, each with a tick at the gym's intended balance; types by
+week; and the goal ladders with the weeks each step is planned for. A running program shows the
+plan against results (`picture-a-running-program.png`): where the class is on a ladder, and each
+assessment so far. Results are entered or corrected from there (`assessment-results.png`); each
+line says whether the member logged it or a coach did.
 
-A list page (Programs, Exercise bank) has no sentence under its title. A program's page keeps
-its line of identity ("Client program · Nina Kowalski · version 2"). Exercises with no video are
-found with the bank's Video filter.
+**The mockup's radar is drawn as bars with a tick.** A radar of nine types reads by the area of
+its shape, and the area changes with the order of the spokes; two shapes laid over each other
+cannot be compared type by type. A bar for each type with a tick at the intended share gives the
+same comparison on one scale, and the words beside it say which types are short. Every chart uses
+one colour, the theme's chart colour, with the dark ink for "now" or "all"; the reference is a
+tick or a grey bar. No chart has a second axis, a grid or a 3-D shape
+(`design/README.md`, Charts).
 
-### Versions and assigning
+### Coverage, Member profiles, Coaches
 
-The working copy is compared with the published version as a list of changes, each with where it
-is and the numbers before and after. Publishing says what happens to sessions already given: they
-keep the version they were made from. Assigning a new version to a person who has sessions from
-the old one asks whether to remove the ones from the first day on, or keep both. Considered:
-replacing them without asking. **Drawn: the question**, since a coach may want a client to finish
-the week they are on.
+Programs has five places: Programs, Exercise bank, Coverage, Member profiles, Coaches. The three
+new ones are for staff only.
+
+- **Coverage** (`coverage.png`): the gaps first, in words, then the share of sets by training
+  type and by body area in each running program, all four together, and the intended balance.
+  "Intended balance" opens a sheet where the gym sets its shares, and a class type may have its
+  own (`intended-balance.png`).
+- **Member profiles** (`member-profiles.png`): members to follow up first, with the reason. A
+  profile (`a-members-training-profile.png`) has the member's goals with progress, what they
+  train against what their goals need, what they are working on now, and their results over time.
+  A goal is set with a coach (`add-a-goal.png`) or by the member in the app (`goals.png`,
+  `add-a-goal-app.png`); the profile says which.
+- **Coaches** (`coaches.png`): gaps and cover risk in words, then what each coach programs and
+  coaches by type, beside how many members have a goal of that type.
+
+### The exercise bank
+
+A list with search and three filters (`exercise-bank.png`); an exercise opens in a sheet with its
+video, cues, details and its easier and harder versions as a track (`an-exercise-open.png`). It
+is filled with "Add exercise", by the assistant, or by the gym's set-up.
+
+### On a phone
+
+A coach can read a program, see what is to check, publish, and change one item's sets in a sheet
+from the bottom (`programs-phone.png`, `a-program-phone.png`, `a-program-phone-320.png`,
+`an-item-phone.png`). Building a program from nothing, Weeks and Picture are for a wider screen
+and are not offered on a phone.
+
+The member's class session lists the same blocks and items, with one item open at a time
+(`a-class-session-one-item-open.png`, at 320 by 568 and 430 by 932 too). A progression shows the
+member's own step and offers the next one. An assessment is logged like a set, with last time's
+result beside it (`an-assessment-in-class.png`).
+
+### States drawn
+
+No programs (`programs-none-yet.png`), a long program name (`programs-a-long-name.png`), long
+names in a session (`long-names.png`), a change that did not save (`not-saved.png`), a value that
+cannot be read (`a-value-that-cannot-be-read.png`), an empty bank (`exercise-bank-none-yet.png`),
+and dark (`builder-dark.png`, `weeks-dark.png`, `picture-dark.png`).
 
 ### Choices that change what the product does
 
-1. **Load as a percentage of a max, and a target RPE.** The sheet has both; the layout holds
-   kilograms only and no target RPE. A percentage also needs a max for each person and lift.
-2. **Removing a person's later sessions when a new version is assigned.** The assign pane offers
-   it; there is no operation that ends an assignment from a date.
-3. **The shorthand reads loads, rest and RPE** ("@ 75%", "rest 2:30", "RPE 7"). Today it reads
-   reps, time, tempo and rounds.
+They are listed in `GUESSES.md` (Programs: what the platform does not do yet).
 
 ## A choice that changes what the product does
 
