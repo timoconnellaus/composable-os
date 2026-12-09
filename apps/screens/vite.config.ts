@@ -18,6 +18,9 @@ const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 // A native block's own drawings (a map's markers) are react-native-svg's; here they are the
 // browser's SVG elements (src/svg-shim.tsx).
 const SVG = fileURLToPath(new URL("./src/svg-shim.tsx", import.meta.url));
+// What native-base/theme.ts reads as ../brand.ts (frames/brand.ts): blocks/brand.ts unless the page
+// names a theme.
+const BRAND = fileURLToPath(new URL("./frames/brand.ts", import.meta.url));
 
 export default defineConfig({
   plugins: [packBlocks(REPO_ROOT), tailwindcss(), react()],
@@ -26,6 +29,8 @@ export default defineConfig({
       { find: /^react-native$/, replacement: RN_WEB },
       { find: /^lucide-react-native$/, replacement: LUCIDE },
       { find: /^react-native-svg$/, replacement: SVG },
+      // The phone theme's brand: the platform's, or the one the frames check's page names.
+      { find: /^\.\.\/brand\.ts$/, replacement: BRAND },
     ],
     // One React for the page: a pack's own node_modules may hold another copy.
     dedupe: ["react", "react-dom"],

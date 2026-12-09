@@ -1,5 +1,7 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
+
+import { compare } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
@@ -1801,5 +1803,51 @@ describe("a screen from its frame", () => {
     // Today's class, History and Progress are three rows of one part, each pressed apart.
     for (const p of ["nativeItemRowOnPress", "nativeItemRowOnPress2", "nativeItemRowOnPress3"])
       expect(r.code).toContain(`onPress={${p}}`);
+  });
+});
+
+describe("the frames check's structure check", () => {
+  const names = new Set(["Button", "ToggleGroupItem"]);
+  const want = {
+    parts: [
+      { name: "Button", path: "header / Button" },
+      { name: "icon Plus", path: "header / Button / icon" },
+      { name: "ToggleGroupItem", path: "toggles / ToggleGroupItem" },
+      { name: "ToggleGroupItem (chosen)", path: "toggles / ToggleGroupItem" },
+    ],
+    texts: [
+      { text: "mon 7", path: "toggles / {day}", container: 1 },
+      { text: "tue 8", path: "toggles / {day}", container: 1 },
+    ],
+  };
+  const drawn = (over = {}) => ({
+    parts: [
+      { name: "Button", own: true, svg: false, shown: true },
+      { name: "Plus", own: false, svg: true, shown: true },
+      { name: "ToggleGroupItem", own: true, svg: false, shown: true },
+      { name: "ToggleGroupItem", own: true, svg: false, shown: true, chosen: true },
+      // A part's own insides, and what a breakpoint hides, are not the page's.
+      { name: "Button", own: false, svg: false, shown: true },
+      { name: "Button", own: true, svg: false, shown: false },
+      ...(over.parts ?? []),
+    ],
+    texts: over.texts ?? ["Mon 7", "Tue 8"],
+  });
+
+  it("passes what the design holds", () => {
+    expect(compare(want, drawn(), names)).toEqual([]);
+  });
+
+  it("names a missing icon, an unchosen toggle and words out of order by layer path", () => {
+    const found = drawn({ texts: ["Tue 8", "Mon 7"] });
+    found.parts = found.parts
+      .filter((p) => p.name !== "Plus")
+      .map((p) => ({ ...p, chosen: false }));
+    expect(compare(want, found, names)).toEqual([
+      "missing icon Plus: header / Button / icon",
+      "missing ToggleGroupItem (chosen): toggles / ToggleGroupItem",
+      "extra ToggleGroupItem after toggles / ToggleGroupItem",
+      'out of order "tue 8": toggles / {day}',
+    ]);
   });
 });

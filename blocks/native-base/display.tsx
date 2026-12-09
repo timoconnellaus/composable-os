@@ -19,13 +19,15 @@ const styles = StyleSheet.create({
   root: { flexDirection: "column", alignItems: "flex-start", overflow: "hidden" },
   text: {
     alignSelf: "stretch",
-    fontFamily: theme.font.family,
+    fontFamily: theme.font.headingFamily,
     fontSize: 40,
     lineHeight: 48,
-    fontWeight: "600",
+    fontWeight: theme.font.headingWeight,
+    textTransform: theme.font.headingCase,
     color: theme.color.text,
     textAlign: "center",
   },
   text2: { fontSize: 64, lineHeight: 77 },
 });
+
 // @end generated

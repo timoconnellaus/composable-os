@@ -1,6 +1,4 @@
 {
   "$comment": "Frames a code screen draws otherwise on purpose, each with why (design/tools/frames.mjs counts them apart), as parts-checks.json's intended. One line a frame, sorted by id.",
-  "intended": {
-    "24219": "The member's phone app is drawn in the gym's brand (Ghetto Movement, dark); the phone's theme (blocks/native-base/theme.ts) holds one brand and takes none at run time, so the code draws the default colours. The layout, rows and words match (checked by eye, 2026-12-10); the brand on the phone is the platform's to add."
-  }
+  "intended": {}
 }

@@ -31,10 +31,11 @@ const styles = StyleSheet.create({
     alignItems: "baseline",
   },
   label: {
-    fontFamily: theme.font.family,
-    fontSize: theme.font.body,
+    fontFamily: theme.font.headingFamily,
+    fontSize: theme.font.sectionHead,
     lineHeight: 19,
-    fontWeight: "600",
+    fontWeight: theme.font.headingWeight,
+    textTransform: theme.font.headingCase,
     color: theme.color.text,
   },
   label2: { color: theme.color.dangerText },
@@ -45,4 +46,5 @@ const styles = StyleSheet.create({
     color: theme.color.muted,
   },
 });
+
 // @end generated

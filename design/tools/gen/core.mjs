@@ -1586,6 +1586,10 @@ function buildPart(ctx, n, el, parentLayout) {
       `${p.prop} ? ${JSON.stringify(`<${iconLink.name} />`)}`,
     );
   }
+  // A toggle of a group that chooses one is told by its words: its value is its label (the group's
+  // value is the one drawn pressed, below).
+  if ("pressed" in info.variant && /\svalue="…"/.test(template) && /\{label\}/.test(template))
+    template = template.replace(/\svalue="…"/, " value={label}");
   el.template = template;
   const pieces = parseTemplate(template);
   const placed = placements(pieces);
@@ -1607,7 +1611,9 @@ function buildPart(ctx, n, el, parentLayout) {
     else if (def.type === "variant") values[prop] = { literal: String(v) };
     else if (def.type === "text") {
       if (!(prop in placed)) continue;
-      const bound = mirrors.find((m) => m.prop_refs?.characters === prop);
+      // Two layers may draw the prop (a status quiet and strong): the one the instance shows.
+      const drawing = mirrors.filter((m) => m.prop_refs?.characters === prop);
+      const bound = drawing.find((m) => shownIn(doc, m, n, given, defs)) ?? drawing[0];
       // Words with no layer in the instance (an empty state, an icon button's label, a
       // placeholder under a value) are the part's own unless the design changed them; changed,
       // they are keyed by the instance's layer name.
@@ -1844,6 +1850,36 @@ function buildPart(ctx, n, el, parentLayout) {
     el.values = values;
     el.tokens = [];
     return el;
+  }
+  // An icon the instance draws whatever its property says (an icon-only button's, which no
+  // property shows or hides) is drawn: the template's icon for that property is on.
+  for (const p of pieces) {
+    if (p.yes === undefined || !/^<[A-Z]\w*Icon \/>$/.test(p.yes)) continue;
+    const layer = children(doc, n).find(
+      (m) => m.type === "instance" && (m.prop_refs?.visible === p.prop || m.name === p.prop),
+    );
+    if (layer && layer.visible !== false && !layer.prop_refs?.visible)
+      values[p.prop] = { bool: true };
+  }
+  // A group that chooses one starts on the toggle the design draws pressed (a chosen day).
+  if (/^<\w+ type="single"/.test(el.template)) {
+    const pressed = slotFrames(doc, n)
+      .flatMap((f) => children(doc, f))
+      .find(
+        (k) =>
+          k.type === "instance" &&
+          k.visible !== false &&
+          componentOf(doc, k)?.variant.pressed === "true",
+      );
+    const words = pressed
+      ? descendants(doc, pressed).find((m) => m.prop_refs?.characters === "label")
+      : null;
+    const shown = words ? shownText(doc, words, pressed) : null;
+    if (shown != null)
+      el.template = el.template.replace(
+        /^<\w+/,
+        (s) => `${s} defaultValue={${JSON.stringify(shown)}}`,
+      );
   }
   el.values = values;
   ctx.wordsAnyNode = false;

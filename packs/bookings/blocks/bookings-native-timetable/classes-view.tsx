@@ -10,7 +10,7 @@ import { Screen } from "../native-base/screen.tsx";
 export interface ClassesViewItemRow {
   id: string;
   lengthAndCoach: string;
-  status?: string;
+  status: string;
   title: string;
   divider: boolean;
   hasStatus: boolean;

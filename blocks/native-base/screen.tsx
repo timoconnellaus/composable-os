@@ -21,11 +21,13 @@ export function Screen({ title, children }: { title?: string; children: ReactNod
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.color.background },
   content: { padding: theme.space.md },
+  // The brand's heading face, weight and case (the design's title is bound to them).
   title: {
     fontSize: theme.font.title,
-    fontWeight: "600",
+    fontWeight: theme.font.headingWeight,
+    textTransform: theme.font.headingCase,
     color: theme.color.text,
-    fontFamily: theme.font.family,
+    fontFamily: theme.font.headingFamily,
     marginBottom: theme.space.md,
   },
   body: { gap: theme.space.md },

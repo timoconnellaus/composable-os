@@ -5,6 +5,7 @@
   "operations": [],
   "files": [
     "theme.ts",
+    "brands.ts",
     "screen.tsx",
     "list.tsx",
     "row.tsx",
