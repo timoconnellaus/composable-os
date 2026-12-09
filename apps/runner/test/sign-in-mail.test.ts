@@ -7,6 +7,7 @@
 //   the assistant, MCP, and the system user over the ordinary call) gets the ordinary, reviewed
 //   kind; so does the host itself with a message that is not the template;
 // - a send waiting for review does not hold back a code.
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -21,10 +22,12 @@ import {
   signInMailCall,
   signInMailState,
 } from "@composable-os/core";
+import { flag, jsonColumn } from "@composable-os/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, unique } from "./helpers.ts";
 
 const integrations = integrationRuntime(env);
@@ -78,9 +81,10 @@ let connectionId: string;
 
 const kindOf = async (actionId: string) =>
   (
-    await env.DB.prepare("SELECT action_kind FROM core_pending_action WHERE id = ?")
-      .bind(actionId)
-      .first<{ action_kind: string }>()
+    await rawSql.first<{ action_kind: string }>(
+      "SELECT action_kind FROM core_pending_action WHERE id = ?",
+      actionId,
+    )
   )?.action_kind;
 
 const sentTo = async (to: string) =>
@@ -109,10 +113,10 @@ afterAll(() => setPreset("balanced"));
 
 describe("the host's sign-in mail", () => {
   it("is known as soon as the host's mail connection is chosen, and not auto-approved", async () => {
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT auto_approvable, auto_approve FROM core_outbound_kind WHERE tag = 'fake.signin'",
-    ).first();
-    expect(row).toEqual({ auto_approvable: 1, auto_approve: 0 });
+    );
+    expect([flag(row?.auto_approvable), flag(row?.auto_approve)]).toEqual([true, false]);
     const state = await signInMailState(db.query);
     expect(state).toMatchObject({ ready: false, kind: { tag: "fake.signin" } });
     expect(state.problem).toContain('"Send sign-in codes" (fake.signin)');
@@ -130,13 +134,12 @@ describe("the host's sign-in mail", () => {
     });
     expect((await sentTo(to)).map((m) => m.text)).toEqual([customerCodeEmail("482913").text]);
     // The host's, for customer mail: the system user, no staff member.
-    const audit = await env.DB.prepare(
-      "SELECT actor, user_id, origin, input FROM core_audit WHERE operation = 'integration.outbound' AND input LIKE ? ORDER BY at DESC",
-    )
-      .bind("%fake.signin%")
-      .first<{ actor: string; user_id: string; origin: string }>();
+    const audit = await rawSql.first<{ actor: string; user_id: string; origin: string }>(
+      "SELECT actor, user_id, origin, input FROM core_audit WHERE operation = 'integration.outbound' AND CAST(input AS text) LIKE ? ORDER BY at DESC",
+      "%fake.signin%",
+    );
     expect(audit).toMatchObject({ actor: "automation", user_id: SYSTEM_USER.id });
-    expect(JSON.parse(audit?.origin ?? "{}")).toEqual(CUSTOMER_MAIL_ORIGIN);
+    expect(jsonColumn(audit?.origin ?? "{}")).toEqual(CUSTOMER_MAIL_ORIGIN);
   });
 
   it("carries a sign-in address change: the code to the new address, the notice to the old (ADR 0712)", async () => {
@@ -150,13 +153,17 @@ describe("the host's sign-in mail", () => {
     const customerId = `cus_${unique("c")}`;
     const sessionId = `ses_${unique("s")}`;
     const now = new Date().toISOString();
-    await env.DB.batch([
-      env.DB.prepare(
-        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-      ).bind(customerId, person.id, old, now, now),
-      env.DB.prepare(
+    await rawSql.batch([
+      rawSql.statement(
+        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+        customerId,
+        person.id,
+        old,
+        now,
+        now,
+      ),
+      rawSql.statement(
         "INSERT INTO core_customer_session (id, customer_id, token, expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-      ).bind(
         sessionId,
         customerId,
         unique("token"),

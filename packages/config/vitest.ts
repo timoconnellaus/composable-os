@@ -21,8 +21,10 @@ type CloudflareTestOptions = Parameters<typeof cloudflareTest>[0];
 export interface WorkersTestConfig {
   /** Options for the Workers pool: a wrangler config path, extra Miniflare bindings, and so on. */
   workers: CloudflareTestOptions;
-  /** Files run before each test file, e.g. to apply D1 migrations. */
+  /** Files run before each test file, e.g. to give the file its own schema. */
   setupFiles?: string[];
+  /** Files run once before the suite, in Node (the Postgres suites' readiness check). */
+  globalSetup?: string[];
   include?: string[];
   /**
    * The catalogue file the suite is built with, in place of COS_PRODUCTS's or the platform's: a
@@ -34,6 +36,7 @@ export interface WorkersTestConfig {
 export function defineWorkersTestConfig({
   workers,
   setupFiles = [],
+  globalSetup,
   include = ["src/**/*.test.ts", "test/**/*.test.ts"],
   catalogue,
 }: WorkersTestConfig) {
@@ -43,6 +46,7 @@ export function defineWorkersTestConfig({
     test: {
       include,
       setupFiles,
+      ...(globalSetup ? { globalSetup } : {}),
       testTimeout: 20_000,
       // beforeAll hooks boot Durable Objects and, in cos-runner, load the bundled TypeScript
       // compiler; on shared CI runners that can exceed vitest's 10s default.

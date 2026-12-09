@@ -6,7 +6,6 @@
 import { introspectWorkflow } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { type ActingUser, invokeByName } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { previewCopyOf, wouldHaveSent } from "@composable-os/db/client-draft";
 import { beforeAll, describe, expect, it } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
@@ -74,10 +73,10 @@ beforeAll(async () => {
 describe("nothing sends from a draft", () => {
   it("an automation on the copy that sends an email is refused, recorded, and sends nothing", async () => {
     const copy = previewCopyOf(env);
-    if (!copy) throw new Error("the runner's tests bind DRAFT_DB");
+    if (!copy) throw new Error("the runner's tests make a preview copy");
     await copy.fill();
     const draft = copy.environment<Env>();
-    const draftDb = createCrmDb(draft.DB);
+    const draftDb = draft.DB;
     const inDraft = context(admin, {
       db: draftDb,
       integrations: integrationRuntime(draft),

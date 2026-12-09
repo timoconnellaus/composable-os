@@ -2,7 +2,7 @@
 // An automation that runs only with another extension (ADR 0812, stage 54 P3): the extension
 // installs without it, the automation is listed as waiting and starts no run (an event, a button,
 // a queued run), and it runs once the other extension is installed and on, and waits again while
-// that one is disabled. Real D1, Workflows (introspected) and Worker Loader, through
+// that one is disabled. Real Postgres, Workflows (introspected) and Worker Loader, through
 // extension.install.
 import { env } from "cloudflare:workers";
 import {
@@ -12,12 +12,12 @@ import {
   loadEnabledAutomations,
   memoryRateLimit,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { runDeferredDue, startRuns } from "../src/automations/dispatch.ts";
 import { automationHost } from "../src/automations/host.ts";
 import { dispatch, runsOf, runWorkflows, tasksOn, withEvents } from "./automation-fixture.ts";
 import { call, createAdmin, db, install } from "./helpers.ts";
+import { meterStatements } from "./statement-meter.ts";
 
 // The extension the automation runs only with (as Bookings is for Reviews).
 const BASE = "owbase";
@@ -297,27 +297,14 @@ describe("onlyWith (ADR 0812)", () => {
   });
 
   it("costs one more read, by primary key, only when a matched automation names onlyWith", async () => {
-    const statements: string[] = [];
-    const metered = createCrmDb(
-      new Proxy(env.DB, {
-        get(target, prop) {
-          if (prop === "prepare") {
-            return (query: string) => {
-              statements.push(query);
-              return target.prepare(query);
-            };
-          }
-          const value = Reflect.get(target, prop);
-          return typeof value === "function" ? value.bind(target) : value;
-        },
-      }),
-    );
+    const meter = meterStatements();
+    const metered = meter.db;
     await loadEnabledAutomations(metered.query, ["record"], [`${USER}.note`]);
-    expect(statements).toHaveLength(1);
-    statements.length = 0;
+    expect(meter.statements).toHaveLength(1);
+    meter.reset();
     await loadEnabledAutomations(metered.query, ["fieldChanged"], [VISIT]);
-    expect(statements).toHaveLength(2);
-    expect(statements[1]).toMatch(/from "core_extensions" where "id" in/);
+    expect(meter.statements).toHaveLength(2);
+    expect(meter.statements[1]?.sql).toMatch(/from "core_extensions" where "id" in/);
   });
 });
 

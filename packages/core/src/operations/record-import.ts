@@ -19,8 +19,11 @@
 //
 // A person's door only (`actors: ["human"]`): `cos content import` signs a staff member in for the
 // run. An assistant or an MCP client writes records with record.create like any write.
+
+import { jsonColumn } from "@composable-os/db";
 import { CompiledQuery } from "kysely";
 import { z } from "zod";
+import { sortedJson } from "../ai/sorted-json.ts";
 import { ValidationError } from "../errors.ts";
 import { defineOperation } from "../operation.ts";
 import { callerMover } from "../records/lifecycle.ts";
@@ -40,7 +43,8 @@ export const IMPORT_BATCH_MAX = 25;
 
 const outcome = z.enum(["created", "updated", "unchanged", "conflict", "invalid"]);
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+// By content: a JSON value read back from Postgres's jsonb has its keys in jsonb's order.
+const same = (a: unknown, b: unknown) => sortedJson(a ?? null) === sortedJson(b ?? null);
 
 export const recordImport = defineOperation({
   name: "record.import",
@@ -177,7 +181,7 @@ export const recordImport = defineOperation({
       }
       const written = foldUniqueValues(
         object,
-        JSON.parse(prior.written) as Record<string, unknown>,
+        jsonColumn(prior.written) as Record<string, unknown>,
       );
       // Changed here since the import wrote it: a person's edit is never overwritten.
       const edited = Object.keys(written).filter((f) => !same(record.values[f], written[f]));

@@ -57,7 +57,7 @@ export function describePrompt(
       ? "The owner parameter may be null: write `(:owner IS NULL OR owner_id = :owner)`."
       : "",
     "Rules: SELECT or WITH only; no positional ? parameters; quote aliases that are SQL keywords;",
-    "timestamps are ISO-8601 text (group months with substr(created_at, 1, 7)); multi-valued",
+    "this is Postgres: timestamps are timestamptz (group months with to_char(created_at, 'YYYY-MM')); multi-valued",
     "columns (emails, tags) are JSON arrays. Prefer COUNT(*) AS value. Keep it fast: filter on",
     "created_at, occurred_at, due_at or status.",
     "clickThrough.filter uses { field, op, value } with registry field names (camelCase, e.g.",
@@ -162,7 +162,7 @@ const FAKE_WIDGETS: FakeWidget[] = [
       type: "line",
       title: "People added by month",
       sql:
-        "SELECT substr(created_at, 1, 7) AS month, COUNT(*) AS value FROM rec_person " +
+        "SELECT to_char(created_at, 'YYYY-MM') AS month, COUNT(*) AS value FROM rec_person " +
         "WHERE created_at >= :date_from AND created_at < :date_to GROUP BY month ORDER BY month",
       mapping: { x: "month", y: "value" },
     },

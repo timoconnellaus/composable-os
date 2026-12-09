@@ -22,6 +22,7 @@ import {
   hostDirectory,
   hostMode,
   type Refusal,
+  singleClientEnv,
 } from "./client-environment.ts";
 import type { ParkingLedger } from "./client-parking.ts";
 import {
@@ -50,10 +51,12 @@ export type ClientRefusal = "paused" | "moving" | "updating";
  */
 export function clientRefusal(
   client: Pick<ClientRecord, "status" | "schemaVersion">,
+  /** The version the code expects (the directory's `codeSchemaVersion`; the baseline's by default). */
+  codeVersion?: number,
 ): ClientRefusal | null {
   if (client.status === "paused") return "paused";
   if (client.status === "moving") return "moving";
-  if (isSchemaBehind(client)) return "updating";
+  if (isSchemaBehind(client, codeVersion)) return "updating";
   return null;
 }
 
@@ -125,14 +128,16 @@ export async function decideRequest<E extends HostBindings>(
   const directory = hostDirectory(env);
   if (!directory) {
     // A single-client deployment's preview (stage 87 step 2): its own origin, `COS_PREVIEW_ORIGIN`,
-    // runs in the draft scope over `DRAFT_DB`; every other request is the one client's.
+    // runs in the draft scope over its preview copy's schema; every other request is the one client's.
+    // The one client's environment (`singleClientEnv`: on Postgres, `DB` its schema's handle).
+    const single = singleClientEnv(env);
     if (surfaces.includes("preview") && isSingleClientPreview(env, request)) {
-      const draft = previewCopyOf(env)?.environment<E>();
+      const draft = previewCopyOf(single)?.environment<E>();
       return draft
         ? { env: draft, client: null, surface: "preview" }
         : { response: unknownHostResponse() };
     }
-    return { env, client: null, surface: null };
+    return { env: single, client: null, surface: null };
   }
   const admission = await directory.clientForHostname(new URL(request.url).hostname);
   if (!admission.served) return { response: refusalAnswer(admission.refused, request) };
@@ -827,7 +832,7 @@ export async function fanOutCron(
   const clients: ClientId[] = [];
   for (const id of await directory.activeClients()) {
     const record = snapshot.clients.get(id);
-    if (record && !clientRefusal(record)) clients.push(id);
+    if (record && !clientRefusal(record, directory.codeSchemaVersion)) clients.push(id);
   }
   for (let i = 0; i < clients.length; i += FANOUT_BATCH_MAX) {
     await queue.sendBatch(
@@ -907,7 +912,9 @@ export async function workflowRun<E extends HostBindings, Params>(
   env: E,
   event: { instanceId: string; payload: unknown },
 ): Promise<{ env: E; params: Params }> {
-  if (!servesManyClients(env)) return inDraftIfStamped(env, event.instanceId, event.payload);
+  if (!servesManyClients(env)) {
+    return inDraftIfStamped(singleClientEnv(env), event.instanceId, event.payload);
+  }
   const found = workflowClientOf<Params>(event.instanceId, event.payload);
   if (!found) throw new NoClientError("This Workflow instance names no client: refused");
   return inDraftIfStamped(
@@ -986,7 +993,7 @@ export async function propsClientEnvironment<E extends HostBindings>(
   purpose: string,
   ...parts: string[]
 ): Promise<E> {
-  if (!servesManyClients(env)) return env;
+  if (!servesManyClients(env)) return singleClientEnv(env);
   const client = props?.client ?? null;
   if (!isClientId(client)) throw new NoClientError("No client: this entry refuses to run");
   const admission = await admissionOf(env, client);

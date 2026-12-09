@@ -1,7 +1,6 @@
 // Stage 23: the typed client's runtime against the real surface, in workerd (ADR 0418). A phone
 // that loses the answer to a purchase retries with the same key and buys once; an app older than
 // the host is told to update.
-import { env } from "cloudflare:workers";
 import { createClient, type FetchLike, UpgradeRequiredError } from "@composable-os/client";
 import { beforeAll, describe, expect, it } from "vitest";
 import { objectTableOf } from "../src/extensions/schema.ts";
@@ -15,6 +14,7 @@ import {
   PUBLIC,
   REQUEST,
 } from "./customer-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { createUser, unique } from "./helpers.ts";
 import { surfaceOver, tokenFor } from "./http-helpers.ts";
 
@@ -77,10 +77,8 @@ describe("the runtime against the surface", () => {
     const out = await api.call("fixture.myCreate", { object: REQUEST, values: { text } });
     expect(out.id).toMatch(/^rec_/);
     expect(f.calls()).toBe(2);
-    const rows = await env.DB.prepare(`SELECT id FROM ${objectTableOf(REQUEST)} WHERE text = ?`)
-      .bind(text)
-      .all();
-    expect(rows.results).toEqual([{ id: out.id }]);
+    const rows = await rawSql.all(`SELECT id FROM ${objectTableOf(REQUEST)} WHERE text = ?`, text);
+    expect(rows).toEqual([{ id: out.id }]);
   });
 
   it("an app built for a version the host no longer serves gets UpgradeRequiredError (criterion 8)", async () => {

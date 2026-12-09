@@ -7,7 +7,7 @@
 //   what they say.
 // - A refund is the caller's call (`call`, as the person or agent asking): the gatekeeper submits
 //   it as the outbound action `payments.refund`, which waits for a person with `orders:refund`.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { ConfigError } from "../errors.ts";
 import type {
@@ -207,7 +207,7 @@ export async function paymentsTarget(db: Kysely<CoreDatabase>): Promise<Payments
   for (const row of rows) {
     let resources: { key?: unknown; url?: unknown; pattern?: unknown }[] = [];
     try {
-      const parsed = JSON.parse(row.resources) as unknown;
+      const parsed = jsonColumn(row.resources) as unknown;
       if (Array.isArray(parsed)) resources = parsed as typeof resources;
     } catch {}
     for (const bound of resources) {

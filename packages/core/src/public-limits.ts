@@ -3,7 +3,7 @@
 // The pipeline counts each call from outside the org (a customer, a practitioner or the public;
 // never an enrolled device) to an operation whose audiences include `public`, before its input is
 // parsed or any work is done. Two kinds of count, both in the Workers Rate Limiting binding
-// (rate-limit.ts, ADR 0091: in memory per Cloudflare location, no D1 statement, 60-second windows):
+// (rate-limit.ts, ADR 0091: in memory per Cloudflare location, no database statement, 60-second windows):
 //
 // - Per client address, for floods only, set high: many people share one address (a venue's wifi
 //   at an on-sale, a gym's network, a carrier's NAT). Counted once per outside call, at the door.
@@ -22,7 +22,7 @@
 // When a binding is missing or throws, calls go through (ADR 0091's fail-open): a deploy that
 // left one out must not take checkout down. Each such call is logged (at most once a minute per
 // isolate), the admins are told once a day, and the status page shows it. Wrong promo codes are
-// counted in D1 (guesses.ts), which holds whatever the binding does.
+// counted in the database (guesses.ts), which holds whatever the binding does.
 //
 // The pipeline never sees an address: the adapter gives it a key (`addressKey` in
 // @composable-os/auth, an HMAC of the address's bucket, an IPv6 address's /64).

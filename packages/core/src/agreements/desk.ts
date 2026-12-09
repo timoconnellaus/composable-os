@@ -28,7 +28,7 @@
 //     device"): staff see it on their screen;
 //   - every claim rotates the device's credential; a retry within 60 seconds with the old
 //     credential and the code gets the same new credential and the same token.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumn } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
 import {
   type DeskHost,
@@ -67,7 +67,8 @@ export function sessionById(db: Db, id: string) {
 
 export const parseIds = (text: string): string[] => {
   try {
-    const value = JSON.parse(text) as unknown;
+    // A JSON list: SQLite's text, or Postgres's jsonb already parsed.
+    const value = jsonColumn(text) as unknown;
     return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
   } catch {
     return [];

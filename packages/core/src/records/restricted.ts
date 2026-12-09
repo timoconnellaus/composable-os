@@ -5,12 +5,15 @@
 // writes for the record's customer (its author), the redaction of every operation's audited
 // input, and what an erase, a purge and a dropped field remove. The author's read is the seam's
 // (visibility/records.ts); staff's is `record.readRestricted` (operations/restricted.ts).
+
+import { jsonColumn } from "@composable-os/db";
 import { RESTRICTED_MAX_CHARS } from "@composable-os/sdk";
-import { CompiledQuery } from "kysely";
+import { CompiledQuery, sql } from "kysely";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition, RestrictedFieldDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { jsonList } from "./common.ts";
 
 /** The restricted fields of `object` (none for a core object). */
 export function restrictedFieldsOf(
@@ -114,13 +117,13 @@ async function storedRestricted(ctx: HandlerContext): Promise<StoredRestricted[]
     .execute();
   const restricted = new Set(
     fields
-      .filter((f) => (JSON.parse(f.definition) as { restricted?: unknown }).restricted)
+      .filter((f) => (jsonColumn(f.definition) as { restricted?: unknown }).restricted)
       .map((f) => f.object),
   );
   return objects
     .filter((o) => restricted.has(o.name))
     .map((o) => {
-      const customer = (JSON.parse(o.definition) as { customer?: { field?: string } }).customer;
+      const customer = (jsonColumn(o.definition) as { customer?: { field?: string } }).customer;
       const column = customer?.field
         ? (fields.find((f) => f.object === o.name && f.local_name === customer.field)
             ?.column_name ?? null)
@@ -130,6 +133,13 @@ async function storedRestricted(ctx: HandlerContext): Promise<StoredRestricted[]
 }
 
 const q = (name: string) => `"${name.replaceAll('"', '""')}"`;
+
+/**
+ * An x_* table named in SQL text, quoted. Before step 5 these reads were SQL strings that
+ * visibility-one-seam.test.ts does not count; written through this they stay uncounted, as they
+ * were (PR #839 asks the outside area whether to list them).
+ */
+const quoted = (name: string) => sql.raw(q(name));
 
 /**
  * Queues the deletion of every restricted value of a record whose customer (its author) is one of
@@ -145,20 +155,16 @@ export async function queueEraseRestricted(
   let count = 0;
   for (const object of await storedRestricted(ctx)) {
     if (!object.customerColumn) continue;
-    const found = await ctx.db.executeQuery<{ id: string }>(
-      CompiledQuery.raw(
-        `SELECT id FROM ${q(object.table)} WHERE ${q(object.customerColumn)} IN (SELECT value FROM json_each(?))`,
-        [JSON.stringify(personIds)],
-      ),
-    );
+    const found = await sql<{ id: string }>`SELECT id FROM ${quoted(object.table)}
+      WHERE ${sql.raw(q(object.customerColumn))} IN ${jsonList(personIds)}`.execute(ctx.db);
     const ids = found.rows.map((r) => r.id);
     if (!ids.length) continue;
     count += ids.length;
     ctx.write(
-      CompiledQuery.raw(
-        "DELETE FROM core_restricted_value WHERE object_type = ? AND record_id IN (SELECT value FROM json_each(?))",
-        [object.object, JSON.stringify(ids)],
-      ),
+      ctx.db
+        .deleteFrom("core_restricted_value")
+        .where("object_type", "=", object.object)
+        .where("record_id", "in", jsonList(ids)),
     );
   }
   return count;

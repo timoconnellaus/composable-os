@@ -3,6 +3,7 @@
 // reaches the same implementation over the RUNNER service binding. Extension operations receive
 // it through the invocation context, so packages/core never imports the runtime.
 
+import { jsonColumn } from "@composable-os/db";
 import type { CustomerPrincipal, PublicPrincipal } from "../principals.ts";
 
 /** A problem found evaluating extension source (before the manifest exists). */
@@ -170,9 +171,9 @@ export interface ShippedExtension {
 }
 
 /** The parts a `core_extensions.features` value holds, or none. */
-export function partsList(text: string | null | undefined): string[] {
+export function partsList(text: unknown): string[] {
   try {
-    const value = JSON.parse(text ?? "[]") as unknown;
+    const value = jsonColumn(text ?? "[]") as unknown;
     return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
   } catch {
     return [];

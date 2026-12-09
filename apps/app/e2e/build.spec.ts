@@ -134,7 +134,8 @@ test("an admin adds a new kind of record through the builder and publishes it", 
 }) => {
   // Stage 87 step 3: the builder writes the business's own extension, checks it and records one
   // change, installed on the preview copy at once and on live only at Publish.
-  const id = `proj${unique()}`.toLowerCase();
+  // Not ending in "s": the builder reads a trailing s as a plural ("Projects" is a Project).
+  const id = `proj${unique()}`.toLowerCase().replace(/s+$/, "");
   const label = id.charAt(0).toUpperCase() + id.slice(1);
   const list = `/x/${id}.${id}`;
   await page.goto("/build");

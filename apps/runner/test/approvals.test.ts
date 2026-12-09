@@ -1,8 +1,8 @@
 // Extension calls and the stage 2 approval queue: a gate `review` on an `extension`-actor call
 // queues a pending action (the tool sees code `pending_approval`), and approving it applies the
 // call as the extension, within its declared permissions.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rawSql } from "./database.ts";
 import { call, createAdmin, install, source, unique } from "./helpers.ts";
 
 let admin: Awaited<ReturnType<typeof createAdmin>>;
@@ -45,11 +45,10 @@ describe("extension calls and the approval queue", () => {
     });
     const result = await call<{ queued: string }>(admin, `x.${id}.remove`, { id: item.id });
     expect(result.queued).toMatch(/^pac_/);
-    const pending = await env.DB.prepare(
+    const pending = await rawSql.first(
       "SELECT actor, user_id, status, operation FROM core_pending_action WHERE id = ?",
-    )
-      .bind(result.queued)
-      .first();
+      result.queued,
+    );
     expect(pending).toEqual({
       actor: "extension",
       user_id: `extension:${id}`,
@@ -67,11 +66,10 @@ describe("extension calls and the approval queue", () => {
     await expect(
       call(admin, "record.get", { object: `${id}.item`, id: item.id }),
     ).rejects.toMatchObject({ code: "not_found" });
-    const applied = await env.DB.prepare(
+    const applied = await rawSql.first(
       "SELECT actor, outcome FROM core_audit WHERE operation = 'record.delete' AND pending_action_id = ? AND outcome = 'ok'",
-    )
-      .bind(result.queued)
-      .first();
+      result.queued,
+    );
     expect(applied).toEqual({ actor: "extension", outcome: "ok" });
   });
 });

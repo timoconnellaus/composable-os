@@ -7,7 +7,8 @@
 //   (b) a wrong token, another quote's, and a quote that can no longer be decided write nothing;
 //   (c) the acceptance is the customer's own by the link, with the quote as its context;
 //   (d) staff, an AI, an MCP client and an extension cannot accept or decline.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "../src/digest.ts";
 import {
@@ -17,6 +18,7 @@ import {
   PendingApprovalError,
 } from "../src/index.ts";
 import { publishAgreement } from "./agreement-fixtures.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
 import { CURRENCY, outside, PUBLIC, refusal, run } from "./order-fixtures.ts";
 
@@ -65,7 +67,7 @@ function draft(extra: Record<string, unknown> = {}, billTo: unknown = { personId
 
 async function versionOf(id: string) {
   return (
-    (await env.DB.prepare("SELECT version FROM core_quote WHERE id = ?").bind(id).first()) as {
+    (await rawSql.first("SELECT version FROM core_quote WHERE id = ?", id)) as {
       version: number;
     }
   ).version;
@@ -82,9 +84,9 @@ async function send(id: string, ctx = staff()): Promise<{ quote: Quote; token: s
   }) as typeof crypto.getRandomValues);
   try {
     const quote = await run<Quote>("quote.send", { id, version: await versionOf(id) }, ctx);
-    const row = (await env.DB.prepare("SELECT token_hash FROM core_quote WHERE id = ?")
-      .bind(id)
-      .first()) as { token_hash: string };
+    const row = (await rawSql.first("SELECT token_hash FROM core_quote WHERE id = ?", id)) as {
+      token_hash: string;
+    };
     for (const bytes of made) {
       const token = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
       if ((await sha256Hex(token)) === row.token_hash) return { quote, token };
@@ -116,27 +118,25 @@ const decline = (quoteId: string, token: string, reason?: string, ctx = outside(
   run<{ state: string }>("quote.decline", { quoteId, token, ...(reason ? { reason } : {}) }, ctx);
 
 async function quoteRow(id: string) {
-  return (await env.DB.prepare("SELECT * FROM core_quote WHERE id = ?").bind(id).first()) as Record<
+  return (await rawSql.first("SELECT * FROM core_quote WHERE id = ?", id)) as Record<
     string,
     unknown
   >;
 }
 
 async function acceptancesOf(person: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     "SELECT * FROM core_agreement_acceptance WHERE person_id = ? ORDER BY accepted_at",
-  )
-    .bind(person)
-    .all<Record<string, unknown>>();
+    person,
+  );
   return results;
 }
 
 async function notices(quoteId: string, kind: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ user_id: string; title: string; body: string }>(
     "SELECT user_id, title, body FROM core_notifications WHERE dedupe_key = ?",
-  )
-    .bind(`quote.${kind}:${quoteId}`)
-    .all<{ user_id: string; title: string; body: string }>();
+    `quote.${kind}:${quoteId}`,
+  );
   return results;
 }
 
@@ -196,9 +196,9 @@ describe("with the quote terms published at the quote point", () => {
 
   describe("sending (criterion 1)", () => {
     it("numbers it, fixes the bill-to, keeps only the token's hash and logs `sent`", async () => {
-      const before = (await env.DB.prepare(
+      const before = (await rawSql.first(
         "SELECT next_number FROM core_document_counter WHERE series = 'quote'",
-      ).first()) as { next_number: number };
+      )) as { next_number: number };
       const created = await draft();
       const { quote, token } = await send(created.id);
       expect(quote).toMatchObject({
@@ -212,17 +212,15 @@ describe("with the quote terms published at the quote point", () => {
       expect(row.token_hash).toBe(await sha256Hex(token));
       expect(JSON.stringify(row)).not.toContain(token);
       expect(JSON.stringify(quote)).not.toContain(token);
-      const { results: audit } = await env.DB.prepare(
+      const audit = await rawSql.all(
         "SELECT * FROM core_audit WHERE operation = 'quote.send' AND user_id = ?",
-      )
-        .bind(admin.id)
-        .all();
+        admin.id,
+      );
       expect(JSON.stringify(audit)).not.toContain(token);
-      const { results: events } = await env.DB.prepare(
+      const events = await rawSql.all(
         "SELECT document_kind, event, amount FROM core_invoice_event WHERE document_id = ?",
-      )
-        .bind(quote.id)
-        .all();
+        quote.id,
+      );
       expect(events).toEqual([{ document_kind: "quote", event: "sent", amount: quote.total }]);
     });
 
@@ -273,14 +271,15 @@ describe("with the quote terms published at the quote point", () => {
         typed_name: "Pat Customer",
         document_id: terms.id,
       });
-      const context = JSON.parse(row.context as string) as {
+      const context = jsonColumn(row.context as string) as {
         quote: { number: string; total: number; lines: unknown[] };
       };
       expect(context.quote).toMatchObject({ number: quote.number, total: quote.total });
       expect(context.quote.lines).toHaveLength(2);
-      const version = (await env.DB.prepare("SELECT hash FROM core_agreement_version WHERE id = ?")
-        .bind(terms.versionId)
-        .first()) as { hash: string };
+      const version = (await rawSql.first(
+        "SELECT hash FROM core_agreement_version WHERE id = ?",
+        terms.versionId,
+      )) as { hash: string };
       expect(row.shown_hash).toBe(await sha256Hex(`${version.hash}\n${row.context}`));
       expect(await quoteRow(quote.id)).toMatchObject({
         state: "accepted",
@@ -288,9 +287,10 @@ describe("with the quote terms published at the quote point", () => {
       });
       // The copy is queued, and staff are told.
       expect(
-        await env.DB.prepare("SELECT state FROM core_agreement_copy WHERE acceptance_id = ?")
-          .bind(done.acceptanceId)
-          .first(),
+        await rawSql.first(
+          "SELECT state FROM core_agreement_copy WHERE acceptance_id = ?",
+          done.acceptanceId,
+        ),
       ).toEqual({ state: "queued" });
       expect((await notices(quote.id, "accepted")).map((n) => n.user_id)).toContain(admin.id);
     });
@@ -428,12 +428,11 @@ describe("with the quote terms published at the quote point", () => {
           typed_name: "Pat Customer",
           document_id: drawn.id,
         });
-        const signed = (await env.DB.prepare(
+        const signed = (await rawSql.first(
           "SELECT strokes FROM core_agreement_signature WHERE acceptance_id = ?",
-        )
-          .bind(done.acceptanceId)
-          .first()) as { strokes: string } | null;
-        expect(JSON.parse(signed?.strokes ?? "null")).toMatchObject({
+          done.acceptanceId,
+        )) as { strokes: string } | null;
+        expect(jsonColumn(signed?.strokes ?? "null")).toMatchObject({
           strokes: SIGNATURE.strokes,
         });
       });

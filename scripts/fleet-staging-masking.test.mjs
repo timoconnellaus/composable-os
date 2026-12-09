@@ -18,6 +18,16 @@ const SCRIPT = fileURLToPath(new URL("./fleet-staging-check.mjs", import.meta.ur
 const ROOT = resolve(dirname(SCRIPT), "..");
 
 const ACCOUNT_ID = "acct0123456789abcdef0123456789ab";
+// The check database's connection string (stage 67 step 13), made up: masked first, whole and by
+// its parts (the password as written and decoded, the host), before the token and the account.
+const DATABASE_URL = "postgresql://owner:p%40ss-0123456789abcdef@db-host-0123456789.example/check";
+const DATABASE_PARTS = [
+  DATABASE_URL,
+  "p%40ss-0123456789abcdef",
+  "p@ss-0123456789abcdef",
+  "db-host-0123456789.example",
+];
+const DATABASE_MASKS = DATABASE_PARTS.map((part) => `::add-mask::${part}\n`).join("");
 
 /** Runs `check` with the given token; returns its stdout and stderr. */
 function runCheck(token, { actions = true } = {}) {
@@ -26,6 +36,7 @@ function runCheck(token, { actions = true } = {}) {
   Object.assign(env, {
     CLOUDFLARE_API_TOKEN: token,
     CLOUDFLARE_ACCOUNT_ID: ACCOUNT_ID,
+    FLEET_DATABASE_URL: DATABASE_URL,
     COS_CLOUDFLARE_API: "http://127.0.0.1:9",
     // Inside the checkout: the work folder is refused, after masking and before any work.
     RUNNER_TEMP: ROOT,
@@ -42,6 +53,7 @@ function runCheck(token, { actions = true } = {}) {
     /outside the checkout/,
     `the run stops at the work folder, after masking: ${r.stderr}`,
   );
+  for (const part of DATABASE_PARTS.slice(1)) assert.ok(!r.stderr.includes(part), "stderr");
   return r;
 }
 
@@ -65,6 +77,7 @@ test("1. a multi-line secret is masked line by line, and stdout holds only ::add
       `only mask commands on stdout, not ${JSON.stringify(line)}`,
     );
   assert.deepEqual(lines, [
+    ...DATABASE_PARTS.map((part) => `::add-mask::${part}`),
     "::add-mask::-----BEGIN PRIVATE KEY-----",
     "::add-mask::MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7",
     "::add-mask::second-line-of-the-secret-QWERTYUIOPASDFGHJKL",
@@ -79,14 +92,14 @@ test("1b. a secret with CRLF line breaks: no line break or carriage return insid
   assert.ok(!stdout.includes("\r"), `no carriage return on stdout: ${JSON.stringify(stdout)}`);
   assert.equal(
     stdout,
-    `::add-mask::first-line-AAAAAAAA\n::add-mask::second-line-BBBBBBBB\n::add-mask::${ACCOUNT_ID}\n`,
+    `${DATABASE_MASKS}::add-mask::first-line-AAAAAAAA\n::add-mask::second-line-BBBBBBBB\n::add-mask::${ACCOUNT_ID}\n`,
   );
 });
 
 test("2. a single-line secret is masked as before: one ::add-mask:: line with the value", () => {
   const token = "single-line-token-0123456789abcdefABCDEF";
   const { stdout } = runCheck(token);
-  assert.equal(stdout, `::add-mask::${token}\n::add-mask::${ACCOUNT_ID}\n`);
+  assert.equal(stdout, `${DATABASE_MASKS}::add-mask::${token}\n::add-mask::${ACCOUNT_ID}\n`);
 });
 
 test("3. outside GitHub Actions, masking writes nothing", () => {

@@ -1,9 +1,8 @@
 // Stage 29 step 2 (ADRs 0720 to 0722 and 0725): the public-write door. A pack's tool sends answers
 // to one of its published forms through `intake.submit`; the host checks the form, the spam check,
 // the caps and the answers, and keeps one submission with the submitter's Person, as its own
-// change, in one batch. Real D1, real bindings; Cloudflare's Turnstile is a stand-in fetch.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+// change, in one batch. Real Postgres, real bindings; Cloudflare's Turnstile is a stand-in fetch.
+import { catalogue, jsonColumn, tableColumns } from "@composable-os/db";
 import {
   ANSWERS_SCHEMA,
   QUESTIONS_MAX_BYTES,
@@ -27,6 +26,7 @@ import {
 } from "../src/index.ts";
 import { erasedAddressHash } from "../src/records/erase-subject.ts";
 import { call, outside } from "./customer-fixtures.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -322,37 +322,34 @@ async function send(
 }
 
 async function submissionsOf(form: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<Record<string, unknown>>(
     `SELECT * FROM x_${EXT}_submission WHERE form = ? ORDER BY created_at`,
-  )
-    .bind(form)
-    .all<Record<string, unknown>>();
+    form,
+  );
   return results;
 }
 
 async function personByEmail(email: string) {
-  return env.DB.prepare(
+  return rawSql.first<Record<string, unknown>>(
     "SELECT p.* FROM core_person p JOIN core_person_emails e ON e.person_id = p.id WHERE e.email = ? AND p.deleted_at IS NULL",
-  )
-    .bind(email.toLowerCase())
-    .first<Record<string, unknown>>();
+    email.toLowerCase(),
+  );
 }
 
 async function phonesOf(personId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ number: string }>(
     "SELECT number FROM core_person_phones WHERE person_id = ?",
-  )
-    .bind(personId)
-    .all<{ number: string }>();
+    personId,
+  );
   return results.map((r) => r.number);
 }
 
 async function adminNotices(key: string): Promise<number> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE ?",
-  )
-    .bind(admin.id, `${key}%`)
-    .first<{ n: number }>();
+    admin.id,
+    `${key}%`,
+  );
   return Number(row?.n ?? 0);
 }
 
@@ -372,15 +369,16 @@ beforeAll(async () => {
     permissions: { operations: ["intake.open", "intake.submit"], objects: {}, modules: [] },
   };
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(EXT, JSON.stringify(shipped), admin.id, now, now)
-    .run();
+    EXT,
+    JSON.stringify(shipped),
+    admin.id,
+    now,
+    now,
+  );
   extAccount = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extAccount.id)
-    .run();
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extAccount.id);
   memberEmail = `${unique("member")}@example.com`;
   const person = await invoke(
     "person.create",
@@ -546,18 +544,18 @@ describe("a visitor's enquiry (criterion 2)", () => {
       created_by: "public",
     });
     // The marketing tick is kept with the answers of the version answered (criterion 16).
-    expect(JSON.parse(rows[0]?.answers as string).answers).toContainEqual({
+    expect(jsonColumn(rows[0]?.answers as string).answers).toContainEqual({
       kind: "consent",
       key: "news",
       value: true,
     });
     // Staff are told (here the form's chosen person, the admin).
     expect(await adminNotices("")).toBeGreaterThanOrEqual(before);
-    const notice = await env.DB.prepare(
+    const notice = await rawSql.first<{ title: string; body: string }>(
       "SELECT title, body FROM core_notifications WHERE user_id = ? AND link LIKE ? ",
-    )
-      .bind(admin.id, `%${rows[0]?.id as string}%`)
-      .first<{ title: string; body: string }>();
+      admin.id,
+      `%${rows[0]?.id as string}%`,
+    );
     expect(notice?.title).toContain("New answers to");
     expect(notice?.body).toBe("From an unconfirmed address.");
   });
@@ -566,12 +564,12 @@ describe("a visitor's enquiry (criterion 2)", () => {
     const form = await makeForm();
     const secret = unique("SecretWords");
     await send(PUBLIC, form, { email: `${unique("a")}@example.com`, message: secret });
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ input: string; result: string; user_id: string | null }>(
       "SELECT input, result, user_id FROM core_audit WHERE operation = 'intake.submit' ORDER BY at DESC LIMIT 3",
-    ).all<{ input: string; result: string; user_id: string | null }>();
+    );
     expect(JSON.stringify(results)).not.toContain(secret);
     expect(JSON.stringify(results)).not.toContain("good");
-    expect(JSON.parse(results[0]?.result as string)).toMatchObject({
+    expect(jsonColumn(results[0]?.result as string)).toMatchObject({
       keys: ["email", "message"],
     });
   });
@@ -606,11 +604,11 @@ describe("an address already on file (criteria 3 and 4)", () => {
   it("refuses an invalid or erased address with order.start's words", async () => {
     const form = await makeForm();
     const erased = `${unique("gone")}@example.com`;
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_erased_address (hash, object_type, erased_at, erased_by) VALUES (?, 'person', ?, NULL)",
-    )
-      .bind(await erasedAddressHash(erased), new Date().toISOString())
-      .run();
+      await erasedAddressHash(erased),
+      new Date().toISOString(),
+    );
     const gone = await send(PUBLIC, form, { email: erased });
     expect(gone).toMatchObject({
       ok: false,
@@ -686,9 +684,9 @@ describe("answers that break the version (criterion 6)", () => {
     ]);
     expect(JSON.stringify(error)).not.toContain(value);
     expect(JSON.stringify(error)).not.toContain("a.example");
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ input: string; error: string }>(
       "SELECT input, error FROM core_audit WHERE operation = 'intake.submit' AND outcome = 'error' ORDER BY at DESC LIMIT 1",
-    ).first<{ input: string; error: string }>();
+    );
     expect(JSON.stringify(audit)).not.toContain(value);
     expect(JSON.stringify(audit)).not.toContain("a.example");
     expect(await submissionsOf(form)).toHaveLength(0);
@@ -837,15 +835,13 @@ describe("the honeypot, the fill time and the caps (criterion 9)", () => {
 
 describe("what is stored (criterion 10)", () => {
   it("no table written holds a client address, user agent or fingerprint", async () => {
-    const tables = (
-      await env.DB.prepare(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
-      ).all<{ name: string }>()
-    ).results.map((r) => r.name);
+    const tables = (await catalogue(db, ["table"]))
+      .map((entry) => entry.name)
+      .filter((name) => !name.startsWith("sqlite_") && !name.startsWith("_cf_"));
     const counts = async () => {
       const out = new Map<string, number>();
       for (const t of tables) {
-        const row = await env.DB.prepare(`SELECT count(*) AS n FROM "${t}"`).first<{ n: number }>();
+        const row = await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM "${t}"`);
         out.set(t, Number(row?.n ?? 0));
       }
       return out;
@@ -857,11 +853,7 @@ describe("what is stored (criterion 10)", () => {
     const written = tables.filter((t) => after.get(t) !== before.get(t));
     expect(written).toEqual(expect.arrayContaining([`x_${EXT}_submission`, "core_person"]));
     for (const table of written) {
-      const columns = (
-        await env.DB.prepare("SELECT name FROM pragma_table_info(?)").bind(table).all<{
-          name: string;
-        }>()
-      ).results.map((c) => c.name);
+      const columns = await tableColumns(db, table);
       for (const column of columns) {
         expect(column, `${table}.${column}`).not.toMatch(
           /(^|_)ip($|_)|ip_address|remote_addr|user_agent|useragent|fingerprint|device/i,
@@ -887,24 +879,20 @@ describe("an anonymous form (criterion 11)", () => {
       expect(row).toMatchObject({ person: null, certainty: null, created_by: "public" });
     }
     const id = rows[1]?.id as string;
-    const audit = await env.DB.prepare(
+    const audit = await rawSql.first<{ user_id: string | null; actor: string; origin: string }>(
       "SELECT a.user_id, a.actor, a.origin FROM core_audit a JOIN core_audit_changes c ON c.audit_id = a.id WHERE c.record_id = ?",
-    )
-      .bind(id)
-      .first<{ user_id: string | null; actor: string; origin: string }>();
+      id,
+    );
     expect(audit).toMatchObject({ user_id: null, actor: "customer" });
     expect(audit?.origin).not.toContain("ses_anon");
-    const marks = await env.DB.prepare(
+    const marks = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_value_mark WHERE record_id = ? AND by_id IS NOT NULL",
-    )
-      .bind(id)
-      .first<{ n: number }>();
+      id,
+    );
     expect(Number(marks?.n)).toBe(0);
     expect(
       JSON.stringify(
-        await env.DB.prepare("SELECT * FROM core_audit WHERE user_id = ?")
-          .bind(member.customerId)
-          .all(),
+        await rawSql.all("SELECT * FROM core_audit WHERE user_id = ?", member.customerId),
       ),
     ).not.toContain(id);
   });
@@ -923,9 +911,10 @@ describe("a destination (criterion 12)", () => {
     const email = `${unique("lead")}@example.com`;
     expect((await send(PUBLIC, form, { email, about: "Kids' classes" })).ok).toBe(true);
     const person = await personByEmail(email);
-    const enquiry = await env.DB.prepare(`SELECT * FROM x_${EXT}_enquiry WHERE person = ?`)
-      .bind(person?.id)
-      .first<Record<string, unknown>>();
+    const enquiry = await rawSql.first<Record<string, unknown>>(
+      `SELECT * FROM x_${EXT}_enquiry WHERE person = ?`,
+      person?.id,
+    );
     expect(enquiry).toMatchObject({ subject: "Kids' classes", source: "website" });
   });
 });
@@ -969,7 +958,7 @@ describe("staff entering answers through their tool", () => {
   });
 });
 
-describe("what one submission costs (D1: 1,000 statements a call, 100 bound values a statement)", () => {
+describe("what one submission costs (1,000 statements a call, 100 bound values a statement)", () => {
   it("is a few dozen statements, each with few bound values, however many came before", async () => {
     const mapped = questions();
     mapped.items.push({
@@ -985,53 +974,19 @@ describe("what one submission costs (D1: 1,000 statements a call, 100 bound valu
     });
     const at = new Date(clockMs).toISOString();
     const earlier = Array.from({ length: 150 }, (_, i) =>
-      env.DB.prepare(
+      rawSql.statement(
         `INSERT INTO x_${EXT}_submission (id, created_at, updated_at, created_by, form, version, answers, status) VALUES (?, ?, ?, 'public', ?, 1, ?, 'new')`,
-      ).bind(`rec_cost${i}_${unique("c")}`, at, at, form, answers),
+        `rec_cost${i}_${unique("c")}`,
+        at,
+        at,
+        form,
+        answers,
+      ),
     );
-    await env.DB.batch(earlier);
+    await rawSql.batch(earlier);
 
-    let statements = 0;
-    let batched = 0;
-    let maxBound = 0;
-    const metered = new Proxy(env.DB, {
-      get(target, prop) {
-        if (prop === "prepare") {
-          return (query: string) => {
-            const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-              new Proxy(stmt, {
-                get(st, p) {
-                  if (p === "bind") {
-                    return (...args: unknown[]) => {
-                      maxBound = Math.max(maxBound, args.length);
-                      return wrap(st.bind(...args));
-                    };
-                  }
-                  if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                    return (...args: unknown[]) => {
-                      statements += 1;
-                      return (st[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                    };
-                  }
-                  const value = Reflect.get(st, p);
-                  return typeof value === "function" ? value.bind(st) : value;
-                },
-              });
-            return wrap(target.prepare(query));
-          };
-        }
-        if (prop === "batch") {
-          return (list: D1PreparedStatement[]) => {
-            statements += list.length;
-            batched = Math.max(batched, list.length);
-            return target.batch(list);
-          };
-        }
-        const value = Reflect.get(target, prop);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const meteredDb = createCrmDb(metered);
+    const meter = meterDatabase();
+    const meteredDb = meter.db;
     const opened = await call(
       "intake.open",
       { object: FORM, id: form },
@@ -1056,9 +1011,9 @@ describe("what one submission costs (D1: 1,000 statements a call, 100 bound valu
     );
     expect(sent).toEqual({ ok: true, value: { received: true } });
     // A new Person, the submission, a destination and a notice, in one batch.
-    expect(batched).toBeLessThan(40);
-    expect(statements).toBeLessThan(100);
-    expect(maxBound).toBeLessThan(100);
+    expect(meter.largestRoundTrip).toBeLessThan(40);
+    expect(meter.statements).toBeLessThan(100);
+    expect(Math.max(...meter.bound)).toBeLessThan(100);
   });
 });
 
@@ -1184,14 +1139,10 @@ describe("the review of PR #376", () => {
     const email = `${unique("dst")}@example.com`;
     expect((await send(PUBLIC, form, { email, about: "public text" })).ok).toBe(true);
     const person = await personByEmail(email);
-    const jobs = await env.DB.prepare(`SELECT * FROM x_${EXT}_job WHERE person = ?`)
-      .bind(person?.id)
-      .all();
-    expect(jobs.results).toHaveLength(0);
+    const jobs = await rawSql.all(`SELECT * FROM x_${EXT}_job WHERE person = ?`, person?.id);
+    expect(jobs).toHaveLength(0);
     expect(
-      await env.DB.prepare(`SELECT subject FROM x_${EXT}_enquiry WHERE person = ?`)
-        .bind(person?.id)
-        .first(),
+      await rawSql.first(`SELECT subject FROM x_${EXT}_enquiry WHERE person = ?`, person?.id),
     ).toMatchObject({ subject: "public text" });
 
     // A pack upgrade that lists fewer fields: the published mapping fills nothing it no longer lists.
@@ -1210,11 +1161,10 @@ describe("the review of PR #376", () => {
       );
       const other = `${unique("dst2")}@example.com`;
       expect((await send(PUBLIC, form2, { email: other, about: "unlisted now" })).ok).toBe(true);
-      const row = await env.DB.prepare(
+      const row = await rawSql.first<{ subject: string | null }>(
         `SELECT e.subject FROM x_${EXT}_enquiry e JOIN core_person_emails p ON p.person_id = e.person WHERE p.email = ?`,
-      )
-        .bind(other)
-        .first<{ subject: string | null }>();
+        other,
+      );
       expect(row?.subject ?? null).toBeNull();
     } finally {
       setExtensionObjects(saved);
@@ -1236,15 +1186,15 @@ describe("the review of PR #376", () => {
       asCaller(member, later(10), { origin: { surface: "client", sessionId: "ses_refused" } }),
     );
     expect(bad).toMatchObject({ ok: false, error: { details: { rule: "answers" } } });
-    const { results } = await env.DB.prepare(
-      "SELECT user_id, origin FROM core_audit WHERE operation = 'intake.submit' AND outcome = 'error' AND (input LIKE ? OR input LIKE ?)",
-    )
-      .bind(`%${form}%`, `%${form2}%`)
-      .all<{ user_id: string | null; origin: string }>();
+    const results = await rawSql.all<{ user_id: string | null; origin: string }>(
+      "SELECT user_id, origin FROM core_audit WHERE operation = 'intake.submit' AND outcome = 'error' AND (CAST(input AS text) LIKE ? OR CAST(input AS text) LIKE ?)",
+      `%${form}%`,
+      `%${form2}%`,
+    );
     expect(results).toHaveLength(2);
     for (const row of results) {
       expect(row.user_id).toBeNull();
-      expect(row.origin).not.toContain("ses_refused");
+      expect(JSON.stringify(row.origin)).not.toContain("ses_refused");
     }
   });
 
@@ -1252,9 +1202,11 @@ describe("the review of PR #376", () => {
     const form = await makeForm({ dailyCap: 1 });
     expect((await send(PUBLIC, form, { email: `${unique("tr")}@example.com` })).ok).toBe(true);
     const row = await submissionOf(form);
-    await env.DB.prepare(`UPDATE x_${EXT}_submission SET deleted_at = ? WHERE id = ?`)
-      .bind(new Date(clockMs).toISOString(), row.id)
-      .run();
+    await rawSql.run(
+      `UPDATE x_${EXT}_submission SET deleted_at = ? WHERE id = ?`,
+      new Date(clockMs).toISOString(),
+      row.id,
+    );
     expect((await send(PUBLIC, form, { email: `${unique("tr")}@example.com` })).ok).toBe(true);
   });
 
@@ -1285,11 +1237,10 @@ describe("the review of PR #376", () => {
         });
       }
     }
-    const people = await env.DB.prepare(
-      "SELECT count(*) AS n FROM core_person_emails WHERE email = ? AND live = 1",
-    )
-      .bind(email)
-      .first<{ n: number }>();
+    const people = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM core_person_emails WHERE email = ? AND live",
+      email,
+    );
     expect(Number(people?.n)).toBe(1);
     expect((await submissionsOf(form)).length).toBe(outcomes.filter((o) => o.ok).length);
   });
@@ -1306,10 +1257,12 @@ describe("several People with the address (criterion 3)", () => {
     );
     // A second live Person with one address cannot be made through the operations; an old
     // import could have left one.
-    await env.DB.prepare("DROP INDEX IF EXISTS core_person_emails_live_email_uq").run();
-    await env.DB.prepare("UPDATE core_person_emails SET email = ? WHERE person_id = ?")
-      .bind(email, second.id)
-      .run();
+    await rawSql.run("DROP INDEX IF EXISTS core_person_emails_live_email_uq");
+    await rawSql.run(
+      "UPDATE core_person_emails SET email = ? WHERE person_id = ?",
+      email,
+      second.id,
+    );
     const form = await makeForm();
     const before = await adminNotices("intake.several_people");
     expect((await send(PUBLIC, form, { email })).ok).toBe(true);
@@ -1365,47 +1318,37 @@ describe("personal links", () => {
     expect(sent.ok).toBe(true);
     const [row] = await submissionsOf(form);
     expect(row).toMatchObject({ person: child.id, certainty: "link" });
-    const phones = await env.DB.prepare(
+    const phones = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_person_phones WHERE person_id = ?",
-    )
-      .bind(child.id)
-      .first<{ n: number }>();
+      child.id,
+    );
     expect(Number(phones?.n)).toBe(0);
-    const named = await env.DB.prepare("SELECT display_name FROM core_person WHERE id = ?")
-      .bind(child.id)
-      .first<{ display_name: string }>();
+    const named = await rawSql.first<{ display_name: string }>(
+      "SELECT display_name FROM core_person WHERE id = ?",
+      child.id,
+    );
     expect(named?.display_name).not.toBe("Mel Member");
     // Who answered it is kept for the receipt: the guardian the token's email went to.
-    const used = await env.DB.prepare(
+    const used = await rawSql.first(
       "SELECT used_by, used_with FROM core_intake_link WHERE submission_id = ?",
-    )
-      .bind(row?.id)
-      .first();
+      row?.id,
+    );
     expect(used).toEqual({ used_by: member.personId, used_with: "email" });
   });
 
   it("Needs your attention reads the same statements with six links as with one", async () => {
     const form = await makeForm({ answeredBy: "links", title: unique("Survey") });
-    let ran = 0;
-    const counted = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "prepare") {
-          return (query: string) => {
-            ran += 1;
-            return target.prepare(query);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
-    });
-    const countedDb = createCrmDb(counted);
+    const meter = meterDatabase();
+    const countedDb = meter.db;
     const measure = async () => {
-      ran = 0;
+      meter.reset();
       const out = await call("me.attention", {}, outside(member, { db: countedDb }));
       expect(out.ok).toBe(true);
       const items = (out as { value: { items: { kind: string }[] } }).value.items;
-      return { ran, links: items.filter((i) => i.kind === "form_to_fill").length };
+      return {
+        ran: meter.statements,
+        links: items.filter((i) => i.kind === "form_to_fill").length,
+      };
     };
     await linkFor(member.personId, form, member.personId);
     const one = await measure();

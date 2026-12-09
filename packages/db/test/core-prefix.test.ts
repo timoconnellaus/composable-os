@@ -1,43 +1,59 @@
-// Enforces the core naming convention: every table a core migration creates is `core_*`, and every
-// view is `core_*` or a `rec_*` read view (ADR 0015 amendment). SQLite and D1 internals are the
-// only exceptions.
+// Enforces the core naming convention: every table the baseline creates is `core_*`, and every
+// view is `core_*` or a `rec_*` read view (ADR 0015 amendment). Read from a schema built from the
+// whole Postgres baseline.
 import { env } from "cloudflare:workers";
-import { expect, it } from "vitest";
-import { applyMigrations, CORE_TABLE_PREFIX, RECORD_VIEW_PREFIX } from "../src/index.ts";
+import { CompiledQuery } from "kysely";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import type { CrmDb } from "../src/handle.ts";
+import { CORE_TABLE_PREFIX, RECORD_VIEW_PREFIX } from "../src/index.ts";
+import { createPostgresCrmDb } from "../src/postgres.ts";
+import { testPool, uniqueSchema } from "../testing/postgres.ts";
+import { baselineStatements, buildSchema, dropBuiltSchema } from "../testing/postgres-baseline.ts";
 
-const INTERNAL = /^(sqlite_|_cf_|d1_)/;
+const pool = testPool(2);
+const schema = uniqueSchema("prefix");
+let db: CrmDb;
 
-it("every table created by core migrations starts with core_ (views may be rec_)", async () => {
-  await applyMigrations(env.DB, env.TEST_MIGRATIONS);
-  const { results } = await env.DB.prepare(
-    "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view')",
-  ).all<{ name: string; type: string }>();
+beforeAll(async () => {
+  await buildSchema(env.HYPERDRIVE.connectionString, schema);
+  db = createPostgresCrmDb({ connection: pool, schema });
+}, 120_000);
 
-  const offenders = results
+afterAll(async () => {
+  await dropBuiltSchema(env.HYPERDRIVE.connectionString, schema);
+  await pool.end();
+});
+
+const relations = async () =>
+  (
+    await db.query.executeQuery<{ name: string; type: string }>(
+      CompiledQuery.raw(
+        "SELECT table_name AS name, table_type AS type FROM information_schema.tables WHERE table_schema = $1 ORDER BY table_name",
+        [schema],
+      ),
+    )
+  ).rows;
+
+it("every table the baseline creates starts with core_ (views may be rec_)", async () => {
+  const offenders = (await relations())
     .filter(
       (row) =>
-        !INTERNAL.test(row.name) &&
         !row.name.startsWith(CORE_TABLE_PREFIX) &&
-        !(row.type === "view" && row.name.startsWith(RECORD_VIEW_PREFIX)),
+        !(row.type === "VIEW" && row.name.startsWith(RECORD_VIEW_PREFIX)),
     )
     .map((row) => row.name);
   expect(offenders, `core tables must be prefixed ${CORE_TABLE_PREFIX}`).toEqual([]);
 });
 
-it("core migrations never mention extension (x_) tables", () => {
-  for (const migration of env.TEST_MIGRATIONS) {
-    for (const query of migration.queries) {
-      expect(query, migration.name).not.toMatch(/\bx_[a-z0-9_]+/i);
-    }
+it("the baseline never mentions extension (x_) tables", () => {
+  for (const statement of baselineStatements()) {
+    expect(statement).not.toMatch(/\bx_[a-z0-9_]+/i);
   }
 });
 
-it("after migrations every read view is rec_<object>, and none keeps the old prefix (stage 20)", async () => {
-  await applyMigrations(env.DB, env.TEST_MIGRATIONS);
-  const { results } = await env.DB.prepare(
-    "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name",
-  ).all<{ name: string }>();
-  const views = results
+it("every read view is rec_<object>, and none keeps the old prefix (stage 20)", async () => {
+  const views = (await relations())
+    .filter((row) => row.type === "VIEW")
     .map((row) => row.name)
     .filter((name) => !name.startsWith(CORE_TABLE_PREFIX));
   expect(views).toEqual([
@@ -84,6 +100,6 @@ it("after migrations every read view is rec_<object>, and none keeps the old pre
   ]);
   // Every one of them reads: a view over a dropped or renamed table would fail here.
   for (const view of views) {
-    await env.DB.prepare(`SELECT * FROM ${view} LIMIT 1`).all();
+    await db.query.executeQuery(CompiledQuery.raw(`SELECT * FROM "${view}" LIMIT 1`));
   }
 });

@@ -2,8 +2,6 @@
 // installed and its menu (stage 92 Part D). An admin, a member, a coach and a crew account each get
 // their places; an uninstalled pack's tabs are absent; an organisation's own extension's list lands
 // where it suggests; and the read is two statements whatever is installed.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import type { Product } from "@composable-os/products";
 import { PRODUCTS } from "@composable-os/products/built";
 import { defineExtension, screenGateFingerprint, toManifest } from "@composable-os/sdk";
@@ -19,6 +17,7 @@ import {
   setDeployedProduct,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
 
@@ -70,7 +69,7 @@ async function install(
   manifest: { id: string; version: string },
   source: "shipped" | "runtime" = "shipped",
 ) {
-  await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(manifest.id).run();
+  await rawSql.run("DELETE FROM core_extensions WHERE id = ?", manifest.id);
   await db.query
     .insertInto("core_extensions")
     .values({
@@ -90,9 +89,7 @@ async function install(
 async function account(role: "admin" | "member" | "viewer", packRole?: string) {
   const user = await createUser(role);
   if (packRole) {
-    await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
-      .bind(packRole, user.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", packRole, user.id);
   }
   return user;
 }
@@ -110,7 +107,7 @@ let owner: ActingUser;
 beforeAll(async () => {
   setBuiltScreens(BUILT);
   owner = await createUser("admin");
-  await env.DB.prepare("DELETE FROM core_extensions").run();
+  await rawSql.run("DELETE FROM core_extensions");
   for (const id of PACKS) await install(manifestOf(id));
   setDeployedProduct({ [PRODUCT_VAR]: "fixture" });
 });
@@ -260,7 +257,7 @@ describe("places.mine with the fixture's menu and packs", () => {
   });
 
   it("drops an uninstalled pack's tabs, and a place left with none", async () => {
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id IN ('jobs', 'memberships')").run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id IN ('jobs', 'memberships')");
     try {
       const answer = await placesOf(await account("admin"));
       expect(labels(answer)).not.toContain("Jobs");
@@ -287,7 +284,7 @@ describe("places.mine with the fixture's menu and packs", () => {
       expect(tabsOf(answer, "payments")).toContain("Discounts");
       expect(tabsOf(answer, "payments").slice(0, 2)).toEqual(["Orders", "Subscriptions"]);
     } finally {
-      await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'offers'").run();
+      await rawSql.run("DELETE FROM core_extensions WHERE id = 'offers'");
     }
   });
 
@@ -301,14 +298,14 @@ describe("places.mine with the fixture's menu and packs", () => {
       expect(answer.places.at(-1)).toMatchObject({ key: "garden", label: "Garden" });
       expect(tabsOf(answer, "garden")).toEqual(["Garden plots"]);
     } finally {
-      await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'studio'").run();
+      await rawSql.run("DELETE FROM core_extensions WHERE id = 'studio'");
     }
   });
 
   it("reads what screens.mine reads, whatever is installed", async () => {
     const admin = await account("admin");
     const counted = async (name: "places.mine" | "screens.mine") => {
-      const m = metered();
+      const m = meterDatabase();
       await invoke(name, {}, context(admin, { db: m.db }));
       return m.statements;
     };
@@ -316,7 +313,7 @@ describe("places.mine with the fixture's menu and packs", () => {
     // The pipeline's own reads, plus the account's rights and the installed manifests: the same
     // two statements `screens.mine` reads, the menu being code.
     expect(many).toBe(await counted("screens.mine"));
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id NOT IN ('bookings')").run();
+    await rawSql.run("DELETE FROM core_extensions WHERE id NOT IN ('bookings')");
     try {
       expect(await counted("places.mine")).toBe(many);
     } finally {
@@ -360,26 +357,3 @@ describe("who reaches places.mine", () => {
     expect(answer.places).toEqual([]);
   });
 });
-
-/** A database whose every statement is counted. */
-function metered() {
-  let statements = 0;
-  const binding = new Proxy(env.DB, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          statements += 1;
-          return target.prepare(query);
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-  return {
-    db: createCrmDb(binding),
-    get statements() {
-      return statements;
-    },
-  };
-}

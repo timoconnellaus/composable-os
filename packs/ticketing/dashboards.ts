@@ -69,7 +69,11 @@ GROUP BY e.id, e.name ORDER BY tickets DESC LIMIT 20`,
       type: "line",
       title: "Sold by day",
       description: "Tickets sold per day in the period, by when the order was paid.",
-      sql: `SELECT substr(o.paid_at, 1, 10) AS day, sum(l.quantity) AS tickets ${LINES}
+      sql: `SELECT to_char(o.paid_at, 'YYYY-MM-DD') AS day, sum(l.quantity) AS tickets
+FROM rec_order_line l JOIN rec_order o ON o.id = l.order_id
+  JOIN rec_x_ticketing_tickettype tt ON tt.id = l.record_id
+  JOIN rec_x_ticketing_event e ON e.id = tt.event
+  WHERE l.object_type = 'ticketing.tickettype' AND o.state IN ('paid', 'part_paid') AND o.paid_at >= :paid_from AND o.paid_at < :paid_to
 GROUP BY day ORDER BY day`,
       mapping: { x: "day", y: ["tickets"] },
       layout: { w: 6, h: 2 },

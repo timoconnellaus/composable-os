@@ -15,7 +15,6 @@ import {
   planReconcile,
   tokenClaims,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { clientStampOf, environmentFor } from "@composable-os/db/client-environment";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import { manifestSchema } from "@composable-os/sdk";
@@ -62,7 +61,7 @@ async function op(hostname: string, name: string, input: unknown, token: string)
 
 /** An admin of client `id` and a staff device token for them. */
 async function adminToken(id: string, hostname: string): Promise<string> {
-  const db = createCrmDb((await clientEnv(id)).DB);
+  const db = (await clientEnv(id)).DB;
   const userId = newId("user");
   const now = new Date();
   await db.query
@@ -95,7 +94,7 @@ beforeAll(async () => {
   tokenB = await adminToken(b.id, b.hostname);
   // Client A installs an extension of its own; B never does.
   const aEnv = await clientEnv(a.id);
-  const db = createCrmDb(aEnv.DB);
+  const db = aEnv.DB;
   await runInClientEnv(aEnv, async () => {
     const plan = await planReconcile(
       db.query,

@@ -224,7 +224,8 @@ describe("the Offers pack (test host)", () => {
       operations: {
         "record.createMany": (input) => {
           writes++;
-          if (writes === 2) throw Object.assign(new Error("D1 is busy"), { code: "internal" });
+          if (writes === 2)
+            throw Object.assign(new Error("the database is busy"), { code: "internal" });
           return { ids: (input.records as unknown[]).map((_, i) => `cod_${writes}_${i}`) };
         },
       },

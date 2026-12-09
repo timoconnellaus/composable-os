@@ -1,6 +1,6 @@
 // Record embeddings for semantic search (ADR 0154).
 //
-//   write (pipeline) ──► core_embedding_queue (same D1 batch as the change)
+//   write (pipeline) ──► core_embedding_queue (same batch as the change)
 //                              │  drained after the commit (waitUntil) and by the cron
 //                              ▼
 //   drainEmbeddingQueue: text per record ─► SHA-256 ─► unchanged? skip : embed (batches of ≤100)
@@ -15,8 +15,16 @@
 // The seam (`EmbeddingProducer`): today the pipeline enqueues and cos-app drains after the commit;
 // stage 5's event queue can call `enqueueEmbeddings` / `drainEmbeddingQueue` from its consumer
 // instead, without changing what is embedded or how.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import {
+  type CoreDatabase,
+  type CrmDb,
+  jsonColumn,
+  jsonColumnOf,
+  jsonRows,
+  typed,
+} from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
+import { sortedJson } from "./sorted-json.ts";
 
 type Statement = Compilable | CompiledQuery;
 
@@ -98,7 +106,7 @@ export function changeAffectsEmbedding(change: RecordChange): boolean {
     ? Object.keys(change.diff)
     : [
         ...new Set([...Object.keys(change.before ?? {}), ...Object.keys(change.after ?? {})]),
-      ].filter((k) => JSON.stringify(change.before?.[k]) !== JSON.stringify(change.after?.[k]));
+      ].filter((k) => sortedJson(change.before?.[k]) !== sortedJson(change.after?.[k]));
   return keys.some((k) => fields.includes(k));
 }
 
@@ -121,8 +129,8 @@ export function enqueueEmbeddings(
   const json = JSON.stringify(unique.map((r) => [r.object, r.id]));
   return sql`
     INSERT INTO core_embedding_queue (object_type, record_id, queued_at, attempts)
-    SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), ${now}, 0
-    FROM json_each(${json}) j
+    SELECT j.value ->> 0, j.value ->> 1, ${typed(db, now, "timestamptz")}, 0
+    FROM ${jsonRows(db, json)}
     WHERE true
     ON CONFLICT (object_type, record_id) DO UPDATE SET queued_at = excluded.queued_at, attempts = 0
   `.compile(db);
@@ -140,7 +148,7 @@ export function enqueueConversationEmbeddings(
 ): Statement {
   return sql`
     INSERT INTO core_embedding_queue (object_type, record_id, queued_at, attempts)
-    SELECT 'activity', a.id, ${now}, 0 FROM core_activity a WHERE a.conversation_id = ${conversationId}
+    SELECT 'activity', a.id, ${typed(db, now, "timestamptz")}, 0 FROM core_activity a WHERE a.conversation_id = ${conversationId}
     ON CONFLICT (object_type, record_id) DO UPDATE SET queued_at = excluded.queued_at, attempts = 0
   `.compile(db);
 }
@@ -167,9 +175,9 @@ const clip = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, EMBED_T
 const line = (label: string, value: unknown) =>
   value === null || value === undefined || value === "" ? "" : `${label}: ${String(value)}\n`;
 
-function jsonNames(value: string | null): string {
+function jsonNames(value: unknown): string {
   try {
-    const list = JSON.parse(value ?? "[]") as unknown;
+    const list = jsonColumn<unknown>(value ?? "[]");
     return Array.isArray(list) ? list.filter((v) => typeof v === "string").join(", ") : "";
   } catch {
     return "";
@@ -416,8 +424,11 @@ async function embedRows(
     vector_id: string;
   }>`
     SELECT e.object_type, e.record_id, e.text_hash, e.vector_id FROM core_embedding e
-    JOIN json_each(${JSON.stringify(rows.map((r) => [r.object_type, r.record_id]))}) j
-      ON e.object_type = json_extract(j.value, '$[0]') AND e.record_id = json_extract(j.value, '$[1]')
+    JOIN ${jsonRows(
+      db.query,
+      rows.map((r) => [r.object_type, r.record_id]),
+    )}
+      ON e.object_type = j.value ->> 0 AND e.record_id = j.value ->> 1
   `.execute(db.query);
   const state = new Map(existing.rows.map((e) => [`${e.object_type}\u0000${e.record_id}`, e]));
 
@@ -457,10 +468,11 @@ async function embedRows(
     // Only rows not re-queued meanwhile (queued_at unchanged).
     statements.push(
       sql`DELETE FROM core_embedding_queue WHERE (object_type, record_id, queued_at) IN
-        (SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]')
-         FROM json_each(${JSON.stringify(list.map((r) => [r.object_type, r.record_id, r.queued_at]))}) j)`.compile(
-        db.query,
-      ),
+        (SELECT j.value ->> 0, j.value ->> 1, ${sql`CAST(j.value ->> 2 AS timestamptz)`}
+         FROM ${jsonRows(
+           db.query,
+           list.map((r) => [r.object_type, r.record_id, r.queued_at]),
+         )})`.compile(db.query),
     );
   };
   try {
@@ -469,10 +481,11 @@ async function embedRows(
       result.deleted = toDelete.length;
       statements.push(
         sql`DELETE FROM core_embedding WHERE (object_type, record_id) IN
-          (SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]')
-           FROM json_each(${JSON.stringify(toDelete.map((d) => [d.object, d.id]))}) j)`.compile(
-          db.query,
-        ),
+          (SELECT j.value ->> 0, j.value ->> 1
+           FROM ${jsonRows(
+             db.query,
+             toDelete.map((d) => [d.object, d.id]),
+           )})`.compile(db.query),
       );
     }
     for (let i = 0; i < toEmbed.length; i += EMBED_BATCH) {
@@ -487,13 +500,13 @@ async function embedRows(
         })),
       );
       result.embedded += batch.length;
-      // One JSON parameter, so a batch of any size stays under D1's 100 bound variables.
+      // One JSON parameter, so a batch of any size stays under the 100 bound variables.
       const json = JSON.stringify(batch.map((b) => [b.object, b.id, b.vectorId, b.hash]));
       statements.push(
         sql`INSERT INTO core_embedding (object_type, record_id, vector_id, text_hash, model, embedded_at)
-          SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]'), json_extract(j.value, '$[2]'),
-            json_extract(j.value, '$[3]'), ${model}, ${now}
-          FROM json_each(${json}) j WHERE true
+          SELECT j.value ->> 0, j.value ->> 1, j.value ->> 2, j.value ->> 3, ${model},
+            ${typed(db.query, now, "timestamptz")}
+          FROM ${jsonRows(db.query, json)} WHERE true
           ON CONFLICT (object_type, record_id) DO UPDATE SET text_hash = excluded.text_hash,
             vector_id = excluded.vector_id, model = excluded.model, embedded_at = excluded.embedded_at`.compile(
           db.query,
@@ -515,10 +528,11 @@ async function embedRows(
     } else
       statements.push(
         sql`UPDATE core_embedding_queue SET attempts = attempts + 1 WHERE (object_type, record_id) IN
-        (SELECT json_extract(j.value, '$[0]'), json_extract(j.value, '$[1]')
-         FROM json_each(${JSON.stringify(rows.map((r) => [r.object_type, r.record_id]))}) j)`.compile(
-          db.query,
-        ),
+        (SELECT j.value ->> 0, j.value ->> 1
+         FROM ${jsonRows(
+           db.query,
+           rows.map((r) => [r.object_type, r.record_id]),
+         )})`.compile(db.query),
       );
   }
   if (statements.length) await db.batch(statements);
@@ -572,7 +586,7 @@ export async function backfillEmbeddingQueue(
     .where("key", "=", EMBEDDING_BACKFILL_SETTING)
     .executeTakeFirst();
   const state = setting
-    ? (JSON.parse(setting.value) as { after: number; done: boolean })
+    ? jsonColumnOf<{ after: number; done: boolean }>(db.query, setting.value)
     : { after: 0, done: false };
   if (state.done) return { queued: 0, done: true };
   const objects = listObjects()

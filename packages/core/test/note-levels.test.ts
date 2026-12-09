@@ -4,8 +4,7 @@
 // one at a time, each opening audited. Both are out of every bulk path (timelines of those who may
 // not read them, search, query.sql, exports, the Trash, counts, embeddings, summaries, the audit
 // log an AI reads), no AI actor reads either with any grant, and the audit holds none of the text.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { embeddingTexts } from "../src/ai/embedding.ts";
 import {
@@ -14,7 +13,9 @@ import {
   storeSummaryStatement,
 } from "../src/ai/summaries.ts";
 import { type ActingUser, type Actor, invoke } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { auditRows, context, createUser, db, refusal, unique } from "./helpers.ts";
+import { racingDatabase } from "./racing-database.ts";
 
 let admin: ActingUser;
 let otherAdmin: ActingUser;
@@ -59,13 +60,15 @@ async function log(
 
 /** Every audit row and change that holds `text`, anywhere. */
 async function auditHolding(text: string): Promise<number> {
-  const rows = await env.DB.prepare(
-    `SELECT (SELECT COUNT(*) FROM core_audit WHERE instr(coalesce(input, ''), ?1) > 0
-        OR instr(coalesce(result, ''), ?1) > 0 OR instr(coalesce(error, ''), ?1) > 0)
-      + (SELECT COUNT(*) FROM core_audit_changes WHERE instr(diff, ?1) > 0) AS n`,
-  )
-    .bind(text)
-    .first<{ n: number }>();
+  const find = "strpos";
+  const rows = await rawSql.first<{ n: number }>(
+    // strpos; the JSON columns as their text.
+    `SELECT (SELECT COUNT(*) FROM core_audit WHERE ${find}(coalesce(CAST(input AS text), ''), ?1) > 0
+        OR ${find}(coalesce(CAST(result AS text), ''), ?1) > 0
+        OR ${find}(coalesce(CAST(error AS text), ''), ?1) > 0)
+      + (SELECT COUNT(*) FROM core_audit_changes WHERE ${find}(CAST(diff AS text), ?1) > 0) AS n`,
+    text,
+  );
   return Number(rows?.n ?? 0);
 }
 
@@ -152,11 +155,10 @@ describe("a note kept to a client's coaches", () => {
       const csv = await invoke("export.csv", { object: "activity", maxRows: 1000 }, as(reader));
       expect(csv.csv).not.toContain(word);
     }
-    const docs = await env.DB.prepare(
+    const docs = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_search_docs WHERE object_type = 'activity' AND record_id = ?",
-    )
-      .bind(note)
-      .first<{ n: number }>();
+      note,
+    );
     expect(docs?.n).toBe(0);
   });
 
@@ -165,10 +167,10 @@ describe("a note kept to a client's coaches", () => {
     const rows = await auditRows("activity.listForRecord", carer.id);
     expect(rows.length).toBeGreaterThan(0);
     const last = rows.at(-1) as { result: string; actor: string };
-    expect(JSON.parse(last.result)).toEqual({ notes: [note] });
+    expect(jsonColumn(last.result)).toEqual({ notes: [note] });
     await invoke("activity.get", { id: note }, as(manager));
     const gets = await auditRows("activity.get", manager.id);
-    expect(JSON.parse((gets.at(-1) as { result: string }).result)).toEqual({ notes: [note] });
+    expect(jsonColumn((gets.at(-1) as { result: string }).result)).toEqual({ notes: [note] });
     // A timeline with no such note writes no row: reads by people are not otherwise audited.
     const before = (await auditRows("activity.listForRecord", member.id)).length;
     await timelineIds(member);
@@ -202,9 +204,11 @@ describe("a note kept to a client's coaches", () => {
     const leaver = await createUser("member");
     const theirs = (await log(leaver, "coaches", "Before leaving")).id;
     expect((await timelineIds(leaver)).map((a) => a.id)).toContain(theirs);
-    await env.DB.prepare("UPDATE core_user SET deactivated_at = ? WHERE id = ?")
-      .bind(new Date().toISOString(), leaver.id)
-      .run();
+    await rawSql.run(
+      "UPDATE core_user SET deactivated_at = ? WHERE id = ?",
+      new Date().toISOString(),
+      leaver.id,
+    );
     expect((await timelineIds(leaver)).map((a) => a.id)).not.toContain(theirs);
   });
 });
@@ -237,7 +241,7 @@ describe("a sensitive note", () => {
       expect(opened.body).toContain(word);
       expect(opened.locked).toBeUndefined();
       const rows = await auditRows("note.open", reader.id);
-      expect(JSON.parse((rows.at(-1) as { result: string }).result)).toEqual({ notes: [note] });
+      expect(jsonColumn((rows.at(-1) as { result: string }).result)).toEqual({ notes: [note] });
     }
     expect(await auditHolding(word)).toBe(0);
   });
@@ -251,9 +255,9 @@ describe("a sensitive note", () => {
       expect((await refusal(invoke("note.open", { id: note }, as(reader)))).code).toBe("not_found");
     }
     const counted = await invoke("record.count", { object: "activity" }, as(admin));
-    const staff = await env.DB.prepare(
+    const staff = await rawSql.first<{ n: number }>(
       "SELECT COUNT(*) AS n FROM core_activity WHERE deleted_at IS NULL AND private_to IS NULL AND level = 'staff'",
-    ).first<{ n: number }>();
+    );
     expect(counted.count).toBe(staff?.n);
   });
 
@@ -456,38 +460,8 @@ describe("the notes permissions", () => {
   });
 });
 
-/** What one call ran on D1: each statement's bound variables. */
-let ran: number[] = [];
-const counted = new Proxy(env.DB, {
-  get(target, key) {
-    if (key === "prepare") {
-      return (query: string) => {
-        const statement = target.prepare(query);
-        return new Proxy(statement, {
-          get(inner, name) {
-            if (name === "bind") {
-              return (...values: unknown[]) => {
-                ran.push(values.length);
-                return inner.bind(...values);
-              };
-            }
-            const value = Reflect.get(inner, name);
-            if (typeof value === "function") {
-              if (name === "all" || name === "first" || name === "run" || name === "raw") {
-                ran.push(0);
-              }
-              return value.bind(inner);
-            }
-            return value;
-          },
-        });
-      };
-    }
-    const value = Reflect.get(target, key);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const countedDb = createCrmDb(counted);
+/** What one call runs, on either database: each statement's bound variables. */
+const meter = meterDatabase();
 
 describe("the timeline read with the note scope, in a bounded number of statements", () => {
   it("does not grow with the notes on the page", async () => {
@@ -513,13 +487,13 @@ describe("the timeline read with the note scope, in a bounded number of statemen
           as(admin),
         );
       }
-      ran = [];
+      meter.reset();
       await invoke(
         "activity.listForRecord",
         { object: "person", recordId: busy, limit: 100 },
-        { ...as(carer), db: countedDb },
+        { ...as(carer), db: meter.db },
       );
-      counts.push(ran);
+      counts.push([...meter.bound]);
     }
     const [small, large] = counts as [number[], number[]];
     expect(large.length).toBe(small.length);
@@ -580,17 +554,16 @@ describe("copies of a kept note's text", () => {
     const note = (await log(author, "staff", "Embedded once")).id;
     const queued = async () =>
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT COUNT(*) AS n FROM core_embedding_queue WHERE object_type = 'activity' AND record_id = ?",
+          note,
         )
-          .bind(note)
-          .first<{ n: number }>()
       )?.n;
-    await env.DB.prepare("DELETE FROM core_embedding_queue WHERE record_id = ?").bind(note).run();
+    await rawSql.run("DELETE FROM core_embedding_queue WHERE record_id = ?", note);
     await invoke("activity.update", { id: note, level: "coaches" }, as(author));
     expect(await queued()).toBe(1);
     expect((await embeddingTexts(db.query, "activity", [note])).size).toBe(0);
-    await env.DB.prepare("DELETE FROM core_embedding_queue WHERE record_id = ?").bind(note).run();
+    await rawSql.run("DELETE FROM core_embedding_queue WHERE record_id = ?", note);
     await invoke("activity.update", { id: note, level: "staff" }, as(admin));
     expect(await queued()).toBe(1);
     expect((await embeddingTexts(db.query, "activity", [note])).size).toBe(1);
@@ -603,13 +576,12 @@ describe("copies of a kept note's text", () => {
     expect(await auditHolding(word)).toBeGreaterThan(0);
     await invoke("activity.update", { id: note, level: "coaches" }, as(author));
     expect(await auditHolding(word)).toBe(0);
-    const marks = await env.DB.prepare(
+    const marks = await rawSql.all<{ operation: string }>(
       "SELECT operation FROM core_audit_redactions WHERE record_id = ?",
-    )
-      .bind(note)
-      .all<{ operation: string }>();
-    expect(marks.results.length).toBeGreaterThan(0);
-    expect(new Set(marks.results.map((m) => m.operation))).toEqual(new Set(["activity.update"]));
+      note,
+    );
+    expect(marks.length).toBeGreaterThan(0);
+    expect(new Set(marks.map((m) => m.operation))).toEqual(new Set(["activity.update"]));
   });
 });
 
@@ -645,32 +617,23 @@ describe("a note's level changed meanwhile", () => {
   it("fails a change planned from the old level whole", async () => {
     const note = (await log(author, "coaches", "Racing")).id;
     // The author's edit reads the note at `coaches`; an admin raises it before the edit commits.
-    const racing = new Proxy(env.DB, {
-      get(target, key) {
-        if (key === "batch") {
-          return async (statements: D1PreparedStatement[]) => {
-            await target
-              .prepare("UPDATE core_activity SET level = 'sensitive' WHERE id = ?")
-              .bind(note)
-              .run();
-            return target.batch(statements);
-          };
-        }
-        const value = Reflect.get(target, key);
-        return typeof value === "function" ? value.bind(target) : value;
-      },
+    const racing = racingDatabase(db, {
+      beforeBatch: () =>
+        rawSql.run("UPDATE core_activity SET level = 'sensitive' WHERE id = ?", note),
     });
     const stale = await refusal(
       invoke(
         "activity.update",
         { id: note, body: "Edited from the old read" },
-        { ...as(author), db: createCrmDb(racing) },
+        { ...as(author), db: racing.db },
       ),
     );
+    expect(racing.fired).toBe(true);
     expect(stale.details?.rule).toBe("note_changed");
-    const row = await env.DB.prepare("SELECT level, body FROM core_activity WHERE id = ?")
-      .bind(note)
-      .first<{ level: string; body: string }>();
+    const row = await rawSql.first<{ level: string; body: string }>(
+      "SELECT level, body FROM core_activity WHERE id = ?",
+      note,
+    );
     expect(row).toEqual({ level: "sensitive", body: "Racing" });
   });
 });

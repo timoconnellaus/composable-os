@@ -6,7 +6,7 @@
 // series' generation leaves a clashing date uncovered and a series change that would double-book
 // is refused whole, naming the dates. Writes answer their warnings, which the audit row records,
 // and staffing.check gives the same answer first. Every clock is injected.
-import { env } from "cloudflare:workers";
+import { jsonColumn } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -25,8 +25,18 @@ import {
   regularOverlaps,
   runRecurringDue,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { auditRows, context, createUser, db, setPreset } from "./helpers.ts";
+import { upsertSql } from "./replace-shapes.ts";
+
+/** The triggers on two tables by name, in code-unit order: SQLite's catalogue, or Postgres's. */
+const triggersOn = (a: string, b: string) =>
+  rawSql.all<{ name: string }>(
+    'SELECT name FROM (SELECT DISTINCT t.tgname AS name FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid WHERE NOT t.tgisinternal AND c.relnamespace = current_schema()::regnamespace AND c.relname IN (?, ?)) AS n ORDER BY name COLLATE "C"',
+    a,
+    b,
+  );
 
 const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((value) => ({
   value,
@@ -201,11 +211,15 @@ async function coach(name = "Coach") {
 }
 
 async function claims(account: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{
+    object_type: string;
+    record_id: string;
+    starts: number;
+    ends: number;
+  }>(
     "SELECT object_type, record_id, starts, ends FROM core_staff_time WHERE account_id = ? ORDER BY starts",
-  )
-    .bind(account)
-    .all<{ object_type: string; record_id: string; starts: number; ends: number }>();
+    account,
+  );
   return results;
 }
 
@@ -256,11 +270,7 @@ describe("the declaration", () => {
   });
 
   it("builds the triggers and the person's index on the object's tables", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND (tbl_name = ? OR tbl_name = ?) ORDER BY name",
-    )
-      .bind(table(KLASS), table(COACH))
-      .all<{ name: string }>();
+    const results = await triggersOn(table(KLASS), table(COACH));
     expect(results.map((r) => r.name)).toEqual(
       [
         `${table(COACH)}__staffs_${table(KLASS)}_del`,
@@ -530,10 +540,7 @@ describe("every statement shape", () => {
     });
     return { user, a: a.id as string, b: b.id as string };
   }
-  const run = (sql: string, ...binds: unknown[]) =>
-    env.DB.prepare(sql)
-      .bind(...binds)
-      .run();
+  const run = (sql: string, ...binds: unknown[]) => rawSql.run(sql, ...binds);
   const failsDoubleBooked = (p: Promise<unknown>) =>
     expect(p).rejects.toThrow(/core_staff_double_booked/);
 
@@ -550,12 +557,17 @@ describe("every statement shape", () => {
     );
     // UPDATE OR REPLACE.
     await failsDoubleBooked(
-      run(`UPDATE OR REPLACE ${T} SET ${starts} = ? WHERE id = ?`, at("08", "06:30"), b),
+      run(`UPDATE ${T} SET ${starts} = ? WHERE id = ?`, at("08", "06:30"), b),
     );
     // INSERT OR REPLACE over an existing row.
     await failsDoubleBooked(
       run(
-        `INSERT OR REPLACE INTO ${T} (id, created_at, updated_at, ${staff}, ${starts}, ${ends}, ${state}) VALUES (?, ?, ?, ?, ?, ?, 'scheduled')`,
+        upsertSql(
+          T,
+          ["id", "created_at", "updated_at", staff, starts, ends, state],
+          ["id"],
+          "VALUES (?, ?, ?, ?, ?, ?, 'scheduled')",
+        ),
         b,
         NOW,
         NOW,
@@ -617,7 +629,12 @@ describe("every statement shape", () => {
     );
     await failsDoubleBooked(
       run(
-        "INSERT OR REPLACE INTO core_staff_time (object_type, record_id, account_id, starts, ends) VALUES (?, ?, ?, ?, ?)",
+        upsertSql(
+          "core_staff_time",
+          ["object_type", "record_id", "account_id", "starts", "ends"],
+          ["object_type", "record_id"],
+          "VALUES (?, ?, ?, ?, ?)",
+        ),
         DUTY,
         b,
         user.id,
@@ -637,7 +654,7 @@ describe("every statement shape", () => {
     );
     await failsDoubleBooked(
       run(
-        "UPDATE OR REPLACE core_staff_time SET starts = ? WHERE object_type = ? AND record_id = ?",
+        "UPDATE core_staff_time SET starts = ? WHERE object_type = ? AND record_id = ?",
         s,
         DUTY,
         b,
@@ -683,7 +700,12 @@ describe("every statement shape", () => {
     );
     await failsDoubleBooked(
       run(
-        `INSERT OR REPLACE INTO ${C} (id, created_at, updated_at, name, ${userColumn}) VALUES (?, ?, ?, 'Mo', ?)`,
+        upsertSql(
+          C,
+          ["id", "created_at", "updated_at", "name", userColumn],
+          ["id"],
+          "VALUES (?, ?, ?, 'Mo', ?)",
+        ),
         profile,
         NOW,
         NOW,
@@ -745,11 +767,10 @@ describe("patterns", () => {
       ["2026-06-08", null],
       ["2026-06-15", profile],
     ]);
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{ field: string }>(
       "SELECT field FROM core_recurrence_exception WHERE record_id = ?",
-    )
-      .bind(made[1]?.id)
-      .all<{ field: string }>();
+      made[1]?.id,
+    );
     expect(results).toEqual([{ field: "coach" }]);
     expect(await claims(user.id)).toHaveLength(3); // Two classes and the duty.
   });
@@ -810,20 +831,26 @@ describe("warnings", () => {
     return (await create(KIND, { name })).id as string;
   }
   async function qualify(account: string, kindId: string) {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_staff_qualification (account_id, kind_object, kind_record, set_by, set_at) VALUES (?, ?, ?, ?, ?)",
-    )
-      .bind(account, KIND, kindId, admin.id, NOW)
-      .run();
+      account,
+      KIND,
+      kindId,
+      admin.id,
+      NOW,
+    );
   }
   async function away(account: string, values: Record<string, string | null>) {
     const id = `away${Math.random().toString(36).slice(2)}`;
     const columns = Object.keys(values);
-    await env.DB.prepare(
+    await rawSql.run(
       `INSERT INTO core_staff_away (id, account_id, set_by, set_at, ${columns.join(", ")}) VALUES (?, ?, ?, ?, ${columns.map(() => "?").join(", ")})`,
-    )
-      .bind(id, account, admin.id, NOW, ...Object.values(values))
-      .run();
+      id,
+      account,
+      admin.id,
+      NOW,
+      ...Object.values(values),
+    );
   }
   const codes = (record: { warnings?: { code: string }[] }) =>
     (record.warnings ?? []).map((w) => w.code).sort();
@@ -872,7 +899,7 @@ describe("warnings", () => {
     });
     expect(later.warnings).toBeUndefined();
     const rows = await auditRows("record.update", admin.id);
-    const summary = JSON.parse(String(rows.at(-1)?.result)) as {
+    const summary = jsonColumn(rows.at(-1)?.result) as {
       records: { id: string; warnings?: { code: string }[] }[];
     };
     expect(summary.records[0]).toMatchObject({ id: made.id, warnings: [{ code: "uncovered" }] });
@@ -942,9 +969,11 @@ describe("warnings", () => {
       endsAt: at("14", "08:00"),
     });
     await expect(
-      env.DB.prepare(`UPDATE ${table(DUTY)} SET ${column(DUTY, "endsAt")} = ? WHERE id = ?`)
-        .bind(at("14", "07:00"), duty.id)
-        .run(),
+      rawSql.run(
+        `UPDATE ${table(DUTY)} SET ${column(DUTY, "endsAt")} = ? WHERE id = ?`,
+        at("14", "07:00"),
+        duty.id,
+      ),
     ).rejects.toThrow(/core_staff_time_backwards/);
     // Cancelled, it is no shift: its times are not checked.
     await update(DUTY, duty.id as string, { state: "cancelled" });
@@ -976,12 +1005,14 @@ describe("warnings", () => {
       endsAt: at("16", "10:00"),
     });
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         `UPDATE ${table(DUTY)} SET ${column(DUTY, "startsAt")} = ?, ${column(DUTY, "endsAt")} = ? WHERE id = ?`,
-      )
-        .bind(at("16", "07:10"), "2026-06-16T09:75Z", duty.id)
-        .run(),
-    ).rejects.toThrow(/core_staff_time_unreadable/);
+        at("16", "07:10"),
+        "2026-06-16T09:75Z",
+        duty.id,
+      ),
+      // On Postgres the column's type refuses the value before the trigger reads it.
+    ).rejects.toThrow(/core_staff_time_unreadable|date\/time field value out of range/);
     expect(await claims(user.id)).toHaveLength(2);
   });
 
@@ -1031,17 +1062,17 @@ describe("warnings", () => {
       startsAt: at("13", "06:30"),
       endsAt: at("13", "07:30"),
     });
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', '{}', ?, ?, ?)",
-    )
-      .bind(ext, admin.id, NOW, NOW)
-      .run();
+      ext,
+      admin.id,
+      NOW,
+      NOW,
+    );
     // As in the runtime: the run's calls act as the extension's account, for the admin who called
     // the tool (`calledBy`): the admin, a rosterer, learns that the person is away.
     const extAccount = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-      .bind(extAccount.id)
-      .run();
+    await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extAccount.id);
     const tool = context(extAccount, {
       actor: "extension",
       clock: () => new Date(NOW),
@@ -1116,20 +1147,16 @@ describe("installing over records that already clash", () => {
     );
     expect((await claims(user.id)).map((c) => c.record_id)).toEqual([one.id]);
     // A claim a raw REPLACE left behind (its row gone) is healed by the next reconcile.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_staff_time (object_type, record_id, account_id, starts, ends) VALUES (?, 'gone', ?, 1, 2)",
-    )
-      .bind(`${id}.klass`, user.id)
-      .run();
+      `${id}.klass`,
+      user.id,
+    );
     await reconcile(roster(id), later);
     expect((await claims(user.id)).map((c) => c.record_id)).toEqual([one.id]);
     await reconcile(roster(id, { staffed: false }), later);
     expect(await claims(user.id)).toEqual([]);
-    const { results } = await env.DB.prepare(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' AND (tbl_name = ? OR tbl_name = ?)",
-    )
-      .bind(`x_${id}_klass`, `x_${id}_coach`)
-      .all();
+    const results = await triggersOn(`x_${id}_klass`, `x_${id}_coach`);
     expect(results).toEqual([]);
   });
 
@@ -1142,21 +1169,19 @@ describe("installing over records that already clash", () => {
     } as unknown as ExtensionHost;
     const results = await installShippedExtensions({ db, host });
     expect(results).toEqual([expect.objectContaining({ id: "stfbroken", outcome: "failed" })]);
-    const { results: notes } = await env.DB.prepare(
+    const notes = await rawSql.all<{ title: string; body: string }>(
       "SELECT title, body FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE 'shipped-install-failed:stfbroken:%'",
-    )
-      .bind(admin.id)
-      .all<{ title: string; body: string }>();
+      admin.id,
+    );
     expect(notes).toEqual([
       expect.objectContaining({ body: expect.stringContaining("keeps running as it was") }),
     ]);
     // Once per release: a second boot does not tell them again.
     await installShippedExtensions({ db, host });
-    const { results: again } = await env.DB.prepare(
+    const again = await rawSql.all(
       "SELECT 1 FROM core_notifications WHERE user_id = ? AND dedupe_key LIKE 'shipped-install-failed:stfbroken:%'",
-    )
-      .bind(admin.id)
-      .all();
+      admin.id,
+    );
     expect(again).toHaveLength(1);
   });
 });

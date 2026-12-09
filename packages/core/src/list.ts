@@ -99,9 +99,25 @@ export function resolveSort(
   return { sort: resolved, field: field as FieldDefinition & { column: string } };
 }
 
-function sortExpression(field: FieldDefinition & { column: string }, alias: string) {
+/**
+ * The sort column: text without case, through lower() (Postgres has no NOCASE; core's columns are
+ * `COLLATE "C"`, so lower() orders by code unit).
+ */
+export function sortExpression(
+  field: FieldDefinition & { column: string },
+  alias: string,
+): RawBuilder<unknown> {
   const ref = sql.ref(`${alias}.${field.column}`);
-  return field.type === "text" ? sql`${ref} COLLATE NOCASE` : ref;
+  if (field.type !== "text") return sql`${ref}`;
+  return sql`lower(${ref})`;
+}
+
+/** A cursor's value as `sortExpression` compares it. */
+function sortValue(
+  field: FieldDefinition & { column: string },
+  value: string | number,
+): RawBuilder<unknown> {
+  return field.type === "text" ? sql`lower(${value})` : sql`${value}`;
 }
 
 /** Keyset condition for "rows after the cursor" in (sort column, id) order. SQLite sorts NULLs
@@ -112,6 +128,7 @@ function afterCursor(
   cursor: CursorPayload,
 ): RawBuilder<SqlBool> {
   const col = sortExpression(field, alias);
+  const v = cursor.v === null ? null : sortValue(field, cursor.v);
   const raw = sql.ref(`${alias}.${field.column}`);
   const id = sql.ref(`${alias}.id`);
   if (field.name === "id") {
@@ -122,11 +139,11 @@ function afterCursor(
   if (cursor.d === "asc") {
     return cursor.v === null
       ? sql<SqlBool>`((${raw} IS NULL AND ${id} > ${cursor.id}) OR ${raw} IS NOT NULL)`
-      : sql<SqlBool>`(${col} > ${cursor.v} OR (${col} = ${cursor.v} AND ${id} > ${cursor.id}))`;
+      : sql<SqlBool>`(${col} > ${v} OR (${col} = ${v} AND ${id} > ${cursor.id}))`;
   }
   return cursor.v === null
     ? sql<SqlBool>`(${raw} IS NULL AND ${id} < ${cursor.id})`
-    : sql<SqlBool>`(${col} < ${cursor.v} OR ${raw} IS NULL OR (${col} = ${cursor.v} AND ${id} < ${cursor.id}))`;
+    : sql<SqlBool>`(${col} < ${v} OR ${raw} IS NULL OR (${col} = ${v} AND ${id} < ${cursor.id}))`;
 }
 
 export interface ListPage<Row> {
@@ -209,9 +226,17 @@ export async function pageQuery<DB, TB extends keyof DB, Row extends { id: strin
   const { sort, field } = resolveSort(object, input.sort);
   let q = query;
   if (input.filter) q = q.where(compileFilter(object, input.filter, alias));
-  if (input.cursor) q = q.where(afterCursor(field, alias, decodeCursor(input.cursor, sort)));
+  if (input.cursor) {
+    q = q.where(afterCursor(field, alias, decodeCursor(input.cursor, sort)));
+  }
   const direction = sql.raw(sort.direction === "asc" ? "ASC" : "DESC");
-  if (field.name !== "id") q = q.orderBy(sql`${sortExpression(field, alias)} ${direction}`);
+  if (field.name !== "id") {
+    // SQLite's NULL order (first ascending, last descending), which the cursor follows, said
+    // outright where it is not the default (Postgres sorts NULLs last ascending). Kept as
+    // SQLite ordered them.
+    const nulls = sql.raw(sort.direction === "asc" ? " NULLS FIRST" : " NULLS LAST");
+    q = q.orderBy(sql`${sortExpression(field, alias)} ${direction}${nulls}`);
+  }
   q = q.orderBy(sql`${sql.ref(`${alias}.id`)} ${direction}`);
 
   const limit = input.limit ?? LIST_DEFAULT_LIMIT;

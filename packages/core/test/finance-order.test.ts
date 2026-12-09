@@ -1,11 +1,11 @@
 // Stage 52 step 1, the review of PR #337 (ADR 0790's amendment): months close and reopen in order
 // for every writer, not only in the handlers' reads. A close and a reopen racing each other, either
 // way round; two reopens at once; a reopen's reason erased with its person. Every clock injected.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { closePlan, periodBook } from "../src/finance/close.ts";
 import { rangeOf } from "../src/finance/periods.ts";
 import { type ActingUser, invokeByName, newId } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 
 const call = <T>(name: string, input: unknown, user: ActingUser, now: string) =>
@@ -21,19 +21,18 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 const latest = async (month: string) =>
-  (await env.DB.prepare(
+  (await rawSql.first<{ state: string; version: number }>(
     "SELECT state, version FROM core_finance_period WHERE month = ? ORDER BY version DESC LIMIT 1",
-  )
-    .bind(month)
-    .first<{ state: string; version: number }>()) ?? null;
+    month,
+  )) ?? null;
 
 const JUNE = "2033-06-02T00:00:00.000Z";
 
@@ -71,11 +70,10 @@ describe("months close and reopen in order, for every writer", () => {
     // The reopen read no later month closed; May is closed; the reopen's write arrives.
     await call("finance.close", { month: "2033-05" }, admin, JUNE);
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_finance_period SET state = 'reopened', reopened_by = ?, reopened_at = 'now', reopen_reason = 'x' WHERE month = '2033-04' AND state = 'closed'",
-      )
-        .bind(admin.id)
-        .run(),
+        admin.id,
+      ),
     ).rejects.toThrow(/core_finance_period_order/);
     // And a month is not closed while a later one is.
     await call("finance.reopen", { month: "2033-05", reason: "x" }, admin, JUNE);
@@ -83,9 +81,9 @@ describe("months close and reopen in order, for every writer", () => {
     await call("finance.close", { month: "2033-04" }, admin, JUNE);
     await call("finance.close", { month: "2033-05" }, admin, JUNE);
     await expect(
-      env.DB.prepare(
-        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_z', '2033-04', '2033-04-01', '2033-04-30', 'UTC', 1, 2, 9, 'closing', 'x', 'x', 0, 0, 0)",
-      ).run(),
+      rawSql.run(
+        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_z', '2033-04', '2033-04-01', '2033-04-30', 'UTC', 1, 2, 9, 'closing', 'x', '2030-01-01T00:00:00.000Z', 0, 0, 0)",
+      ),
     ).rejects.toThrow(/core_finance_period_(order|held)/);
   });
 
@@ -151,20 +149,20 @@ describe("months close and reopen in order, for every writer", () => {
     );
     // Only the reason, and only to the erased mark.
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_finance_period SET reopen_reason = 'Something else' WHERE month = '2033-05' AND state = 'reopened'",
-      ).run(),
+      ),
     ).rejects.toThrow(/core_finance_period_fixed/);
     await expect(
-      env.DB.prepare(
+      rawSql.run(
         "UPDATE core_finance_period SET reopen_reason = '[erased]', zone = 'Europe/London' WHERE month = '2033-05' AND state = 'reopened'",
-      ).run(),
+      ),
     ).rejects.toThrow(/core_finance_period_fixed/);
     await call("person.erase", { id: person.id }, admin, aug);
-    const reasons = await env.DB.prepare(
+    const reasons = await rawSql.all<{ reopen_reason: string }>(
       "SELECT reopen_reason FROM core_finance_period WHERE month = '2033-05' AND state = 'reopened' ORDER BY version",
-    ).all<{ reopen_reason: string }>();
-    expect(reasons.results.at(-1)?.reopen_reason).toBe("[erased]");
-    for (const r of reasons.results) expect(r.reopen_reason).not.toContain("quill.example");
+    );
+    expect(reasons.at(-1)?.reopen_reason).toBe("[erased]");
+    for (const r of reasons) expect(r.reopen_reason).not.toContain("quill.example");
   });
 });

@@ -12,7 +12,7 @@
 //
 // A check reserves its guess before the code is looked up, in one statement (`wrong = wrong + 1
 // ... RETURNING`), so parallel guesses cannot overshoot; a right code gives the reservation back.
-// So every check is one write, and a wrong one a second (the host-wide count). This is D1, so it
+// So every check is one write, and a wrong one a second (the host-wide count). This is the database, so it
 // holds when the rate limiting binding is down.
 //
 // A row's key is a SHA-256 of who (an account id, or an address's key: already a keyed hash, so
@@ -140,7 +140,8 @@ export function guessCounter(
         INSERT INTO core_wrong_guess (guess_key, window_start, wrong, locked_until)
         VALUES (${mine.key}, ${quarter}, 1, NULL)
         ON CONFLICT (guess_key) DO UPDATE SET
-          wrong = CASE WHEN window_start = excluded.window_start THEN wrong + 1 ELSE 1 END,
+          wrong = CASE WHEN core_wrong_guess.window_start = excluded.window_start
+            THEN core_wrong_guess.wrong + 1 ELSE 1 END,
           window_start = excluded.window_start
         RETURNING wrong, locked_until`.execute(db.query);
       reserved = true;
@@ -168,7 +169,7 @@ export function guessCounter(
     async wrong() {
       const row = await sql<{ wrong: number }>`
         INSERT INTO core_wrong_guess (guess_key, window_start, wrong) VALUES (${hostKey}, ${hour}, 1)
-        ON CONFLICT (guess_key) DO UPDATE SET wrong = wrong + 1
+        ON CONFLICT (guess_key) DO UPDATE SET wrong = core_wrong_guess.wrong + 1
         RETURNING wrong`.execute(db.query);
       if (row.rows[0]?.wrong === HOST_WRONG_CODES_PER_HOUR) {
         await tellAdmins(

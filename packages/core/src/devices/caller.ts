@@ -18,6 +18,7 @@
 // arguments it shows (`showing_args`), or the read of a view running over it (`over_view` with
 // `over_args`, migration 1880): the one place the input is looked at, compared as canonical
 // JSON before it is parsed. Whether staff or the screen itself chose the view does not matter here.
+import { jsonColumn } from "@composable-os/db";
 import type { Compilable } from "kysely";
 import { ForbiddenError } from "../errors.ts";
 import type { AnyOperation } from "../operation.ts";
@@ -94,7 +95,7 @@ export async function resolveDeviceCall(
         reaches =
           view !== null &&
           view.read === op.name &&
-          canonicalJson(rawInput ?? {}) === canonicalJson(JSON.parse(args));
+          canonicalJson(rawInput ?? {}) === canonicalJson(jsonColumn(args));
       }
     }
     if (!reaches) return { refused: outsideShowing(op.name), deviceId: device.id };

@@ -6,6 +6,7 @@
 // (packages/core/test/fixtures/boxoffice): its ticket type declares `sellable` (stage 27, ADR
 // 0435), so the paid order grants a ticket per place, and the refund voids them. As a runtime
 // extension it is refused; it is reconciled as a shipped one would be.
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -14,11 +15,13 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { manifestSchema, toManifest } from "@composable-os/sdk";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import boxOfficeExtension from "../../../packages/core/test/fixtures/boxoffice/index.ts";
 import courseExtension from "../../../packages/core/test/fixtures/onlinecourse/index.ts";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, install, unique } from "./helpers.ts";
 
 const boxOffice = Object.values(
@@ -43,11 +46,10 @@ const TICKET = `${ext}.ticket`;
 
 /** The tickets an order granted, as staff read them. */
 async function ticketsOf(orderId: string) {
-  const { results } = await env.DB.prepare(
+  const results = await rawSql.all<{ record_id: string }>(
     "SELECT record_id FROM core_order_grant WHERE order_id = ? ORDER BY record_id",
-  )
-    .bind(orderId)
-    .all<{ record_id: string }>();
+    orderId,
+  );
   return Promise.all(
     results.map(
       async (row) =>
@@ -190,12 +192,11 @@ describe("paid only by the provider's verified webhook (criterion 4)", () => {
 
     // Paying again (a replayed delivery) is acknowledged and changes nothing.
     await pay(checkout.url);
-    const payments = await env.DB.prepare(
+    const payments = await rawSql.all(
       "SELECT outcome FROM core_order_payment WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .all();
-    expect(payments.results).toEqual([{ outcome: "applied" }]);
+      order.id,
+    );
+    expect(payments).toEqual([{ outcome: "applied" }]);
     expect((await view(order.id, order.token)).paid).toBe(9000);
     // The paid order granted one ticket per place (stage 27), each with its own code, once.
     const tickets = await ticketsOf(order.id);
@@ -256,11 +257,10 @@ describe("refunds (criterion 8)", () => {
       async () => expect((await view(order.id, order.token)).state).toBe("refunded"),
       { timeout: 15_000 },
     );
-    const refund = await env.DB.prepare(
+    const refund = await rawSql.first(
       "SELECT status, amount FROM core_order_refund WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .first();
+      order.id,
+    );
     expect(refund).toEqual({ status: "confirmed", amount: 9000 });
     // Refunded in full: what it granted is void (stage 27).
     expect((await ticketsOf(order.id)).map((t) => t.state)).toEqual(["void", "void"]);
@@ -304,9 +304,10 @@ describe("tax at checkout through the fake provider (stage 42 criteria 11 and 12
 
   const taxLinesOf = async (orderId: string) =>
     (
-      await env.DB.prepare("SELECT tax_lines FROM core_order_checkout WHERE order_id = ?")
-        .bind(orderId)
-        .first<{ tax_lines: string | null }>()
+      await rawSql.first<{ tax_lines: string | null }>(
+        "SELECT tax_lines FROM core_order_checkout WHERE order_id = ?",
+        orderId,
+      )
     )?.tax_lines;
 
   beforeAll(async () => {
@@ -341,11 +342,10 @@ describe("tax at checkout through the fake provider (stage 42 criteria 11 and 12
     await vi.waitFor(async () => expect((await view(order.id, order.token)).state).toBe("paid"), {
       timeout: 15_000,
     });
-    const row = await env.DB.prepare(
+    const row = await rawSql.first(
       "SELECT tax_amount, tax_country FROM core_order_payment WHERE order_id = ?",
-    )
-      .bind(order.id)
-      .first();
+      order.id,
+    );
     expect(row).toEqual({ tax_amount: null, tax_country: null });
   });
 
@@ -358,7 +358,7 @@ describe("tax at checkout through the fake provider (stage 42 criteria 11 and 12
     const { order, checkout } = await buyCourse();
     expect(order.total).toBe(9900);
     expect(checkout.amount).toBe(9900);
-    expect(JSON.parse((await taxLinesOf(order.id)) ?? "null")).toEqual([
+    expect(jsonColumn((await taxLinesOf(order.id)) ?? "null")).toEqual([
       expect.objectContaining({ amount: 9900, taxCode: "txcd_20060158", name: "Mobility" }),
     ]);
     const page = await (await runner.gatekeeperFetch("payments", new Request(checkout.url))).text();

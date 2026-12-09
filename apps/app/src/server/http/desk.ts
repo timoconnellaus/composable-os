@@ -60,7 +60,6 @@ import {
   readBounded,
   ValidationError,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { type DeskEnv, deskOrigin } from "../desk.ts";
 import { DESK_LIVE_PATH, type LiveEnv, liveSignerFor, liveSocket } from "../live/index.ts";
 import { type SupportEnv, supportPrincipal } from "../support.ts";
@@ -260,7 +259,7 @@ export async function handleDesk(
     };
     const ctx = await outsideContext(
       env,
-      createCrmDb(env.DB),
+      env.DB,
       PUBLIC,
       null,
       await connectionAddress(request, env),

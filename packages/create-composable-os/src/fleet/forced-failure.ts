@@ -1,11 +1,17 @@
 // A failure forced on purpose, for the staging check only (.github/workflows/fleet-staging-check.yml):
 // it proves on real Cloudflare that a failed update is undone. `COS_FLEET_FORCE_FAILURE` is one of
+// these, or both joined by a comma (`migration:<client>,smoke`):
 //
 //   migration:<client>   that client's migrate call of `cos fleet upgrade` also carries one more
-//                        migration, which fails inside its database (the others are restored and
-//                        nothing is uploaded, as for any failed migration)
+//                        migration, which fails inside its database (that client is
+//                        left as it was, paused,
+//                        and the others go on)
 //   smoke                the smoke check of `cos fleet upgrade` fails after the upload (the previous
-//                        Workers are uploaded again and every client restored)
+//                        Workers are uploaded again; the migrations stay)
+//
+// Both at once is the check on Postgres (stage 67 step 13): one client left behind while the other
+// is migrated, and the release not taken, so a second upgrade to the same release brings the
+// client left behind across (an upgrade to the release installed does nothing).
 //
 // cos refuses the variable, with nothing done, anywhere but a staging fleet of the check's throwaway
 // product, inside that workflow's run on GitHub Actions: it is never a switch a live host, a real
@@ -24,7 +30,8 @@ export const FORCED_MIGRATION: Migration = {
   queries: ["INSERT INTO staging_check_forced_failure_no_such_table VALUES (1)"],
 };
 
-export type ForcedFailure = { kind: "migration"; client: string } | { kind: "smoke" } | null;
+/** What a run is made to fail: a client's migration, the smoke check, or both. */
+export type ForcedFailure = { migration: string | null; smoke: boolean } | null;
 
 /**
  * The failure the environment forces, or null when it forces none. Throws, before anything is
@@ -52,10 +59,14 @@ export function forcedFailure(
   ) {
     refuse(`it is not a run of ${STAGING_CHECK_WORKFLOW}`);
   }
-  if (value === "smoke") return { kind: "smoke" };
-  const match = /^migration:([a-z0-9][a-z0-9-]*)$/.exec(value);
-  if (!match) return refuse("its value is migration:<client> or smoke");
-  return { kind: "migration", client: match[1] as string };
+  const forced: { migration: string | null; smoke: boolean } = { migration: null, smoke: false };
+  for (const item of value.split(",").map((part) => part.trim())) {
+    const match = /^migration:([a-z0-9][a-z0-9-]*)$/.exec(item);
+    if (item === "smoke" && !forced.smoke) forced.smoke = true;
+    else if (match && forced.migration === null) forced.migration = match[1] as string;
+    else return refuse("its value is migration:<client>, smoke, or both joined by a comma");
+  }
+  return forced;
 }
 
 /** `operator` with the forced migration added to `client`'s migrate calls. */

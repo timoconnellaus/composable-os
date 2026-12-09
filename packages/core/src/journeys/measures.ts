@@ -15,7 +15,7 @@
 // Merge adds the duplicate's tallies to the survivor's and keeps the later answer, then deletes the
 // duplicate's rows in the same batch, so nothing is counted twice. Erase deletes a Person's rows.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, jsonColumnOf, jsonRows, typed } from "@composable-os/db";
 import type { Answers, Questions } from "@composable-os/sdk";
 import { journeySignalFires, journeySignalLeaves } from "@composable-os/sdk";
 import { type CompiledQuery, type Kysely, sql } from "kysely";
@@ -110,7 +110,7 @@ async function businessZone(db: Kysely<CoreDatabase>): Promise<string> {
     .select("value")
     .where("key", "=", ORG_TIMEZONE_SETTING)
     .executeTakeFirst();
-  const zone = row ? (JSON.parse(row.value) as unknown) : null;
+  const zone = row ? jsonColumnOf(db, row.value) : null;
   return typeof zone === "string" && isTimezone(zone) ? zone : "UTC";
 }
 
@@ -140,21 +140,24 @@ export async function tallyStatements(
   );
   return [
     sql`WITH r (p, s, day, d) AS (
-        SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'),
-          json_extract(value, '$[2]'), json_extract(value, '$[3]')
-        FROM json_each(${json})),
+        SELECT j.value ->> 0, j.value ->> 1, ${sql`CAST(j.value ->> 2 AS date)`}, CAST(j.value ->> 3 AS bigint)
+        FROM ${jsonRows(db, json)}),
       x (p, s, d, day) AS (
         SELECT p, s, d, coalesce(day, (SELECT max(t.day) FROM core_person_tally t
           WHERE t.person_id = r.p AND t.signal = r.s AND t.n > 0)) FROM r)
       INSERT INTO core_person_tally (person_id, signal, day, n, bulk)
-      SELECT p, s, day, d, CASE WHEN d > 0 THEN d * ${info.bulk ? 1 : 0} ELSE 0 END
+      SELECT p, s, day, d, CASE WHEN d > 0 THEN d * ${sql.raw(info.bulk ? "1" : "0")} ELSE 0 END
       FROM x WHERE day IS NOT NULL AND (d > 0 OR EXISTS (SELECT 1 FROM core_person_tally t
         WHERE t.person_id = x.p AND t.signal = x.s AND t.day = x.day AND t.n > 0))
       ON CONFLICT (person_id, signal, day) DO UPDATE SET
-        n = max(0, core_person_tally.n + excluded.n),
-        bulk = min(max(0, core_person_tally.n + excluded.n), core_person_tally.bulk + excluded.bulk)`.compile(
-      db,
-    ),
+        n = CASE WHEN core_person_tally.n + excluded.n > 0 THEN core_person_tally.n + excluded.n
+          ELSE 0 END,
+        bulk = CASE
+          WHEN (CASE WHEN core_person_tally.n + excluded.n > 0 THEN core_person_tally.n + excluded.n
+            ELSE 0 END) < core_person_tally.bulk + excluded.bulk
+          THEN (CASE WHEN core_person_tally.n + excluded.n > 0 THEN core_person_tally.n + excluded.n
+            ELSE 0 END)
+          ELSE core_person_tally.bulk + excluded.bulk END`.compile(db),
   ];
 }
 
@@ -180,9 +183,9 @@ export function answerStatements(
   if (!given.length) return [];
   return [
     sql`INSERT INTO core_person_answer (person_id, question_key, value, form_object, form_id, at)
-      SELECT ${personId}, json_extract(value, '$[0]'), json_extract(value, '$[1]'), ${form.object},
-        ${form.id}, ${info.now}
-      FROM json_each(${JSON.stringify(given)}) WHERE true
+      SELECT CAST(${personId} AS text), j.value ->> 0, j.value ->> 1, CAST(${form.object} AS text),
+        CAST(${form.id} AS text), ${typed(db, info.now, "timestamptz")}
+      FROM ${jsonRows(db, given)} WHERE true
       ON CONFLICT (person_id, question_key) DO ${
         info.replace
           ? sql`UPDATE SET value = excluded.value, form_object = excluded.form_object,
@@ -197,14 +200,14 @@ export function answerStatements(
 export function queueMergeMeasures(ctx: HandlerContext, survivorId: string, mergedId: string) {
   ctx.write(
     sql`INSERT INTO core_person_tally (person_id, signal, day, n, bulk)
-      SELECT ${survivorId}, signal, day, n, bulk FROM core_person_tally WHERE person_id = ${mergedId}
+      SELECT CAST(${survivorId} AS text), signal, day, n, bulk FROM core_person_tally WHERE person_id = ${mergedId}
       ON CONFLICT (person_id, signal, day) DO UPDATE SET
         n = core_person_tally.n + excluded.n, bulk = core_person_tally.bulk + excluded.bulk`.compile(
       ctx.db,
     ),
     ctx.db.deleteFrom("core_person_tally").where("person_id", "=", mergedId),
     sql`INSERT INTO core_person_answer (person_id, question_key, value, form_object, form_id, at)
-      SELECT ${survivorId}, question_key, value, form_object, form_id, at FROM core_person_answer
+      SELECT CAST(${survivorId} AS text), question_key, value, form_object, form_id, at FROM core_person_answer
       WHERE person_id = ${mergedId}
       ON CONFLICT (person_id, question_key) DO UPDATE SET value = excluded.value,
         form_object = excluded.form_object, form_id = excluded.form_id, at = excluded.at

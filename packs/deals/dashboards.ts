@@ -50,7 +50,7 @@ export const salesOverview: DashboardDeclaration = {
       type: "kpi",
       title: "Win rate",
       description: "Deals won out of deals closed (won or lost) in the period.",
-      sql: `SELECT CASE WHEN count(*) = 0 THEN NULL ELSE round(100.0 * sum(d.status = 'won') / count(*), 1) END AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status IN ('won', 'lost') AND ${CLOSED_IN_RANGE} AND ${OWNER}`,
+      sql: `SELECT CASE WHEN count(*) = 0 THEN NULL ELSE round(100.0 * count(*) FILTER (WHERE d.status = 'won') / count(*), 1) END AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status IN ('won', 'lost') AND d.closed_at >= :date_from AND d.closed_at < :date_to AND (:owner IS NULL OR d.owner = :owner)`,
       mapping: { value: "value" },
       options: { format: "percent", compare: true },
       clickThrough: {
@@ -71,7 +71,7 @@ export const salesOverview: DashboardDeclaration = {
       type: "kpi",
       title: "Average deal size",
       description: "Average value of deals won in the period.",
-      sql: `SELECT round(avg(d.value), 2) AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status = 'won' AND ${CLOSED_IN_RANGE} AND ${OWNER}`,
+      sql: `SELECT round(CAST(avg(d.value) AS numeric), 2) AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status = 'won' AND d.closed_at >= :date_from AND d.closed_at < :date_to AND (:owner IS NULL OR d.owner = :owner)`,
       mapping: { value: "value" },
       options: { format: "currency", compare: true },
       clickThrough: { object: "deals.deal", filter: closedInRange("won") },
@@ -124,17 +124,16 @@ export const salesOverview: DashboardDeclaration = {
       type: "bar",
       title: "Weighted forecast by close month",
       description: "Open deals by expected close month: value × probability.",
-      sql: [
-        "SELECT month, round(sum(weighted), 2) AS weighted, count(*) AS deals,",
-        "  month || '-01' AS month_start, date(month || '-01', '+1 month') AS month_end",
-        "FROM (",
-        "  SELECT substr(d.expected_close, 1, 7) AS month,",
-        "    coalesce(d.value, 0) * coalesce(d.probability, 0) / 100.0 AS weighted",
-        "  FROM rec_x_deals_deal d",
-        `  WHERE d.status = 'open' AND d.expected_close >= '0000-01-01' AND ${OWNER}`,
-        ")",
-        "GROUP BY month ORDER BY month",
-      ].join("\n"),
+      sql: `SELECT to_char(bucket, 'YYYY-MM') AS month, round(CAST(sum(weighted) AS numeric), 2) AS weighted,
+  count(*) AS deals, to_char(bucket, 'YYYY-MM-DD') AS month_start,
+  to_char(bucket + interval '1 month', 'YYYY-MM-DD') AS month_end
+FROM (
+  SELECT date_trunc('month', d.expected_close) AS bucket,
+    coalesce(d.value, 0) * coalesce(d.probability, 0) / 100.0 AS weighted
+  FROM rec_x_deals_deal d
+  WHERE d.status = 'open' AND d.expected_close IS NOT NULL AND (:owner IS NULL OR d.owner = :owner)
+) AS forecast
+GROUP BY bucket ORDER BY bucket`,
       mapping: { x: "month", y: "weighted" },
       options: { format: "currency" },
       clickThrough: {
@@ -178,17 +177,14 @@ export const salesOverview: DashboardDeclaration = {
       id: "won-by-month",
       type: "bar",
       title: "Won by month",
-      sql: [
-        "SELECT month, coalesce(sum(value), 0) AS value, count(*) AS deals,",
-        "  month || '-01T00:00:00.000Z' AS month_start,",
-        "  strftime('%Y-%m-%dT%H:%M:%fZ', month || '-01', '+1 month') AS month_end",
-        "FROM (",
-        "  SELECT substr(d.closed_at, 1, 7) AS month, d.value AS value",
-        "  FROM rec_x_deals_deal d",
-        `  WHERE d.status = 'won' AND ${CLOSED_IN_RANGE} AND ${OWNER}`,
-        ")",
-        "GROUP BY month ORDER BY month",
-      ].join("\n"),
+      sql: `SELECT to_char(bucket, 'YYYY-MM') AS month, coalesce(sum(value), 0) AS value, count(*) AS deals,
+  bucket AS month_start, bucket + interval '1 month' AS month_end
+FROM (
+  SELECT date_trunc('month', d.closed_at) AS bucket, d.value AS value
+  FROM rec_x_deals_deal d
+  WHERE d.status = 'won' AND d.closed_at >= :date_from AND d.closed_at < :date_to AND (:owner IS NULL OR d.owner = :owner)
+) AS won
+GROUP BY bucket ORDER BY bucket`,
       mapping: { x: "month", y: "value" },
       options: { format: "currency" },
       clickThrough: {
@@ -285,24 +281,22 @@ export const pipelineHealth: DashboardDeclaration = {
       type: "table",
       title: "Stalled deals",
       description: "Open deals with no activity in 14 days, the longest quiet first.",
-      sql: [
-        "SELECT d.id AS id, d.name AS deal, s.name AS stage, d.value AS value,",
-        "  d.expected_close AS expected_close, u.name AS owner",
-        "FROM rec_x_deals_deal d",
-        "JOIN rec_x_deals_stage s ON s.id = d.stage",
-        "LEFT JOIN rec_user u ON u.id = d.owner",
-        `WHERE d.status = 'open' AND ${OWNER}`,
-        "  AND d.created_at < strftime('%Y-%m-%dT%H:%M:%fZ', :now, '-14 days')",
-        "  AND NOT EXISTS (",
-        "    SELECT 1 FROM rec_activity_link l JOIN rec_activity a ON a.id = l.activity_id",
-        "    WHERE l.object_type = 'deals.deal' AND l.record_id = d.id",
-        "      AND a.occurred_at >= strftime('%Y-%m-%dT%H:%M:%fZ', :now, '-14 days'))",
-        "  AND NOT EXISTS (",
-        "    SELECT 1 FROM rec_stage_history h",
-        "    WHERE h.object_type = 'deals.deal' AND h.record_id = d.id",
-        "      AND h.entered_at >= strftime('%Y-%m-%dT%H:%M:%fZ', :now, '-14 days'))",
-        "ORDER BY d.updated_at, d.id",
-      ].join("\n"),
+      sql: `SELECT d.id AS id, d.name AS deal, s.name AS stage, d.value AS value,
+  d.expected_close AS expected_close, u.name AS owner
+FROM rec_x_deals_deal d
+JOIN rec_x_deals_stage s ON s.id = d.stage
+LEFT JOIN rec_user u ON u.id = d.owner
+WHERE d.status = 'open' AND (:owner IS NULL OR d.owner = :owner)
+  AND d.created_at < CAST(:now AS timestamptz) - interval '14 days'
+  AND NOT EXISTS (
+    SELECT 1 FROM rec_activity_link l JOIN rec_activity a ON a.id = l.activity_id
+    WHERE l.object_type = 'deals.deal' AND l.record_id = d.id
+      AND a.occurred_at >= CAST(:now AS timestamptz) - interval '14 days')
+  AND NOT EXISTS (
+    SELECT 1 FROM rec_stage_history h
+    WHERE h.object_type = 'deals.deal' AND h.record_id = d.id
+      AND h.entered_at >= CAST(:now AS timestamptz) - interval '14 days')
+ORDER BY d.updated_at, d.id`,
       mapping: { columns: ["deal", "stage", "value", "expected_close", "owner"] },
       options: { limit: 20 },
       clickThrough: {

@@ -1,12 +1,14 @@
-// GET /api/health: version, commit, D1 migration level, a cos-runner ping, and the rate limits.
+// GET /api/health: version, commit, schema version, a cos-runner ping, and the rate limits.
 import { identityProviderKind } from "@composable-os/auth";
 import { PUBLIC_LIMIT_BINDING_NAMES, PUBLIC_LIMIT_DOWN_NOTICE } from "@composable-os/core";
-import { getMigrationLevel, type MigrationLevel } from "@composable-os/db";
-import { readRegistryStamp } from "@composable-os/db/registry";
+import { type CrmDb, getMigrationLevel, type MigrationLevel } from "@composable-os/db";
+import { postgresRegistryOf, registryKind } from "@composable-os/db/client-environment";
+import { readPostgresRegistryStamp } from "@composable-os/db/postgres-fleet";
 import { runner } from "./runner.ts";
 
 export interface HealthEnv {
-  DB: D1Database;
+  /** The client's database handle (stage 67 step 10). */
+  DB: CrmDb;
   /** The installed release (stage 8); empty for a source deploy. */
   COS_RELEASE_VERSION?: string;
   IDENTITY_PROVIDER?: string;
@@ -44,14 +46,14 @@ function message(error: unknown): string {
 /** The dedupe key of the admins' notice that a client app names no visitor (bound.ts). */
 const NO_VISITOR_NOTICE = "public_limit.no_visitor:";
 
-async function lastNotice(db: D1Database, prefix: string): Promise<string | null> {
+async function lastNotice(db: CrmDb, prefix: string): Promise<string | null> {
   try {
-    const row = await db
-      .prepare(
-        "SELECT max(dedupe_key) AS k FROM core_notifications WHERE dedupe_key >= ? AND dedupe_key < ?",
-      )
-      .bind(prefix, `${prefix}~`)
-      .first<{ k: string | null }>();
+    const row = await db.query
+      .selectFrom("core_notifications")
+      .select((eb) => eb.fn.max("dedupe_key").as("k"))
+      .where("dedupe_key", ">=", prefix)
+      .where("dedupe_key", "<", `${prefix}~`)
+      .executeTakeFirst();
     return row?.k ? row.k.slice(prefix.length) : null;
   } catch {
     return null;
@@ -61,9 +63,10 @@ async function lastNotice(db: D1Database, prefix: string): Promise<string | null
 async function publicLimitsHealth(env: HealthEnv): Promise<PublicLimitsHealth> {
   const bound = env as unknown as Record<string, unknown>;
   const missing = PUBLIC_LIMIT_BINDING_NAMES.filter((name) => !bound[name]);
+  const db = env.DB;
   const [lastDown, lastNoVisitor] = await Promise.all([
-    lastNotice(env.DB, PUBLIC_LIMIT_DOWN_NOTICE),
-    lastNotice(env.DB, NO_VISITOR_NOTICE),
+    lastNotice(db, PUBLIC_LIMIT_DOWN_NOTICE),
+    lastNotice(db, NO_VISITOR_NOTICE),
   ]);
   return { ok: missing.length === 0, missing, lastDown, lastNoVisitor };
 }
@@ -114,14 +117,20 @@ export const HOST_HEALTH_PATH = "/api/health";
  * What `cos fleet upgrade` smoke-checks, so the check reaches the new Workers while every client
  * is paused ("being updated"). It reads one registry row (the stamp) and nothing of a client's.
  */
-export async function hostHealthResponse(env: {
-  REGISTRY?: D1Database;
-  COS_RELEASE_VERSION?: string;
-}): Promise<Response> {
+export async function hostHealthResponse(
+  env: {
+    /** The fleet's Postgres database, with `COS_REGISTRY = "postgres"` (stage 67 step 10). */
+    HYPERDRIVE?: Hyperdrive;
+    COS_REGISTRY?: string;
+    COS_RELEASE_VERSION?: string;
+  },
+  options: { registrySchema?: string } = {},
+): Promise<Response> {
   let registry: { ok: true } | { ok: false; error: string };
   try {
-    if (!env.REGISTRY) throw new Error("no registry bound");
-    await readRegistryStamp(env.REGISTRY);
+    // Failing closed as the directory does (`registryKind` throws on Postgres with no HYPERDRIVE).
+    if (registryKind(env) === null) throw new Error("no registry bound");
+    await readPostgresRegistryStamp(postgresRegistryOf(env, options));
     registry = { ok: true };
   } catch (error) {
     // Logged for the operator; the caller, whom nothing signs in, gets a fixed answer, never the

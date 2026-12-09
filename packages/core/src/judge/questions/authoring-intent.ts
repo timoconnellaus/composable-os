@@ -22,6 +22,7 @@ import type {
   ViewFilter,
   WriteIntent,
 } from "@composable-os/sdk";
+import { sortedJson } from "../../ai/sorted-json.ts";
 import {
   automationSummary,
   conditionWords,
@@ -447,7 +448,7 @@ export function changedAutomations(
 ): string[] {
   const before = previous?.automations ?? {};
   return Object.entries(manifest.automations ?? {})
-    .filter(([name, spec]) => JSON.stringify(before[name]) !== JSON.stringify(spec))
+    .filter(([name, spec]) => sortedJson(before[name]) !== sortedJson(spec))
     .map(([name]) => name)
     .slice(0, MAX_CHECKED_AUTOMATIONS);
 }

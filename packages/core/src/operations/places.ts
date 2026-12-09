@@ -7,6 +7,8 @@
 // screen is the caller's by `screens.mine`'s own check; a list by whether the caller may call
 // `record.list` on its object; a core page by whether it may call the operation its page reads
 // with. Every pack role reaches it (`PACK_ROLE_CORE_READS`): its answer is the account's own.
+
+import { jsonColumn } from "@composable-os/db";
 import { CORE_PAGES, type CorePageId } from "@composable-os/products";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { z } from "zod";
@@ -205,7 +207,7 @@ function offersOf(
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {
-      manifest = JSON.parse(row.manifest) as ExtensionManifest;
+      manifest = jsonColumn(row.manifest) as ExtensionManifest;
     } catch {
       continue; // `screens.mine` says it once; a row that cannot be read offers nothing.
     }

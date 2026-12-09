@@ -1,49 +1,21 @@
 // Stage 4b on the host side, with the real Deals manifest (no sandbox: apps/runner/test/deals.test.ts
 // covers the executor): the reconciler's seeds and indexes, seed ids shared with `pnpm db:seed`,
-// the base currency setting, the stage behaviour on the demo dataset, and rows-read budgets for
-// the hot deal queries (D1 bills rows scanned).
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
-import { seedRecordId as dbSeedRecordId, seedDatabase } from "@composable-os/db/seed";
+// the base currency setting, the stage behaviour on the demo dataset, and the cost of the hot deal
+// queries: their statements (meterDatabase, ./database.ts).
+import { jsonColumn } from "@composable-os/db";
+import { seedRecordId as dbSeedRecordId } from "@composable-os/db/seed";
 import deals from "@composable-os/pack-deals";
 import { toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, seedRecordId } from "../src/index.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
-import { context, createUser, db as plainDb } from "./helpers.ts";
+import { context, createUser, db as plainDb, seed } from "./helpers.ts";
 
 const NB = seedRecordId("deals", "pipeline", "newBusiness");
 const DEALS = 3000;
-let rowsRead = 0;
-
-/** env.DB, counting meta.rows_read for every statement Kysely runs. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args));
-              if (p === "all") {
-                return async () => {
-                  const result = await s.all();
-                  rowsRead += result.meta.rows_read;
-                  return result;
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+const meter = meterDatabase();
+const db = meter.db;
 
 let admin: ActingUser;
 let member: ActingUser;
@@ -54,7 +26,7 @@ beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
   await reconcile(toManifest(deals));
-  await seedDatabase(env.DB, {
+  await seed({
     people: 600,
     organisations: 400,
     activities: 100,
@@ -63,17 +35,34 @@ beforeAll(async () => {
     owners: [admin.id, member.id],
     dealsUntil: "2026-11-01",
   });
-  const org = await env.DB.prepare(
+  const org = await rawSql.first<{ organisation: string }>(
     "SELECT organisation FROM x_deals_deal GROUP BY organisation ORDER BY count(*) DESC LIMIT 1",
-  ).first<{ organisation: string }>();
+  );
   orgId = org?.organisation as string;
   ownerId = member.id;
 }, 120_000);
 
-async function read(name: string, input: unknown, user = member): Promise<number> {
-  rowsRead = 0;
+/** The query reader's own statements around a query on Postgres (packages/db/src/query-sql.ts). */
+const QUERY_READER = /^(SELECT pg_catalog\.set_config\(|RESET ALL$)/;
+/** A read of the catalogue (the meter's `schemaScans` counts the reader's settings too). */
+const CATALOGUE = /\bpg_catalog\.pg_\w+|\binformation_schema\./;
+
+/**
+ * What a call costs: its statements, but the query reader's own and the reads of the catalogue (a
+ * cold call's: the schema's names and a result's type names).
+ */
+async function read(name: string, input: unknown, user = member): Promise<{ statements: number }> {
+  meter.reset();
   await invokeByName(name, input, { actor: "human", user, origin: { surface: "ui" }, db });
-  return rowsRead;
+  const own = meter.log.filter((s) => !QUERY_READER.test(s.sql));
+  const scans = own.filter((s) => CATALOGUE.test(s.sql)).length;
+  expect(scans, name).toBeLessThanOrEqual(2);
+  return { statements: own.length - scans };
+}
+
+/** A call held to `statements` on both databases and. */
+function expectCost(cost: { statements: number }, budget: { statements: number }): void {
+  expect(cost.statements).toBeLessThanOrEqual(budget.statements);
 }
 
 describe("Deals on the host", () => {
@@ -91,11 +80,15 @@ describe("Deals on the host", () => {
   });
 
   it("seeds pipelines and stages once, and re-reconciling changes nothing", async () => {
-    const { results } = await env.DB.prepare(
+    const results = await rawSql.all<{
+      name: string;
+      type: string;
+      probability: number;
+      required_fields: string;
+    }>(
       "SELECT s.name, s.type, s.probability, s.required_fields FROM rec_x_deals_stage s WHERE s.pipeline = ? ORDER BY s.position",
-    )
-      .bind(NB)
-      .all<{ name: string; type: string; probability: number; required_fields: string }>();
+      NB,
+    );
     expect(results.map((r) => [r.name, r.type, r.probability])).toEqual([
       ["Lead", "open", 10],
       ["Qualified", "open", 25],
@@ -104,7 +97,7 @@ describe("Deals on the host", () => {
       ["Won", "won", 100],
       ["Lost", "lost", 0],
     ]);
-    expect(JSON.parse(results[2]?.required_fields ?? "[]")).toEqual(["value", "expectedClose"]);
+    expect(jsonColumn(results[2]?.required_fields ?? "[]")).toEqual(["value", "expectedClose"]);
     const again = await reconcile(toManifest(deals));
     expect(again.changes).toEqual([]);
   });
@@ -146,28 +139,25 @@ describe("Deals on the host", () => {
   });
 
   it("seeded demo deals are consistent with their stage history", async () => {
-    const bad = await env.DB.prepare(
-      `SELECT count(*) AS n FROM rec_x_deals_deal d
-       JOIN rec_stage_history h ON h.record_id = d.id AND h.is_current = 1
-       WHERE h.stage_id != d.stage OR h.stage_type != d.status`,
-    ).first<{ n: number }>();
+    const bad = await rawSql.first<{ n: number }>(`SELECT count(*) AS n FROM rec_x_deals_deal d
+       JOIN rec_stage_history h ON h.record_id = d.id AND h.is_current
+       WHERE h.stage_id != d.stage OR h.stage_type != d.status`);
     expect(bad?.n).toBe(0);
-    const current = await env.DB.prepare(
-      "SELECT count(*) AS n FROM rec_stage_history WHERE object_type = 'deals.deal' AND is_current = 1",
-    ).first<{ n: number }>();
+    const current = await rawSql.first<{ n: number }>(
+      "SELECT count(*) AS n FROM rec_stage_history WHERE object_type = 'deals.deal' AND is_current",
+    );
     expect(current?.n).toBe(DEALS);
-    const closed = await env.DB.prepare(
+    const closed = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM rec_x_deals_deal WHERE (status = 'open') != (closed_at IS NULL)",
-    ).first<{ n: number }>();
+    );
     expect(closed?.n).toBe(0);
   });
 
   it("a demo deal keeps moving under the stage rules", async () => {
-    const open = await env.DB.prepare(
+    const open = await rawSql.first<{ id: string }>(
       "SELECT id FROM rec_x_deals_deal WHERE status = 'open' AND pipeline = ? LIMIT 1",
-    )
-      .bind(NB)
-      .first<{ id: string }>();
+      NB,
+    );
     await expect(
       invokeByName(
         "record.update",
@@ -182,31 +172,23 @@ describe("Deals on the host", () => {
   });
 });
 
-describe("rows read on hot deal queries", () => {
-  /** Live deals matching `where`: what an index walk reads (index entry plus row). */
-  async function matching(where: string, ...params: unknown[]): Promise<number> {
-    const row = await env.DB.prepare(
-      `SELECT count(*) AS n FROM x_deals_deal WHERE deleted_at IS NULL AND ${where}`,
-    )
-      .bind(...params)
-      .first<{ n: number }>();
-    return row?.n ?? 0;
-  }
-  /** At most an index walk over the matches (2 rows each) plus overhead; a scan reads every deal. */
-  const budget = (n: number) => Math.min(2 * n + 150, DEALS);
+describe("the cost of hot deal queries", () => {
+  /** A page of deals: the list's own reads (measured), whatever the filter. */
+  const LIST = 5;
 
   it("lists walk their indexes instead of scanning every deal", async () => {
     // Open deals by close date (My open deals, Closing this month): the sort index stops at 50.
-    expect(
+    expectCost(
       await read("record.list", {
         object: "deals.deal",
         filter: { field: "status", op: "eq", value: "open" },
         sort: { field: "expectedClose", direction: "asc" },
         limit: 50,
       }),
-    ).toBeLessThan(500);
+      { statements: LIST },
+    );
     // An owner's open deals.
-    expect(
+    expectCost(
       await read("record.list", {
         object: "deals.deal",
         filter: {
@@ -217,26 +199,29 @@ describe("rows read on hot deal queries", () => {
         },
         limit: 50,
       }),
-    ).toBeLessThanOrEqual(budget(await matching("owner = ? AND status = 'open'", ownerId)));
+      { statements: LIST },
+    );
     // An organisation's deals (the Deals tab).
-    expect(
+    expectCost(
       await read("record.list", {
         object: "deals.deal",
         filter: { field: "organisation", op: "eq", value: orgId },
         limit: 50,
       }),
-    ).toBeLessThanOrEqual(budget(await matching("organisation = ?", orgId)));
+      { statements: LIST },
+    );
     // A board column: one stage.
     const proposal = seedRecordId("deals", "stage", "nbProposal");
-    expect(
+    expectCost(
       await read("record.list", {
         object: "deals.deal",
         filter: { field: "stage", op: "eq", value: proposal },
         limit: 50,
       }),
-    ).toBeLessThanOrEqual(budget(await matching("stage = ?", proposal)));
+      { statements: LIST },
+    );
     // Won in a period.
-    expect(
+    expectCost(
       await read("record.list", {
         object: "deals.deal",
         filter: {
@@ -247,45 +232,43 @@ describe("rows read on hot deal queries", () => {
         },
         limit: 50,
       }),
-    ).toBeLessThanOrEqual(budget(await matching("status = 'won' AND closed_at >= '2026-10-15'")));
+      { statements: LIST },
+    );
   });
 
   it("stage history of one deal reads by its index", async () => {
-    const one = await env.DB.prepare("SELECT id FROM x_deals_deal LIMIT 1").first<{ id: string }>();
-    const schema = await env.DB.prepare("SELECT count(*) AS n FROM sqlite_master").first<{
-      n: number;
-    }>();
-    expect(
+    const one = await rawSql.first<{ id: string }>("SELECT id FROM x_deals_deal LIMIT 1");
+    expectCost(
       await read("query.sql", {
         sql: "SELECT stage_id, entered_at, left_at FROM rec_stage_history WHERE object_type = 'deals.deal' AND record_id = ? ORDER BY entered_at",
         params: [one?.id ?? ""],
       }),
-      // query.sql's guard reads sqlite_master, which grows with the schema; the history itself
-      // reads a few index rows, and a scan would read far more than this margin.
-    ).toBeLessThan((schema?.n ?? 0) + 100);
+      { statements: 4 },
+    );
   });
 
   it("a stage move reads a handful of rows", async () => {
-    const open = await env.DB.prepare(
+    const open = await rawSql.first<{ id: string }>(
       "SELECT id FROM rec_x_deals_deal WHERE status = 'open' AND pipeline = ? LIMIT 1",
-    )
-      .bind(NB)
-      .first<{ id: string }>();
-    expect(
+      NB,
+    );
+    expectCost(
       await read("record.update", {
         object: "deals.deal",
         id: open?.id,
         values: { stage: seedRecordId("deals", "stage", "nbQualified"), owner: member.id },
       }),
-    ).toBeLessThan(200);
+      { statements: 16 },
+    );
   });
 });
 
 describe("CSV import and export of deals", () => {
   it("previews, then imports deals by names, with stage rules and history", async () => {
-    const org = await env.DB.prepare("SELECT id, name FROM rec_organisation WHERE id = ?")
-      .bind(orgId)
-      .first<{ id: string; name: string }>();
+    const org = await rawSql.first<{ id: string; name: string }>(
+      "SELECT id, name FROM rec_organisation WHERE id = ?",
+      orgId,
+    );
     const csv = [
       "Name,Value,Pipeline,Stage,Organisation,Owner,Expected close,Lost reason",
       `Imported one,"$12,000",New business,Proposal,${org?.name},${member.email},2026-12-01,`,
@@ -337,11 +320,11 @@ describe("CSV import and export of deals", () => {
       context(member),
     )) as { values: Record<string, unknown> };
     expect(second.values).toMatchObject({ stage: seedRecordId("deals", "stage", "nbLead") });
-    const historyRows = await env.DB.prepare(
+    const historyRows = await rawSql.first<{ n: number }>(
       "SELECT count(*) AS n FROM core_transition_history WHERE record_id IN (?, ?)",
-    )
-      .bind(done.created[0], done.created[1])
-      .first<{ n: number }>();
+      done.created[0],
+      done.created[1],
+    );
     expect(historyRows?.n).toBe(2);
   });
 

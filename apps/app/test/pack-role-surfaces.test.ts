@@ -13,6 +13,7 @@ import {
   packRoleMayReach,
   refusesFixedRole,
 } from "../src/server/identity.ts";
+import { rawSql } from "./database.ts";
 import { ORIGIN, signUp, type TestUser, testEnv } from "./mcp-helpers.ts";
 
 const authEnv = testEnv();
@@ -52,7 +53,7 @@ let member: TestUser;
 
 async function withPackRole(role: string): Promise<TestUser> {
   const user = await signUp(authEnv, "viewer");
-  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?").bind(role, user.id).run();
+  await rawSql.run("UPDATE core_user SET pack_role = ? WHERE id = ?", role, user.id);
   return user;
 }
 

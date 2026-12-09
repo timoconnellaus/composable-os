@@ -3,7 +3,6 @@
 // one key is one tab; the client's product orders and labels the keys. With the fixture product's
 // packs and menu (stage 92 Part D), a contact's page is its seven tabs, each label once, and an
 // uninstalled pack's or a refused screen's section is absent.
-import { env } from "cloudflare:workers";
 import type { Menu, Product } from "@composable-os/products";
 import { PRODUCTS } from "@composable-os/products/built";
 import { type ExtensionManifest, screenGateFingerprint, toManifest } from "@composable-os/sdk";
@@ -11,6 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, setBuiltScreens } from "../src/index.ts";
 import { groupPageTabs } from "../src/operations/extension-ui.ts";
 import { PRODUCT_VAR, setDeployedProduct } from "../src/product.ts";
+import { rawSql } from "./database.ts";
 import { reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
@@ -36,7 +36,7 @@ let admin: ActingUser;
 let viewer: ActingUser;
 
 async function setStatus(id: string, status: "active" | "disabled") {
-  await env.DB.prepare("UPDATE core_extensions SET status = ? WHERE id = ?").bind(status, id).run();
+  await rawSql.run("UPDATE core_extensions SET status = ? WHERE id = ?", status, id);
 }
 
 async function pageTabs(object: string, user: ActingUser = admin) {
@@ -54,12 +54,16 @@ beforeAll(async () => {
   for (const id of FIRST_CLIENT) {
     const m = manifestOf(id);
     await reconcile(m);
-    await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(id).run();
-    await env.DB.prepare(
+    await rawSql.run("DELETE FROM core_extensions WHERE id = ?", id);
+    await rawSql.run(
       "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', ?, 'c1', ?, ?, ?, ?)",
-    )
-      .bind(id, m.version, JSON.stringify(m), admin.id, now, now)
-      .run();
+      id,
+      m.version,
+      JSON.stringify(m),
+      admin.id,
+      now,
+      now,
+    );
   }
   // The admin's build holds every pack's screens as declared.
   const built: Record<string, string> = {};

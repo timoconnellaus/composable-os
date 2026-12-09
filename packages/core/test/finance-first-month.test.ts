@@ -1,10 +1,10 @@
 // Stage 52 step 1, the review of PR #337 (ADR 0790's amendment): the first month is fixed once a
 // month has a version, whatever the organisation's zone does since. A month reopened before a zone
 // change closes again; a month before the first never becomes closable. Every clock injected.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { addMonths } from "../src/finance/day.ts";
 import { type ActingUser, invokeByName } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser } from "./helpers.ts";
 
 const call = <T>(name: string, input: unknown, user: ActingUser, now: string) =>
@@ -20,11 +20,11 @@ async function refusal(promise: Promise<unknown>) {
 }
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 type Periods = { firstMonth: string; periods: { month: string; closable: boolean }[] };
@@ -74,9 +74,9 @@ describe("the first month, once anything is closed", () => {
     expect((await call<Periods>("finance.periods", {}, admin, april)).firstMonth).toBe("2030-03");
     // Any writer: a version of February is refused by the table.
     await expect(
-      env.DB.prepare(
-        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_feb', '2030-02', '2030-02-01', '2030-02-28', 'UTC', 1, 2, 1, 'closing', 'x', 'x', 0, 0, 0)",
-      ).run(),
+      rawSql.run(
+        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_feb', '2030-02', '2030-02-01', '2030-02-28', 'UTC', 1, 2, 1, 'closing', 'x', '2030-04-01T00:00:00.000Z', 0, 0, 0)",
+      ),
     ).rejects.toThrow(/core_finance_period_order/);
     await setSetting("finance_settings", {});
   });
