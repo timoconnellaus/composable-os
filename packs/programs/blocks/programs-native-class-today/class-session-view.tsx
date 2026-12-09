@@ -21,6 +21,8 @@ export interface ClassSessionViewSetRow
   unit: string;
   state: NonNullable<ComponentProps<typeof SetRow>["state"]>;
   set: NonNullable<ComponentProps<typeof SetRow>["set"]>;
+  targetLabel?: NonNullable<ComponentProps<typeof SetRow>["targetLabel"]>;
+  tickLabel?: NonNullable<ComponentProps<typeof SetRow>["tickLabel"]>;
 }
 
 export interface ClassSessionViewProps {
@@ -147,6 +149,8 @@ export function ClassSessionView({
                             value="30"
                             unit={setRow.unit}
                             hasEffort={false}
+                            tickLabel={setRow.tickLabel}
+                            targetLabel={setRow.targetLabel}
                             onTick={setRow.onTick}
                             onTarget={setRow.onTarget}
                           />

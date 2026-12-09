@@ -8,6 +8,8 @@ export const fixture = {
   main: {
     exerciseName: "Back squat",
     setTitle: "Set 3",
+    reps: "4",
     weight: 67.5,
+    effort: "8",
   },
 } satisfies Record<string, Partial<SetViewProps>>;

@@ -45,7 +45,7 @@ export function trainingProps(
     onHistory?: () => void;
     onProgress?: () => void;
   },
-): TrainingViewProps & { heroPress?: () => void } {
+): TrainingViewProps {
   const sessions = today?.sessions ?? [];
   // The one to do: the first not done yet, else the first.
   const main: PlannedSession | undefined =
@@ -61,7 +61,7 @@ export function trainingProps(
     line: main
       ? [plural(main.exercises.length, "exercise"), main.programTitle].filter(Boolean).join(" · ")
       : "",
-    heroPress: main ? () => onOpen(main) : undefined,
+    nativeHeroPress: main ? () => onOpen(main) : undefined,
     itemRows: sessions
       .filter((s) => s !== main)
       .map((s) => ({
@@ -126,7 +126,7 @@ export function TodayScreen({
         </Text>
       </Screen>
     );
-  const { heroPress: _hero, ...props } = trainingProps(
+  const props = trainingProps(
     { day, today: today.data, week: week.data?.sessions, progress: progress.data },
     { onOpen, onHistory, onProgress },
   );

@@ -30,6 +30,7 @@ export interface TrainingViewProps {
   itemRows: TrainingViewItemRow[];
   itemRows2: TrainingViewItemRow2[];
   detail4: string;
+  nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
   historyPress: ComponentProps<typeof ItemRow>["onPress"];
   progressPress: ComponentProps<typeof ItemRow>["onPress"];
   noSessionsThisWeekLine: ComponentProps<typeof EmptyState>["line"];
@@ -43,6 +44,7 @@ export function TrainingView({
   itemRows,
   itemRows2,
   detail4,
+  nativeHeroPress,
   historyPress,
   progressPress,
   noSessionsThisWeekLine,
@@ -55,7 +57,13 @@ export function TrainingView({
             {
               <>
                 <View style={{ alignSelf: "stretch" }}>
-                  <Hero image="none" kicker={kicker} line={line} title={sessionName} />
+                  <Hero
+                    image="none"
+                    kicker={kicker}
+                    title={sessionName}
+                    line={line}
+                    onPress={nativeHeroPress}
+                  />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <GroupHeading
