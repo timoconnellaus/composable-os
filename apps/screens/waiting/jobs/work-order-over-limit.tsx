@@ -53,6 +53,7 @@ export interface WorkOrderOverLimitViewProps {
   detail2: string;
   detail3: string;
   detail4: string;
+  emailAgainPress?: Partial<ComponentProps<typeof Button>>;
   label: string;
   fromPropertyManager: string;
   label2: string;
@@ -61,7 +62,9 @@ export interface WorkOrderOverLimitViewProps {
   workRows: WorkOrderOverLimitViewWorkRow[];
   count: number;
   workRows2: WorkOrderOverLimitViewWorkRow2[];
-  count2: string;
+  count2: number;
+  callPress?: Partial<ComponentProps<typeof Button>>;
+  callPress2?: Partial<ComponentProps<typeof Button>>;
   detail5: string;
   name: string;
   note: string;
@@ -71,6 +74,7 @@ export interface WorkOrderOverLimitViewProps {
   detail7: string;
   name3: string;
   note3: string;
+  morePress?: Partial<ComponentProps<typeof Button>>;
   label6: string;
   label7: string;
   recordTabs: WorkOrderOverLimitViewRecordTab[];
@@ -83,6 +87,7 @@ export function WorkOrderOverLimitView({
   detail2,
   detail3,
   detail4,
+  emailAgainPress,
   label,
   fromPropertyManager,
   label2,
@@ -92,6 +97,8 @@ export function WorkOrderOverLimitView({
   count,
   workRows2,
   count2,
+  callPress,
+  callPress2,
   detail5,
   name,
   note,
@@ -101,6 +108,7 @@ export function WorkOrderOverLimitView({
   detail7,
   name3,
   note3,
+  morePress,
   label6,
   label7,
   recordTabs,
@@ -120,7 +128,7 @@ export function WorkOrderOverLimitView({
         hasSubtitle
         hasBadge={false}
         actions={
-          <Button className="w-11 shrink-0 h-11" variant="outline" size="icon-touch">
+          <Button className="w-11 shrink-0 h-11" variant="outline" size="icon-touch" {...morePress}>
             <EllipsisIcon />
           </Button>
         }
@@ -230,6 +238,7 @@ export function WorkOrderOverLimitView({
                     className="h-11 self-stretch min-w-11 w-auto"
                     variant="default"
                     size="touch"
+                    {...emailAgainPress}
                   >
                     {"Email Marcus Reid" /* TODO-words */}
                   </Button>
@@ -326,13 +335,13 @@ export function WorkOrderOverLimitView({
                 hasNote
                 name={"Inner West Property Co" /* TODO-words */}
                 note={"4 open work orders · pays in about 21 days" /* TODO-words */}
-                role={"Agency" /* TODO-words */}
+                partyRole={"Agency" /* TODO-words */}
               />
               <PartyCard
                 className="self-stretch"
                 frame="card"
                 actions={
-                  <Button className="h-11 min-w-11" variant="outline" size="touch">
+                  <Button className="h-11 min-w-11" variant="outline" size="touch" {...callPress}>
                     {"Call" /* TODO-words */}
                   </Button>
                 }
@@ -341,13 +350,13 @@ export function WorkOrderOverLimitView({
                 hasDetail
                 hasNote={false}
                 name={"Marcus Reid" /* TODO-words */}
-                role={"Property manager" /* TODO-words */}
+                partyRole={"Property manager" /* TODO-words */}
               />
               <PartyCard
                 className="self-stretch"
                 frame="card"
                 actions={
-                  <Button className="h-11 min-w-11" variant="outline" size="touch">
+                  <Button className="h-11 min-w-11" variant="outline" size="touch" {...callPress2}>
                     {"Call" /* TODO-words */}
                   </Button>
                 }
@@ -357,7 +366,7 @@ export function WorkOrderOverLimitView({
                 hasNote
                 name={name}
                 note={note}
-                role={"Tenant" /* TODO-words */}
+                partyRole={"Tenant" /* TODO-words */}
               />
               <PartyCard
                 className="self-stretch"
@@ -368,7 +377,7 @@ export function WorkOrderOverLimitView({
                 hasNote
                 name={name2}
                 note={note2}
-                role={"Landlord" /* TODO-words */}
+                partyRole={"Landlord" /* TODO-words */}
               />
               <PartyCard
                 className="self-stretch"
@@ -379,7 +388,7 @@ export function WorkOrderOverLimitView({
                 hasNote
                 name={name3}
                 note={note3}
-                role={"Property" /* TODO-words */}
+                partyRole={"Property" /* TODO-words */}
               />
             </>
           }
@@ -486,7 +495,7 @@ export function WorkOrderOverLimitView({
                   <MessageDraft
                     className="self-stretch"
                     actions={
-                      <Button className="h-9" variant="default" size="default">
+                      <Button className="h-9" variant="default" size="default" {...emailAgainPress}>
                         {"Email Marcus Reid" /* TODO-words */}
                       </Button>
                     }
@@ -583,13 +592,13 @@ export function WorkOrderOverLimitView({
               hasNote
               name={"Inner West Property Co" /* TODO-words */}
               note={"4 open work orders · pays in about 21 days" /* TODO-words */}
-              role={"Agency" /* TODO-words */}
+              partyRole={"Agency" /* TODO-words */}
             />
             <PartyCard
               className="self-stretch"
               frame="card"
               actions={
-                <Button className="h-8" variant="outline" size="sm">
+                <Button className="h-8" variant="outline" size="sm" {...callPress}>
                   {"Call" /* TODO-words */}
                 </Button>
               }
@@ -598,13 +607,13 @@ export function WorkOrderOverLimitView({
               hasDetail
               hasNote={false}
               name={"Marcus Reid" /* TODO-words */}
-              role={"Property manager" /* TODO-words */}
+              partyRole={"Property manager" /* TODO-words */}
             />
             <PartyCard
               className="self-stretch"
               frame="card"
               actions={
-                <Button className="h-8" variant="outline" size="sm">
+                <Button className="h-8" variant="outline" size="sm" {...callPress2}>
                   {"Call" /* TODO-words */}
                 </Button>
               }
@@ -614,7 +623,7 @@ export function WorkOrderOverLimitView({
               hasNote
               name={name}
               note={note}
-              role={"Tenant" /* TODO-words */}
+              partyRole={"Tenant" /* TODO-words */}
             />
             <PartyCard
               className="self-stretch"
@@ -625,7 +634,7 @@ export function WorkOrderOverLimitView({
               hasNote
               name={name2}
               note={note2}
-              role={"Landlord" /* TODO-words */}
+              partyRole={"Landlord" /* TODO-words */}
             />
             <PartyCard
               className="self-stretch"
@@ -636,7 +645,7 @@ export function WorkOrderOverLimitView({
               hasNote
               name={name3}
               note={note3}
-              role={"Property" /* TODO-words */}
+              partyRole={"Property" /* TODO-words */}
             />
           </>
         }
@@ -653,7 +662,7 @@ export function WorkOrderOverLimitView({
             hasBadge
             badge={<Badge variant="secondary">{"Waiting on agency" /* TODO-words */}</Badge>}
             actions={
-              <Button className="w-9 shrink-0 h-9" variant="outline" size="icon">
+              <Button className="w-9 shrink-0 h-9" variant="outline" size="icon" {...morePress}>
                 <EllipsisIcon />
               </Button>
             }

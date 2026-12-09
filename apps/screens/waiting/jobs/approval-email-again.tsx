@@ -65,7 +65,9 @@ export interface ApprovalEmailAgainViewProps {
   workRows: ApprovalEmailAgainViewWorkRow[];
   count: number;
   workRows2: ApprovalEmailAgainViewWorkRow2[];
-  count2: string;
+  count2: number;
+  callPress?: Partial<ComponentProps<typeof Button>>;
+  callPress2?: Partial<ComponentProps<typeof Button>>;
   detail5: string;
   name: string;
   note: string;
@@ -75,6 +77,7 @@ export interface ApprovalEmailAgainViewProps {
   detail7: string;
   name3: string;
   note3: string;
+  morePress?: Partial<ComponentProps<typeof Button>>;
   recordTabs: ApprovalEmailAgainViewRecordTab[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
@@ -93,6 +96,8 @@ export function ApprovalEmailAgainView({
   count,
   workRows2,
   count2,
+  callPress,
+  callPress2,
   detail5,
   name,
   note,
@@ -102,6 +107,7 @@ export function ApprovalEmailAgainView({
   detail7,
   name3,
   note3,
+  morePress,
   recordTabs,
   recordHeaderBackHref,
 }: ApprovalEmailAgainViewProps) {
@@ -275,13 +281,13 @@ export function ApprovalEmailAgainView({
               hasNote
               name={"Inner West Property Co" /* TODO-words */}
               note={"4 open work orders · pays in about 21 days" /* TODO-words */}
-              role={"Agency" /* TODO-words */}
+              partyRole={"Agency" /* TODO-words */}
             />
             <PartyCard
               className="self-stretch"
               frame="card"
               actions={
-                <Button className="h-8" variant="outline" size="sm">
+                <Button className="h-8" variant="outline" size="sm" {...callPress}>
                   {"Call" /* TODO-words */}
                 </Button>
               }
@@ -290,13 +296,13 @@ export function ApprovalEmailAgainView({
               hasDetail
               hasNote={false}
               name={"Marcus Reid" /* TODO-words */}
-              role={"Property manager" /* TODO-words */}
+              partyRole={"Property manager" /* TODO-words */}
             />
             <PartyCard
               className="self-stretch"
               frame="card"
               actions={
-                <Button className="h-8" variant="outline" size="sm">
+                <Button className="h-8" variant="outline" size="sm" {...callPress2}>
                   {"Call" /* TODO-words */}
                 </Button>
               }
@@ -306,7 +312,7 @@ export function ApprovalEmailAgainView({
               hasNote
               name={name}
               note={note}
-              role={"Tenant" /* TODO-words */}
+              partyRole={"Tenant" /* TODO-words */}
             />
             <PartyCard
               className="self-stretch"
@@ -317,7 +323,7 @@ export function ApprovalEmailAgainView({
               hasNote
               name={name2}
               note={note2}
-              role={"Landlord" /* TODO-words */}
+              partyRole={"Landlord" /* TODO-words */}
             />
             <PartyCard
               className="self-stretch"
@@ -328,7 +334,7 @@ export function ApprovalEmailAgainView({
               hasNote
               name={name3}
               note={note3}
-              role={"Property" /* TODO-words */}
+              partyRole={"Property" /* TODO-words */}
             />
           </>
         }
@@ -345,7 +351,7 @@ export function ApprovalEmailAgainView({
             hasBadge
             badge={<Badge variant="secondary">{"Waiting on agency" /* TODO-words */}</Badge>}
             actions={
-              <Button className="w-9 shrink-0 h-9" variant="outline" size="icon">
+              <Button className="w-9 shrink-0 h-9" variant="outline" size="icon" {...morePress}>
                 <EllipsisIcon />
               </Button>
             }

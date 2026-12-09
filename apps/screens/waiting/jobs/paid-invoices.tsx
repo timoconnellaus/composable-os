@@ -58,9 +58,9 @@ export interface PaidInvoicesViewProps {
   what8: string;
   timelineEntries: PaidInvoicesViewTimelineEntry[];
   workRows: PaidInvoicesViewWorkRow[];
-  count: string;
+  count: number;
   workRows2: PaidInvoicesViewWorkRow2[];
-  count2: string;
+  count2: number;
   workRows3: PaidInvoicesViewWorkRow2[];
 }
 

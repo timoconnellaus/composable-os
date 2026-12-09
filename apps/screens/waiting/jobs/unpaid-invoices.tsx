@@ -10,12 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@composable-os/ui/components/field";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { ListAndItem } from "@composable-os/ui/components/list-and-item";
 import { MessageDraft } from "@composable-os/ui/components/messages";
@@ -23,8 +18,14 @@ import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { MoneyLine, Paper, PaperText } from "@composable-os/ui/components/paper";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
 import { DetailItem } from "@composable-os/ui/components/record";
+import {
+  Select,
+  SelectContent,
+  SelectTrigger,
+  SelectValue,
+} from "@composable-os/ui/components/select";
 import { TimelineEntry } from "@composable-os/ui/components/timeline";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { InvoiceLines } from "../../../../packs/jobs/blocks/jobs-parts/invoice-lines";
 import { InvoiceParty } from "../../../../packs/jobs/blocks/jobs-parts/invoice-party";
 import { InvoicePartyPhone } from "../../../../packs/jobs/blocks/jobs-parts/invoice-party-phone";
@@ -52,10 +53,6 @@ export interface UnpaidInvoicesViewWorkRow2 {
   line: string;
   title: string;
   divider: boolean;
-}
-
-export interface UnpaidInvoicesViewField {
-  id: string;
 }
 
 export interface UnpaidInvoicesViewWorkRow3 {
@@ -98,20 +95,24 @@ export interface UnpaidInvoicesViewProps {
   what7: string;
   amount5: number;
   what8: string;
+  recordPaymentPress?: Partial<ComponentProps<typeof Button>>;
+  sendPress?: Partial<ComponentProps<typeof Button>>;
   timelineEntries: UnpaidInvoicesViewTimelineEntry[];
   title: string;
   workRows: UnpaidInvoicesViewWorkRow[];
-  count: string;
+  count: number;
   workRows2: UnpaidInvoicesViewWorkRow2[];
   count2: number;
   description: string;
-  fields: UnpaidInvoicesViewField[];
+  amountInput?: Partial<ComponentProps<typeof Input>>;
+  dateSelect?: Partial<ComponentProps<typeof Select>>;
+  howSelect?: Partial<ComponentProps<typeof Select>>;
   what9: string;
   what10: string;
   workRows3: UnpaidInvoicesViewWorkRow3[];
-  count3: number;
   workRows4: UnpaidInvoicesViewWorkRow4[];
-  count4: number;
+  count3: number;
+  selectTriggerChildren?: ReactNode;
 }
 
 export function UnpaidInvoicesView({
@@ -138,6 +139,8 @@ export function UnpaidInvoicesView({
   what7,
   amount5,
   what8,
+  recordPaymentPress,
+  sendPress,
   timelineEntries,
   title,
   workRows,
@@ -145,13 +148,15 @@ export function UnpaidInvoicesView({
   workRows2,
   count2,
   description,
-  fields,
+  amountInput,
+  dateSelect,
+  howSelect,
   what9,
   what10,
   workRows3,
-  count3,
   workRows4,
-  count4,
+  count3,
+  selectTriggerChildren,
 }: UnpaidInvoicesViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -300,6 +305,7 @@ export function UnpaidInvoicesView({
                   className="h-11 self-stretch min-w-11 w-auto"
                   variant="default"
                   size="touch"
+                  {...sendPress}
                 >
                   {"Email accounts at Cooks River Realty" /* TODO-words */}
                 </Button>
@@ -307,6 +313,7 @@ export function UnpaidInvoicesView({
                   className="h-11 self-stretch min-w-11 w-auto"
                   variant="outline"
                   size="touch"
+                  {...recordPaymentPress}
                 >
                   {"Record a payment" /* TODO-words */}
                 </Button>
@@ -459,10 +466,15 @@ export function UnpaidInvoicesView({
                     className="self-stretch"
                     actions={
                       <>
-                        <Button className="h-9" variant="outline" size="default">
+                        <Button
+                          className="h-9"
+                          variant="outline"
+                          size="default"
+                          {...recordPaymentPress}
+                        >
                           {"Record a payment" /* TODO-words */}
                         </Button>
-                        <Button className="h-9" variant="default" size="default">
+                        <Button className="h-9" variant="default" size="default" {...sendPress}>
                           {"Email accounts at Cooks River Realty" /* TODO-words */}
                         </Button>
                       </>
@@ -696,7 +708,7 @@ export function UnpaidInvoicesView({
                         title={workRow.title}
                       />
                     ))}
-                    count={count2}
+                    count={count}
                   />
                   <QueueGroup
                     className="self-stretch"
@@ -722,7 +734,7 @@ export function UnpaidInvoicesView({
                         title={workRow.title}
                       />
                     ))}
-                    count={count3}
+                    count={count2}
                   />
                   <QueueGroup
                     className="self-stretch"
@@ -748,7 +760,7 @@ export function UnpaidInvoicesView({
                         title={workRow.title}
                       />
                     ))}
-                    count={count4}
+                    count={count3}
                   />
                 </>
               }
@@ -771,20 +783,40 @@ export function UnpaidInvoicesView({
             {
               <>
                 <div className="flex gap-3 items-start self-stretch">
-                  {fields.map((field) => (
-                    <Field key={field.id} className="min-w-0 flex-1" orientation="vertical">
-                      <FieldLabel htmlFor="…">Name</FieldLabel>
-                      <Input id="…" />
-                      <FieldDescription>What members see on the class.</FieldDescription>
-                      <FieldError>Enter a number of seconds.</FieldError>
-                    </Field>
-                  ))}
+                  <Field className="min-w-0 flex-1" orientation="vertical">
+                    {
+                      <>
+                        <FieldLabel>{"Amount paid" /* TODO-words */}</FieldLabel>
+                        <Input className="h-9 self-stretch" {...amountInput} />
+                      </>
+                    }
+                  </Field>
+                  <Field className="min-w-0 flex-1" orientation="vertical">
+                    {
+                      <>
+                        <FieldLabel>{"Date paid" /* TODO-words */}</FieldLabel>
+                        <Select defaultValue={"Tue 8 Dec 2026" /* TODO-words */} {...dateSelect}>
+                          <SelectTrigger className="h-9 self-stretch" size="default">
+                            <SelectValue>{"Tue 8 Dec 2026" /* TODO-words */}</SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>{selectTriggerChildren}</SelectContent>
+                        </Select>
+                      </>
+                    }
+                  </Field>
                 </div>
                 <Field className="self-stretch" orientation="vertical">
-                  <FieldLabel htmlFor="…">Name</FieldLabel>
-                  <Input id="…" />
-                  <FieldDescription>What members see on the class.</FieldDescription>
-                  <FieldError>Enter a number of seconds.</FieldError>
+                  {
+                    <>
+                      <FieldLabel>{"How it was paid" /* TODO-words */}</FieldLabel>
+                      <Select defaultValue={"Bank transfer" /* TODO-words */} {...howSelect}>
+                        <SelectTrigger className="h-9 self-stretch" size="default">
+                          <SelectValue>{"Bank transfer" /* TODO-words */}</SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>{selectTriggerChildren}</SelectContent>
+                      </Select>
+                    </>
+                  }
                 </Field>
               </>
             }

@@ -64,7 +64,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: 6,
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -109,7 +109,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count3: 6,
+    count2: 6,
     workRows4: [
       {
         id: "1",
@@ -118,7 +118,7 @@ export const fixture = {
         title: "Blocked stormwater drain cleared",
       },
     ],
-    count4: 1,
+    count3: 1,
     what4: "Labour, plumber and apprentice",
     what5: "Drain jetter",
     workRows: [
@@ -148,15 +148,6 @@ export const fixture = {
         title: "Hot water tempering valve replaced",
         state: "default",
         divider: true,
-      },
-    ],
-    count: "Overdue invoices",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
       },
     ],
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
@@ -222,7 +213,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: 6,
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -267,7 +258,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count3: 6,
+    count2: 6,
     workRows4: [
       {
         id: "1",
@@ -276,7 +267,7 @@ export const fixture = {
         title: "Blocked stormwater drain cleared",
       },
     ],
-    count4: 1,
+    count3: 1,
     what4: "Labour, plumber and apprentice",
     what5: "Drain jetter",
     workRows: [
@@ -306,15 +297,6 @@ export const fixture = {
         title: "Hot water tempering valve replaced",
         state: "default",
         divider: true,
-      },
-    ],
-    count: "Overdue invoices",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
       },
     ],
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
@@ -380,7 +362,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: 6,
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -425,7 +407,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count3: 6,
+    count2: 6,
     workRows4: [
       {
         id: "1",
@@ -434,7 +416,7 @@ export const fixture = {
         title: "Blocked stormwater drain cleared",
       },
     ],
-    count4: 1,
+    count3: 1,
     description: "Vera Stavros, c/- Cooks River Realty · $512.00 · 34 days overdue",
     title: "Blocked stormwater drain cleared",
     what4: "Labour, plumber and apprentice",
@@ -466,15 +448,6 @@ export const fixture = {
         title: "Hot water tempering valve replaced",
         state: "default",
         divider: true,
-      },
-    ],
-    count: "Overdue invoices",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
       },
     ],
     recordPayment: true,
@@ -560,7 +533,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Overdue invoices",
+    count: 2,
     workRows2: [
       {
         id: "1",
@@ -605,15 +578,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: 2,
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
+    count2: 6,
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
     title: "Blocked stormwater drain cleared",
     what9: "GST 10%",
@@ -636,7 +601,6 @@ export const fixture = {
         divider: true,
       },
     ],
-    count3: 6,
     workRows4: [
       {
         id: "1",
@@ -645,7 +609,7 @@ export const fixture = {
         title: "Blocked stormwater drain cleared",
       },
     ],
-    count4: 1,
+    count3: 1,
     recorded: true,
   },
 } satisfies Record<string, Partial<UnpaidInvoicesViewProps>>;

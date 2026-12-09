@@ -59,6 +59,7 @@ export interface JobsSettingsViewProps {
   settingSentences4: JobsSettingsViewSettingSentence4[];
   workRows: JobsSettingsViewWorkRow[];
   count: number;
+  previousPress?: Partial<ComponentProps<typeof Button>>;
 }
 
 export function JobsSettingsView({
@@ -68,6 +69,7 @@ export function JobsSettingsView({
   settingSentences4,
   workRows,
   count,
+  previousPress,
 }: JobsSettingsViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -170,7 +172,7 @@ export function JobsSettingsView({
           count={count}
         />
         <>
-          <Button className="h-9 max-md:hidden" variant="outline" size="default">
+          <Button className="h-9 max-md:hidden" variant="outline" size="default" {...previousPress}>
             <PlusIcon />
             {"Add a type of work" /* TODO-words */}
           </Button>
@@ -178,6 +180,7 @@ export function JobsSettingsView({
             className="h-11 self-stretch min-w-11 w-auto md:hidden"
             variant="outline"
             size="touch"
+            {...previousPress}
           >
             <PlusIcon />
             {"Add a type of work" /* TODO-words */}

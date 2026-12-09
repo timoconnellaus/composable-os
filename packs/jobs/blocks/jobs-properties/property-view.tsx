@@ -56,18 +56,22 @@ export interface PropertyViewProps {
   title: string;
   currency: string;
   workRows: PropertyViewWorkRow[];
-  count: string;
+  count: number;
   workRows2: PropertyViewWorkRow2[];
-  count2: string;
+  count2: number;
+  callPress?: Partial<ComponentProps<typeof Button>>;
   detail: string;
   name: string;
   note: string;
   detail2: string;
   name2: string;
   note2: string;
+  callPress2?: Partial<ComponentProps<typeof Button>>;
   detail3: string;
   name3: string;
   note3: string;
+  newWorkOrderPress?: Partial<ComponentProps<typeof Button>>;
+  morePress?: Partial<ComponentProps<typeof Button>>;
   count3: string;
   recordTabs: PropertyViewRecordTab[];
   subtitle: string;
@@ -83,15 +87,19 @@ export function PropertyView({
   count,
   workRows2,
   count2,
+  callPress,
   detail,
   name,
   note,
   detail2,
   name2,
   note2,
+  callPress2,
   detail3,
   name3,
   note3,
+  newWorkOrderPress,
+  morePress,
   count3,
   recordTabs,
   subtitle,
@@ -112,10 +120,15 @@ export function PropertyView({
         hasBadge={false}
         actions={
           <>
-            <Button className="h-11 min-w-11" variant="default" size="touch">
+            <Button className="h-11 min-w-11" variant="default" size="touch" {...newWorkOrderPress}>
               {"New work order" /* TODO-words */}
             </Button>
-            <Button className="w-11 shrink-0 h-11" variant="outline" size="icon-touch">
+            <Button
+              className="w-11 shrink-0 h-11"
+              variant="outline"
+              size="icon-touch"
+              {...morePress}
+            >
               <EllipsisIcon />
             </Button>
           </>
@@ -207,7 +220,7 @@ export function PropertyView({
                 className="self-stretch"
                 frame="card"
                 actions={
-                  <Button className="h-11 min-w-11" variant="outline" size="touch">
+                  <Button className="h-11 min-w-11" variant="outline" size="touch" {...callPress}>
                     {"Call" /* TODO-words */}
                   </Button>
                 }
@@ -217,7 +230,7 @@ export function PropertyView({
                 hasNote
                 name={name}
                 note={note}
-                role={"Tenant" /* TODO-words */}
+                partyRole={"Tenant" /* TODO-words */}
               />
               <PartyCard
                 className="self-stretch"
@@ -228,13 +241,13 @@ export function PropertyView({
                 hasNote
                 name={name2}
                 note={note2}
-                role={"Landlord" /* TODO-words */}
+                partyRole={"Landlord" /* TODO-words */}
               />
               <PartyCard
                 className="self-stretch"
                 frame="card"
                 actions={
-                  <Button className="h-11 min-w-11" variant="outline" size="touch">
+                  <Button className="h-11 min-w-11" variant="outline" size="touch" {...callPress2}>
                     {"Call" /* TODO-words */}
                   </Button>
                 }
@@ -244,7 +257,7 @@ export function PropertyView({
                 hasNote
                 name={name3}
                 note={note3}
-                role={"Agency" /* TODO-words */}
+                partyRole={"Agency" /* TODO-words */}
               />
               <PartyCard
                 className="self-stretch"
@@ -254,7 +267,7 @@ export function PropertyView({
                 hasDetail
                 hasNote={false}
                 name={"Key in the lockbox by the gas meter" /* TODO-words */}
-                role={"Getting in" /* TODO-words */}
+                partyRole={"Getting in" /* TODO-words */}
               />
             </>
           }
@@ -329,7 +342,7 @@ export function PropertyView({
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -339,7 +352,7 @@ export function PropertyView({
                   hasNote
                   name={name}
                   note={note}
-                  role={"Tenant" /* TODO-words */}
+                  partyRole={"Tenant" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -350,13 +363,13 @@ export function PropertyView({
                   hasNote
                   name={name2}
                   note={note2}
-                  role={"Landlord" /* TODO-words */}
+                  partyRole={"Landlord" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress2}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -366,7 +379,7 @@ export function PropertyView({
                   hasNote
                   name={name3}
                   note={note3}
-                  role={"Agency" /* TODO-words */}
+                  partyRole={"Agency" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -376,7 +389,7 @@ export function PropertyView({
                   hasDetail
                   hasNote={false}
                   name={"Key in the lockbox by the gas meter" /* TODO-words */}
-                  role={"Getting in" /* TODO-words */}
+                  partyRole={"Getting in" /* TODO-words */}
                 />
               </>
             }
@@ -394,10 +407,15 @@ export function PropertyView({
                 badge={<Badge variant="secondary">{count3}</Badge>}
                 actions={
                   <>
-                    <Button className="h-8" variant="default" size="sm">
+                    <Button className="h-8" variant="default" size="sm" {...newWorkOrderPress}>
                       {"New work order" /* TODO-words */}
                     </Button>
-                    <Button className="w-8 shrink-0 h-8" variant="outline" size="icon">
+                    <Button
+                      className="w-8 shrink-0 h-8"
+                      variant="outline"
+                      size="icon"
+                      {...morePress}
+                    >
                       <EllipsisIcon />
                     </Button>
                   </>
@@ -468,7 +486,7 @@ export function PropertyView({
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -477,7 +495,7 @@ export function PropertyView({
                   hasDetail
                   hasNote={false}
                   name={name}
-                  role={"Tenant" /* TODO-words */}
+                  partyRole={"Tenant" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -487,13 +505,13 @@ export function PropertyView({
                   hasDetail
                   hasNote={false}
                   name={name2}
-                  role={"Landlord" /* TODO-words */}
+                  partyRole={"Landlord" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress2}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -503,7 +521,7 @@ export function PropertyView({
                   hasNote
                   name={"Inner West Property Co" /* TODO-words */}
                   note={"Usual spending limit $500" /* TODO-words */}
-                  role={"Agency" /* TODO-words */}
+                  partyRole={"Agency" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -512,7 +530,7 @@ export function PropertyView({
                   hasDetail={false}
                   hasNote={false}
                   name={"Nothing written yet" /* TODO-words */}
-                  role={"Getting in" /* TODO-words */}
+                  partyRole={"Getting in" /* TODO-words */}
                 />
               </>
             }
@@ -527,13 +545,18 @@ export function PropertyView({
                 backHref={recordHeaderBackHref}
                 hasSubtitle
                 hasBadge
-                badge={<Badge variant="secondary">{count}</Badge>}
+                badge={<Badge variant="secondary">{count3}</Badge>}
                 actions={
                   <>
-                    <Button className="h-8" variant="default" size="sm">
+                    <Button className="h-8" variant="default" size="sm" {...newWorkOrderPress}>
                       {"New work order" /* TODO-words */}
                     </Button>
-                    <Button className="w-8 shrink-0 h-8" variant="outline" size="icon">
+                    <Button
+                      className="w-8 shrink-0 h-8"
+                      variant="outline"
+                      size="icon"
+                      {...morePress}
+                    >
                       <EllipsisIcon />
                     </Button>
                   </>

@@ -7,6 +7,7 @@ import { PartyCard } from "@composable-os/ui/components/party-card";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
 import { Separator } from "@composable-os/ui/components/separator";
 import { TimelineEntry } from "@composable-os/ui/components/timeline";
+import type { ComponentProps } from "react";
 
 export interface VisitsNoAnswerViewWorkRow {
   id: string;
@@ -24,6 +25,8 @@ export interface VisitsNoAnswerViewWorkRow2 {
 }
 
 export interface VisitsNoAnswerViewProps {
+  callPress?: Partial<ComponentProps<typeof Button>>;
+  sendPress?: Partial<ComponentProps<typeof Button>>;
   workRows: VisitsNoAnswerViewWorkRow[];
   count: number;
   workRows2: VisitsNoAnswerViewWorkRow2[];
@@ -35,6 +38,8 @@ export interface VisitsNoAnswerViewProps {
 }
 
 export function VisitsNoAnswerView({
+  callPress,
+  sendPress,
   workRows,
   count,
   workRows2,
@@ -62,7 +67,7 @@ export function VisitsNoAnswerView({
                 className="self-stretch"
                 frame="plain"
                 actions={
-                  <Button className="h-8" variant="outline" size="sm">
+                  <Button className="h-8" variant="outline" size="sm" {...callPress}>
                     {"Call" /* TODO-words */}
                   </Button>
                 }
@@ -72,7 +77,7 @@ export function VisitsNoAnswerView({
                 hasNote
                 name={"Mohammed Aziz" /* TODO-words */}
                 note={"Gas cooktop burner won't light" /* TODO-words */}
-                role={"Tenant · Belle & Hart BH‑11893" /* TODO-words */}
+                partyRole={"Tenant · Belle & Hart BH‑11893" /* TODO-words */}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <TextMessage
@@ -94,7 +99,7 @@ export function VisitsNoAnswerView({
               <MessageDraft
                 className="self-stretch"
                 actions={
-                  <Button className="h-9" variant="default" size="default">
+                  <Button className="h-9" variant="default" size="default" {...sendPress}>
                     {"Email Tom Petrakis" /* TODO-words */}
                   </Button>
                 }

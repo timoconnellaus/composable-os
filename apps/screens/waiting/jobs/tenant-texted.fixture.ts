@@ -39,7 +39,7 @@ export const fixture = {
       {
         id: "2",
         label: "Waiting on tenant",
-        count: "Waiting on tenant",
+        count: 3,
         workRows: [
           {
             id: "3",

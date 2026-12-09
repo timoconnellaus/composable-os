@@ -29,7 +29,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Paid in December",
+    count: 3,
     workRows3: [
       {
         id: "1",
@@ -53,7 +53,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Paid in November",
+    count2: 3,
     invoiceTo: "$251.90 · WO‑48108 · leaking basin tap replaced at 17 Albermarle Street, Newtown",
     from: "Marsh Plumbing & Gas",
     fromLines:
@@ -187,7 +187,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Paid in December",
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -211,7 +211,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Paid in November",
+    count2: 3,
     workRows3: [
       {
         id: "1",

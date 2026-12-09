@@ -6,14 +6,6 @@ import type { VisitsNotContactedViewProps } from "./visits-not-contacted.tsx";
 export const fixture = {
   /** Frame 36812. */
   main: {
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
     workRows: [
       {
         id: "1",

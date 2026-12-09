@@ -6,6 +6,7 @@ import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { PartyCard } from "@composable-os/ui/components/party-card";
 import { QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
 import { Separator } from "@composable-os/ui/components/separator";
+import type { ComponentProps } from "react";
 
 export interface VisitsTextedViewWorkRow {
   id: string;
@@ -23,6 +24,8 @@ export interface VisitsTextedViewWorkRow2 {
 }
 
 export interface VisitsTextedViewProps {
+  callPress?: Partial<ComponentProps<typeof Button>>;
+  sendPress?: Partial<ComponentProps<typeof Button>>;
   workRows: VisitsTextedViewWorkRow[];
   count: number;
   workRows2: VisitsTextedViewWorkRow2[];
@@ -34,6 +37,8 @@ export interface VisitsTextedViewProps {
 }
 
 export function VisitsTextedView({
+  callPress,
+  sendPress,
   workRows,
   count,
   workRows2,
@@ -61,7 +66,7 @@ export function VisitsTextedView({
                 className="self-stretch"
                 frame="plain"
                 actions={
-                  <Button className="h-8" variant="outline" size="sm">
+                  <Button className="h-8" variant="outline" size="sm" {...callPress}>
                     {"Call" /* TODO-words */}
                   </Button>
                 }
@@ -71,7 +76,7 @@ export function VisitsTextedView({
                 hasNote
                 name={"Sofia Rossi" /* TODO-words */}
                 note={"Blocked shower drain" /* TODO-words */}
-                role={"Tenant · Inner West WO‑48190" /* TODO-words */}
+                partyRole={"Tenant · Inner West WO‑48190" /* TODO-words */}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <TextMessage
@@ -86,7 +91,7 @@ export function VisitsTextedView({
               <MessageDraft
                 className="self-stretch"
                 actions={
-                  <Button className="h-9" variant="default" size="default">
+                  <Button className="h-9" variant="default" size="default" {...sendPress}>
                     {"Send text to Sofia Rossi" /* TODO-words */}
                   </Button>
                 }

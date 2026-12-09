@@ -16,7 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui-dialog/dialog.tsx";
-import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Field, FieldDescription, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
 import { MessageDraft } from "../ui-messages/messages.tsx";
@@ -33,6 +33,7 @@ import {
 import { SpendingLimit } from "../ui-spending-limit/spending-limit.tsx";
 import { StatusStep } from "../ui-status-step/status-step.tsx";
 import { Tabs, TabsList } from "../ui-tabs/tabs.tsx";
+import { Textarea } from "../ui-textarea/textarea.tsx";
 import { TimelineEntry } from "../ui-timeline/timeline.tsx";
 
 export interface WorkOrderViewWorkRow {
@@ -60,11 +61,6 @@ export interface WorkOrderViewRecordTab {
   count?: NonNullable<ComponentProps<typeof RecordTab>["count"]>;
 }
 
-export interface WorkOrderViewField {
-  id: string;
-  hasDescription: boolean;
-}
-
 export interface WorkOrderViewProps {
   askOver?: boolean;
   approved?: boolean;
@@ -73,6 +69,7 @@ export interface WorkOrderViewProps {
   detail2: string;
   detail3: string;
   detail4: string;
+  emailAgainPress?: Partial<ComponentProps<typeof Button>>;
   label: string;
   fromPropertyManager: string;
   label2: string;
@@ -81,7 +78,9 @@ export interface WorkOrderViewProps {
   workRows: WorkOrderViewWorkRow[];
   count: number;
   workRows2: WorkOrderViewWorkRow2[];
-  count2: string;
+  count2: number;
+  callPress?: Partial<ComponentProps<typeof Button>>;
+  callPress2?: Partial<ComponentProps<typeof Button>>;
   detail5: string;
   name: string;
   note: string;
@@ -91,13 +90,19 @@ export interface WorkOrderViewProps {
   detail7: string;
   name3: string;
   note3: string;
+  morePress?: Partial<ComponentProps<typeof Button>>;
   label6: string;
   label7: string;
   recordTabs: WorkOrderViewRecordTab[];
   subtitle: string;
-  fields: WorkOrderViewField[];
+  askToGoOverPress?: Partial<ComponentProps<typeof Button>>;
+  amountInput?: Partial<ComponentProps<typeof Input>>;
+  messageTextarea?: Partial<ComponentProps<typeof Textarea>>;
   description: string;
+  sendPress?: Partial<ComponentProps<typeof Button>>;
+  cancelPress?: Partial<ComponentProps<typeof Button>>;
   detail8: string;
+  bookVisitPress?: Partial<ComponentProps<typeof Button>>;
   body: string;
   meta: string;
   what: string;
@@ -125,6 +130,7 @@ export function WorkOrderView({
   detail2,
   detail3,
   detail4,
+  emailAgainPress,
   label,
   fromPropertyManager,
   label2,
@@ -134,6 +140,8 @@ export function WorkOrderView({
   count,
   workRows2,
   count2,
+  callPress,
+  callPress2,
   detail5,
   name,
   note,
@@ -143,13 +151,19 @@ export function WorkOrderView({
   detail7,
   name3,
   note3,
+  morePress,
   label6,
   label7,
   recordTabs,
   subtitle,
-  fields,
+  askToGoOverPress,
+  amountInput,
+  messageTextarea,
   description,
+  sendPress,
+  cancelPress,
   detail8,
+  bookVisitPress,
   body,
   meta,
   what,
@@ -183,7 +197,12 @@ export function WorkOrderView({
             hasSubtitle
             hasBadge={false}
             actions={
-              <Button className="w-11 shrink-0 h-11" variant="outline" size="icon-touch">
+              <Button
+                className="w-11 shrink-0 h-11"
+                variant="outline"
+                size="icon-touch"
+                {...morePress}
+              >
                 <EllipsisIcon />
               </Button>
             }
@@ -203,10 +222,20 @@ export function WorkOrderView({
             hasBadge={false}
             actions={
               <>
-                <Button className="h-11 min-w-11" variant="outline" size="touch">
+                <Button
+                  className="h-11 min-w-11"
+                  variant="outline"
+                  size="touch"
+                  {...askToGoOverPress}
+                >
                   {"Ask to go over the limit" /* TODO-words */}
                 </Button>
-                <Button className="w-11 shrink-0 h-11" variant="outline" size="icon-touch">
+                <Button
+                  className="w-11 shrink-0 h-11"
+                  variant="outline"
+                  size="icon-touch"
+                  {...morePress}
+                >
                   <EllipsisIcon />
                 </Button>
               </>
@@ -316,6 +345,7 @@ export function WorkOrderView({
                         className="h-11 self-stretch min-w-11 w-auto"
                         variant="default"
                         size="touch"
+                        {...emailAgainPress}
                       >
                         {"Email Marcus Reid" /* TODO-words */}
                       </Button>
@@ -510,13 +540,13 @@ export function WorkOrderView({
                   hasNote
                   name={"Inner West Property Co" /* TODO-words */}
                   note={"4 open work orders · pays in about 21 days" /* TODO-words */}
-                  role={"Agency" /* TODO-words */}
+                  partyRole={"Agency" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-11 min-w-11" variant="outline" size="touch">
+                    <Button className="h-11 min-w-11" variant="outline" size="touch" {...callPress}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -525,13 +555,18 @@ export function WorkOrderView({
                   hasDetail
                   hasNote={false}
                   name={"Marcus Reid" /* TODO-words */}
-                  role={"Property manager" /* TODO-words */}
+                  partyRole={"Property manager" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-11 min-w-11" variant="outline" size="touch">
+                    <Button
+                      className="h-11 min-w-11"
+                      variant="outline"
+                      size="touch"
+                      {...callPress2}
+                    >
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -541,7 +576,7 @@ export function WorkOrderView({
                   hasNote
                   name={name}
                   note={note}
-                  role={"Tenant" /* TODO-words */}
+                  partyRole={"Tenant" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -552,7 +587,7 @@ export function WorkOrderView({
                   hasNote
                   name={name2}
                   note={note2}
-                  role={"Landlord" /* TODO-words */}
+                  partyRole={"Landlord" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -563,7 +598,7 @@ export function WorkOrderView({
                   hasNote
                   name={name3}
                   note={note3}
-                  role={"Property" /* TODO-words */}
+                  partyRole={"Property" /* TODO-words */}
                 />
               </>
             }
@@ -579,23 +614,48 @@ export function WorkOrderView({
           description={description}
           footer={
             <>
-              <Button className="h-11 self-stretch w-auto" variant="default" size="touch">
+              <Button
+                className="h-11 self-stretch w-auto"
+                variant="default"
+                size="touch"
+                {...sendPress}
+              >
                 {"Ask Marcus to approve" /* TODO-words */}
               </Button>
-              <Button className="h-11 self-stretch w-auto" variant="outline" size="touch">
+              <Button
+                className="h-11 self-stretch w-auto"
+                variant="outline"
+                size="touch"
+                {...cancelPress}
+              >
                 {"Cancel" /* TODO-words */}
               </Button>
             </>
           }
         >
-          {fields.map((field) => (
-            <Field key={field.id} className="self-stretch" orientation="vertical">
-              <FieldLabel htmlFor="…">Name</FieldLabel>
-              <Input id="…" />
-              <FieldDescription>What members see on the class.</FieldDescription>
-              <FieldError>Enter a number of seconds.</FieldError>
-            </Field>
-          ))}
+          {
+            <>
+              <Field className="self-stretch" orientation="vertical">
+                {
+                  <>
+                    <FieldLabel>{"Amount to approve" /* TODO-words */}</FieldLabel>
+                    <Input className="h-11 self-stretch" {...amountInput} />
+                    <FieldDescription className="self-stretch">
+                      {"The limit is $500. Sam quoted $1,840.00 including GST." /* TODO-words */}
+                    </FieldDescription>
+                  </>
+                }
+              </Field>
+              <Field className="self-stretch" orientation="vertical">
+                {
+                  <>
+                    <FieldLabel>{"What to tell him" /* TODO-words */}</FieldLabel>
+                    <Textarea className="self-stretch" {...messageTextarea} />
+                  </>
+                }
+              </Field>
+            </>
+          }
         </ItemSheet>
       )}
       <>
@@ -694,7 +754,12 @@ export function WorkOrderView({
                       <MessageDraft
                         className="self-stretch"
                         actions={
-                          <Button className="h-9" variant="default" size="default">
+                          <Button
+                            className="h-9"
+                            variant="default"
+                            size="default"
+                            {...emailAgainPress}
+                          >
                             {"Email Marcus Reid" /* TODO-words */}
                           </Button>
                         }
@@ -799,13 +864,13 @@ export function WorkOrderView({
                   hasNote
                   name={"Inner West Property Co" /* TODO-words */}
                   note={"4 open work orders · pays in about 21 days" /* TODO-words */}
-                  role={"Agency" /* TODO-words */}
+                  partyRole={"Agency" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -814,13 +879,13 @@ export function WorkOrderView({
                   hasDetail
                   hasNote={false}
                   name={"Marcus Reid" /* TODO-words */}
-                  role={"Property manager" /* TODO-words */}
+                  partyRole={"Property manager" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress2}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -830,7 +895,7 @@ export function WorkOrderView({
                   hasNote
                   name={name}
                   note={note}
-                  role={"Tenant" /* TODO-words */}
+                  partyRole={"Tenant" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -841,7 +906,7 @@ export function WorkOrderView({
                   hasNote
                   name={name2}
                   note={note2}
-                  role={"Landlord" /* TODO-words */}
+                  partyRole={"Landlord" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -852,7 +917,7 @@ export function WorkOrderView({
                   hasNote
                   name={name3}
                   note={note3}
-                  role={"Property" /* TODO-words */}
+                  partyRole={"Property" /* TODO-words */}
                 />
               </>
             }
@@ -869,7 +934,7 @@ export function WorkOrderView({
                 hasBadge
                 badge={<Badge variant="secondary">{"Waiting on agency" /* TODO-words */}</Badge>}
                 actions={
-                  <Button className="w-9 shrink-0 h-9" variant="outline" size="icon">
+                  <Button className="w-9 shrink-0 h-9" variant="outline" size="icon" {...morePress}>
                     <EllipsisIcon />
                   </Button>
                 }
@@ -1064,13 +1129,13 @@ export function WorkOrderView({
                   hasNote
                   name={"Inner West Property Co" /* TODO-words */}
                   note={"4 open work orders · pays in about 21 days" /* TODO-words */}
-                  role={"Agency" /* TODO-words */}
+                  partyRole={"Agency" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -1079,13 +1144,13 @@ export function WorkOrderView({
                   hasDetail
                   hasNote={false}
                   name={"Marcus Reid" /* TODO-words */}
-                  role={"Property manager" /* TODO-words */}
+                  partyRole={"Property manager" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress2}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -1095,7 +1160,7 @@ export function WorkOrderView({
                   hasNote
                   name={name}
                   note={note}
-                  role={"Tenant" /* TODO-words */}
+                  partyRole={"Tenant" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -1106,7 +1171,7 @@ export function WorkOrderView({
                   hasNote
                   name={name2}
                   note={note2}
-                  role={"Landlord" /* TODO-words */}
+                  partyRole={"Landlord" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -1117,7 +1182,7 @@ export function WorkOrderView({
                   hasNote
                   name={name3}
                   note={note3}
-                  role={"Property" /* TODO-words */}
+                  partyRole={"Property" /* TODO-words */}
                 />
               </>
             }
@@ -1135,10 +1200,15 @@ export function WorkOrderView({
                 badge={<Badge variant="secondary">{"Waiting on agency" /* TODO-words */}</Badge>}
                 actions={
                   <>
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...askToGoOverPress}>
                       {"Ask to go over the limit" /* TODO-words */}
                     </Button>
-                    <Button className="w-8 shrink-0 h-8" variant="outline" size="icon">
+                    <Button
+                      className="w-8 shrink-0 h-8"
+                      variant="outline"
+                      size="icon"
+                      {...morePress}
+                    >
                       <EllipsisIcon />
                     </Button>
                   </>
@@ -1335,13 +1405,13 @@ export function WorkOrderView({
                   hasNote
                   name={"Inner West Property Co" /* TODO-words */}
                   note={"4 open work orders · pays in about 21 days" /* TODO-words */}
-                  role={"Agency" /* TODO-words */}
+                  partyRole={"Agency" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -1350,13 +1420,13 @@ export function WorkOrderView({
                   hasDetail
                   hasNote={false}
                   name={"Marcus Reid" /* TODO-words */}
-                  role={"Property manager" /* TODO-words */}
+                  partyRole={"Property manager" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress2}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -1366,7 +1436,7 @@ export function WorkOrderView({
                   hasNote
                   name={name}
                   note={note}
-                  role={"Tenant" /* TODO-words */}
+                  partyRole={"Tenant" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -1377,7 +1447,7 @@ export function WorkOrderView({
                   hasNote
                   name={name2}
                   note={note2}
-                  role={"Landlord" /* TODO-words */}
+                  partyRole={"Landlord" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -1388,7 +1458,7 @@ export function WorkOrderView({
                   hasNote
                   name={name3}
                   note={note3}
-                  role={"Property" /* TODO-words */}
+                  partyRole={"Property" /* TODO-words */}
                 />
               </>
             }
@@ -1410,10 +1480,15 @@ export function WorkOrderView({
                 }
                 actions={
                   <>
-                    <Button className="h-8" variant="default" size="sm">
+                    <Button className="h-8" variant="default" size="sm" {...bookVisitPress}>
                       {"Book a visit" /* TODO-words */}
                     </Button>
-                    <Button className="w-8 shrink-0 h-8" variant="outline" size="icon">
+                    <Button
+                      className="w-8 shrink-0 h-8"
+                      variant="outline"
+                      size="icon"
+                      {...morePress}
+                    >
                       <EllipsisIcon />
                     </Button>
                   </>
@@ -1523,13 +1598,13 @@ export function WorkOrderView({
                   hasNote
                   name={"Inner West Property Co" /* TODO-words */}
                   note={"4 open work orders · pays in about 21 days" /* TODO-words */}
-                  role={"Agency" /* TODO-words */}
+                  partyRole={"Agency" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -1538,13 +1613,13 @@ export function WorkOrderView({
                   hasDetail
                   hasNote={false}
                   name={"Marcus Reid" /* TODO-words */}
-                  role={"Property manager" /* TODO-words */}
+                  partyRole={"Property manager" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress2}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -1554,7 +1629,7 @@ export function WorkOrderView({
                   hasNote
                   name={name}
                   note={note}
-                  role={"Tenant" /* TODO-words */}
+                  partyRole={"Tenant" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -1565,7 +1640,7 @@ export function WorkOrderView({
                   hasNote
                   name={name2}
                   note={note2}
-                  role={"Landlord" /* TODO-words */}
+                  partyRole={"Landlord" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -1576,7 +1651,7 @@ export function WorkOrderView({
                   hasNote
                   name={name3}
                   note={note3}
-                  role={"Property" /* TODO-words */}
+                  partyRole={"Property" /* TODO-words */}
                 />
               </>
             }
@@ -1593,7 +1668,7 @@ export function WorkOrderView({
                 hasBadge
                 badge={<Badge variant="secondary">{"Waiting on agency" /* TODO-words */}</Badge>}
                 actions={
-                  <Button className="w-9 shrink-0 h-9" variant="outline" size="icon">
+                  <Button className="w-9 shrink-0 h-9" variant="outline" size="icon" {...morePress}>
                     <EllipsisIcon />
                   </Button>
                 }
@@ -1632,14 +1707,29 @@ export function WorkOrderView({
               <DialogTitle>{"Ask Marcus Reid to go over the limit" /* TODO-words */}</DialogTitle>
               <DialogDescription>{description}</DialogDescription>
             </DialogHeader>
-            {fields.map((field) => (
-              <Field key={field.id} className="self-stretch" orientation="vertical">
-                <FieldLabel htmlFor="…">Name</FieldLabel>
-                <Input id="…" />
-                <FieldDescription>What members see on the class.</FieldDescription>
-                <FieldError>Enter a number of seconds.</FieldError>
-              </Field>
-            ))}
+            {
+              <>
+                <Field className="self-stretch" orientation="vertical">
+                  {
+                    <>
+                      <FieldLabel>{"Amount to approve" /* TODO-words */}</FieldLabel>
+                      <Input className="h-9 self-stretch" {...amountInput} />
+                      <FieldDescription className="self-stretch">
+                        {"The limit is $500. Sam quoted $1,840.00 including GST." /* TODO-words */}
+                      </FieldDescription>
+                    </>
+                  }
+                </Field>
+                <Field className="self-stretch" orientation="vertical">
+                  {
+                    <>
+                      <FieldLabel>{"What to tell him" /* TODO-words */}</FieldLabel>
+                      <Textarea className="self-stretch" {...messageTextarea} />
+                    </>
+                  }
+                </Field>
+              </>
+            }
             <DialogFooter>
               <DialogClose asChild>
                 <Button variant="outline">Cancel</Button>

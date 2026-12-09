@@ -33,6 +33,7 @@ export interface VisitsEmailedViewWorkRow2 {
 }
 
 export interface VisitsEmailedViewProps {
+  callPress?: Partial<ComponentProps<typeof Button>>;
   timelineEntries: VisitsEmailedViewTimelineEntry[];
   workRows: VisitsEmailedViewWorkRow[];
   count: number;
@@ -45,6 +46,7 @@ export interface VisitsEmailedViewProps {
 }
 
 export function VisitsEmailedView({
+  callPress,
   timelineEntries,
   workRows,
   count,
@@ -73,7 +75,7 @@ export function VisitsEmailedView({
                 className="self-stretch"
                 frame="plain"
                 actions={
-                  <Button className="h-8" variant="outline" size="sm">
+                  <Button className="h-8" variant="outline" size="sm" {...callPress}>
                     {"Call" /* TODO-words */}
                   </Button>
                 }
@@ -83,7 +85,7 @@ export function VisitsEmailedView({
                 hasNote
                 name={"Mohammed Aziz" /* TODO-words */}
                 note={"Gas cooktop burner won't light" /* TODO-words */}
-                role={"Tenant · Belle & Hart BH‑11893" /* TODO-words */}
+                partyRole={"Tenant · Belle & Hart BH‑11893" /* TODO-words */}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <TextMessage

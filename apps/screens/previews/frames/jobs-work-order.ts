@@ -103,23 +103,13 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Job report and invoice",
+    count2: 3,
     detail6: "Pays through Inner West Property Co",
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
-    fields: [
-      {
-        id: "1",
-        hasDescription: true,
-      },
-      {
-        id: "2",
-        hasDescription: false,
-      },
-    ],
   },
   /** Frame 29809. */
   mainPhone: {
@@ -220,23 +210,13 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Job report and invoice",
+    count2: 3,
     detail6: "Pays through Inner West Property Co",
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
-    fields: [
-      {
-        id: "1",
-        hasDescription: true,
-      },
-      {
-        id: "2",
-        hasDescription: false,
-      },
-    ],
   },
   /** Frame 30232. */
   askOver: {
@@ -337,23 +317,13 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Job report and invoice",
+    count2: 3,
     detail6: "Pays through Inner West Property Co",
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
-    fields: [
-      {
-        id: "1",
-        hasDescription: true,
-      },
-      {
-        id: "2",
-        hasDescription: false,
-      },
-    ],
     askOver: true,
   },
   /** Frame 30785. */
@@ -455,22 +425,12 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Job report and invoice",
+    count2: 3,
     detail6: "Pays through Inner West Property Co",
     detail7: "Unit in the laundry cupboard. Visitor parking at the rear.",
     detail8: "Unit in the laundry cupboard. Visitor parking at the rear.",
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
-    fields: [
-      {
-        id: "1",
-        hasDescription: true,
-      },
-      {
-        id: "2",
-        hasDescription: false,
-      },
-    ],
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
     askOver: true,
   },
@@ -570,18 +530,8 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Job report and invoice",
+    count2: 3,
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
-    fields: [
-      {
-        id: "1",
-        hasDescription: true,
-      },
-      {
-        id: "2",
-        hasDescription: false,
-      },
-    ],
     currency: "AUD",
     detail4: "Tue 9:40 am",
     label: "From Marcus Reid, Fri 4 Dec",
@@ -632,7 +582,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Job report and invoice",
+    count2: 3,
     detail6: "Pays through Inner West Property Co",
     name: "Lucy Fraser",
     note: "Works from home. Text first.",
@@ -680,16 +630,6 @@ export const fixture = {
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
-    fields: [
-      {
-        id: "1",
-        hasDescription: true,
-      },
-      {
-        id: "2",
-        hasDescription: false,
-      },
-    ],
     body: "No hot water at 6/30 Stanmore Rd since Thursday. Please attend. Not to exceed $500 without approval.",
     meta: "Marcus Reid · Fri 4 Dec, 4:02 pm",
     what: "Work order WO‑48177 came by email from Inner West Property Co",
@@ -750,7 +690,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Job report and invoice",
+    count2: 3,
     detail6: "Pays through Inner West Property Co",
     name: "Lucy Fraser",
     note: "Works from home. Text first.",
@@ -798,16 +738,6 @@ export const fixture = {
     label6: "From Marcus Reid, Fri 4 Dec",
     label7: "What Sam found, Mon 7 Dec",
     description: "He is emailed at Inner West Property Co, quoting WO‑48177, with Sam's 4 photos.",
-    fields: [
-      {
-        id: "1",
-        hasDescription: true,
-      },
-      {
-        id: "2",
-        hasDescription: false,
-      },
-    ],
     body: "No hot water at 6/30 Stanmore Rd since Thursday. Please attend. Not to exceed $500 without approval.",
     meta: "Marcus Reid · Fri 4 Dec, 4:02 pm",
     what: "Work order WO‑48177 came by email from Inner West Property Co",

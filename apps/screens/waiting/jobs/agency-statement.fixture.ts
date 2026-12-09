@@ -9,13 +9,13 @@ export const fixture = {
     detail: "4 invoices",
     value: 186200,
     currency: "AUD",
-    attentionLabel: "Unpaid invoices",
+    attentionLabel: "Needs attention",
     detail2: "3 invoices, oldest 34 days",
     value2: 124350,
-    attentionLabel2: "Overdue invoices",
+    attentionLabel2: "Needs attention",
     detail3: "Terms are 14 days",
     value3: "47 days",
-    attentionLabel3: "Usual time to pay",
+    attentionLabel3: "Needs attention",
     workRows: [
       {
         id: "1",
@@ -45,7 +45,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Overdue invoices",
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -148,7 +148,7 @@ export const fixture = {
     ],
     subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title: "Cooks River Realty",
-    label4: "Properties",
+    label4: "More",
     timelineEntries2: [
       {
         id: "1",
@@ -185,10 +185,10 @@ export const fixture = {
     attentionLabel: "Needs attention",
     detail2: "02 9555 0189",
     value2: 124350,
-    attentionLabel2: "Overdue invoices",
+    attentionLabel2: "Needs attention",
     detail3: "Paid in about 47 days over the last 12 months",
     value3: "47 days",
-    attentionLabel3: "Usual time to pay",
+    attentionLabel3: "Needs attention",
     workRows: [
       {
         id: "1",
@@ -218,7 +218,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Overdue invoices",
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -323,7 +323,7 @@ export const fixture = {
     ],
     subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title: "Cooks River Realty",
-    label4: "Properties",
+    label4: "More",
     timelineEntries2: [
       {
         id: "1",
@@ -341,7 +341,7 @@ export const fixture = {
   emailed: {
     subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title: "Cooks River Realty",
-    label4: "Properties",
+    label4: "More",
     recordTabs: [
       {
         id: "1",
@@ -379,7 +379,7 @@ export const fixture = {
     ],
     value: 186200,
     currency: "AUD",
-    attentionLabel: "Unpaid invoices",
+    attentionLabel: "Needs attention",
     workRows: [
       {
         id: "1",
@@ -409,7 +409,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Overdue invoices",
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -487,9 +487,9 @@ export const fixture = {
       },
     ],
     value2: 124350,
-    attentionLabel2: "Overdue invoices",
+    attentionLabel2: "Needs attention",
     value3: "47 days",
-    attentionLabel3: "Usual time to pay",
+    attentionLabel3: "Needs attention",
     detail5: "02 9555 0189",
     detail6: "Paid in about 47 days over the last 12 months",
     detail7: "Work orders come by email from orders@cooksriver.example",

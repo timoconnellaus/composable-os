@@ -2,13 +2,7 @@
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@composable-os/ui/components/field";
-import { Input } from "@composable-os/ui/components/input";
+import { Field, FieldDescription, FieldLabel } from "@composable-os/ui/components/field";
 import { MessageDraft } from "@composable-os/ui/components/messages";
 import { Paper, PaperText } from "@composable-os/ui/components/paper";
 import { Photo } from "@composable-os/ui/components/photo";
@@ -21,6 +15,7 @@ import {
 } from "@composable-os/ui/components/record";
 import { Separator } from "@composable-os/ui/components/separator";
 import { Tabs, TabsList } from "@composable-os/ui/components/tabs";
+import { Textarea } from "@composable-os/ui/components/textarea";
 import { CircleAlertIcon, EllipsisIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { Letterhead } from "../../../../packs/jobs/blocks/jobs-parts/letterhead";
@@ -67,12 +62,16 @@ export interface JobReportViewPhoto3 {
 
 export interface JobReportViewProps {
   noPhoto?: boolean;
+  morePress?: Partial<ComponentProps<typeof Button>>;
   subtitle: string;
   title: string;
   recordTabs: JobReportViewRecordTab[];
   photos: JobReportViewPhoto[];
+  foundTextarea?: Partial<ComponentProps<typeof Textarea>>;
+  knowTextarea?: Partial<ComponentProps<typeof Textarea>>;
   cost: string;
   emailTo: string;
+  sendPress?: Partial<ComponentProps<typeof Button>>;
   from: string;
   fromLines: string;
   number: string;
@@ -84,18 +83,23 @@ export interface JobReportViewProps {
   reportSections: JobReportViewReportSection[];
   photos2: JobReportViewPhoto2[];
   photos3: JobReportViewPhoto3[];
+  sendPress2?: Partial<ComponentProps<typeof Button>>;
   photos4: JobReportViewPhoto3[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
 
 export function JobReportView({
   noPhoto = false,
+  morePress,
   subtitle,
   title,
   recordTabs,
   photos,
+  foundTextarea,
+  knowTextarea,
   cost,
   emailTo,
+  sendPress,
   from,
   fromLines,
   number,
@@ -107,6 +111,7 @@ export function JobReportView({
   reportSections,
   photos2,
   photos3,
+  sendPress2,
   photos4,
   recordHeaderBackHref,
 }: JobReportViewProps) {
@@ -127,7 +132,7 @@ export function JobReportView({
             <Badge variant="secondary">{"Work done, job report not sent" /* TODO-words */}</Badge>
           }
           actions={
-            <Button className="w-9 shrink-0 h-9" variant="outline" size="icon">
+            <Button className="w-9 shrink-0 h-9" variant="outline" size="icon" {...morePress}>
               <EllipsisIcon />
             </Button>
           }
@@ -144,7 +149,12 @@ export function JobReportView({
           hasSubtitle
           hasBadge={false}
           actions={
-            <Button className="w-11 shrink-0 h-11" variant="outline" size="icon-touch">
+            <Button
+              className="w-11 shrink-0 h-11"
+              variant="outline"
+              size="icon-touch"
+              {...morePress}
+            >
               <EllipsisIcon />
             </Button>
           }
@@ -257,7 +267,7 @@ export function JobReportView({
                 <MessageDraft
                   className="self-stretch max-md:hidden"
                   actions={
-                    <Button className="h-9" variant="default" size="default">
+                    <Button className="h-9" variant="default" size="default" {...sendPress}>
                       {"Send text to Dale Nguyen" /* TODO-words */}
                     </Button>
                   }
@@ -275,6 +285,7 @@ export function JobReportView({
                       className="h-11 self-stretch min-w-11 w-auto"
                       variant="default"
                       size="touch"
+                      {...sendPress}
                     >
                       {"Send text to Dale Nguyen" /* TODO-words */}
                     </Button>
@@ -294,20 +305,28 @@ export function JobReportView({
                 label={"What we found and did" /* TODO-words */}
                 content={
                   <Field className="self-stretch px-3 py-2" orientation="vertical">
-                    <FieldLabel htmlFor="…">Name</FieldLabel>
-                    <Input id="…" />
-                    <FieldDescription>What members see on the class.</FieldDescription>
-                    <FieldError>Enter a number of seconds.</FieldError>
+                    {
+                      <>
+                        <Textarea className="self-stretch px-3 py-2" {...foundTextarea} />
+                        <FieldDescription className="self-stretch">
+                          {
+                            "Dale's notes: Washer gone, O-ring perished. Reseated, new washer + O-ring, PTFE on thread at wall elbow. Tested 10 min OK. Tap body worn, will need replacing in a year or two." /* TODO-words */
+                          }
+                        </FieldDescription>
+                      </>
+                    }
                   </Field>
                 }
               />
             )}
             {!noPhoto && (
               <Field className="self-stretch px-3 py-2" orientation="vertical">
-                <FieldLabel htmlFor="…">Name</FieldLabel>
-                <Input id="…" />
-                <FieldDescription>What members see on the class.</FieldDescription>
-                <FieldError>Enter a number of seconds.</FieldError>
+                {
+                  <>
+                    <FieldLabel>{"Recommendations" /* TODO-words */}</FieldLabel>
+                    <Textarea className="self-stretch px-3 py-2" {...knowTextarea} />
+                  </>
+                }
               </Field>
             )}
             {!noPhoto && (
@@ -323,7 +342,7 @@ export function JobReportView({
                     label={"Email to" /* TODO-words */}
                     value={emailTo}
                   />
-                  <Button className="h-9" variant="default" size="default">
+                  <Button className="h-9" variant="default" size="default" {...sendPress}>
                     {"Email job report to Nadia Haddad" /* TODO-words */}
                   </Button>
                 </div>
@@ -336,7 +355,7 @@ export function JobReportView({
                     label={"Email to" /* TODO-words */}
                     value={emailTo}
                   />
-                  <Button className="h-9" variant="default" size="default" disabled>
+                  <Button className="h-9" variant="default" size="default" disabled {...sendPress2}>
                     {"Email job report to Nadia Haddad" /* TODO-words */}
                   </Button>
                 </div>
@@ -353,6 +372,7 @@ export function JobReportView({
                     variant="default"
                     size="touch"
                     disabled
+                    {...sendPress2}
                   >
                     {"Email job report to Nadia Haddad" /* TODO-words */}
                   </Button>

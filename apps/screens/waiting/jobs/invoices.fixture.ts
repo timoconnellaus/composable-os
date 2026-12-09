@@ -61,7 +61,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Invoices ready to send",
+    count: 3,
     workRows5: [
       {
         id: "1",
@@ -79,7 +79,6 @@ export const fixture = {
         title: "Garden tap leaking at the wall",
       },
     ],
-    count3: 1,
     workRows4: [
       {
         id: "1",
@@ -88,7 +87,7 @@ export const fixture = {
         title: "Running toilet, inlet valve replaced",
       },
     ],
-    count4: 1,
+    count3: 1,
     workRows: [
       {
         id: "1",
@@ -173,7 +172,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Invoices ready to send",
+    count: 3,
     workRows5: [
       {
         id: "1",
@@ -191,7 +190,6 @@ export const fixture = {
         title: "Garden tap leaking at the wall",
       },
     ],
-    count3: 1,
     workRows4: [
       {
         id: "1",
@@ -200,7 +198,7 @@ export const fixture = {
         title: "Running toilet, inlet valve replaced",
       },
     ],
-    count4: 1,
+    count3: 1,
     workRows: [
       {
         id: "1",
@@ -285,7 +283,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Invoices ready to send",
+    count: 3,
     workRows5: [
       {
         id: "1",
@@ -303,7 +301,6 @@ export const fixture = {
         title: "Garden tap leaking at the wall",
       },
     ],
-    count3: 1,
     workRows4: [
       {
         id: "1",
@@ -312,7 +309,7 @@ export const fixture = {
         title: "Running toilet, inlet valve replaced",
       },
     ],
-    count4: 1,
+    count3: 1,
     workRows: [
       {
         id: "1",
@@ -391,7 +388,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Invoices ready to send",
+    count: 2,
     workRows5: [
       {
         id: "1",
@@ -400,7 +397,7 @@ export const fixture = {
         label: "Garden tap leaking at the wall",
       },
     ],
-    count2: 2,
+    count2: 1,
     workRows2: [
       {
         id: "1",
@@ -435,7 +432,6 @@ export const fixture = {
         divider: true,
       },
     ],
-    count3: 1,
     workRows4: [
       {
         id: "1",
@@ -444,7 +440,7 @@ export const fixture = {
         title: "Running toilet, inlet valve replaced",
       },
     ],
-    count4: 1,
+    count3: 1,
     sent: true,
   },
   /** Frame 60309. */
@@ -501,7 +497,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: 1,
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -510,7 +506,7 @@ export const fixture = {
         title: "Garden tap leaking at the wall",
       },
     ],
-    count3: 1,
+    count2: 1,
     workRows4: [
       {
         id: "1",
@@ -519,8 +515,7 @@ export const fixture = {
         title: "Running toilet, inlet valve replaced",
       },
     ],
-    count4: 1,
-    count: "Invoices ready to send",
+    count3: 1,
     workRows: [
       {
         id: "1",
@@ -588,7 +583,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Invoices ready to send",
+    count: 3,
     workRows5: [
       {
         id: "1",
@@ -630,7 +625,6 @@ export const fixture = {
         title: "Garden tap leaking at the wall",
       },
     ],
-    count3: 1,
     workRows4: [
       {
         id: "1",
@@ -639,7 +633,7 @@ export const fixture = {
         title: "Running toilet, inlet valve replaced",
       },
     ],
-    count4: 1,
+    count3: 1,
     emailTo: "accounts@innerwest.example, copy to Hannah Lim",
     spendingLimit:
       "$300. This invoice is $85.50 under it. The job report went to Hannah Lim on Fri 4 Dec.",

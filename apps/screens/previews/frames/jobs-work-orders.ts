@@ -10,7 +10,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -46,37 +46,11 @@ export const fixture = {
       },
     ],
     description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
-    fields3: [
-      {
-        id: "1",
-        fields: [
-          {
-            id: "1",
-          },
-          {
-            id: "2",
-          },
-        ],
-        hasDescription: false,
-      },
-      {
-        id: "2",
-        fields: [
-          {
-            id: "3",
-          },
-          {
-            id: "4",
-          },
-        ],
-        hasDescription: true,
-      },
-    ],
     queueGroups: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -254,7 +228,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -442,14 +416,6 @@ export const fixture = {
     ],
     title9: "Hot water system leaking at the base",
     title13: "Hot water system leaking at the base",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
   },
   /** Frame 12804. */
   mainPhone: {
@@ -457,7 +423,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -493,37 +459,11 @@ export const fixture = {
       },
     ],
     description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
-    fields3: [
-      {
-        id: "1",
-        fields: [
-          {
-            id: "1",
-          },
-          {
-            id: "2",
-          },
-        ],
-        hasDescription: false,
-      },
-      {
-        id: "2",
-        fields: [
-          {
-            id: "3",
-          },
-          {
-            id: "4",
-          },
-        ],
-        hasDescription: true,
-      },
-    ],
     queueGroups: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -701,7 +641,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -889,14 +829,6 @@ export const fixture = {
     ],
     title9: "Hot water system leaking at the base",
     title13: "Hot water system leaking at the base",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
   },
   /** Frame 13228. */
   newOpen: {
@@ -904,7 +836,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -940,37 +872,11 @@ export const fixture = {
       },
     ],
     description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
-    fields3: [
-      {
-        id: "1",
-        fields: [
-          {
-            id: "1",
-          },
-          {
-            id: "2",
-          },
-        ],
-        hasDescription: false,
-      },
-      {
-        id: "2",
-        fields: [
-          {
-            id: "3",
-          },
-          {
-            id: "4",
-          },
-        ],
-        hasDescription: true,
-      },
-    ],
     queueGroups: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -1148,7 +1054,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -1336,14 +1242,6 @@ export const fixture = {
     ],
     title9: "Hot water system leaking at the base",
     title13: "Hot water system leaking at the base",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
     newOpen: true,
   },
   /** Frame 14472. */
@@ -1352,7 +1250,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -1388,37 +1286,11 @@ export const fixture = {
       },
     ],
     description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
-    fields3: [
-      {
-        id: "1",
-        fields: [
-          {
-            id: "1",
-          },
-          {
-            id: "2",
-          },
-        ],
-        hasDescription: false,
-      },
-      {
-        id: "2",
-        fields: [
-          {
-            id: "3",
-          },
-          {
-            id: "4",
-          },
-        ],
-        hasDescription: true,
-      },
-    ],
     queueGroups: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -1596,7 +1468,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -1722,14 +1594,6 @@ export const fixture = {
     ],
     title9: "Hot water system leaking at the base",
     title13: "Hot water system leaking at the base",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
     newOpen: true,
   },
   /** Frame 13856. */
@@ -1738,7 +1602,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -1774,37 +1638,11 @@ export const fixture = {
       },
     ],
     description: "12 Constitution Road, Dulwich Hill · Cooks River M‑2279",
-    fields3: [
-      {
-        id: "1",
-        fields: [
-          {
-            id: "1",
-          },
-          {
-            id: "2",
-          },
-        ],
-        hasDescription: false,
-      },
-      {
-        id: "2",
-        fields: [
-          {
-            id: "3",
-          },
-          {
-            id: "4",
-          },
-        ],
-        hasDescription: true,
-      },
-    ],
     queueGroups: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -1982,7 +1820,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -2169,14 +2007,6 @@ export const fixture = {
       },
     ],
     title9: "Burst flexi hose, vanity water damaged",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
     title13: "Burst flexi hose, vanity water damaged",
     approvalOpen: true,
   },
@@ -2186,7 +2016,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -2222,37 +2052,11 @@ export const fixture = {
       },
     ],
     description: "12 Constitution Road, Dulwich Hill · Cooks River M‑2279",
-    fields3: [
-      {
-        id: "1",
-        fields: [
-          {
-            id: "1",
-          },
-          {
-            id: "2",
-          },
-        ],
-        hasDescription: false,
-      },
-      {
-        id: "2",
-        fields: [
-          {
-            id: "3",
-          },
-          {
-            id: "4",
-          },
-        ],
-        hasDescription: true,
-      },
-    ],
     queueGroups: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -2430,7 +2234,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -2555,14 +2359,6 @@ export const fixture = {
       },
     ],
     title9: "Burst flexi hose, vanity water damaged",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
     title13: "Burst flexi hose, vanity water damaged",
     approvalOpen: true,
   },
@@ -2572,7 +2368,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -2761,19 +2557,11 @@ export const fixture = {
     title9: "Hot water system leaking at the base",
     description: "Typed in from a call or an email",
     title13: "Hot water system leaking at the base",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
     queueGroups: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -2951,7 +2739,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -2984,32 +2772,6 @@ export const fixture = {
             divider: true,
           },
         ],
-      },
-    ],
-    fields3: [
-      {
-        id: "1",
-        fields: [
-          {
-            id: "1",
-          },
-          {
-            id: "2",
-          },
-        ],
-        hasDescription: false,
-      },
-      {
-        id: "2",
-        fields: [
-          {
-            id: "3",
-          },
-          {
-            id: "4",
-          },
-        ],
-        hasDescription: true,
       },
     ],
     typed: true,
@@ -3020,7 +2782,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -3209,19 +2971,11 @@ export const fixture = {
     title9: "Hot water system leaking at the base",
     description: "Typed in from a call or an email",
     title13: "Hot water system leaking at the base",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
     queueGroups: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -3395,37 +3149,11 @@ export const fixture = {
         ],
       },
     ],
-    fields3: [
-      {
-        id: "1",
-        fields: [
-          {
-            id: "1",
-          },
-          {
-            id: "2",
-          },
-        ],
-        hasDescription: false,
-      },
-      {
-        id: "2",
-        fields: [
-          {
-            id: "3",
-          },
-          {
-            id: "4",
-          },
-        ],
-        hasDescription: true,
-      },
-    ],
     queueGroups3: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -3468,7 +3196,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -3504,37 +3232,11 @@ export const fixture = {
       },
     ],
     description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
-    fields3: [
-      {
-        id: "1",
-        fields: [
-          {
-            id: "1",
-          },
-          {
-            id: "2",
-          },
-        ],
-        hasDescription: false,
-      },
-      {
-        id: "2",
-        fields: [
-          {
-            id: "3",
-          },
-          {
-            id: "4",
-          },
-        ],
-        hasDescription: true,
-      },
-    ],
     queueGroups: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -3712,7 +3414,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -3900,14 +3602,6 @@ export const fixture = {
     ],
     title9: "Hot water system leaking at the base",
     title13: "Hot water system leaking at the base",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
     empty: true,
   },
   /** Frame 17590. */
@@ -3916,7 +3610,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -3952,37 +3646,11 @@ export const fixture = {
       },
     ],
     description: "17 Albermarle Street, Newtown · Inner West WO‑48213 · Limit $500",
-    fields3: [
-      {
-        id: "1",
-        fields: [
-          {
-            id: "1",
-          },
-          {
-            id: "2",
-          },
-        ],
-        hasDescription: false,
-      },
-      {
-        id: "2",
-        fields: [
-          {
-            id: "3",
-          },
-          {
-            id: "4",
-          },
-        ],
-        hasDescription: true,
-      },
-    ],
     queueGroups: [
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -4160,7 +3828,7 @@ export const fixture = {
       {
         id: "1",
         label: "Order received",
-        count: "Order received",
+        count: 3,
         workRows: [
           {
             id: "1",
@@ -4348,14 +4016,6 @@ export const fixture = {
     ],
     title9: "Hot water system leaking at the base",
     title13: "Hot water system leaking at the base",
-    fields: [
-      {
-        id: "1",
-      },
-      {
-        id: "2",
-      },
-    ],
     empty: true,
   },
 } satisfies Record<string, Partial<WorkOrdersViewProps>>;

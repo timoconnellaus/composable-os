@@ -21,7 +21,7 @@ export const fixture = {
     name: "Amy Tran",
     detail2: "Pays through Cooks River Realty",
     name2: "Robert Whitlam",
-    count: "Toilet cistern",
+    count3: "2 open work orders",
     recordTabs: [
       {
         id: "1",
@@ -73,6 +73,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -99,13 +100,12 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Other work orders at this property",
+    count2: 3,
     note: "Home after 3 pm on weekdays",
     note2: "Asked in October to be told before any job over $300",
     detail3: "Nadia Haddad · 0403 555 611",
     name3: "Cooks River Realty",
     note3: "Usual spending limit $350",
-    count3: "2 open work orders",
   },
   /** Frame 45283. */
   mainPhone: {
@@ -124,7 +124,7 @@ export const fixture = {
     name: "Amy Tran",
     detail2: "Pays through Cooks River Realty",
     name2: "Robert Whitlam",
-    count: "Toilet cistern",
+    count3: "2 open work orders",
     recordTabs: [
       {
         id: "1",
@@ -174,6 +174,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -200,13 +201,12 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Other work orders at this property",
+    count2: 3,
     note: "Home after 3 pm on weekdays",
     note2: "Asked in October to be told before any job over $300",
     detail3: "Nadia Haddad · 0403 555 611",
     name3: "Cooks River Realty",
     note3: "Usual spending limit $350",
-    count3: "2 open work orders",
     subtitle: "2 open work orders · Cooks River Realty · 6 work orders since November 2025",
     title: "3/41 Wardell Road, Dulwich Hill",
   },
@@ -262,7 +262,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "1 open work order",
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -289,7 +289,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count2: "Other work orders at this property",
+    count2: 3,
     detail: "0431 555 290",
     name: "Sofia Rossi",
     note: "Home after 3 pm on weekdays",
@@ -299,7 +299,7 @@ export const fixture = {
     detail3: "Nadia Haddad · 0403 555 611",
     name3: "Cooks River Realty",
     note3: "Usual spending limit $350",
-    count3: "2 open work orders",
+    count3: "1 open work order",
     queueGroups: [
       {
         id: "1",

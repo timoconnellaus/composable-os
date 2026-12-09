@@ -51,9 +51,11 @@ export interface InvoiceOverViewPaperText {
 
 export interface InvoiceOverViewProps {
   approved?: boolean;
+  morePress?: Partial<ComponentProps<typeof Button>>;
   subtitle: string;
   title: string;
   recordTabs: InvoiceOverViewRecordTab[];
+  sendPress?: Partial<ComponentProps<typeof Button>>;
   timelineEntries: InvoiceOverViewTimelineEntry[];
   from: string;
   fromLines: string;
@@ -65,15 +67,18 @@ export interface InvoiceOverViewProps {
   currency: string;
   moneyLines: InvoiceOverViewMoneyLine[];
   emailTo: string;
+  changePress?: Partial<ComponentProps<typeof Button>>;
   paperTexts: InvoiceOverViewPaperText[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
 }
 
 export function InvoiceOverView({
   approved = false,
+  morePress,
   subtitle,
   title,
   recordTabs,
+  sendPress,
   timelineEntries,
   from,
   fromLines,
@@ -85,6 +90,7 @@ export function InvoiceOverView({
   currency,
   moneyLines,
   emailTo,
+  changePress,
   paperTexts,
   recordHeaderBackHref,
 }: InvoiceOverViewProps) {
@@ -108,7 +114,7 @@ export function InvoiceOverView({
               </Badge>
             }
             actions={
-              <Button className="w-9 shrink-0 h-9" variant="outline" size="icon">
+              <Button className="w-9 shrink-0 h-9" variant="outline" size="icon" {...morePress}>
                 <EllipsisIcon />
               </Button>
             }
@@ -132,7 +138,7 @@ export function InvoiceOverView({
               </Badge>
             }
             actions={
-              <Button className="w-9 shrink-0 h-9" variant="outline" size="icon">
+              <Button className="w-9 shrink-0 h-9" variant="outline" size="icon" {...morePress}>
                 <EllipsisIcon />
               </Button>
             }
@@ -222,10 +228,20 @@ export function InvoiceOverView({
                 layout="stacked"
                 content={
                   <>
-                    <Button className="h-9 self-stretch w-auto" variant="default" size="default">
+                    <Button
+                      className="h-9 self-stretch w-auto"
+                      variant="default"
+                      size="default"
+                      {...sendPress}
+                    >
                       {"Send invoice to Inner West Property Co" /* TODO-words */}
                     </Button>
-                    <Button className="h-9 self-stretch w-auto" variant="outline" size="default">
+                    <Button
+                      className="h-9 self-stretch w-auto"
+                      variant="outline"
+                      size="default"
+                      {...changePress}
+                    >
                       {"Change the invoice" /* TODO-words */}
                     </Button>
                   </>
@@ -247,7 +263,7 @@ export function InvoiceOverView({
               <MessageDraft
                 className="self-stretch"
                 actions={
-                  <Button className="h-9" variant="default" size="default">
+                  <Button className="h-9" variant="default" size="default" {...sendPress}>
                     {"Email Marcus Reid" /* TODO-words */}
                   </Button>
                 }

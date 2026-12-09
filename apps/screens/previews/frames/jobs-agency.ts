@@ -9,13 +9,13 @@ export const fixture = {
     detail: "4 invoices",
     value: 186200,
     currency: "AUD",
-    attentionLabel: "Unpaid invoices",
+    attentionLabel: "Needs attention",
     detail2: "3 invoices, oldest 34 days",
     value2: 124350,
-    attentionLabel2: "Overdue invoices",
+    attentionLabel2: "Needs attention",
     detail3: "Terms are 14 days",
     value3: "47 days",
-    attentionLabel3: "Usual time to pay",
+    attentionLabel3: "Needs attention",
     workRows4: [
       {
         id: "1",
@@ -42,7 +42,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Overdue invoices",
+    count: 3,
     workRows5: [
       {
         id: "1",
@@ -124,7 +124,7 @@ export const fixture = {
     ],
     subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title: "Cooks River Realty",
-    label4: "Properties",
+    label4: "More",
     workRows: [
       {
         id: "1",
@@ -217,10 +217,10 @@ export const fixture = {
     attentionLabel: "Needs attention",
     detail2: "02 9555 0189",
     value2: 124350,
-    attentionLabel2: "Overdue invoices",
+    attentionLabel2: "Needs attention",
     detail3: "Paid in about 47 days over the last 12 months",
     value3: "47 days",
-    attentionLabel3: "Usual time to pay",
+    attentionLabel3: "Needs attention",
     workRows4: [
       {
         id: "1",
@@ -247,7 +247,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Overdue invoices",
+    count: 3,
     workRows5: [
       {
         id: "1",
@@ -399,13 +399,13 @@ export const fixture = {
     count4: "$1,243.50 overdue",
     subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title: "Cooks River Realty",
-    label4: "Properties",
+    label4: "More",
   },
   /** Frame 50134. */
   nothingOverdue: {
     subtitle: "$1,243.50 overdue · Dulwich Hill · 02 9555 0188 · payment terms 14 days",
     title: "Cooks River Realty",
-    label4: "Properties",
+    label4: "More",
     recordTabs: [
       {
         id: "1",
@@ -443,7 +443,7 @@ export const fixture = {
     ],
     value: 160500,
     currency: "AUD",
-    attentionLabel: "Unpaid invoices",
+    attentionLabel: "Needs attention",
     workRows: [
       {
         id: "1",
@@ -473,7 +473,7 @@ export const fixture = {
         divider: true,
       },
     ],
-    count: "Invoices not yet due",
+    count: 3,
     workRows2: [
       {
         id: "1",
@@ -539,9 +539,9 @@ export const fixture = {
     detail4: "0402 555 318",
     name4: "30 days from the invoice date",
     value2: 0,
-    attentionLabel2: "Overdue invoices",
+    attentionLabel2: "Needs attention",
     value3: "21 days",
-    attentionLabel3: "Usual time to pay",
+    attentionLabel3: "Needs attention",
     detail5: "0411 555 207",
     detail6: "02 9555 0171",
     detail7: "Paid in about 21 days over the last 12 months",

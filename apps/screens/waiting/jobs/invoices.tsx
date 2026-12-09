@@ -76,18 +76,20 @@ export interface InvoicesViewProps {
   what5: string;
   amount6: number;
   what6: string;
+  changePress?: Partial<ComponentProps<typeof Button>>;
+  sendPress?: Partial<ComponentProps<typeof Button>>;
   title: string;
   workRows: InvoicesViewWorkRow[];
-  count: string;
+  count: number;
   workRows2: InvoicesViewWorkRow2[];
   count2: number;
   workRows3: InvoicesViewWorkRow3[];
-  count3: number;
   workRows4: InvoicesViewWorkRow2[];
-  count4: number;
+  count3: number;
   label: string;
   value: string;
   label2: string;
+  buttonPress?: Partial<ComponentProps<typeof Button>>;
   workRows5: InvoicesViewWorkRow4[];
   description: string;
 }
@@ -122,18 +124,20 @@ export function InvoicesView({
   what5,
   amount6,
   what6,
+  changePress,
+  sendPress,
   title,
   workRows,
   count,
   workRows2,
   count2,
   workRows3,
-  count3,
   workRows4,
-  count4,
+  count3,
   label,
   value,
   label2,
+  buttonPress,
   workRows5,
   description,
 }: InvoicesViewProps) {
@@ -299,6 +303,7 @@ export function InvoicesView({
                     className="h-11 self-stretch min-w-11 w-auto"
                     variant="default"
                     size="touch"
+                    {...sendPress}
                   >
                     {"Send invoice to Inner West Property Co" /* TODO-words */}
                   </Button>
@@ -306,6 +311,7 @@ export function InvoicesView({
                     className="h-11 self-stretch min-w-11 w-auto"
                     variant="outline"
                     size="touch"
+                    {...changePress}
                   >
                     {"Change the invoice" /* TODO-words */}
                   </Button>
@@ -507,10 +513,10 @@ export function InvoicesView({
                     layout="row"
                     content={
                       <>
-                        <Button className="h-9" variant="outline" size="default">
+                        <Button className="h-9" variant="outline" size="default" {...changePress}>
                           {"Change the invoice" /* TODO-words */}
                         </Button>
-                        <Button className="h-9" variant="default" size="default">
+                        <Button className="h-9" variant="default" size="default" {...sendPress}>
                           {"Send invoice to Inner West Property Co" /* TODO-words */}
                         </Button>
                       </>
@@ -794,7 +800,7 @@ export function InvoicesView({
                         title={workRow.title}
                       />
                     ))}
-                    count={count2}
+                    count={count}
                   />
                   <QueueGroup
                     className="self-stretch"
@@ -820,7 +826,7 @@ export function InvoicesView({
                         title={workRow.title}
                       />
                     ))}
-                    count={count3}
+                    count={count2}
                   />
                   <QueueGroup
                     className="self-stretch"
@@ -846,7 +852,7 @@ export function InvoicesView({
                         title={workRow.title}
                       />
                     ))}
-                    count={count4}
+                    count={count3}
                   />
                 </>
               }
@@ -874,7 +880,7 @@ export function InvoicesView({
                     className="md:h-auto self-stretch"
                     layout="row"
                     content={
-                      <Button className="h-9" variant="default" size="default">
+                      <Button className="h-9" variant="default" size="default" {...buttonPress}>
                         {label2}
                       </Button>
                     }

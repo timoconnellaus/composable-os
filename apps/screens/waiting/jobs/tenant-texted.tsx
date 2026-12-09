@@ -3,6 +3,7 @@ import { Button } from "@composable-os/ui/components/button";
 import { PageHeader } from "@composable-os/ui/components/page-layout";
 import { Queue, QueueGroup, WorkRow } from "@composable-os/ui/components/queue";
 import { PlusIcon } from "lucide-react";
+import type { ComponentProps } from "react";
 
 export interface TenantTextedViewWorkRow {
   id: string;
@@ -59,10 +60,11 @@ export interface TenantTextedViewQueueGroup {
 }
 
 export interface TenantTextedViewProps {
+  newPress?: Partial<ComponentProps<typeof Button>>;
   queueGroups: TenantTextedViewQueueGroup[];
 }
 
-export function TenantTextedView({ queueGroups }: TenantTextedViewProps) {
+export function TenantTextedView({ newPress, queueGroups }: TenantTextedViewProps) {
   return (
     <div className="flex flex-col items-start">
       <PageHeader
@@ -71,7 +73,7 @@ export function TenantTextedView({ queueGroups }: TenantTextedViewProps) {
         count
         back={false}
         actions={
-          <Button className="h-9" variant="default" size="default">
+          <Button className="h-9" variant="default" size="default" {...newPress}>
             <PlusIcon />
             {"New work order" /* TODO-words */}
           </Button>

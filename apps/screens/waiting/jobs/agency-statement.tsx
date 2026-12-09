@@ -91,14 +91,16 @@ export interface AgencyStatementViewProps {
   attentionLabel3: string;
   title: string;
   workRows: AgencyStatementViewWorkRow[];
-  count: string;
+  count: number;
   workRows2: AgencyStatementViewWorkRow2[];
   count2: number;
   workRows3: AgencyStatementViewWorkRow3[];
   count3: number;
+  callPress?: Partial<ComponentProps<typeof Button>>;
   detail4: string;
   name: string;
   note: string;
+  callPress2?: Partial<ComponentProps<typeof Button>>;
   detail5: string;
   name2: string;
   note2: string;
@@ -106,6 +108,8 @@ export interface AgencyStatementViewProps {
   name3: string;
   detail7: string;
   name4: string;
+  statementPress?: Partial<ComponentProps<typeof Button>>;
+  morePress?: Partial<ComponentProps<typeof Button>>;
   count4: string;
   label4: string;
   recordTabs: AgencyStatementViewRecordTab[];
@@ -114,6 +118,8 @@ export interface AgencyStatementViewProps {
   text: string;
   timelineEntries: AgencyStatementViewTimelineEntry[];
   subtitle: string;
+  sendPress?: Partial<ComponentProps<typeof Button>>;
+  cancelPress?: Partial<ComponentProps<typeof Button>>;
   timelineEntries2: AgencyStatementViewTimelineEntry2[];
   recordHeaderBackHref?: ComponentProps<typeof RecordHeader>["backHref"];
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
@@ -138,9 +144,11 @@ export function AgencyStatementView({
   count2,
   workRows3,
   count3,
+  callPress,
   detail4,
   name,
   note,
+  callPress2,
   detail5,
   name2,
   note2,
@@ -148,6 +156,8 @@ export function AgencyStatementView({
   name3,
   detail7,
   name4,
+  statementPress,
+  morePress,
   count4,
   label4,
   recordTabs,
@@ -156,6 +166,8 @@ export function AgencyStatementView({
   text,
   timelineEntries,
   subtitle,
+  sendPress,
+  cancelPress,
   timelineEntries2,
   recordHeaderBackHref,
   itemSheetOnOpenChange,
@@ -174,10 +186,15 @@ export function AgencyStatementView({
         hasBadge={false}
         actions={
           <>
-            <Button className="h-11 min-w-11" variant="outline" size="touch">
+            <Button className="h-11 min-w-11" variant="outline" size="touch" {...statementPress}>
               {"Statement of overdue invoices" /* TODO-words */}
             </Button>
-            <Button className="w-11 shrink-0 h-11" variant="outline" size="icon-touch">
+            <Button
+              className="w-11 shrink-0 h-11"
+              variant="outline"
+              size="icon-touch"
+              {...morePress}
+            >
               <EllipsisIcon />
             </Button>
           </>
@@ -310,7 +327,7 @@ export function AgencyStatementView({
                 className="self-stretch"
                 frame="card"
                 actions={
-                  <Button className="h-11 min-w-11" variant="outline" size="touch">
+                  <Button className="h-11 min-w-11" variant="outline" size="touch" {...callPress}>
                     {"Call" /* TODO-words */}
                   </Button>
                 }
@@ -320,13 +337,13 @@ export function AgencyStatementView({
                 hasNote
                 name={name}
                 note={note}
-                role={"Property manager" /* TODO-words */}
+                partyRole={"Property manager" /* TODO-words */}
               />
               <PartyCard
                 className="self-stretch"
                 frame="card"
                 actions={
-                  <Button className="h-11 min-w-11" variant="outline" size="touch">
+                  <Button className="h-11 min-w-11" variant="outline" size="touch" {...callPress2}>
                     {"Call" /* TODO-words */}
                   </Button>
                 }
@@ -336,7 +353,7 @@ export function AgencyStatementView({
                 hasNote
                 name={name2}
                 note={note2}
-                role={"Accounts" /* TODO-words */}
+                partyRole={"Accounts" /* TODO-words */}
               />
               <PartyCard
                 className="self-stretch"
@@ -346,7 +363,7 @@ export function AgencyStatementView({
                 hasDetail
                 hasNote={false}
                 name={name3}
-                role={"Payment terms" /* TODO-words */}
+                partyRole={"Payment terms" /* TODO-words */}
               />
               <PartyCard
                 className="self-stretch"
@@ -356,7 +373,7 @@ export function AgencyStatementView({
                 hasDetail
                 hasNote={false}
                 name={name4}
-                role={"Usual spending limit" /* TODO-words */}
+                partyRole={"Usual spending limit" /* TODO-words */}
               />
             </>
           }
@@ -369,10 +386,20 @@ export function AgencyStatementView({
         title={"Statement for Cooks River Realty" /* TODO-words */}
         footer={
           <>
-            <Button className="h-11 self-stretch w-auto" variant="default" size="touch">
+            <Button
+              className="h-11 self-stretch w-auto"
+              variant="default"
+              size="touch"
+              {...sendPress}
+            >
               {"Email statement to Cooks River Realty" /* TODO-words */}
             </Button>
-            <Button className="h-11 self-stretch w-auto" variant="outline" size="touch">
+            <Button
+              className="h-11 self-stretch w-auto"
+              variant="outline"
+              size="touch"
+              {...cancelPress}
+            >
               {"Cancel" /* TODO-words */}
             </Button>
           </>
@@ -541,7 +568,7 @@ export function AgencyStatementView({
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -551,13 +578,13 @@ export function AgencyStatementView({
                   hasNote
                   name={name}
                   note={note}
-                  role={"Property manager" /* TODO-words */}
+                  partyRole={"Property manager" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress2}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -567,7 +594,7 @@ export function AgencyStatementView({
                   hasNote
                   name={name2}
                   note={note2}
-                  role={"Accounts" /* TODO-words */}
+                  partyRole={"Accounts" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -577,7 +604,7 @@ export function AgencyStatementView({
                   hasDetail
                   hasNote={false}
                   name={name3}
-                  role={"Payment terms" /* TODO-words */}
+                  partyRole={"Payment terms" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -587,7 +614,7 @@ export function AgencyStatementView({
                   hasDetail
                   hasNote={false}
                   name={name4}
-                  role={"Usual spending limit" /* TODO-words */}
+                  partyRole={"Usual spending limit" /* TODO-words */}
                 />
               </>
             }
@@ -605,10 +632,15 @@ export function AgencyStatementView({
                 badge={<Badge variant="destructive">{count4}</Badge>}
                 actions={
                   <>
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...statementPress}>
                       {"Statement of overdue invoices" /* TODO-words */}
                     </Button>
-                    <Button className="w-8 shrink-0 h-8" variant="outline" size="icon">
+                    <Button
+                      className="w-8 shrink-0 h-8"
+                      variant="outline"
+                      size="icon"
+                      {...morePress}
+                    >
                       <EllipsisIcon />
                     </Button>
                   </>
@@ -776,7 +808,7 @@ export function AgencyStatementView({
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -786,13 +818,13 @@ export function AgencyStatementView({
                   hasNote
                   name={name}
                   note={note}
-                  role={"Property manager" /* TODO-words */}
+                  partyRole={"Property manager" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
                   frame="card"
                   actions={
-                    <Button className="h-8" variant="outline" size="sm">
+                    <Button className="h-8" variant="outline" size="sm" {...callPress2}>
                       {"Call" /* TODO-words */}
                     </Button>
                   }
@@ -802,7 +834,7 @@ export function AgencyStatementView({
                   hasNote
                   name={name2}
                   note={note2}
-                  role={"Accounts" /* TODO-words */}
+                  partyRole={"Accounts" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -812,7 +844,7 @@ export function AgencyStatementView({
                   hasDetail
                   hasNote={false}
                   name={name3}
-                  role={"Payment terms" /* TODO-words */}
+                  partyRole={"Payment terms" /* TODO-words */}
                 />
                 <PartyCard
                   className="self-stretch"
@@ -822,7 +854,7 @@ export function AgencyStatementView({
                   hasDetail
                   hasNote={false}
                   name={name4}
-                  role={"Usual spending limit" /* TODO-words */}
+                  partyRole={"Usual spending limit" /* TODO-words */}
                 />
               </>
             }
@@ -840,10 +872,15 @@ export function AgencyStatementView({
                 badge={<Badge variant="destructive">{count4}</Badge>}
                 actions={
                   <>
-                    <Button className="h-8" variant="default" size="sm">
+                    <Button className="h-8" variant="default" size="sm" {...statementPress}>
                       {"Statement of overdue invoices" /* TODO-words */}
                     </Button>
-                    <Button className="w-8 shrink-0 h-8" variant="outline" size="icon">
+                    <Button
+                      className="w-8 shrink-0 h-8"
+                      variant="outline"
+                      size="icon"
+                      {...morePress}
+                    >
                       <EllipsisIcon />
                     </Button>
                   </>
