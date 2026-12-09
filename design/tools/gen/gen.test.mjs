@@ -1,6 +1,7 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
 
+import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
 import { compare, isField } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
@@ -1452,6 +1453,14 @@ describe("a word key whose words hold values (key: words with {names})", () => {
   it("is a field the structure check matches by its words", () => {
     expect(isField("gym.session.setOf: Set {n} of {total}")).toBe(true);
     expect(isField("gym.session.setOf: Set two")).toBe(false);
+  });
+});
+
+describe("the proof's words", () => {
+  it("fill each {name} from the values given, and keep one with no value", () => {
+    expect(proofWords("Set {n} of {total}", { n: 2, total: 3 })).toBe("Set 2 of 3");
+    expect(proofWords("For {clientName}", {})).toBe("For {clientName}");
+    expect(proofWords("Set {n} of {total}")).toBe("Set {n} of {total}");
   });
 });
 
