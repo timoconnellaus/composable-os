@@ -66,6 +66,10 @@ export function placements(pieces) {
     if (p.text !== undefined) before += p.text;
     else {
       out[p.prop] = p.yes !== undefined ? "cond" : /=\s*$/.test(before) ? "attr" : "children";
+      // The props what a switch gives places ({hasLine ? " line={line}" : ""}), as it places them.
+      if (p.yes !== undefined)
+        for (const [prop, how] of Object.entries(placements(parseTemplate(`${p.yes}${p.no}`))))
+          out[prop] ??= how;
       before += "{}";
     }
   }
@@ -93,7 +97,8 @@ export function fill(template, values, { deep = false } = {}) {
     // would read as octal.
     if (v?.expr !== undefined && /^0\d+$/.test(v.expr)) v = { literal: v.expr };
     if (p.yes !== undefined) {
-      out += v?.bool ? p.yes : p.no;
+      // What a switch gives may place a prop of its own ({hasLine ? " line={line}" : ""}).
+      out += fill(v?.bool ? p.yes : p.no, values, { deep });
       continue;
     }
     const attr = out.match(/\s([A-Za-z_][\w-]*)=\s*$/);

@@ -8,7 +8,7 @@ import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
-import { fill, holes, parseTemplate } from "./template.mjs";
+import { fill, holes, parseTemplate, placements } from "./template.mjs";
 import { webFont } from "./tokens.mjs";
 
 const THEME = "C:theme";
@@ -713,6 +713,23 @@ describe("code connect templates", () => {
         { deep: true },
       ),
     ).toBe('toast.message("Added", { description: "Fri 11 Dec", action: undo })');
+    // What a switch gives may place a prop of its own (a back header's line, shown or not).
+    const header = '<BackHeader title={title}{hasLine ? " line={line}" : ""} />';
+    expect(
+      fill(header, {
+        title: { literal: "Parts used" },
+        hasLine: { bool: true },
+        line: { expr: "where" },
+      }),
+    ).toBe('<BackHeader title="Parts used" line={where} />');
+    expect(fill(header, { title: { literal: "Parts used" }, hasLine: { bool: false } })).toBe(
+      '<BackHeader title="Parts used" />',
+    );
+    expect(placements(parseTemplate(header))).toEqual({
+      title: "attr",
+      hasLine: "cond",
+      line: "attr",
+    });
     expect(fill("<Button onClick={() => {}}>{label}</Button>", { label: { literal: "Go" } })).toBe(
       "<Button onClick={() => {}}>Go</Button>",
     );
