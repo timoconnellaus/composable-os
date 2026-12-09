@@ -52,7 +52,10 @@
    "@Native / Tab: Transfers": "trade.app.tab.transfers"
   },
   "Components / Trade app": {
+   "@Native / Tab: Deliveries": "trade.app.tab.deliveries",
    "@Native / Tab: My day": "trade.app.tab.myDay",
+   "@Native / Tab: Stock": "trade.app.tab.stock",
+   "@Native / Tab: Stocktakes": "trade.app.tab.stockTakes",
    "@Native / Tab: Transfers": "trade.app.tab.transfers",
    "@Native / Tab: Van stock": "trade.app.tab.vanStock"
   },
