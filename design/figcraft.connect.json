@@ -887,7 +887,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/option-card",
       "name": "OptionCard",
-      "template": "<OptionCard control={control} kind={kind} line={line} title={title} />",
+      "template": "<OptionCard control={control} kind={kind} line={line} title={title} value={…} />",
       "source": "packages/ui/src/components/option-card.tsx",
       "values": {
         "control": {
@@ -1126,7 +1126,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/plan-grid",
       "name": "PlanCell",
-      "template": "<PlanCell state={state} hasSecond={hasSecond} second={second} value={value} />",
+      "template": "<PlanCell state={state} hasSecond={hasSecond} second={second} value={value} shaded={shaded} />",
       "source": "packages/ui/src/components/plan-grid.tsx",
       "values": {
         "state": {
@@ -1262,7 +1262,7 @@
       "language": "react",
       "name": "RecordHeader",
       "source": "packages/ui/src/components/record.tsx",
-      "template": "<RecordHeader avatar={avatar} title={title} subtitle={subtitle} backLabel={backLabel} back={back} backHref={…} hasSubtitle={hasSubtitle} hasBadge={hasBadge} badge={badge} actions={actions} hasBanner={hasBanner} banner={banner} />",
+      "template": "<RecordHeader avatar={avatar} hasAvatar={hasAvatar} title={title} subtitle={subtitle} backLabel={backLabel} back={back} backHref={…} hasSubtitle={hasSubtitle} hasBadge={hasBadge} badge={badge} actions={actions} hasBanner={hasBanner} banner={banner} />",
       "notes": "Semantics: root=header; title=h1 props; subtitle=node; Avatar=props; actions=props"
     },
     {
@@ -1493,7 +1493,7 @@
       "language": "react",
       "name": "Sheet",
       "source": "packages/ui/src/components/sheet.tsx",
-      "template": "<Sheet open={…}>\n  <SheetContent side={side} showCloseButton={closeButton}>\n    <SheetHeader>\n      <SheetTitle>{title}</SheetTitle>\n      <SheetDescription>{description}</SheetDescription>\n    </SheetHeader>\n    <SheetBody>{content}</SheetBody>\n    <SheetFooter>{footer}</SheetFooter>\n  </SheetContent>\n</Sheet>"
+      "template": "<Sheet open={…}>\n  <SheetContent side={side} size={size} showCloseButton={closeButton}>\n    <SheetHeader>\n      <SheetTitle>{title}</SheetTitle>\n      <SheetDescription>{description}</SheetDescription>\n    </SheetHeader>\n    <SheetBody>{content}</SheetBody>\n    <SheetFooter>{footer}</SheetFooter>\n  </SheetContent>\n</Sheet>"
     },
     {
       "component": "SheetClose",

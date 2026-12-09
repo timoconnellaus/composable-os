@@ -710,7 +710,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "M‑2266 · 8 December 2026": "{number}",
       "Nadia Haddad, nadia@cooksriver.example": "{emailTo}",
       "Overview": "trade.workOrder.tab.overview",
@@ -726,7 +725,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen": "{visit}",
       "M‑2266\nGarden tap leaking at the wall": "{yourWorkOrder}",
       "M‑2266 · 8 December 2026": "{number}",
@@ -1296,7 +1294,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "M‑2266 · 8 December 2026": "{number}",
       "Nadia Haddad, nadia@cooksriver.example": "{emailTo}",
       "Overview": "trade.workOrder.tab.overview",
@@ -1315,7 +1312,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "M‑2266 · 8 December 2026": "{number}",
       "Overview": "trade.workOrder.tab.overview",
       "Parts used from Van 2": "trade.jobReport.detail.partsUsed",
@@ -2089,7 +2085,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "M‑2266 · 8 December 2026": "{number}",
       "Nadia Haddad, nadia@cooksriver.example": "{emailTo}",
       "Overview": "trade.workOrder.tab.overview",
@@ -2104,7 +2099,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "Job report emailed to Nadia Haddad": "trade.jobReport.toast.reportEmailed",
       "Job report sent, to invoice": "trade.jobReport.state.reportSentToInvoice",
       "Make the invoice for $185.00": "trade.jobReport.makeInvoice",
@@ -2125,7 +2119,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "M‑2266 · 8 December 2026": "{number}",
       "Nadia Haddad, nadia@cooksriver.example": "{emailTo}",
       "Overview": "trade.workOrder.tab.overview",
@@ -2140,7 +2133,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen": "{visit}",
       "M‑2266\nGarden tap leaking at the wall": "{yourWorkOrder}",
       "M‑2266 · 8 December 2026": "{number}",
@@ -2160,7 +2152,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen": "{visit}",
       "M‑2266\nGarden tap leaking at the wall": "{yourWorkOrder}",
       "M‑2266 · 8 December 2026": "{number}",
@@ -2812,7 +2803,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "M‑2266 · 8 December 2026": "{number}",
       "Nadia Haddad, nadia@cooksriver.example": "{emailTo}",
       "No photo of the finished work": "trade.jobReport.alert.noAfterPhoto",
@@ -2837,7 +2827,6 @@
       "Garden tap leaking at the wall": "{title}",
       "History": "trade.workOrder.tab.history",
       "Invoice": "trade.workOrder.tab.invoice",
-      "Job report": "trade.workOrder.tab.jobReport",
       "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen": "{visit}",
       "M‑2266\nGarden tap leaking at the wall": "{yourWorkOrder}",
       "M‑2266 · 8 December 2026": "{number}",
@@ -4132,7 +4121,7 @@
       "Cost": "trade.jobReport.paper.cost",
       "From": "trade.jobReport.detail.from",
       "Jo Marsh, Marsh Plumbing & Gas": "{from}",
-      "Job report": "trade.invoice.paper.title",
+      "Job report": "trade.jobReport.title",
       "Job report M‑2266: garden tap at 3/41 Wardell Road, Dulwich Hill": "{subject}",
       "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen": "{visit}",
       "M‑2266\nGarden tap leaking at the wall": "{yourWorkOrder}",
@@ -4155,7 +4144,7 @@
       "Cost": "trade.jobReport.paper.cost",
       "From": "trade.jobReport.detail.from",
       "Jo Marsh, Marsh Plumbing & Gas": "{from}",
-      "Job report": "trade.invoice.paper.title",
+      "Job report": "trade.jobReport.title",
       "Job report M‑2266: garden tap at 3/41 Wardell Road, Dulwich Hill": "{subject}",
       "Mon 7 Dec 2026\n7:30 to 8:30 am\nDale Nguyen": "{visit}",
       "M‑2266\nGarden tap leaking at the wall": "{yourWorkOrder}",
@@ -13464,10 +13453,14 @@
     },
     "Real estate work / A · Written beside what the agency receives": {
       " / A · Written beside what the agency receives / Trade shell / Shell / under / SidebarInset / page / RecordHeader / back\nWork orders": "trade.jobReport.back",
+      " / A · Written beside what the agency receives / Trade shell / Shell / under / SidebarInset / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / A · Written beside what the agency receives / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title",
       " / A · Written beside what the agency receives / Trade shell / Shell / under / SidebarInset / page / body / columns / write / RecordSection\nWhat we found and did": "trade.jobReport.section.found",
       " / A · Written beside what the agency receives / Trade shell / Shell / under / SidebarInset / page / body / columns / write / RecordSection / content / Field / FieldLabel\nWhat we found and did": "trade.jobReport.found"
     },
     "Real estate work / A · Written beside what the agency receives · phone": {
+      " / A · Written beside what the agency receives · phone / Trade shell / Shell / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / A · Written beside what the agency receives · phone / Trade shell / Shell / page / body / columns / receives / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title",
       " / A · Written beside what the agency receives · phone / Trade shell / Shell / page / body / columns / write / RecordSection\nWhat we found and did": "trade.jobReport.section.found",
       " / A · Written beside what the agency receives · phone / Trade shell / Shell / page / body / columns / write / RecordSection / content / Field / FieldLabel\nWhat we found and did": "trade.jobReport.found"
     },
@@ -13529,7 +13522,13 @@
       " / B · Its open work orders first, what it owes beside · phone / Trade shell / Shell / page / body / QueueGroup / heading / Badge\n5": "{count}"
     },
     "Real estate work / B · The report itself, changed in place": {
-      " / B · The report itself, changed in place / Trade shell / Shell / under / SidebarInset / page / RecordHeader / back\nWork orders": "trade.jobReport.back"
+      " / B · The report itself, changed in place / Trade shell / Shell / under / SidebarInset / page / RecordHeader / back\nWork orders": "trade.jobReport.back",
+      " / B · The report itself, changed in place / Trade shell / Shell / under / SidebarInset / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / B · The report itself, changed in place / Trade shell / Shell / under / SidebarInset / page / body / columns / report / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title"
+    },
+    "Real estate work / B · The report itself, changed in place · phone": {
+      " / B · The report itself, changed in place · phone / Trade shell / Shell / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / B · The report itself, changed in place · phone / Trade shell / Shell / page / body / columns / report / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title"
     },
     "Real estate work / B · The three parties across the top, one page": {
       " / B · The three parties across the top, one page / Trade shell / Shell / under / SidebarInset / page / RecordHeader / back\nWork orders": "trade.workOrder.back"
@@ -13571,6 +13570,8 @@
     },
     "Real estate work / Job report": {
       " / Job report / Trade shell / Shell / under / SidebarInset / page / RecordHeader / back\nWork orders": "trade.jobReport.back",
+      " / Job report / Trade shell / Shell / under / SidebarInset / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / Job report / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title",
       " / Job report / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / cost / content / PaperText\nCost": "{text}",
       " / Job report / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / found / content / PaperText\nThe garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. He tested it for 10 minutes at full pressure with no leak.": "{text}",
       " / Job report / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / found / content / PaperText\nWhat we found and did": "{text}",
@@ -13582,10 +13583,14 @@
       " / Job report / Trade shell / Shell / under / SidebarInset / page / body / columns / write / RecordSection / content / Field / FieldLabel\nWhat we found and did": "trade.jobReport.found"
     },
     "Real estate work / Job report emailed, with undo": {
-      " / Job report emailed, with undo / Trade shell / Shell / under / SidebarInset / page / RecordHeader / back\nWork orders": "trade.jobReport.back"
+      " / Job report emailed, with undo / Trade shell / Shell / under / SidebarInset / page / RecordHeader / back\nWork orders": "trade.jobReport.back",
+      " / Job report emailed, with undo / Trade shell / Shell / under / SidebarInset / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / Job report emailed, with undo / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title"
     },
     "Real estate work / Job report · dark": {
       " / Job report · dark / Trade shell / Shell / under / SidebarInset / page / RecordHeader / back\nWork orders": "trade.jobReport.back",
+      " / Job report · dark / Trade shell / Shell / under / SidebarInset / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / Job report · dark / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title",
       " / Job report · dark / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / cost / content / PaperText\nCost": "{text}",
       " / Job report · dark / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / found / content / PaperText\nThe garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. He tested it for 10 minutes at full pressure with no leak.": "{text}",
       " / Job report · dark / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / found / content / PaperText\nWhat we found and did": "{text}",
@@ -13597,6 +13602,8 @@
       " / Job report · dark / Trade shell / Shell / under / SidebarInset / page / body / columns / write / RecordSection / content / Field / FieldLabel\nWhat we found and did": "trade.jobReport.found"
     },
     "Real estate work / Job report · dark · phone": {
+      " / Job report · dark · phone / Trade shell / Shell / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / Job report · dark · phone / Trade shell / Shell / page / body / columns / receives / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title",
       " / Job report · dark · phone / Trade shell / Shell / page / body / columns / receives / Paper / content / cost / content / PaperText\nCost": "{text}",
       " / Job report · dark · phone / Trade shell / Shell / page / body / columns / receives / Paper / content / found / content / PaperText\nThe garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. He tested it for 10 minutes at full pressure with no leak.": "{text}",
       " / Job report · dark · phone / Trade shell / Shell / page / body / columns / receives / Paper / content / found / content / PaperText\nWhat we found and did": "{text}",
@@ -13608,6 +13615,8 @@
       " / Job report · dark · phone / Trade shell / Shell / page / body / columns / write / RecordSection / content / Field / FieldLabel\nWhat we found and did": "trade.jobReport.found"
     },
     "Real estate work / Job report · phone": {
+      " / Job report · phone / Trade shell / Shell / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / Job report · phone / Trade shell / Shell / page / body / columns / receives / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title",
       " / Job report · phone / Trade shell / Shell / page / body / columns / receives / Paper / content / cost / content / PaperText\nCost": "{text}",
       " / Job report · phone / Trade shell / Shell / page / body / columns / receives / Paper / content / found / content / PaperText\nThe garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. He tested it for 10 minutes at full pressure with no leak.": "{text}",
       " / Job report · phone / Trade shell / Shell / page / body / columns / receives / Paper / content / found / content / PaperText\nWhat we found and did": "{text}",
@@ -13668,7 +13677,13 @@
       " / No answer after two tries / Trade shell / Shell / under / SidebarInset / page / columns / ListAndItem / list / QueueGroup / rows / WorkRow / row / words\nMohammed Aziz": "{title}"
     },
     "Real estate work / No photo of the finished work": {
-      " / No photo of the finished work / Trade shell / Shell / under / SidebarInset / page / RecordHeader / back\nWork orders": "trade.jobReport.back"
+      " / No photo of the finished work / Trade shell / Shell / under / SidebarInset / page / RecordHeader / back\nWork orders": "trade.jobReport.back",
+      " / No photo of the finished work / Trade shell / Shell / under / SidebarInset / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / No photo of the finished work / Trade shell / Shell / under / SidebarInset / page / body / columns / receives / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title"
+    },
+    "Real estate work / No photo of the finished work · phone": {
+      " / No photo of the finished work · phone / Trade shell / Shell / page / RecordTabsBar / tabs / RecordTab / TabsTrigger / trigger\nJob report": "trade.workOrder.tab.jobReport",
+      " / No photo of the finished work · phone / Trade shell / Shell / page / body / columns / receives / Paper / content / Letterhead / PaperHead / title\nJob report": "trade.jobReport.title"
     },
     "Real estate work / No properties yet": {
       " / No properties yet / Trade shell / Shell / under / SidebarInset / page / PageHeader / title row\nProperties": "trade.properties.title",
@@ -15494,11 +15509,11 @@
       }
     },
     "Real estate work / The email the property manager receives · phone": {
-      " / The email the property manager receives · phone / Paper / content / photos / content / Photo / picture #0": {
+      " / The email the property manager receives · phone / Paper / content / photos / Photo / picture #0": {
         "image": "1f2221347f717451a090a1064253794e1791349bfe61b0bbe42d2e436dc79bf6",
         "mode": "fill"
       },
-      " / The email the property manager receives · phone / Paper / content / photos / content / Photo / picture #1": {
+      " / The email the property manager receives · phone / Paper / content / photos / Photo / picture #1": {
         "image": "9de77fec4f941009ae9a4bdee733e54643f3dbbcee9f5604941b91d63f0ae573",
         "mode": "fill"
       }
