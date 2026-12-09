@@ -1331,8 +1331,17 @@ function overlayKind(doc, k) {
   return OVERLAY.test(name) ? "part" : null;
 }
 
+/**
+ * The parts a frame draws over its shell (a sheet, a dialog, a toast), each with its box in the
+ * frame; a scrim is the open part's own and is left out. Empty when nothing is drawn over it.
+ */
+export function overlaysOfFrame(doc, frame) {
+  const kids = children(doc, frame).filter((k) => k.visible !== false);
+  return overlaysOver(doc, frame, kids) ?? [];
+}
+
 /** An overlay part, open: built as a part, given open when it takes it, sized by itself. */
-function openPart(ctx, n, key) {
+export function openPart(ctx, n, key) {
   const part = build(ctx, n, { parentLayout: null, key: `${key}#open` });
   if (!part) return null;
   part.tokens = [];
@@ -1342,6 +1351,10 @@ function openPart(ctx, n, key) {
     !/\sopen\b/.test(part.template)
   )
     part.template = part.template.replace(/^<([\w.]+)/, "<$1 open");
+  // Open is what the frame draws: a link that leaves it to the code (open={…}) is given it; the
+  // screen's state that draws the part says when it is.
+  else if (part.template && /^<[\w.]+ open=\{…\}/.test(part.template))
+    part.template = part.template.replace(/^(<[\w.]+) open=\{…\}/, "$1 open");
   return part;
 }
 
@@ -1591,7 +1604,8 @@ function buildPart(ctx, n, el, parentLayout) {
   if ("pressed" in info.variant && /\svalue="…"/.test(template) && /\{label\}/.test(template))
     template = template.replace(/\svalue="…"/, " value={label}");
   el.template = template;
-  const pieces = parseTemplate(template);
+  // A call's template (a toast) fills the object it is given too.
+  const pieces = parseTemplate(template, { deep: Boolean(link.raw) });
   const placed = placements(pieces);
   const mirrors = descendants(doc, n);
   for (const [axis, value] of Object.entries(info.variant)) {

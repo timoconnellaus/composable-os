@@ -678,6 +678,24 @@ describe("code connect templates", () => {
     ).toBe('<Button variant="outline" disabled>{t("a.b")}</Button>');
     expect(holes("<Field label=… onSave={…} />").map((h) => h.attr)).toEqual(["label", "onSave"]);
   });
+  it("fill the placeholders inside an object a call is given, and keep other braces", () => {
+    const call =
+      'toast.message("{title}", { description: "{description}"{action ? ", action: undo" : ""} })';
+    expect(
+      fill(
+        call,
+        {
+          title: { literal: "Added" },
+          description: { literal: "Fri 11 Dec" },
+          action: { bool: true },
+        },
+        { deep: true },
+      ),
+    ).toBe('toast.message("Added", { description: "Fri 11 Dec", action: undo })');
+    expect(fill("<Button onClick={() => {}}>{label}</Button>", { label: { literal: "Go" } })).toBe(
+      "<Button onClick={() => {}}>Go</Button>",
+    );
+  });
 });
 
 describe("parts and overlays", () => {
@@ -798,6 +816,41 @@ describe("parts and overlays", () => {
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('<Sheet open side="left" />');
+  });
+  it("drawn over a frame's shell are kept with its page (--page), the part open", () => {
+    const r = gen(
+      [
+        ...sheetParts,
+        frame(2, 1, { width: 400, height: 800 }),
+        frame(3, 2, { name: "shell", width: 400, height: 800, layout: row() }),
+        frame(4, 3, { name: "page", prop_refs: { slot: "page" }, layout: row() }),
+        text(7, 4, "trade.roster.title", "Week"),
+        {
+          id: 5,
+          parent: 2,
+          kind: { type: "instance", component: 45, props: {} },
+          source: 45,
+          name: "DialogOverlay",
+          transform: [1, 0, 0, 1, 0, 0],
+        },
+        {
+          id: 6,
+          parent: 2,
+          kind: { type: "instance", component: 41, props: {} },
+          source: 41,
+          name: "Sheet",
+          transform: [1, 0, 0, 1, 200, 0],
+        },
+      ],
+      2,
+      { page: true },
+      { connect: [sheet] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('t("trade.roster.title")');
+    expect(r.code).toContain('<Sheet open side="right" />');
+    expect(r.code).not.toContain("DialogOverlay");
+    expect(r.code).not.toContain("shell");
   });
 });
 
@@ -1768,6 +1821,22 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{added && (");
     expect(r.code).toMatch(/className="[^"]*md:hidden/);
     expect(r.code).toMatch(/className="[^"]*max-md:hidden/);
+  });
+  it("keeps the toast a state's frame draws over its shell, as a note of when it is raised", () => {
+    const r = generate(roster);
+    expect(r.code).toContain(
+      '{/* When added: On the action that raises it: toast.message("Shift added for Pat Marsh"',
+    );
+    // The call's object is filled too: its action is the undo the frame draws.
+    expect(r.code).toContain("action: undoAction })");
+  });
+  it("keeps a sheet a state's frame draws over its shell, open, one for each width", () => {
+    // A sheet draws itself in a portal, where md:hidden on the screen does not reach.
+    const r = generate({ ...roster, states: `${roster.states},adding=249604,adding@phone=251547` });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('import { AtWidth } from "../ui-at-width/at-width.tsx";');
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<ItemSheet\s+open\s/);
+    expect(r.code).toMatch(/<AtWidth phone>\s*<ItemSheet\s+open\s/);
   });
   it("writes each frame's rows and data as the fixture", () => {
     const r = generate(roster);

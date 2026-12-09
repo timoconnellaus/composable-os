@@ -573,7 +573,7 @@
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "1b88aae8532ca24e"
+    "fingerprint": "8eaf3b442c7e2da2"
   },
   "shop-basket": {
     "skin": "web",
@@ -676,6 +676,12 @@
     "width": 640,
     "height": 432,
     "fingerprint": "418d41e42fb2cb89"
+  },
+  "ui-at-width": {
+    "skin": "web",
+    "width": 480,
+    "height": 94,
+    "fingerprint": "c3e832f10ea30bcb"
   },
   "ui-avatar": {
     "skin": "web",
@@ -874,6 +880,12 @@
     "width": 480,
     "height": 240,
     "fingerprint": "3c051d7d87ad241f"
+  },
+  "ui-told-card": {
+    "skin": "web",
+    "width": 480,
+    "height": 228,
+    "fingerprint": "17786397150f7440"
   },
   "ui-tooltip": {
     "skin": "web",

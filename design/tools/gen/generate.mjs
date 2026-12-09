@@ -3,7 +3,17 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { besideBlock, blockImport } from "./blocks.mjs";
-import { addImport, build, buildSet, createContext, DRAWING, merge, pascal } from "./core.mjs";
+import {
+  addImport,
+  build,
+  buildSet,
+  createContext,
+  DRAWING,
+  merge,
+  openPart,
+  overlaysOfFrame,
+  pascal,
+} from "./core.mjs";
 import { readConnect } from "./links.mjs";
 import { entryJs, printMerged } from "./print.mjs";
 import {
@@ -144,7 +154,14 @@ export function generateFrom(
     const frames = screenFrames(doc, root, spec);
     const trees = frames.map((f, i) => {
       ctx.variantAt = i;
-      return build(ctx, f.page, { isRoot: true, key: "root" });
+      const tree = build(ctx, f.page, { isRoot: true, key: "root" });
+      // What the frame draws over its shell (a sheet, a dialog, a toast) is the part open over the
+      // page: it draws itself in a portal, so it is the page's last child wherever it sits.
+      for (const o of f.overlays ?? []) {
+        const part = tree && openPart(ctx, { ...o, child_layout: undefined }, `root/${o.name}`);
+        if (part) tree.children.push(part);
+      }
+      return tree;
     });
     ctx.variantAt = null;
     ctx.frames = frames;
@@ -253,6 +270,8 @@ export function screenFrames(doc, root, spec) {
   for (const f of out) {
     for (const s of states) f.values[s] = f.state === s ? "true" : "false";
     f.page = spec.page ? pageLayer(doc, f.frame) : f.frame;
+    // With --page, the parts the frame draws over its shell are kept: the page with them open.
+    f.overlays = spec.page ? overlaysOfFrame(doc, f.frame) : [];
   }
   return out;
 }

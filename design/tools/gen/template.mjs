@@ -3,7 +3,7 @@
 // as written. What the template leaves to the code ("…") becomes a hole the caller names.
 
 /** The template's pieces: literal text and placeholders. */
-export function parseTemplate(template) {
+export function parseTemplate(template, { deep = false } = {}) {
   const out = [];
   let i = 0;
   let text = "";
@@ -38,6 +38,12 @@ export function parseTemplate(template) {
       if (text) out.push({ text });
       text = "";
       out.push({ prop: inner });
+    } else if (deep && template[j - 1] === "}" && /\{[A-Za-z_]/.test(inner)) {
+      // In a call (deep), braces around more than a placeholder (the object it is given) are kept
+      // as written, and the placeholders inside them are filled.
+      text += "{";
+      i += 1;
+      continue;
     } else {
       text += template.slice(i, j);
     }
@@ -69,8 +75,8 @@ const SAFE_TEXT = /^[^{}<>\n\\]*\S[^{}<>\n\\]*$/;
  * template names that values lacks is left out (its attribute dropped). Returns the JSX and the
  * holes ("…") as {at, element, attr | children}.
  */
-export function fill(template, values) {
-  const pieces = parseTemplate(template);
+export function fill(template, values, { deep = false } = {}) {
+  const pieces = parseTemplate(template, { deep });
   let out = "";
   for (const p of pieces) {
     if (p.text !== undefined) {

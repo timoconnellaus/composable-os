@@ -93,7 +93,7 @@ function partJsx(ctx, set, el) {
   // Something the phone draws itself (its status bar) is no code at all: a note where it sits.
   if (el.link.raw && el.link.drawnBy) return `{/* ${el.link.template} */}`;
   if (el.link.raw) {
-    const call = fill(el.template ?? el.link.template, values)
+    const call = fill(el.template ?? el.link.template, values, { deep: true })
       .replace(/"\{([^{}]+)\}"/g, "$1")
       .replace(/\*\//g, "* /");
     return `{/* On the action that raises it: ${call} */}`;
@@ -351,12 +351,18 @@ export function printMerged(ctx, set, m, present, isRoot) {
           for (const c of conds2[i]) {
             const hide =
               c.prefix === "md:" ? "max-md:hidden" : c.prefix === "max-md:" ? "md:hidden" : null;
+            // A part open in a portal is drawn outside the screen, where a class cannot hide it:
+            // only the one for the window's width is drawn.
+            const portal = hide && OPEN_PART.test(jsx);
+            if (portal) addImport(ctx, "@composable-os/ui/components/at-width", "AtWidth");
             let piece = !hide
               ? jsx
-              : /^<[A-Za-z]/.test(jsx)
-                ? withClass(jsx, [hide])
-                : `<div className="contents ${hide}">${jsx}</div>`;
-            if (c.pred) piece = `{${paren(c.pred)} && (${unwrap(piece)})}`;
+              : portal
+                ? `<AtWidth${hide === "md:hidden" ? " phone" : " phone={false}"}>${jsx}</AtWidth>`
+                : /^<[A-Za-z]/.test(jsx)
+                  ? withClass(jsx, [hide])
+                  : `<div className="contents ${hide}">${jsx}</div>`;
+            if (c.pred) piece = guard(paren(c.pred), piece);
             pieces.push(piece);
           }
         });
@@ -520,8 +526,8 @@ export function printMerged(ctx, set, m, present, isRoot) {
       })
       .join(" && ");
   }
-  if (when) out = `{${when} && (${unwrap(out)})}`;
-  if (wrapPred) out = `{${paren(wrapPred)} && (${unwrap(out)})}`;
+  if (when) out = guard(when, out);
+  if (wrapPred) out = guard(paren(wrapPred), out);
   return out;
 }
 
@@ -539,4 +545,18 @@ function withClass(jsx, classes) {
 /** A condition, in parentheses only when it needs them before &&. */
 const paren = (pred) => (/\|\||\?/.test(pred) ? `(${pred})` : pred);
 
+/** A part drawn open (openPart in core.mjs): it draws itself in a portal. */
+const OPEN_PART = /^<[\w.]*(?:Sheet|Dialog|Popover|Drawer|DropdownMenu) open\b/;
+
 const unwrap = (jsx) => (jsx.startsWith("{") && jsx.endsWith("}") ? jsx.slice(1, -1) : jsx);
+
+/**
+ * JSX drawn only when pred holds. A note (a toast's call, said where the design draws it) draws
+ * nothing, so it is not guarded: it says when instead.
+ */
+function guard(pred, jsx) {
+  const note = jsx.match(/^\{\/\* ([\s\S]*) \*\/\}$/);
+  if (note && !note[1].includes("*/"))
+    return `{/* When ${pred.replaceAll("*/", "* /")}: ${note[1]} */}`;
+  return `{${pred} && (${unwrap(jsx)})}`;
+}
