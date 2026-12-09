@@ -388,23 +388,28 @@ parallel).
   Today journey) and today.spec.ts pass.
 
 - **Step 8** — in progress — branch `stage/screens-8` — Gym: the member's bookings (phone app and
-  website). Built (regions 745fd41fe and the commit naming this line; generator 37057f0a9: a website
-  frame's page is the part under its `SiteHeader`, and a state drawn at one width alone takes one
-  condition at both): six generated views in Bookings, `ClassesView`, `ClassView`, `BookingsView`,
+  website). Built (regions 745fd41fe and bf86510be; generator 37057f0a9: a website frame's page is
+  the part under its `SiteHeader`, and a state drawn at one width alone takes one condition at
+  both): six generated views in Bookings, `ClassesView`, `ClassView`, `BookingsView`,
   `BookingView` (`bookings-native-timetable`) and `TimetableView`, `MyBookingsView`
   (`bookings-timetable`), with their fixtures. Frames 24219, 24370, 24991, 25263, 25337, 25411,
-  25621, 25553, 26351, 28042, 27770, 28332, 27906 pass both checks (13, worst 1.5%). Not wired yet:
-  the screens still draw their old markup, because what the views would show is not yet data
-  (design fixes, sent to the coordinator): the Hero's kicker, title and line, a group's count and
-  the cancelled row on the phone are literal; `gym.app.class.action`, `gym.app.booking.cancel` and
-  `gym.bookings.cancelNamed` show several texts; the website's dialog titles hold a class's name;
-  `Classes list` is linked to the coach's `ClassListScreen` (the undo frames); RowAction takes its
-  press on its box, not its button; the website rows are WorkRow's phone layout at the desk and the
-  dialogs are not centred. Waiting on those: 24523, 24679, 24835, 25059, 25127, 25195, 25485, 26648,
-  26969, 27290, 27450, 27610, 28461, 28614, 28920. Missing from the operations (listed, not added):
-  what a membership covers, the cancel-for-free time, when a booking was made, why the gym cancelled
-  a class, a class's capacity. TODO-words: 6 files (the six views). e2e: not run (no screen a user
-  reaches changed).
+  25621, 25553, 26351, 28042, 27770, 28332, 27906 pass both checks (13, worst 1.5%). Parts fixed on
+  the way: RowAction takes its press on its button (a35cfffac); an open dialog or sheet closes by
+  its X (c35c673fe); a heading bound to the brand's heading roles takes its face (2d678a545); the
+  structure check compares each part's variant props (48b922ddd); a checklist's rows are one list
+  (fcfee9908). Not wired yet, the screens still draw their old markup: the designs draw none of
+  what the old screens do beyond the list (booking for a child, the agreements step before
+  booking, paying for one class, the host's answer after booking, cancelling from the website's
+  timetable), and the website timetable's rows are resized in the design (26351: fact widths 160
+  and 395 against the part's 152 and 92). Design faults, sent to the coordinator: the Hero's
+  kicker, title and line, a group's count and the cancelled row on the phone are literal;
+  `gym.app.class.action`, `gym.app.booking.cancel` and `gym.bookings.cancelNamed` show several
+  texts; the website's dialog titles hold a class's name; `Classes list` is linked to the coach's
+  `ClassListScreen` (the undo frames). Waiting on those: 24523, 24679, 24835, 25059, 25127,
+  25195, 25485, 26648, 26969, 27290, 27450, 27610, 28461, 28614, 28920. Waiting on data the
+  operations do not give (listed, not added): what a membership covers, the cancel-for-free time,
+  when a booking was made, why the gym cancelled a class, a class's capacity. TODO-words: 6 files
+  (the six views). e2e: not run (no screen a user reaches changed).
 
 - **Step 9** — not built — needs: step 1 — Gym: memberships, my code and the door (with the kiosk)
 
