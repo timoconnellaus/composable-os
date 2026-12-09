@@ -6,7 +6,7 @@
       "language": "react",
       "name": "Alert",
       "source": "packages/ui/src/components/alert.tsx",
-      "template": "<Alert variant={variant}>{icon ? \"<CircleAlertIcon />\" : \"\"}<AlertTitle>{title}</AlertTitle><AlertDescription>{description}</AlertDescription></Alert>"
+      "template": "<Alert variant={variant}>{icon ? \"<CircleAlertIcon />\" : \"\"}<AlertTitle>{title}</AlertTitle><AlertDescription>{description}</AlertDescription>{hasAction ? \"<AlertAction>\" : \"\"}{action}{hasAction ? \"</AlertAction>\" : \"\"}</Alert>"
     },
     {
       "component": "AlertDialog",
@@ -276,7 +276,7 @@
       "language": "react",
       "name": "CommandGroup",
       "source": "packages/ui/src/components/command.tsx",
-      "template": "<CommandGroup heading={heading}>\n  <CommandItem>…</CommandItem>\n</CommandGroup>"
+      "template": "<CommandGroup heading={heading}>{items}</CommandGroup>"
     },
     {
       "component": "CommandInput",
@@ -438,7 +438,7 @@
       "language": "react",
       "name": "DialogContent",
       "source": "packages/ui/src/components/dialog.tsx",
-      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
+      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
     },
     {
       "component": "DialogClose",
@@ -472,7 +472,7 @@
       "language": "react",
       "name": "DropdownMenuContent",
       "source": "packages/ui/src/components/dropdown-menu.tsx",
-      "template": "<DropdownMenuContent>\n  <DropdownMenuLabel>My account</DropdownMenuLabel>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem><UserIcon />Profile<DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuItem><CreditCardIcon />Billing<DropdownMenuShortcut>⌘B</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuCheckboxItem checked>Show archived</DropdownMenuCheckboxItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuSub><DropdownMenuSubTrigger><UsersIcon />Invite people</DropdownMenuSubTrigger></DropdownMenuSub>\n  <DropdownMenuItem disabled><LogOutIcon />Log out<DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem variant=\"destructive\"><Trash2Icon />Delete list</DropdownMenuItem>\n</DropdownMenuContent>"
+      "template": "<DropdownMenuContent>{items}</DropdownMenuContent>"
     },
     {
       "component": "DropdownMenuCheckboxItem",
@@ -1621,7 +1621,7 @@
       "language": "react",
       "name": "List",
       "source": "blocks/native-base/list.tsx",
-      "template": "<List empty={empty}>…</List>"
+      "template": "<List empty={empty}>{rows}</List>"
     },
     {
       "component": "Native / Row",
@@ -1637,7 +1637,7 @@
       "language": "react",
       "name": "Screen",
       "source": "blocks/native-base/screen.tsx",
-      "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>…</Screen>"
+      "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>{body}</Screen>"
     },
     {
       "component": "Native / Scrim",
@@ -2261,7 +2261,7 @@
       "language": "react",
       "name": "SheetContent",
       "source": "packages/ui/src/components/sheet.tsx",
-      "template": "<SheetContent side={side} showCloseButton={closeButton}>\n  <SheetHeader>\n    <SheetTitle>{title}</SheetTitle>\n    <SheetDescription>{description}</SheetDescription>\n  </SheetHeader>\n  <SheetFooter>\n    <Button>Apply</Button>\n    <SheetClose asChild><Button variant=\"outline\">Clear</Button></SheetClose>\n  </SheetFooter>\n</SheetContent>"
+      "template": "<SheetContent side={side} showCloseButton={closeButton}>\n  <SheetHeader>\n    <SheetTitle>{title}</SheetTitle>\n    <SheetDescription>{description}</SheetDescription>\n  </SheetHeader>\n  <SheetBody>{content}</SheetBody>\n  <SheetFooter>\n    <Button>Apply</Button>\n    <SheetClose asChild><Button variant=\"outline\">Clear</Button></SheetClose>\n  </SheetFooter>\n</SheetContent>"
     },
     {
       "component": "SheetClose",
@@ -2735,7 +2735,7 @@
       "language": "react",
       "name": "ToggleGroup",
       "source": "packages/ui/src/components/toggle-group.tsx",
-      "template": "<ToggleGroup type=\"single\" variant={variant} spacing={spacing}>\n  <ToggleGroupItem value=\"monday\">Monday</ToggleGroupItem>\n</ToggleGroup>"
+      "template": "<ToggleGroup type=\"single\" variant={variant} spacing={spacing}>{content}</ToggleGroup>"
     },
     {
       "component": "ToggleGroupItem",

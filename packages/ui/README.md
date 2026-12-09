@@ -78,6 +78,10 @@ are typed in where they stand (`onValueChange`): Enter or leaving the field keep
 Escape puts the old value back. An icon button's name for a screen reader is the caller's words
 (`moreLabel`, `closeLabel`).
 
+Two shadcn parts gain a place of ours for a slot the library draws: `AlertAction` (what a person
+can do about an alert, under its words) and `SheetBody` (a sheet's content between its header and
+footer, which scrolls).
+
 `pressable` (`Pressable`, `PressProps`) is the pressed layer of a generated part
 (`design/tools/gen.mjs --press`), and `useEditInPlace` (`src/hooks`) the typing in place; a
 screen uses the parts, not these. `page-header` holds `PageCount`, a page's count beside its title.

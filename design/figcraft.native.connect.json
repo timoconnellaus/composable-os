@@ -341,7 +341,7 @@
       "language": "react",
       "name": "List",
       "source": "blocks/native-base/list.tsx",
-      "template": "<List empty={empty}>…</List>"
+      "template": "<List empty={empty}>{rows}</List>"
     },
     {
       "component": "Native / MessageDraft",
@@ -462,7 +462,7 @@
       "language": "react",
       "name": "Screen",
       "source": "blocks/native-base/screen.tsx",
-      "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>…</Screen>"
+      "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>{body}</Screen>"
     },
     {
       "component": "Native / Scrim",
