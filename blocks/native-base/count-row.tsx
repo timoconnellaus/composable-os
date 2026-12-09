@@ -111,7 +111,7 @@ export function CountRow({
       count={count}
       rootPress={{
         accessibilityRole: "button",
-        accessibilityState: { disabled: !onPress },
+        "aria-disabled": !onPress,
         disabled: !onPress,
         onPress,
       }}

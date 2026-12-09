@@ -84,7 +84,7 @@ export function ClassesView({ groupHeadings }: ClassesViewProps) {
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "flex-start", overflow: "hidden" },
+  root: { flexDirection: "column", alignItems: "flex-start", flex: 1, overflow: "hidden" },
 });
 
 // @end generated

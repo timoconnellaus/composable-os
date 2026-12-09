@@ -49,7 +49,7 @@ export function TimedRunningView({
           line={"Set 2 of 3. Hold for 30 s." /* TODO-words */}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button label={"Stop" /* TODO-words */} onPress={nativeButtonOnPress} />
+              <Button label={"Stop" /* TODO-words */} size="large" onPress={nativeButtonOnPress} />
             </View>
           }
         />
@@ -59,7 +59,7 @@ export function TimedRunningView({
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", overflow: "hidden" },
+  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
 });
 
 // @end generated

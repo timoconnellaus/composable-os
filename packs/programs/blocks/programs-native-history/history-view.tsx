@@ -74,7 +74,7 @@ export function HistoryView({ groupHeadings, nativeBackHeaderOnBack }: HistoryVi
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", overflow: "hidden" },
+  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
 });
 
 // @end generated

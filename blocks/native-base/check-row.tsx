@@ -152,7 +152,8 @@ export function CheckRow({
       mark={mark}
       rootPress={{
         accessibilityRole: "checkbox",
-        accessibilityState: { checked, disabled: !onPress },
+        "aria-checked": checked,
+        "aria-disabled": !onPress,
         disabled: !onPress,
         onPress,
       }}

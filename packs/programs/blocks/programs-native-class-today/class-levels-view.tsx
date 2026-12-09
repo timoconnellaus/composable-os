@@ -147,7 +147,12 @@ export function ClassLevelsView({
           line={"You are booked. Log from 5:30 pm." /* TODO-words */}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button label={"Start" /* TODO-words */} onPress={nativeButtonOnPress} />
+              <Button
+                label={"Start" /* TODO-words */}
+                quiet
+                size="large"
+                onPress={nativeButtonOnPress}
+              />
             </View>
           }
         />
@@ -157,7 +162,7 @@ export function ClassLevelsView({
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", overflow: "hidden" },
+  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
 });
 
 // @end generated

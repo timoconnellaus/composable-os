@@ -19,6 +19,7 @@ export interface TrainingViewItemRow {
 export interface TrainingViewProps {
   empty?: boolean;
   detail: string;
+  status: string;
   title: string;
   itemRows: TrainingViewItemRow[];
   detail4: string;
@@ -31,6 +32,7 @@ export interface TrainingViewProps {
 export function TrainingView({
   empty = false,
   detail,
+  status,
   title,
   itemRows,
   detail4,
@@ -72,6 +74,7 @@ export function TrainingView({
                           detail={detail}
                           hasStatus={false}
                           strongStatus
+                          status={status}
                           divider={false}
                           onPress={nativeItemRowOnPress}
                         />
@@ -161,7 +164,7 @@ export function TrainingView({
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", overflow: "hidden" },
+  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
 });
 
 // @end generated

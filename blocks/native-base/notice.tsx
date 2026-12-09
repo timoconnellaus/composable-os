@@ -164,7 +164,7 @@ export function Notice({
       hasAction={hasAction}
       actionPress={{
         accessibilityRole: "button",
-        accessibilityState: { disabled: !onAction },
+        "aria-disabled": !onAction,
         disabled: !onAction,
         onPress: onAction,
       }}

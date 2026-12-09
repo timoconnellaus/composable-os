@@ -7,6 +7,7 @@ export const fixture = {
   /** Frame 105365. */
   main: {
     detail: "Class · Kai Mercer",
+    status: "Booked",
     title: "5:30 pm · Handstands",
     itemRows: [
       {
@@ -27,6 +28,7 @@ export const fixture = {
   /** Frame 106467. */
   empty: {
     detail: "Class · Kai Mercer",
+    status: "Booked",
     title: "5:30 pm · Handstands",
     itemRows: [
       {

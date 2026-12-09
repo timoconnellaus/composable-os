@@ -179,9 +179,9 @@ function partJsx(ctx, set, el) {
 }
 
 /** A press or a change a part leaves to the code, on a screen: its handler is said where it lands. */
-const screenHandler = (ctx, h) => ctx.mode === "screen" && /^on[A-Z]/.test(h.attr ?? "");
+const screenHandler = (ctx, h) => ctx.mode === "screen" && Boolean(h.attr);
 
-/** A row's handler: an optional field of its list's row type, given by each row. */
+/** A row's handler or value: an optional field of its list's row type, given by each row. */
 function rowHandler(ctx, row, attr, type) {
   const field = camel(attr);
   const body = ctx.rowTypes?.get(row.type);

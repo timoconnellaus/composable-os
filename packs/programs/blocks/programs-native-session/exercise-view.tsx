@@ -219,6 +219,8 @@ export function ExerciseView({
               <View style={{ alignSelf: "stretch" }}>
                 <Button
                   label={"Next: Romanian deadlift" /* TODO-words */}
+                  quiet
+                  size="large"
                   onPress={nativeButtonOnPress}
                 />
               </View>
@@ -232,7 +234,12 @@ export function ExerciseView({
             line={"Rest. Set 4 of 4 is next." /* TODO-words */}
             actions={
               <View style={{ alignSelf: "stretch" }}>
-                <Button label={"Skip the rest" /* TODO-words */} onPress={nativeButtonOnPress} />
+                <Button
+                  label={"Skip the rest" /* TODO-words */}
+                  quiet
+                  size="large"
+                  onPress={nativeButtonOnPress}
+                />
               </View>
             }
           />
@@ -243,7 +250,11 @@ export function ExerciseView({
             hasLine={false}
             actions={
               <View style={{ alignSelf: "stretch" }}>
-                <Button label={"Save set 3 again" /* TODO-words */} onPress={nativeButtonOnPress} />
+                <Button
+                  label={"Save set 3 again" /* TODO-words */}
+                  size="large"
+                  onPress={nativeButtonOnPress}
+                />
               </View>
             }
           />
@@ -254,7 +265,7 @@ export function ExerciseView({
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", overflow: "hidden" },
+  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
 });
 
 // @end generated

@@ -415,6 +415,13 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
     // A part of a fixed height keeps it on the phone too (a key, a step of a track); its width is
     // its place's.
     if (native) {
+      // A phone screen one of whose layers fills its height (its body between the header and the
+      // action bar) fills its place, so the bar sits at the foot of the phone.
+      if (ctx.mode === "screen")
+        return n.layout?.mode === "vertical" &&
+          children(ctx.doc, n).some((k) => k.visible !== false && sizingOf(k).v === "fill")
+          ? ["flex:1"]
+          : [];
       if (c.sizing_v !== "fixed" || ctx.mode !== "component" || typeof n.height !== "number")
         return [];
       // A part one of whose layers fills its height (an app's frame: the screen between its bars)
@@ -1569,6 +1576,26 @@ function buildPart(ctx, n, el, parentLayout) {
       .split('"')
       .map((piece, i) => (i % 2 ? piece : piece.replace(hole, `$1={${prop}}`)))
       .join('"');
+  }
+  // A piece a variant property switches ({variant ? " quiet" : ""}) is on when the variant's value
+  // is the piece's own name (variant=quiet is the quiet prop); one that sets an attribute of the
+  // property's name ({size ? " size=…" : ""}) is on when the link's values map the value, and takes
+  // it (size=large is size="large"; a value the link does not map leaves it out).
+  for (const p of parseTemplate(template)) {
+    if (p.yes === undefined || !(p.prop in info.variant)) continue;
+    const value = String(info.variant[p.prop]);
+    // A true/false property is the piece's own switch, as it always was.
+    const mappedValue = String(link.values?.[p.prop]?.[value] ?? value);
+    if (/^(true|false)$/.test(value) || /^(true|false)$/.test(mappedValue)) continue;
+    const named = p.yes.match(/^\s*([A-Za-z][\w-]*)(=…)?\s*$/);
+    if (!named) continue;
+    const piece = `{${p.prop} ? ${JSON.stringify(p.yes)} : ${JSON.stringify(p.no)}}`;
+    let on = "";
+    if (named[2] && named[1] === p.prop) {
+      const mapped = link.values?.[p.prop]?.[value];
+      if (mapped !== undefined) on = ` ${p.prop}=${JSON.stringify(String(mapped))}`;
+    } else if (!named[2] && named[1] === value) on = ` ${named[1]}`;
+    template = template.replace(piece, on);
   }
   // An icon the instance swaps is the icon the code draws: the template's own ({icon ? "<PlusIcon />"
   // : ""}) names the part's default.

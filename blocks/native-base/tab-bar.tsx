@@ -66,7 +66,7 @@ export function TabBarTab({
     <Pressable
       accessibilityRole="tab"
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      aria-selected={selected}
       style={[styles.tab, selected ? styles.tabCurrent : null]}
       onPress={onPress}
     >

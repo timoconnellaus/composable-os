@@ -13,13 +13,13 @@ export interface FinishViewRow {
   id: string;
   exerciseName: string;
   divider: boolean;
+  detail?: ComponentProps<typeof Row>["detail"];
 }
 
 export interface FinishViewProps {
   rows: FinishViewRow[];
   line: string;
   nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
-  nativeRowDetail?: ComponentProps<typeof Row>["detail"];
   nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
   nativeButtonOnPress2?: ComponentProps<typeof Button>["onPress"];
 }
@@ -28,7 +28,6 @@ export function FinishView({
   rows,
   line,
   nativeBackHeaderOnBack,
-  nativeRowDetail,
   nativeButtonOnPress,
   nativeButtonOnPress2,
 }: FinishViewProps) {
@@ -57,7 +56,7 @@ export function FinishView({
                 <List>
                   {rows.map((row) => (
                     <View key={row.id} style={{ alignSelf: "stretch" }}>
-                      <Row title={row.exerciseName} detail={nativeRowDetail} />
+                      <Row title={row.exerciseName} detail={row.detail} />
                     </View>
                   ))}
                 </List>
@@ -73,10 +72,19 @@ export function FinishView({
           actions={
             <>
               <View style={{ alignSelf: "stretch" }}>
-                <Button label={"Keep going" /* TODO-words */} onPress={nativeButtonOnPress} />
+                <Button
+                  label={"Keep going" /* TODO-words */}
+                  size="large"
+                  onPress={nativeButtonOnPress}
+                />
               </View>
               <View style={{ alignSelf: "stretch" }}>
-                <Button label={"Finish anyway" /* TODO-words */} onPress={nativeButtonOnPress2} />
+                <Button
+                  label={"Finish anyway" /* TODO-words */}
+                  quiet
+                  size="large"
+                  onPress={nativeButtonOnPress2}
+                />
               </View>
             </>
           }
@@ -87,7 +95,7 @@ export function FinishView({
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", overflow: "hidden" },
+  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
 });
 
 // @end generated

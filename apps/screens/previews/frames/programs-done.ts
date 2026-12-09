@@ -15,6 +15,7 @@ export const fixture = {
       {
         id: "1",
         detail: "Class · Kai Mercer",
+        status: "Booked",
         title: "5:30 pm · Handstands",
         divider: false,
         strongStatus: true,

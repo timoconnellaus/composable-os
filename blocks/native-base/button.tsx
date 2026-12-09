@@ -28,7 +28,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: Boolean(disabled || busy), busy: Boolean(busy) }}
+      aria-disabled={Boolean(disabled || busy)} aria-busy={Boolean(busy)}
       disabled={disabled || busy}
       onPress={onPress}
       style={[

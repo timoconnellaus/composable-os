@@ -105,7 +105,11 @@ export function TimedView({
             line={"Set 2 of 3" /* TODO-words */}
             actions={
               <View style={{ alignSelf: "stretch" }}>
-                <Button label={"Start" /* TODO-words */} onPress={nativeButtonOnPress} />
+                <Button
+                  label={"Start" /* TODO-words */}
+                  size="large"
+                  onPress={nativeButtonOnPress}
+                />
               </View>
             }
           />
@@ -117,7 +121,12 @@ export function TimedView({
             line={"Get ready. Set 2 of 3." /* TODO-words */}
             actions={
               <View style={{ alignSelf: "stretch" }}>
-                <Button label={"Cancel" /* TODO-words */} onPress={nativeButtonOnPress} />
+                <Button
+                  label={"Cancel" /* TODO-words */}
+                  quiet
+                  size="large"
+                  onPress={nativeButtonOnPress}
+                />
               </View>
             }
           />
@@ -128,7 +137,7 @@ export function TimedView({
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", overflow: "hidden" },
+  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
 });
 
 // @end generated

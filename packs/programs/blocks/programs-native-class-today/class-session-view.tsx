@@ -156,6 +156,7 @@ export function ClassSessionView({
                       <View style={{ alignSelf: "stretch" }}>
                         <Button
                           label={"Move up to Kick-up" /* TODO-words */}
+                          quiet
                           onPress={nativeButtonOnPress}
                         />
                       </View>
@@ -216,7 +217,7 @@ export function ClassSessionView({
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", overflow: "hidden" },
+  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
 });
 
 // @end generated

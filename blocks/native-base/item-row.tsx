@@ -116,7 +116,7 @@ export function ItemRow({
       {...look}
       rootPress={{
         accessibilityRole: "button",
-        accessibilityState: { disabled: !onPress },
+        "aria-disabled": !onPress,
         disabled: !onPress,
         onPress,
       }}

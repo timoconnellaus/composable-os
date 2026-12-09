@@ -11,6 +11,7 @@ import { Screen } from "../native-base/screen.tsx";
 export interface DoneViewItemRow {
   id: string;
   detail: string;
+  status?: string;
   title: string;
   divider: boolean;
   strongStatus: boolean;
@@ -87,6 +88,7 @@ export function DoneView({
                         detail={itemRow.detail}
                         hasStatus={false}
                         strongStatus={itemRow.strongStatus}
+                        status={itemRow.status}
                         divider={itemRow.divider}
                         onPress={itemRow.onPress}
                       />
@@ -103,7 +105,7 @@ export function DoneView({
 }
 
 const styles = StyleSheet.create({
-  root: { flexDirection: "column", alignItems: "stretch", overflow: "hidden" },
+  root: { flexDirection: "column", alignItems: "stretch", flex: 1, overflow: "hidden" },
 });
 
 // @end generated
