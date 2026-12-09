@@ -1938,6 +1938,20 @@ describe("a screen from its frame", () => {
     expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<ItemSheet\s+open\s/);
     expect(r.code).toMatch(/<AtWidth phone>\s*<ItemSheet\s+open\s/);
   });
+  it("draws a sample count in a part's words as words", () => {
+    // A tile's value is its words ("6"), so a drawn count goes in as a string, not 6.
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "220436",
+      name: "TeamHomeView",
+      page: true,
+      literal: true,
+      out: "packs/rostering/blocks/rostering-home/home-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('value={"6"}');
+    expect(r.code).not.toContain("value={6}");
+  });
   it("writes each frame's rows and data as the fixture", () => {
     const r = generate(roster);
     const fixture = fixtureModule(r, roster, "apps/screens/previews/frames/rostering-week.ts");

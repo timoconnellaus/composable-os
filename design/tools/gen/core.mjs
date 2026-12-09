@@ -1595,6 +1595,17 @@ const MONTHS3 = [
   "dec",
 ];
 
+/**
+ * A part's text prop from its words: a TODO literal marked, and a sample count drawn as a string,
+ * since a part's text prop takes words (a count shown as-is is "6", not 6).
+ */
+function textProp(w) {
+  if (w.todo) return { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey };
+  if (typeof w.expr === "string" && /^-?\d+(\.\d+)?$/.test(w.expr))
+    return { ...w, expr: JSON.stringify(w.expr) };
+  return w;
+}
+
 /** A sample as the operation would give it: a number for a count or money, else its words. */
 function sampleOf(d, sample) {
   const s = String(sample ?? "");
@@ -1747,9 +1758,7 @@ function buildPart(ctx, n, el, parentLayout) {
         KEY.test(name ?? "") || /^\{/.test(name ?? "") ? name : (bound?.name ?? prop),
         drawn,
       );
-      values[prop] = w.todo
-        ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey }
-        : w;
+      values[prop] = textProp(w);
     } else if (def.type === "slot") {
       // A slot the part's own link leaves to the caller is passed on, not filled with the sample.
       if (ctx.mode === "component" && ctx.given.has(camel(prop))) {
@@ -1867,9 +1876,7 @@ function buildPart(ctx, n, el, parentLayout) {
         named ? bound.name : p.prop,
         hostGiven[p.prop] ?? def.default,
       );
-      values[p.prop] = w.todo
-        ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey }
-        : w;
+      values[p.prop] = textProp(w);
       continue;
     }
     const frame =

@@ -285,7 +285,7 @@ function abstractRows(ctx, units, name) {
     if (
       kinds.size === 1 &&
       kinds.has("expr") &&
-      vs.every((x) => x.kind === "none" || /^-?\d+(\.\d+)?$/.test(String(x.value)))
+      vs.every((x) => x.kind === "none" || /^-?\d+(\.\d+)?$/.test(unquoted(x.value)))
     ) {
       // As the part takes it (a count a part shows as words is its string); a number otherwise.
       const type = typeOf?.() ?? "number";
@@ -295,7 +295,8 @@ function abstractRows(ctx, units, name) {
         vs.some((x) => x.kind === "none"),
       );
       vs.forEach((x, r) => {
-        if (x.kind !== "none") rows[r][f] = type === "number" ? Number(x.value) : String(x.value);
+        if (x.kind !== "none")
+          rows[r][f] = type === "number" ? Number(unquoted(x.value)) : unquoted(x.value);
       });
       return { expr: `${item}.${f}` };
     }
@@ -525,4 +526,9 @@ function rowType(ctx, base, fields) {
     }
     if (known === body) return name;
   }
+}
+
+/** A count drawn in a part's words is its string ("6"): the number it says. */
+function unquoted(v) {
+  return String(v).replace(/^"(-?\d+(?:\.\d+)?)"$/, "$1");
 }
