@@ -32,6 +32,10 @@ const FIGCRAFT =
   process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const KNOWN = join(ROOT, "design/parts-known.json");
 const TOLERANCE = 5; // percent of the picture, after the wearing down
+// How far the code's size may be from the design's, in pixels each way: the design rounds each
+// run of words up to a whole pixel and a browser does not, so a row of words can be a pixel or
+// two narrower. Past this the sizes differ; within it the picture is judged by what changed.
+const SIZE_SLACK = 2;
 const CHANNEL = 24; // out of 255: inspect.compare's own default
 const args = process.argv.slice(2);
 const outAt = args.indexOf("--out");
@@ -198,7 +202,13 @@ for (let i = 0; i < taken.length; i += 100) {
       continue;
     }
     const v = r.result;
-    const sizeOff = v.capture && v.capture.sameSize === false;
+    const sizeOff =
+      v.capture &&
+      v.capture.sameSize === false &&
+      !(
+        Math.abs(v.viewport.width - v.capture.cssWidth) <= SIZE_SLACK &&
+        Math.abs(v.viewport.height - v.capture.cssHeight) <= SIZE_SLACK
+      );
     const changed = sizeOff ? 100 : changedPercent(designPath(t), t.path);
     if (!sizeOff) measured.push(t.label + ": " + changed.toFixed(1) + "%");
     if (sizeOff || changed > TOLERANCE) {

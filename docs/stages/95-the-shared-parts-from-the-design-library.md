@@ -164,20 +164,29 @@ alone until it has moved (step 8).
 ## The pictures (check 3, `design/tools/parts-pictures.mjs`)
 
 The page draws each variant's code part as check 2 does, at 2x and at the variant's width, and
-photographs its outer element (`.scratch/parts-pictures/code/`, which git ignores). FigCraft's
-`inspect.compare {id, path, density: 2, tolerance: 24}` compares each photograph with its variant
-in the library, read only (a run with no `--out`, a hundred compares a run), and returns the share
-of the picture that changed and the layers that differ, each by position, colour or content. A
-variant fails when over 1% changed or the sizes differ; the line names the first three layers
-(`Button: 5.6% differs; label (content)`), and the photograph is copied to
-`.scratch/parts-pictures/failed/`. `component.playground` draws a variant with other property
+photographs its outer element (`.scratch/parts-pictures/code/`, which git ignores). FigCraft
+draws each variant's own box from the library (`file.export` at 2x with `includeBoundingBox`, so
+a shadow is cut off as the photograph cuts it), read only (a run with no `--out`, a hundred
+variants a run), and its `inspect.compare {id, path, density: 2, tolerance: 24}` says whether the
+sizes match and names the layers that differ, each by position, colour or content. The share of
+the picture that changed is measured by the check: the two pictures' difference, the pixels over
+24 of 255, worn down by one pixel (ImageMagick's `-morphology Erode Square:1`, as
+`design/tools/slot-parts.mjs` does). A variant fails when over 5% is left or the sizes differ; the
+line names the first three layers (`Button: 5.6% differs; label (content)`), and the photograph
+and the design's picture are copied to `.scratch/parts-pictures/failed/`. `--numbers` prints what
+every variant measured. `component.playground` draws a variant with other property
 values without changing the library, for a part whose variants do not cover what a step needs to
 see.
 
-The fonts are the one thing it cannot hold still: FigCraft draws Inter 4.001 from Google Fonts'
-static files, the page draws `@fontsource-variable/inter`, and nearly every label differs by a
-shade of its edges (most of today's 1 to 6% on buttons and fields). It becomes a gate in step 9,
-once both draw from one font file.
+Why it is worn down (found in step 5, 2026-12-09): the two sides draw the same Inter. The words'
+widths match to the pixel, FigCraft's picture is the same with and without the system's fonts, and
+static Inter files on the page change the result by a tenth of a percent. What differs is how the
+letters are drawn: FigCraft places a baseline where the line's metrics put it and Chrome rounds
+the font's ascent and descent first, so a line of words sits one device pixel higher or lower, and
+Chrome's ink is about a tenth heavier. Both are a pixel thick along the letters' edges, which the
+wearing down removes; a part that moved, changed colour or changed size is thicker and stays. A
+change of a few words in small letters is thin too: the styles check (check 2) is the one that
+reads the words. The check becomes a gate in step 9.
 
 ## Where a part lives
 
@@ -232,8 +241,9 @@ Connect's export format.
 The generator ships with tests and runs in `pnpm lint` (`design/tools/gen.mjs --check`). A design
 passes when `gen.mjs --faults` reports none for it: text layers named by word key or `{field}`,
 every instance linked, every link with a place for each slot's content, theme roles present in code.
-A generated part or screen is accepted at 5% changedPercent or less in `inspect.compare`; most of
-what remains at that level is the one-pixel offset between the two Inter builds, which step 9 removes.
+A generated part or screen is accepted at 5% or less of its picture changed, measured as the
+pictures check measures it (the difference worn down by one pixel, so that the one-pixel offset of
+a line of words and Chrome's heavier ink do not count: see "The pictures").
 
 ### Step 3: the charts (group a, 9 parts, web)
 
@@ -347,10 +357,10 @@ parallel).
 - **Step 1** — built — commit 360e84485 — The three checks and the baseline: ADR 1210, no migrations; links 214 problems (8 to 12 s, in `pnpm lint`), styles 707 differences (44 s), pictures 543 failures of 560 variants (230 s), all in `design/parts-known.json` ([baseline](assets/95/baseline.md))
 - **Step 2** — in progress — branch `stage/ui-parts-codegen` — The generator
 - **Step 3** — built — commit b34fd2bcd — The charts: `bar-chart.tsx` (Bar, Tick, MeasureRow, LegendKey, BarColumn, BarChart, BarCell), `heat-map.tsx` (HeatCell), `radar-chart.tsx` (RadarChart, and RadarMark, code-only), by hand as elements and SVG; no ADR, no migrations; links and styles report nothing, pictures 0 to 1.3% except LegendKey 6.7% (an all-text picture: the font); BarChart is only its slots and has no picture; the checks now use a part's own preview for a data variant and `alone` in `parts-checks.json`
-- **Step 4** — built — branch `stage/ui-parts-4` — The app shell: `slice-shell.tsx` (SliceShell, TopBar, SliceLinks, SliceLink, SliceSidebar) and `site-header.tsx` (SiteHeader, and SiteHeaderPhone for `SiteHeader / phone`: two exports, where the spec names one), generated; no migrations, no ADR. The generator takes a layer the part's own link leaves to the caller (`search={…}`) as a place the caller fills; the checks draw a breakpoint's variant in a window of its width. SiteHeader's links are anchors (a link's `…Href` in the part's own code link), the current one `aria-current`. Also `data-table.tsx`: `DataTableRow`, generated, its cells its children (the rest of DataTable is step 8's). A toast over a screen generates as a note of its call (a `raw` link). The pictures check allows 2px of size. Nothing in apps/app moves here: the app's slices and frame are stage 86 step 1's, on `feat/stage-86-step-1-foundations`, not on this branch
-- **Step 5** — not built — needs: step 2 — The Tradies queue, record and schedule parts
-- **Step 6** — built — branch `stage/ui-parts-6` — The gym's builder parts: 30 parts in `packages/ui`, generated (`contents.tsx`, `outline.tsx`, `step-track.tsx`, `set-line.tsx`, `side-panel.tsx`, `to-check.tsx`, `plan-grid.tsx`, `inline-edit.tsx`, `assistant-message.tsx`), their presses, typing in place and accessibility by hand around the regions (`pressable.tsx`, `hooks/use-edit-in-place.ts`); no migrations, no ADR. The generator gains `--press` on the web, `--edit` and `--phone` (ToCheckItem and `ToCheckItem / phone` are one part), folds hover into a variant named `rest`, and draws a stroke the layout leaves out as an inset ring. `PageCount` moves to `packages/ui` (`page-header.tsx`), and a library link still naming `apps/` yields to the repository's. RadarChart's axis names follow one rule in the library and the code. Links and styles report nothing; pictures 0 to 0.3%
-- **Step 7** — in progress — branch `stage/ui-parts-7` — The native parts: 32 parts in `blocks/native-base` from the generator (23 generated regions; Keypad, RunStop, the map's markers, Photo and Camera by hand), their code links with values maps, behaviour tests, and the generator's `--shared`, `--local`, `--press` and `--needs`
+- **Step 4** — built — commit fdbf65d1b — The app shell: `slice-shell.tsx` (SliceShell, TopBar, SliceLinks, SliceLink, SliceSidebar) and `site-header.tsx` (SiteHeader, and SiteHeaderPhone for `SiteHeader / phone`: two exports, where the spec names one), generated; no migrations, no ADR. The generator takes a layer the part's own link leaves to the caller (`search={…}`) as a place the caller fills; the checks draw a breakpoint's variant in a window of its width. SiteHeader's links are anchors (a link's `…Href` in the part's own code link), the current one `aria-current`. Also `data-table.tsx`: `DataTableRow`, generated, its cells its children (the rest of DataTable is step 8's). A toast over a screen generates as a note of its call (a `raw` link). The pictures check allows 2px of size. Nothing in apps/app moves here: the app's slices and frame are stage 86 step 1's, on `feat/stage-86-step-1-foundations`, not on this branch
+- **Step 5** — in progress — branch `stage/ui-parts-5` — The Tradies queue, record and schedule parts: 32 parts generated and ItemSheet by hand in `packages/ui`, all linked; pictures 0 to 1.6% under the worn-down measure this step gave the check; the theme takes the library's destructive, muted-foreground and button-destructive-bg. The Tradies file's own parts: 19 generated into `packs/jobs/blocks/jobs-parts` (the generator writes a block's base-layer imports; `paper` and `photo` join `blocks/web-base.mjs`), with `--literal`: regenerate ReportPhotos, FieldPair, FieldPairTenant and Letterhead with keys when stage 94's words files land. Left: RowAction's done state 4px taller (Button's inline size, step 8); Parts filter and Visits to arrange (keyed words, stage 94); Week head and Run heads (one key, several texts, in the Tradies file); Report facts and Report send (the app's details parts, step 8); Arrival, Next visit, Visit heading and Trade app (the phone's)
+- **Step 6** — built — commit d1625fc99 — The gym's builder parts: 30 parts in `packages/ui`, generated (`contents.tsx`, `outline.tsx`, `step-track.tsx`, `set-line.tsx`, `side-panel.tsx`, `to-check.tsx`, `plan-grid.tsx`, `inline-edit.tsx`, `assistant-message.tsx`), their presses, typing in place and accessibility by hand around the regions (`pressable.tsx`, `hooks/use-edit-in-place.ts`); no migrations, no ADR. The generator gains `--press` on the web, `--edit` and `--phone` (ToCheckItem and `ToCheckItem / phone` are one part), folds hover into a variant named `rest`, and draws a stroke the layout leaves out as an inset ring. `PageCount` moves to `packages/ui` (`page-header.tsx`), and a library link still naming `apps/` yields to the repository's. RadarChart's axis names follow one rule in the library and the code. Links and styles report nothing; pictures 0 to 0.3%
+- **Step 7** — built — commit f51164b55 — The native parts: 32 parts in `blocks/native-base` from the generator (23 generated regions; Keypad, RunStop, the map's markers, Photo and Camera by hand), their code links with values maps, behaviour tests, and the generator's `--shared`, `--local`, `--press` and `--needs`
 - **Step 8** — in progress — branch `stage/ui-parts-8` — The parts that differ, the touch sizes and the first moves: `size="touch"` (44 high) on Button (and `icon-touch`), Input, Textarea, SelectTrigger, Toggle, ToggleGroup and its items, TabsTrigger, Checkbox and Switch, and a toast's action on a phone; the shared parts that differed from their designs brought to them (Tabs' line trigger carries its underline, SelectItem's tick, SearchSelect's own outer element, Field, ChartLegendContent, ScrollArea, Switch, Checkbox), each with its preview in `apps/screens/parts` where it cannot draw alone; the theme gains `button-destructive-bg`. Seventeen of the app's parts generated in `packages/ui` with their links and previews, the app not yet switched to them: `app-shell.tsx` (AppSidebar, AppSidebarPhone, PlaceTabs), `page-layout.tsx` (SaveBar, ListToolbar), `tasks.tsx` (TaskRow, TaskList), `data-table.tsx` (DataTableHead, DataTableCell, DataTableNumberCell, SelectionBar, ViewTypeSwitcher), `record.tsx` (RecordSection, DetailItem, RecordTabsBar), `today.tsx` (TodaySection, TileRow), `error-state.tsx` (ErrorState). The generator keeps the floor of a part that hugs its height; the checks read an instance's own text style and measure a variant at rest with nothing focused. No migrations, no ADR. Not built: AppHeader, PageHeader, the three Shell frames, TaskBucket, DataTable, RecordLayout, RecordHeader, RecordTab, TodayTile, the roster parts and the native parts that differ (each needs a change to its design or to the generator first); ItemButton's variants and ToggleGroup's sizes are not in the library yet
 - **Step 9** — not built — needs: steps 3 to 8, the design agents done with `design/figcraft` — The links in the library, and all three checks passing; the app's frame uses step 4's parts once stage 86 step 1 (`feat/stage-86-step-1-foundations`) is merged
 

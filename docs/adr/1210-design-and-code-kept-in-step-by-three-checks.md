@@ -87,3 +87,12 @@ does not keep up with 366 parts and 900 variants.
   both run on a Mac in the stage and are not in `pnpm lint`.
 - The parts checks compare the default look (Composable OS, light). A brand's or dark's values are
   compared as variables, not drawn.
+
+## Amended 2026-12-09: how the pictures are measured
+
+The pictures check measures the change itself: the design's picture (FigCraft's `file.export` of
+the variant's own box) and the photograph are differenced, the pixels over 24 of 255 kept, and the
+result worn down by one pixel before it is counted; a variant fails over 5%. `inspect.compare`
+still says whether the sizes match and names the layers. The reason is in stage 95's spec ("The
+pictures"): both sides draw the same Inter, but a line of words sits a device pixel apart and
+Chrome's ink is heavier, which no font file changes. The gate no longer waits on one font file.
