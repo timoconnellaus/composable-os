@@ -1,8 +1,7 @@
 // Storage retention (ADR 0090): the audit retention setting and its sanctioned purge path through
 // the append-only triggers, run history purge, pending action compaction and caps, the storage
-// gauge, and that the retention queries keep to their indexes (EXPLAIN QUERY PLAN, rows read).
-import { env } from "cloudflare:workers";
-import { createCrmDb, jsonColumn, jsonColumnOf } from "@composable-os/db";
+// gauge.
+import { jsonColumn, jsonColumnOf } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   capFileDiffs,
@@ -37,114 +36,6 @@ beforeAll(async () => {
   admin = await createUser("admin");
   member = await createUser("member");
 });
-
-// --- A metered, recording D1 handle --------------------------------------------------------
-// On D1 only, for the overlap (stage 67): the rows read and the query plans (EXPLAIN QUERY PLAN)
-// are D1's, with no Postgres twin. On Postgres the same calls run on the file's handle, and the
-// checks of rows and plans are left out; at the switch they go.
-
-interface Recorded {
-  sql: string;
-  params: unknown[];
-}
-let rowsRead = 0;
-let recorded: Recorded[] = [];
-const real = new WeakMap<object, { stmt: D1PreparedStatement; sql: string; params: unknown[] }>();
-
-const d1: D1Database | undefined = env.DB;
-const metered =
-  d1 &&
-  new Proxy(d1, {
-    get(target, prop) {
-      if (prop === "prepare") {
-        return (query: string) => {
-          const wrap = (stmt: D1PreparedStatement, params: unknown[]): D1PreparedStatement => {
-            const proxy = new Proxy(stmt, {
-              get(s, p) {
-                if (p === "bind") return (...args: unknown[]) => wrap(s.bind(...args), args);
-                if (p === "all" || p === "run" || p === "first") {
-                  return async (...args: unknown[]) => {
-                    recorded.push({ sql: query, params });
-                    const result = await s.all();
-                    rowsRead += result.meta.rows_read;
-                    if (p === "first") {
-                      const col = args[0] as string | undefined;
-                      const row = result.results[0] as Record<string, unknown> | undefined;
-                      return col ? (row?.[col] ?? null) : (row ?? null);
-                    }
-                    return result;
-                  };
-                }
-                const value = Reflect.get(s, p);
-                return typeof value === "function" ? value.bind(s) : value;
-              },
-            });
-            real.set(proxy, { stmt, sql: query, params });
-            return proxy;
-          };
-          return wrap(target.prepare(query), []);
-        };
-      }
-      if (prop === "batch") {
-        return async (statements: D1PreparedStatement[]) => {
-          const unwrapped = statements.map((s) => {
-            const r = real.get(s);
-            if (r) recorded.push({ sql: r.sql, params: r.params });
-            return r?.stmt ?? s;
-          });
-          const results = await target.batch(unwrapped);
-          for (const r of results) rowsRead += r.meta.rows_read;
-          return results;
-        };
-      }
-      const value = Reflect.get(target, prop);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-const meteredDb = metered ? createCrmDb(metered) : db;
-
-/** A call's result and, on D1, the rows it read (null on Postgres). */
-async function measure<T>(run: () => Promise<T>): Promise<{ result: T; rows: number | null }> {
-  rowsRead = 0;
-  recorded = [];
-  const result = await run();
-  return { result, rows: metered ? rowsRead : null };
-}
-
-const BIG_TABLES = [
-  "core_audit",
-  "core_audit_changes",
-  "core_audit_redactions",
-  "core_audit_read_counts",
-  "core_extension_runs",
-  "core_pending_action",
-];
-
-/** Fails if any recorded statement plans a full scan of a big table. */
-async function expectNoFullScans(statements: Recorded[]) {
-  if (!metered) return;
-  expect(statements.length).toBeGreaterThan(0);
-  const scans: string[] = [];
-  for (const { sql, params } of statements) {
-    if (!/^\s*(select|delete|update|insert)/i.test(sql) || /^\s*insert/i.test(sql)) continue;
-    const plan = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params);
-    for (const { detail } of plan) {
-      const m = /^SCAN (\w+)/.exec(detail);
-      if (
-        m &&
-        BIG_TABLES.includes(m[1] as string) &&
-        !/USING (COVERING )?INDEX|PRIMARY KEY/.test(detail)
-      ) {
-        scans.push(`${detail}  <=  ${sql.slice(0, 160)}`);
-      }
-      if (m && BIG_TABLES.includes(m[1] as string) && /USING COVERING INDEX/.test(detail)) {
-        // A covering-index scan still reads every row of the index.
-        scans.push(`${detail}  <=  ${sql.slice(0, 160)}`);
-      }
-    }
-  }
-  expect(scans).toEqual([]);
-}
 
 async function setRetention(years: 1 | 2 | 7 | null) {
   return invoke("audit.setRetention", { years }, context(admin));
@@ -370,28 +261,19 @@ describe("audit purge", () => {
     await insertOldAudits("recent", 3000, new Date(Date.now() - 86_400_000 * 30).toISOString());
     await setRetention(1);
 
-    const due = await measure(() => auditPurgeDue(meteredDb.query, new Date().toISOString()));
-    expect(due.result).toBe(true);
-    if (due.rows !== null) expect(due.rows).toBeLessThan(20);
-    await expectNoFullScans(recorded);
+    expect(await auditPurgeDue(db.query, new Date().toISOString())).toBe(true);
 
-    const first = await measure(() =>
-      invoke(
-        "audit.purge",
-        {},
-        {
-          actor: "automation",
-          user: { id: "system", email: "system@crm.invalid", name: "System", role: "admin" },
-          origin: { surface: "system", automationId: "audit.purge" },
-          db: meteredDb,
-        },
-      ),
+    const first = await invoke(
+      "audit.purge",
+      {},
+      {
+        actor: "automation",
+        user: { id: "system", email: "system@crm.invalid", name: "System", role: "admin" },
+        origin: { surface: "system", automationId: "audit.purge" },
+        db,
+      },
     );
-    expect(first.result).toMatchObject({ auditRows: AUDIT_PURGE_MAX, more: true });
-    // Reads and index maintenance (the delete guards, foreign keys, 5 indexes) scale with the
-    // rows deleted, about 20 per audit row with one change row, not with the table.
-    if (first.rows !== null) expect(first.rows).toBeLessThan(AUDIT_PURGE_MAX * 40);
-    await expectNoFullScans(recorded);
+    expect(first).toMatchObject({ auditRows: AUDIT_PURGE_MAX, more: true });
 
     const rest = await runAuditPurge(db);
     expect(rest).toMatchObject({ auditRows: 500, more: false });
@@ -426,13 +308,8 @@ describe("run history purge", () => {
     await insertRuns("timeout", 100, 10, "toold");
     await insertRuns("ok", 1, 2000, "busy");
 
-    const { result, rows } = await measure(() =>
-      purgeRunHistory(meteredDb.query, new Date().toISOString(), { chunk: 250 }),
-    );
+    const result = await purgeRunHistory(db.query, new Date().toISOString(), { chunk: 250 });
     expect(result).toEqual({ deleted: 750, more: false });
-    // About the deleted rows and their index entries, not the 2,350 kept.
-    if (rows !== null) expect(rows).toBeLessThan(750 * 6);
-    await expectNoFullScans(recorded);
     const left = await rawSql.all<{ tag: string; n: number }>(
       "SELECT substr(id, 5, length(id) - 11) AS tag, count(*) AS n FROM core_extension_runs GROUP BY tag ORDER BY tag",
     );
@@ -600,12 +477,8 @@ describe("pending action compaction", () => {
     );
     await decideDaysAgo(recent.actionId, 10);
 
-    const { result, rows } = await measure(() =>
-      compactPendingActions(meteredDb.query, new Date().toISOString()),
-    );
+    const result = await compactPendingActions(db.query, new Date().toISOString());
     expect(result).toEqual({ compacted: 1, more: false });
-    if (rows !== null) expect(rows).toBeLessThan(50);
-    await expectNoFullScans(recorded);
 
     const view = await actionView(old);
     expect(view).toMatchObject({
@@ -728,12 +601,6 @@ describe("storage gauge", () => {
     await expect(invoke("storage.status", {}, context(member))).rejects.toBeInstanceOf(
       ForbiddenError,
     );
-
-    // A status read costs a handful of rows, not a count of every table.
-    const { rows } = await measure(() =>
-      invoke("storage.status", {}, { ...context(admin), db: meteredDb }),
-    );
-    if (rows !== null) expect(rows).toBeLessThan(20);
 
     // A refresh right after a measurement returns the cached one.
     const refreshed = await invoke("storage.refresh", {}, context(admin));

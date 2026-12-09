@@ -23,7 +23,7 @@ import {
   waitingFor,
   zonedTime,
 } from "@composable-os/core";
-import { createCrmDb, flag, jsonColumn } from "@composable-os/db";
+import { type CrmDb, createCrmDb, flag, jsonColumn } from "@composable-os/db";
 import type {
   AutomationEvent,
   AutomationJournalEntry,
@@ -44,7 +44,7 @@ import { finishRun, stepOperations } from "./run.ts";
 export type AutomationHostEnv = DispatchEnv & ConstructorParameters<typeof Executor>[0];
 
 async function loadDefinition(
-  env: { DB: D1Database },
+  env: { DB: CrmDb },
   automationId: string,
 ): Promise<{
   definition: AutomationDefinition;
@@ -485,7 +485,7 @@ interface RunRow {
   root_event_id: string | null;
 }
 
-async function loadRun(env: { DB: D1Database }, runId: string): Promise<RunRow> {
+async function loadRun(env: { DB: CrmDb }, runId: string): Promise<RunRow> {
   const row = await createCrmDb(env.DB)
     .query.selectFrom("core_automation_runs")
     .select([

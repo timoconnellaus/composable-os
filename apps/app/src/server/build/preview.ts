@@ -25,7 +25,7 @@ export const PREVIEW_ENTER_PATH = "/__preview/enter";
 
 /** What the preview reads of a draft scope's environment. */
 export interface PreviewEnv {
-  DB: D1Database | CrmDb;
+  DB: CrmDb;
   BETTER_AUTH_SECRET?: string;
   /** The client's id on a host of many clients; absent on a single client. */
   COS_CLIENT_ID?: string;

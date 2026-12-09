@@ -1,34 +1,28 @@
 // A database's views made again from the host's own definitions (stage 66 step 7, review of #526
 // N3): what an import runs, since no view's text is taken from an export; and the imported
-// extension state checked before any view is built from it (review of #530, R3). On both databases
-// (stage 67 step 9): on Postgres a view's text is `pg_get_viewdef`'s, in the order the views were
-// made, and an emptied schema is built again from the baseline.
+// extension state checked before any view is built from it (review of #530, R3). A view's text is
+// `pg_get_viewdef`'s, in the order the views were made, and an emptied schema is built again from
+// the baseline.
 import { env } from "cloudflare:workers";
-import { applyMigrations, CORE_SCHEMA_VERSION, catalogue } from "@composable-os/db";
+import { catalogue, POSTGRES_SCHEMA_VERSION } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ImportedStateRefused, rebuildRecordViews } from "../src/extensions/record-views.ts";
-import { db, dialect, type RawStatement, rawSql } from "./database.ts";
+import { db, type RawStatement, rawSql } from "./database.ts";
 
 /** The database's views with the text that makes each, in the order they can be made. */
 const views = async (): Promise<{ name: string; sql: string }[]> =>
-  dialect === "postgres"
-    ? rawSql.all(
-        `SELECT c.relname AS name,
+  rawSql.all(
+    `SELECT c.relname AS name,
            'CREATE VIEW ' || quote_ident(c.relname) || ' AS ' || pg_catalog.pg_get_viewdef(c.oid) AS sql
          FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
          WHERE n.nspname = current_schema() AND c.relkind = 'v' ORDER BY c.oid`,
-      )
-    : rawSql.all("SELECT name, sql FROM sqlite_master WHERE type = 'view' ORDER BY name");
+  );
 /** Views by name, to compare two lists whatever order each was read in. */
 const names = (list: { name: string }[]) => list.map((v) => v.name).sort();
 const tableCount = async () => (await catalogue(db, ["table"])).length;
 
-/** The database made again after a refusal emptied it: migrated (D1), or built again (Postgres). */
+/** The database made again after a refusal emptied it: built again from the baseline. */
 async function remake(): Promise<void> {
-  if (dialect !== "postgres") {
-    await applyMigrations(env.DB, env.TEST_MIGRATIONS);
-    return;
-  }
   const { schema } = await import("./postgres/schema.ts");
   const { buildSchema, dropBuiltSchema } = await import(
     "@composable-os/db/testing/postgres-baseline"
@@ -36,7 +30,7 @@ async function remake(): Promise<void> {
   const url = (env as unknown as { HYPERDRIVE: { connectionString: string } }).HYPERDRIVE
     .connectionString;
   await dropBuiltSchema(url, schema);
-  await buildSchema(url, schema, { schemaVersion: CORE_SCHEMA_VERSION });
+  await buildSchema(url, schema, { schemaVersion: POSTGRES_SCHEMA_VERSION });
 }
 
 const now = "2026-11-28T00:00:00Z";
@@ -73,7 +67,7 @@ const field = (
   );
 const statement = (sql: string) => rawSql.statement(sql);
 /** Postgres drops a view another reads only with CASCADE; SQLite has no CASCADE. */
-const CASCADE = dialect === "postgres" ? " CASCADE" : "";
+const CASCADE = " CASCADE";
 
 // Each refusal empties the database: every test starts from the host's migrations again.
 beforeEach(async () => {

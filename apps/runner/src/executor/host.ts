@@ -44,7 +44,7 @@ import {
   toOperationError,
   type WritesLimit,
 } from "@composable-os/core";
-import { createCrmDb, jsonColumnOf } from "@composable-os/db";
+import { type CrmDb, createCrmDb, jsonColumnOf } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { inClientScope } from "../client-scope.ts";
 import { runModelRole } from "../extensions/ai.ts";
@@ -64,7 +64,7 @@ import { HOST_METHODS, type HostModule, isGatekeeperModule, isHostModule } from 
 export const MAX_LOGS = 200;
 
 export interface HostEnv {
-  DB: D1Database;
+  DB: CrmDb;
   APPROVAL_FLOOR?: string;
   /**
    * The automation events queue (ADR 0130): what a tool's own operation calls commit starts

@@ -25,17 +25,15 @@ export interface ExtIo {
 
 export const EXT_HELP = `cos ext: check and test an extension in a Composable OS checkout.
 
-  cos ext check <dir> [--json] [--postgres]
+  cos ext check <dir> [--json]
                                  The checks extension.check runs in a deployment: allowed imports,
                                  types against @composable-os/sdk, the contract, formulas,
-                                 automations, and a dry-run reconcile against an empty local
-                                 database. Exit code 0 only when there are no issues. With
-                                 --postgres the database is Postgres (PGlite, in memory) and the
-                                 extension is installed in it.
-  cos ext test <dir> [--postgres]
+                                 automations, and the extension installed in an empty local
+                                 Postgres (PGlite, in memory). Exit code 0 only when there are no
+                                 issues.
+  cos ext test <dir>
                                  The extension's Vitest tests. Fails first if a tool or an
-                                 automation is named in no test file; with --postgres, first if it
-                                 does not install on Postgres (PGlite).
+                                 automation is named in no test file.
 `;
 
 /** One issue as text: where, what, and the fix when the check has one. */
@@ -47,8 +45,8 @@ export function formatIssue(dir: string, issue: LocatedIssue): string {
   return lines.join("\n");
 }
 
-async function check(dir: string, json: boolean, io: ExtIo, postgres = false): Promise<number> {
-  const result = await checkExtensionDir(dir, { postgres });
+async function check(dir: string, json: boolean, io: ExtIo): Promise<number> {
+  const result = await checkExtensionDir(dir);
   if (json) {
     io.out(
       JSON.stringify(
@@ -409,17 +407,7 @@ export function outsideSummary(manifest: OpensOutside | null | undefined): strin
     : [];
 }
 
-async function test(dir: string, io: ExtIo, postgres = false): Promise<number> {
-  if (postgres) {
-    // The tests run on the SDK's test host, which has no database: what Postgres adds is the
-    // install, checked first.
-    const installed = await checkExtensionDir(dir, { postgres });
-    if (!installed.ok) {
-      const shown = relative(process.cwd(), resolve(dir)) || ".";
-      for (const issue of installed.issues) io.out(`${formatIssue(shown, issue)}\n`);
-      return 1;
-    }
-  }
+async function test(dir: string, io: ExtIo): Promise<number> {
   const missing = await untested(dir);
   if (missing.length) {
     for (const name of missing) io.out(`No test names ${name}.`);
@@ -440,10 +428,9 @@ export async function runExt(argv: string[], io: ExtIo): Promise<number> {
     return command && dir ? 2 : argv.includes("--help") ? 0 : 2;
   }
   try {
-    const postgres = argv.includes("--postgres");
     return command === "check"
-      ? await check(dir, argv.includes("--json"), io, postgres)
-      : await test(dir, io, postgres);
+      ? await check(dir, argv.includes("--json"), io)
+      : await test(dir, io);
   } catch (error) {
     if (error instanceof ExtCheckError) {
       io.err(error.message);

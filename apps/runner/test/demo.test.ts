@@ -18,22 +18,14 @@ import {
   setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb, jsonColumn } from "@composable-os/db";
-import { type ClientDb, type ClientDbSnapshot, clientDatabase } from "@composable-os/db/client-db";
-import {
-  copyObjectName,
-  fillCopy,
-  fillCopyFromSnapshot,
-  previewCopyOf,
-  type SnapshotSource,
-} from "@composable-os/db/client-draft";
-import { clientDbHold } from "@composable-os/db/sql-export";
+import { type CrmDb, jsonColumn } from "@composable-os/db";
+import { previewCopyOf } from "@composable-os/db/client-draft";
 import { productById } from "@composable-os/products/built";
 import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
-import { dialect, rawSql } from "./database.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, install, source } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -179,61 +171,22 @@ describe("the fixture's demo", () => {
   }, 1_800_000);
 
   // Stage 87 step 2 (ADR 1091): the builder's preview copy of the demo, and how long it holds
-  // live writes. On D1 (the suite's default) the copy is unheld and the time is the export and
-  // import's; with COS_TEST_DB=client-db it is a ClientDb copied under the live database's hold.
+  // live writes: a schema beside live's, made in one unit holding live's lock.
   it("is copied whole for the builder's preview, and says how long live was held", async () => {
-    if (dialect === "postgres") {
-      // On Postgres the copy is a schema beside live's, made in one unit holding live's lock.
-      const copy = previewCopyOf(env);
-      if (!copy) throw new Error("the Postgres run gives env a preview copy (postgres-env-db.ts)");
-      const filled = await copy.fill();
-      const copyDb = createCrmDb(copy.environment<{ DB: CrmDb }>().DB);
-      for (const table of ["core_person", "core_audit", "x_jobs_job"]) {
-        const live = await count(`SELECT count(*) AS n FROM ${table}`);
-        const { rows } = await sql<{
-          n: number;
-        }>`SELECT count(*) AS n FROM ${sql.table(table)}`.execute(copyDb.query);
-        expect(Number(rows[0]?.n), table).toBe(live);
-      }
-      expect(filled.method).toBe("schema");
-      expect(filled.heldMs).toBeGreaterThan(0);
-      await copy.discard();
-      return;
-    }
-    const bindings = env as unknown as {
-      DB: D1Database;
-      DRAFT_DB: D1Database;
-      CLIENT_DB?: DurableObjectNamespace<ClientDb>;
-    };
-    // CLIENT_DB is bound only when the suite runs on a client's database (COS_TEST_DB=client-db),
-    // whose `env.DB` is the client `test-client` (packages/db testing/use-client-db.ts).
-    const ns = bindings.CLIENT_DB;
-    const held = Boolean(ns);
-    const TEST_CLIENT = "test-client";
-    const copy = ns ? clientDatabase(ns, copyObjectName(TEST_CLIENT)) : bindings.DRAFT_DB;
-    // Before: ADR 0614's export under live's hold (or unheld on D1). After, on a client's
-    // database: the in-object snapshot cos-client-db takes first.
-    const exported = await fillCopy(bindings.DB, copy, {
-      hold: ns ? clientDbHold(ns, TEST_CLIENT) : "unheld",
-    });
-    const stub = ns?.get(ns.idFromName(TEST_CLIENT));
-    const snapped = stub
-      ? await fillCopyFromSnapshot(copy, {
-          snapshot: () => stub.snapshot() as Promise<ClientDbSnapshot>,
-          snapshotPart: (id, index) =>
-            stub.snapshotPart(id, index) as ReturnType<SnapshotSource["snapshotPart"]>,
-        })
-      : null;
-    const filled = snapped ?? exported;
+    const copy = previewCopyOf(env);
+    if (!copy) throw new Error("the run gives env a preview copy (postgres-env-db.ts)");
+    const filled = await copy.fill();
+    const copyDb = copy.environment<{ DB: CrmDb }>().DB;
     for (const table of ["core_person", "core_audit", "x_jobs_job"]) {
       const live = await count(`SELECT count(*) AS n FROM ${table}`);
-      const copied = await copy
-        .prepare(`SELECT count(*) AS n FROM ${table}`)
-        .first<{ n: number }>();
-      expect(copied?.n, table).toBe(live);
+      const { rows } = await sql<{
+        n: number;
+      }>`SELECT count(*) AS n FROM ${sql.table(table)}`.execute(copyDb.query);
+      expect(Number(rows[0]?.n), table).toBe(live);
     }
-    if (held) expect(filled.heldMs).toBeGreaterThan(0);
-    else expect(filled.heldMs).toBe(0);
+    expect(filled.method).toBe("schema");
+    expect(filled.heldMs).toBeGreaterThan(0);
+    await copy.discard();
   }, 600_000);
 
   it("changes nothing when loaded again", async () => {

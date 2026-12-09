@@ -298,7 +298,7 @@ describe("onlyWith (ADR 0812)", () => {
   });
 
   it("costs one more read, by primary key, only when a matched automation names onlyWith", async () => {
-    const meter = meterStatements(env.DB);
+    const meter = meterStatements();
     const metered = createCrmDb(meter.db);
     await loadEnabledAutomations(metered.query, ["record"], [`${USER}.note`]);
     expect(meter.statements).toHaveLength(1);

@@ -46,7 +46,7 @@ import { runner } from "./runner.ts";
 import { updaterRuntimeFor } from "./updater.ts";
 
 export interface OperationsEnv extends AiAppEnv, DeskEnv {
-  DB: D1Database | CrmDb;
+  DB: CrmDb;
   /** Deploy-time approval floor (ADR 0011), JSON. Empty means none. */
   APPROVAL_FLOOR?: string;
   /** Days before a pending action expires (ADR 0022). Default 7. */

@@ -700,7 +700,7 @@ describe("a host kind's email, from host code (ADR 0670)", { timeout: 60_000 }, 
 describe("the cost of one message on every channel", { timeout: 60_000 }, () => {
   /** A database handle that counts every statement it runs, batches included. */
   function counting() {
-    const meter = meterStatements(env.DB);
+    const meter = meterStatements();
     return { db: createCrmDb(meter.db).query, count: () => meter.statements.length };
   }
 

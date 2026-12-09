@@ -145,7 +145,7 @@ export function packRoleMayCallServerFn(filename: string | undefined): boolean {
  * function is not one it may call. One read, only for a function outside the short list.
  */
 export async function refusesFixedRole(
-  env: { DB: D1Database | CrmDb },
+  env: { DB: CrmDb },
   principal: Principal | null,
   filename: string | undefined,
 ): Promise<boolean> {

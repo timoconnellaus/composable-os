@@ -424,22 +424,14 @@ export default defineExtension({
   });
 });
 
-describe("the runner's bindings to the clients' databases (stage 66 step 2)", () => {
-  it("are the query path only: no raw CLIENT_DB, and a client's DB goes through the service", async () => {
+describe("the runner's way to the clients' databases", () => {
+  it("is each client's schema through HYPERDRIVE: the runner has no database of its own", async () => {
     const host = env as unknown as Record<string, unknown>;
-    expect("CLIENT_DB" in host).toBe(false);
-    expect(host.CLIENT_DB_QUERIES).toBeDefined();
+    for (const name of ["DB", "DRAFT_DB", "CLIENT_DB", "CLIENT_DB_QUERIES"]) {
+      expect(name in host, name).toBe(false);
+    }
     const aEnv = await clientEnv(a.id);
     expect(await asD1(aEnv.DB).prepare("SELECT 1 AS one").first("one")).toBe(1);
-  });
-});
-
-describe("the runner's D1 binding", () => {
-  it("holds no table: nothing ran on it instead of a client's database", async () => {
-    const row = await (env as unknown as Env).DB.prepare(
-      "SELECT count(*) AS n FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\'",
-    ).first<{ n: number }>();
-    expect(row?.n).toBe(0);
   });
 });
 

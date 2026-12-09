@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Local development's and the e2e suite's Postgres (stage 67 step 12), when the switch is on
-// (COS_DEV_DATABASE=postgres; apps/app/dev-database.ts). Makes sure the shared local container
+// Local development's and the e2e suite's Postgres (stage 67; apps/app/dev-database.ts). Makes sure the shared local container
 // runs (scripts/postgres.mjs: started, never stopped or removed, as ~15 sessions share it), makes
 // the database ready for the handle (prepareDatabase's work), and builds a checkout's schema from
 // the baseline (packages/db/postgres, in baselineFrom's order) when it is not there.
@@ -18,12 +17,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  DEV_DATABASE_SWITCH,
-  devDatabase,
-  devPostgresUrl,
-  devSchemaName,
-} from "../apps/app/dev-database.ts";
+import { devPostgresUrl, devSchemaName } from "../apps/app/dev-database.ts";
 import { baselineFrom } from "../packages/db/src/postgres-files.ts";
 import {
   baselineMigrationName,
@@ -231,10 +225,6 @@ async function main() {
   const schema = devSchemaName(root, "dev");
   if (args.includes("--name")) {
     console.log(schema);
-    return;
-  }
-  if (devDatabase(process.env) !== "postgres" && !args.includes("--fresh")) {
-    console.log(`${DEV_DATABASE_SWITCH} is not "postgres": local dev runs on D1`);
     return;
   }
   ensureContainer();

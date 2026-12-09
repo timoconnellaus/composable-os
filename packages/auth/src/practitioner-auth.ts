@@ -77,7 +77,7 @@ export async function practitionerSessionSecret(customerSecret: string): Promise
 export type SendPractitionerCode = (message: { to: string; code: string }) => Promise<void>;
 
 export interface PractitionerAuthOptions {
-  /** The client's handle (`createCrmDb(env.DB)`), or the D1 binding it is made over. */
+  /** The client's handle (`env.DB`). */
   db: AuthDatabase;
   /** The key sessions are signed with (`practitionerSessionSecret`). Never another sign-in's. */
   secret: string;

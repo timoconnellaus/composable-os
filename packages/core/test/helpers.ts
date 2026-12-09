@@ -4,7 +4,7 @@ import { jsonColumn } from "@composable-os/db";
 import { generateSeed, type SeedOptions } from "@composable-os/db/seed";
 import type { ActingUser, Actor, InvocationContext, Role } from "../src/index.ts";
 import { newId } from "../src/index.ts";
-import { db, dialect, rawSql } from "./database.ts";
+import { db, rawSql } from "./database.ts";
 
 export { db };
 
@@ -98,13 +98,11 @@ export async function refusal(promise: Promise<unknown>) {
 }
 
 /**
- * Seeds the run's database (`@composable-os/db/seed`'s statements, in a form D1 and Postgres
- * both run), 20 statements a batch. Returns the record counts.
+ * Seeds the run's database (`@composable-os/db/seed`'s statements), 20 statements a batch. Returns the record counts.
  */
 export async function seed(options: SeedOptions = {}) {
   const { statements, dealStatements, counts } = generateSeed({
     ...options,
-    dialect: dialect === "postgres" ? "postgres" : "sqlite",
   });
   const all = [...statements, ...dealStatements];
   for (let i = 0; i < all.length; i += 20) {

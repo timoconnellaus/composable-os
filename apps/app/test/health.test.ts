@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { createCrmDb, expectedSchemaVersion } from "@composable-os/db";
+import { expectedSchemaVersion } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
 import { getHealth, healthResponse } from "../src/server/health.ts";
 import { rawSql } from "./database.ts";

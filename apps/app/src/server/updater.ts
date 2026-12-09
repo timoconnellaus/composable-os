@@ -31,7 +31,7 @@ import { postgresDeployment } from "@composable-os/release/postgres-database";
 import { runner } from "./runner.ts";
 
 export interface UpdaterEnv {
-  DB: D1Database | CrmDb;
+  DB: CrmDb;
   RUNNER?: Fetcher;
   COS_RELEASE_VERSION?: string;
   COS_RELEASE_REPO?: string;

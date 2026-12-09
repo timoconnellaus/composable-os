@@ -16,7 +16,7 @@ import {
   type RunStepRecord,
   TERMINAL_RUN_STATUSES,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb } from "@composable-os/db";
 import type {
   AutomationAdvance,
   AutomationEvent,
@@ -32,7 +32,7 @@ import type { AutomationRunParams } from "./dispatch.ts";
 const JOURNAL_VALUE_MAX = 64_000;
 
 export interface RunEnv {
-  DB: D1Database;
+  DB: CrmDb;
   AUTOMATION_EVENTS?: Queue;
 }
 

@@ -371,7 +371,6 @@ jobs:
           --health-retries 30
           --shm-size 1g
     env:
-      COS_DEV_DATABASE: postgres
       # The service container: set, so no local container is started (scripts/dev-postgres.mjs).
       COS_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:54329/cos
     steps:

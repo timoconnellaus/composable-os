@@ -790,7 +790,7 @@ describe("the review of PR #435", { timeout: 60_000 }, () => {
 
 describe("the cost of a text (criterion 21)", { timeout: 60_000 }, () => {
   function counting() {
-    const meter = meterStatements(env.DB);
+    const meter = meterStatements();
     return { db: createCrmDb(meter.db).query, count: () => meter.statements.length };
   }
 

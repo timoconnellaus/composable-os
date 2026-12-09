@@ -17,14 +17,9 @@ export interface SeedOptions {
   organisations?: number;
   activities?: number;
   tasks?: number;
-  /**
-   * The database the statements are for (stage 67): `postgres` casts what Postgres cannot type
-   * from a literal. Default `sqlite` (D1, `wrangler d1 execute`).
-   */
-  dialect?: "sqlite" | "postgres";
   /** PRNG seed; different seeds give different (still deterministic) data. */
   seed?: number;
-  /** Rows per multi-row INSERT. Keep statements under D1's 100 KB statement limit. */
+  /** Rows per multi-row INSERT. */
   rowsPerStatement?: number;
   /**
    * Demo deals (the shipped Deals extension, stage 4b) with stage history. Default 0. Their
@@ -409,12 +404,9 @@ export function generateSeed(options: SeedOptions = {}): SeedResult {
     }
   }
 
-  // Postgres names a VALUES list's columns in its alias and casts the instants; SQLite takes no
-  // alias list and calls them column1, column2 ….
+  // A VALUES list's columns named in its alias, and its instants cast (Postgres types them as text).
   const newPeople = (columns: string[], values: string) =>
-    options.dialect === "postgres"
-      ? `SELECT ${columns.map((c) => (c.endsWith("ed_at") ? `CAST(v.${c} AS timestamptz)` : `v.${c}`)).join(", ")} FROM (VALUES ${values}) AS v(${columns.join(", ")}) WHERE v.id NOT IN (SELECT id FROM core_person)`
-      : `SELECT * FROM (VALUES ${values}) WHERE column1 NOT IN (SELECT id FROM core_person)`;
+    `SELECT ${columns.map((c) => (c.endsWith("ed_at") ? `CAST(v.${c} AS timestamptz)` : `v.${c}`)).join(", ")} FROM (VALUES ${values}) AS v(${columns.join(", ")}) WHERE v.id NOT IN (SELECT id FROM core_person)`;
   const toStatements = (from: Map<string, { columns: string[]; rows: string[] }>) => {
     const out: string[] = [];
     for (const [table, { columns, rows }] of from) {

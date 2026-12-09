@@ -10,7 +10,7 @@
 import { type ActingUser, installShippedExtensions, seedRecordId } from "@composable-os/core";
 import { generateSeed } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
-import { dialect, rawSql } from "./database.ts";
+import { rawSql } from "./database.ts";
 import { call, createAdmin, db, host } from "./helpers.ts";
 
 const NB = seedRecordId("deals", "pipeline", "newBusiness");
@@ -80,7 +80,6 @@ beforeAll(async () => {
     deals: 400,
     owners: [admin.id],
     dealsUntil: "2026-11-01",
-    dialect: dialect === "postgres" ? "postgres" : "sqlite",
   });
   const all = [...statements, ...dealStatements];
   for (let i = 0; i < all.length; i += 20) {

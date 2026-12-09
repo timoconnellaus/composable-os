@@ -61,9 +61,8 @@ function devPacks(): string {
 }
 
 /**
- * Local dev on Postgres (COS_DEV_DATABASE=postgres, stage 67 step 12; dev-database.ts): the app and
- * the runner get the Hyperdrive binding to the local Postgres and COS_DATABASE/COS_SCHEMA, in
- * `vite dev` only. Null (the default): local D1, nothing changed.
+ * Local dev on Postgres (stage 67; dev-database.ts): the app and the runner get the Hyperdrive
+ * binding to the local Postgres and COS_DATABASE/COS_SCHEMA, in `vite dev` only.
  */
 const devPostgres = devPostgresTarget(process.env, REPO_ROOT);
 
@@ -109,7 +108,7 @@ export default defineConfig(({ command }) => ({
             config: (app) => {
               const secrets = devSecrets(app.secrets, dirname(fileURLToPath(import.meta.url)));
               if (secrets) app.secrets = secrets;
-              if (devPostgres) applyDevPostgres(app, devPostgres);
+              applyDevPostgres(app, devPostgres);
               // The e2e suite's browser-only build of the client template (stage 75 step 2,
               // e2e/browser-build.spec.ts) is served by a plain static server on a port of its
               // own and calls this host cross-origin, as a client's screens on their own address
@@ -133,7 +132,7 @@ export default defineConfig(({ command }) => ({
                 // Local dev and e2e also run our inbound webhook gatekeeper (ADR 0113), bound
                 // as a deployment would bind it, so webhook-triggered automations run locally.
                 config: (runner) => {
-                  if (devPostgres) applyDevPostgres(runner, devPostgres);
+                  applyDevPostgres(runner, devPostgres);
                   return {
                     vars: {
                       ...runner.vars,

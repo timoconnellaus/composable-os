@@ -206,7 +206,7 @@ export async function runEmbeddingCatchUp(env: AiAppEnv, db: CrmDb, now = new Da
 }
 
 /** The 10-minute cron's entry: the catch-up over this Worker's D1. Never throws. */
-export async function runEmbeddingCron(env: AiAppEnv & { DB: D1Database }) {
+export async function runEmbeddingCron(env: AiAppEnv & { DB: CrmDb }) {
   try {
     const result = await runEmbeddingCatchUp(env, createCrmDb(env.DB));
     if (result?.drained.taken || result?.backfill.queued) {

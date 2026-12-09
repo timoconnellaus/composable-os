@@ -438,7 +438,6 @@ describe("rows read", () => {
       organisations: 400,
       activities: 400,
       tasks: 0,
-      dialect: meter.dialect === "postgres" ? "postgres" : "sqlite",
     });
     const conn = await connection(alice, "full");
     const warm = Array.from({ length: 50 }, () => mail());

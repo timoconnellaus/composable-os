@@ -1,9 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import { e2ePort } from "./dev-database.ts";
 
-// The e2e suite runs against `vite dev`: both Workers, local D1 and the hello Workflow. With
-// COS_DEV_DATABASE=postgres (stage 67 step 12, apps/app/dev-database.ts) it runs on Postgres
-// instead: dev-server.mjs builds a fresh schema for the run before the server starts.
+// The e2e suite runs against `vite dev`: both Workers, the local Postgres and the hello Workflow.
+// dev-server.mjs builds a fresh schema for the run before the server starts (apps/app/dev-database.ts).
 // - `smoke` signs in through the UI itself, at desktop size.
 // - `desktop` (1280 px) runs every app spec signed in, from the storage state global-setup saves.
 // - `phone` (390 px) runs only the tests tagged `@phone`: `test("…", { tag: "@phone" }, …)`, on

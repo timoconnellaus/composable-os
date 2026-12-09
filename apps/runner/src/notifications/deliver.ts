@@ -20,7 +20,7 @@ import {
   resolveChannelTarget,
   runNotificationDelivery,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb } from "@composable-os/db";
 import { runnerModels } from "../extensions/ai.ts";
 import { integrationRuntime } from "../integrations/runtime.ts";
 
@@ -106,7 +106,7 @@ export async function runNotificationCron(
  * throws: a failed post is recorded in the ledger and the batch's runs go on.
  */
 export async function deliverNotificationRoutes(
-  env: { DB: D1Database } & Partial<Pick<Env, "INTEGRATION_HOST" | "APP_ORIGIN">>,
+  env: { DB: CrmDb } & Partial<Pick<Env, "INTEGRATION_HOST" | "APP_ORIGIN">>,
   messages: readonly AutomationQueueMessage[],
   options: { now?: Date; callIntegration?: CallIntegration } = {},
 ): Promise<DeliveryResult[]> {

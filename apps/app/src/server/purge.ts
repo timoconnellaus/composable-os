@@ -29,11 +29,11 @@ import {
   runTrashPurge,
   sweepScreenVersions,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb } from "@composable-os/db";
 import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
 
 export interface PurgeEnv {
-  DB: D1Database;
+  DB: CrmDb;
   APPROVAL_FLOOR?: string;
   /** cos-runner: expired outbound items are dropped on their gatekeepers. */
   RUNNER?: Fetcher;
@@ -190,7 +190,7 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
  * erases, the Trash purge and sync queued in core_blob_deletion, retrying what the post-commit
  * drain missed. Never throws.
  */
-export async function runBlobDeletionCron(env: { DB: D1Database; BLOBS?: R2Bucket }) {
+export async function runBlobDeletionCron(env: { DB: CrmDb; BLOBS?: R2Bucket }) {
   const blobs = blobStoreFor(env);
   if (!blobs) return null;
   try {

@@ -9,7 +9,7 @@ import { runner } from "./runner.ts";
 
 export interface HealthEnv {
   /** The D1 binding, or the client's handle on a fleet on Postgres (stage 67 step 10). */
-  DB: D1Database | CrmDb;
+  DB: CrmDb;
   /** The installed release (stage 8); empty for a source deploy. */
   COS_RELEASE_VERSION?: string;
   IDENTITY_PROVIDER?: string;

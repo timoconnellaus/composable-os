@@ -1,4 +1,4 @@
-import type { Migration } from "@composable-os/db";
+import type { CrmDb, Migration } from "@composable-os/db";
 
 declare global {
   /**
@@ -14,9 +14,10 @@ declare global {
 
   namespace Cloudflare {
     interface Env {
-      DB: D1Database;
+      /** The test file's schema's handle (@composable-os/db/testing postgres-env-db.ts). */
+      DB: CrmDb;
       TEST_MIGRATIONS: Migration[];
-      /** The local Postgres, in the Postgres run (vitest.postgres.config.ts, stage 67). */
+      /** The local Postgres. */
       HYPERDRIVE: Hyperdrive;
     }
   }

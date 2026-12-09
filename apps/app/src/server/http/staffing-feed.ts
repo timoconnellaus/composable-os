@@ -28,11 +28,11 @@
 // the customer's feed uses too; this file says only what is the staff feed's own, and its answers
 // are byte for byte what they were before the module was shared.
 import { type RateLimitBinding, readStaffFeed } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb } from "@composable-os/db";
 import { feedSecret, isFeedPath, serveFeed } from "./calendar-feed.ts";
 
 export interface StaffFeedEnv {
-  DB: D1Database;
+  DB: CrmDb;
   /** Keys the client-address bucket's hash (as the sign-in limits do). */
   BETTER_AUTH_SECRET?: string;
   /** Fetches per feed (Workers Rate Limiting). */

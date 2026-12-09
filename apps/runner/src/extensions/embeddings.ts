@@ -9,11 +9,11 @@ import {
   type VectorizeLike,
   vectorizeStore,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb } from "@composable-os/db";
 import { runnerModels } from "./ai.ts";
 
 interface EmbedEnv {
-  DB: D1Database;
+  DB: CrmDb;
   VECTORIZE?: unknown;
 }
 

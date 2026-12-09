@@ -497,7 +497,7 @@ describe("one run, with dependencies", () => {
       const first = await queue(summaryEntry(b, "2026-11-20", { net: 1000 + i * 10 }));
       await queue(summaryEntry(b, "2026-11-20", { net: 2000 + i * 10, dependsOn: first.id }));
     }
-    const meter = meterStatements(env.DB);
+    const meter = meterStatements();
     const result = await runAccounting({
       db: createCrmDb(meter.db).query,
       integrations,

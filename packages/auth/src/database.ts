@@ -1,17 +1,16 @@
-// The database the three sign-ins are given (stage 67 step 10): the client's handle, a CrmDb. On
-// D1 better-auth keeps the D1 binding the handle was made over, exactly as before; on Postgres it
-// gets its Kysely adapter over the handle's own Kysely, so every statement it runs is one unit of
-// the client's schema (packages/db/src/postgres.ts), with no transaction of its own (the handle
+// The database the three sign-ins are given (stage 67 step 10): the client's handle, a CrmDb.
+// better-auth gets its Kysely adapter over the handle's own Kysely, so every statement it runs is
+// one unit of the client's schema (packages/db/src/postgres.ts), with no transaction of its own (the handle
 // refuses interactive ones, ADR 0014).
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import type { BetterAuthOptions as LibraryOptions } from "better-auth";
 
-/** What a sign-in is given: the client's handle, or (until the switch) the D1 binding it wraps. */
-export type AuthDatabase = CrmDb | D1Database;
+/** What a sign-in is given: the client's handle. */
+export type AuthDatabase = CrmDb;
 
-/** The handle for `db`: itself when it is one, else the CrmDb over the D1 binding. */
+/** The handle a sign-in reads and writes through. */
 export function authHandle(db: AuthDatabase): CrmDb {
-  return createCrmDb(db);
+  return db;
 }
 
 type KyselyPlugin = Parameters<CrmDb["query"]["withPlugin"]>[0];
@@ -47,7 +46,7 @@ function withDates(row: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
-/** Better-auth's date columns read back as Dates (on Postgres only; D1 keeps its own adapter). */
+/** Better-auth's date columns read back as Dates. */
 export const authDatesPlugin: KyselyPlugin = {
   transformQuery: (args) => args.node,
   transformResult: async (args: ResultArgs) => ({
@@ -57,8 +56,8 @@ export const authDatesPlugin: KyselyPlugin = {
 };
 
 /**
- * better-auth's `database` for a handle: on D1 the binding itself, as before; on Postgres the
- * Kysely adapter over the handle's Kysely (dates read back as Dates), with no transactions.
+ * better-auth's `database` for a handle: the Kysely adapter over the handle's Kysely (dates read
+ * back as Dates), with no transactions.
  */
 export function betterAuthDatabase(db: CrmDb): NonNullable<LibraryOptions["database"]> {
   return { db: db.query.withPlugin(authDatesPlugin), type: "postgres", transaction: false };

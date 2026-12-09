@@ -1,8 +1,7 @@
 import { introspectWorkflowInstance } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
-import { applyMigrations, getMigrationLevel } from "@composable-os/db";
+import { getMigrationLevel } from "@composable-os/db";
 import { describe, expect, it } from "vitest";
-import { dialect } from "./database.ts";
 
 describe("cos-runner RPC", () => {
   it("answers ping", async () => {
@@ -29,9 +28,7 @@ describe("cos-runner RPC", () => {
     expect(status).toMatchObject({ status: "complete", output: { greeting: "Hello, Grace!" } });
   });
 
-  it("has the D1 binding and the shared core migrations", async () => {
-    // On Postgres `env.DB` is a schema made from the baseline, with no SQLite migrations to apply.
-    if (dialect === "d1") await applyMigrations(env.DB, env.TEST_MIGRATIONS);
+  it("has the client's database at the baseline's version", async () => {
     expect((await getMigrationLevel(env.DB)).upToDate).toBe(true);
   });
 

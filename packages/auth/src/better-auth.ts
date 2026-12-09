@@ -33,7 +33,7 @@ export interface StaffCodes {
 }
 
 export interface BetterAuthOptions {
-  /** The client's handle (`createCrmDb(env.DB)`), or the D1 binding it is made over. */
+  /** The client's handle (`env.DB`). */
   db: AuthDatabase;
   /** BETTER_AUTH_SECRET: signs sessions. Required. */
   secret: string;

@@ -81,7 +81,7 @@ export interface CandidateOrigin {
 }
 
 export interface DispatchEnv {
-  DB: D1Database;
+  DB: CrmDb;
   AUTOMATION_WORKFLOW: Workflow<AutomationRunParams>;
   AUTOMATION_RATE_LIMIT?: RateLimitBinding;
 }

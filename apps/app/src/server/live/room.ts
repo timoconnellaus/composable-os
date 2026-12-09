@@ -22,7 +22,7 @@ import {
   ticketCaller,
   verifyLiveTicket,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb } from "@composable-os/db";
 import {
   CLIENT_OBJECT,
   ClientDurableObject,
@@ -38,7 +38,7 @@ export const LIVE_COALESCE_MS = 250;
 export const LIVE_CLOSE = { ticket: 4401, revoked: 4403, hello: 4408 } as const;
 
 interface LiveRoomEnv {
-  DB: D1Database;
+  DB: CrmDb;
   BETTER_AUTH_SECRET?: string;
   COS_CLIENT_ID?: string;
 }

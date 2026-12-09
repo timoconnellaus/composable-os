@@ -699,7 +699,7 @@ describe("the inbox asks consent for its whole page at once", () => {
         );
         changeSetId = queued.pending[0]?.changeSetId ?? changeSetId;
       }
-      const meter = meterStatements(env.DB);
+      const meter = meterStatements();
       meter.reset();
       const card = (await op("approval.get", { changeSetId }, { db: createCrmDb(meter.db) })) as {
         actions: unknown[];

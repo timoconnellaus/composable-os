@@ -10,12 +10,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import {
-  DEV_SCHEMA_VARIABLE,
-  devDatabase,
-  devPostgresUrl,
-  devSchemaName,
-} from "../dev-database.ts";
+import { DEV_SCHEMA_VARIABLE, devPostgresUrl, devSchemaName } from "../dev-database.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const CRASH_LOG = join(here, ".dev-server", "crashes.jsonl");
@@ -48,12 +43,11 @@ export function e2eSchemaName(port) {
 }
 
 /**
- * On Postgres (COS_DEV_DATABASE=postgres, apps/app/dev-database.ts): a schema of this run's own,
- * named after the checkout and the port, dropped and built fresh from the baseline before the
- * server starts (Playwright starts the web server before global setup). On D1: nothing.
+ * A schema of this run's own (apps/app/dev-database.ts), named after the checkout and the port,
+ * dropped and built fresh from the baseline before the server starts (Playwright starts the web
+ * server before global setup).
  */
 async function postgresSchema() {
-  if (devDatabase(process.env) !== "postgres") return {};
   const { ensureContainer, prepareDevPostgres } = await import("../../../scripts/dev-postgres.mjs");
   ensureContainer();
   const schema = e2eSchemaName(Number(process.env.PORT ?? 5179));

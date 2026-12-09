@@ -206,10 +206,9 @@ Installing a product with no client repo
   cos uninstall                          delete the Workers, database, bucket and namespace (asks);
                                          on Postgres the Hyperdrive configuration, never the
                                          database itself
-  cos ext check <dir> | test <dir> [--postgres]
-                                         in a checkout of the repository: check an extension with
-                                         the checks the host runs, and run its tests; --postgres
-                                         installs it in Postgres (PGlite, in memory) first
+  cos ext check <dir> | test <dir>       in a checkout of the repository: check an extension with
+                                         the checks the host runs (installed in Postgres in PGlite,
+                                         in memory), and run its tests
   cos client generate --out <dir>        in a checkout: write a product's typed client (customer.ts
                                          and staff.ts) from its registry; see cos client --help
 

@@ -1,11 +1,9 @@
-// Local dev and the e2e suite on Postgres (stage 67 step 12): the switch, the schema names, the dev
-// config's bindings and the build's transactions. No database: the build itself is what
+// Local dev and the e2e suite on Postgres (stage 67): the schema names, the dev config's bindings and the build's transactions. No database: the build itself is what
 // packages/db's and core's Postgres suites already run (buildSchema).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   applyDevPostgres,
-  devDatabase,
   devPostgresTarget,
   devPostgresUrl,
   devSchemaName,
@@ -19,14 +17,6 @@ import {
   ensureContainer,
   STATEMENTS_PER_TRANSACTION,
 } from "./dev-postgres.mjs";
-
-test("the switch: unset or d1 is D1, postgres is Postgres, anything else fails", () => {
-  assert.equal(devDatabase({}), "d1");
-  assert.equal(devDatabase({ COS_DEV_DATABASE: "" }), "d1");
-  assert.equal(devDatabase({ COS_DEV_DATABASE: "d1" }), "d1");
-  assert.equal(devDatabase({ COS_DEV_DATABASE: " Postgres " }), "postgres");
-  assert.throws(() => devDatabase({ COS_DEV_DATABASE: "pg" }), /COS_DEV_DATABASE/);
-});
 
 test("the server: COS_POSTGRES_URL, else the local container", () => {
   assert.equal(devPostgresUrl({}), LOCAL_POSTGRES_URL);
@@ -51,30 +41,21 @@ test("schema names: one per checkout and purpose (and e2e port), plain and at mo
   assert.match(devSchemaName("/", "dev"), /^cos_dev_checkout_[0-9a-f]{8}$/);
 });
 
-test("the target: null on D1; on Postgres the dev schema, or COS_DEV_SCHEMA (the e2e run's)", () => {
-  assert.equal(devPostgresTarget({}, "/r/x"), null);
-  assert.deepEqual(devPostgresTarget({ COS_DEV_DATABASE: "postgres" }, "/r/x"), {
+test("the target: the dev schema, or COS_DEV_SCHEMA (the e2e run's)", () => {
+  assert.deepEqual(devPostgresTarget({}, "/r/x"), {
     url: LOCAL_POSTGRES_URL,
     schema: devSchemaName("/r/x", "dev"),
   });
-  assert.equal(
-    devPostgresTarget({ COS_DEV_DATABASE: "postgres", COS_DEV_SCHEMA: "cos_e2e_x" }, "/r/x")
-      ?.schema,
-    "cos_e2e_x",
-  );
+  assert.equal(devPostgresTarget({ COS_DEV_SCHEMA: "cos_e2e_x" }, "/r/x").schema, "cos_e2e_x");
 });
 
-test("a Worker's dev config on Postgres: Hyperdrive, COS_DATABASE and COS_SCHEMA, no D1 DB", () => {
-  const config = {
-    vars: { APPROVAL_FLOOR: "" },
-    d1_databases: [{ binding: "DB" }, { binding: "DRAFT_DB" }],
-  };
+test("a Worker's dev config on Postgres: Hyperdrive, COS_DATABASE and COS_SCHEMA", () => {
+  const config = { vars: { APPROVAL_FLOOR: "" } };
   applyDevPostgres(config, { url: "postgres://u@h:1/d", schema: "cos_dev_x" });
   // Twice changes nothing more (the app's customiser may run again on a restart).
   applyDevPostgres(config, { url: "postgres://u@h:1/d", schema: "cos_dev_x" });
   assert.deepEqual(config, {
     vars: { APPROVAL_FLOOR: "", COS_DATABASE: "postgres", COS_SCHEMA: "cos_dev_x" },
-    d1_databases: [{ binding: "DRAFT_DB" }],
     hyperdrive: [
       { binding: "HYPERDRIVE", id: "local-dev", localConnectionString: "postgres://u@h:1/d" },
     ],

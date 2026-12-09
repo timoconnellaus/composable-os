@@ -1,7 +1,7 @@
 // Run history (ADR 0025): one core_extension_runs row per execution of extension code, with its
 // duration, outcome, logs and the operations it called. Written by trusted host code.
 import { newId, type ToolCaller } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb } from "@composable-os/db";
 import type { RunResponse } from "@composable-os/sdk";
 
 export interface RunRecord {
@@ -18,7 +18,7 @@ export interface RunRecord {
   operations: unknown[];
 }
 
-export async function recordRun(env: { DB: D1Database }, run: RunRecord): Promise<string> {
+export async function recordRun(env: { DB: CrmDb }, run: RunRecord): Promise<string> {
   const id = run.id ?? newId("extensionRun");
   const outcome = run.response.ok
     ? "ok"

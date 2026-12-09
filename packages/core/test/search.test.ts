@@ -3,7 +3,7 @@
 import { SEED_FIXTURES, seedDatabase } from "@composable-os/db/seed";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, ftsQuery, highlight, invoke, searchTerms } from "../src/index.ts";
-import { dialect, type RawStatement, rawSql } from "./database.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { insertOrganisation } from "./fixtures.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -18,9 +18,7 @@ const seedTarget = {
 beforeAll(async () => {
   user = await createUser("viewer");
   const started = Date.now();
-  const counts = await seedDatabase(seedTarget, {
-    dialect: dialect === "postgres" ? "postgres" : "sqlite",
-  });
+  const counts = await seedDatabase(seedTarget, {});
   const docs = await rawSql.first<{
     n: number;
   }>("SELECT COUNT(*) AS n FROM core_search_docs");

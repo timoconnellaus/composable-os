@@ -1,4 +1,4 @@
-import type { Migration } from "@composable-os/db";
+import type { CrmDb, Migration } from "@composable-os/db";
 
 declare global {
   /** Vite's glob import: the Postgres baseline's files (@composable-os/db/testing/postgres-baseline). */
@@ -11,9 +11,10 @@ declare global {
 
   namespace Cloudflare {
     interface Env {
-      DB: D1Database;
+      /** The test file's schema's handle (@composable-os/db/testing postgres-env-db.ts). */
+      DB: CrmDb;
       TEST_MIGRATIONS: Migration[];
-      /** The local Postgres, in the Postgres run only (vitest.postgres.config.ts). */
+      /** The local Postgres. */
       HYPERDRIVE: Hyperdrive;
     }
   }

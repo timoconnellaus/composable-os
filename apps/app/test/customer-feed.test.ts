@@ -21,7 +21,7 @@ import {
   planReconcile,
   refreshSchemaRegistry,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import { type CrmDb, createCrmDb } from "@composable-os/db";
 import { manifestSchema } from "@composable-os/sdk";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ApiEnv } from "../src/server/http/api.ts";
@@ -423,10 +423,10 @@ describe("the token is never logged", () => {
     await get(path(newToken()));
     const broken = feedEnv({
       DB: {
-        prepare: () => {
-          throw new Error(`D1 failed for ${sam.token}`);
+        get query(): never {
+          throw new Error(`The database failed for ${sam.token}`);
         },
-      } as unknown as D1Database,
+      } as unknown as CrmDb,
     });
     const failed = await get(path(sam.token), { env: broken });
     expect(failed.status).toBe(503);

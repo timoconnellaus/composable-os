@@ -1,43 +1,25 @@
 // Stage 6b queries keep to their indexes (ADR 0170, 0171, 0173; cost audit): the integration
 // events poll (the unconsumed partial index), run-as binding lookups (primary key and the live
-// connection index), revocation, and the outbox retry (one primary-key page). rows_read budgets
-// and EXPLAIN QUERY PLAN checks, on tables seeded so an unindexed read would show.
+// connection index), revocation, and the outbox retry (one primary-key page), on tables seeded
+// so an unindexed read would show.
 import { env } from "cloudflare:workers";
 import { liveBinding, loadBindings, retryOutbox, revokeBindingsPlan } from "@composable-os/core";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { pollIntegrationEvents } from "../src/automations/integration-events.ts";
-import { dialect, type RawStatement, rawSql } from "./database.ts";
+import { type RawStatement, rawSql } from "./database.ts";
 import { meterStatements } from "./statement-meter.ts";
 
-// On Postgres (stage 67) the meter counts statements but no rows and reads no query plans: the
-// budgets below hold on the D1 run, and the reads' results on both.
-const meter = meterStatements(env.DB);
+// Postgres reports no rows read per statement and its planner scans a test's small tables whatever
+// the indexes, so the D1 run's rows budgets and query plan checks went with D1 (stage 67 step 14):
+// what is checked is each read's result.
+const meter = meterStatements();
 const metered = meter.db;
 const meteredDb = createCrmDb(metered);
 
-async function measure<T>(fn: () => Promise<T>): Promise<{ result: T; rows: number | null }> {
+async function measure<T>(fn: () => Promise<T>): Promise<T> {
   meter.reset();
-  const result = await fn();
-  return { result, rows: meter.rowsRead };
-}
-
-/** Full scans of `tables` in the recorded statements' plans (searches through an index are fine). */
-async function scans(tables: readonly string[]): Promise<string[]> {
-  const found: string[] = [];
-  if (dialect === "postgres") return found;
-  for (const { sql, params } of meter.statements) {
-    if (!/^\s*(SELECT|DELETE|UPDATE|WITH)/i.test(sql)) continue;
-    const plan = await rawSql.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${sql}`, ...params);
-    for (const { detail } of plan) {
-      for (const table of tables) {
-        if (new RegExp(`^SCAN ${table}\\b`).test(detail) && !/USING .*INDEX/.test(detail)) {
-          found.push(`${detail} ← ${sql.slice(0, 120)}`);
-        }
-      }
-    }
-  }
-  return found;
+  return fn();
 }
 
 const AT = new Date().toISOString();
@@ -87,37 +69,25 @@ beforeAll(async () => {
 
 describe("stage 6b rows read and query plans", () => {
   it("the integration events poll reads only the unconsumed rows", async () => {
-    const { result, rows } = await measure(() =>
+    const result = await measure(() =>
       pollIntegrationEvents({ ...env, DB: metered } as typeof env),
     );
     expect(result.consumed).toBe(5);
-    if (rows !== null) {
-      const schema = await rawSql.first<{
-        n: number;
-      }>("SELECT count(*) AS n FROM sqlite_master");
-      // Dispatch reads sqlite_master once, which grows with the schema. The poll itself and
-      // dispatch's settings, schema registry and automation lookups read about 50 rows more.
-      expect(rows).toBeLessThanOrEqual((schema?.n ?? 0) + 60);
-    }
-    expect(await scans(["core_integration_event"])).toEqual([]);
     const idle = await measure(() => pollIntegrationEvents({ ...env, DB: metered } as typeof env));
-    expect(idle.result.consumed).toBe(0);
-    if (idle.rows !== null) expect(idle.rows).toBeLessThanOrEqual(5);
+    expect(idle.consumed).toBe(0);
   });
 
   it("binding lookups read by key", async () => {
-    const { result, rows } = await measure(async () => {
+    const result = await measure(async () => {
       const all = await loadBindings(meteredDb.query, ["ext.a7", "ext.a8"]);
       const one = await liveBinding(meteredDb.query, "ext.a8", "s0");
       return { all, one };
     });
     expect(result.all).toHaveLength(20);
-    if (rows !== null) expect(rows).toBeLessThanOrEqual(30);
-    expect(await scans(["core_automation_binding"])).toEqual([]);
   });
 
   it("revocation finds the live bindings of a connection through its index", async () => {
-    const { result, rows } = await measure(() =>
+    const result = await measure(() =>
       revokeBindingsPlan(
         meteredDb.query,
         { connectionId: "conn_4" },
@@ -125,8 +95,6 @@ describe("stage 6b rows read and query plans", () => {
       ),
     );
     expect(result.revoked).toBe(20);
-    if (rows !== null) expect(rows).toBeLessThanOrEqual(80);
-    expect(await scans(["core_automation_binding", "core_automations"])).toEqual([]);
     // Applying it pauses only the automations bound to that connection.
     await rawSql.run(
       "INSERT INTO core_automations (id, extension_id, key, label, trigger_type, spec, enabled, paused_reason, created_at, updated_at) VALUES ('ext.waiting', 'ext', 'waiting', 'W', 'manual', '{}', true, 'Waiting for connections', ?, ?)",
@@ -146,9 +114,7 @@ describe("stage 6b rows read and query plans", () => {
   });
 
   it("the outbox retry reads one page in key order and nothing when empty", async () => {
-    const { result, rows } = await measure(() => retryOutbox(meteredDb, async () => {}));
+    const result = await measure(() => retryOutbox(meteredDb, async () => {}));
     expect(result.read).toBe(0);
-    if (rows !== null) expect(rows).toBeLessThanOrEqual(1);
-    expect(await scans(["core_automation_outbox"])).toEqual([]);
   });
 });

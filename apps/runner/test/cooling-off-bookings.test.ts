@@ -212,7 +212,7 @@ beforeAll(async () => {
   );
   const original = env.DB.batch.bind(env.DB);
   // biome-ignore lint/suspicious/noExplicitAny: a probe's instrument.
-  (env.DB as any).batch = async (statements: D1PreparedStatement[]) => {
+  (env.DB as any).batch = async (statements: Parameters<typeof original>[0]) => {
     if (watching) batches.push(statements.length);
     try {
       return await original(statements);
@@ -400,7 +400,7 @@ describe("cooling off releases the bookings ahead (the real Bookings pack)", () 
       { timeout: 60_000 },
     );
     // Every statement the scheduled invocation sends, batch statements included.
-    const meter = meterStatements(env.DB);
+    const meter = meterStatements();
     const ticks: number[] = [];
     for (let n = 0; n < 20; n += 1) {
       meter.reset();

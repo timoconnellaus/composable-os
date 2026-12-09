@@ -58,7 +58,7 @@ const CUSTOMER_ROUTES: Readonly<Record<string, string>> = {
 export type SendCustomerCode = (message: { to: string; code: string }) => Promise<void>;
 
 export interface CustomerAuthOptions {
-  /** The client's handle (`createCrmDb(env.DB)`), or the D1 binding it is made over. */
+  /** The client's handle (`env.DB`). */
   db: AuthDatabase;
   /** CUSTOMER_AUTH_SECRET: signs customer sessions. Required, and never the staff secret. */
   secret: string;

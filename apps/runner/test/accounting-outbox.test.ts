@@ -293,13 +293,13 @@ describe("one run", () => {
       // A backlog of answers lost (none of them in the books): each is looked up first.
       await rawSql.run("UPDATE core_accounting_post SET state = 'unknown' WHERE state = 'queued'");
     }
-    const meter = meterStatements(env.DB);
+    const meter = meterStatements();
     const result = await runAccounting({
       db: createCrmDb(meter.db).query,
       integrations,
       clock: () => new Date(NOW),
     });
-    return { result, statements: meter.statements.length, rowsWritten: meter.rowsWritten };
+    return { result, statements: meter.statements.length };
   }
 
   it(`sends at most ${SENDS_PER_RUN} entries in a bounded number of statements, whatever the backlog`, async () => {

@@ -16,7 +16,7 @@ import {
 } from "@composable-os/core/extension-check";
 import { type TieredPack, tierOf } from "@composable-os/sdk";
 import { evaluateFiles, readExtensionFiles } from "./evaluate.ts";
-import { createLocalDb, createLocalPostgresDb, type LocalDb } from "./local-db.ts";
+import { createLocalPostgresDb, type LocalDb } from "./local-db.ts";
 import { findPlatform, type Platform } from "./platform.ts";
 import { portalBlockIssues } from "./portal.ts";
 
@@ -276,13 +276,13 @@ async function rolePeers(
 }
 
 /**
- * Checks the extension in `dir`. Throws ExtCheckError when there is nothing to check. With
- * `postgres` (stage 67 step 7), the local database is Postgres in PGlite, and the extension is
- * installed in it once it passes: a statement Postgres refuses is an issue.
+ * Checks the extension in `dir`. Throws ExtCheckError when there is nothing to check. The local
+ * database is Postgres in PGlite, and the extension is installed in it once it passes: a statement
+ * Postgres refuses is an issue.
  */
 export async function checkExtensionDir(
   dir: string,
-  options: { now?: string; postgres?: boolean } = {},
+  options: { now?: string } = {},
 ): Promise<DirCheckResult> {
   const root = resolve(dir);
   if (!existsSync(root)) throw new ExtCheckError(`No such directory: ${dir}`);
@@ -296,15 +296,7 @@ export async function checkExtensionDir(
   const now = options.now ?? new Date().toISOString();
   const files = readExtensionFiles(root);
   const evaluated = await evaluateFiles(platform, files);
-  if (options.postgres && !platform.postgres) {
-    throw new ExtCheckError(
-      "This cos carries no Postgres baseline: update it to check on Postgres",
-    );
-  }
-  const local =
-    options.postgres && platform.postgres
-      ? await createLocalPostgresDb(platform.postgres)
-      : await createLocalDb(platform.migrations);
+  const local = await createLocalPostgresDb(platform.postgres);
   try {
     const before: CheckIssue[] = [];
     const done = new Set([id]);
@@ -349,7 +341,7 @@ export async function checkExtensionDir(
     const portal = result.manifest ? portalBlockIssues(root, result.manifest, platform.root) : [];
     const covers = evaluated.ok ? discountObjectIssues(evaluated.manifest, run) : [];
     const installed =
-      options.postgres && evaluated.ok && !before.length && !result.issues.length
+      evaluated.ok && !before.length && !result.issues.length
         ? await installOnPostgres(local, id, evaluated.manifest, now, [...done], run)
         : [];
     const issues = [...before, ...result.issues, ...portal, ...covers, ...installed];
@@ -368,7 +360,7 @@ export async function checkExtensionDir(
 }
 
 /**
- * The extension installed in the local Postgres (`--postgres`): its plan as the host makes it,
+ * The extension installed in the local Postgres: its plan as the host makes it,
  * applied as one batch. Postgres refusing a statement (a type, a name, a trigger) is an issue.
  */
 async function installOnPostgres(
