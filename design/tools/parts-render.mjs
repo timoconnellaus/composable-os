@@ -1,6 +1,8 @@
 // What checks 2 and 3 share (stage 95, ADR 1210): the parts page (apps/screens/parts.html) on
 // Vite's dev server in Chromium, the props a design variant maps to, and a variant's look as the
 // design gives it.
+
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { axisPlan, ROOT } from "./parts-lib.mjs";
@@ -75,6 +77,15 @@ export function propsFor(part, link, links, variant, code) {
   let width = Math.round(node?.width ?? 320);
   let why = null;
   let empty = false;
+  // A part's own preview (apps/screens/parts/<Part-name>.tsx) draws it from the variant's values,
+  // so an axis that is data, a parent or a method is drawn after all.
+  const previewed = existsSync(
+    join(
+      ROOT,
+      "apps/screens/parts",
+      part.name.replaceAll(" / ", "-").replaceAll(" ", "-") + ".tsx",
+    ),
+  );
   for (const [axis, value] of Object.entries(variant.values)) {
     const { rule, prop, values } = axisPlan(part, link, links, axis);
     if (rule?.as === "width") {
@@ -95,7 +106,7 @@ export function propsFor(part, link, links, variant, code) {
       rule?.as === "inside" ||
       rule?.as === "method"
     ) {
-      if (value !== "default" && value !== "false")
+      if (value !== "default" && value !== "false" && !previewed)
         why = axis + "=" + value + " needs a preview of the part's own (" + rule.as + ")";
       continue;
     }

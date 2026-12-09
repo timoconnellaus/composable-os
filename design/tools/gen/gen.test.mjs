@@ -82,6 +82,18 @@ function gen(layers, rootId, spec = {}, opts = {}) {
   );
 }
 
+/** As gen, with the generator's own options (the theme's shadows). */
+function genWith(layers, rootId, spec, options) {
+  const { doc, links } = documentOf(layers);
+  const root = doc.resolved.get(rootId) ?? Object.assign({}, doc.nodes[rootId]);
+  return generateFrom(
+    doc,
+    root,
+    { file: doc.file, id: String(rootId), words: "#/words", ...spec },
+    { connect: links, format: false, webRoles: ROLES, nativeRoles: NATIVE, ...options },
+  );
+}
+
 const frame = (id, parent, extra = {}) => ({
   id,
   parent,
@@ -690,5 +702,99 @@ describe("the phone's own parts", () => {
     );
     expect(r.platform).toBe("native");
     expect(r.faults).toEqual([]);
+  });
+});
+
+describe("a part its file's hand code wraps", () => {
+  const key = (extra = {}) => [
+    {
+      id: 2,
+      parent: 1,
+      type: "component",
+      name: "Native / Key",
+      width: 106,
+      height: 56,
+      layout: row({ padding: [0, 0, 0, 0] }),
+      child_layout: { sizing_h: "fill", sizing_v: "fixed" },
+      fills: solid(),
+      bound: { fill: "V:nbg" },
+      ...extra,
+    },
+    text(3, 2, "{label}", "1", { style: { ...STYLE, line_height: undefined, font_size: 24 } }),
+  ];
+  it("shares its file: no imports, and styles named for the part (--shared)", () => {
+    const r = gen(key(), 2, { name: "KeyLook", shared: true });
+    expect(r.faults).toEqual([]);
+    expect(r.code).not.toContain("import ");
+    expect(r.code).toContain("export function KeyLook(");
+    expect(r.code).toContain("const keyLookStyles = StyleSheet.create({");
+    expect(r.code).toContain("style={keyLookStyles.root}");
+  });
+  it("is not exported (--local)", () => {
+    const r = gen(key(), 2, { name: "KeyLook", local: true });
+    expect(r.code).toContain("\nfunction KeyLook(");
+    expect(r.code).toContain("\ninterface KeyLookProps");
+    expect(r.code).not.toContain("export ");
+  });
+  it("takes its press from the hand code (--press)", () => {
+    const r = gen(key(), 2, { name: "KeyLook", press: "root" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('rootPress?: Omit<PressableProps, "style" | "children">;');
+    expect(r.code).toContain("<Pressable style={styles.root} {...rootPress}>");
+  });
+  it("keeps a fixed height, and gives a text Inter's line height when it has none", () => {
+    const r = gen(key(), 2, { name: "KeyLook" });
+    expect(r.code).toContain("height: 56");
+    expect(r.code).toContain("fontSize: theme.font.title, lineHeight: 29");
+  });
+  it("lifts with one of the theme's shadows, and refuses any other", () => {
+    const shadow = (radius) => [
+      {
+        type: "dropShadow",
+        color: { r: 0, g: 0, b: 0, a: 0.16 },
+        offset: [0, 4],
+        radius,
+        spread: 0,
+        visible: true,
+      },
+    ];
+    const opts = { nativeShadows: new Map([["notice", [0, 4, 12, 0, 0.16]]]) };
+    const lifted = genWith(key({ effects: shadow(12) }), 2, { name: "KeyLook" }, opts);
+    expect(lifted.faults).toEqual([]);
+    expect(lifted.code).toContain("boxShadow: theme.shadow.notice");
+    const other = genWith(key({ effects: shadow(30) }), 2, { name: "KeyLook" }, opts);
+    expect(other.faults.map((f) => f.message).join()).toContain("none of native-base's shadows");
+  });
+});
+
+describe("a slot on the phone", () => {
+  it("stretches what the screen puts in it, where the design fills it across", () => {
+    const r = gen(
+      [
+        {
+          id: 2,
+          parent: 1,
+          type: "component",
+          name: "Native / ActionBar",
+          width: 390,
+          height: 80,
+          layout: row({ mode: "vertical", cross_align: "min" }),
+          fills: solid(),
+          bound: { fill: "V:nbg" },
+          component_props: { actions: { type: "slot", preferred: [] } },
+        },
+        frame(3, 2, {
+          name: "actions",
+          layout: row({ mode: "vertical", cross_align: "min", padding: [0, 0, 0, 0], gap: 8 }),
+          child_layout: { sizing_h: "fill", sizing_v: "hug" },
+          prop_refs: { slot: "actions" },
+        }),
+      ],
+      2,
+      { name: "ActionBar" },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("<View style={styles.actions}>{actions}</View>");
+    expect(r.code).toMatch(/actions: \{[^}]*alignItems: "stretch"/);
   });
 });

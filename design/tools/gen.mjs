@@ -15,7 +15,7 @@
 // Usage:
 //   node design/tools/gen.mjs <file.figcraft>#<layer id or name> --out <file.tsx> [--name Export]
 //        [--native | --web] [--literal] [--words <module exporting t>]
-//        [--shared] [--local] [--press <layer,layer>]
+//        [--shared] [--local] [--press <layer,layer>] [--needs <prop,prop>]
 //   node design/tools/gen.mjs --check [file …]      fails when a marked region differs from what
 //                                                   its design gives now (the drift check; lint)
 //   node design/tools/gen.mjs --faults <file.figcraft …> [--json]
@@ -32,6 +32,8 @@
 //   --press    the named layers ("root" for the part itself) are pressed: each is a Pressable
 //              (phone) that takes its handler and accessibility from a prop, rootPress or
 //              <layer>Press, which the hand-written export fills.
+//   --needs    the named props, which a part inside leaves to the code, must be given (a
+//              stepper's label and its change); the others it leaves stay optional.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { FAULTS } from "./gen/core.mjs";

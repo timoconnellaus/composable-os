@@ -142,6 +142,12 @@ export function createContext(doc, opts) {
         .split(",")
         .filter(Boolean),
     ),
+    // The props of the parts inside that this part cannot leave out (--needs).
+    needs: new Set(
+      String(opts.needs ?? "")
+        .split(",")
+        .filter(Boolean),
+    ),
   };
 }
 
@@ -651,9 +657,17 @@ function nativeLayout(ctx, n) {
     spaceEvenly: "space-evenly",
   }[L.main_align];
   if (main) out.push(`justifyContent:"${main}"`);
-  const cross = { min: "flex-start", center: "center", max: "flex-end", baseline: "baseline" }[
+  let cross = { min: "flex-start", center: "center", max: "flex-end", baseline: "baseline" }[
     L.cross_align
   ];
+  // What a slot holds is the screen's, so it cannot stretch itself as a layer of the part does:
+  // where the design fills the slot with parts that fill it across (or with nothing), the slot
+  // stretches them.
+  if (n.prop_refs?.slot && cross === "flex-start") {
+    const held = children(ctx.doc, n).filter((k) => k.visible !== false);
+    const across = (k) => (L.mode === "vertical" ? sizingOf(k).h : sizingOf(k).v) === "fill";
+    if (held.every(across)) cross = "stretch";
+  }
   if (cross) out.push(`alignItems:"${cross}"`);
   return out;
 }
@@ -757,7 +771,11 @@ export function build(
       ...surfaceTokens(ctx, n),
     ].filter(Boolean),
   );
-  if (ctx.platform === "native" && ctx.mode === "component" && ctx.press.has(isRoot ? "root" : name)) {
+  if (
+    ctx.platform === "native" &&
+    ctx.mode === "component" &&
+    ctx.press.has(isRoot ? "root" : name)
+  ) {
     el.press = addProp(ctx, `${isRoot ? "root" : name}Press`, {
       type: 'Omit<PressableProps, "style" | "children">',
       optional: true,

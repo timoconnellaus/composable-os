@@ -284,7 +284,10 @@ export function nativeFont(_doc, f) {
   style.fontFamily = "theme.font.family";
   const named = { 16: "theme.font.body", 13: "theme.font.small", 24: "theme.font.title" };
   style.fontSize = named[f.size] ?? String(f.size);
-  if (f.leading) style.lineHeight = String(f.leading);
+  // A text with no line height of its own takes Inter's (1.21 of its size, as the design draws it),
+  // written out: a phone would else take its own font's, and two lines would not add up to the
+  // design's height.
+  style.lineHeight = String(f.leading || Math.round(f.size * 1.21));
   if (f.weight && f.weight !== 400) style.fontWeight = JSON.stringify(String(f.weight));
   if (f.tracking) style.letterSpacing = String(Math.round(f.size * f.tracking) / 100);
   if (f.upper) style.textTransform = '"uppercase"';

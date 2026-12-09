@@ -51,7 +51,8 @@ function partJsx(ctx, set, el) {
     else addImport(ctx, "react", "ReactNode", true);
     return addProp(ctx, base, {
       type,
-      optional: true,
+      // --needs names the ones the part inside cannot do without (a stepper's label and change).
+      optional: !ctx.needs?.has(base),
       design: `what ${el.component}'s link leaves to the code`,
     });
   });
@@ -234,7 +235,15 @@ export function printMerged(ctx, set, m, present, isRoot) {
     const isText = first.tag === "text";
     // A layer a press lands on (--press) is a Pressable that takes the press from a prop.
     const pressed = native && !isText && first.press;
-    const tag = native ? (isText ? "Text" : pressed ? "Pressable" : "View") : isText ? "span" : "div";
+    const tag = native
+      ? isText
+        ? "Text"
+        : pressed
+          ? "Pressable"
+          : "View"
+      : isText
+        ? "span"
+        : "div";
     if (native) addImport(ctx, "react-native", tag);
     const saveClass = ctx.className;
     ctx.className = isRoot && ctx.mode === "component" && !native;
