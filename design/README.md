@@ -274,6 +274,16 @@ one for each flow, stay beside them until the owner removes them.
   an empty one keeps its line and leaves a gap under the title. A sheet's close button comes from
   `ItemSheet`; when a file's copy of it is stale, the library is published again and the file
   accepts it, since a layer inside an instance cannot be moved.
+- A main button that cannot be pressed yet says what is left to do in its own words ("Count 3 more
+  parts", "Check 5 more parts"), and no line above it says it again (U49). Where the fault is marked
+  on the row itself, the button keeps its words and the row's mark is the reason.
+- An alert's one button is inside the alert: `Alert` with `hasAction`, the button in its slot
+  `action`. A button under an alert, outside it, reads as belonging to the page.
+- A switch between views is the library's `ToggleGroup`. `items=any` takes any number of items in
+  its slot `content`; a product file has no switch part of its own.
+- A row is as wide as its longest real value (U48): the fact columns of a list are set by script to
+  the widest value in that list, and what is left goes to the title and its line. A script measures
+  every one-line text against its width, and none may be cut while there is room in the row.
 - A count of none is not drawn: a page heading or a group heading with nothing to count has no "0"
   beside it. The empty state under it says so once.
 - A section holds every frame in it. A frame that grows is followed by its section, and the sections
