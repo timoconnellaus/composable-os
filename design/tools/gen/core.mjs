@@ -1104,6 +1104,11 @@ export function build(
     fault(ctx, "absolute-position", n, "placed by position, outside auto layout");
     return null;
   }
+  // A part --draw names (the page a sheet is opened over) is the caller's place, as a drawing is.
+  if (n.type === "instance" && ctx.mode === "screen" && !isRoot && ctx.draw.has(name)) {
+    el.tokens = sizeTokens(ctx, n, parentLayout, isRoot);
+    return drawnPlace(ctx, el, n);
+  }
   if (n.type === "instance") return buildPart(ctx, n, el, parentLayout);
   if (SHAPES.has(n.type)) {
     if (n.type === "ellipse" && !n.children?.length) {
