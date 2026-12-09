@@ -390,19 +390,32 @@ parallel).
 - **Step 8** — not built — needs: step 1 — Gym: the member's bookings (phone app and website)
 
 - **Step 9** — in progress — branch `stage/screens-9` — Gym: memberships, my code and the door (with the kiosk).
-  Built (bb5e6245f, efcdd2a37; generator 1eb76fd5e, 75681dee0): the memberships queue, a
+  Built: the memberships queue (bb5e6245f, efcdd2a37; generator 1eb76fd5e, 75681dee0), a
   Memberships block `memberships-queue` (screen `queue`, the gym's Members menu), generated from
   93947 (phone 97125; empty 96671, pause 95309, pause too long 95763; `--unwrap`) and wired to
   `subscription.list` and `person.list`: payment failed, waiting to join, leaving, paused. Frames
-  93947, 97125, 103803, 104196, 96671, 95763 pass (worst 4.9%); 95309 is listed as drawn otherwise
-  (the library's Sheet is 440 wide, code's 384). Waiting: signing someone up (94855) and ending a
-  membership (96217, 100633) on the library's option card, which has no radio group; the opened
-  failed payment (94401, 100408) on its layers' names; the pause sheet opened from a row (it has no
-  reason, which `subscription.pause` needs; its preview of payments and bookings is not the host's);
-  card, payment history and tries are not the host's. Not started: my code and PIN, the member's
-  memberships (web and phone), the door and the kiosk (waiting); CheckInCode's QR is a vector, not
-  a drawing part, so its frames are refused. TODO-words: 2 files (queue-view.tsx, queue-rows.ts).
-  e2e: memberships.spec.ts passes.
+  93947, 97125, 103803, 104196, 96671, 95763 pass (worst 4.9%); 95309 waits on the gym editor
+  (the library's Sheet is 440 wide, code's 384). My code and the check-in PIN (d98b14efc, docs
+  b4360f765; generator a0d8d6af2), a Bookings block `bookings-native-check-in`: `MyCodeScreen`
+  over `me.code` (the pack's new `useMyCode`, asked again at `refreshAt`) and the next class today
+  from `x.bookings.mine`, the QR the app's (`--draw pattern`); `CheckInPinScreen` over
+  `me.pin.set` (`useSetPin`). Frames 82871, 82873, 82877, 82878, 82875, 82876 pass (worst 0.3%).
+  Waiting (`apps/screens/waiting`, frames pass, worst 5.0%): the Bookings tab with check-in open
+  and checked in (82870, 82872) and the door's Scan a code (86724, 87178, 87336, 87494, 87652,
+  87810, 87968), on stage 51 step 4; the member's membership in the app (101944, 101948, 101950,
+  101951, 101952, 101953) and on the website (103049, 103051; cancel 103050, 103052), whose card
+  and payments are not the host's and whose notice is the owner's (question 3), so
+  `memberships-native-mine` and `memberships-mine` keep their hand-written markup; a failed
+  payment opened (94401, 100408): tries, next try and card are not the host's. The PIN row shows
+  no state and 82876 is not drawn by the app (whether a PIN is set or turned off is not the
+  host's); a refused PIN has no words in the design. Not built, on the gym editor: the door
+  (83673 and its states: 84127 and 86270 name their rows differently), the kiosk (89971-89973: the
+  Kiosk part has no screen slot), the website's My code (90146, 90147: drawn with the app's native
+  parts), CheckInCode's next words (named `{code}`), PinDots' 1 and 3; signing someone up (94855)
+  and ending (96217, 100566: 100633's title reuses gym.timetable.title) on OptionCard's radio group
+  and the owner's notice. TODO-words: 10 files (queue-view.tsx, queue-rows.ts, my-code-view.tsx,
+  pin-view.tsx, and in waiting check-in-open, scan, my-membership-app, my-membership-web,
+  cancel-membership-web, failed-payment). e2e: memberships.spec.ts.
 
 - **Step 10** — not built — needs: step 1 — Gym: training (the member's app, the coach, a class's session)
 
