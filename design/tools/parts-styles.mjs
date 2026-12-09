@@ -99,6 +99,7 @@ for (const { part, link } of linked) {
         values: variant.values,
         width: plan.width,
         native,
+        alone: plan.alone,
       })
       .catch((error) => ({ ok: false, error: String(error) }));
     if (!result.ok) {

@@ -1,6 +1,7 @@
 // What checks 2 and 3 share (stage 95, ADR 1210): the parts page (apps/screens/parts.html) on
 // Vite's dev server in Chromium, the props a design variant maps to, and a variant's look as the
 // design gives it.
+import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { axisPlan, ROOT } from "./parts-lib.mjs";
@@ -64,6 +65,12 @@ export async function openHarness({ scale = 1, warm = [] } = {}) {
 
 const bool = (v) => (v === "true" ? true : v === "false" ? false : v);
 
+/** Whether a part has a preview of its own (apps/screens/parts/<Part name>.tsx), as the page names it. */
+export function hasPreview(name) {
+  const file = `${name.replaceAll(" / ", "-").replaceAll(" ", "-")}.tsx`;
+  return existsSync(join(SCREENS, "parts", file));
+}
+
 /**
  * What the code is given for one variant: its props, its words, the browser state, the frame's
  * width. What cannot be drawn without a preview of the part's own is in why.
@@ -95,7 +102,8 @@ export function propsFor(part, link, links, variant, code) {
       rule?.as === "inside" ||
       rule?.as === "method"
     ) {
-      if (value !== "default" && value !== "false")
+      // The part's own preview takes the variant's values and draws what a prop cannot say.
+      if (value !== "default" && value !== "false" && !hasPreview(part.name))
         why = axis + "=" + value + " needs a preview of the part's own (" + rule.as + ")";
       continue;
     }
@@ -131,7 +139,8 @@ export function propsFor(part, link, links, variant, code) {
     !("children" in code.props)
   )
     children = undefined;
-  return { props, children, pseudo, width, why };
+  // A part named like another export of its file (BarCell beside Bar) but drawn alone says so.
+  return { props, children, pseudo, width, why, alone: link.entry.alone === true };
 }
 
 /** A node as drawn: an instance's layer is its main's layer with the instance's overrides. */

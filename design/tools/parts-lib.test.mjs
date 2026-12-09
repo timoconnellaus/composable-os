@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codeLinkRef, linkOf, variantValues } from "./parts-lib.mjs";
+import { propsFor } from "./parts-render.mjs";
 
 test("a variant's name is its values", () => {
   assert.deepEqual(variantValues("variant=default, size=sm, state=free text"), {
@@ -49,4 +50,13 @@ test("a library link and a repository link that disagree are a conflict; the lib
     linkOf({ ...part, codeLinks: [] }, { designOnly: { A: "the system draws it" } }).ref,
     "design-only",
   );
+});
+
+test("a part named like another export of its file says when it is drawn alone", () => {
+  const part = { name: "BarCell", axes: {}, props: {} };
+  const variant = { values: {}, node: { width: 112 }, texts: {} };
+  const plan = (entry) =>
+    propsFor(part, { entry, codeLink: null }, { parts: {} }, variant, { props: {} });
+  assert.equal(plan({ alone: true }).alone, true);
+  assert.equal(plan({}).alone, false);
 });
