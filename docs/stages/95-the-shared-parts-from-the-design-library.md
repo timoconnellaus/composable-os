@@ -338,7 +338,7 @@ Block DC: no migrations; ADRs 1210 to 1219 (ADR 1210 written).
 Spec agreed (2026-12-09). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — in progress — branch `stage/ui-parts` — The three checks and the baseline
+- **Step 1** — built — commit 360e84485 — The three checks and the baseline: ADR 1210, no migrations; links 214 problems (8 to 12 s, in `pnpm lint`), styles 707 differences (44 s), pictures 543 failures of 560 variants (230 s), all in `design/parts-known.json` ([baseline](assets/95/baseline.md))
 - **Step 2** — in progress — branch `stage/ui-parts-codegen` — The generator
 - **Step 3** — not built — needs: step 2 — The charts
 - **Step 4** — not built — needs: step 2 — The app shell
