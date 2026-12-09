@@ -253,3 +253,16 @@ desk. A booked class and the day's own session are in one list, in time order.
 | Coach | Log a set for a client · phone | [picture](training/coach-log-a-set-for-a-client-phone.png) |
 
 New part: `TrendLine` (Member app parts), the line on one exercise's progress.
+
+## The brand in the member's app
+
+[two-brands.png](two-brands.png): the four top screens in Ghetto Movement's brand, and the same
+frames with Brand set to the default for a made-up gym, Harbour Strength. Nothing differs between
+the rows but the Brand mode and the gym's name. Section "Two brands, one set of screens" on the
+Bookings page.
+
+- The band under the status bar carries the gym's name on the brand's main colour.
+- `Hero` (Member app parts) is the first thing on Classes, Bookings, Training and Account: the next
+  class, today's session, the member. `image=none` is the brand colour; `image=picture` is the
+  brand's picture. Each instance's `image` is bound to Brand's `brand-image`.
+- Section heads take the heading face; corners follow `brand-radius`.

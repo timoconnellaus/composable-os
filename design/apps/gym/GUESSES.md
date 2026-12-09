@@ -96,6 +96,15 @@ with a failed payment may keep coming (drawn as 30 days).
 8. **Why a session was skipped** ("Sore wrist"): no note on a skip.
 9. Not drawn: the wall TV and its remote, chat with a coach, changing one session's plan.
 
+## The brand
+
+- **Ghetto Movement has no picture in the design.** `brand-image` is `none` for it, so its Hero is
+  the brand colour. The gym's own photos show real people and were not copied into this repository;
+  the owner or the gym chooses one. The default brand's picture is a generated blur, a stand-in.
+- A brand value for a picture is new to the platform's theme: today a brand is colours, a face and a
+  logo.
+- Corners: Ghetto Movement is drawn nearly square (2 to 6). To confirm with the gym.
+
 ## Invented for the pictures
 
 Every person's name, the coaches, the counts on each class and the dates people booked are made up.

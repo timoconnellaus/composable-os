@@ -223,6 +223,12 @@ one for each flow, stay beside them until the owner removes them.
   any other clock.
 - A row that opens something is `Native / ItemRow`, which carries the chevron, whether or not it shows
   a value. `Native / Row` is a line that opens nothing; `Native / Fact` is a label and its value.
+- A product's phone app takes its look from Brand and nothing else, so another business's brand
+  works on the same screens: the main colour (`primary`) on the band under the status bar, on main
+  actions and on the top screens' `Hero`; the heading face, case and weight on titles and section
+  heads (`section-head-size`); the corners (`brand-radius/…`, which the Radius values follow); and
+  the brand's picture (`brand-image`, which picks `Hero`'s `image`). A screen that needs a colour,
+  face or corner of its own for one brand is a fault: add the value to Brand.
 - A page holds more than one theme, so the theme is set on each screen's frame, not on the page.
 - A library publish is followed by accepting the update in every file that uses it, in the same
   commit. `node design/check.mjs` fails on a broken library link or an update not accepted.
