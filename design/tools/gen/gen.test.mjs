@@ -353,6 +353,21 @@ describe("instances", () => {
     expect(node(doc, 4).characters).toBe("Waiting");
     expect(node(doc, 4).prop_refs).toEqual({ characters: "label" });
   });
+  it("linked to a call (a toast) are a note of the call, for the action that raises it", () => {
+    const call = {
+      component: "Badge",
+      name: "toast",
+      raw: true,
+      template: 'toast.{variant}("{label}")',
+      values: { variant: { quiet: "message" } },
+    };
+    const r = gen(layers, 2, {}, { connect: [call] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain(
+      '{/* On the action that raises it: toast.message(t("trade.queue.waiting")) */}',
+    );
+    expect(r.code).not.toContain("import { toast }");
+  });
   it("with no link are refused, never inlined", () => {
     const r = gen(layers, 2);
     expect(r.faults).toMatchObject([
@@ -748,6 +763,26 @@ describe("what a part's link leaves to the caller", () => {
       '{search && (<div className="grid w-64 shrink-0 h-9">{search}</div>)}',
     );
     expect(r.code).not.toContain("Search or jump to");
+  });
+  it("makes words a link when it gives them somewhere to go", () => {
+    const r = gen(
+      [
+        frame(2, 1, {
+          type: "component",
+          name: "Masthead",
+          layout: row(),
+          props: { home: { type: "text", default: "Home" } },
+        }),
+        text(3, 2, "home", "Home", { prop_refs: { characters: "home" } }),
+      ],
+      2,
+      {},
+      { connect: [bar("<Masthead home={home} homeHref={…} />")] },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("homeHref: string;");
+    expect(r.code).toContain("<a href={homeHref}");
+    expect(r.code).toContain("{home}</a>");
   });
   it("is refused when the design has no layer of that name", () => {
     const r = gen(layers, 2, {}, { connect: [bar("<Masthead search={…} bell={…} />")] });

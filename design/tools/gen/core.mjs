@@ -730,6 +730,16 @@ export function build(
       n.characters,
       name,
     );
+    // Words the part's own link gives somewhere to go (link1Href={…}) are a link to there.
+    const words = /^[A-Za-z_]\w*$/.test(el.text?.expr ?? "") ? el.text.expr : null;
+    if (words && ctx.mode === "component" && ctx.platform !== "native") {
+      const to = `${words}Href`;
+      if (ctx.given?.has(to)) {
+        ctx.givenUsed.add(to);
+        el.href = addProp(ctx, to, { type: "string", design: `where ${words} goes` });
+        el.hrefOf = words;
+      }
+    }
     if (el.text === null) return null;
     return el;
   }
