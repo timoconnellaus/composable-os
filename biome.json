@@ -104,7 +104,8 @@
         "packs/knowledge/blocks/knowledge-help-centre/**",
         "packs/knowledge/blocks/knowledge-help-page/**",
         "apps/screens/src/**",
-        "apps/screens/previews/**"
+        "apps/screens/previews/**",
+        "apps/screens/parts/**"
       ],
       "linter": { "rules": { "correctness": { "noReactNativeRawText": "off" } } }
     },
