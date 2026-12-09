@@ -57,8 +57,17 @@ function partJsx(ctx, set, el) {
   });
   const from = importFrom(ctx, el.link);
   addImport(ctx, from, el.link.name);
-  // The template's own elements come from the part's module; what fills a slot imports itself.
-  for (const name of elements(el.template ?? el.link.template)) {
+  // The elements the filled template draws come from the part's module (one a false property
+  // leaves out is not imported); what fills a slot imports itself.
+  const own = fill(el.template ?? el.link.template, {
+    ...values,
+    ...Object.fromEntries(
+      Object.entries(values)
+        .filter(([, v]) => v.expr)
+        .map(([k]) => [k, { literal: "" }]),
+    ),
+  });
+  for (const name of elements(own)) {
     if (name === el.link.name) continue;
     if (/Icon$/.test(name))
       addImport(ctx, ctx.platform === "native" ? "lucide-react-native" : "lucide-react", name);
@@ -66,7 +75,9 @@ function partJsx(ctx, set, el) {
   }
   if (el.tokens.length) {
     const attr = ctx.platform === "native" ? null : ` className="${el.tokens.join(" ")}"`;
-    if (attr) jsx = jsx.replace(/^(<[A-Za-z][\w.]*)/, `$1${attr}`);
+    // The classes go on the part itself: a link may wrap it (a Select around its SelectTrigger).
+    const named = new RegExp(`(<${el.link.name})(?![\\w.])`);
+    if (attr) jsx = jsx.replace(named.test(jsx) ? named : /^(<[A-Za-z][\w.]*)/, `$1${attr}`);
   }
   return jsx;
 }
