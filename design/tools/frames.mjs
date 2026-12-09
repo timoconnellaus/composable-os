@@ -39,6 +39,11 @@ const FIGCRAFT =
   process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
 const TOLERANCE = 5; // percent of the picture, after the wearing down
 const SIZE_SLACK = 2; // pixels each way, as for the parts
+// The window a desk's dialog opens in. A dialog centres on the browser's window, not on the page,
+// and the designs draw it where it opens on a desk's window (trade.figcraft 30232, 50699 and 61914
+// centre theirs 310 to 344 from the top), while a frame is drawn the page's whole height: a dialog
+// in a frame taller than this is centred on a window this high, the page below it as drawn.
+const DIALOG_WINDOW = 648;
 const CHANNEL = 24; // out of 255: inspect.compare's own default
 const FRAMES = join(ROOT, "design/frames.json");
 const CHECKS = join(ROOT, "design/frames-checks.json");
@@ -231,6 +236,19 @@ async function openHarness() {
           ? `?${new URLSearchParams({ brand: spec.brand, theme: spec.theme })}`
           : "";
       if (query !== address) await open(query);
+      // A dialog centres on a desk's window (DIALOG_WINDOW), not on a frame taller than one.
+      await page.evaluate(
+        (top) => {
+          let tag = document.getElementById("dialog-window");
+          if (!tag) {
+            tag = document.createElement("style");
+            tag.id = "dialog-window";
+            document.head.append(tag);
+          }
+          tag.textContent = top ? `[data-slot="dialog-content"]{top:${top}px}` : "";
+        },
+        spec.page && !spec.native && spec.height > DIALOG_WINDOW ? DIALOG_WINDOW / 2 : 0,
+      );
       return page.evaluate((s) => window.__renderFrame(s), spec);
     },
     async close() {
