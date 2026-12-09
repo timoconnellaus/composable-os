@@ -33,13 +33,13 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "3f962763b6425b9f"
+    "fingerprint": "a093697fa1779517"
   },
   "bookings-parts": {
     "skin": "web",
     "width": 1024,
     "height": 1833,
-    "fingerprint": "fbdbf41cfd376547"
+    "fingerprint": "13d4ff2117bc88b9"
   },
   "bookings-screen-classes": {
     "skin": "web",
@@ -51,13 +51,13 @@
     "skin": "web",
     "width": 720,
     "height": 775,
-    "fingerprint": "3b6fb7e05ad1ea60"
+    "fingerprint": "e6d6039da61a43b8"
   },
   "bookings-today": {
     "skin": "web",
     "width": 1024,
     "height": 426,
-    "fingerprint": "0e59d815397a2b6c"
+    "fingerprint": "e2205effb3b9e45b"
   },
   "content-native-post": {
     "skin": "native",
@@ -201,13 +201,13 @@
     "skin": "web",
     "width": 640,
     "height": 350,
-    "fingerprint": "360d8f8e6b950457"
+    "fingerprint": "6d00d9f5ebb79e5d"
   },
   "jobs-work-orders": {
     "skin": "web",
     "width": 1024,
     "height": 432,
-    "fingerprint": "82658fb9d3fe9454"
+    "fingerprint": "005ffb207d1ad0e8"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -507,7 +507,7 @@
     "skin": "web",
     "width": 1440,
     "height": 1045,
-    "fingerprint": "1087d934440ab7f7"
+    "fingerprint": "5e4d25fc585f46ac"
   },
   "rostering-my-availability": {
     "skin": "web",
@@ -591,7 +591,7 @@
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "015a8b53172a9d4f"
+    "fingerprint": "8923811ee4839c5b"
   },
   "shop-basket": {
     "skin": "web",
@@ -789,7 +789,7 @@
     "skin": "web",
     "width": 640,
     "height": 304,
-    "fingerprint": "3c412b33ca83878d"
+    "fingerprint": "2ae8d0519366eb41"
   },
   "ui-paper": {
     "skin": "web",
@@ -825,7 +825,7 @@
     "skin": "web",
     "width": 640,
     "height": 325,
-    "fingerprint": "af78f5c4fc606192"
+    "fingerprint": "94215a1261b7e07d"
   },
   "ui-radio-group": {
     "skin": "web",
@@ -837,7 +837,7 @@
     "skin": "web",
     "width": 320,
     "height": 136,
-    "fingerprint": "e949a2a2aa0f40fc"
+    "fingerprint": "1297878970d98690"
   },
   "ui-schedule": {
     "skin": "web",
