@@ -352,7 +352,7 @@ parallel).
 - **Step 6** — not built — needs: step 2 — The gym's builder parts
 - **Step 7** — not built — needs: step 2 — The native parts
 - **Step 8** — not built — needs: step 2 — The parts that differ, and the moves
-- **Step 9** — not built — needs: steps 3 to 8, the design agents done with `design/figcraft` — The links in the library, and all three checks passing
+- **Step 9** — not built — needs: steps 3 to 8, the design agents done with `design/figcraft` — The links in the library, and all three checks passing; the app's frame uses step 4's parts once stage 86 step 1 (`feat/stage-86-step-1-foundations`) is merged
 
 ## Questions for the owner
 
