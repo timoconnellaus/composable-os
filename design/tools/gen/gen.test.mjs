@@ -1,6 +1,6 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
-import { nativeBaseImport } from "./blocks.mjs";
+import { besideBlock } from "./blocks.mjs";
 import { classifyText } from "./core.mjs";
 import { generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
@@ -344,12 +344,6 @@ describe("instances", () => {
       overrides: ["name"],
     },
   ];
-  it("written before the words file is (--literal, no --words) show the sample, its key beside it", () => {
-    const r = gen(layers, 2, { literal: true, words: undefined }, { connect: [badge] });
-    expect(r.faults).toEqual([]);
-    expect(r.code).toContain('{"Waiting" /* TODO-words: trade.queue.waiting */}');
-    expect(r.code).not.toContain("t(");
-  });
   it("are our part, imported through its code link, values mapped", () => {
     const r = gen(layers, 2, {}, { connect: [badge] });
     expect(r.faults).toEqual([]);
@@ -1208,13 +1202,30 @@ describe("a part with a phone's design of its own (--phone)", () => {
   });
 });
 
-describe("a pack's native block", () => {
-  it("imports the phone's base layer as the block beside it", () => {
-    const rel = "../../../../blocks/native-base/item-row.tsx";
-    expect(nativeBaseImport("packs/bookings/blocks/bookings-native-parts/list.tsx", rel)).toBe(
-      "../native-base/item-row.tsx",
+describe("a keyed text before the product has its words (--literal, no --words)", () => {
+  it("is written as its words, marked, and not refused", () => {
+    const r = gen(
+      [
+        frame(2, 1, { type: "component", name: "Count", layout: row() }),
+        text(3, 2, "trade.myDay.visitCount", "Visit 2 of 5"),
+      ],
+      2,
+      { literal: true, words: undefined },
     );
-    expect(nativeBaseImport("apps/mobile/src/list.tsx", rel)).toBe(rel);
-    expect(nativeBaseImport("blocks/native-base/pin-dots.tsx", "./theme.ts")).toBe("./theme.ts");
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('{"Visit 2 of 5" /* TODO-words */}');
+    expect(r.code).not.toContain('t("');
+  });
+});
+
+describe("a base layer's file, from a pack's block", () => {
+  it("is beside the block, where a client app and the pack's tsconfig put it", () => {
+    expect(
+      besideBlock("packs/jobs/blocks/jobs-native-parts/arrival.tsx", "blocks/native-base/text.tsx"),
+    ).toBe("../native-base/text.tsx");
+  });
+  it("is found by its own path from anywhere else", () => {
+    expect(besideBlock("blocks/native-base/fact.tsx", "blocks/native-base/text.tsx")).toBeNull();
+    expect(besideBlock("packs/jobs/blocks/x/y.tsx", "packages/ui/src/components/a.tsx")).toBeNull();
   });
 });

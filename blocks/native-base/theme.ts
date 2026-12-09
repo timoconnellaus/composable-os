@@ -163,7 +163,7 @@ export const theme = {
    * bundles it (app.config.ts, the expo-font plugin, family "Inter"); a company's own brand font
    * replaces it here and there.
    */
-  font: { family: "Inter", body: 16, small: 13, title: 24 },
+  font: { family: "Inter", body: 16, small: 13, heading: 18, title: 24 },
   /** The least a press may be, each way: Apple's 44pt and Android's 48dp, the larger taken. */
   target: 48,
 } as const;

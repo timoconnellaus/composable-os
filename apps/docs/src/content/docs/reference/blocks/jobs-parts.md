@@ -15,9 +15,9 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [jobs](/packs/jobs/screens/) |
 | Add it | `cos add jobs-parts` |
-| Files | `crew-week.tsx`, `field-pair-phone.tsx`, `field-pair-tenant.tsx`, `field-pair.tsx`, `history.tsx`, `invoice-lines.tsx`, `invoice-party-phone.tsx`, `invoice-party.tsx`, `letterhead.tsx`, `report-facts-phone.tsx`, `report-photos.tsx`, `report-section.tsx`, `sheet-foot.tsx`, `visit-photos-wrapped.tsx`, `visit-photos.tsx`, `week-day.tsx`, `week-days.tsx`, `work-order-steps-phone.tsx`, `work-order-steps.tsx`, `LICENSE` |
-| Depends on | [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-paper](/reference/blocks/ui-paper/), [ui-photo](/reference/blocks/ui-photo/), [ui-utils](/reference/blocks/ui-utils/) |
-| Packages | none |
+| Files | `crew-week.tsx`, `field-pair-phone.tsx`, `field-pair-tenant.tsx`, `field-pair.tsx`, `history.tsx`, `invoice-lines.tsx`, `invoice-party-phone.tsx`, `invoice-party.tsx`, `letterhead.tsx`, `parts-filter.tsx`, `report-facts-phone.tsx`, `report-photos.tsx`, `report-section.tsx`, `run-heads.tsx`, `sheet-foot.tsx`, `visit-photos-wrapped.tsx`, `visit-photos.tsx`, `visits-to-arrange-phone.tsx`, `week-day.tsx`, `week-days.tsx`, `week-head.tsx`, `work-order-steps-phone.tsx`, `work-order-steps.tsx`, `LICENSE` |
+| Depends on | [ui-field](/reference/blocks/ui-field/), [ui-input](/reference/blocks/ui-input/), [ui-paper](/reference/blocks/ui-paper/), [ui-photo](/reference/blocks/ui-photo/), [ui-queue](/reference/blocks/ui-queue/), [ui-schedule](/reference/blocks/ui-schedule/), [ui-select](/reference/blocks/ui-select/), [ui-toggle](/reference/blocks/ui-toggle/), [ui-utils](/reference/blocks/ui-utils/) |
+| Packages | `@composable-os/client` |
 
 ## Operations it calls
 

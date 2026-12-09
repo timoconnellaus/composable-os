@@ -13,18 +13,34 @@
     "invoice-party-phone.tsx",
     "invoice-party.tsx",
     "letterhead.tsx",
+    "parts-filter.tsx",
     "report-facts-phone.tsx",
     "report-photos.tsx",
     "report-section.tsx",
+    "run-heads.tsx",
     "sheet-foot.tsx",
     "visit-photos-wrapped.tsx",
     "visit-photos.tsx",
+    "visits-to-arrange-phone.tsx",
     "week-day.tsx",
     "week-days.tsx",
+    "week-head.tsx",
     "work-order-steps-phone.tsx",
     "work-order-steps.tsx",
     "LICENSE"
   ],
-  "dependsOn": ["ui-field", "ui-input", "ui-paper", "ui-photo", "ui-utils"],
-  "packages": {}
+  "dependsOn": [
+    "ui-field",
+    "ui-input",
+    "ui-paper",
+    "ui-photo",
+    "ui-queue",
+    "ui-schedule",
+    "ui-select",
+    "ui-toggle",
+    "ui-utils"
+  ],
+  "packages": {
+    "@composable-os/client": "*"
+  }
 }

@@ -1,7 +1,7 @@
 // Prints a merged element tree as TSX: Tailwind classes on web elements (cn() where a class depends
 // on a prop), React Native styles in a StyleSheet on phone ones.
 import { dirname, relative } from "node:path";
-import { inBlock, nativeBaseImport } from "./blocks.mjs";
+import { besideBlock, inBlock } from "./blocks.mjs";
 import { addImport, addProp, camel, fault, merge, pascal } from "./core.mjs";
 import { elements, fill, fillHoles } from "./template.mjs";
 
@@ -20,13 +20,15 @@ function textOf(t) {
 function importFrom(ctx, link) {
   const from = link.importPath;
   if (from?.startsWith(".") && link.source && ctx.opts.out) {
+    const beside = besideBlock(ctx.opts.out, link.source);
+    if (beside) return beside;
     let rel = relative(dirname(ctx.opts.out), link.source);
     if (!rel.startsWith(".")) rel = `./${rel}`;
     // The web imports a module by its name; native-base writes the extension.
     // A block writes it too: a client app's bundler takes the file as it is named.
     if (link.generated && ctx.platform !== "native" && !inBlock(ctx.opts.out))
       rel = rel.replace(/\.tsx?$/, "");
-    return nativeBaseImport(ctx.opts.out, rel);
+    return rel;
   }
   return from;
 }
@@ -108,6 +110,15 @@ function partJsx(ctx, set, el) {
     // The classes go on the part itself: a link may wrap it (a Select around its SelectTrigger).
     const named = new RegExp(`(<${el.link.name})(?![\\w.])`);
     if (attr) jsx = jsx.replace(named.test(jsx) ? named : /^(<[A-Za-z][\w.]*)/, `$1${attr}`);
+    // A phone's part this tool wrote takes no style: one that fills its place sits in a view that
+    // does (a hand-written part of the base layer places itself).
+    const fills = el.tokens.filter((t) =>
+      /^(flex:1|minWidth:0|minHeight:0|alignSelf:"stretch")$/.test(t),
+    );
+    if (!attr && fills.length && !el.press && el.link.generated) {
+      addImport(ctx, "react-native", "View");
+      jsx = `<View style={{ ${fills.map((t) => t.replace(":", ": ")).join(", ")} }}>${jsx}</View>`;
+    }
   }
   // A pressed part (--press) takes its handler and its accessibility after its own props.
   if (el.press) {

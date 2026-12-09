@@ -634,7 +634,8 @@
       "language": "react",
       "name": "Text",
       "source": "blocks/native-base/text.tsx",
-      "template": "<Text{tone}>{text}</Text>"
+      "template": "<Text size={size} tone={tone} weight={weight}>{text}</Text>",
+      "supersedes": "<Text{tone}>{text}</Text>"
     },
     {
       "component": "PinDots",
