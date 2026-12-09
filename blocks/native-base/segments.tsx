@@ -10,7 +10,7 @@ interface SegmentsLookProps {
   segment2Press?: Omit<PressableProps, "style" | "children">;
   label2: string;
   segment3Press?: Omit<PressableProps, "style" | "children">;
-  label3: string;
+  label3?: string;
 }
 
 function SegmentsLook({
@@ -116,6 +116,7 @@ const styles = StyleSheet.create({
   },
   label32: { fontWeight: "600", color: theme.color.text },
 });
+
 // @end generated
 
 /** One view of a screen that Segments switches between: its key, and its words ("All parts 15"). */

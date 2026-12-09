@@ -1079,6 +1079,10 @@ function ownProp(ctx, ref, shownByProp = false) {
   if (ctx.given?.has(camel(ref))) return givenProp(ctx, camel(ref));
   const def = ctx.ownProps?.[ref];
   const type = def?.type === "boolean" ? "boolean" : def?.type === "text" ? "string" : "ReactNode";
+  if (def?.type === "text" && ctx.variantAt != null) {
+    if (!ctx.textSeen.has(ref)) ctx.textSeen.set(ref, new Set());
+    ctx.textSeen.get(ref).add(ctx.variantAt);
+  }
   return addProp(ctx, ref, {
     type,
     // Text drawn only when a boolean says so need not be given when it is not.
@@ -1131,6 +1135,10 @@ function textExpr(ctx, n, propRef, sample, layerName) {
 function wordsExpr(ctx, n, layerName, sample) {
   const k = classifyText(layerName, sample);
   if (k.kind === "key") {
+    // Written before its words file is (--literal, no --words): the sample as it is, with its key
+    // beside it for the day the part is generated again with the words.
+    if (ctx.opts.literal && !ctx.opts.words)
+      return { expr: `${JSON.stringify(String(sample ?? ""))} /* TODO-words: ${k.key} */` };
     const said = ctx.words.get(k.key);
     if (said !== undefined && said !== String(sample ?? ""))
       fault(ctx, "word-mismatch", n, `"${k.key}" says "${sample}" here and "${said}" elsewhere`);
@@ -1571,8 +1579,19 @@ export function buildSet(ctx, set) {
     Object.assign(ctx.ownProps, c.props ?? {});
   const ownLink = ctx.opts.connect?.get?.(set.name);
   ctx.given = givenOf(ownLink);
-  const trees = variants.map((v) => build(ctx, v.comp, { isRoot: true, key: "root" }));
-  for (const name of ctx.given) {
+  ctx.textSeen = new Map();
+  const trees = variants.map((v, i) => {
+    ctx.variantAt = i;
+    return build(ctx, v.comp, { isRoot: true, key: "root" });
+  });
+  ctx.variantAt = null;
+  // Words only some variants draw need not be given to the others.
+  for (const [ref, seen] of ctx.textSeen) {
+    const prop = ctx.props.get(camel(ref));
+    if (prop && seen.size < variants.length) prop.optional = true;
+  }
+  // A part its file's hand-written export draws (--local) leaves those to that export.
+  for (const name of ctx.opts.local ? [] : ctx.given) {
     if (!ctx.givenUsed.has(name))
       fault(
         ctx,

@@ -90,6 +90,7 @@ export function generateFrom(
     out: spec.out ? relative(ROOT, resolve(ROOT, spec.out)) : null,
     connect: connect ?? links(),
     press: spec.press,
+    local: spec.local,
     edit: spec.edit,
     needs: spec.needs,
     partProps: (spec) => partProps(spec, { connect, webRoles, nativeRoles, nativeShadows }),

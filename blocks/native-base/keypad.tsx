@@ -7,7 +7,7 @@ import { theme } from "./theme.ts";
 interface KeyLookProps {
   kind?: "digit" | "delete" | "none";
   rootPress?: Omit<PressableProps, "style" | "children">;
-  label: string;
+  label?: string;
 }
 
 function KeyLook({ kind = "digit", rootPress, label }: KeyLookProps) {
@@ -38,6 +38,7 @@ const keyLookStyles = StyleSheet.create({
     textAlign: "center",
   },
 });
+
 // @end generated
 
 /** What a key of the keypad sends: a digit, or "delete". */

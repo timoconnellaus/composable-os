@@ -343,6 +343,12 @@ describe("instances", () => {
       overrides: ["name"],
     },
   ];
+  it("written before the words file is (--literal, no --words) show the sample, its key beside it", () => {
+    const r = gen(layers, 2, { literal: true, words: undefined }, { connect: [badge] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('{"Waiting" /* TODO-words: trade.queue.waiting */}');
+    expect(r.code).not.toContain("t(");
+  });
   it("are our part, imported through its code link, values mapped", () => {
     const r = gen(layers, 2, {}, { connect: [badge] });
     expect(r.faults).toEqual([]);

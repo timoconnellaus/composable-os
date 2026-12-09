@@ -9,7 +9,7 @@ interface CountRowLookProps {
   title: string;
   hasDetail?: boolean;
   detail?: string;
-  count: string;
+  count?: string;
 }
 
 function CountRowLook({
@@ -89,6 +89,7 @@ const styles = StyleSheet.create({
     color: theme.color.text,
   },
 });
+
 // @end generated
 
 /**

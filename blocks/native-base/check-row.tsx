@@ -12,7 +12,7 @@ interface CheckRowLookProps {
   title: string;
   hasDetail?: boolean;
   detail?: string;
-  mark: string;
+  mark?: string;
 }
 
 function CheckRowLook({
@@ -127,6 +127,7 @@ const styles = StyleSheet.create({
   tick4: { backgroundColor: theme.color.primary },
   tick5: { borderColor: theme.color.dangerText },
 });
+
 // @end generated
 
 /**

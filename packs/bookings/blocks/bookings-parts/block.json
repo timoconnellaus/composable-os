@@ -3,7 +3,9 @@
   "pack": "bookings",
   "skin": "web",
   "operations": [],
-  "files": ["website-page.tsx", "LICENSE"],
-  "dependsOn": ["ui-utils"],
-  "packages": {}
+  "files": ["website-page.tsx", "week-timetable.tsx", "LICENSE"],
+  "dependsOn": ["ui-schedule", "ui-separator", "ui-utils"],
+  "packages": {
+    "@composable-os/client": "*"
+  }
 }

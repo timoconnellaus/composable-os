@@ -199,7 +199,7 @@ export interface RowActionProps {
   touch?: boolean;
   state?: "ready" | "done";
   label: string;
-  result: string;
+  result?: string;
   undoLabel: string;
   className?: string;
 }
