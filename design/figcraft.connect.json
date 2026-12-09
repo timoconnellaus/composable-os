@@ -558,7 +558,7 @@
       "language": "react",
       "name": "EmptyState",
       "source": "packages/ui/src/components/empty-state.tsx",
-      "template": "<EmptyState title={title}{icon ? \" icon=…\" : \"\"}{has description ? \" description=…\" : \"\"}{action ? \" action=…\" : \"\"} />"
+      "template": "<EmptyState title={title}{icon ? \" icon=…\" : \"\"}{has description ? \" description=…\" : \"\"} action={action} />"
     },
     {
       "component": "ErrorState",
