@@ -767,6 +767,12 @@
       "pack": "bookings"
     },
     {
+      "name": "x.bookings.screenClasses",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
       "name": "x.bookings.timetable",
       "audiences": ["customer", "public"],
       "risk": "read",
@@ -959,6 +965,12 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.screenClass",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.sessionComplete",
       "audiences": ["staff", "customer"],
       "risk": "write",
@@ -993,6 +1005,36 @@
         "tier": "read"
       },
       "pack": "shop"
+    },
+    {
+      "name": "x.signage.homeView",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.idleView",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.messageView",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.slidesView",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.timerView",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "signage"
     },
     {
       "name": "x.ticketing.eventsOnSale",
