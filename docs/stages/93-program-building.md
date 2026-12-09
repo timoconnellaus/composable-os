@@ -22,8 +22,8 @@ Status: **spec agreed (2026-12-09)**. The owner agreed the plan in that day's in
 spec the same day, taking the recommended answer to each of its five questions (decisions 14 to
 18). It waits on the pull request that removes the program text
 form (branch `programs-no-text`) and, for the TV, on stage 83 step 5 (PR #852). *Amended
-2026-12-09:* the owner added progress photos the same day (decisions 19 to 22, step 3a); one point
-of it waits for his confirmation (Questions for the owner).
+2026-12-09:* the owner added progress photos the same day (decisions 19 to 22, step 3a) and then
+confirmed its open points (decisions 23 to 27).
 
 ## Goal
 
@@ -124,11 +124,20 @@ assessments. Nothing above changes except where this section says so.
     time, and can take a share back.
 21. **A coach can take one for a member** through the app. It is uploaded straight away and nothing
     is kept on the coach's phone: not in the camera roll, not in a cache, ideally no local copy at
-    all. *To confirm:* this spec reads it as "the photo belongs to the member and is shared with the
-    coach who took it, until the member unshares it; the member sees who took it" (Questions for the
-    owner).
-22. **A photo is never shown on the TV, in a chart, or in the assistant's reports or MCP reads for
-    staff,** and deleting one removes it for good: the stored file as well as its record.
+    all. Who the photo belongs to and who sees it are decisions 23 and 24.
+22. **A photo is never shown on the TV or in a chart, and no AI reads one at all** (the assistant's
+    reports, MCP, for staff or members: decision 25), and deleting one removes it for good: the
+    stored file as well as its record.
+
+The owner confirmed the amendment's open points the same day (2026-12-09):
+
+23. **A photo a coach takes belongs to the member** and stays shared with the coach who took it
+    until the member unshares it. The member sees who took it.
+24. **The coach who took a photo can delete it** while it is still shared with them.
+25. **No AI reads photos at all,** for members as well as staff: no AI actor lists, reads, takes,
+    shares or deletes one, and none is on MCP.
+26. **A member shares only with a coach who coaches them.**
+27. **Photos count towards the existing file storage cap.**
 
 ## The design in one page
 
@@ -298,12 +307,12 @@ photo operations (ADR 0405: platform work, not a pack workaround).
   `core_photo` goes through it, and a test holds that nothing else selects from the table. No
   permission widens it: no admin, owner of the business, grant or pack role reads a photo that is
   not shared with them, and no AI actor reads one at all.
-- **Sharing is one photo at a time** (decision 20). The member shares a photo with one staff account
+- **Sharing is one photo at a time** (decisions 20 and 26). The member shares a photo with one staff account
   that coaches them (stage 83 decision 8's coach reach: their own coach and the coaches of their
   classes), and can take the share back at any time. A share takes effect at once and ends at once.
   There is no "share all", no share with another member, and no link. The coach gets an in-app
   notice naming the member and the test, never the picture.
-- **A photo a coach takes** (decision 21, the reading to confirm): it belongs to the member, as one
+- **A photo a coach takes** (decisions 21, 23 and 24): it belongs to the member, as one
   they took. It is shared with the coach who took it from the moment it is stored (`granted_by:
   taken`) until the member unshares it. The member sees "Taken by <coach>, <date>" on it. The coach
   who took it may delete it while it is still shared with them (a wrong shot). A coach can take a
@@ -343,7 +352,7 @@ photo operations (ADR 0405: platform work, not a pack workaround).
 | A member's upload | The HTTP surface and the typed client (ADR 0403) | The first customer upload door on the host (reviewed, ADR 0402), for photos only: the member's own, to `/api/v1/photos`. Stage 56 step 6 (a customer's upload to a note) is not built; whichever is built second reuses the other's route checks |
 | Upload-only capture on staff devices | The native camera the ticketing scanner uses; the staff app's device sign-in | A shared native capture part (`packages/ui`, native skin) that holds the picture in memory, or in a file it deletes as soon as the upload answers, and sends it at once. It never writes to the photo library, never offers the library picker on a staff device, never queues (the staff app's upload queue is not used for photos), and sweeps any leftover capture from the app's cache when it starts. Pictures show with no cache (`cachePolicy: "none"`) and are dropped when the screen closes. `pnpm lint` refuses `expo-media-library` in a staff block |
 | A photo kind of assessment result | `programs.assessment` (step 3) | `records: photo` and `pose` on the assessment; the session blocks' photo item |
-| Storage limit | The file storage cap (`file.storage.*`, ADR 0834) | Photos count towards the same cap, and `file.storage.get` shows them as their own line |
+| Storage limit | The file storage cap (`file.storage.*`, ADR 0834) | Photos count towards the same cap (decision 27), and `file.storage.get` shows them as their own line |
 
 **An ADR is needed:** ADR 1191, "Private photos: owned by a person, shared one at a time, deleted
 for good", written with step 3a. It records the photo scope, the read ticket, the customer upload
@@ -671,13 +680,8 @@ mockup and the owner's agreement. What each is, from the decisions above:
 - **A result never moves a step** (decision 4: it only measures).
 - **A photo is in core, not a Programs record, and a photo assessment writes no result row,** so
   that nothing which reads records or results can reach a photo (decision 22).
-- **A coach-taken photo is the member's, shared with its taker until the member unshares it,** and
-  the taker may delete it while shared (decision 21; the reading the owner is asked to confirm).
-- **A share is with a staff account that coaches the member,** and the coach is told by a notice
-  with no picture.
-- **No photo for or by an AI,** for staff or members alike, and none on MCP: stricter than decision
-  22, which names staff.
-- **A photo read is a 60-second ticket for one viewer;** photos count towards the file storage cap.
+- **A coach is told of a share by a notice with no picture.**
+- **A photo read is a 60-second ticket for one viewer.**
 - **Intensity as a percentage of the person's latest 1RM result,** worked out for them in the
   session, kept as a percentage in the plan.
 - **Charts are read operations, not dashboards,** because a program's plan is inside its layout and
@@ -708,7 +712,8 @@ mockup and the owner's agreement. What each is, from the decisions above:
 Spec agreed (2026-12-09). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 Amended 2026-12-09: the owner added progress photos as step 3a, after assessments (decisions 19
-to 22); no other step's number or needs changed.
+to 22); no other step's number or needs changed. He then confirmed its open points (decisions 23
+to 27).
 
 - **Step 1** — not built — needs: the program text form removed (branch `programs-no-text`) — Training types and body areas
 
@@ -751,10 +756,5 @@ to 22); no other step's number or needs changed.
 
 ## Questions for the owner
 
-His answers to the first five are decisions 14 to 18 under "Decided by the owner". One is open,
-from the 2026-12-09 amendment:
-
-1. **A photo a coach takes** (decision 21): it belongs to the member and is shared with the coach
-   who took it until the member unshares it, and the member sees who took it. The coach who took it
-   may delete it while it is still shared with them. Is that right? Step 3a builds it this way unless
-   he says otherwise.
+None open. His answers are decisions 14 to 18 and, for progress photos, 23 to 27 under "Decided by
+the owner".
