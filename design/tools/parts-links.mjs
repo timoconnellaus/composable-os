@@ -40,6 +40,7 @@ export function checkLinks() {
   const code = readCode([
     ...linked.map((l) => l.link.ref).filter((r) => r && r !== "design-only"),
     ...extra,
+    ...linked.flatMap((l) => nestedParts(l.part, l.link, links).map((n) => n.ref)),
     ...shared.map((f) => `${f}#`),
   ]);
   const problems = [];
@@ -83,6 +84,25 @@ export function checkLinks() {
   for (const ref of unknownCodeOnly)
     problems.push(`${ref}: listed as code-only in parts-checks.json, but no such export`);
   return { library, links, linked, problems: [...new Set(problems)].sort() };
+}
+
+/**
+ * The parts a link's template draws inside its root, in the root's file, with the props it passes
+ * them by the part's own names (<SheetContent side={side}> passes side).
+ */
+function nestedParts(part, link, links) {
+  if (!link.ref || link.ref === "design-only") return [];
+  const template = link.codeLink?.template ?? links.connect?.[part.name]?.template ?? "";
+  const [file, root] = link.ref.split("#");
+  const out = [];
+  for (const m of template.matchAll(/<([A-Z]\w*)\b([^>]*)>/g)) {
+    if (m[1] === root) continue;
+    const props = [...(m[2] ?? "").matchAll(/\b(\w+)=\{(\w+)\}/g)]
+      .filter((p) => p[1] === p[2])
+      .map((p) => p[1]);
+    if (props.length) out.push({ ref: `${file}#${m[1]}`, props });
+  }
+  return out;
 }
 
 function checkAxes(part, link, links, c, code, say) {
@@ -177,6 +197,21 @@ function checkAxes(part, link, links, c, code, say) {
       const p = c.props[prop];
       if (!p) {
         if (v === "default" || v === "false" || v === "none") continue;
+        // A prop the link's template gives a part inside it (<SheetContent side={side}>) is
+        // that part's: the value is checked against it.
+        const inner = nestedParts(part, link, links)
+          .filter((n) => n.props.includes(prop))
+          .map((n) => code.component(n.ref))
+          .find((n) => n.ok && n.props[prop]);
+        if (inner) {
+          const q = inner.props[prop];
+          if (q.values && !q.values.includes(String(target)) && !(v === "default" && q.optional))
+            say(
+              part,
+              `${axis}=${v} is set on ${inner.name} inside it, which takes ${prop} ${q.values.join("|")}`,
+            );
+          continue;
+        }
         say(part, `${axis}=${v} has no prop: ${c.name} takes no ${prop}`);
         continue;
       }

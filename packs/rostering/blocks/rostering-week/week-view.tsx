@@ -91,7 +91,8 @@ export interface RosterWeekViewProps {
   added?: boolean;
   previousPress?: Partial<ComponentProps<typeof Button>>;
   nextPress?: Partial<ComponentProps<typeof Button>>;
-  bookVisitPress?: Partial<ComponentProps<typeof Button>>;
+  addShiftPress?: Partial<ComponentProps<typeof Button>>;
+  weekTitle: string;
   dayHeads: RosterWeekViewDayHead[];
   time3: string;
   weekDays: RosterWeekViewWeekDay[];
@@ -108,7 +109,8 @@ export function RosterWeekView({
   added = false,
   previousPress,
   nextPress,
-  bookVisitPress,
+  addShiftPress,
+  weekTitle,
   dayHeads,
   time3,
   weekDays,
@@ -125,9 +127,8 @@ export function RosterWeekView({
       <>
         <PageHeader
           className="self-stretch max-md:hidden"
-          title={"Week of Monday 7 December" /* TODO-words */}
+          title={weekTitle}
           count={false}
-          back={false}
           actions={
             <>
               <Button className="h-9" variant="outline" size="default" {...previousPress}>
@@ -136,7 +137,7 @@ export function RosterWeekView({
               <Button className="h-9" variant="outline" size="default" {...nextPress}>
                 {"Next week" /* TODO-words */}
               </Button>
-              <Button className="h-9 px-3" variant="default" size="default" {...bookVisitPress}>
+              <Button className="h-9 px-3" variant="default" size="default" {...addShiftPress}>
                 <PlusIcon />
                 {"Add a shift" /* TODO-words */}
               </Button>
@@ -147,7 +148,6 @@ export function RosterWeekView({
           className="self-stretch md:hidden"
           title={"Week of 7 Dec" /* TODO-words */}
           count={false}
-          back={false}
           actions={
             <Button
               className="w-11 shrink-0 h-11"

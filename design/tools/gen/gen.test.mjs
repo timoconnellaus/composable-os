@@ -1,9 +1,9 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
 
-import { compare } from "../structure.mjs";
+import { compare, isField } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
-import { classifyText, headingLevel, semanticsOf } from "./core.mjs";
+import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
@@ -1376,6 +1376,78 @@ describe("a keyed text before the product has its words (--literal, no --words)"
   });
 });
 
+describe("a word key whose words hold values (key: words with {names})", () => {
+  const layers = [
+    frame(2, 1, { type: "component", name: "Count", layout: row() }),
+    text(3, 2, "gym.session.setOf: Set {n} of {total}", "Set 2 of 3"),
+  ];
+  it("is t(key, values), each value a prop named as the words name it", () => {
+    const r = gen(layers, 2);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('t("gym.session.setOf", { n, total })');
+    // A count in the words is a number, as the operation gives it.
+    expect(r.code).toMatch(/\bn: number;/);
+    expect(r.code).toMatch(/\btotal: number;/);
+  });
+  it("before the product has its words (--literal), is its words with the values in, marked", () => {
+    const r = gen(layers, 2, { literal: true, words: undefined });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("{`Set ${n} of ${total}` /* TODO-words */}");
+    expect(r.code).not.toContain('t("');
+  });
+  it("on a screen, gives each value its sample in the fixture", () => {
+    const screen = [
+      frame(2, 1, { width: 400, height: 800 }),
+      frame(3, 2, { name: "shell", width: 400, height: 800, layout: row() }),
+      frame(4, 3, { name: "page", prop_refs: { slot: "page" }, layout: row() }),
+      text(5, 4, "gym.session.next: Next: {exerciseName}", "Next: Romanian deadlift"),
+    ];
+    const spec = {
+      page: true,
+      literal: true,
+      words: undefined,
+      name: "NextView",
+      out: "x/next-view.tsx",
+    };
+    const r = gen(screen, 2, spec);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("{`Next: ${exerciseName}` /* TODO-words */}");
+    const fixture = fixtureModule(
+      r,
+      { ...spec, file: "design/test.figcraft", id: "2" },
+      "x/next.ts",
+    );
+    expect(fixture).toMatch(/"?exerciseName"?: "Romanian deadlift"/);
+  });
+  it("is refused when its text is not its words with values in", () => {
+    const r = gen(
+      [
+        frame(2, 1, { type: "component", name: "Count", layout: row() }),
+        text(3, 2, "gym.session.setOf: Set {n} of {total}", "Two of three"),
+      ],
+      2,
+    );
+    expect(r.faults.map((f) => f.kind ?? f.code ?? f)).toContainEqual(
+      expect.stringMatching(/word-mismatch/),
+    );
+  });
+  it("finds the values in a sample", () => {
+    expect(valuesIn("For {name}", "For Nina Kowalski")).toEqual({ name: "Nina Kowalski" });
+    expect(
+      valuesIn("Set {n} of {total}. Hold for {seconds} s.", "Set 2 of 3. Hold for 30 s."),
+    ).toEqual({
+      n: "2",
+      total: "3",
+      seconds: "30",
+    });
+    expect(valuesIn("Next: {exercise}", "Up next")).toBeNull();
+  });
+  it("is a field the structure check matches by its words", () => {
+    expect(isField("gym.session.setOf: Set {n} of {total}")).toBe(true);
+    expect(isField("gym.session.setOf: Set two")).toBe(false);
+  });
+});
+
 describe("a base layer's file, from a pack's block", () => {
   it("is beside the block, where a client app and the pack's tsconfig put it", () => {
     expect(
@@ -1962,21 +2034,27 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("gettingInTextarea?: Partial<ComponentProps<typeof Textarea>>;");
     // A Select drawn by its trigger takes its value on the Select.
     expect(r.code).toContain("agencySelect?: Partial<ComponentProps<typeof Select>>;");
-    expect(r.code).toContain("<Select {...agencySelect}>");
+    // (after the value the design shows, so the export's value wins)
+    expect(r.code).toMatch(/<Select\s[^>]*\{\.\.\.agencySelect\}\s*>/);
   });
   it("draws a sample count in a part's words as words", () => {
-    // A tile's value is its words ("6"), so a drawn count goes in as a string, not 6.
-    const r = generate({
+    // A tile's value is its words ("6"): the count it shows, {workingToday}, is of the type the
+    // tile takes, and its sample is "6", not 6.
+    const spec = {
       file: "design/apps/trade.figcraft",
       id: "220436",
       name: "TeamHomeView",
       page: true,
       literal: true,
       out: "packs/rostering/blocks/rostering-home/home-view.tsx",
-    });
+    };
+    const r = generate(spec);
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('value="6"');
+    expect(r.code).toContain('workingToday: ComponentProps<typeof TodayTile>["value"];');
+    expect(r.code).toContain("value={workingToday}");
     expect(r.code).not.toContain("value={6}");
+    const fixture = fixtureModule(r, spec, "apps/screens/previews/frames/rostering-home.ts");
+    expect(fixture).toMatch(/"?workingToday"?: "6"/);
   });
   it("writes each frame's rows and data as the fixture", () => {
     const r = generate(roster);
@@ -2003,6 +2081,56 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
 
+  it("gives a fixture a currency only for money, not for a day drawn through a helper", () => {
+    const progress = {
+      file: "design/apps/gym.figcraft",
+      id: "106466",
+      name: "ExerciseProgressView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-native-progress/exercise-progress-view.tsx",
+    };
+    const r = generate(progress);
+    expect(r.code).toContain("formatDay(");
+    const fixture = fixtureModule(
+      r,
+      progress,
+      "apps/screens/previews/frames/programs-exercise-progress.ts",
+    );
+    expect(fixture).not.toContain("currency");
+  });
+
+  it("names a phone control's press for its words, one per instance, as the part takes it", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "105373",
+      name: "FinishView",
+      page: true,
+      literal: true,
+      out: "packs/programs/blocks/programs-native-session/finish-view.tsx",
+    });
+    // The part's onPress is required: so is the screen's, and each button has its own.
+    expect(r.code).toMatch(/\n {2}keepGoingPress: ComponentProps<typeof Button>\["onPress"\];/);
+    expect(r.code).toMatch(/\n {2}finishAnywayPress: ComponentProps<typeof Button>\["onPress"\];/);
+    expect(r.code).toContain("onPress={keepGoingPress}");
+    expect(r.code).not.toMatch(/nativeButtonOnPress/);
+  });
+
+  it("draws a sheet only one width opens in AtWidth, as a class cannot hide a portal", () => {
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "108210",
+      name: "ClientSessionView",
+      page: true,
+      literal: true,
+      phone: "111078",
+      states: "log=108664",
+      out: "packs/programs/blocks/programs-coach-client/client-session-view.tsx",
+    });
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open>/);
+    expect(r.code).not.toMatch(/<Sheet className=/);
+  });
+
   it("gives each row its own press, picked from the part's props", () => {
     const r = generate({
       file: "design/apps/gym.figcraft",
@@ -2018,6 +2146,21 @@ describe("a screen from its frame", () => {
       /interface TrainingViewItemRow extends Pick<ComponentProps<typeof ItemRow>, "onPress"> \{/,
     );
     expect(r.code).toContain("onPress={itemRow.onPress}");
+  });
+
+  it("leaves out an element a part's link gives a prop when the design's boolean of it is off", () => {
+    const template =
+      "<PageHeader title={title} back={<PageBack href={…}><PageBackMark />{backLabel}</PageBack>} />";
+    expect(fill(template, { title: { literal: "Home" }, back: { bool: false } })).toBe(
+      '<PageHeader title="Home" />',
+    );
+    expect(
+      fill(template, {
+        title: { literal: "Home" },
+        back: { bool: true },
+        backLabel: { literal: "Jobs" },
+      }),
+    ).toBe('<PageHeader title="Home" back={<PageBack href={…}><PageBackMark />Jobs</PageBack>} />');
   });
 
   it("finds a hole's element past a slot filled with elements of its own", () => {
@@ -2075,6 +2218,35 @@ describe("a screen from its frame", () => {
     // The timetable's chips are rows the screen maps from its data.
     expect(r.code).toMatch(/\.map\(\(visitChip\) =>/);
     expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
+  });
+
+  it("opens a desk's dialog and a phone's sheet each at its own width, with the design's words", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "29265",
+      phone: "29809",
+      name: "WorkOrderView",
+      page: true,
+      literal: true,
+      states: "askOver=30232,askOver@phone=30785",
+      out: "packs/jobs/blocks/jobs-work-order/view.tsx",
+    });
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Dialog\s+open/);
+    expect(r.code).toMatch(/<AtWidth phone>\s*<ItemSheet\s/);
+    expect(r.code).not.toMatch(/<Dialog className=/);
+    // The footer's buttons and the fields' values are the design's, not the link's sample.
+    expect(r.code).toContain('"Ask Marcus to approve" /* TODO-words */');
+    expect(r.code).not.toMatch(/>Save</);
+    expect(r.code).toMatch(
+      /<DialogFooter>[^/]*<Button[\s\S]*?Ask Marcus to approve[\s\S]*?<\/DialogFooter>/,
+    );
+    expect(r.code).toContain('defaultValue={"$1,840.00" /* TODO-words */}');
+  });
+
+  it("names a part's role property for the part, never the ARIA attribute", () => {
+    const r = generate({ file: "design/library.figcraft", id: "PartyCard" });
+    expect(r.code).toContain("partyRole: string;");
+    expect(r.code).not.toMatch(/\brole\d*: string;/);
   });
 
   it("draws a field's own parts: its label, its select, its description", () => {

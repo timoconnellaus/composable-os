@@ -65,6 +65,34 @@ const pascal = (s) => {
 
 /** Words, data, or a fault: what a text layer's sample text becomes. */
 export const KEY = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9-]+)+$/;
+/**
+ * Words with data in them: the word key, then its words with each value as a {name}, as the words
+ * file keeps them ("gym.session.setOf: Set {n} of {total}"). The layer's text is a sample of them.
+ */
+export const KEYED = /^([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9-]+)+): (.*\{[A-Za-z_]\w*\}.*)$/;
+/** The word key a layer is named by, with or without values in its words. */
+export const keyOf = (name) => {
+  const s = String(name ?? "").trim();
+  return KEY.test(s) ? s : (s.match(KEYED)?.[1] ?? null);
+};
+
+/** The values a keyed layer's sample gives its words' {names}, or null when it does not fit them. */
+export function valuesIn(template, sample) {
+  const names = [];
+  const pattern = template
+    .split(/(\{[A-Za-z_]\w*\})/)
+    .map((part) => {
+      const name = part.match(/^\{([A-Za-z_]\w*)\}$/)?.[1];
+      if (!name) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      names.push(name);
+      return "(.+?)";
+    })
+    .join("");
+  const m = String(sample ?? "")
+    .trim()
+    .match(new RegExp(`^${pattern}$`, "s"));
+  return m ? Object.fromEntries(names.map((name, i) => [name, m[i + 1]])) : null;
+}
 const MONTH = "(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
 const DAY = "(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*";
 const CLOCK = "\\d{1,2}(:\\d{2})?\\s?(am|pm)";
@@ -132,6 +160,8 @@ export const DATA = [
 export function classifyText(name, text) {
   const n = String(name ?? "").trim();
   if (KEY.test(n)) return { kind: "key", key: n };
+  const keyed = n.match(KEYED);
+  if (keyed) return { kind: "keyed", key: keyed[1], template: keyed[2] };
   const braces = n.match(/^\{([A-Za-z_][\w.]*)\}$/);
   const sample = String(text ?? "").trim();
   const data = DATA.find((d) => d.re.test(sample));
@@ -223,6 +253,10 @@ function addImport(ctx, from, name, type = false) {
 function addProp(ctx, wanted, def) {
   if (def.unique) return addScreenProp(ctx, wanted, def);
   let name = camel(wanted);
+  // A property named for an attribute Biome checks on every element (role: an ARIA role) is the
+  // part's own: PartyCard's role is partyRole (its link writes partyRole={role}).
+  if (CHECKED_ATTRS.has(name) && ctx.setName)
+    name = camel(`${ctx.setName.match(/^[A-Z][a-z0-9]*/)?.[0] ?? ""} ${wanted}`);
   if (
     ctx.props.has(name) &&
     JSON.stringify(ctx.props.get(name).sig) === JSON.stringify(def.sig ?? def.type)
@@ -326,6 +360,7 @@ export function listSlotsIn(doc, roots) {
   return out;
 }
 
+const CHECKED_ATTRS = new Set(["role"]);
 const RESERVED = new Set([
   "t",
   "cn",
@@ -1545,6 +1580,43 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
     else addImport(ctx, ctx.opts.words, "t");
     return { expr: `t(${JSON.stringify(k.key)})` };
   }
+  if (k.kind === "keyed") {
+    const said = ctx.words.get(k.key);
+    if (said !== undefined && said !== k.template)
+      fault(
+        ctx,
+        "word-mismatch",
+        n,
+        `"${k.key}" says "${k.template}" here and "${said}" elsewhere`,
+      );
+    else ctx.words.set(k.key, k.template);
+    const values = valuesIn(k.template, sample);
+    if (!values)
+      fault(ctx, "word-mismatch", n, `"${sample}" is not "${k.template}" with values in it`);
+    // Each value is data, a prop (or a row's field) named as the words name it.
+    const args = [...k.template.matchAll(/\{([A-Za-z_]\w*)\}/g)].map(([, name]) => {
+      const w = wordsExpr(ctx, n, `{${name}}`, values?.[name] ?? "");
+      return [name, w.expr ?? JSON.stringify(w.literal ?? "")];
+    });
+    const unique = [...new Map(args).entries()];
+    // Before the product has a words module, --literal writes the words with the values in, marked.
+    if (!ctx.opts.words && ctx.opts.literal) {
+      const at = new Map(unique);
+      const text = k.template
+        .split(/(\{[A-Za-z_]\w*\})/)
+        .map((part) => {
+          const name = part.match(/^\{([A-Za-z_]\w*)\}$/)?.[1];
+          return name ? `\${${at.get(name)}}` : part.replace(/[`\\]|\$\{/g, (s) => `\\${s}`);
+        })
+        .join("");
+      return { expr: `\`${text}\` /* TODO-words */`, wordKey: k.key };
+    }
+    if (!ctx.opts.words)
+      fault(ctx, "no-words-module", null, "the region uses t(key): pass --words <module>");
+    else addImport(ctx, ctx.opts.words, "t");
+    const object = unique.map(([name, expr]) => (name === expr ? name : `${name}: ${expr}`));
+    return { expr: `t(${JSON.stringify(k.key)}, { ${object.join(", ")} })` };
+  }
   if (k.kind === "mark") return { literal: k.text };
   if (k.kind === "data") {
     const d = k.data;
@@ -1573,11 +1645,18 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
       (!d?.type || d.type === "string") &&
       !d?.helper &&
       /^-?\d+(\.\d+)?$/.test(String(sample));
+    // A count a part's text property shows (a tile's value) is words, as the part takes them.
+    const countAsWords = ctx.mode === "screen" && partType && d?.kind === "count";
+    if ((asPart || countAsWords) && !anyNode) addImport(ctx, "react", "ComponentProps", true);
     const prop = addProp(ctx, k.field, {
       // A screen's data is one prop a layer, its sample kept for the fixture (lists.mjs).
       unique: ctx.mode === "screen",
-      sample: asPart ? Number(sample) : sampleOf(d, sample),
-      type: anyNode ? "ReactNode" : asPart ? partType : (d?.shape ?? d?.type ?? "string"),
+      sample: asPart ? Number(sample) : countAsWords ? String(sample) : sampleOf(d, sample),
+      type: anyNode
+        ? "ReactNode"
+        : asPart || countAsWords
+          ? partType
+          : (d?.shape ?? d?.type ?? "string"),
       // The layer's sources, for a file that draws the layer through another copy of them.
       chain: n?.id != null ? mirrorChain(ctx.doc, n) : [],
       // Data drawn only when a boolean says so need not be given when it is not.
@@ -1614,8 +1693,8 @@ function wordsExpr(ctx, n, layerName, sample, partType = null) {
           design: "the money's currency",
         });
       // The frame's sample is drawn in the business's currency: the designs' businesses are
-      // Australian (en-AU), so a fixture's money is in AUD.
-      if (ctx.mode === "screen") {
+      // Australian (en-AU), so a fixture's money is in AUD. (Only money has one: a day has not.)
+      if (ctx.mode === "screen" && d.helper === "formatMinor") {
         const at = ctx.variantAt ?? 0;
         ctx.samples ??= new Map();
         if (!ctx.samples.has(at)) ctx.samples.set(at, new Map());
@@ -1820,7 +1899,7 @@ function buildPart(ctx, n, el, parentLayout) {
         // as its content (a label), with no layer for them (an icon-only button), are its
         // accessible name.
         const to = placed[prop] === "attr" ? prop : "ariaLabel";
-        if (KEY.test(n.name ?? "")) values[to] = wordsExpr(ctx, n, n.name, v);
+        if (keyOf(n.name)) values[to] = wordsExpr(ctx, n, n.name, v);
         else if (ctx.opts.literal) values[to] = { literal: String(v), todo: true };
         else {
           fault(
@@ -1848,7 +1927,7 @@ function buildPart(ctx, n, el, parentLayout) {
       const w = wordsExpr(
         ctx,
         bound ?? n,
-        KEY.test(name ?? "") || /^\{/.test(name ?? "") ? name : (bound?.name ?? prop),
+        keyOf(name) || /^\{/.test(name ?? "") ? name : (bound?.name ?? prop),
         drawn,
         placed[prop] === "attr" && link.name && !link.entry
           ? `ComponentProps<typeof ${link.name}>[${JSON.stringify(prop)}]`
@@ -1974,7 +2053,7 @@ function buildPart(ctx, n, el, parentLayout) {
     if (def?.type === "text") {
       const bound = within.find((m) => m.prop_refs?.characters === p.prop);
       if (!bound || !shownIn(doc, bound, host, hostGiven, hostDefs)) continue;
-      const named = KEY.test(bound.name ?? "") || /^\{/.test(bound.name ?? "");
+      const named = Boolean(keyOf(bound.name)) || /^\{/.test(bound.name ?? "");
       const w = wordsExpr(
         ctx,
         bound,
@@ -2051,6 +2130,27 @@ function buildPart(ctx, n, el, parentLayout) {
       }
     }
   }
+  // A hole that is no property of the part but names a layer it holds (a Dialog's {footer}): the
+  // parts that layer holds, as the design draws them.
+  for (const p of pieces) {
+    if (p.prop === undefined || p.yes !== undefined || p.prop in values || p.prop in defs) continue;
+    if (!/^[a-z]\w*$/.test(p.prop)) continue;
+    const layer = children(doc, n).find(
+      (k) => k.type === "frame" && k.visible !== false && camel(k.name ?? "") === p.prop,
+    );
+    if (!layer) continue;
+    const kids = children(doc, layer).filter((k) => k.visible !== false);
+    const built = kids
+      .map((k, i) =>
+        build(ctx, k, {
+          parentLayout: layer.layout,
+          key: `${el.key}/${p.prop}/${k.name ?? "part"}#${i + 1}`,
+          inSlot: true,
+        }),
+      )
+      .filter(Boolean);
+    if (built.length) values[p.prop] = { elements: built, slotFrame: layer };
+  }
   // A capitalised name in braces that is no property of the part is the code's own (icon={Check}).
   el.names = [];
   for (const p of pieces) {
@@ -2069,7 +2169,7 @@ function buildPart(ctx, n, el, parentLayout) {
     for (const [prop, def] of Object.entries(defs)) {
       if (def.type !== "text") continue;
       const said = given[prop] ?? def.default;
-      if (KEY.test(n.name ?? "")) values[prop] = wordsExpr(ctx, n, n.name, said);
+      if (keyOf(n.name)) values[prop] = wordsExpr(ctx, n, n.name, said);
       else if (ctx.opts.literal) values[prop] = { literal: String(said), todo: true };
       else
         fault(
@@ -2084,8 +2184,8 @@ function buildPart(ctx, n, el, parentLayout) {
       const said = Object.entries(defs).find(([, d]) => d.type === "text");
       const words = said ? String(given[said[0]] ?? said[1].default ?? "") : "";
       values.key = {
-        literal: KEY.test(n.name ?? "")
-          ? n.name.split(".").at(-1)
+        literal: keyOf(n.name)
+          ? keyOf(n.name).split(".").at(-1)
           : camel(words || n.name || "entry"),
       };
     }
@@ -2137,7 +2237,9 @@ function buildPart(ctx, n, el, parentLayout) {
   // On a screen each pressed instance takes its own (a sheet's two buttons, a set's three cells),
   // the same instance in every state of the screen.
   // In a list's row it is the row's own (lists.mjs).
-  const said = ctx.mode === "screen" ? (KEY.test(n.name ?? "") ? n.name : pressKey(doc, n)) : null;
+  const said = ctx.mode === "screen" ? (keyOf(n.name) ?? pressKey(doc, n)) : null;
+  // What a handler the link leaves to the code (a phone part's onPress={…}) is named for.
+  if (said) el.said = said.split(".").at(-1);
   if (
     ctx.mode === "screen" &&
     (ctx.press.has(n.name ?? "") ||
@@ -2400,23 +2502,21 @@ function fieldKey(doc, n) {
   ) {
     if (componentOf(doc, k)?.name === "Field") {
       const deep = (m) => children(doc, m).flatMap((c) => [c, ...deep(c)]);
-      const label = deep(k).find(
-        (d) => d.type === "text" && KEY.test(d.name ?? "") && d.visible !== false,
-      );
-      if (label) return last(label.name);
+      const label = deep(k).find((d) => d.type === "text" && keyOf(d.name) && d.visible !== false);
+      if (label) return last(keyOf(label.name));
       break;
     }
     if (k.type === "frame" && k.parent == null) break;
   }
-  if (KEY.test(n.name ?? "")) return last(n.name);
+  if (keyOf(n.name)) return last(keyOf(n.name));
   const braced = descendants(doc, n).find((d) => /^\{[A-Za-z_][\w.]*\}$/.test(d.name ?? ""));
   return braced ? last(braced.name.slice(1, -1)) : null;
 }
 
 /** The word key a pressed instance's words are named by (its label), if any. */
 function pressKey(doc, n) {
-  const texts = descendants(doc, n).filter((d) => d.type === "text" && KEY.test(d.name ?? ""));
-  return (texts.find((d) => d.visible !== false) ?? texts[0])?.name ?? null;
+  const texts = descendants(doc, n).filter((d) => d.type === "text" && keyOf(d.name));
+  return keyOf((texts.find((d) => d.visible !== false) ?? texts[0])?.name);
 }
 
 function descendants(doc, n, out = []) {
@@ -2485,6 +2585,7 @@ export function buildSet(ctx, set) {
       : [set])
     Object.assign(ctx.ownProps, c.props ?? {});
   const ownLink = ctx.opts.connect?.get?.(set.name);
+  ctx.setName = set.name;
   ctx.given = givenOf(ownLink);
   ctx.semantics = ctx.platform === "native" ? new Map() : semanticsOf(ownLink);
   ctx.textSeen = new Map();

@@ -1,3 +1,4 @@
+import { useFieldId } from "@composable-os/ui/components/field";
 import { cn } from "@composable-os/ui/lib/utils";
 import type * as React from "react";
 
@@ -5,13 +6,19 @@ function Input({
   className,
   type,
   size = "default",
+  id,
+  defaultValue,
   ...props
 }: Omit<React.ComponentProps<"input">, "size"> & {
   /** Not shadcn's: `touch` is 44 high, for a field on a phone. */
   size?: "default" | "touch";
 }) {
+  const fieldId = useFieldId();
   return (
     <input
+      id={id ?? fieldId}
+      // Not shadcn's: a value given (a controlled field) wins over a starting one (a screen's sample).
+      defaultValue={props.value === undefined ? defaultValue : undefined}
       type={type}
       data-slot="input"
       data-size={size}

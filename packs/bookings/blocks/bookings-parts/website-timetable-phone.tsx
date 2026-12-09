@@ -28,7 +28,6 @@ export function WebsiteTimetablePhone({
         title={"Timetable" /* TODO-words */}
         description={summary}
         count={false}
-        back={false}
       />
       <QueueGroup
         className="self-stretch"

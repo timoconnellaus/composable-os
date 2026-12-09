@@ -2,7 +2,16 @@ import { Label } from "../ui-label/label.tsx";
 import { Separator } from "../ui-separator/separator.tsx";
 import { cn } from "../ui-utils/utils.ts";
 import { cva, type VariantProps } from "class-variance-authority";
-import { useMemo } from "react";
+import { createContext, useContext, useId, useMemo } from "react";
+
+// Not shadcn's: a Field names its control, so its FieldLabel is that control's label without an
+// id written by hand (an Input, Textarea or SelectTrigger in the Field takes the id).
+const FieldIdContext = createContext<string | undefined>(undefined);
+
+/** The id of the control of the Field this is in, if any. */
+function useFieldId(): string | undefined {
+  return useContext(FieldIdContext);
+}
 
 function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
   return (
@@ -74,14 +83,17 @@ function Field({
   orientation = "vertical",
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+  const id = useId();
   return (
-    <div
-      role="group"
-      data-slot="field"
-      data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
-      {...props}
-    />
+    <FieldIdContext.Provider value={id}>
+      <div
+        role="group"
+        data-slot="field"
+        data-orientation={orientation}
+        className={cn(fieldVariants({ orientation }), className)}
+        {...props}
+      />
+    </FieldIdContext.Provider>
   );
 }
 
@@ -100,10 +112,12 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function FieldLabel({ className, ...props }: React.ComponentProps<typeof Label>) {
+function FieldLabel({ className, htmlFor, ...props }: React.ComponentProps<typeof Label>) {
+  const fieldId = useFieldId();
   return (
     <Label
       data-slot="field-label"
+      htmlFor={htmlFor ?? fieldId}
       className={cn(
         "group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50",
         "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border [&>*]:data-[slot=field]:p-4",
@@ -232,4 +246,5 @@ export {
   FieldSeparator,
   FieldSet,
   FieldTitle,
+  useFieldId,
 };

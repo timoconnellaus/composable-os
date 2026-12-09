@@ -174,5 +174,8 @@ only be fixed inside vendored code, so we propose them upstream instead of patch
   `warning` variant; `picker.tsx`,
   `empty-state.tsx` and `hooks/use-forget-on-leave.ts` are ours, not the registry's. Stage 95 step 8:
   `field.tsx`'s `FieldContent` keeps the column's gap over a description that an error follows, and
-  `tabs.tsx`'s line trigger given `p-0` or `px-0` has no padding round its words. Keep them when
+  `tabs.tsx`'s line trigger given `p-0` or `px-0` has no padding round its words. Stage 96 step 2:
+  `Field` gives its control an id (`useFieldId`), which its `FieldLabel` points at and an `Input`,
+  `Textarea` or `SelectTrigger` in it takes when given none; an `Input` or `Textarea` given a
+  `value` drops its `defaultValue` (a screen's sample under a controlled field). Keep them when
   the components are regenerated.

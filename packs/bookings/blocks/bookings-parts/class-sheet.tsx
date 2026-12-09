@@ -6,7 +6,8 @@ import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 import { DetailItem } from "../ui-record/record.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
-export interface ClassSheetProps extends Omit<ComponentProps<"div">, "children"> {
+export interface ClassSheetProps extends Omit<ComponentProps<"div">, "children" | "title"> {
+  title: string;
   description: string;
   count: number;
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
@@ -15,6 +16,7 @@ export interface ClassSheetProps extends Omit<ComponentProps<"div">, "children">
 }
 
 export function ClassSheet({
+  title,
   description,
   count,
   itemSheetOnOpenChange,
@@ -28,7 +30,7 @@ export function ClassSheet({
         className="min-h-0 flex-1 self-stretch"
         open={itemSheetOpen}
         onOpenChange={itemSheetOnOpenChange}
-        title={"Bodyweight" /* TODO-words */}
+        title={title}
         description={description}
         footer={
           <>

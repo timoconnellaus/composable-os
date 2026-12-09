@@ -3,14 +3,13 @@
 import { Button } from "../../../packages/ui/src/components/button.tsx";
 import { PartyCard } from "../../../packages/ui/src/components/party-card.tsx";
 
-// The part's "role" is the party's (the design's property), not an ARIA role: given in an object.
-const WORDS = { role: "Tenant", name: "Amy Tran", detail: "0412 555 018" };
-
 export default function Preview({ values }: { values: Record<string, string> }) {
   return (
     <PartyCard
       frame={values.frame as "plain" | "card"}
-      {...WORDS}
+      partyRole="Tenant"
+      name="Amy Tran"
+      detail="0412 555 018"
       actions={
         <>
           <Button variant="outline" size="sm">
