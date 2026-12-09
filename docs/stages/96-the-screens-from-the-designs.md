@@ -361,7 +361,10 @@ parallel).
   `workOrders` screen gated by `jobSummary`) over the Jobs client's `record.list` reads (open jobs
   by stage, `workOrderGroups`); its new-order sheet waits on agency and property choices. Waiting
   (`apps/screens/waiting/jobs`, no operation yet): agency-statement, approval-email-again, invoice-over, invoices, job-report-email, job-report, no-invoices, paid-invoices, tenant-texted, unpaid-invoices, visits-agreed, visits-emailed, visits-no-answer, visits-not-contacted, visits-texted, visits-to-arrange, work-order-from-email, work-order-over-limit. TODO-words: 1028. Found: step 3's
-  `JobsHooks` named no hook (fixed, 914e998b9); design fixes sent (TodayTile on the agency phone, the
+  `JobsHooks` named no hook (fixed, 914e998b9); code fixes 1c557f325 (structure check: a part's
+  nested slots), 49b131460 (a Field's padding), 899ad023e (the chosen record tab), 39f2dd997 (the email
+  one layout); the work order, property, agency, settings views and the new-order sheet wait on the
+  trade product's fields (Questions, 2), not wired; design fixes sent (TodayTile on the agency phone, the
   job report's edit fields, PageHeader back on invoices, dark invoices on the old layout).
 
 - **Step 3** — not built — needs: step 1 — Tradies: scheduling (the week, the day by van, booking and moving a visit, planning the day)
