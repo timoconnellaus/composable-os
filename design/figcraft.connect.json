@@ -362,7 +362,8 @@
       "language": "react",
       "name": "DataTableCell",
       "source": "packages/ui/src/components/data-table.tsx",
-      "template": "<DataTableCell content={content} value={value} />"
+      "template": "<DataTableCell content={content} lines={lines} value={value} />",
+      "notes": "Semantics: root=td; value=node"
     },
     {
       "component": "DataTableHead",
@@ -386,15 +387,15 @@
       "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
       "name": "DataTableRow",
-      "notes": "A row of a data table: its cells are its children, one for each of the table's columns.",
+      "notes": "A row of a data table: its cells are its children, one for each of the table's columns.\nSemantics: root=tr; select=td props; Checkbox=props; cells=none",
       "source": "packages/ui/src/components/data-table.tsx",
       "template": "<DataTableRow state={state} selectable={selectable}>{cells}</DataTableRow>",
       "values": {
         "state": {
+          "active": "active",
           "default": "default",
           "hover": "default",
-          "selected": "selected",
-          "active": "active"
+          "selected": "selected"
         }
       }
     },
