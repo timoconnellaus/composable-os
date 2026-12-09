@@ -370,3 +370,13 @@ platform ([ADR 1180](adr/1180-products-in-repositories-of-their-own.md)).
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 92 | Products in repositories of their own | The product catalogue given to the host at build (`COS_PRODUCTS`, as `COS_HOST`); the CLI and the client kit reading products from the release (`products.json` whole, `catalog.json`); a fixture product and host for the platform's tests; `cos product check`, `cos product test` and `cos release build` for a product repository; the CRM, the gym, the domain briefs and the fleet moved out; a lint refusing any product but the fixture; nightly runs of the CRM's and the private repository's scenarios against `main`; the stage 10 control plane and the deploy engine's namespace path deleted ([ADR 1180](adr/1180-products-in-repositories-of-their-own.md); [spec](stages/92-products-in-their-own-repositories.md)) | spec agreed (owner, 2026-12-08) |
+
+## Stage 95: the shared parts, from the design library
+
+Every part in the design library gets its code part, in `packages/ui` or `blocks/native-base`
+(a pack's own where only it uses one), and three checks prove the code draws what the design draws
+([ADR 1210](adr/1210-design-and-code-kept-in-step-by-three-checks.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 95 | The shared parts, from the design library | Each library part linked to its code part (FigCraft's Code Connect; the repository's `figcraft.connect.json` until the design files are free), its variants checked against the part's props; the styles check (fills, strokes, corners, padding, gap, sizes, fonts, by variable name); the pictures check (FigCraft's `inspect.compare` against the part drawn, within a tolerance); a generator from the design to code in the house style; the charts, the slice shell, the Tradies queue, record and schedule parts, the gym's builder parts and the phone's parts built; the app's parts moved to `packages/ui`; the list of known differences emptied ([ADR 1210](adr/1210-design-and-code-kept-in-step-by-three-checks.md); [spec](stages/95-the-shared-parts-from-the-design-library.md)) | spec agreed (owner, 2026-12-09) |

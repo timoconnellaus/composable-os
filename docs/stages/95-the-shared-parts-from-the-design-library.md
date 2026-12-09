@@ -1,0 +1,354 @@
+# Stage 95: The shared parts, from the design library
+
+Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md),
+[ADR 1210](../adr/1210-design-and-code-kept-in-step-by-three-checks.md) (this stage's decision),
+[ADR 1120](../adr/1120-declared-screen-patterns-and-bindings.md) (declared patterns as shared parts);
+[`design/README.md`](../../design/README.md) (the library, its pages and its rules),
+[`packages/ui/README.md`](../../packages/ui/README.md) (the shared parts and the base layer),
+[`docs/ui-rules.md`](../ui-rules.md) and [`docs/screen-standards.md`](../screen-standards.md);
+[`apps/screens/README.md`](../../apps/screens/README.md) (how blocks are drawn with dummy data,
+which the parts checks reuse). Code: `packages/ui/src/components/`, `blocks/native-base/`, the
+app's parts in `apps/app/src/components/`, and the checks in `design/tools/parts-*.mjs`.
+
+Status: **spec agreed (2026-12-09)**. The owner agreed the plan that day: every library part gets
+its code part, three checks prove code and design match, and the stage is done when all three pass
+with nothing missing. What this spec decides beyond that is listed under "Decided by this spec, open
+to override".
+
+## Goal
+
+Every part in the design library (`design/library.figcraft`) has its code part, and three checks
+prove that the code draws what the design draws:
+
+1. **Links**: each part names its code part (FigCraft's Code Connect), and its variants are that
+   part's props.
+2. **Styles**: each variant's fills, strokes, corners, padding, gap, sizes and fonts are the code's.
+3. **Pictures**: each variant matches a photograph of its code part, within a tolerance
+   (FigCraft's `inspect.compare`).
+
+The parts are built from the design by a generator (step 2), in the house style, and checked by the
+three checks; a person or agent writes by hand only what the generator cannot draw.
+
+The stage is done when all three pass and `design/parts-known.json`, the list of what differs
+today, is empty and deleted.
+
+## What exists today (the library and `design/figcraft` at 2026-12-09)
+
+- **The library** has 366 parts (component sets, and components outside a set) with 911 variants:
+  191 on Components (90 of them icons), 17 on App shell, 98 on Patterns, and 60 on the Native
+  pages (10 of them icons). The Patterns page holds the Tradies queue, record and schedule parts
+  and the gym's builder and chart parts, all drawn and none built.
+- **Code links.** 251 parts carry a FigCraft code link (source, export, template, and for 12 of
+  them which design value is which prop value; 90 are the icons, linked to `lucide-react`), exported to `design/figcraft.connect.json` and
+  `design/figcraft.native.connect.json`. Nothing reads them. Some name a whole screen rather than
+  the part (`TaskRow` names `TaskList`, `ShiftCard` names `RosterWeek`); five name an export
+  that is gone (`AppHeader`, `FullLayout`, `MyTasks`); `Toast` names a `toast` that
+  `sonner.tsx` does not export.
+- **By eye** (an agent's reading of the library against the code, 2026-12-09): 107 parts match, 14
+  differ, 34 have their code in the app or a pack, 113 have no code.
+- **The code.** `packages/ui` has 37 component files (shadcn's and ours); `blocks/native-base`
+  has 14 (the phone's Text, Button, Row, List, Field, DatePickerField, EmptyState, TabBar, Screen,
+  Sheet, BackHeader, Stepper, SearchField, Icon). The staff app's frame and list, record, task and
+  Today parts are in `apps/app/src/components/` and a route file; the roster's are inside
+  `packs/rostering/blocks/rostering-week/`.
+- **Drawing parts.** `apps/screens` draws every block with dummy data on Vite, in Chromium, with
+  react-native-web for native blocks, for the docs site's pictures. The parts checks use the same
+  page build (`apps/screens/parts.html`).
+
+## Decided by the owner (2026-12-09)
+
+1. Every component in the design library has its code part, or is marked design-only (page frames
+   and story frames).
+2. The link is explicit, in the component. Amended the same day (the coordinator, for the owner):
+   the link is FigCraft's Code Connect (`codeConnect.set`: source, export, and a values map from
+   design value to code value), not a description line; the repository's copy is
+   `codeConnect.export`'s `figcraft.connect.json`.
+3. Three checks: links (exact, in `pnpm lint`), styles (exact, in `pnpm lint` or the stage's
+   run), pictures (within a tolerance, run in the stage, a gate later).
+4. General parts live in `packages/ui` (web) and `blocks/native-base` (native); a part only one
+   pack uses may stay in that pack, and the check follows the link there. General parts found in
+   `apps/app` move into `packages/ui`.
+5. A generator from FigCraft to our code is built first (amended the same day), and the build
+   groups start from its output instead of writing parts by hand.
+6. The build is in parallel groups with few shared files: charts, the app shell, the Tradies parts,
+   the gym's parts, the native parts, and the parts that differ with the moves. The stage ends when
+   all three checks pass.
+
+## Decided by this spec, open to override
+
+- **The links of parts not built yet** are in the repository's `design/figcraft.connect.json` and
+  `design/figcraft.native.connect.json` (codeConnect.export's format: component, language,
+  importPath, name, template, source, values, notes), each naming where its code will go
+  (`packages/ui/src/components/queue.tsx#WorkRow`), so the baseline says which file each step
+  writes and the check fails "links to nothing" until it exists. The design agents are editing the
+  library on `design/figcraft` now; once they are done, `codeConnect.import` loads these into the
+  library (step 9). Until then a design agent who runs `codeConnect.export` imports the
+  repository's file first, so the links of parts not built yet are kept.
+- **A link in the library and one in the repository that disagree fail:** one is stale.
+- **What a values map cannot say is in `design/parts-checks.json`,** by part name: a variant value
+  that sets several props or leaves the prop out (`Native / Button` `state=busy` is `busy`), and
+  the variants that are not props, declared, never guessed: `as: width` (`breakpoint`: desktop is
+  1280, phone 390), `as: text` (`content`: empty or filled words), `as: pseudo` (`state` hover
+  and focus, drawn by pointing at or focusing the part), `as: data` (the part with other data, a
+  picker with few or many options), `as: parent` (a prop of the part it sits in: an avatar's badge
+  takes the avatar's `size`), `as: inside` (the part it sits inside: `Kbd` in a tooltip), `as:
+  method` (`toast.success`). The design's `invalid` is `aria-invalid`. A variant value
+  "default" or "false" is the prop left out when the prop is optional. The same file lists the
+  design-only parts with why.
+- **A packages/ui export with no part of its own** is listed in `parts-checks.json` as code-only
+  with why: no look of its own (31: Radix roots, triggers, portals and providers), or drawn inside
+  another part (56: `CardTitle` inside `Card`, `TableCell` inside `Table`). A new export is
+  neither until someone lists it.
+- **The look compared is the library's default,** Composable OS in light: Theme's first mode and
+  Brand's. Brands and dark are variables, compared once each against `packages/ui`'s theme
+  ("theme" lines in check 2); they are not drawn per variant.
+- **Checks 2 and 3 stay out of `pnpm lint`.** They need the install's Vite and Playwright, and
+  check 3 FigCraft (about 45 seconds and 4 minutes for every variant); `pnpm lint` runs without
+  them. They run in the stage, with `--known`, and gate in step 9.
+- **Each check prints one line a problem** in the form `<Part> <variant>: <what> in design, <what>
+  in code`, sorted, so the known list is a diff anyone can read.
+- **Generated code is a draft for the house style, not pasted.** `inspect.designContext` and
+  `inspect.componentCode` give each component's tree, tokens and React; the generator (step 2)
+  turns that into code in `packages/ui`'s own style: shadcn's structure, `cva` for variants,
+  theme variables (never a raw value), the display helpers for money and dates, `data-slot` on
+  the outer element. Build sessions start from its output and never commit FigCraft's generated
+  React as it comes.
+
+## The link (check 1, `design/tools/parts-links.mjs`)
+
+Reads `design/library.figcraft`'s `document.json` from the zip (no FigCraft): each part's Code
+Connect link and its values map, and the links in `design/figcraft.connect.json` and
+`design/figcraft.native.connect.json`. Reads the linked files with the TypeScript compiler (a
+prop's values are its union of literal types). In `pnpm lint` as `node
+design/tools/parts-links.mjs --known`. It fails on:
+
+- a part with no link, or a library link and a repository link that disagree;
+- a link to no file, no export, or an export that is not a component;
+- a general part whose code is in `apps/` (step 8 moves them);
+- a variant value no prop value matches (through the values map and `parts-checks.json`), and a
+  prop value no variant draws (`ChartLegendContent: code verticalAlign=middle has no variant in
+  the design`);
+- a component `packages/ui` or `blocks/native-base` exports that no part links to and the
+  code-only list does not hold.
+
+`codeConnect.list {unmapped: true, root}` in FigCraft says the same about the library's own links;
+the check also covers the repository's file and the props. `--write-known` writes today's problems
+to `design/parts-known.json`; `--known` fails on a problem not listed and on a listed one that is
+gone, so the list only shrinks.
+
+## The styles (check 2, `design/tools/parts-styles.mjs`)
+
+Each variant of a linked part is drawn on `apps/screens/parts.html` (Vite's dev server, Chromium;
+a native part through react-native-web, in a column as a React Native view sits) with the props it
+maps to and the words its text properties hold, at the variant's width. Its outer element (by
+shadcn's `data-slot`, else the first element drawn) and its first words are measured and compared
+with the variant's own layer and its first text layer:
+
+| Measured | Compared |
+| --- | --- |
+| Fill, stroke colour, text colour | A colour the design binds to a Theme variable with that variable in `packages/ui`'s CSS, by name; any other by value (within 2 of 255 a channel). A fully see-through colour is none |
+| Stroke width | Each side drawn |
+| Corners | Each corner; two pills of any size agree |
+| Padding, gap | The four sides; the gap along the layout's direction, where there are two children or more |
+| Width, height | Where the design's is fixed |
+| Font | Family, size, weight, line height |
+
+A part that cannot draw alone (a menu item outside its open menu, a part that reads the host) is
+listed as "not drawn" with why. The fix is a preview of its own, `apps/screens/parts/<Part
+name>.tsx` (a phone part's `Native / Row` is `Native-Row.tsx`), which takes the variant's values
+and returns what to draw; the check uses it when it is there. A part from `apps/app` cannot draw
+alone until it has moved (step 8).
+
+`--known` and `--write-known` work as check 1's, on the list's `styles`.
+
+## The pictures (check 3, `design/tools/parts-pictures.mjs`)
+
+The page draws each variant's code part as check 2 does, at 2x and at the variant's width, and
+photographs its outer element (`.scratch/parts-pictures/code/`, which git ignores). FigCraft's
+`inspect.compare {id, path, density: 2, tolerance: 24}` compares each photograph with its variant
+in the library, read only (a run with no `--out`, a hundred compares a run), and returns the share
+of the picture that changed and the layers that differ, each by position, colour or content. A
+variant fails when over 1% changed or the sizes differ; the line names the first three layers
+(`Button: 5.6% differs; label (content)`), and the photograph is copied to
+`.scratch/parts-pictures/failed/`. `component.playground` draws a variant with other property
+values without changing the library, for a part whose variants do not cover what a step needs to
+see.
+
+The fonts are the one thing it cannot hold still: FigCraft draws Inter 4.001 from Google Fonts'
+static files, the page draws `@fontsource-variable/inter`, and nearly every label differs by a
+shade of its edges (most of today's 1 to 6% on buttons and fields). It becomes a gate in step 9,
+once both draw from one font file.
+
+## Where a part lives
+
+- A general part, used by more than one pack or by the app's frame: `packages/ui/src/components/`
+  (web) or `blocks/native-base/` (phone), one file per family of parts.
+- A part only one pack uses may stay in that pack; its link names it there, as its own export (the
+  roster's `ShiftCard` in `packs/rostering/blocks/rostering-week/`, not `RosterWeek`).
+- Nothing the library draws stays in `apps/app`: the presentational part moves to `packages/ui`
+  and takes its data as props; what reads the host (hooks, routes, operations) stays in the app and
+  draws the part. The list views stay the app's screens (ADR 1051), made of these parts.
+
+## Suggested build order
+
+Step 1 builds the checks, step 2 the generator. Steps 3 to 8 need step 2 and are independent of
+each other, so they can be built at once in their own worktrees: each writes its own files, and they
+share only `design/parts-known.json`, from which each removes its own parts' lines (one line each,
+sorted, so the removals merge). Step 9 is last.
+
+Each of steps 3 to 8, for each part in its group:
+
+1. Generate the part where its link says (or move it there) with step 2's generator, which writes
+   a prop for each variant property and its values, the words from the design's text properties,
+   and nothing the design does not draw. A part that draws rather than lays out (the charts, the
+   map and its markers, the keypad) is written by hand, from the generator's draft.
+2. Add a preview in `apps/screens/parts/` where the part cannot draw alone.
+3. Run the three checks on the group's parts (`node design/tools/parts-links.mjs`, `node
+   design/tools/parts-styles.mjs <Part> …`, `node design/tools/parts-pictures.mjs <Part> …`)
+   until the part's lines are gone, and open each failure's picture.
+4. Where the design is wrong rather than the code, say so in the PR; the design agents change the
+   library, never the build session.
+5. Remove the part's lines from `design/parts-known.json` (`--write-known` with the group's
+   parts, then check that only its own lines went).
+
+### Step 1: the three checks and the baseline
+
+The checks, the parts page, the Code Connect links of the parts not built yet and
+`design/parts-checks.json`, seeded from the library and the inventory, check 1 in `pnpm lint`, and
+the baseline ([`assets/95/baseline.md`](assets/95/baseline.md)).
+
+### Step 2: the generator
+
+Design to code in the house style: from `inspect.designContext` and `inspect.componentCode` and
+each part's Code Connect link, it writes the part into the file its link names, in `packages/ui`'s
+own style (shadcn's structure, `cva` for variants, theme variables, `data-slot`, the display
+helpers) or `blocks/native-base`'s (`theme.ts`, React Native's `StyleSheet`). What it writes is
+between generated-region markers, so a hand-written part of the file (a handler, a hook) is kept
+when it runs again; `--check` fails when a generated region differs from what the library would
+generate now (drift), and runs in the stage beside the three checks. Built on its own branch
+(`stage/ui-parts-codegen`) from step 1's; it reads `design/figcraft.connect.json` in Code
+Connect's export format.
+
+### Step 3: the charts (group a, 9 parts, web)
+
+`packages/ui/src/components/bar-chart.tsx`: `Bar`, `BarColumn`, `BarChart`, `BarCell`, `Tick`,
+`MeasureRow`, `LegendKey`; `radar-chart.tsx`: `RadarChart`; `heat-map.tsx`: `HeatCell`. Drawn as
+the `dataviz` skill and design/README.md's chart rules say: one colour, `chart-1`; a reference is
+a tick or a grey bar; bars start at zero.
+
+### Step 4: the app shell (group b, 7 parts, web)
+
+`packages/ui/src/components/slice-shell.tsx`: `SliceShell`, `TopBar`, `SliceLinks`,
+`SliceLink`, `SliceSidebar`; `site-header.tsx`: `SiteHeader` (`SiteHeader / desktop` and
+`/ phone`). The slices are stage 86's (ADR 1080); this step builds the parts, which the app's
+frame then draws.
+
+### Step 5: the Tradies queue, record and schedule parts (group c, 33 parts, web)
+
+`queue.tsx`: `Queue`, `QueueGroup`, `WorkRow`, `RowAction`; `item-sheet.tsx`: `ItemSheet`;
+`list-and-item.tsx`: `ListAndItem`, `PaneHeading`, `PaneActions`; `party-card.tsx`:
+`PartyCard`; `status-step.tsx`: `StatusStep`; `timeline.tsx`: `TimelineEntry` (the designed
+part, not the app's older timeline); `spending-limit.tsx`: `SpendingLimit`; `board.tsx`:
+`BoardColumn`, `BoardCard` (the app's board view draws them); `messages.tsx`: `TextMessage`,
+`MessageDraft`; `photo.tsx`: `Photo`; `paper.tsx`: `Paper`, `PaperHead`, `PaperText`,
+`MoneyLine`; `schedule.tsx`: `VisitChip`, `VisitBlock`, `DriveSegment`, `DayNote`, `HourRow`,
+`NowLine`, `RunHead`, `PersonBand`, `DayHead`; `told-card.tsx`: `ToldCard`;
+`option-card.tsx`: `OptionCard`; `setting-sentence.tsx`: `SettingSentence`. All in
+`packages/ui/src/components/`.
+
+### Step 6: the gym's builder parts (group d, 30 parts, web)
+
+`outline.tsx`: `OutlineGroup`, `OutlineRow`, `OutlineSubRow`, `OutlineText`, `OutlineBody`;
+`contents.tsx`: `ContentsGroup`, `ContentsRow`; `step-track.tsx`: `StepTrack`, `Step`;
+`set-line.tsx`: `SetLine`, `SetCell`; `side-panel.tsx`: `SidePanel`, `PanelGroup`, `PanelRow`,
+`PanelStack`, `PanelText`, `PanelNote`; `to-check.tsx`: `ToCheck`, `ToCheckItem` (and
+`ToCheckItem / phone`); `plan-grid.tsx`: `PlanGrid`, `PlanTop`, `PlanHead`, `PlanColumn`,
+`PlanRow`, `PlanCell`; `inline-edit.tsx`: `InlineEdit`, `InsertPoint`, `StatusText`;
+`assistant-message.tsx`: `AssistantMessage`. All in `packages/ui/src/components/`: another
+product's builder uses the same parts (design/README.md).
+
+### Step 7: the native parts (group e, 32 parts)
+
+In `blocks/native-base/`, each named in `block.json`: rows (`GroupHeading`, `StockRow`,
+`QuantityRow`, `CheckRow`, `CountRow`, `PickRow`, `OptionRow`, `ItemRow`, `Fact`), segments
+(`Segments`), notices (`Notice`, `NoticeBar`, `Banner` in `notice.tsx`), the keypad (`Keypad`,
+`Key`), `ActionBar`, `Route`, the display (`Display`), the photo and camera (`Photo`,
+`Camera`), map and run (`VanMarker`, `StopPin`, `DepotMarker` in `map-markers.tsx`,
+`PullUpSheet`, `MessageDraft`, `RunStop` and `DriveLeg` in `run-stop.tsx`, `StripCard`), and
+the member's session (`SessionItem`, `SetRow`, `StepTrack` and `Step` in `step-track.tsx`).
+`Native / MapBase` (the map's tiles), `Native / StatusBar` and `Native / HomeIndicator` (the
+system's) are design-only.
+
+### Step 8: the parts that differ, and the moves (group f)
+
+- **Differ** (the check's lines, not only the 14 found by eye): `ChartLegendContent` (`middle`),
+  `Field` (`responsive`), `Sidebar` (`side`, `collapsible`, its states), `Tabs` and
+  `TabsTrigger` (`line`, the active tab), `ToggleGroup` and `ToggleGroupItem` (`size`, a
+  pressed item), `ItemButton` (`variant`, `size`, `pressed`), `Label`, `ScrollArea`,
+  `SearchSelect`, `SelectItem`, `CommandItem`, `DropdownMenuRadioItem`,
+  `DropdownMenuSubTrigger`, `TableRow`, `AlertDialog` (`action`), `Toast` (its link);
+  `Native / Text` (`size`, `weight`, `fit`), `Native / Button` (`destructive`),
+  `Native / DatePickerField` (`mode`), `Native / Tab`, `Native / BackHeader` (`action`), and
+  the native icons (`tone=primary`).
+- **Moves to `packages/ui`** (each part its own export): `AppHeader`, `AppSidebar` (and `/ phone`),
+  `PlaceTabs`, the shell (`Shell / desktop`, `/ phone`, `/ phone · menu open`), `PageHeader`
+  (with `longTitle`), `PageCount`, `SaveBar`, `ListToolbar`; `TaskRow`, `TaskList`, `TaskBucket`;
+  `DataTable`, `DataTableHead`, `DataTableCell`, `DataTableRow`, `DataTableNumberCell`,
+  `SelectionBar`, `ViewTypeSwitcher`; `RecordLayout`, `RecordHeader`, `RecordTab`,
+  `RecordTabsBar`, `RecordSection`, `DetailItem`; `TodayTile`, `TodaySection`, `TileRow`;
+  `ErrorState`.
+- **The roster's parts stay in the pack,** each its own export: `ShiftCard`, `CandidateRow`,
+  `WeekHeader`, `DayColumn`, `WeekCalendar`.
+
+Step 8 may be split by those three lists if that helps; they touch different files.
+
+### Step 9: the links in the library, and all three checks passing
+
+Once the design agents are done with `design/figcraft`: `codeConnect.import` loads
+`design/figcraft.connect.json` and `figcraft.native.connect.json` into the library, which is
+published and exported again, so every link is in the library; one font file for both sides of
+check 3; checks 2 and 3, and the generator's `--check`, in CI's design job (or `pnpm lint` where
+it has the install); `design/parts-known.json` empty and deleted, and the `--known` switch with it.
+
+## Dependencies
+
+- The design agents' work on `design/figcraft`, for step 9 and for any design fix a build step
+  finds. Steps 2 to 8 read the library and never write it.
+- The generator (step 2) for steps 3 to 8.
+- Stage 86 (slices, ADR 1080) for where step 3's shell is used; not for building the parts.
+
+## Migrations and numbers
+
+Block DC: no migrations; ADRs 1210 to 1219 (ADR 1210 written).
+
+## Risks
+
+- **A known list that grows.** `--write-known` is for a step's own parts; a PR that adds lines
+  for parts it did not touch is refused in review.
+- **Previews that bend the part.** A preview draws the part with the variant's values and nothing
+  else; one that sets a class or a style to pass is a finding, not a fix.
+- **The library changing under a build.** The design agents keep editing; a check run against a
+  newer library can show new lines. A build step merges `design/figcraft` before its last run.
+- **Fonts** (check 3, above), until step 9.
+- **Generated code that drifts from the house style.** The generator's output is reviewed like
+  hand-written code; a pattern it gets wrong is fixed in the generator, not by hand in one part.
+
+## Status
+
+Spec agreed (2026-12-09). Each build step changes its own line here (CONTRIBUTING.md, Working in
+parallel).
+
+- **Step 1** — in progress — branch `stage/ui-parts` — The three checks and the baseline
+- **Step 2** — in progress — branch `stage/ui-parts-codegen` — The generator
+- **Step 3** — not built — needs: step 2 — The charts
+- **Step 4** — not built — needs: step 2 — The app shell
+- **Step 5** — not built — needs: step 2 — The Tradies queue, record and schedule parts
+- **Step 6** — not built — needs: step 2 — The gym's builder parts
+- **Step 7** — not built — needs: step 2 — The native parts
+- **Step 8** — not built — needs: step 2 — The parts that differ, and the moves
+- **Step 9** — not built — needs: steps 3 to 8, the design agents done with `design/figcraft` — The links in the library, and all three checks passing
+
+## Questions for the owner
+
+None open. The points this spec decided beyond his plan are listed under "Decided by this spec,
+open to override".
