@@ -181,6 +181,11 @@
       "view": "apps/screens/waiting/jobs/work-order-from-email.tsx#WorkOrderFromEmailView",
       "fixture": "apps/screens/waiting/jobs/work-order-from-email.fixture.ts"
     },
+    "waiting-memberships-failed-payment": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/failed-payment.tsx#FailedPaymentView",
+      "fixture": "apps/screens/waiting/memberships/failed-payment.fixture.ts"
+    },
     "waiting-memberships-my-membership-app": {
       "file": "design/apps/gym.figcraft",
       "view": "apps/screens/waiting/memberships/my-membership-app.tsx#MyMembershipAppView",
@@ -869,6 +874,16 @@
       "id": "15904",
       "screen": "waiting-jobs-work-order-from-email",
       "state": "main"
+    },
+    {
+      "id": "94401",
+      "screen": "waiting-memberships-failed-payment",
+      "state": "main"
+    },
+    {
+      "id": "100408",
+      "screen": "waiting-memberships-failed-payment",
+      "state": "mainPhone"
     },
     {
       "id": "101944",
