@@ -16,8 +16,9 @@ document field), [0446](../adr/0446-publishable-without-its-public-half.md) (ver
 `dashboards.ts`, `blocks/programs-builder`, `blocks/programs-bank`). The mockups the owner reviewed
 are in `.kim/mockups/program-building-*.html` (A to H below).
 
-Status: **spec proposed (2026-12-09)**, from the owner's interview of that day. Not yet agreed: build
-nothing until it says "spec agreed". It waits on the pull request that removes the program text
+Status: **spec agreed (2026-12-09)**. The owner agreed the plan in that day's interview, then the
+spec the same day, taking the recommended answer to each of its five questions (decisions 14 to
+18). It waits on the pull request that removes the program text
 form (branch `programs-no-text`) and, for the TV, on stage 83 step 5 (PR #852).
 
 ## Goal
@@ -93,6 +94,19 @@ Members see only their own step and their own results.
     MCP before it is published.
 13. **He chose all eight mockups,** A to H, as the screens' reference.
 
+His answers when he agreed the spec (2026-12-09), each the spec's recommendation:
+
+14. **Goals are set by a coach or the member.** A goal the member sets counts at once, marked as
+    set by them, and the coach sees it on the member's training profile.
+15. **"Body areas" is the five-way list** (push, pull, legs, core, full body). The old editable
+    field (shoulders, wrists, spine, hips …) becomes "Joints and regions", kept for filtering the
+    bank and not charted.
+16. **Assessments also record distance,** in centimetres (a mobility range: "hands 20 cm from
+    floor"), lower or higher being better per assessment.
+17. **The intended balance is entered as a level** per training type and per body area: none,
+    light, some or main.
+18. **The coaches view (H) is for admins,** and for staff an admin grants it to.
+
 ## The design in one page
 
 ```
@@ -136,8 +150,8 @@ Members see only their own step and their own results.
   layout as data.
 - **Moving a person's step from a result.** An assessment measures and records (decision 4); a
   coach or the member moves the step.
-- **Measurements other than reps, time, weight and the step reached** (body measurements, distances,
-  heart rate, wearables). Question 3 asks whether mobility needs a range in centimetres.
+- **Measurements other than reps, time, weight, distance and the step reached** (body measurements,
+  heart rate, wearables).
 - **The uses of decision 12** beyond the steps that plan them (steps 13 to 18): each is specified in
   this stage's later steps and built only after the charts are in use.
 - **A member's training profile or anyone else's results for members.** Members see their own step,
@@ -179,7 +193,8 @@ message files (U32), so a product may rename one but cannot add or remove one.
   are of the program's counted sets, Recovery left out of the radar's whole.
 - **Body areas** are a fixed list of five: push, pull, legs, core, full body (`area`, one or two
   per exercise; a set counts evenly across them). The old editable `bodyAreas` (shoulders, wrists,
-  hips …) is a different thing under the same name; question 2 asks what becomes of it.
+  hips …) becomes "Joints and regions" (`joints`), kept for filtering the bank and never charted
+  (decision 15); its values move across unchanged.
 
 ### Progressions and each person's step
 
@@ -208,8 +223,8 @@ message files (U32), so a product may rename one but cannot add or remove one.
 
 | Object | What | Notes |
 | --- | --- | --- |
-| `programs.assessment` | `name` ("Back squat 1RM", "Planche hold"), what is tested: `exercise` or `progression` (one of), `records`: `reps`, `time`, `weight` or `step`, `better`: `higher` or `lower`, `protocol` (the coach's words: "3 attempts, best counts") | A library object. `records` and `better` default from the tested exercise's main type (the table above); `step` only for a progression. Members read name, what it tests and what it records |
-| `programs.result` | `person`, `assessment`, `session`, `item` (its label), `value` (reps, seconds, kilograms or the step number), `at` (the session's date), `recordedBy`, `note`, `source` | One per person, session and item (declared `unique`), so a retried save changes it rather than adding a second. `customer: person` reads and writes it through the result operations only |
+| `programs.assessment` | `name` ("Back squat 1RM", "Planche hold"), what is tested: `exercise` or `progression` (one of), `records`: `reps`, `time`, `weight`, `distance` (centimetres) or `step`, `better`: `higher` or `lower`, `protocol` (the coach's words: "3 attempts, best counts") | A library object. `records` and `better` default from the tested exercise's main type (the table above); `step` only for a progression. Members read name, what it tests and what it records |
+| `programs.result` | `person`, `assessment`, `session`, `item` (its label), `value` (reps, seconds, kilograms, centimetres or the step number), `at` (the session's date), `recordedBy`, `note`, `source` | One per person, session and item (declared `unique`), so a retried save changes it rather than adding a second. `customer: person` reads and writes it through the result operations only |
 
 - **An assessment is a kind of item** (decision 4): the layout's item union gains
   `kind: "assessment"` with a label, the `assessment` (a ref the host checks), and notes. Any
@@ -252,7 +267,7 @@ message files (U32), so a product may rename one but cannot add or remove one.
 | `programs.balance` | `classType` (empty for the gym's own), `types`: a level per charted type, `areas`: a level per body area | One for the gym, at most one per class type (declared `unique`). Set-up, staff with `programs:balance` (admins by default) |
 
 - A level is `none`, `light`, `some` or `main` (mockup F's words), turned into shares as 0, 1, 2
-  and 3 parts of the whole. Question 4 asks whether levels are the right way to enter it.
+  and 3 parts of the whole (decision 17); nobody enters a percentage.
 - A program compares against its class type's balance when it is a class program with one, else the
   gym's. With no balance set, the charts show what the program does and draw no dashed line.
 
@@ -301,10 +316,10 @@ goes through the approval policy as every MCP write does.
 | `resultAdd { sessionId, item, value, note?, personId? }` | staff (`programs:coach`) and customer (their own) | write | One result; the same person, session and item changes it |
 | `resultUpdate`, `resultRemove` | staff any; customer their own | write | A member corrects their own; a coach anyone's; a removal goes to the Trash |
 | `results { assessmentId?, personId? }` | staff and customer (their own) | read | Results over time, with bests |
-| `goalSet { personId?, … }`, `goalUpdate` | staff (`programs:coach`) and customer (their own) | write | A member's goals (question 1) |
+| `goalSet { personId?, … }`, `goalUpdate` | staff (`programs:coach`) and customer (their own) | write | A member's goals; one a member sets counts at once, marked as theirs (decision 14) |
 | `goals { personId? }` | staff and customer (their own) | read | Goals with their worked-out progress |
 | `profile { personId }` | staff, `programs:coach` | read | Chart G |
-| `capability { }` | staff, `programs:capability` | read | Chart H (question 5) |
+| `capability { }` | staff, `programs:capability` | read | Chart H (decision 18) |
 
 - **Opening tools to customers** (`stepMove`, `steps`, `resultAdd` and the rest, `goalSet`,
   `goals`) is a reviewed change (ADR 0402); each is limited to the caller's own rows by the seam, as
@@ -342,7 +357,7 @@ helpers.
 - **A member's training profile is staff only** (decision 10). Its operation is staff only; no
   member, no screen and no device reads it.
 - **Coaches' radars and the capability view are staff only,** and behind `programs:capability`
-  (question 5), because they compare named staff.
+  (admins, and staff an admin grants it to: decision 18), because they compare named staff.
 - **Members see their own:** their positions and moves, their results, their goals. Never another
   member's, never a chart, never a class's results; the seam enforces it (`customer: person`).
 - **Results and positions are training data of a person.** Erasing a person deletes their positions,
@@ -500,9 +515,9 @@ mockup and the owner's agreement. What each is, from the decisions above:
 
 ## Status
 
-Spec proposed (2026-12-09). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
+Spec agreed (2026-12-09). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: the program text form removed (branch `programs-no-text`), the owner agrees this spec — Training types and body areas
+- **Step 1** — not built — needs: the program text form removed (branch `programs-no-text`) — Training types and body areas
 
 - **Step 2** — not built — needs: step 1 — Progressions and each person's step
 
@@ -540,18 +555,4 @@ Spec proposed (2026-12-09). Each build step changes its own line here (CONTRIBUT
 
 ## Questions for the owner
 
-1. **Who can set a member's goals?** Both a coach and the member, as he said; the question is
-   whether a goal a member sets needs a coach's look before it counts in the charts. Recommended: it
-   counts at once, marked "set by the member", and the coach sees new ones on the training profile.
-2. **What becomes of the old "body areas" field** (shoulders, wrists, spine, hips, legs, core, upper
-   body, editable)? Two lists both called body areas break "one word, one meaning" (U13).
-   Recommended: the five-way list takes the name "Body areas"; the old one is renamed "Joints and
-   regions" and kept for filtering the bank, not charted.
-3. **Does mobility need a range measure** (mockup G's "hands 20 cm from floor")? Decision 4 lists
-   reps, time, weight and the step reached. Recommended: add `distance` (centimetres, lower or
-   higher is better per assessment) as a fifth thing an assessment records, in step 3.
-4. **How is the intended balance entered?** Recommended: a level per type and per body area (none,
-   light, some, main, as mockup F reads), not percentages that must add up to 100; the shares are
-   worked out from the levels.
-5. **Who sees the coaches' view (H)?** Recommended: admins, and staff an admin grants
-   `programs:capability` to (a head coach), not every coach, since it compares named coaches.
+None open. His answers are decisions 14 to 18 under "Decided by the owner".
