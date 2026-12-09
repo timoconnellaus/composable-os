@@ -122,6 +122,25 @@ The code is the same screen on the website.
 Cancel shows the notice as dates and money before the button: notice starts, last day, payments
 until then, what happens to bookings.
 
+### Training
+
+- **A. One exercise at a time: its sets as rows with a tick each, last time under each, the rest
+  clock over the rows after a tick** (drawn). One thumb, one thing to read between sets.
+- B. The whole session as one long table of sets, as the gym's own coaching app has it. Everything
+  is visible; the row you are on is lost among 22.
+- C. A card per exercise that opens in place. Two levels of opening on a phone mid-set.
+
+A tick logs the set as planned. Pressing the row opens reps, load and RPE, so a set that went to
+plan costs one press. A timed set has its own clock: get ready, hold, stop fills in the seconds.
+Finishing with sets not done names them; nothing is a pop-up.
+
+**The class and the session together.** A booked class is a row in Today with its time; it opens the
+class type's session for the day at the member's level. Sessions are not linked to bookings in the
+platform today.
+
+**The coach.** A client's sessions are on the person, not a separate coach app: today, this week,
+done. A session lists every set with who logged it; a row opens to log it for them.
+
 ## Programs
 
 The designs are in `../gym.figcraft` (page Programs, sections Staff and Options), the pictures in

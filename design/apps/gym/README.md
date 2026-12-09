@@ -212,3 +212,44 @@ Page "Memberships". The pictures are in `memberships/`. Staff reach it from Memb
 | Member's website | My membership · phone | [picture](memberships/website-my-membership-phone.png) |
 | Member's website | Cancel membership · phone | [picture](memberships/website-cancel-membership-phone.png) |
 | Member's website | A payment failed · phone | [picture](memberships/website-a-payment-failed-phone.png) |
+
+## Today's training
+
+Page "Today's training". The pictures are in `training/`. The member trains from the tab Training
+in the app; a coach reaches a client's sessions from the person (Members, People) on a phone or a
+desk. A booked class and the day's own session are in one list, in time order.
+
+| Side | Screen | Picture |
+| --- | --- | --- |
+| Member's phone app | Training | [picture](training/app-training.png) |
+| Member's phone app | A session | [picture](training/app-a-session.png) |
+| Member's phone app | Logging sets | [picture](training/app-logging-sets.png) |
+| Member's phone app | Rest timer | [picture](training/app-rest-timer.png) |
+| Member's phone app | Change a set | [picture](training/app-change-a-set.png) |
+| Member's phone app | A timed set | [picture](training/app-a-timed-set.png) |
+| Member's phone app | A timed set, get ready | [picture](training/app-a-timed-set-get-ready.png) |
+| Member's phone app | A timed set, running | [picture](training/app-a-timed-set-running.png) |
+| Member's phone app | Finishing with sets not done | [picture](training/app-finishing-with-sets-not-done.png) |
+| Member's phone app | Session done | [picture](training/app-session-done.png) |
+| Member's phone app | A class's session | [picture](training/app-a-class-s-session.png) |
+| Member's phone app | History | [picture](training/app-history.png) |
+| Member's phone app | A past session | [picture](training/app-a-past-session.png) |
+| Member's phone app | Correct a set | [picture](training/app-correct-a-set.png) |
+| Member's phone app | Progress | [picture](training/app-progress.png) |
+| Member's phone app | One exercise | [picture](training/app-one-exercise.png) |
+| Member's phone app | No training yet | [picture](training/app-no-training-yet.png) |
+| Member's phone app | Logging, no signal | [picture](training/app-logging-no-signal.png) |
+| Member's phone app | A set did not save | [picture](training/app-a-set-did-not-save.png) |
+| Member's phone app | Logging sets · 320 by 568 | [picture](training/app-logging-sets-320-by-568.png) |
+| Member's phone app | Rest timer · 430 by 932 | [picture](training/app-rest-timer-430-by-932.png) |
+| Dark | A client's session · dark | [picture](training/dark-a-client-s-session-dark.png) |
+| Dark | A client's session · phone · dark | [picture](training/dark-a-client-s-session-phone-dark.png) |
+| Coach | A client's training | [picture](training/coach-a-client-s-training.png) |
+| Coach | A client's session | [picture](training/coach-a-client-s-session.png) |
+| Coach | Log a set for a client | [picture](training/coach-log-a-set-for-a-client.png) |
+| Coach | A client with no program | [picture](training/coach-a-client-with-no-program.png) |
+| Coach | A client's training · phone | [picture](training/coach-a-client-s-training-phone.png) |
+| Coach | A client's session · phone | [picture](training/coach-a-client-s-session-phone.png) |
+| Coach | Log a set for a client · phone | [picture](training/coach-log-a-set-for-a-client-phone.png) |
+
+New part: `TrendLine` (Member app parts), the line on one exercise's progress.

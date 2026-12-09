@@ -61,6 +61,17 @@ Every membership is paid weekly on a Monday. On Mon 7 Dec, 148 payments were due
 Nina Kowalski pays $65 a week by Visa ending 4242, since Mon 3 Aug. Next payment Mon 14 Dec. Her
 screens show each thing she could do from there: a failed payment, a pause, and a cancel.
 
+## Training, Tuesday 8 December
+
+Nina Kowalski is on "Lower strength, 12 weeks" from her coach Tess Walker, week 6: Mon lower
+strength and handstand line, Wed pull and push, Fri full body and skill. She missed Monday and does
+it today at 2:15 pm: 7 exercises, 22 sets. Back squat is 4 × 5 @ 67.5 kg (last time 65 kg), rest
+2:30. Set 3 went 4 reps at RPE 8. Chest-to-wall handstand is 3 × 30 s (last time 28, 30, 24 s; today
+32 s, her longest). She finishes 19 of 22 sets in 43 min. At 5:30 pm she is booked into Handstands
+with Kai Mercer, week 6 of term 4, level 2. She has done 14 sessions since Mon 3 Aug and skipped
+one (Fri 27 Nov, sore wrist). On Mon 30 Nov set 4 of back squat was logged as 3 reps; she corrects
+it to 4.
+
 ## For the check
 
 ```json

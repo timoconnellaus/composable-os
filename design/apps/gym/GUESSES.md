@@ -82,6 +82,20 @@ To confirm with the gym: how long a pause may be (drawn as 1 to 8 weeks); whethe
 from the day it is given; whether a member may undo a cancel until the last day; how long someone
 with a failed payment may keep coming (drawn as 30 days).
 
+## Training: what the platform does not do yet
+
+1. **A session linked to a booked class.** Sessions know nothing of bookings or the timetable.
+2. **A coach opening any client.** Only clients an active assignment names them coach of (stage 83
+   decisions 8 and 12 widen it; not built).
+3. **Coach screens on a phone.** The platform's app has none; drawn in the staff screens.
+4. **Sets kept on the phone with no signal and sent later.**
+5. **A get-ready count before a timed set, with sound and buzz** (the gym's own app has it).
+6. **"Your heaviest 5", "your longest"** on the finished session: progress has bests; the session
+   screen does not say when one is new.
+7. **Past class sessions in history.** Not kept today.
+8. **Why a session was skipped** ("Sore wrist"): no note on a skip.
+9. Not drawn: the wall TV and its remote, chat with a coach, changing one session's plan.
+
 ## Invented for the pictures
 
 Every person's name, the coaches, the counts on each class and the dates people booked are made up.
