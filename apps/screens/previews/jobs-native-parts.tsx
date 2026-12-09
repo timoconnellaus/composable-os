@@ -6,7 +6,7 @@ import { VisitHeading } from "../../../packs/jobs/blocks/jobs-native-parts/visit
 export default function Preview() {
   return (
     <TradeApp
-      role="crew"
+      tabs="crew"
       tabBarCurrent="myDay"
       tabBarOnChange={() => undefined}
       screen={

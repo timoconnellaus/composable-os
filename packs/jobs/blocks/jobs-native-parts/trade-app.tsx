@@ -6,18 +6,18 @@ import { theme } from "../native-base/theme.ts";
 import { tradeAppTabs } from "./trade-app-tabs.tsx";
 
 export interface TradeAppProps {
-  role?: "crew" | "store";
+  tabs?: "crew" | "store";
   screen?: ReactNode;
   tabBarOnChange: ComponentProps<typeof TabBar>["onChange"];
   tabBarCurrent: ComponentProps<typeof TabBar>["current"];
 }
 
-export function TradeApp({ role = "crew", screen, tabBarOnChange, tabBarCurrent }: TradeAppProps) {
+export function TradeApp({ tabs = "crew", screen, tabBarOnChange, tabBarCurrent }: TradeAppProps) {
   return (
     <View style={styles.root}>
       {/* The phone draws its own status bar. */}
       <View style={styles.screen}>{screen}</View>
-      {role === "crew" ? (
+      {tabs === "crew" ? (
         <TabBar tabs={tradeAppTabs.crew} current={tabBarCurrent} onChange={tabBarOnChange} />
       ) : (
         <TabBar tabs={tradeAppTabs.store} current={tabBarCurrent} onChange={tabBarOnChange} />
