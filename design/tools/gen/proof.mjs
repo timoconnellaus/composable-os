@@ -63,7 +63,7 @@ export function propsFor(doc, set, variant) {
   const props = {};
   for (const [axis, value] of Object.entries(parseVariant(variant.name))) {
     if (axis === "breakpoint" || value === "hover" || value === "focus") continue;
-    props[camel(axis)] = value;
+    props[camel(axis)] = value === "true" ? true : value === "false" ? false : value;
   }
   for (const [name, def] of Object.entries(variant.props ?? set.props ?? {})) {
     if (def.type === "text" || def.type === "boolean") props[camel(name)] = def.default;

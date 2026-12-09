@@ -3,7 +3,7 @@
 import { classifyText } from "./core.mjs";
 import { generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
-import { regionsIn, specLine, splice } from "./regions.mjs";
+import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate } from "./template.mjs";
 
 const THEME = "C:theme";
@@ -442,6 +442,40 @@ describe("variants", () => {
   });
 });
 
+describe("a true/false property", () => {
+  it("is a boolean prop, tested as it is", () => {
+    const r = gen(
+      [
+        { id: 2, parent: 1, type: "componentSet", name: "DayHead" },
+        {
+          id: 3,
+          parent: 2,
+          type: "component",
+          name: "today=false",
+          layout: row(),
+          fills: solid(),
+          bound: { fill: "V:bg" },
+        },
+        {
+          id: 4,
+          parent: 2,
+          type: "component",
+          name: "today=true",
+          layout: row(),
+          fills: solid(),
+          bound: { fill: "V:muted" },
+        },
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("today?: boolean;");
+    expect(r.code).toContain("{ today = false, className }");
+    expect(r.code).toContain('!today && "bg-background"');
+    expect(r.code).toContain('today && "bg-muted"');
+  });
+});
+
 describe("the phone", () => {
   it("is React Native views styled from native-base's theme", () => {
     const r = gen(
@@ -483,6 +517,36 @@ describe("regions", () => {
     const after = splice(before, spec, `${specLine(spec)}\nnew\n// @end generated\n`);
     expect(after).toBe(`${specLine(spec)}\nnew\n// @end generated\nconst hand = 1;\n`);
     expect(splice("const hand = 1;\n", spec, "R\n")).toBe("R\n\nconst hand = 1;\n");
+  });
+  it("go under the file's last region when the file holds a family of parts", () => {
+    const first = `${specLine(spec)}\nfirst\n// @end generated\n`;
+    const other = { file: "design/library.figcraft", id: "13521", name: "QueueGroup" };
+    const second = `${specLine(other)}\nsecond\n// @end generated\n`;
+    expect(splice(`${first}const hand = 1;\n`, other, second)).toBe(
+      `${first.trimEnd()}\n\n${second.trimEnd()}\nconst hand = 1;\n`,
+    );
+  });
+  it("leave out an import a region above them in the file makes", () => {
+    const above = importsOf(
+      'import { cn } from "@composable-os/ui/lib/utils";\nimport type {\n  ComponentProps,\n  ReactNode,\n} from "react";\n',
+    );
+    expect([...above.get("react")]).toEqual(["ComponentProps", "ReactNode"]);
+    const layers = [
+      frame(2, 1, { type: "component", name: "Heading", layout: row(), props: {} }),
+      frame(3, 2, { child_layout: fixed }),
+    ];
+    const { doc, links } = documentOf(layers);
+    const options = { connect: links, format: false, webRoles: ROLES, nativeRoles: NATIVE };
+    const alone = generateFrom(doc, doc.nodes[2], { file: doc.file, id: "2" }, options);
+    expect(alone.code).toContain('import { cn } from "@composable-os/ui/lib/utils";');
+    const under = generateFrom(
+      doc,
+      doc.nodes[2],
+      { file: doc.file, id: "2" },
+      { ...options, above },
+    );
+    expect(under.code).not.toContain("import");
+    expect(under.code).toContain("export function Heading(");
   });
 });
 

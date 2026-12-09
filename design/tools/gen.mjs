@@ -114,7 +114,9 @@ if (flag("--check")) {
     );
     process.exit(1);
   }
-  const region = `${specLine(spec)}\n${result.code.trim()}\n// @end generated\n`;
+  // A blank line ends a region, so the next region's imports stand clear of this one's code (as
+  // Biome sorts imports).
+  const region = `${specLine(spec)}\n${result.code.trim()}\n\n// @end generated\n`;
   if (!out) process.stdout.write(region);
   else {
     const path = resolve(ROOT, out);

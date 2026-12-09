@@ -1289,7 +1289,9 @@ export function buildSet(ctx, set) {
       prop: camel(a),
       values: [...new Set(variants.map((v) => v.values[a]).filter(Boolean))],
     }))
-    .filter((a) => a.values.length > 1);
+    .filter((a) => a.values.length > 1)
+    // A property drawn as true and false is a boolean prop, as the code's part takes it.
+    .map((a) => ({ ...a, boolean: a.values.every((v) => v === "true" || v === "false") }));
   return { trees, variants, props, axes };
 }
 
