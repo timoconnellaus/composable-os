@@ -51,6 +51,25 @@ The bar cut the business's name to "Ghetto Mov…". Considered: the name gives w
 
 First drawn as two groups with a full-width "Check in" button under each person. **Drawn now: one list in name order with a tick box at the end of each row.** The row shows the person and their membership, which is all a check-in does, so it acts in place (U30 as amended). The tick is the one mark for "checked in" (U49); the time sits beside the membership. Not chosen: a button per row, which made five buttons in a column and split the class into two lists.
 
+### The door
+
+- **A. One list of today's arrivals, with the people the tablet sent to the desk on top** (drawn).
+  The desk acts only on those; everyone else is a line that needs nothing. Newest first.
+- B. By class: each class today with its count, opened to tick names. That is the class's own list
+  in Bookings, which stays; it has no place for open gym or for someone who is not booked.
+- C. The next class's list on the left and arrivals on the right. Two lists of the same people.
+
+A person sent to the desk opens beside the list with the reason and the one or two things that let
+them in. The tablet never shows the reason: it says "Please see the desk".
+
+**Where it sits.** A place "Door" under Classes, with two tabs: "At the door" and "Scan a code". On
+a phone "Scan a code" is the camera; at a desk it is a field a hand scanner types into.
+
+### The tablet
+
+One message at a time, in the gym's brand, read from a metre away (`Native / Display`). Ready shows
+the camera and one other way in. Name and PIN shows first name and initial only.
+
 ## Member's phone app
 
 ### Classes
@@ -68,6 +87,15 @@ classes a member could upgrade for, and hides why a class they heard about is mi
 
 A class opens to four facts and one button; booking is one press with undo. No confirm step: the
 undo is the way back (U18).
+
+### My code
+
+- **A. From the booking, when check-in is open, and always under Account** (drawn). The Bookings tab
+  shows "Show my code" while a class of hers is open for check-in.
+- B. A fifth tab. A tab for something used for ten seconds a visit.
+- C. Under Account only. Three taps at the door.
+
+The code is the same screen on the website.
 
 ## Programs
 

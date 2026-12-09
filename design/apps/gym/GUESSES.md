@@ -51,6 +51,22 @@ None of these is in `docs/ui-rules.md` yet. Each names the flaw, its cause, and 
 16. Does check-in open an hour before the class?
 17. Do staff need to see each person's membership beside their name on the class list?
 
+## Front desk and the door: what the platform does not do yet
+
+1. **Checking a member in at the door.** No tablet screen, no "At the door" list, no check-in from
+   staff (`doorNow`, `checkInHere`, `doorLog` are specified, not built). Every door screen needs them.
+2. **Open gym has no attendance record.** The list shows "Open gym" arrivals.
+3. **Booking and checking in as one step** ("Book into Handstands and check in"). Two operations today.
+4. **A device audience for the tablet.** No pack declares one.
+5. **The member's code with no signal.** `me.code` is asked of the host each time, so the screen says
+   the code needs signal. A code made on the phone would work without.
+6. **The code on the website.** My account has no check-in section.
+7. **Scanning a member's code from a staff phone or a desk scanner** (issue #236).
+8. **A PIN turned off after 10 wrong tries** tells the member only when they open the PIN screen.
+
+To confirm with the gym: does check-in open an hour before a class; may a member with nothing
+booked come in for open gym on The Athlete; who sees the reason someone was sent to the desk.
+
 ## Invented for the pictures
 
 Every person's name, the coaches, the counts on each class and the dates people booked are made up.

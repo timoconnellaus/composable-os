@@ -130,3 +130,50 @@ It is Tuesday 8 December 2026, 2:10 pm. The week is Mon 7 to Sat 12 Dec: 34 clas
 Class, booking, place, waitlist, late cancel, no-show, check-in, membership. SPT is the gym's word
 for a semi-private session. A place is "booked" or "cancelled"; a class is "full"; a person is
 "1st on the waitlist".
+
+## Front desk and the door
+
+Page "Front desk and the door". The pictures are in `door/`, named for the side: `staff-`, `app-`,
+`tablet-`, `website-`, `dark-`. The moment is 5:21 pm on Tue 8 Dec: check-in is open for the 5:30 pm
+Handstands. Taking a payment is not drawn.
+
+| Side | Screen | Picture |
+| --- | --- | --- |
+| Member's phone app | Bookings, check-in open | [picture](door/app-bookings-check-in-open.png) |
+| Member's phone app | My code | [picture](door/app-my-code.png) |
+| Member's phone app | Checked in | [picture](door/app-checked-in.png) |
+| Member's phone app | My code, no signal | [picture](door/app-my-code-no-signal.png) |
+| Member's phone app | Account | [picture](door/app-account.png) |
+| Member's phone app | Check-in PIN | [picture](door/app-check-in-pin.png) |
+| Member's phone app | Check-in PIN, turned off | [picture](door/app-check-in-pin-turned-off.png) |
+| Member's phone app | My code · 320 by 568 | [picture](door/app-my-code-320-by-568.png) |
+| Member's phone app | My code · 430 by 932 | [picture](door/app-my-code-430-by-932.png) |
+| Dark | At the door · dark | [picture](door/dark-at-the-door-dark.png) |
+| Dark | At the door · phone · dark | [picture](door/dark-at-the-door-phone-dark.png) |
+| Staff | At the door | [picture](door/staff-at-the-door.png) |
+| Staff | Someone to see, opened | [picture](door/staff-someone-to-see-opened.png) |
+| Staff | Nobody in yet | [picture](door/staff-nobody-in-yet.png) |
+| Staff | At the door · phone | [picture](door/staff-at-the-door-phone.png) |
+| Staff | Check someone in | [picture](door/staff-check-someone-in.png) |
+| Staff | Scan a code | [picture](door/staff-scan-a-code.png) |
+| Staff | Scan a code · phone | [picture](door/staff-scan-a-code-phone.png) |
+| Staff | Scan, in · phone | [picture](door/staff-scan-in-phone.png) |
+| Staff | Scan, not in · phone | [picture](door/staff-scan-not-in-phone.png) |
+| Staff | Scan, code not found · phone | [picture](door/staff-scan-code-not-found-phone.png) |
+| Staff | Scan, camera off · phone | [picture](door/staff-scan-camera-off-phone.png) |
+| Staff | Scan, no signal · phone | [picture](door/staff-scan-no-signal-phone.png) |
+| The tablet at the door | Tablet, ready | [picture](door/tablet-ready.png) |
+| The tablet at the door | Tablet, in | [picture](door/tablet-in.png) |
+| The tablet at the door | Tablet, see the desk | [picture](door/tablet-see-the-desk.png) |
+| The tablet at the door | Tablet, name | [picture](door/tablet-name.png) |
+| The tablet at the door | Tablet, PIN | [picture](door/tablet-pin.png) |
+| The tablet at the door | Tablet, PIN not found | [picture](door/tablet-pin-not-found.png) |
+| The tablet at the door | Tablet, name and PIN off | [picture](door/tablet-name-and-pin-off.png) |
+| The tablet at the door | Tablet, not working | [picture](door/tablet-not-working.png) |
+| Member's website | My code | [picture](door/website-my-code.png) |
+| Member's website | My code · phone | [picture](door/website-my-code-phone.png) |
+
+New parts, on the Components page: `CheckInCode`, `PinDots`, `Kiosk` (the tablet's frame, with a
+slot) in "Member app parts"; `ScanView` in "Staff parts"; `Website page` (desktop and phone, with a
+slot) in "Website parts", which every new website screen uses. The staff menu gains **Door** under
+Classes, with the tabs "At the door" and "Scan a code".

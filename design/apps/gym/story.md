@@ -35,6 +35,16 @@ Each flow starts from that class and shows one thing happening to it:
 
 Today's Handstands: Imogen Brandt cancels after 1:30 pm, which is late.
 
+## The door, at 5:21 pm
+
+Check-in for today's 5:30 pm Handstands opened at 4:30 pm. Aroha Ngata (5:14), Mei-Ling Zhou (5:17),
+Tom Ferreira (5:20) and Nina Kowalski (5:21) are in: 4 of 8. Elena Marchetti-Fitzgerald came for open
+gym at 4:52 pm and Farid Haddad for the 4:30 pm SPT at 4:24 pm.
+
+Two were sent to the desk: Sofia Bianchi (The Athlete, not booked into a class today, 5:19 pm) and
+Hamish Doyle (The Master, membership paused until Mon 14 Dec, 5:16 pm). Dana Whitlock is on the desk.
+Nina's code is 482 915. Nora Lindqvist (The Mover) appears when the desk searches "no".
+
 ## For the check
 
 ```json
@@ -63,7 +73,8 @@ Today's Handstands: Imogen Brandt cancels after 1:30 pm, which is late.
     "Hamish Doyle",
     "Lachlan O'Brien",
     "Tom Ferreira",
-    "Dana Whitlock"
+    "Dana Whitlock",
+    "Nora Lindqvist"
   ],
   "not": [
     "Sarah Simmons"
