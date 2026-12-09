@@ -615,7 +615,6 @@ export function WorkOrderView({
           <ItemSheet
             open
             onOpenChange={itemSheetOnOpenChange}
-            onOpenChange={itemSheetOnOpenChange}
             title={"Ask Marcus Reid to go over the limit" /* TODO-words */}
             description={description}
             footer={

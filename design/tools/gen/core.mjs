@@ -1520,7 +1520,11 @@ export function openPart(ctx, n, key) {
   // Open is what the frame draws: a link that leaves it to the code (open={…}) is given it; the
   // screen's state that draws the part says when it is.
   else if (part.template && /^<[\w.]+ open=\{…\}/.test(part.template))
-    part.template = part.template.replace(/^(<[\w.]+) open=\{…\}/, "$1 open onOpenChange={…}");
+    part.template = part.template.replace(
+      /^(<[\w.]+) open=\{…\}/,
+      // (a link that leaves its close to the code too, onOpenChange={…}, is not given it twice)
+      /\sonOpenChange=/.test(part.template) ? "$1 open" : "$1 open onOpenChange={…}",
+    );
   // A dialog's or a sheet's content draws in its root (its portal needs it): the root, open.
   const root = /^(AlertDialog|Dialog|Sheet|Drawer|Popover)Content$/.exec(
     part.link?.name ?? "",

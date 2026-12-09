@@ -388,7 +388,6 @@ export function AgencyStatementView({
         <ItemSheet
           open
           onOpenChange={itemSheetOnOpenChange}
-          onOpenChange={itemSheetOnOpenChange}
           title={"Statement for Cooks River Realty" /* TODO-words */}
           footer={
             <>
