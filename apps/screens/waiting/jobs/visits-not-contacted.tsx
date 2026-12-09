@@ -41,11 +41,11 @@ export interface VisitsNotContactedViewWorkRow3 {
 
 export interface VisitsNotContactedViewProps {
   callPress?: Partial<ComponentProps<typeof Button>>;
-  role: string;
+  workOrderNumber: string;
   offerSelect?: Partial<ComponentProps<typeof Select>>;
   offerSecondSelect?: Partial<ComponentProps<typeof Select>>;
-  sendLabel: string;
-  primaryPress?: Partial<ComponentProps<typeof Button>>;
+  name: string;
+  sendToPress?: Partial<ComponentProps<typeof Button>>;
   workRows: VisitsNotContactedViewWorkRow[];
   count: number;
   workRows2: VisitsNotContactedViewWorkRow2[];
@@ -59,11 +59,11 @@ export interface VisitsNotContactedViewProps {
 
 export function VisitsNotContactedView({
   callPress,
-  role,
+  workOrderNumber,
   offerSelect,
   offerSecondSelect,
-  sendLabel,
-  primaryPress,
+  name,
+  sendToPress,
   workRows,
   count,
   workRows2,
@@ -97,7 +97,7 @@ export function VisitsNotContactedView({
                 hasNote
                 name={"Amy Tran" /* TODO-words */}
                 note={"Toilet cistern runs constantly" /* TODO-words */}
-                partyRole={role}
+                partyRole={`Tenant · ${workOrderNumber}` /* TODO-words */}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <div className="flex gap-3 items-start self-stretch">
@@ -143,9 +143,9 @@ export function VisitsNotContactedView({
               <MessageDraft
                 className="self-stretch"
                 actions={
-                  <Button className="h-9" variant="default" size="default" {...primaryPress}>
-                    {sendLabel}
-                  </Button>
+                  <Button className="h-9" variant="default" size="default" {...sendToPress}>{
+                    `Send text to ${name}` /* TODO-words */
+                  }</Button>
                 }
                 hasAttached={false}
                 hasSubject={false}

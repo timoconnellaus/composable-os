@@ -26,7 +26,7 @@ export interface VisitsNoAnswerViewWorkRow2 {
 
 export interface VisitsNoAnswerViewProps {
   callPress?: Partial<ComponentProps<typeof Button>>;
-  role: string;
+  workOrderNumber: string;
   sendPress?: Partial<ComponentProps<typeof Button>>;
   workRows: VisitsNoAnswerViewWorkRow[];
   count: number;
@@ -40,7 +40,7 @@ export interface VisitsNoAnswerViewProps {
 
 export function VisitsNoAnswerView({
   callPress,
-  role,
+  workOrderNumber,
   sendPress,
   workRows,
   count,
@@ -74,7 +74,7 @@ export function VisitsNoAnswerView({
                 hasNote
                 name={"Mohammed Aziz" /* TODO-words */}
                 note={"Gas cooktop burner won't light" /* TODO-words */}
-                partyRole={role}
+                partyRole={`Tenant · ${workOrderNumber}` /* TODO-words */}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <TextMessage
