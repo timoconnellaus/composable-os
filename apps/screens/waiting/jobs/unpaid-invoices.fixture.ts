@@ -151,6 +151,7 @@ export const fixture = {
       },
     ],
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
+    label: "Record payment of $512.00",
     title: "Blocked stormwater drain cleared",
   },
   /** Frame 63748. */
@@ -300,6 +301,7 @@ export const fixture = {
       },
     ],
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
+    label: "Record payment of $512.00",
     title: "Blocked stormwater drain cleared",
   },
   /** Frame 61914. */
@@ -450,6 +452,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    label: "Record payment of $512.00",
     recordPayment: true,
   },
   /** Frame 62509. */
@@ -580,6 +583,7 @@ export const fixture = {
     ],
     count2: 6,
     description: "104 Illawarra Road, Marrickville · Cooks River M‑2231",
+    label: "Record payment of $512.00",
     title: "Blocked stormwater drain cleared",
     what9: "GST 10%",
     what10: "Total, including GST",

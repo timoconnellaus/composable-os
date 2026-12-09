@@ -5,11 +5,11 @@ import type { ComponentProps } from "react";
 import { History } from "../jobs-parts/history.tsx";
 import { WorkOrderSteps } from "../jobs-parts/work-order-steps.tsx";
 import { WorkOrderStepsPhone } from "../jobs-parts/work-order-steps-phone.tsx";
+import { AtWidth } from "../ui-at-width/at-width.tsx";
 import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -99,8 +99,8 @@ export interface WorkOrderViewProps {
   amountInput?: Partial<ComponentProps<typeof Input>>;
   messageTextarea?: Partial<ComponentProps<typeof Textarea>>;
   description: string;
-  sendPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
+  sendPress?: Partial<ComponentProps<typeof Button>>;
   detail8: string;
   bookVisitPress?: Partial<ComponentProps<typeof Button>>;
   body: string;
@@ -160,8 +160,8 @@ export function WorkOrderView({
   amountInput,
   messageTextarea,
   description,
-  sendPress,
   cancelPress,
+  sendPress,
   detail8,
   bookVisitPress,
   body,
@@ -606,57 +606,68 @@ export function WorkOrderView({
         )}
       </div>
       {askOver && (
-        <ItemSheet
-          className="md:hidden"
-          open
-          onOpenChange={itemSheetOnOpenChange}
-          title={"Ask Marcus Reid to go over the limit" /* TODO-words */}
-          description={description}
-          footer={
-            <>
-              <Button
-                className="h-11 self-stretch w-auto"
-                variant="default"
-                size="touch"
-                {...sendPress}
-              >
-                {"Ask Marcus to approve" /* TODO-words */}
-              </Button>
-              <Button
-                className="h-11 self-stretch w-auto"
-                variant="outline"
-                size="touch"
-                {...cancelPress}
-              >
-                {"Cancel" /* TODO-words */}
-              </Button>
-            </>
-          }
-        >
-          {
-            <>
-              <Field className="self-stretch" orientation="vertical">
-                {
-                  <>
-                    <FieldLabel>{"Amount to approve" /* TODO-words */}</FieldLabel>
-                    <Input className="h-11 self-stretch" {...amountInput} />
-                    <FieldDescription className="self-stretch">
-                      {"The limit is $500. Sam quoted $1,840.00 including GST." /* TODO-words */}
-                    </FieldDescription>
-                  </>
-                }
-              </Field>
-              <Field className="self-stretch" orientation="vertical">
-                {
-                  <>
-                    <FieldLabel>{"What to tell him" /* TODO-words */}</FieldLabel>
-                    <Textarea className="self-stretch" {...messageTextarea} />
-                  </>
-                }
-              </Field>
-            </>
-          }
-        </ItemSheet>
+        <AtWidth phone>
+          <ItemSheet
+            open
+            onOpenChange={itemSheetOnOpenChange}
+            title={"Ask Marcus Reid to go over the limit" /* TODO-words */}
+            description={description}
+            footer={
+              <>
+                <Button
+                  className="h-11 self-stretch w-auto"
+                  variant="default"
+                  size="touch"
+                  {...sendPress}
+                >
+                  {"Ask Marcus to approve" /* TODO-words */}
+                </Button>
+                <Button
+                  className="h-11 self-stretch w-auto"
+                  variant="outline"
+                  size="touch"
+                  {...cancelPress}
+                >
+                  {"Cancel" /* TODO-words */}
+                </Button>
+              </>
+            }
+          >
+            {
+              <>
+                <Field className="self-stretch" orientation="vertical">
+                  {
+                    <>
+                      <FieldLabel>{"Amount to approve" /* TODO-words */}</FieldLabel>
+                      <Input
+                        className="h-11 self-stretch"
+                        defaultValue={"$1,840.00" /* TODO-words */}
+                        {...amountInput}
+                      />
+                      <FieldDescription className="self-stretch">
+                        {"The limit is $500. Sam quoted $1,840.00 including GST." /* TODO-words */}
+                      </FieldDescription>
+                    </>
+                  }
+                </Field>
+                <Field className="self-stretch" orientation="vertical">
+                  {
+                    <>
+                      <FieldLabel>{"What to tell him" /* TODO-words */}</FieldLabel>
+                      <Textarea
+                        className="self-stretch"
+                        defaultValue={
+                          "The hot water unit is rusted through at the base and can't be repaired. A new 250 L electric unit with a tempering valve, fitted, is $1,840.00 including GST." /* TODO-words */
+                        }
+                        {...messageTextarea}
+                      />
+                    </>
+                  }
+                </Field>
+              </>
+            }
+          </ItemSheet>
+        </AtWidth>
       )}
       <>
         {!askOver && !approved && !history && (
@@ -1701,43 +1712,63 @@ export function WorkOrderView({
         )}
       </>
       {askOver && (
-        <Dialog className="max-md:hidden" open>
-          <DialogContent showCloseButton>
-            <DialogHeader>
-              <DialogTitle>{"Ask Marcus Reid to go over the limit" /* TODO-words */}</DialogTitle>
-              <DialogDescription>{description}</DialogDescription>
-            </DialogHeader>
-            {
-              <>
-                <Field className="self-stretch" orientation="vertical">
-                  {
-                    <>
-                      <FieldLabel>{"Amount to approve" /* TODO-words */}</FieldLabel>
-                      <Input className="h-9 self-stretch" {...amountInput} />
-                      <FieldDescription className="self-stretch">
-                        {"The limit is $500. Sam quoted $1,840.00 including GST." /* TODO-words */}
-                      </FieldDescription>
-                    </>
-                  }
-                </Field>
-                <Field className="self-stretch" orientation="vertical">
-                  {
-                    <>
-                      <FieldLabel>{"What to tell him" /* TODO-words */}</FieldLabel>
-                      <Textarea className="self-stretch" {...messageTextarea} />
-                    </>
-                  }
-                </Field>
-              </>
-            }
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button variant="outline">Cancel</Button>
-              </DialogClose>
-              <Button>Save</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <AtWidth phone={false}>
+          <Dialog open>
+            <DialogContent showCloseButton>
+              <DialogHeader>
+                <DialogTitle>{"Ask Marcus Reid to go over the limit" /* TODO-words */}</DialogTitle>
+                <DialogDescription>{description}</DialogDescription>
+              </DialogHeader>
+              {
+                <>
+                  <Field className="self-stretch" orientation="vertical">
+                    {
+                      <>
+                        <FieldLabel>{"Amount to approve" /* TODO-words */}</FieldLabel>
+                        <Input
+                          className="h-9 self-stretch"
+                          defaultValue={"$1,840.00" /* TODO-words */}
+                          {...amountInput}
+                        />
+                        <FieldDescription className="self-stretch">
+                          {
+                            "The limit is $500. Sam quoted $1,840.00 including GST." /* TODO-words */
+                          }
+                        </FieldDescription>
+                      </>
+                    }
+                  </Field>
+                  <Field className="self-stretch" orientation="vertical">
+                    {
+                      <>
+                        <FieldLabel>{"What to tell him" /* TODO-words */}</FieldLabel>
+                        <Textarea
+                          className="self-stretch"
+                          defaultValue={
+                            "The hot water unit is rusted through at the base and can't be repaired. A new 250 L electric unit with a tempering valve, fitted, is $1,840.00 including GST." /* TODO-words */
+                          }
+                          {...messageTextarea}
+                        />
+                      </>
+                    }
+                  </Field>
+                </>
+              }
+              <DialogFooter>
+                {
+                  <>
+                    <Button className="h-9" variant="outline" size="default" {...cancelPress}>
+                      {"Cancel" /* TODO-words */}
+                    </Button>
+                    <Button className="h-9" variant="default" size="default" {...sendPress}>
+                      {"Ask Marcus to approve" /* TODO-words */}
+                    </Button>
+                  </>
+                }
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </AtWidth>
       )}
     </div>
   );

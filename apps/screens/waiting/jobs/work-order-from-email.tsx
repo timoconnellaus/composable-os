@@ -240,7 +240,11 @@ export function WorkOrderFromEmailView({
                 {
                   <>
                     <FieldLabel>{"Agency's number" /* TODO-words */}</FieldLabel>
-                    <Input className="h-9 self-stretch" {...agencyNumberInput} />
+                    <Input
+                      className="h-9 self-stretch"
+                      defaultValue={"WO‑48213" /* TODO-words */}
+                      {...agencyNumberInput}
+                    />
                   </>
                 }
               </Field>
@@ -265,7 +269,13 @@ export function WorkOrderFromEmailView({
               {
                 <>
                   <FieldLabel>{"What is wrong" /* TODO-words */}</FieldLabel>
-                  <Textarea className="self-stretch" {...whatIsWrongTextarea} />
+                  <Textarea
+                    className="self-stretch"
+                    defaultValue={
+                      "Hot water system leaking at the base. Tenant reports water pooling in the laundry." /* TODO-words */
+                    }
+                    {...whatIsWrongTextarea}
+                  />
                 </>
               }
             </Field>
@@ -274,7 +284,11 @@ export function WorkOrderFromEmailView({
                 {
                   <>
                     <FieldLabel>{"Tenant" /* TODO-words */}</FieldLabel>
-                    <Input className="h-9 self-stretch" {...tenantInput} />
+                    <Input
+                      className="h-9 self-stretch"
+                      defaultValue={"Jack Morrison" /* TODO-words */}
+                      {...tenantInput}
+                    />
                   </>
                 }
               </Field>
@@ -282,7 +296,11 @@ export function WorkOrderFromEmailView({
                 {
                   <>
                     <FieldLabel>{"Tenant's mobile" /* TODO-words */}</FieldLabel>
-                    <Input className="h-9 self-stretch" {...tenantMobileInput} />
+                    <Input
+                      className="h-9 self-stretch"
+                      defaultValue={"0423 555 761" /* TODO-words */}
+                      {...tenantMobileInput}
+                    />
                   </>
                 }
               </Field>
@@ -291,7 +309,11 @@ export function WorkOrderFromEmailView({
               {
                 <>
                   <FieldLabel>{"Spending limit" /* TODO-words */}</FieldLabel>
-                  <Input className="h-9 self-stretch" {...spendingLimitInput} />
+                  <Input
+                    className="h-9 self-stretch"
+                    defaultValue={"$500" /* TODO-words */}
+                    {...spendingLimitInput}
+                  />
                   <FieldDescription className="self-stretch">
                     {"Not in the email. Inner West's usual limit." /* TODO-words */}
                   </FieldDescription>

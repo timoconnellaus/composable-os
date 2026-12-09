@@ -85,7 +85,11 @@ export function NewPropertyView({
               {
                 <>
                   <FieldLabel>{"Address" /* TODO-words */}</FieldLabel>
-                  <Input className="h-11 self-stretch" {...addressInput} />
+                  <Input
+                    className="h-11 self-stretch"
+                    defaultValue={"9 Terminus Street, Petersham NSW 2049" /* TODO-words */}
+                    {...addressInput}
+                  />
                 </>
               }
             </Field>

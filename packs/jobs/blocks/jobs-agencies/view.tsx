@@ -261,7 +261,11 @@ export function AgenciesView({
                     {
                       <>
                         <FieldLabel>{"Agency name" /* TODO-words */}</FieldLabel>
-                        <Input className="h-9 self-stretch" {...nameInput} />
+                        <Input
+                          className="h-9 self-stretch"
+                          defaultValue={"Harbourline Property Management" /* TODO-words */}
+                          {...nameInput}
+                        />
                       </>
                     }
                   </Field>
@@ -269,7 +273,11 @@ export function AgenciesView({
                     {
                       <>
                         <FieldLabel>{"Suburb" /* TODO-words */}</FieldLabel>
-                        <Input className="h-9 self-stretch" {...suburbInput} />
+                        <Input
+                          className="h-9 self-stretch"
+                          defaultValue={"Marrickville" /* TODO-words */}
+                          {...suburbInput}
+                        />
                       </>
                     }
                   </Field>
@@ -291,7 +299,11 @@ export function AgenciesView({
                       {
                         <>
                           <FieldLabel>{"Usual spending limit" /* TODO-words */}</FieldLabel>
-                          <Input className="h-9 self-stretch" {...limitInput} />
+                          <Input
+                            className="h-9 self-stretch"
+                            defaultValue={"$300" /* TODO-words */}
+                            {...limitInput}
+                          />
                         </>
                       }
                     </Field>
@@ -382,7 +394,11 @@ export function AgenciesView({
                     {
                       <>
                         <FieldLabel>{"Agency name" /* TODO-words */}</FieldLabel>
-                        <Input className="h-11 self-stretch" {...nameInput} />
+                        <Input
+                          className="h-11 self-stretch"
+                          defaultValue={"Harbourline Property Management" /* TODO-words */}
+                          {...nameInput}
+                        />
                       </>
                     }
                   </Field>
@@ -390,7 +406,11 @@ export function AgenciesView({
                     {
                       <>
                         <FieldLabel>{"Suburb" /* TODO-words */}</FieldLabel>
-                        <Input className="h-11 self-stretch" {...suburbInput} />
+                        <Input
+                          className="h-11 self-stretch"
+                          defaultValue={"Marrickville" /* TODO-words */}
+                          {...suburbInput}
+                        />
                       </>
                     }
                   </Field>
@@ -412,7 +432,11 @@ export function AgenciesView({
                       {
                         <>
                           <FieldLabel>{"Usual spending limit" /* TODO-words */}</FieldLabel>
-                          <Input className="h-11 self-stretch" {...limitInput} />
+                          <Input
+                            className="h-11 self-stretch"
+                            defaultValue={"$300" /* TODO-words */}
+                            {...limitInput}
+                          />
                         </>
                       }
                     </Field>

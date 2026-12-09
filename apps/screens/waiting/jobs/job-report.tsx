@@ -307,7 +307,13 @@ export function JobReportView({
                   <Field className="self-stretch px-3 py-2" orientation="vertical">
                     {
                       <>
-                        <Textarea className="self-stretch px-3 py-2" {...foundTextarea} />
+                        <Textarea
+                          className="self-stretch px-3 py-2"
+                          defaultValue={
+                            "The garden tap on the side wall was dripping at the spindle and leaking where it meets the wall. Dale replaced the tap washer and the spindle O-ring, reseated the tap and resealed the thread into the wall elbow. He tested it for 10 minutes at full pressure with no leak." /* TODO-words */
+                          }
+                          {...foundTextarea}
+                        />
                         <FieldDescription className="self-stretch">
                           {
                             "Dale's notes: Washer gone, O-ring perished. Reseated, new washer + O-ring, PTFE on thread at wall elbow. Tested 10 min OK. Tap body worn, will need replacing in a year or two." /* TODO-words */
@@ -324,7 +330,13 @@ export function JobReportView({
                 {
                   <>
                     <FieldLabel>{"Recommendations" /* TODO-words */}</FieldLabel>
-                    <Textarea className="self-stretch px-3 py-2" {...knowTextarea} />
+                    <Textarea
+                      className="self-stretch px-3 py-2"
+                      defaultValue={
+                        "The tap body is worn. It will need replacing within a year or two." /* TODO-words */
+                      }
+                      {...knowTextarea}
+                    />
                   </>
                 }
               </Field>

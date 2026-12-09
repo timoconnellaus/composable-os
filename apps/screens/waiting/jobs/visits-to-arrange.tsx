@@ -560,7 +560,11 @@ export function VisitsToArrangeView({
                       {
                         <>
                           <FieldLabel>{"Karen Whitfield's mobile" /* TODO-words */}</FieldLabel>
-                          <Input className="h-9 self-stretch" {...mobileInput} />
+                          <Input
+                            className="h-9 self-stretch"
+                            defaultValue={"0414 555 66" /* TODO-words */}
+                            {...mobileInput}
+                          />
                         </>
                       }
                     </Field>

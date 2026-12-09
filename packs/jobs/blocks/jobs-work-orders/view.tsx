@@ -945,7 +945,11 @@ export function WorkOrdersView({
                       {
                         <>
                           <FieldLabel>{"Spending limit" /* TODO-words */}</FieldLabel>
-                          <Input className="h-9 self-stretch" {...spendingLimitInput} />
+                          <Input
+                            className="h-9 self-stretch"
+                            defaultValue={"$500" /* TODO-words */}
+                            {...spendingLimitInput}
+                          />
                           <FieldDescription className="self-stretch">
                             {"Inner West's usual limit" /* TODO-words */}
                           </FieldDescription>
@@ -1090,7 +1094,11 @@ export function WorkOrdersView({
                       {
                         <>
                           <FieldLabel>{"Spending limit" /* TODO-words */}</FieldLabel>
-                          <Input className="h-11 self-stretch" {...spendingLimitInput} />
+                          <Input
+                            className="h-11 self-stretch"
+                            defaultValue={"$500" /* TODO-words */}
+                            {...spendingLimitInput}
+                          />
                           <FieldDescription className="self-stretch">
                             {"Inner West's usual limit" /* TODO-words */}
                           </FieldDescription>
