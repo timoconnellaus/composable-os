@@ -1511,11 +1511,14 @@ here (CONTRIBUTING.md, Working in parallel).
   by the preview's requests arriving together, the later failing on the sample's unique email; on
   Postgres the window between the read and the insert is wide enough to hit, and
   `makePreviewViewers` now returns the earlier call's viewers, held by `build-preview.test.ts`
-  on both databases); shard 4 fails three phone tests from one cause (known):
+  on both databases; it still fails now and then on its first attempt and passes on the retry, as
+  run 48185568384's "No dashboard with id …" did: the go-back draft checked on a copy that did not
+  yet hold what Publish had just made); shard 4 fails three phone tests from one cause (known):
   `sample.remove` erases each sample record in turn, and an erase is about 230 sequential units
   on Postgres (about 1 s locally), so removing 12 records outruns the setup wizard spec's wait and
-  leaves the wizard open for `views-dashboards.spec.ts`'s calendar and Overview tests; batching the
-  erase's reads is the fix. **Left:** the app's in-app updater (`apps/app/src/server/updater.ts`,
+  leaves the wizard open for `views-dashboards.spec.ts`'s calendar and Overview tests (it passed in
+  the next two runs); batching the erase's reads is the fix. Run 48196057363 (2026-12-09): all four
+  shards pass (74, 58, 68 and 66 tests; the go-back test flaky, passed on retry). **Left:** the app's in-app updater (`apps/app/src/server/updater.ts`,
   D1 REST) on Postgres, and the app's and runner's reads of `env.DB` outside the client
   environment (step 10); a
   single install on Postgres has no Postgres migration after the baseline until the switch.
