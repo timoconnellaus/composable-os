@@ -101,8 +101,8 @@ export interface FixtureOptions {
   repository?: string;
   /** false: a release older than ADR 0180, with no AI Gateway set-up. */
   aiGateway?: false;
-  /** The client kit (stage 24): path inside `client/` → text. */
-  client?: Record<string, string>;
+  /** The client kit (stage 24): path inside `client/` → text, or bytes for a binary file. */
+  client?: Record<string, string | Uint8Array>;
   /**
    * Also carry gatekeepers shaped like the real email-send and payments ones (ADR 0452): plain
    * settings, a send_email binding, optional secrets.
@@ -639,7 +639,12 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
     assets: Object.fromEntries([...assets].map(([hash, bytes]) => [hash, { size: bytes.length }])),
     ...(options.aiGateway === false ? {} : { aiGateway: FIXTURE_AI_GATEWAY }),
   };
-  const client = new Map(Object.entries(options.client ?? {}).map(([p, t]) => [p, enc.encode(t)]));
+  const client = new Map(
+    Object.entries(options.client ?? {}).map(([p, t]) => [
+      p,
+      typeof t === "string" ? enc.encode(t) : t,
+    ]),
+  );
   if (client.size) fixture.client = await clientKitEntry(client);
   const postgres = new Map(Object.entries(options.postgres ?? {}));
   if (postgres.size) fixture.postgres = await postgresEntry(postgres);

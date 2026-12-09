@@ -176,4 +176,4 @@ No fields.
 | --- | --- | --- | --- | --- |
 | `enrolled` | boolean | yes |   |   |
 | `name` | string or null | yes |   |   |
-| `use` | `"signing"`, `"role"`, `"till"` or null | yes |   |   |
+| `use` | `"signing"`, `"role"`, `"till"`, `"screen"` or null | yes |   |   |

@@ -610,6 +610,16 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
       message: `A runtime extension cannot declare a device role. ${why}`,
     });
   }
+  // A screen view (ADR 1032) says what a TV on the wall may read as the business's own device:
+  // a reviewed declaration, as a device role is.
+  for (const name of Object.keys(manifest.screenViews ?? {})) {
+    issues.push({
+      stage: "contract",
+      code: "outside_audience",
+      path: `screenViews.${name}`,
+      message: `A runtime extension cannot declare a screen view. ${why}`,
+    });
+  }
   for (const [name, object] of Object.entries(manifest.objects)) {
     // Live topics (ADR 1030) say who hears that a record changed: a reviewed declaration, as a
     // device role is, never code written in the app.

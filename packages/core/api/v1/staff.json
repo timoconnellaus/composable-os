@@ -40015,9 +40015,10 @@
             "enum": [
               "signing",
               "role",
-              "till"
+              "till",
+              "screen"
             ],
-            "description": "signing: desk signing (stage 44). role: a device role a pack declares (role names it). till: a till (not yet)."
+            "description": "signing: desk signing (stage 44). role: a device role a pack declares (role names it). till: a till (not yet). screen: a TV, paired by the code it shows (screen.pair), never enrolled here."
           },
           "role": {
             "description": "For use role: the device role, <pack>.<role>, an installed pack declares",
@@ -40048,7 +40049,8 @@
                 "enum": [
                   "signing",
                   "role",
-                  "till"
+                  "till",
+                  "screen"
                 ]
               },
               "role": {
@@ -40259,7 +40261,8 @@
                   "enum": [
                     "signing",
                     "role",
-                    "till"
+                    "till",
+                    "screen"
                   ]
                 },
                 "role": {
@@ -40454,7 +40457,8 @@
                 "enum": [
                   "signing",
                   "role",
-                  "till"
+                  "till",
+                  "screen"
                 ]
               },
               "role": {
@@ -40630,9 +40634,10 @@
             "enum": [
               "signing",
               "role",
-              "till"
+              "till",
+              "screen"
             ],
-            "description": "signing: desk signing (stage 44). role: a device role a pack declares (role names it). till: a till (not yet)."
+            "description": "signing: desk signing (stage 44). role: a device role a pack declares (role names it). till: a till (not yet). screen: a TV, paired by the code it shows (screen.pair), never enrolled here."
           },
           "role": {
             "description": "For use role: the device role, <pack>.<role>, an installed pack declares",
@@ -40663,7 +40668,8 @@
                 "enum": [
                   "signing",
                   "role",
-                  "till"
+                  "till",
+                  "screen"
                 ]
               },
               "role": {
@@ -40815,7 +40821,8 @@
                 "enum": [
                   "signing",
                   "role",
-                  "till"
+                  "till",
+                  "screen"
                 ]
               },
               "role": {
@@ -98329,6 +98336,312 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "screen.list",
+      "description": "The business's screens (TVs paired by a code): each one's name, when it was last seen, and what it shows now (the view, its arguments, who put it there and when); and every view the installed packs declare for screens, saying which a screen may choose itself from its remote. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "screens": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "paired": {
+                  "type": "boolean",
+                  "description": "The TV has finished pairing"
+                },
+                "lastSeenAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "lapsed"
+                  ]
+                },
+                "showing": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "view": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "args": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "setAt": {
+                          "type": "string"
+                        },
+                        "setBy": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "staff",
+                                "screen"
+                              ]
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "view",
+                        "label",
+                        "args",
+                        "setAt",
+                        "setBy"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "paired",
+                "lastSeenAt",
+                "state",
+                "showing"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "views": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "selfSelect": {
+                  "type": "boolean",
+                  "description": "The screen may choose it itself, from its remote"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "description",
+                "selfSelect"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "screens",
+          "views"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "screen.pair",
+      "description": "Pair a TV as one of the business's screens: type the 6-character code it shows at the desk's /screen, with a name for it. The TV becomes the screen at its next check. Five wrong codes in ten minutes lock you out for ten minutes. Every admin is told. An admin who is a person only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20,
+            "description": "The code the TV shows"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "What the screen is called (\"Gym floor TV\")"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "screen.list"
+      ]
+    },
+    {
+      "name": "screen.show",
+      "description": "Put a view on a screen (the TV on the wall): one of the views the installed packs declare (screen.list lists them), with its arguments (which class, which day). The screen follows within a second or two. Staff with screens:control.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The screen (dev_…)"
+          },
+          "view": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 81,
+            "description": "The view, <pack>.<view>, as an installed pack declares it (screen.list lists them)"
+          },
+          "args": {
+            "description": "The view's arguments: its read tool's input (none for a view that takes none)",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "deviceId",
+          "view"
+        ],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "deviceId": {
+            "type": "string"
+          },
+          "showing": {
+            "type": "object",
+            "properties": {
+              "view": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "args": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "setAt": {
+                "type": "string"
+              },
+              "setBy": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "staff",
+                      "screen"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "view",
+              "label",
+              "args",
+              "setAt",
+              "setBy"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "deviceId",
+          "showing"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "screen.list"
+      ]
     },
     {
       "name": "screens.mine",

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app_name is product.ts's (tv.name, else the product's label), set by app/build.gradle.kts. -->
+<resources>
+    <string name="cant_reach">Can\'t reach the screen. Retrying…</string>
+    <string name="reconnecting">Reconnecting…</string>
+</resources>

@@ -108,7 +108,7 @@ export const HELP = `cos: the Composable OS command. One command for a company's
 installing a product with no repository.
 
 A client repo (stage 24)
-  cos create <dir> [--label <name>] [--with-mobile] [--version x.y.z]
+  cos create <dir> [--label <name>] [--with-mobile] [--with-tv] [--version x.y.z]
                                          a new client repo from the release's template (also
                                          \`npm create composable-os <dir>\`)
   cos init [--web <dir>] [--mobile <dir>] [--id <id>] [--label <name>] [--packs <list>]
@@ -140,10 +140,12 @@ A client repo (stage 24)
                                          and its packs listed;
                                          cos deploy checks the menu and pins it by hash
   cos client generate                    in a client repo: each app's typed client, again (and
-                                         the mobile app's brand.ts from product.ts)
+                                         the mobile app's brand.ts and the TV app's tv.properties
+                                         from product.ts)
   cos app check                          the mobile app before a store build: ids, icon, listing,
                                          nothing bought in the app, "Delete my account", no key
-                                         file in the repo (stage 63, docs/app-publishing.md)
+                                         file in the repo (stage 63, docs/app-publishing.md); the
+                                         TV app before a build: its id, its desk, tv.properties
   cos app credentials [--check --for ios|android|record]
                                          the app workflow's secrets and how a person sets each;
                                          never a value (--check: fail on any one missing)
@@ -438,6 +440,7 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       "accept",
       "replace",
       "with-mobile",
+      "with-tv",
       "dry-run",
       "publish",
       "invite",

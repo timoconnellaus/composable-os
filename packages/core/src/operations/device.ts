@@ -51,7 +51,7 @@ const name = z
 const use = z
   .enum(DEVICE_USES)
   .describe(
-    "signing: desk signing (stage 44). role: a device role a pack declares (role names it). till: a till (not yet).",
+    "signing: desk signing (stage 44). role: a device role a pack declares (role names it). till: a till (not yet). screen: a TV, paired by the code it shows (screen.pair), never enrolled here.",
   );
 const role = z
   .string()
@@ -150,7 +150,7 @@ async function deviceOf(ctx: HandlerContext, deviceId: string): Promise<DeviceOu
 }
 
 /** The desk's secret and origin, or why this deployment has no enrolled devices. */
-function deskOf(ctx: HandlerContext): { secret: string; origin: string } {
+export function deskOf(ctx: HandlerContext): { secret: string; origin: string } {
   if (!ctx.desk?.secret) {
     throw new ConflictError(
       "Enrolled devices need the DESK_SECRET secret on this deployment (docs/deploying.md).",
@@ -179,6 +179,12 @@ async function checkUse(
         rule: "device_use",
         field: "use",
       },
+    );
+  }
+  if (wanted === "screen") {
+    throw new ValidationError(
+      "A screen is paired by the code it shows at the desk's /screen (screen.pair), not enrolled.",
+      { rule: "device_use", field: "use" },
     );
   }
   if (wanted === "role") {
@@ -296,6 +302,12 @@ export const deviceSetUse = defineOperation({
     if (before.state === "revoked") {
       throw new ConflictError("This device was revoked: enrol it again.", {
         rule: "device_revoked",
+      });
+    }
+    // A screen stays a screen (migration 1630): an admin revokes it and pairs it again.
+    if (before.use === "screen") {
+      throw new ConflictError("A screen stays a screen: revoke it, and pair the device again.", {
+        rule: "device_use",
       });
     }
     const roleName = await checkUse(ctx, input.use, input.role);
@@ -440,6 +452,13 @@ export const deviceClaim = defineOperation({
     if (device.use === "till") {
       throw new ValidationError("A till is not enrolled here.", { rule: "device_use" });
     }
+    // A screen is claimed by its pairing (screen.pairPoll), never by a typed code.
+    if (device.use === "screen") {
+      throw new ValidationError(
+        "That code is not right, or it has run out. Ask an admin for a new one.",
+        { rule: "device_code" },
+      );
+    }
     // A browser already enrolled stays the device it is: an admin changes its use instead.
     if (request.credential) {
       const held = await ctx.db
@@ -561,7 +580,10 @@ export const deviceHeartbeat = defineOperation({
   input: z.object({}).strict(),
   output: z.object({
     name: z.string().describe("The name an admin gave the device"),
-    role: z.string().describe("The device role it holds, <pack>.<role>"),
+    role: z
+      .string()
+      .nullable()
+      .describe("The device role it holds, <pack>.<role>; none for a screen"),
   }),
   permission: "records:read",
   risk: "read",

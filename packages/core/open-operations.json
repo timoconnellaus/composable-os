@@ -593,6 +593,38 @@
       }
     },
     {
+      "name": "screen.current",
+      "audiences": ["device"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "screen.pairPoll",
+      "audiences": ["public"],
+      "risk": "write",
+      "hostInternal": true,
+      "deskOnly": true,
+      "perAddress": {
+        "tier": "write"
+      }
+    },
+    {
+      "name": "screen.pairStart",
+      "audiences": ["public"],
+      "risk": "write",
+      "hostInternal": true,
+      "deskOnly": true,
+      "perAddress": {
+        "tier": "write"
+      }
+    },
+    {
+      "name": "screen.select",
+      "audiences": ["device"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "staffing.free",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",

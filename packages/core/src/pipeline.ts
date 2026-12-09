@@ -2643,7 +2643,14 @@ async function invokeOutside<O extends AnyOperation>(
   // outside its role is audited, as a pack role's is.
   let device: DeviceCall | null = null;
   if (given.kind === "device") {
-    const call = await resolveDeviceCall(ctx.db.query, ctx.desk, ctx.desk?.request, op, now);
+    const call = await resolveDeviceCall(
+      ctx.db.query,
+      ctx.desk,
+      ctx.desk?.request,
+      op,
+      now,
+      rawInput,
+    );
     if ("refused" in call) {
       await auditDeviceRefusal(ctx.db, op, ctx.origin, now, call.deviceId, call.refused);
       throw call.refused;

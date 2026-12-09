@@ -16,6 +16,7 @@ import { Route as BuildRouteImport } from './routes/build'
 import { Route as BuyRouteImport } from './routes/buy'
 import { Route as DeskRouteImport } from './routes/desk'
 import { Route as EnrolRouteImport } from './routes/enrol'
+import { Route as ScreenRouteImport } from './routes/screen'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppActivityRouteImport } from './routes/_app/activity'
@@ -130,6 +131,11 @@ const DeskRoute = DeskRouteImport.update({
 const EnrolRoute = EnrolRouteImport.update({
   id: '/enrol',
   path: '/enrol',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreenRoute = ScreenRouteImport.update({
+  id: '/screen',
+  path: '/screen',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SignInRoute = SignInRouteImport.update({
@@ -561,6 +567,7 @@ export interface FileRoutesByFullPath {
   '/buy': typeof BuyRoute
   '/desk': typeof DeskRoute
   '/enrol': typeof EnrolRoute
+  '/screen': typeof ScreenRoute
   '/sign-in': typeof SignInRoute
   '/activity': typeof AppActivityRoute
   '/approvals': typeof AppApprovalsRoute
@@ -649,6 +656,7 @@ export interface FileRoutesByTo {
   '/buy': typeof BuyRoute
   '/desk': typeof DeskRoute
   '/enrol': typeof EnrolRoute
+  '/screen': typeof ScreenRoute
   '/sign-in': typeof SignInRoute
   '/activity': typeof AppActivityRoute
   '/approvals': typeof AppApprovalsRoute
@@ -740,6 +748,7 @@ export interface FileRoutesById {
   '/buy': typeof BuyRoute
   '/desk': typeof DeskRoute
   '/enrol': typeof EnrolRoute
+  '/screen': typeof ScreenRoute
   '/sign-in': typeof SignInRoute
   '/_app/activity': typeof AppActivityRoute
   '/_app/approvals': typeof AppApprovalsRoute
@@ -832,6 +841,7 @@ export interface FileRouteTypes {
     | '/buy'
     | '/desk'
     | '/enrol'
+    | '/screen'
     | '/sign-in'
     | '/activity'
     | '/approvals'
@@ -920,6 +930,7 @@ export interface FileRouteTypes {
     | '/buy'
     | '/desk'
     | '/enrol'
+    | '/screen'
     | '/sign-in'
     | '/activity'
     | '/approvals'
@@ -1010,6 +1021,7 @@ export interface FileRouteTypes {
     | '/buy'
     | '/desk'
     | '/enrol'
+    | '/screen'
     | '/sign-in'
     | '/_app/activity'
     | '/_app/approvals'
@@ -1101,6 +1113,7 @@ export interface RootRouteChildren {
   BuyRoute: typeof BuyRoute
   DeskRoute: typeof DeskRoute
   EnrolRoute: typeof EnrolRoute
+  ScreenRoute: typeof ScreenRoute
   SignInRoute: typeof SignInRoute
   ApiHealthRoute: typeof ApiHealthRoute
   ConnectHandoffRoute: typeof ConnectHandoffRoute
@@ -1162,6 +1175,13 @@ declare module '@tanstack/react-router' {
       path: '/enrol'
       fullPath: '/enrol'
       preLoaderRoute: typeof EnrolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screen': {
+      id: '/screen'
+      path: '/screen'
+      fullPath: '/screen'
+      preLoaderRoute: typeof ScreenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sign-in': {
@@ -1911,6 +1931,7 @@ const rootRouteChildren: RootRouteChildren = {
   BuyRoute: BuyRoute,
   DeskRoute: DeskRoute,
   EnrolRoute: EnrolRoute,
+  ScreenRoute: ScreenRoute,
   SignInRoute: SignInRoute,
   ApiHealthRoute: ApiHealthRoute,
   ConnectHandoffRoute: ConnectHandoffRoute,

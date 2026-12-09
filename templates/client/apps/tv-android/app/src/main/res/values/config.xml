@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- true opens the app when the TV starts. See README.md (Start on boot). -->
+    <bool name="start_on_boot">false</bool>
+</resources>

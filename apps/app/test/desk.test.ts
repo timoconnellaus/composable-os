@@ -14,6 +14,7 @@ import {
   type DeskHandlerEnv,
   handleDesk,
   isDeskPath,
+  PAIRING_COOKIE,
   SESSION_COOKIE,
 } from "../src/server/http/desk.ts";
 import type { McpEnv } from "../src/server/mcp/handler.ts";
@@ -94,7 +95,7 @@ describe("the desk origin", () => {
     expect(isDeskRequest(new Request(`${DESK}/desk`), { ...deskEnv, DESK_HOSTNAME: "" })).toBe(
       false,
     );
-    for (const path of ["/desk", "/enrol", "/api/desk/desk.claim", "/api/desk"]) {
+    for (const path of ["/desk", "/enrol", "/screen", "/api/desk/desk.claim", "/api/desk"]) {
       expect(isDeskPath(path), path).toBe(true);
     }
     expect(isDeskPath("/desktop")).toBe(false);
@@ -269,5 +270,43 @@ describe("the desk origin", () => {
       | undefined;
     const names = (json?.data.operations ?? []).map((o) => o.name);
     expect(names.filter((n) => n.startsWith("desk.") || n.startsWith("device."))).toEqual([]);
+  });
+});
+
+describe("a screen on the desk origin (stage 83 step 4, ADR 1032)", () => {
+  it("pairs by the code the TV shows: its secret and then its credential are HttpOnly cookies, never in a body", async () => {
+    const screenPage = await handleDesk(new Request(`${DESK}/screen`), deskEnv, page);
+    expect(screenPage.status).toBe(200);
+    const started = await call("screen.pairStart");
+    expect(started.status).toBe(200);
+    const pairing = cookieValue(started, PAIRING_COOKIE) as string;
+    expect(pairing).toBeTruthy();
+    const set = started.headers.getSetCookie().find((c) => c.startsWith(`${PAIRING_COOKIE}=`));
+    expect(set).toMatch(/HttpOnly/);
+    expect(set).toMatch(/Secure/);
+    expect(set).toMatch(/SameSite=Strict/);
+    const body = await started.text();
+    expect(body).not.toContain(pairing);
+    const { code } = (JSON.parse(body) as { data: { code: string } }).data;
+    const waiting = await call("screen.pairPoll", {}, { cookie: `${PAIRING_COOKIE}=${pairing}` });
+    expect(((await waiting.json()) as { data: { state: string } }).data.state).toBe("waiting");
+    await staffOp("screen.pair", { code, name: unique("Gym floor TV") });
+    const polled = await call("screen.pairPoll", {}, { cookie: `${PAIRING_COOKIE}=${pairing}` });
+    const credential = cookieValue(polled, DEVICE_COOKIE) as string;
+    expect(credential).toBeTruthy();
+    expect(await polled.text()).not.toContain(credential);
+    // The pairing cookie is cleared with it.
+    expect(polled.headers.getSetCookie().find((c) => c.startsWith(`${PAIRING_COOKIE}=`))).toMatch(
+      /Max-Age=0/,
+    );
+    const current = await call("screen.current", {}, { cookie: `${DEVICE_COOKIE}=${credential}` });
+    expect(current.status).toBe(200);
+    const answer = (await current.json()) as { data: { showing: unknown }; live?: unknown };
+    expect(answer.data.showing).toBeNull();
+    // A screen's staff calls are not on the desk origin.
+    for (const name of ["screen.show", "screen.list", "screen.pair"]) {
+      const refused = await call(name, {}, { cookie: `${DEVICE_COOKIE}=${credential}` });
+      expect(refused.status, name).toBe(404);
+    }
   });
 });

@@ -252,6 +252,13 @@ export interface ClientProductDefinition {
     app?: MobileApp;
   };
   /**
+   * The TV app, if the repo has one (stage 83 step 6, ADR 1032): an Android TV and Google TV shell
+   * that shows the desk origin's `/screen` full screen. Its app id, its name and the address it
+   * loads are made from this (`tvBuild`, written to the app's `tv.properties` by
+   * `cos client generate`), so none of them is written in the app.
+   */
+  tv?: ClientTv;
+  /**
    * The host's names, when they are not the ones derived from `id` (`clientNames`). With
    * environments, these are the live environment's (the one that keeps `<id>-app`).
    */
@@ -340,6 +347,122 @@ export interface MobileApp {
 export type MobileAppOverride = Partial<
   Pick<MobileApp, "name" | "ids" | "icon" | "splash" | "listing">
 >;
+
+/**
+ * The TV app (stage 83 step 6): a WebView shell on an Android TV or a Google TV, sideloaded over
+ * ADB, never published to a store. It loads `https://<desk hostname>/screen`, where the screen
+ * pairs by a code and then shows what it is set to (ADR 1032). The desk hostname is `desk.` before
+ * the environment's own hostname (as `cos deploy` makes it on a custom domain), or `desk` here
+ * when the host's desk is elsewhere (a client of the shared host: `<id>-desk.<domain>`).
+ */
+export interface ClientTv {
+  /** Its folder (`apps/tv-android`). */
+  dir: string;
+  /** The name under its banner on the TV, at most 30 characters. Default: the product's label. */
+  name?: string;
+  /**
+   * The Android package name, reverse-domain. Never change it once a TV has the app: another id is
+   * another app beside it, paired again.
+   */
+  ids: { android: string };
+  /** The desk hostname, for a product that declares no environments. */
+  desk?: string;
+  /**
+   * What each environment's TV app changes: a staging TV app installs beside the live one with
+   * its own name and id, and loads that environment's desk.
+   */
+  environments?: Record<string, { name?: string; ids?: { android: string }; desk?: string }>;
+}
+
+/** The TV app's build for one environment: what `tv.properties` and `cos app check` read. */
+export interface TvBuild {
+  /** The environment it shows; `live` for a product that declares none. */
+  environment: string;
+  name: string;
+  ids: { android: string };
+  /** `https://<desk hostname>/screen`, or null when product.ts gives no hostname to derive it. */
+  url: string | null;
+}
+
+/** A hostname: labels of letters, digits and hyphens, at least two. */
+const HOSTNAME =
+  /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+
+/**
+ * The TV app's build for an environment (stage 83 step 6). `environment` is required when
+ * product.ts declares environments, and refused when it declares none, as `appBuild` does.
+ * Throws when the product has no TV app.
+ */
+export function tvBuild(product: ClientProductDefinition, environment?: string): TvBuild {
+  const tv = product.tv;
+  if (!tv) throw new Error(`product ${product.id} has no TV app`);
+  const envs = environmentNames(product);
+  if (envs.length && (!environment || !envs.includes(environment))) {
+    throw new Error(
+      `product ${product.id}: name the TV app's environment (${envs.join(", ")}), as COS_ENV or --env${environment ? `; it has no ${environment}` : ""}`,
+    );
+  }
+  if (!envs.length && environment && environment !== LIVE_ENVIRONMENT) {
+    throw new Error(
+      `product ${product.id} declares no environments, so there is no ${environment}`,
+    );
+  }
+  const own = envs.length ? tv.environments?.[environment as string] : undefined;
+  const hostname = envs.length
+    ? product.environments?.[environment as string]?.hostname
+    : undefined;
+  const desk = (envs.length ? own?.desk : tv.desk) ?? (hostname ? `desk.${hostname}` : null);
+  return {
+    environment: envs.length ? (environment as string) : LIVE_ENVIRONMENT,
+    name: own?.name ?? tv.name ?? product.label,
+    ids: own?.ids ?? tv.ids,
+    url: desk ? `https://${desk}/screen` : null,
+  };
+}
+
+/** The first problem with the TV app's entry, or null (checked by defineClientProduct). */
+function tvProblem(definition: ClientProductDefinition): string | null {
+  const tv = definition.tv;
+  if (!tv) return null;
+  if (!tv.dir?.trim() || tv.dir.startsWith("/") || tv.dir.split("/").includes("..")) {
+    return "tv.dir is the TV app's folder in the repo (apps/tv-android)";
+  }
+  const envs = environmentNames(definition);
+  if (envs.length && tv.desk !== undefined) {
+    return "tv.desk is for a product without environments: give environments.<name>.desk in tv instead";
+  }
+  for (const env of Object.keys(tv.environments ?? {})) {
+    if (!envs.includes(env)) {
+      return envs.length
+        ? `tv.environments.${env} is not one of product.ts's environments (${envs.join(", ")})`
+        : `tv.environments.${env}: product.ts declares no environments`;
+    }
+  }
+  const seen = new Map<string, string>();
+  for (const env of envs.length ? envs : [undefined]) {
+    const where = env ? `environment ${env}` : "the TV app";
+    const build = tvBuild(definition, env);
+    if (!build.name.trim() || build.name.length > APP_NAME_MAX) {
+      return `${where}: the TV app's name must be 1 to ${APP_NAME_MAX} characters`;
+    }
+    if (!ANDROID_ID.test(build.ids?.android ?? "")) {
+      return `${where}: the TV app's id ${JSON.stringify(build.ids?.android)} is not reverse-domain with letters, digits and underscores (com.example.tv)`;
+    }
+    const desk = env ? tv.environments?.[env]?.desk : tv.desk;
+    if (desk !== undefined && !HOSTNAME.test(desk)) {
+      return `${where}: the TV app's desk ${JSON.stringify(desk)} is not a hostname (desk.example.com)`;
+    }
+    // Each environment's TV app installs beside the others, and is not the phone app.
+    const other = seen.get(build.ids.android);
+    if (other) return `${other} and ${where} have the same TV app id ${build.ids.android}`;
+    seen.set(build.ids.android, where);
+    const phone = definition.mobile?.app ? appBuild(definition, env).store?.ids.android : undefined;
+    if (phone === build.ids.android) {
+      return `${where}: the TV app's id ${phone} is the phone app's: give the TV app its own (${phone}.tv)`;
+    }
+  }
+  return null;
+}
 
 /** One build of the mobile app, for one environment: what its app config and its checks read. */
 export interface AppBuild {
@@ -788,7 +911,7 @@ export function defineClientProduct(definition: ClientProductDefinition): Client
       fail(`environments.${env}.location is none or a location hint (${hints})`);
     }
   }
-  const appProblem = mobileAppProblem(definition);
+  const appProblem = mobileAppProblem(definition) ?? tvProblem(definition);
   if (appProblem) fail(appProblem);
   if (definition.environments?.[LIVE_ENVIRONMENT]?.live === false) {
     fail("the live environment cannot be marked live: false");

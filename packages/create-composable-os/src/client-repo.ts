@@ -9,7 +9,15 @@
 //   cos upgrade            (in a client repo) moves product.ts to a newer platform version
 //   cos add <block>, cos diff <block>   (blocks.ts)
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -49,7 +57,7 @@ import {
   toBase64,
 } from "@composable-os/release";
 import type { ExtensionManifest } from "@composable-os/sdk";
-import { writeBrand } from "./app.ts";
+import { writeBrand, writeTvProperties } from "./app.ts";
 import { lineDiff } from "./diff.ts";
 import { HOST_MODULES, recordHostModules, STATE_FILE, upgradeHostModules } from "./host-modules.ts";
 import type { Io } from "./io.ts";
@@ -360,6 +368,9 @@ export async function generateClients(
   const brand =
     product.mobile && existsSync(join(root, product.mobile.dir)) ? writeBrand(root, product) : null;
   if (brand) written.push(brand);
+  // The TV app's id, name and screen address from product.ts (stage 83 step 6).
+  const tv = writeTvProperties(root, product);
+  if (tv) written.push(tv);
   return written;
 }
 
@@ -451,12 +462,19 @@ function appPackage(text: string, name: string, version: string): string {
   return `${JSON.stringify(pkg, null, 2)}\n`;
 }
 
-/** The template's files as this repo has them: path → text. */
-export function templateFiles(kit: ClientKit, values: Values): Map<string, string> {
-  const files = new Map<string, string>();
+/** Template files kept as their bytes, never read as text: pictures and the Gradle wrapper. */
+const BINARY = /\.(jar|png|jpe?g|webp|gif|ico)$/i;
+
+/** The template's files as this repo has them: path → text (or bytes, for a binary file). */
+export function templateFiles(kit: ClientKit, values: Values): Map<string, string | Uint8Array> {
+  const files = new Map<string, string | Uint8Array>();
   for (const [path, bytes] of kit) {
     if (!path.startsWith(KIT.template)) continue;
     let rel = path.slice(KIT.template.length);
+    if (BINARY.test(rel)) {
+      files.set(rel, bytes);
+      continue;
+    }
     let text = decode(bytes);
     if (/(^|\/)src\/client\/customer\.ts$/.test(rel)) continue; // generated for this product
     if (rel.endsWith(".template")) {
@@ -487,6 +505,28 @@ function slug(name: string): string {
 
 /** The template's workflow that builds the app and sends it to the stores' testing tracks. */
 const APP_WORKFLOW = ".github/workflows/app.yml";
+
+/** The template's TV app (stage 83 step 6), copied by `cos create --with-tv`. */
+const TV_DIR = "apps/tv-android";
+
+/**
+ * What `cos create --with-tv` adds to product.ts: the TV app, with an id to make the company's own
+ * (`cos app check` refuses the template's `com.example`).
+ */
+function tvEntry(id: string): string {
+  const segment = id.replace(/-/g, "_").replace(/^(\d)/, "app$1");
+  return `  // The TV app (stage 83 step 6): an Android TV or Google TV shell showing the host's desk at
+  // /screen, paired by a code. Give it the company's own id before a TV has it (never changed
+  // after), then \`pnpm cos app check\`. A staging TV app beside the live one:
+  // tv.environments.staging: { name, ids }. \`pnpm tv:build\` and \`pnpm tv:install\` (its README).
+  tv: { dir: "${TV_DIR}", ids: { android: "com.example.${segment}.tv" } },`;
+}
+
+/** The root scripts the TV app adds: its build and its install over ADB. */
+const TV_SCRIPTS = {
+  "tv:build": `node ${TV_DIR}/tv.mjs build`,
+  "tv:install": `node ${TV_DIR}/tv.mjs install`,
+};
 
 /** What `cos create --with-mobile` adds to product.ts: the app, and its identity to fill in. */
 const MOBILE_ENTRY = `  mobile: {
@@ -548,6 +588,19 @@ export async function create(argv: string[], flags: Flags, deps: Deps): Promise<
   // the web app.
   for (const path of [...files.keys()])
     if (!mobile && (path.startsWith("apps/mobile/") || path === APP_WORKFLOW)) files.delete(path);
+  // The TV app is optional too (--with-tv): its folder, its entry in product.ts and its scripts.
+  const tv = Boolean(flags["with-tv"]);
+  for (const path of [...files.keys()])
+    if (!tv && path.startsWith(`${TV_DIR}/`)) files.delete(path);
+  if (tv) {
+    const product = files.get("product.ts") as string;
+    files.set("product.ts", product.replace(/(\n\s*web: \{[^\n]*\},)/, `$1\n${tvEntry(id)}`));
+    const pkg = JSON.parse(files.get("package.json") as string) as {
+      scripts: Record<string, string>;
+    };
+    pkg.scripts = { ...pkg.scripts, ...TV_SCRIPTS };
+    files.set("package.json", `${JSON.stringify(pkg, null, 2)}\n`);
+  }
   if (mobile) {
     const product = files.get("product.ts") as string;
     files.set("product.ts", product.replace(/(\n\s*web: \{[^\n]*\},)/, `$1\n${MOBILE_ENTRY}`));
@@ -556,6 +609,8 @@ export async function create(argv: string[], flags: Flags, deps: Deps): Promise<
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
+  // The Gradle wrapper runs as `./gradlew` (the kit keeps no file modes).
+  if (tv) chmodSync(join(root, TV_DIR, "gradlew"), 0o755);
   const skills = writeSkills(root, kit);
   const product = await loadClientProduct(root);
   // The mobile app's Account tab is My account's native shell (stage 48 criterion 12): copied

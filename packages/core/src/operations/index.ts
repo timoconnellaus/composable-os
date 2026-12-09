@@ -110,6 +110,7 @@ import { roomsOperations } from "./rooms.ts";
 import { routineOperations } from "./routine.ts";
 import { routineMailOperations } from "./routine-mail.ts";
 import { savedReplyOperations } from "./saved-reply.ts";
+import { screenDeviceOperations } from "./screen.ts";
 import { screenVersionOperations } from "./screen-versions.ts";
 import { screenOperations } from "./screens.ts";
 import { searchOperations } from "./search.ts";
@@ -227,6 +228,7 @@ export const coreOperations = [
   ...customerSettingsOperations,
   ...routineMailOperations,
   ...deviceOperations,
+  ...screenDeviceOperations,
   ...deviceSessionOperations,
   ...customerOperations,
   ...meOperations,
