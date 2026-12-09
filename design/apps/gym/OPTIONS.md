@@ -66,7 +66,7 @@ undo is the way back (U18).
 
 ## Programs
 
-The designs are in `../gym-programs.figcraft` (pages Options and Programs), the pictures in
+The designs are in `../gym.figcraft` (page Programs, sections Staff and Options), the pictures in
 `programs/`, and the research in `programs-research.md`.
 
 ### The builder

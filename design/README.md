@@ -257,6 +257,10 @@ one for each flow, stay beside them until the owner removes them.
 - An empty period keeps its way out: an empty week still has "Previous week" and "Next week".
 - A row the reader can act on shows the action ("Book" on a class with places). The selected tab is
   the view the screen shows.
+- The slices in the top bar fit the width at every size. On a phone the strip shows the slices that
+  fit and "More" for the rest; on the desktop the search narrows before a name is cut.
+- A mark that only says "done" or "written" is neutral (`muted-foreground`). `attention` is kept
+  for what needs someone's attention, and `primary` for what is open or selected.
 - A product's shell is one component set on its Components page, with a desktop and a phone variant:
   `Trade shell` and `Gym shell` wrap the library's `SliceShell`, and `Trade app` and `Gym member app`
   are the phone apps' frames. A slice's menu and a place's tabs are sets beside it (`Trade shell
