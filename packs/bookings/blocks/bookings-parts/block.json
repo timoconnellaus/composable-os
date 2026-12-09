@@ -1,0 +1,9 @@
+{
+  "name": "bookings-parts",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [],
+  "files": ["website-page.tsx", "LICENSE"],
+  "dependsOn": ["ui-utils"],
+  "packages": {}
+}
