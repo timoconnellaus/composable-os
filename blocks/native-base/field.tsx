@@ -23,7 +23,7 @@ export function Field({
 
 const styles = StyleSheet.create({
   field: { gap: theme.space.xs },
-  label: { fontSize: theme.font.small, color: theme.color.muted },
+  label: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
   input: {
     minHeight: 44,
     borderWidth: 1,
@@ -32,7 +32,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space.sm + 4,
     fontSize: theme.font.body,
     color: theme.color.text,
+    fontFamily: theme.font.family,
   },
   invalid: { borderColor: theme.color.danger },
-  error: { fontSize: theme.font.small, color: theme.color.dangerText },
+  error: {
+    fontSize: theme.font.small,
+    color: theme.color.dangerText,
+    fontFamily: theme.font.family,
+  },
 });

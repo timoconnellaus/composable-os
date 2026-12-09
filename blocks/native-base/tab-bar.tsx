@@ -73,6 +73,6 @@ const styles = StyleSheet.create({
     paddingVertical: theme.space.xs + 2,
     paddingHorizontal: theme.space.xs,
   },
-  label: { fontSize: theme.font.small, color: theme.color.muted },
-  current: { color: theme.color.primary, fontWeight: "600" },
+  label: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
+  current: { color: theme.color.primary, fontFamily: theme.font.family, fontWeight: "600" },
 });

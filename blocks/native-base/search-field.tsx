@@ -62,5 +62,6 @@ const styles = StyleSheet.create({
     minHeight: theme.target,
     fontSize: theme.font.body,
     color: theme.color.text,
+    fontFamily: theme.font.family,
   },
 });

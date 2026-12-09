@@ -25,6 +25,7 @@ const styles = StyleSheet.create({
     fontSize: theme.font.title,
     fontWeight: "600",
     color: theme.color.text,
+    fontFamily: theme.font.family,
     marginBottom: theme.space.md,
   },
   body: { gap: theme.space.md },

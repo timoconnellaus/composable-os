@@ -1,0 +1,186 @@
+# design/
+
+The screens of every app, drawn in [FigCraft](https://storyteller.ai) before they are built
+(the owner, 2026-12-08; the plan is `.kim/plans/2026-12-07-design-up-front-in-figcraft.md`).
+A frame the owner has agreed is the design its screen must match (U33 in
+[`docs/ui-rules.md`](../docs/ui-rules.md), ADR 1120).
+
+| Here | What it holds |
+| --- | --- |
+| `library.figcraft` | The theme, every shared part of [`packages/ui`](../packages/ui/README.md) and the staff app's own frame and pattern parts as components, published as a FigCraft library. Pages: Foundations, Components, App shell, Patterns, Components · Dark |
+| `library-native.figcraft` | The phone apps' library ("Composable OS native library"): the theme, the native base parts (`packages/blocks/native-base`: Text, Button, Row, List, Field, DatePickerField, EmptyState, Tab, TabBar, Screen, Sheet) and, on Patterns, the Tradies phone app's designed-not-built parts. Map and run holds the map and the run's parts (`MapBase`, `VanMarker`, `StopPin`, `DepotMarker`, `PullUpSheet`, `MessageDraft`, `RunStop`, `DriveLeg`, `StripCard`), coloured by the collection `Map`, whose route follows the theme's `primary`. Pages: Foundations, Components, Patterns, Device, Dark, Map and run |
+| `figcraft.connect.json`, `figcraft.native.connect.json` | Each component's link to its code (code connect), exported from `library.figcraft` and from `library-native.figcraft` |
+| `apps/<product>/<app>/_shell.figcraft` | A product's own frame, filled once and published as a library: `apps/trade/staff/_shell` ("Trade shell", the slices) and `apps/trade/mobile/_shell` ("Trade mobile shell", the phone app's tabs by role) |
+| `check.mjs` | Fails when two top-level layers on a page overlap |
+| `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/trade/mobile/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
+
+## Rules
+
+- **A screen is drawn from the library's components,** as instances, never from shapes that look
+  like them. A part the library lacks is added to `packages/ui` and to the library in the same
+  PR; it is not drawn once in a screen.
+- **Colours are the theme's variables** (collection Theme, in the modes of the product's theme),
+  never a hex value. Text is Inter, the font every app screen ships.
+- **A part in `packages/ui` and its component here change together.** A PR that adds or changes a
+  shared part (a variant, a size, a state, a new export) changes its component, its code link and
+  `figcraft.connect.json`, and publishes the library again.
+- **Inside the library** a part that holds another part holds an instance of it. A component's
+  `state` is hover, focus and the like; what the code takes as a prop (`disabled`, `invalid`,
+  `checked`, `pressed`) is its own true/false property, so the linked code follows it.
+- **A frame is drawn at the widths its screen is used at** (1280 and 390 for a staff screen, 390
+  for a phone app), with real, plain words from the product, and no text that explains the screen.
+- **One file per screen or flow,** named for it. A `.figcraft` file is a zip that git cannot merge, so two
+  pieces of work never share a file. Its agreed frames are exported beside it as
+  `<flow>/<frame>.png`.
+- **Words in a design follow the wording rules** (U38 to U42 in `docs/ui-rules.md`) and pass the
+  `avoid-ai-writing` skill before the design is shown: labels, headings, sample messages and the
+  words on a site's page alike.
+- **Nothing on a page overlaps.** A frame or a component set that gains variants grows, and can
+  cover its neighbour (the Tradies shell's phone set sat over its desktop set, 2026-12-08). Run
+  `node design/check.mjs` before committing a design: it fails on any two top-level layers that
+  overlap.
+- **A row shows where its item is up to; it carries a button only when the row itself shows
+  everything the button will do** ("Mark sent" on a packed order). Anything that says something to
+  a person, or needs what happened earlier to judge, is done from the opened item: it shows what
+  has been said and done, with the next step prepared (`MessageDraft`) and sent in one press (the
+  owner, 2026-12-08). `WorkRow` has no action unless `hasAction` is set. Its `name` is the field that
+  names the row and never shortens; its `line` shortens first (U48). On a desktop the opened
+  item sits beside its list (`ListAndItem`); on a phone it is its own page. A flow that uses
+  `ListAndItem` has a frame with nothing open (`listWidth=full`) and a frame for an empty list (U47).
+- **A text layer that is a label is named by its message key** (`trade.<screen>.<what>`), so its
+  words are checked alone before the screen is built (U38).
+- **A product's designs share one cast and one model,** written in the product's README
+  ([`apps/trade/README.md`](apps/trade/README.md)): the same person, part, number, date and word
+  in every file, office and phone (U13).
+- **The owner agrees a frame before its screen is built.** One issue per screen or flow links the
+  frame and its picture, and a screen's issue waits for that. He passes the built screen in a
+  `kim review`, checked against the frame.
+
+## A product's theme
+
+A product's theme is a pair of modes in each library's theme collection, named for the product:
+`Tradies Light` and `Tradies Dark` in `Theme` (`library.figcraft`) and in `Native theme`
+(`library-native.figcraft`). `Light` and `Dark` are the default theme, which a product without
+its own theme uses. The Foundations page shows each mode's colours.
+
+- **A new product's theme:** `variable.addMode {collection: "Theme", name: "<Product> Light", from: "Light"}`
+  and the same for Dark, then `variable.set` with `mode` for each value the theme changes. A
+  variable the theme does not set keeps the default theme's value. Do the same in `Native theme`,
+  then publish both libraries.
+- **A file takes its product's theme on each page:** `page.select`, then
+  `library.setVariableMode {library, collection: "Theme", mode: "Tradies Light"}` (a phone app's
+  file: `Native theme`). Every component on the page follows. A dark frame is set to
+  `Tradies Dark` by its id. No layer is coloured by hand for a theme.
+- **Text on the brand colour** is `primary-foreground` (`onPrimary` in the phone apps) and must
+  reach 4.5 to 1 on `primary`. A brand colour too light for words on white (the Tradies yellow is
+  1.2 to 1) is a fill or a mark only: links, the radio dot and a ticked box's edge take
+  `primary-ink`, which such a theme sets to its ink.
+- **The frame of the app** has its own variables, so a theme can darken it and leave the page
+  light: `sidebar-*` and `sidebar-current` (the bar beside the open place), `topbar-*` and
+  `slice-current` (the line under the open slice), and in the phone apps `chrome`, `chromeText`,
+  `chromeMuted`, `chromeBorder` and `chromeCurrent` for the tab bar. In the default theme they
+  point at `background`, `foreground` and the rest. A phone app's shell binds its
+  `HomeIndicator` to `chrome` and `chromeText`.
+- **The dot beside a slice** is `attention`: the slice has something waiting. The warning box takes
+  `warning-bg`, `warning-border` and `warning-foreground`. A screen has one warning colour (U49),
+  the `destructive` red, and it marks one fact once: the row that needs the person. The dot is a
+  different fact from the row's mark, so a theme with one warning colour does not draw it in that
+  colour.
+- **A theme changes only what is bound to a variable.** Corner sizes and font weights are fixed
+  numbers in the components. A theme that needs to change one first binds it to a variable in
+  the library, with the default theme's value unchanged.
+- **The gym product's staff theme** is `Gym Light` and `Gym Dark`: a deep navy frame (`#0b1437`),
+  acid lime (`#c4f23a`, words on it navy) for the main action, and lavender (`#b8b5ff`) as the second
+  colour. Its `attention` is the lavender.
+- **A client's brand** is a pair of modes too, named for the client: `Ghetto Movement Light` and
+  `Ghetto Movement Dark` are the first gym's, used by its member app and website. The staff app
+  never takes a client's brand. The gym themes are described in `apps/gym/README.md`.
+- **A theme is more than colours.** It also sets the face, weight and case of a title and the corner
+  of a button: `heading-family`, `heading-weight`, `heading-case` and `button-radius` in `Theme`;
+  `headingFamily`, `headingWeight`, `headingCase` and `buttonRadius` in `Native theme`. `buttonBorder`
+  is the outline of a quiet phone button and `primaryText` is the brand's colour for words.
+- **The Tradies theme** is hi-vis yellow (`#ddf924`, words on it `#171613`) on a charcoal sidebar,
+  top bar and tab bar (`#171613`, in dark `#070604`), with warm greys. Its `attention` is its brand
+  yellow, so red is left to the row.
+
+## Working on a file
+
+Agents work headless with FigCraft's CLI (`/Applications/FigCraft.app/Contents/MacOS/figcraft-cli`)
+or its MCP server; the owner watches by keeping the file open in FigCraft, which reloads it on
+each save. Do not save over a file while he has unsaved changes in it.
+
+```sh
+figcraft-cli commands                               # every command and its parameters
+figcraft-cli info design/library.figcraft           # pages, frames, counts
+figcraft-cli run script.json --in f.figcraft --out f.figcraft --in-place
+figcraft-cli render f.figcraft -o page.png --page Components
+figcraft-cli mcp --automation-read-root . --automation-write-root design
+```
+
+A script is a JSON array of `{"command", "params"}`, run as one step that either all happens or
+not at all; each step prints its result (a created layer's id) as a line of JSON.
+
+- A new app file adds the library first: `library.add {path: "design/library.figcraft"}`, then
+  `library.place` or `library.import` for each component, and `library.setVariableMode` for dark.
+- After a change to the library: `codeConnect.export {path: "design/figcraft.connect.json"}` and
+  `library.publish`. App files take the change with `library.acceptUpdates`. A product's shell
+  file takes it first and is published again, then every flow file. The native library exports
+  to `design/figcraft.native.connect.json`; other files use its component, property and slot
+  names, so those stay as they are.
+- A library is found by its path from the file that uses it: work on a design file where it is,
+  never on a copy in another folder.
+- A frame's picture: `file.export {ids, format: "png", scale: 2, path}`.
+
+A staff screen starts from the shell (page App shell), then fills its slots:
+
+- `library.place {library: "Composable OS library", component: "Shell / desktop"}` (1280) or
+  `Shell / phone` (390): after `library.add`, the library is named by its name, not its path. Its nested `AppSidebar`,
+  `AppHeader` and `PlaceTabs` are exposed: find each by name with `node.get {outline: true}`.
+- The menu: `instance.slotInsert {id: <the AppSidebar instance>, slot: "menu", component: <SidebarMenuButton>, replace: true}`
+  for the first entry, without `replace` for the rest; then `instance.setProperties`
+  (`label`, `isActive`, `badge`), `sizingH: "fill"`, and `instance.swap` on its `content/icon` for
+  the icon (`library.import` gives the local component an insert or a swap takes).
+- The page: `instance.slotInsert {id: <the shell>, slot: "page", component: <PageHeader>, replace: true}`,
+  then the body as a frame made with `parent` set to the slot's `page` frame.
+- The parts of a list, a record page, Today, tasks and the roster week are on the page Patterns.
+- **A product with slices** (ADR 1080, stage 86; drawn from PR #650, not on main yet) starts from
+  `Shell / desktop · slices` and `Shell / phone · slices` instead: the nested `TopBar` holds the
+  business's name and `SliceLinks` (its `links` slot takes `SliceLink`s), the nested
+  `SliceSidebar` takes the open slice's menu in `menu` and the places across the business in
+  `across`. A product fills them once in its own shell file and publishes it as a library
+  (`apps/trade/staff/_shell.figcraft`, "Trade shell": see [`apps/trade/README.md`](apps/trade/README.md)).
+- The queue, board and record parts designed on 2026-12-08 and not built yet (`Queue`,
+  `QueueGroup`, `WorkRow`, `RowAction`, `ItemSheet`, `PartyCard`, `StatusStep`,
+  `TimelineEntry`, `SpendingLimit`, `BoardColumn`, `BoardCard`, `TextMessage`, `MessageDraft`,
+  `Photo`, `MoneyLine`, `Paper`, `PaperHead`, `PaperText`) are on Patterns too, with the
+  schedule's parts (`VisitChip` for a week's cell, `VisitBlock`, `DriveSegment`, `DayNote`,
+  `HourRow` and `NowLine` for a day by the clock, `RunHead`, `PersonBand`, `DayHead`, `ToldCard`
+  for who a change tells and in what words, `OptionCard` for a choice with its reason),
+  `ListAndItem` (a list with one item open beside it: slots `list` and `item`; `listWidth=full`
+  is the list alone, for nothing open and for an empty list), `PaneHeading`
+  and `DataTableNumberCell`.
+- **A phone app's screen** starts from its product's shell (`Trade app` of "Trade mobile shell",
+  with `role` and `tab`), and takes its parts from the native library. A phone frame is 390 wide,
+  exported at scale 2.
+  `Sheet` and `Dialog` take their body in a `content` slot (`Dialog`: with `hasContent`).
+
+Things the CLI does that are easy to trip on:
+
+- A text bound to a property is changed with `instance.setProperties`, never `characters`: a
+  `characters` change inside a nested instance is lost in a file that uses the library.
+- A frame with a child that fills its height does not hug: give the child a fixed height, or
+  make it `absolute` with a `scale` constraint, then set `sizingV: "hug"` again.
+- A variant added with `component.addVariant` lands on its source's grid cell: give it a
+  `gridRow` and `gridColumn` of its own.
+
+- A frame or component is made with a white fill and clipping; pass `fill: null` and
+  `clip: false` where it should have neither.
+- `fill` and `stroke` take `{"$var": "primary"}`. A see-through colour is its own variable
+  (`ring-50`, `destructive-20`), because a bound colour takes no opacity.
+- An effect's `offset` is `[x, y]`. A shadow or ring shows only on a layer that clips and has a
+  fill (bind it to `transparent`).
+- `instance.create` needs `x` and `y`. An instance cannot change an icon's shape: swap the icon
+  component instead.
+- In a code link's template, `attr={prop}` writes `attr="value"`, and `{prop ? "a" : "b"}` writes
+  one of two pieces of text (no double quotes inside them, no comparisons; `false` is false).
+- FigCraft's dark theme draws a section dark whatever its fill, so the pages use frames.

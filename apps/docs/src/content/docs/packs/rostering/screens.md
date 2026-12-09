@@ -115,7 +115,7 @@ Web. The regular week (stage 45 step 7), for someone who rosters: every class se
 
 Web. Pay (stage 45 step 7), for someone who handles pay, a person only: the pay periods, who is counted and how, a period's hours and shifts per person and kind of work with each shift's evidence (its class list taken, by whom, flagged when not by its person), locking a period that has ended, reopening one with why, and its CSV for payroll. [The block](/reference/blocks/rostering-pay/).
 
-<img class="cos-screen" src="/screens/rostering-pay.png" alt="rostering-pay, drawn with dummy data" width="900" height="1310" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-pay.png" alt="rostering-pay, drawn with dummy data" width="900" height="830" loading="lazy" decoding="async" />
 
 ### rostering-qualifications
 
@@ -127,4 +127,4 @@ Web. Qualifications (stage 45 step 7), for someone who rosters: people down, kin
 
 Web. The roster week (stage 45 step 7): a week grid, days across on a wide screen and one under another on a phone, each day's shifts in order of start with the kind of work, the place and who is on it; shifts with nobody on them marked, my own highlighted, an open offer shown. [The block](/reference/blocks/rostering-week/).
 
-<img class="cos-screen" src="/screens/rostering-week.png" alt="rostering-week, drawn with dummy data" width="1440" height="1004" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-week.png" alt="rostering-week, drawn with dummy data" width="1440" height="988" loading="lazy" decoding="async" />

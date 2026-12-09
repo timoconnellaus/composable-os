@@ -232,8 +232,13 @@ const Run = memo(function Run({
 
 const styles = StyleSheet.create({
   wrap: { gap: theme.space.xs },
-  label: { fontSize: theme.font.small, color: theme.color.muted },
-  hint: { fontSize: theme.font.small, color: theme.color.muted, flexShrink: 1 },
+  label: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
+  hint: {
+    fontSize: theme.font.small,
+    color: theme.color.muted,
+    fontFamily: theme.font.family,
+    flexShrink: 1,
+  },
   pad: {
     width: "100%",
     aspectRatio: 2.5,
@@ -266,5 +271,9 @@ const styles = StyleSheet.create({
     backgroundColor: theme.color.text,
   },
   row: { flexDirection: "row", alignItems: "center", gap: theme.space.sm, flexWrap: "wrap" },
-  error: { fontSize: theme.font.small, color: theme.color.dangerText },
+  error: {
+    fontSize: theme.font.small,
+    color: theme.color.dangerText,
+    fontFamily: theme.font.family,
+  },
 });

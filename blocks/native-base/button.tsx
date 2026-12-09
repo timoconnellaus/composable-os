@@ -66,6 +66,6 @@ const styles = StyleSheet.create({
   off: { opacity: 0.5 },
   label: { fontSize: theme.font.body, fontWeight: "600" },
   largeLabel: { fontSize: theme.font.body + 1 },
-  primaryLabel: { color: theme.color.onPrimary },
-  quietLabel: { color: theme.color.text },
+  primaryLabel: { color: theme.color.onPrimary, fontFamily: theme.font.family },
+  quietLabel: { color: theme.color.text, fontFamily: theme.font.family },
 });

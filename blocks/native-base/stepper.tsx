@@ -115,7 +115,8 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
     color: theme.color.text,
+    fontFamily: theme.font.family,
   },
   largeValue: { fontSize: theme.font.title * 2 },
-  caption: { fontSize: theme.font.small, color: theme.color.muted },
+  caption: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
 });

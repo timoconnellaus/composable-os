@@ -1,0 +1,1742 @@
+{
+  "links": [
+    {
+      "component": "Alert",
+      "importPath": "@composable-os/ui/components/alert",
+      "language": "react",
+      "name": "Alert",
+      "source": "packages/ui/src/components/alert.tsx",
+      "template": "<Alert variant={variant}>{icon ? \"<CircleAlertIcon />\" : \"\"}<AlertTitle>{title}</AlertTitle><AlertDescription>{description}</AlertDescription></Alert>"
+    },
+    {
+      "component": "AlertDialog",
+      "importPath": "@composable-os/ui/components/alert-dialog",
+      "language": "react",
+      "name": "AlertDialogContent",
+      "source": "packages/ui/src/components/alert-dialog.tsx",
+      "template": "<AlertDialogContent size={size}>\n  <AlertDialogHeader>\n    <AlertDialogTitle>{title}</AlertDialogTitle>\n    <AlertDialogDescription>{description}</AlertDialogDescription>\n  </AlertDialogHeader>\n  <AlertDialogFooter>\n    <AlertDialogCancel>Keep it</AlertDialogCancel>\n    <AlertDialogAction variant={action}>Continue</AlertDialogAction>\n  </AlertDialogFooter>\n</AlertDialogContent>"
+    },
+    {
+      "component": "AlertDialogMedia",
+      "importPath": "@composable-os/ui/components/alert-dialog",
+      "language": "react",
+      "name": "AlertDialogMedia",
+      "source": "packages/ui/src/components/alert-dialog.tsx",
+      "template": "<AlertDialogMedia><Trash2Icon /></AlertDialogMedia>"
+    },
+    {
+      "component": "AppHeader",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "AppHeader",
+      "notes": "Not exported: the header FullLayout draws.",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<AppHeader />"
+    },
+    {
+      "component": "AppSidebar",
+      "importPath": "#/components/app-sidebar",
+      "language": "react",
+      "name": "AppSidebar",
+      "notes": "The menu is the caller's places (places.mine); each entry is a SidebarMenuButton.",
+      "source": "apps/app/src/components/app-sidebar.tsx",
+      "template": "<AppSidebar />"
+    },
+    {
+      "component": "AppSidebar / phone",
+      "importPath": "#/components/app-sidebar",
+      "language": "react",
+      "name": "AppSidebar",
+      "notes": "Under 768px the Sidebar is a Sheet from the left, 18rem wide; entries are 44px.",
+      "source": "apps/app/src/components/app-sidebar.tsx",
+      "template": "<AppSidebar />"
+    },
+    {
+      "component": "Avatar",
+      "importPath": "@composable-os/ui/components/avatar",
+      "language": "react",
+      "name": "Avatar",
+      "source": "packages/ui/src/components/avatar.tsx",
+      "template": "<Avatar size={size}>{image ? \"<AvatarImage src={src} alt='' />\" : \"\"}<AvatarFallback>…</AvatarFallback>{badge ? \"<AvatarBadge />\" : \"\"}</Avatar>"
+    },
+    {
+      "component": "AvatarBadge",
+      "importPath": "@composable-os/ui/components/avatar",
+      "language": "react",
+      "name": "AvatarBadge",
+      "source": "packages/ui/src/components/avatar.tsx",
+      "template": "<AvatarBadge />"
+    },
+    {
+      "component": "AvatarFallback",
+      "importPath": "@composable-os/ui/components/avatar",
+      "language": "react",
+      "name": "AvatarFallback",
+      "source": "packages/ui/src/components/avatar.tsx",
+      "template": "<AvatarFallback>{initials}</AvatarFallback>"
+    },
+    {
+      "component": "AvatarGroup",
+      "importPath": "@composable-os/ui/components/avatar",
+      "language": "react",
+      "name": "AvatarGroup",
+      "source": "packages/ui/src/components/avatar.tsx",
+      "template": "<AvatarGroup><Avatar size={size}><AvatarFallback>JL</AvatarFallback></Avatar><Avatar size={size}><AvatarFallback>PN</AvatarFallback></Avatar><Avatar size={size}><AvatarFallback>SO</AvatarFallback></Avatar><AvatarGroupCount>+3</AvatarGroupCount></AvatarGroup>"
+    },
+    {
+      "component": "AvatarGroupCount",
+      "importPath": "@composable-os/ui/components/avatar",
+      "language": "react",
+      "name": "AvatarGroupCount",
+      "source": "packages/ui/src/components/avatar.tsx",
+      "template": "<AvatarGroupCount>{count}</AvatarGroupCount>"
+    },
+    {
+      "component": "AvatarImage",
+      "importPath": "@composable-os/ui/components/avatar",
+      "language": "react",
+      "name": "AvatarImage",
+      "source": "packages/ui/src/components/avatar.tsx",
+      "template": "<AvatarImage src={src} alt=\"\" />"
+    },
+    {
+      "component": "Badge",
+      "importPath": "@composable-os/ui/components/badge",
+      "language": "react",
+      "name": "Badge",
+      "source": "packages/ui/src/components/badge.tsx",
+      "template": "<Badge variant={variant}>{label}</Badge>"
+    },
+    {
+      "component": "Button",
+      "importPath": "@composable-os/ui/components/button",
+      "language": "react",
+      "name": "Button",
+      "source": "packages/ui/src/components/button.tsx",
+      "template": "<Button variant={variant} size={size}{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"}>{icon ? \"<PlusIcon />\" : \"\"}{label}{hasDetail ? \"<span className='pl-2 text-muted-foreground'>…</span>\" : \"\"}{iconEnd ? \"<XIcon />\" : \"\"}</Button>"
+    },
+    {
+      "component": "CandidateRow",
+      "importPath": "packs/rostering/blocks/rostering-week/assign",
+      "language": "react",
+      "name": "Assign",
+      "notes": "One person in the assign panel.",
+      "source": "packs/rostering/blocks/rostering-week/assign.tsx",
+      "template": "<Assign rostering={…} shift={shift} … />"
+    },
+    {
+      "component": "Card",
+      "importPath": "@composable-os/ui/components/card",
+      "language": "react",
+      "name": "Card",
+      "source": "packages/ui/src/components/card.tsx",
+      "template": "<Card><CardHeader><CardTitle>{title}</CardTitle><CardDescription>{description}</CardDescription>{action ? \"<CardAction>…</CardAction>\" : \"\"}</CardHeader><CardContent>…</CardContent>{footer ? \"<CardFooter>…</CardFooter>\" : \"\"}</Card>"
+    },
+    {
+      "component": "ChartContainer",
+      "importPath": "@composable-os/ui/components/chart",
+      "language": "react",
+      "name": "ChartContainer",
+      "source": "packages/ui/src/components/chart.tsx",
+      "template": "<ChartContainer config={{ booked: { label: \"Booked\", color: \"var(--chart-1)\" }, attended: { label: \"Attended\", color: \"var(--chart-2)\" } }}><BarChart data={data}><CartesianGrid vertical={false} /><XAxis dataKey=\"month\" tickLine={false} axisLine={false} tickMargin={10} /><ChartTooltip content={<ChartTooltipContent />} />{legend ? \"<ChartLegend content={<ChartLegendContent />} />\" : \"\"}<Bar dataKey=\"booked\" fill=\"var(--color-booked)\" radius={4} /><Bar dataKey=\"attended\" fill=\"var(--color-attended)\" radius={4} /></BarChart></ChartContainer>"
+    },
+    {
+      "component": "ChartLegendContent",
+      "importPath": "@composable-os/ui/components/chart",
+      "language": "react",
+      "name": "ChartLegendContent",
+      "source": "packages/ui/src/components/chart.tsx",
+      "template": "<ChartLegend verticalAlign={verticalAlign} content={<ChartLegendContent verticalAlign={verticalAlign} />} />"
+    },
+    {
+      "component": "ChartTooltipContent",
+      "importPath": "@composable-os/ui/components/chart",
+      "language": "react",
+      "name": "ChartTooltipContent",
+      "source": "packages/ui/src/components/chart.tsx",
+      "template": "<ChartTooltip content={<ChartTooltipContent indicator={indicator} />} />"
+    },
+    {
+      "component": "Checkbox",
+      "importPath": "@composable-os/ui/components/checkbox",
+      "language": "react",
+      "name": "Checkbox",
+      "source": "packages/ui/src/components/checkbox.tsx",
+      "template": "<Checkbox{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"} />"
+    },
+    {
+      "component": "Command",
+      "importPath": "@composable-os/ui/components/command",
+      "language": "react",
+      "name": "Command",
+      "source": "packages/ui/src/components/command.tsx",
+      "template": "<Command>\n  <CommandInput placeholder=\"Search\" />\n  <CommandList>\n    <CommandGroup heading=\"Suggestions\">\n      <CommandItem><CalendarIcon />Calendar</CommandItem>\n      <CommandItem><UsersIcon />Find a member</CommandItem>\n      <CommandItem><InboxIcon />Inbox</CommandItem>\n    </CommandGroup>\n    <CommandSeparator />\n    <CommandGroup heading=\"Settings\">\n      <CommandItem><UserIcon />Profile<CommandShortcut>⌘P</CommandShortcut></CommandItem>\n      <CommandItem><CreditCardIcon />Billing<CommandShortcut>⌘B</CommandShortcut></CommandItem>\n    </CommandGroup>\n  </CommandList>\n</Command>"
+    },
+    {
+      "component": "CommandDialog",
+      "importPath": "@composable-os/ui/components/command",
+      "language": "react",
+      "name": "CommandDialog",
+      "source": "packages/ui/src/components/command.tsx",
+      "template": "<CommandDialog showCloseButton={closeButton}>\n  <CommandInput placeholder=\"Search\" />\n  <CommandList>\n    <CommandGroup heading=\"Suggestions\">\n      <CommandItem><CalendarIcon />Calendar</CommandItem>\n      <CommandItem><UsersIcon />Find a member</CommandItem>\n      <CommandItem><InboxIcon />Inbox</CommandItem>\n    </CommandGroup>\n    <CommandSeparator />\n    <CommandGroup heading=\"Settings\">\n      <CommandItem><UserIcon />Profile<CommandShortcut>⌘P</CommandShortcut></CommandItem>\n      <CommandItem><CreditCardIcon />Billing<CommandShortcut>⌘B</CommandShortcut></CommandItem>\n    </CommandGroup>\n  </CommandList>\n</CommandDialog>"
+    },
+    {
+      "component": "CommandEmpty",
+      "importPath": "@composable-os/ui/components/command",
+      "language": "react",
+      "name": "CommandEmpty",
+      "source": "packages/ui/src/components/command.tsx",
+      "template": "<CommandEmpty>{label}</CommandEmpty>"
+    },
+    {
+      "component": "CommandGroup",
+      "importPath": "@composable-os/ui/components/command",
+      "language": "react",
+      "name": "CommandGroup",
+      "source": "packages/ui/src/components/command.tsx",
+      "template": "<CommandGroup heading={heading}>\n  <CommandItem>…</CommandItem>\n</CommandGroup>"
+    },
+    {
+      "component": "CommandInput",
+      "importPath": "@composable-os/ui/components/command",
+      "language": "react",
+      "name": "CommandInput",
+      "source": "packages/ui/src/components/command.tsx",
+      "template": "<CommandInput placeholder={placeholder} />"
+    },
+    {
+      "component": "CommandItem",
+      "importPath": "@composable-os/ui/components/command",
+      "language": "react",
+      "name": "CommandItem",
+      "source": "packages/ui/src/components/command.tsx",
+      "template": "<CommandItem{disabled ? \" disabled\" : \"\"}>{icon ? \"<UserIcon />\" : \"\"}{label}{hasDetail ? \"<span className='ml-auto text-xs text-muted-foreground'>…</span>\" : \"\"}{hasShortcut ? \"<CommandShortcut>…</CommandShortcut>\" : \"\"}</CommandItem>"
+    },
+    {
+      "component": "CommandSeparator",
+      "importPath": "@composable-os/ui/components/command",
+      "language": "react",
+      "name": "CommandSeparator",
+      "source": "packages/ui/src/components/command.tsx",
+      "template": "<CommandSeparator />"
+    },
+    {
+      "component": "CommandShortcut",
+      "importPath": "@composable-os/ui/components/command",
+      "language": "react",
+      "name": "CommandShortcut",
+      "source": "packages/ui/src/components/command.tsx",
+      "template": "<CommandShortcut>{label}</CommandShortcut>"
+    },
+    {
+      "component": "CountryPicker",
+      "importPath": "@composable-os/ui/components/place-inputs",
+      "language": "react",
+      "name": "CountryPicker",
+      "source": "packages/ui/src/components/place-inputs.tsx",
+      "template": "<CountryPicker countries={COUNTRY_CODES} value={country} onValueChange={setCountry} businessCountry={businessCountry} />"
+    },
+    {
+      "component": "DataTable",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable object={…} label=\"…\" queryKey={…} fetchPage={…} columns={…} sort={…} onSortChange={…} />"
+    },
+    {
+      "component": "DataTableCell",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "notes": "A cell of DataTable (DefaultCell or a renderCell).",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable … />"
+    },
+    {
+      "component": "DataTableHead",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "notes": "A column heading of DataTable.",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable … />"
+    },
+    {
+      "component": "DataTableRow",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "notes": "A row of DataTable.",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable … />"
+    },
+    {
+      "component": "DayColumn",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "notes": "One day of the roster week.",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
+    },
+    {
+      "component": "DetailItem",
+      "importPath": "#/components/record/details-parts",
+      "language": "react",
+      "name": "Item",
+      "source": "apps/app/src/components/record/details-parts.tsx",
+      "template": "<Item label={label}>{value}</Item>"
+    },
+    {
+      "component": "Dialog",
+      "importPath": "@composable-os/ui/components/dialog",
+      "language": "react",
+      "name": "DialogContent",
+      "source": "packages/ui/src/components/dialog.tsx",
+      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
+    },
+    {
+      "component": "DialogClose",
+      "importPath": "@composable-os/ui/components/dialog",
+      "language": "react",
+      "name": "DialogClose",
+      "notes": "DialogContent draws this button itself (showCloseButton).",
+      "source": "packages/ui/src/components/dialog.tsx",
+      "template": "<DialogClose />"
+    },
+    {
+      "component": "DialogOverlay",
+      "importPath": "@composable-os/ui/components/dialog",
+      "language": "react",
+      "name": "DialogOverlay",
+      "source": "packages/ui/src/components/dialog.tsx",
+      "template": "<DialogOverlay />"
+    },
+    {
+      "component": "DropdownMenu",
+      "importPath": "@composable-os/ui/components/dropdown-menu",
+      "language": "react",
+      "name": "DropdownMenuContent",
+      "source": "packages/ui/src/components/dropdown-menu.tsx",
+      "template": "<DropdownMenuContent>\n  <DropdownMenuLabel>My account</DropdownMenuLabel>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem><UserIcon />Profile<DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuItem><CreditCardIcon />Billing<DropdownMenuShortcut>⌘B</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuCheckboxItem checked>Show archived</DropdownMenuCheckboxItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuSub><DropdownMenuSubTrigger><UsersIcon />Invite people</DropdownMenuSubTrigger></DropdownMenuSub>\n  <DropdownMenuItem disabled><LogOutIcon />Log out<DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem variant=\"destructive\"><Trash2Icon />Delete list</DropdownMenuItem>\n</DropdownMenuContent>"
+    },
+    {
+      "component": "DropdownMenuCheckboxItem",
+      "importPath": "@composable-os/ui/components/dropdown-menu",
+      "language": "react",
+      "name": "DropdownMenuCheckboxItem",
+      "source": "packages/ui/src/components/dropdown-menu.tsx",
+      "template": "<DropdownMenuCheckboxItem{checked ? \" checked\" : \"\"}{disabled ? \" disabled\" : \"\"}>{label}</DropdownMenuCheckboxItem>"
+    },
+    {
+      "component": "DropdownMenuItem",
+      "importPath": "@composable-os/ui/components/dropdown-menu",
+      "language": "react",
+      "name": "DropdownMenuItem",
+      "source": "packages/ui/src/components/dropdown-menu.tsx",
+      "template": "<DropdownMenuItem variant={variant}{disabled ? \" disabled\" : \"\"}>{icon ? \"<UserIcon />\" : \"\"}{label}{hasShortcut ? \"<DropdownMenuShortcut>…</DropdownMenuShortcut>\" : \"\"}</DropdownMenuItem>"
+    },
+    {
+      "component": "DropdownMenuLabel",
+      "importPath": "@composable-os/ui/components/dropdown-menu",
+      "language": "react",
+      "name": "DropdownMenuLabel",
+      "source": "packages/ui/src/components/dropdown-menu.tsx",
+      "template": "<DropdownMenuLabel>{label}</DropdownMenuLabel>"
+    },
+    {
+      "component": "DropdownMenuRadioItem",
+      "importPath": "@composable-os/ui/components/dropdown-menu",
+      "language": "react",
+      "name": "DropdownMenuRadioItem",
+      "source": "packages/ui/src/components/dropdown-menu.tsx",
+      "template": "<DropdownMenuRadioItem value={label}{disabled ? \" disabled\" : \"\"}>{label}</DropdownMenuRadioItem>"
+    },
+    {
+      "component": "DropdownMenuSeparator",
+      "importPath": "@composable-os/ui/components/dropdown-menu",
+      "language": "react",
+      "name": "DropdownMenuSeparator",
+      "source": "packages/ui/src/components/dropdown-menu.tsx",
+      "template": "<DropdownMenuSeparator />"
+    },
+    {
+      "component": "DropdownMenuShortcut",
+      "importPath": "@composable-os/ui/components/dropdown-menu",
+      "language": "react",
+      "name": "DropdownMenuShortcut",
+      "source": "packages/ui/src/components/dropdown-menu.tsx",
+      "template": "<DropdownMenuShortcut>{label}</DropdownMenuShortcut>"
+    },
+    {
+      "component": "DropdownMenuSubTrigger",
+      "importPath": "@composable-os/ui/components/dropdown-menu",
+      "language": "react",
+      "name": "DropdownMenuSubTrigger",
+      "source": "packages/ui/src/components/dropdown-menu.tsx",
+      "template": "<DropdownMenuSubTrigger>{label}</DropdownMenuSubTrigger>"
+    },
+    {
+      "component": "Empty",
+      "importPath": "@composable-os/ui/components/empty",
+      "language": "react",
+      "name": "Empty",
+      "source": "packages/ui/src/components/empty.tsx",
+      "template": "<Empty><EmptyHeader>{media ? \"<EmptyMedia variant='icon'><InboxIcon /></EmptyMedia>\" : \"\"}<EmptyTitle>{title}</EmptyTitle><EmptyDescription>{description}</EmptyDescription></EmptyHeader>{content ? \"<EmptyContent>…</EmptyContent>\" : \"\"}</Empty>"
+    },
+    {
+      "component": "EmptyMedia",
+      "importPath": "@composable-os/ui/components/empty",
+      "language": "react",
+      "name": "EmptyMedia",
+      "source": "packages/ui/src/components/empty.tsx",
+      "template": "<EmptyMedia variant={variant}><InboxIcon /></EmptyMedia>"
+    },
+    {
+      "component": "EmptyState",
+      "importPath": "@composable-os/ui/components/empty-state",
+      "language": "react",
+      "name": "EmptyState",
+      "source": "packages/ui/src/components/empty-state.tsx",
+      "template": "<EmptyState title={title}{has description ? \" description=…\" : \"\"}{action ? \" action=…\" : \"\"} />"
+    },
+    {
+      "component": "ErrorState",
+      "importPath": "#/components/empty-state",
+      "language": "react",
+      "name": "ErrorState",
+      "source": "apps/app/src/components/empty-state.tsx",
+      "template": "<ErrorState title=\"…\" error={error} onRetry={…} />"
+    },
+    {
+      "component": "Field",
+      "importPath": "@composable-os/ui/components/field",
+      "language": "react",
+      "name": "Field",
+      "source": "packages/ui/src/components/field.tsx",
+      "template": "<Field orientation={orientation}{invalid ? \" data-invalid='true'\" : \"\"}>\n  <FieldLabel htmlFor=\"…\">Name</FieldLabel>\n  <Input id=\"…\" />\n  <FieldDescription>What members see on the class.</FieldDescription>\n  <FieldError>Enter a number of seconds.</FieldError>\n</Field>"
+    },
+    {
+      "component": "FieldDescription",
+      "importPath": "@composable-os/ui/components/field",
+      "language": "react",
+      "name": "FieldDescription",
+      "source": "packages/ui/src/components/field.tsx",
+      "template": "<FieldDescription>{description}</FieldDescription>"
+    },
+    {
+      "component": "FieldError",
+      "importPath": "@composable-os/ui/components/field",
+      "language": "react",
+      "name": "FieldError",
+      "source": "packages/ui/src/components/field.tsx",
+      "template": "<FieldError>{error}</FieldError>"
+    },
+    {
+      "component": "FieldLabel",
+      "importPath": "@composable-os/ui/components/field",
+      "language": "react",
+      "name": "FieldLabel",
+      "source": "packages/ui/src/components/field.tsx",
+      "template": "<FieldLabel htmlFor=\"…\">{label}</FieldLabel>"
+    },
+    {
+      "component": "FieldLegend",
+      "importPath": "@composable-os/ui/components/field",
+      "language": "react",
+      "name": "FieldLegend",
+      "source": "packages/ui/src/components/field.tsx",
+      "template": "<FieldLegend variant={variant}>{legend}</FieldLegend>"
+    },
+    {
+      "component": "FieldSeparator",
+      "importPath": "@composable-os/ui/components/field",
+      "language": "react",
+      "name": "FieldSeparator",
+      "source": "packages/ui/src/components/field.tsx",
+      "template": "<FieldSeparator>{label}</FieldSeparator>"
+    },
+    {
+      "component": "FieldSet",
+      "importPath": "@composable-os/ui/components/field",
+      "language": "react",
+      "name": "FieldSet",
+      "source": "packages/ui/src/components/field.tsx",
+      "template": "<FieldSet>\n  <FieldLegend>…</FieldLegend>\n  <FieldGroup>…</FieldGroup>\n</FieldSet>"
+    },
+    {
+      "component": "FieldTitle",
+      "importPath": "@composable-os/ui/components/field",
+      "language": "react",
+      "name": "FieldTitle",
+      "source": "packages/ui/src/components/field.tsx",
+      "template": "<FieldTitle>{title}</FieldTitle>"
+    },
+    {
+      "component": "Input",
+      "importPath": "@composable-os/ui/components/input",
+      "language": "react",
+      "name": "Input",
+      "source": "packages/ui/src/components/input.tsx",
+      "template": "<Input placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+    },
+    {
+      "component": "Item",
+      "importPath": "@composable-os/ui/components/item",
+      "language": "react",
+      "name": "Item",
+      "source": "packages/ui/src/components/item.tsx",
+      "template": "<Item variant={variant} size={size}>{media ? \"<ItemMedia variant='icon'><CalendarIcon /></ItemMedia>\" : \"\"}<ItemContent><ItemTitle>{title}</ItemTitle>{has description ? \"<ItemDescription>…</ItemDescription>\" : \"\"}</ItemContent>{actions ? \"<ItemActions>…</ItemActions>\" : \"\"}</Item>"
+    },
+    {
+      "component": "ItemButton",
+      "importPath": "@composable-os/ui/components/item",
+      "language": "react",
+      "name": "ItemButton",
+      "source": "packages/ui/src/components/item.tsx",
+      "template": "<ItemButton{pressed ? \" aria-pressed\" : \"\"}{disabled ? \" disabled\" : \"\"}><ItemContent><ItemTitle>{title}</ItemTitle>{has description ? \"<ItemDescription>…</ItemDescription>\" : \"\"}</ItemContent>{chevron ? \"<ChevronRightIcon />\" : \"\"}</ItemButton>"
+    },
+    {
+      "component": "ItemMedia",
+      "importPath": "@composable-os/ui/components/item",
+      "language": "react",
+      "name": "ItemMedia",
+      "source": "packages/ui/src/components/item.tsx",
+      "template": "<ItemMedia variant={variant}><CalendarIcon /></ItemMedia>"
+    },
+    {
+      "component": "Kbd",
+      "importPath": "@composable-os/ui/components/kbd",
+      "language": "react",
+      "name": "Kbd",
+      "source": "packages/ui/src/components/kbd.tsx",
+      "template": "<Kbd>{label}</Kbd>"
+    },
+    {
+      "component": "KbdGroup",
+      "importPath": "@composable-os/ui/components/kbd",
+      "language": "react",
+      "name": "KbdGroup",
+      "source": "packages/ui/src/components/kbd.tsx",
+      "template": "<KbdGroup><Kbd>Ctrl</Kbd><Kbd>K</Kbd></KbdGroup>"
+    },
+    {
+      "component": "Label",
+      "importPath": "@composable-os/ui/components/label",
+      "language": "react",
+      "name": "Label",
+      "source": "packages/ui/src/components/label.tsx",
+      "template": "<Label htmlFor=\"…\">{label}</Label>"
+    },
+    {
+      "component": "ListToolbar",
+      "importPath": "#/components/layout/page-layout",
+      "language": "react",
+      "name": "PageLayout",
+      "notes": "The toolbar row of a list page (PageLayout's toolbar prop).",
+      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "template": "toolbar={\n  <>\n    <FilterBuilder … />\n    <div className=\"flex-1\" />\n    <ViewTypeSwitcher info={info} view={view} />\n    <ColumnPicker … />\n  </>\n}"
+    },
+    {
+      "component": "PageCount",
+      "importPath": "#/components/layout/page-layout",
+      "language": "react",
+      "name": "PageCount",
+      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "template": "<PageCount value={value} />"
+    },
+    {
+      "component": "PageHeader",
+      "importPath": "#/components/layout/page-layout",
+      "language": "react",
+      "name": "PageLayout",
+      "notes": "The header region of PageLayout; tabs and toolbar are its tabs and toolbar props.",
+      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "template": "<PageLayout title={title} description={description} actions={…}>\n  …\n</PageLayout>"
+    },
+    {
+      "component": "Picker",
+      "importPath": "@composable-os/ui/components/picker",
+      "language": "react",
+      "name": "Picker",
+      "source": "packages/ui/src/components/picker.tsx",
+      "template": "<Picker label=\"Easier versions\" options={options} value={value} onValueChange={setValue} />"
+    },
+    {
+      "component": "PlaceTabs",
+      "importPath": "#/components/places/place-tabs",
+      "language": "react",
+      "name": "PlaceTabs",
+      "source": "apps/app/src/components/places/place-tabs.tsx",
+      "template": "<PlaceTabs />"
+    },
+    {
+      "component": "Popover",
+      "importPath": "@composable-os/ui/components/popover",
+      "language": "react",
+      "name": "PopoverContent",
+      "source": "packages/ui/src/components/popover.tsx",
+      "template": "<PopoverContent>\n  <PopoverHeader>\n    <PopoverTitle>{title}</PopoverTitle>\n    <PopoverDescription>{description}</PopoverDescription>\n  </PopoverHeader>\n</PopoverContent>"
+    },
+    {
+      "component": "PostcodeInput",
+      "importPath": "@composable-os/ui/components/place-inputs",
+      "language": "react",
+      "name": "PostcodeInput",
+      "source": "packages/ui/src/components/place-inputs.tsx",
+      "template": "<PostcodeInput value={postcode} onValueChange={setPostcode} digits example=\"2000\" problem={problem} />"
+    },
+    {
+      "component": "RadioGroup",
+      "importPath": "@composable-os/ui/components/radio-group",
+      "language": "react",
+      "name": "RadioGroup",
+      "source": "packages/ui/src/components/radio-group.tsx",
+      "template": "<RadioGroup defaultValue=\"card\">\n  <div className=\"flex items-center gap-2\">\n    <RadioGroupItem id=\"pass\" value=\"pass\" />\n    <Label htmlFor=\"pass\">Their pass (2 classes left)</Label>\n  </div>\n</RadioGroup>"
+    },
+    {
+      "component": "RadioGroupItem",
+      "importPath": "@composable-os/ui/components/radio-group",
+      "language": "react",
+      "name": "RadioGroupItem",
+      "source": "packages/ui/src/components/radio-group.tsx",
+      "template": "<RadioGroupItem value=\"…\"{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"} />"
+    },
+    {
+      "component": "RecordHeader",
+      "importPath": "#/components/record/record-layout",
+      "language": "react",
+      "name": "RecordLayout",
+      "notes": "The header of RecordLayout.",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "<RecordLayout title={title} subtitle={subtitle} actions={…} tabs={…} tab={…} onTabChange={…} side={…} />"
+    },
+    {
+      "component": "RecordLayout",
+      "importPath": "#/components/record/record-layout",
+      "language": "react",
+      "name": "RecordLayout",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "<RecordLayout title=\"…\" subtitle={…} back={…} actions={…} tabs={…} tab={…} onTabChange={…} side={…} />"
+    },
+    {
+      "component": "RecordSection",
+      "importPath": "#/components/record/record-tabs",
+      "language": "react",
+      "name": "RecordSection",
+      "source": "apps/app/src/components/record/record-tabs.tsx",
+      "template": "<RecordSection id=\"…\" label={label}>…</RecordSection>"
+    },
+    {
+      "component": "RecordTab",
+      "importPath": "#/components/record/record-layout",
+      "language": "react",
+      "name": "RecordLayout",
+      "notes": "One entry of RecordLayout's tabs.",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "{ value: \"…\", label: \"…\", count: … , content: … }"
+    },
+    {
+      "component": "RecordTabsBar",
+      "importPath": "#/components/record/record-layout",
+      "language": "react",
+      "name": "RecordLayout",
+      "notes": "The tab bar of RecordLayout.",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "<RecordLayout tabs={…} tab={…} onTabChange={…} … />"
+    },
+    {
+      "component": "RegionInput",
+      "importPath": "@composable-os/ui/components/place-inputs",
+      "language": "react",
+      "name": "RegionInput",
+      "source": "packages/ui/src/components/place-inputs.tsx",
+      "template": "<RegionInput country={country} regions={regionNamesOf(country)} value={region} onValueChange={setRegion} />"
+    },
+    {
+      "component": "SaveBar",
+      "importPath": "#/components/layout/page-layout",
+      "language": "react",
+      "name": "SaveBar",
+      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "template": "<SaveBar dirty message={message}>…</SaveBar>"
+    },
+    {
+      "component": "ScrollArea",
+      "importPath": "@composable-os/ui/components/scroll-area",
+      "language": "react",
+      "name": "ScrollArea",
+      "source": "packages/ui/src/components/scroll-area.tsx",
+      "template": "<ScrollArea className=\"h-60 w-48\">…</ScrollArea>"
+    },
+    {
+      "component": "ScrollBar",
+      "importPath": "@composable-os/ui/components/scroll-area",
+      "language": "react",
+      "name": "ScrollBar",
+      "source": "packages/ui/src/components/scroll-area.tsx",
+      "template": "<ScrollBar orientation={orientation} />"
+    },
+    {
+      "component": "SearchSelect",
+      "importPath": "@composable-os/ui/components/search-select",
+      "language": "react",
+      "name": "SearchSelect",
+      "source": "packages/ui/src/components/search-select.tsx",
+      "template": "<SearchSelect label=\"Time zone\" options={options} value={value} onValueChange={setValue}{invalid ? \" invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+    },
+    {
+      "component": "SearchSelectContent",
+      "importPath": "@composable-os/ui/components/search-select",
+      "language": "react",
+      "name": "SearchSelect",
+      "source": "packages/ui/src/components/search-select.tsx",
+      "template": "<SearchSelect label=\"Time zone\" options={options} value={value} onValueChange={setValue} pinned={[\"Australia/Sydney\"]} pinnedLabel=\"The business's\" />"
+    },
+    {
+      "component": "SelectContent",
+      "importPath": "@composable-os/ui/components/select",
+      "language": "react",
+      "name": "SelectContent",
+      "source": "packages/ui/src/components/select.tsx",
+      "template": "<SelectContent>\n  <SelectItem value=\"…\">…</SelectItem>\n</SelectContent>"
+    },
+    {
+      "component": "SelectItem",
+      "importPath": "@composable-os/ui/components/select",
+      "language": "react",
+      "name": "SelectItem",
+      "source": "packages/ui/src/components/select.tsx",
+      "template": "<SelectItem value=\"…\"{disabled ? \" disabled\" : \"\"}>{label}</SelectItem>"
+    },
+    {
+      "component": "SelectLabel",
+      "importPath": "@composable-os/ui/components/select",
+      "language": "react",
+      "name": "SelectLabel",
+      "source": "packages/ui/src/components/select.tsx",
+      "template": "<SelectLabel>{label}</SelectLabel>"
+    },
+    {
+      "component": "SelectScrollDownButton",
+      "importPath": "@composable-os/ui/components/select",
+      "language": "react",
+      "name": "SelectScrollDownButton",
+      "source": "packages/ui/src/components/select.tsx",
+      "template": "<SelectScrollDownButton />"
+    },
+    {
+      "component": "SelectScrollUpButton",
+      "importPath": "@composable-os/ui/components/select",
+      "language": "react",
+      "name": "SelectScrollUpButton",
+      "source": "packages/ui/src/components/select.tsx",
+      "template": "<SelectScrollUpButton />"
+    },
+    {
+      "component": "SelectSeparator",
+      "importPath": "@composable-os/ui/components/select",
+      "language": "react",
+      "name": "SelectSeparator",
+      "source": "packages/ui/src/components/select.tsx",
+      "template": "<SelectSeparator />"
+    },
+    {
+      "component": "SelectTrigger",
+      "importPath": "@composable-os/ui/components/select",
+      "language": "react",
+      "name": "SelectTrigger",
+      "source": "packages/ui/src/components/select.tsx",
+      "template": "<Select{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder} />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>"
+    },
+    {
+      "component": "SelectionBar",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "notes": "The bar DataTable shows over its rows while some are selected.",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable bulkActions={…} … />"
+    },
+    {
+      "component": "Separator",
+      "importPath": "@composable-os/ui/components/separator",
+      "language": "react",
+      "name": "Separator",
+      "source": "packages/ui/src/components/separator.tsx",
+      "template": "<Separator orientation={orientation} />"
+    },
+    {
+      "component": "Sheet",
+      "importPath": "@composable-os/ui/components/sheet",
+      "language": "react",
+      "name": "SheetContent",
+      "source": "packages/ui/src/components/sheet.tsx",
+      "template": "<SheetContent side={side} showCloseButton={closeButton}>\n  <SheetHeader>\n    <SheetTitle>{title}</SheetTitle>\n    <SheetDescription>{description}</SheetDescription>\n  </SheetHeader>\n  <SheetFooter>\n    <Button>Apply</Button>\n    <SheetClose asChild><Button variant=\"outline\">Clear</Button></SheetClose>\n  </SheetFooter>\n</SheetContent>"
+    },
+    {
+      "component": "SheetClose",
+      "importPath": "@composable-os/ui/components/sheet",
+      "language": "react",
+      "name": "SheetClose",
+      "notes": "SheetContent draws this button itself (showCloseButton).",
+      "source": "packages/ui/src/components/sheet.tsx",
+      "template": "<SheetClose />"
+    },
+    {
+      "component": "Shell / desktop",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "FullLayout",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+    },
+    {
+      "component": "Shell / phone",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "FullLayout",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+    },
+    {
+      "component": "Shell / phone · menu open",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "FullLayout",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+    },
+    {
+      "component": "ShiftCard",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "notes": "One shift of the roster week (ShiftCard). The stripe is the kind of work's colour: variables kind-* of the Rostering collection.",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
+    },
+    {
+      "component": "Sidebar",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "Sidebar",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<Sidebar variant={variant} collapsible=\"icon\">\n  <SidebarHeader>…</SidebarHeader>\n  <SidebarContent>\n    <SidebarGroup>\n      <SidebarGroupLabel>Workspace</SidebarGroupLabel>\n      <SidebarMenu>…</SidebarMenu>\n    </SidebarGroup>\n  </SidebarContent>\n  <SidebarFooter>…</SidebarFooter>\n</Sidebar>"
+    },
+    {
+      "component": "SidebarGroupAction",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarGroupAction",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarGroupAction title=\"Add\"><PlusIcon /></SidebarGroupAction>"
+    },
+    {
+      "component": "SidebarGroupLabel",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarGroupLabel",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarGroupLabel>{label}</SidebarGroupLabel>"
+    },
+    {
+      "component": "SidebarInput",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarInput",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarInput placeholder=\"Search\" />"
+    },
+    {
+      "component": "SidebarMenuAction",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarMenuAction",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarMenuAction><EllipsisIcon /></SidebarMenuAction>"
+    },
+    {
+      "component": "SidebarMenuBadge",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarMenuBadge",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarMenuBadge>{label}</SidebarMenuBadge>"
+    },
+    {
+      "component": "SidebarMenuButton",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarMenuButton",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarMenuButton variant={variant} size={size}{isActive ? \" isActive\" : \"\"}{disabled ? \" disabled\" : \"\"}>{icon ? \"<CalendarIcon />\" : \"\"}<span>{label}</span></SidebarMenuButton>{badge ? \"<SidebarMenuBadge>…</SidebarMenuBadge>\" : \"\"}"
+    },
+    {
+      "component": "SidebarMenuSkeleton",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarMenuSkeleton",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarMenuSkeleton{showIcon ? \" showIcon\" : \"\"} />"
+    },
+    {
+      "component": "SidebarMenuSubButton",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarMenuSubButton",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarMenuSubButton size={size}{isActive ? \" isActive\" : \"\"}>{label}</SidebarMenuSubButton>"
+    },
+    {
+      "component": "SidebarRail",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarRail",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarRail />"
+    },
+    {
+      "component": "SidebarSeparator",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarSeparator",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarSeparator />"
+    },
+    {
+      "component": "SidebarTrigger",
+      "importPath": "@composable-os/ui/components/sidebar",
+      "language": "react",
+      "name": "SidebarTrigger",
+      "source": "packages/ui/src/components/sidebar.tsx",
+      "template": "<SidebarTrigger />"
+    },
+    {
+      "component": "Skeleton",
+      "importPath": "@composable-os/ui/components/skeleton",
+      "language": "react",
+      "name": "Skeleton",
+      "source": "packages/ui/src/components/skeleton.tsx",
+      "template": "<Skeleton className=\"h-4 w-60\" />"
+    },
+    {
+      "component": "Switch",
+      "importPath": "@composable-os/ui/components/switch",
+      "language": "react",
+      "name": "Switch",
+      "source": "packages/ui/src/components/switch.tsx",
+      "template": "<Switch{checked ? \" defaultChecked\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+    },
+    {
+      "component": "Table",
+      "importPath": "@composable-os/ui/components/table",
+      "language": "react",
+      "name": "Table",
+      "source": "packages/ui/src/components/table.tsx",
+      "template": "<Table><TableHeader><TableRow><TableHead>…</TableHead></TableRow></TableHeader><TableBody>{rows.map(row => <TableRow key={row.id}><TableCell>…</TableCell></TableRow>)}</TableBody>{footer ? \"<TableFooter><TableRow><TableCell>…</TableCell></TableRow></TableFooter>\" : \"\"}</Table>"
+    },
+    {
+      "component": "TableRow",
+      "importPath": "@composable-os/ui/components/table",
+      "language": "react",
+      "name": "TableRow",
+      "source": "packages/ui/src/components/table.tsx",
+      "template": "<TableRow><TableCell className=\"font-medium\">{cell 1}</TableCell><TableCell>{cell 2}</TableCell><TableCell className=\"text-right\">{cell 3}</TableCell><TableCell><Badge variant=\"secondary\">By class</Badge></TableCell></TableRow>"
+    },
+    {
+      "component": "Tabs",
+      "importPath": "@composable-os/ui/components/tabs",
+      "language": "react",
+      "name": "Tabs",
+      "source": "packages/ui/src/components/tabs.tsx",
+      "template": "<Tabs defaultValue=\"week-1\"><TabsList variant={variant}><TabsTrigger value=\"week-1\">Week 1</TabsTrigger><TabsTrigger value=\"week-2\">Week 2</TabsTrigger><TabsTrigger value=\"week-3\">Week 3</TabsTrigger><TabsTrigger value=\"week-4\" disabled>Week 4</TabsTrigger></TabsList><TabsContent value=\"week-1\">{content}</TabsContent></Tabs>"
+    },
+    {
+      "component": "TabsList",
+      "importPath": "@composable-os/ui/components/tabs",
+      "language": "react",
+      "name": "TabsList",
+      "source": "packages/ui/src/components/tabs.tsx",
+      "template": "<TabsList variant={variant}>…</TabsList>"
+    },
+    {
+      "component": "TabsTrigger",
+      "importPath": "@composable-os/ui/components/tabs",
+      "language": "react",
+      "name": "TabsTrigger",
+      "source": "packages/ui/src/components/tabs.tsx",
+      "template": "<TabsTrigger value=\"…\"{disabled ? \" disabled\" : \"\"}>{label}</TabsTrigger>"
+    },
+    {
+      "component": "TaskBucket",
+      "importPath": "#/routes/_app/tasks",
+      "language": "react",
+      "name": "MyTasks",
+      "notes": "One due-date group of My tasks.",
+      "source": "apps/app/src/routes/_app/tasks.tsx",
+      "template": "<MyTasks />"
+    },
+    {
+      "component": "TaskList",
+      "importPath": "#/components/record/tasks",
+      "language": "react",
+      "name": "TaskList",
+      "source": "apps/app/src/components/record/tasks.tsx",
+      "template": "<div className=\"rounded-md border p-3\">\n  <TaskList tasks={…} onToggle={…} showLinks{touch ? \" touch\" : \"\"} />\n</div>"
+    },
+    {
+      "component": "TaskRow",
+      "importPath": "#/components/record/tasks",
+      "language": "react",
+      "name": "TaskList",
+      "notes": "One row of TaskList.",
+      "source": "apps/app/src/components/record/tasks.tsx",
+      "template": "<TaskList tasks={…} onToggle={…} showLinks{touch ? \" touch\" : \"\"} />"
+    },
+    {
+      "component": "Textarea",
+      "importPath": "@composable-os/ui/components/textarea",
+      "language": "react",
+      "name": "Textarea",
+      "source": "packages/ui/src/components/textarea.tsx",
+      "template": "<Textarea placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+    },
+    {
+      "component": "TimeZonePicker",
+      "importPath": "@composable-os/ui/components/place-inputs",
+      "language": "react",
+      "name": "TimeZonePicker",
+      "source": "packages/ui/src/components/place-inputs.tsx",
+      "template": "<TimeZonePicker value={zone} onValueChange={setZone} businessZone={businessZone} />"
+    },
+    {
+      "component": "Toast",
+      "importPath": "",
+      "language": "raw",
+      "name": "toast",
+      "notes": "Sonner toast call; undoAction is { label, onClick }.",
+      "source": "packages/ui/src/components/sonner.tsx",
+      "template": "toast.{type}(\"{title}\", { description: \"{description}\"{action ? \", action: undoAction\" : \"\"} })",
+      "values": {
+        "type": {
+          "default": "message"
+        }
+      }
+    },
+    {
+      "component": "ToastAction",
+      "importPath": "sonner",
+      "language": "react",
+      "name": "toast",
+      "notes": "Sonner draws the action button from the toast call; it is not a component of packages/ui.",
+      "template": "toast(\"…\", { action: { label: {label}, onClick: () => {} } })"
+    },
+    {
+      "component": "TodaySection",
+      "importPath": "#/components/today/today-section",
+      "language": "react",
+      "name": "TodaySection",
+      "source": "apps/app/src/components/today/today-section.tsx",
+      "template": "<TodaySection id=\"…\" title={title}>…</TodaySection>"
+    },
+    {
+      "component": "TodayTile",
+      "importPath": "#/components/today/today-items",
+      "language": "react",
+      "name": "TodayItems",
+      "notes": "One tile of TodayItems (Tile).",
+      "source": "apps/app/src/components/today/today-items.tsx",
+      "template": "<TodayItems items={…} />"
+    },
+    {
+      "component": "Toggle",
+      "importPath": "@composable-os/ui/components/toggle",
+      "language": "react",
+      "name": "Toggle",
+      "source": "packages/ui/src/components/toggle.tsx",
+      "template": "<Toggle variant={variant} size={size}{pressed ? \" defaultPressed\" : \"\"}{disabled ? \" disabled\" : \"\"}>{label}</Toggle>"
+    },
+    {
+      "component": "ToggleGroup",
+      "importPath": "@composable-os/ui/components/toggle-group",
+      "language": "react",
+      "name": "ToggleGroup",
+      "source": "packages/ui/src/components/toggle-group.tsx",
+      "template": "<ToggleGroup type=\"single\" variant={variant} spacing={spacing}>\n  <ToggleGroupItem value=\"monday\">Monday</ToggleGroupItem>\n</ToggleGroup>"
+    },
+    {
+      "component": "ToggleGroupItem",
+      "importPath": "@composable-os/ui/components/toggle-group",
+      "language": "react",
+      "name": "ToggleGroupItem",
+      "source": "packages/ui/src/components/toggle-group.tsx",
+      "template": "<ToggleGroupItem value=\"…\"{disabled ? \" disabled\" : \"\"}>{label}</ToggleGroupItem>"
+    },
+    {
+      "component": "Tooltip",
+      "importPath": "@composable-os/ui/components/tooltip",
+      "language": "react",
+      "name": "TooltipContent",
+      "source": "packages/ui/src/components/tooltip.tsx",
+      "template": "<TooltipContent side={side}>{label}{shortcut ? \"<Kbd>…</Kbd>\" : \"\"}</TooltipContent>"
+    },
+    {
+      "component": "ViewTypeSwitcher",
+      "importPath": "#/components/views/object-views",
+      "language": "react",
+      "name": "ViewTypeSwitcher",
+      "source": "apps/app/src/components/views/object-views.tsx",
+      "template": "<ViewTypeSwitcher info={info} view={view} />"
+    },
+    {
+      "component": "WeekCalendar",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
+    },
+    {
+      "component": "WeekHeader",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "notes": "The heading and week buttons of the roster week.",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
+    },
+    {
+      "component": "icon/arrow-down",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ArrowDownIcon",
+      "template": "<ArrowDownIcon />"
+    },
+    {
+      "component": "icon/arrow-up",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ArrowUpIcon",
+      "template": "<ArrowUpIcon />"
+    },
+    {
+      "component": "icon/arrow-up-down",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ArrowUpDownIcon",
+      "template": "<ArrowUpDownIcon />"
+    },
+    {
+      "component": "icon/bell",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "BellIcon",
+      "template": "<BellIcon />"
+    },
+    {
+      "component": "icon/book-open",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "BookOpenIcon",
+      "template": "<BookOpenIcon />"
+    },
+    {
+      "component": "icon/bookmark",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "BookmarkIcon",
+      "template": "<BookmarkIcon />"
+    },
+    {
+      "component": "icon/boxes",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "BoxesIcon",
+      "template": "<BoxesIcon />"
+    },
+    {
+      "component": "icon/building",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "BuildingIcon",
+      "template": "<BuildingIcon />"
+    },
+    {
+      "component": "icon/building-2",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "Building2Icon",
+      "template": "<Building2Icon />"
+    },
+    {
+      "component": "icon/calendar",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CalendarIcon",
+      "template": "<CalendarIcon />"
+    },
+    {
+      "component": "icon/calendar-clock",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CalendarClockIcon",
+      "template": "<CalendarClockIcon />"
+    },
+    {
+      "component": "icon/calendar-days",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CalendarDaysIcon",
+      "template": "<CalendarDaysIcon />"
+    },
+    {
+      "component": "icon/camera",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CameraIcon",
+      "template": "<CameraIcon />"
+    },
+    {
+      "component": "icon/chart-column",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChartColumnIcon",
+      "template": "<ChartColumnIcon />"
+    },
+    {
+      "component": "icon/check",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CheckIcon",
+      "template": "<CheckIcon />"
+    },
+    {
+      "component": "icon/check-check",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CheckCheckIcon",
+      "template": "<CheckCheckIcon />"
+    },
+    {
+      "component": "icon/chevron-down",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChevronDownIcon",
+      "template": "<ChevronDownIcon />"
+    },
+    {
+      "component": "icon/chevron-left",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChevronLeftIcon",
+      "template": "<ChevronLeftIcon />"
+    },
+    {
+      "component": "icon/chevron-right",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChevronRightIcon",
+      "template": "<ChevronRightIcon />"
+    },
+    {
+      "component": "icon/chevron-up",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChevronUpIcon",
+      "template": "<ChevronUpIcon />"
+    },
+    {
+      "component": "icon/chevrons-up-down",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ChevronsUpDownIcon",
+      "template": "<ChevronsUpDownIcon />"
+    },
+    {
+      "component": "icon/circle",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CircleIcon",
+      "template": "<CircleIcon />"
+    },
+    {
+      "component": "icon/circle-alert",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CircleAlertIcon",
+      "template": "<CircleAlertIcon />"
+    },
+    {
+      "component": "icon/circle-check",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CircleCheckIcon",
+      "template": "<CircleCheckIcon />"
+    },
+    {
+      "component": "icon/clipboard-list",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ClipboardListIcon",
+      "template": "<ClipboardListIcon />"
+    },
+    {
+      "component": "icon/clock",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ClockIcon",
+      "template": "<ClockIcon />"
+    },
+    {
+      "component": "icon/columns-3",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "Columns3Icon",
+      "template": "<Columns3Icon />"
+    },
+    {
+      "component": "icon/contact",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ContactIcon",
+      "template": "<ContactIcon />"
+    },
+    {
+      "component": "icon/credit-card",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "CreditCardIcon",
+      "template": "<CreditCardIcon />"
+    },
+    {
+      "component": "icon/download",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "DownloadIcon",
+      "template": "<DownloadIcon />"
+    },
+    {
+      "component": "icon/dumbbell",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "DumbbellIcon",
+      "template": "<DumbbellIcon />"
+    },
+    {
+      "component": "icon/ellipsis",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "EllipsisIcon",
+      "template": "<EllipsisIcon />"
+    },
+    {
+      "component": "icon/ellipsis-vertical",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "EllipsisVerticalIcon",
+      "template": "<EllipsisVerticalIcon />"
+    },
+    {
+      "component": "icon/file-text",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "FileTextIcon",
+      "template": "<FileTextIcon />"
+    },
+    {
+      "component": "icon/funnel",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "FunnelIcon",
+      "template": "<FunnelIcon />"
+    },
+    {
+      "component": "icon/globe",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "GlobeIcon",
+      "template": "<GlobeIcon />"
+    },
+    {
+      "component": "icon/graduation-cap",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "GraduationCapIcon",
+      "template": "<GraduationCapIcon />"
+    },
+    {
+      "component": "icon/hammer",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "HammerIcon",
+      "template": "<HammerIcon />"
+    },
+    {
+      "component": "icon/handshake",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "HandshakeIcon",
+      "template": "<HandshakeIcon />"
+    },
+    {
+      "component": "icon/hard-hat",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "HardHatIcon",
+      "template": "<HardHatIcon />"
+    },
+    {
+      "component": "icon/house",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "HouseIcon",
+      "template": "<HouseIcon />"
+    },
+    {
+      "component": "icon/inbox",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "InboxIcon",
+      "template": "<InboxIcon />"
+    },
+    {
+      "component": "icon/info",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "InfoIcon",
+      "template": "<InfoIcon />"
+    },
+    {
+      "component": "icon/italic",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ItalicIcon",
+      "template": "<ItalicIcon />"
+    },
+    {
+      "component": "icon/key-round",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "KeyRoundIcon",
+      "template": "<KeyRoundIcon />"
+    },
+    {
+      "component": "icon/layout-grid",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "LayoutGridIcon",
+      "template": "<LayoutGridIcon />"
+    },
+    {
+      "component": "icon/list",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ListIcon",
+      "template": "<ListIcon />"
+    },
+    {
+      "component": "icon/list-filter",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ListFilterIcon",
+      "template": "<ListFilterIcon />"
+    },
+    {
+      "component": "icon/list-plus",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ListPlusIcon",
+      "template": "<ListPlusIcon />"
+    },
+    {
+      "component": "icon/loader-circle",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "Loader2Icon",
+      "template": "<Loader2Icon />"
+    },
+    {
+      "component": "icon/log-out",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "LogOutIcon",
+      "template": "<LogOutIcon />"
+    },
+    {
+      "component": "icon/mail-check",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "MailCheckIcon",
+      "template": "<MailCheckIcon />"
+    },
+    {
+      "component": "icon/map-pin",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "MapPinIcon",
+      "template": "<MapPinIcon />"
+    },
+    {
+      "component": "icon/menu",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "MenuIcon",
+      "template": "<MenuIcon />"
+    },
+    {
+      "component": "icon/merge",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "MergeIcon",
+      "template": "<MergeIcon />"
+    },
+    {
+      "component": "icon/mic",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "MicIcon",
+      "template": "<MicIcon />"
+    },
+    {
+      "component": "icon/octagon-x",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "OctagonXIcon",
+      "template": "<OctagonXIcon />"
+    },
+    {
+      "component": "icon/package",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "PackageIcon",
+      "template": "<PackageIcon />"
+    },
+    {
+      "component": "icon/panel-left",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "PanelLeftIcon",
+      "template": "<PanelLeftIcon />"
+    },
+    {
+      "component": "icon/phone",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "PhoneIcon",
+      "template": "<PhoneIcon />"
+    },
+    {
+      "component": "icon/plug",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "PlugIcon",
+      "template": "<PlugIcon />"
+    },
+    {
+      "component": "icon/plug-zap",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "PlugZapIcon",
+      "template": "<PlugZapIcon />"
+    },
+    {
+      "component": "icon/plus",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "PlusIcon",
+      "template": "<PlusIcon />"
+    },
+    {
+      "component": "icon/receipt",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ReceiptIcon",
+      "template": "<ReceiptIcon />"
+    },
+    {
+      "component": "icon/repeat",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "RepeatIcon",
+      "template": "<RepeatIcon />"
+    },
+    {
+      "component": "icon/rotate-ccw",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "RotateCcwIcon",
+      "template": "<RotateCcwIcon />"
+    },
+    {
+      "component": "icon/rotate-cw",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "RotateCwIcon",
+      "template": "<RotateCwIcon />"
+    },
+    {
+      "component": "icon/save",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SaveIcon",
+      "template": "<SaveIcon />"
+    },
+    {
+      "component": "icon/search",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SearchIcon",
+      "template": "<SearchIcon />"
+    },
+    {
+      "component": "icon/settings",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SettingsIcon",
+      "template": "<SettingsIcon />"
+    },
+    {
+      "component": "icon/settings-2",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "Settings2Icon",
+      "template": "<Settings2Icon />"
+    },
+    {
+      "component": "icon/shopping-bag",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "ShoppingBagIcon",
+      "template": "<ShoppingBagIcon />"
+    },
+    {
+      "component": "icon/smartphone",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SmartphoneIcon",
+      "template": "<SmartphoneIcon />"
+    },
+    {
+      "component": "icon/sparkles",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SparklesIcon",
+      "template": "<SparklesIcon />"
+    },
+    {
+      "component": "icon/square-check",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SquareCheckIcon",
+      "template": "<SquareCheckIcon />"
+    },
+    {
+      "component": "icon/square-kanban",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SquareKanbanIcon",
+      "template": "<SquareKanbanIcon />"
+    },
+    {
+      "component": "icon/sun",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SunIcon",
+      "template": "<SunIcon />"
+    },
+    {
+      "component": "icon/sun-moon",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "SunMoonIcon",
+      "template": "<SunMoonIcon />"
+    },
+    {
+      "component": "icon/table",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "TableIcon",
+      "template": "<TableIcon />"
+    },
+    {
+      "component": "icon/tag",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "TagIcon",
+      "template": "<TagIcon />"
+    },
+    {
+      "component": "icon/ticket",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "TicketIcon",
+      "template": "<TicketIcon />"
+    },
+    {
+      "component": "icon/trash-2",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "Trash2Icon",
+      "template": "<Trash2Icon />"
+    },
+    {
+      "component": "icon/triangle-alert",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "TriangleAlertIcon",
+      "template": "<TriangleAlertIcon />"
+    },
+    {
+      "component": "icon/truck",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "TruckIcon",
+      "template": "<TruckIcon />"
+    },
+    {
+      "component": "icon/upload",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "UploadIcon",
+      "template": "<UploadIcon />"
+    },
+    {
+      "component": "icon/user",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "UserIcon",
+      "template": "<UserIcon />"
+    },
+    {
+      "component": "icon/user-plus",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "UserPlusIcon",
+      "template": "<UserPlusIcon />"
+    },
+    {
+      "component": "icon/users",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "UsersIcon",
+      "template": "<UsersIcon />"
+    },
+    {
+      "component": "icon/wrench",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "WrenchIcon",
+      "template": "<WrenchIcon />"
+    },
+    {
+      "component": "icon/x",
+      "importPath": "lucide-react",
+      "language": "react",
+      "name": "XIcon",
+      "template": "<XIcon />"
+    }
+  ],
+  "version": 1
+}

@@ -17,7 +17,7 @@ export function Text({
 }
 
 const styles = StyleSheet.create({
-  text: { color: theme.color.text },
-  muted: { color: theme.color.muted },
-  danger: { color: theme.color.dangerText },
+  text: { color: theme.color.text, fontFamily: theme.font.family },
+  muted: { color: theme.color.muted, fontFamily: theme.font.family },
+  danger: { color: theme.color.dangerText, fontFamily: theme.font.family },
 });

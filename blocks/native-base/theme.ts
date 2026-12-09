@@ -74,7 +74,12 @@ export const theme = {
   },
   space: { xs: 4, sm: 8, md: 16, lg: 24 },
   radius: 8,
-  font: { body: 16, small: 13, title: 24 },
+  /**
+   * Inter, the font every app screen is drawn in (packages/ui's theme, and the designs). The app
+   * bundles it (app.config.ts, the expo-font plugin, family "Inter"); a company's own brand font
+   * replaces it here and there.
+   */
+  font: { family: "Inter", body: 16, small: 13, title: 24 },
   /** The least a press may be, each way: Apple's 44pt and Android's 48dp, the larger taken. */
   target: 48,
 } as const;

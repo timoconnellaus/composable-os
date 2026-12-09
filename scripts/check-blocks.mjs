@@ -149,9 +149,13 @@ export function lintSource(source) {
 // React Native draws a <Text> with no colour black, invisible on a dark theme. Every <Text> not
 // inside another (which inherits) has a style with a colour, a <TextInput> a colour and a
 // placeholder colour, an <ActivityIndicator> a colour, and every colour a native block names is
-// the theme's: no colour literal outside theme.ts.
+// the theme's: no colour literal outside theme.ts. The same styles name a font (theme.font.family,
+// Inter unless the company's brand changes it): React Native has no default font of the app's, so
+// a <Text> with none is drawn in the phone's own.
 const THEMED =
   "takes no colour from the theme: React Native draws it black, unreadable on a dark theme; give it a style with color: theme.color.*";
+const UNFONTED =
+  "names no font: React Native draws it in the phone's own; give it a style with fontFamily: theme.font.family";
 const LITERAL_COLOUR =
   "names a colour of its own: take it from native-base/theme.ts (theme.color.*), so the company's theme reaches it";
 const COLOUR_LITERAL = /^(?:#[0-9a-f]{3,8}|(?:rgb|hsl)a?\(.*\)|white|black)$/i;
@@ -198,28 +202,28 @@ function styleSheets(file) {
   return sheets;
 }
 
-function hasColour(object, file) {
+function hasKey(object, file, key) {
   return object.properties.some(
     (p) =>
       (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) &&
-      p.name.getText(file) === "color",
+      p.name.getText(file) === key,
   );
 }
 
-/** True when the style expression surely gives a colour (every branch does). */
-function styleHasColour(node, file, sheets) {
+/** True when the style expression surely gives `key` (`color`, `fontFamily`): every branch does. */
+function styleHas(node, file, sheets, key) {
   if (!node) return false;
-  if (ts.isParenthesizedExpression(node)) return styleHasColour(node.expression, file, sheets);
-  if (ts.isObjectLiteralExpression(node)) return hasColour(node, file);
+  if (ts.isParenthesizedExpression(node)) return styleHas(node.expression, file, sheets, key);
+  if (ts.isObjectLiteralExpression(node)) return hasKey(node, file, key);
   if (ts.isArrayLiteralExpression(node))
-    return node.elements.some((e) => styleHasColour(e, file, sheets));
+    return node.elements.some((e) => styleHas(e, file, sheets, key));
   if (ts.isConditionalExpression(node))
     return (
-      styleHasColour(node.whenTrue, file, sheets) && styleHasColour(node.whenFalse, file, sheets)
+      styleHas(node.whenTrue, file, sheets, key) && styleHas(node.whenFalse, file, sheets, key)
     );
   if (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.expression)) {
     const style = sheets.get(node.expression.text)?.get(node.name.text);
-    return style ? hasColour(style, file) : false;
+    return style ? hasKey(style, file, key) : false;
   }
   return false;
 }
@@ -285,8 +289,10 @@ export function lintNativeColour(source, fileName = "block.tsx") {
       const tag = native.get(element.tagName.getText(file));
       const style = attribute(element, "style");
       if ((tag === "Text" && !insideText(node)) || tag === "TextInput") {
-        if (!styleHasColour(style, file, sheets))
+        if (!styleHas(style, file, sheets, "color"))
           at(element, "native-text-colour", `has a <${tag}> that ${THEMED}`);
+        if (!styleHas(style, file, sheets, "fontFamily"))
+          at(element, "native-text-font", `has a <${tag}> that ${UNFONTED}`);
       }
       if (tag === "TextInput" && !attribute(element, "placeholderTextColor"))
         at(

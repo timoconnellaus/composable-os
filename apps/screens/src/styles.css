@@ -12,6 +12,17 @@ body {
   margin: 0;
 }
 
+/* A native block names the theme's font, "Inter" (native-base/theme.ts), which a phone has
+   bundled; react-native-web draws it from the same variable file the web blocks use. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2")
+    format("woff2-variations");
+}
+
 /* React Native's text fields shrink in a row; a browser's <input> keeps a minimum width. */
 #frame[data-skin="native"] input,
 #frame[data-skin="native"] textarea {

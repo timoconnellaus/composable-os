@@ -22,5 +22,5 @@ export function List({ children, empty }: { children: ReactNode[]; empty?: strin
 const styles = StyleSheet.create({
   list: { borderRadius: theme.radius, backgroundColor: theme.color.surface, overflow: "hidden" },
   divided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.color.border },
-  empty: { color: theme.color.muted, fontSize: theme.font.body },
+  empty: { color: theme.color.muted, fontFamily: theme.font.family, fontSize: theme.font.body },
 });

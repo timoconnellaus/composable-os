@@ -67,9 +67,19 @@ const styles = StyleSheet.create({
     paddingRight: theme.space.sm,
     flexShrink: 1,
   },
-  backLabel: { fontSize: theme.font.body, color: theme.color.text },
+  backLabel: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
   action: { minHeight: 44, justifyContent: "center", paddingLeft: theme.space.sm },
-  actionLabel: { fontSize: theme.font.body, fontWeight: "600", color: theme.color.primary },
-  title: { fontSize: theme.font.title, fontWeight: "600", color: theme.color.text },
-  line: { fontSize: theme.font.body, color: theme.color.muted },
+  actionLabel: {
+    fontSize: theme.font.body,
+    fontWeight: "600",
+    color: theme.color.primary,
+    fontFamily: theme.font.family,
+  },
+  title: {
+    fontSize: theme.font.title,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  line: { fontSize: theme.font.body, color: theme.color.muted, fontFamily: theme.font.family },
 });

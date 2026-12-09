@@ -349,7 +349,7 @@ function WheelColumn({ wheel, onChange }: { wheel: Wheel; onChange: (value: numb
 
 const styles = StyleSheet.create({
   part: { gap: theme.space.xs + 4 },
-  caption: { fontSize: theme.font.small, color: theme.color.muted },
+  caption: { fontSize: theme.font.small, color: theme.color.muted, fontFamily: theme.font.family },
   field: {
     minHeight: 48,
     flexDirection: "row",
@@ -360,9 +360,9 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius,
     paddingHorizontal: theme.space.sm + 6,
   },
-  value: { fontSize: theme.font.body, color: theme.color.text },
-  unset: { fontSize: theme.font.body, color: theme.color.muted },
-  chevron: { fontSize: theme.font.body, color: theme.color.muted },
+  value: { fontSize: theme.font.body, color: theme.color.text, fontFamily: theme.font.family },
+  unset: { fontSize: theme.font.body, color: theme.color.muted, fontFamily: theme.font.family },
+  chevron: { fontSize: theme.font.body, color: theme.color.muted, fontFamily: theme.font.family },
   wheels: { flexDirection: "row", gap: theme.space.sm, height: ROW * SHOWN },
   wheel: { flex: 1, height: ROW * SHOWN },
   band: {
@@ -376,8 +376,13 @@ const styles = StyleSheet.create({
   },
   rows: { paddingVertical: ROW * Math.floor(SHOWN / 2) },
   row: { height: ROW, alignItems: "center", justifyContent: "center" },
-  on: { fontSize: theme.font.body + 2, fontWeight: "600", color: theme.color.text },
-  off: { fontSize: theme.font.body + 2, color: theme.color.muted },
+  on: {
+    fontSize: theme.font.body + 2,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  off: { fontSize: theme.font.body + 2, color: theme.color.muted, fontFamily: theme.font.family },
   buttons: { flexDirection: "row", gap: theme.space.sm + 4 },
   button: { flex: 1 },
 });

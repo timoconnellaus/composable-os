@@ -34,5 +34,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: theme.radius * 2,
     gap: theme.space.md,
   },
-  title: { fontSize: theme.font.body + 2, fontWeight: "600", color: theme.color.text },
+  title: {
+    fontSize: theme.font.body + 2,
+    fontWeight: "600",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
 });

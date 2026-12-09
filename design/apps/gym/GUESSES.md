@@ -1,0 +1,57 @@
+# Guesses in the gym designs
+
+## Owner to confirm
+
+1. Memberships are billed weekly: $45, $65, $85 and $99 a week. The platform bills monthly today.
+2. The gym sets a notice period to cancel a membership (4 weeks), shown to the member before they confirm.
+3. The product has three roles (owner, front desk, coach), each with its own first screen. This gym gives the desk work to its coaches.
+4. Designed now though not built: staff booking, moving or cancelling a member's place and cancelling a class; a member leaving a waitlist; check-in at the door; a member pausing their membership; today's training linked to the booked class. Not now: payments at the desk, booking personal training or the recovery room.
+5. What the brief lacks (timetable, class sizes, booking window, waitlist and no-show rules) is guessed, and each guess is listed below for the gym.
+6. The staff app has slices across the top (Today, Classes, Members, Team) with Classes holding Home, Timetable, Bookings, Appointments, Weekly classes and Class settings. Slices are specified and not built.
+7. The member app's tabs are Classes, Bookings, Training and Account.
+8. The member app's purple is `#7a3df5`, not the website's `#8c52ff`, so white words on it pass 4.5 to 1.
+
+### Proposed rules, from flaws found in these pictures
+
+None of these is in `docs/ui-rules.md` yet. Each names the flaw, its cause, and the rule proposed.
+
+9. **An icon is checked against its label whenever the label changes.** The staff menu's Timetable carried a wrench. Cause: the gym shell was copied from the trade shell and the labels were changed but the icons were not. U21 covers the same action looking the same; nothing covers an icon that no longer matches its word. Proposed check: a copied shell is drawn once with every menu item listed as icon and label, and each pair is read.
+10. **A button reads as a button in every theme.** The member app's second button was a dark grey fill on near-black and read as disabled. Cause: the quiet button had only a surface fill, and in the gym's dark brand the surface is one step from the background. U23 (usable by everyone) covers contrast of words, not of a control against the page. Proposed rule: a button's edge or fill is at least 3 to 1 against what it sits on, in every mode, and a new theme is drawn with each button variant before a screen uses it. A cancelling action uses the destructive button (U11).
+11. **A client's app carries the client's face, not only its colour.** The member app and website looked like no gym in particular. Cause: the theme held colours only; the face, weight and case of headings and the corner of buttons were fixed in the components. U43 covers a site; nothing says the same for a client's app. Proposed rule: a brand is colours, heading face, heading case and corner, all theme values, and the client's name is on every screen of its app.
+12. **A grid's rows mean one thing.** In the staff week, Tuesday's 3:30 pm class sat beside Monday's 4:30 pm class. Cause: each day was a stack of its own classes, so a row was only a position. No rule covers it. Proposed rule: in a grid of days, a row is one time; where a day has nothing at that time the cell is empty.
+13. The headings in the member app and website are drawn in Impact, standing in for the gym's Anton. Anton is not installed on this Mac and FigCraft's font download is turned off, which only the owner turns on. The face is one theme variable (`headingFamily`, `heading-family`): set it to Anton once the font is installed and re-render.
+
+14. The staff top bar had no room for a name of 13 letters ("Dana Whitlock" was cut at the edge). Cause: the bar was drawn only with the owner's short name; U48 covers rows, and the same holds for a bar. In the gym shell the search field is narrower and its keyboard hint is hidden. On a phone the bar cut the business's name ("Ghetto Mov…"). Drawn: the phone bar has no Build button, so the name fits. Is that right, or should the name give way to a mark?
+
+## For the gym to confirm
+
+**The timetable**
+
+1. The week drawn is a guess around what is written down: Longevity at 10:30 am on weekdays, 3:30 pm Tuesday and Friday and 10 am Saturday, and Wednesday's 4:30, 5:30 and 6:30 pm classes. What is the real week?
+2. Is there a 6:00 am and a 9:30 am class each weekday, and two on Saturday before Longevity?
+3. Does a class hold 14, Handstands and Prehab 10, Longevity 12 and SPT 4?
+4. Do all classes run on the one floor, one at a time?
+5. Are SPT sessions on the timetable with places, as drawn, or booked like appointments?
+
+**Booking**
+
+6. Can a member book 7 days ahead, up to the start of the class?
+7. Is a cancel late from 4 hours before the start, for every class?
+8. Does a late cancel cost anything beyond the class counting, and does a member without a limit lose nothing?
+9. Is there a no-show rule beyond the class counting?
+10. Is there a waitlist today? Should the first person waiting get a freed place without asking, up to 2 hours before the start, and be told by email?
+11. Should a member see how many are ahead of them ("2nd on the waitlist")?
+12. Does The Athlete cover classes but not SPT or Longevity, and The Mover 2 classes a week?
+13. Is a member told by email only, or by text too?
+
+**Staff**
+
+14. When staff cancel a member's place, is the member always told?
+15. Who may cancel a class: any coach, or only an owner? Is the reason sent to members word for word?
+16. Does check-in open an hour before the class?
+17. Do staff need to see each person's membership beside their name on the class list?
+
+## Invented for the pictures
+
+Every person's name, the coaches, the counts on each class and the dates people booked are made up.
+None is a guess about the product.

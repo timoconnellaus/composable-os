@@ -19,6 +19,7 @@
       "!**/*.md",
       "!.kim",
       "!.claude/skills/landing-page-generator",
+      "!.claude/skills/avoid-ai-writing",
       "!docs/stages/assets",
       "!scripts/release/test/testdata",
       "!products/test/__snapshots__",

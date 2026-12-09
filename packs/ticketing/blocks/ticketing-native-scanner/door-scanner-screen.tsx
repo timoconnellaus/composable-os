@@ -95,14 +95,39 @@ export function DoorScannerScreen({
 }
 
 const styles = StyleSheet.create({
-  count: { fontSize: theme.font.small, color: theme.color.muted, marginBottom: theme.space.sm },
+  count: {
+    fontSize: theme.font.small,
+    color: theme.color.muted,
+    fontFamily: theme.font.family,
+    marginBottom: theme.space.sm,
+  },
   result: { borderRadius: theme.radius, padding: theme.space.lg, marginTop: theme.space.md },
   accepted: { backgroundColor: theme.color.successSurface },
   refused: { backgroundColor: theme.color.dangerSurface },
-  verdict: { fontSize: theme.font.title, fontWeight: "700", color: theme.color.text },
-  name: { fontSize: theme.font.body, color: theme.color.text, marginTop: theme.space.xs },
-  message: { fontSize: theme.font.body, color: theme.color.text, marginTop: theme.space.sm },
-  failed: { fontSize: theme.font.body, color: theme.color.text, marginVertical: theme.space.sm },
+  verdict: {
+    fontSize: theme.font.title,
+    fontWeight: "700",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
+  name: {
+    fontSize: theme.font.body,
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+    marginTop: theme.space.xs,
+  },
+  message: {
+    fontSize: theme.font.body,
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+    marginTop: theme.space.sm,
+  },
+  failed: {
+    fontSize: theme.font.body,
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+    marginVertical: theme.space.sm,
+  },
   /** The amount owing in its own panel (design B, COS-17): the thing to act on at the door. */
   owing: {
     backgroundColor: theme.color.background,
@@ -111,8 +136,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.space.md,
     marginTop: theme.space.md,
   },
-  owingLabel: { fontSize: theme.font.small, color: theme.color.muted },
-  owingAmount: { fontSize: theme.font.title, fontWeight: "700", color: theme.color.text },
+  owingLabel: {
+    fontSize: theme.font.small,
+    color: theme.color.muted,
+    fontFamily: theme.font.family,
+  },
+  owingAmount: {
+    fontSize: theme.font.title,
+    fontWeight: "700",
+    color: theme.color.text,
+    fontFamily: theme.font.family,
+  },
   /** The card's gap above its button, as between its other parts. */
   next: { marginTop: theme.space.lg },
 });
