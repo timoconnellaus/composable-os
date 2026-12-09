@@ -533,7 +533,7 @@ export async function addHostname(
   }
   await registry
     .prepare(
-      "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, ?, 0, 0)",
+      "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, ?, FALSE, FALSE)",
     )
     .bind(hostname, client, surface)
     .run();

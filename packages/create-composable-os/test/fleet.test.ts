@@ -1,16 +1,23 @@
 // The operator's commands for a host of many clients (stage 66 step 7, ADR 0618), criteria 11 to 13:
 // `cos client add`, `cos fleet upgrade` across clients, export, import and remove, against the
-// registry's real migrations (on Node's SQLite) and a stand-in for the operator's Worker (whose own
-// code is tested on a real client's database in packages/db's operator.test.ts).
+// registry's real schema (registry.sql, on the local test Postgres) and a stand-in for the
+// operator's Worker (whose own code is tested on a real client's schema in packages/db's
+// operator.test.ts).
 import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { applyMigrations, type Migration, type MigrationLevel } from "@composable-os/db";
-import { type ClientId, REGISTRY_MIGRATIONS_TABLE, readRegistry } from "@composable-os/db/registry";
+import type { Migration, MigrationLevel } from "@composable-os/db";
+import type { RegistryStatements } from "@composable-os/db/postgres-operator";
+import type { ClientId } from "@composable-os/db/registry";
 import { newHostKeys } from "@composable-os/db/registry-sealing";
 import { listSenderDomains } from "@composable-os/db/registry-senders";
-import { readClient, unfinishedOperation, wasRemoved } from "@composable-os/db/registry-writes";
+import {
+  readClient,
+  removeClientRows,
+  unfinishedOperation,
+  wasRemoved,
+} from "@composable-os/db/registry-writes";
 import { repositoryPackIds } from "@composable-os/product/packs";
 import { productById, releasedProducts } from "@composable-os/products/built";
 import { CloudflareClient } from "@composable-os/release";
@@ -42,13 +49,13 @@ import {
   readKeysFile,
   writeKeysFile,
 } from "../src/fleet/keys.ts";
-import { nodeD1 } from "../src/fleet/node-d1.ts";
 import type { Operator } from "../src/fleet/operator-client.ts";
-import { registryMigrations } from "../src/fleet/run.ts";
 import { lazyOperator } from "../src/fleet/session.ts";
 import { firstAdminCommand } from "../src/fleet/settings.ts";
 import { type FleetUpdateInput, fleetUpdate } from "../src/fleet/update.ts";
 import type { Io } from "../src/io.ts";
+import { readRegistry, testRegistry } from "./registry.ts";
+import { FLEET_CONNECTION_STRING } from "./world.ts";
 
 /** `cos client add`, with the packs every client must be given (review of #553). */
 const addClient = (c: FleetContext, input: Parameters<typeof addClientCommand>[1]) =>
@@ -67,7 +74,6 @@ class FakeOperator implements Operator {
   exports = new Map<string, Uint8Array>();
   kv = new Set<string>();
   vectors = new Set<string>();
-  bookmarks = new Map<string, string>();
   calls: string[] = [];
   /** A client whose next migration of this name fails. */
   failOn: { client: string; migration: string } | null = null;
@@ -86,6 +92,8 @@ class FakeOperator implements Operator {
     string,
     { ejected: Record<string, string>; dirty: Record<string, boolean> }
   > = {};
+  /** The registry this operator's Worker is the fleet's of (the test's own by default). */
+  registry: RegistryStatements | null = null;
   /** Called before each action (a test reads the registry as the runner would). */
   onOp: ((action: string, body: Record<string, unknown>) => Promise<void>) | null = null;
   db(client: string) {
@@ -132,28 +140,24 @@ class FakeOperator implements Operator {
           }
           throw new Error("the answer was lost after the migrations applied");
         }
+        // One transaction (stage 67 step 11): a failure applies none of this call's migrations.
         const applied: string[] = [];
-        let failed = null;
         for (const m of body.migrations as Migration[]) {
           if (db.applied.includes(m.name)) continue;
           if (this.failOn?.client === client && this.failOn.migration === m.name) {
             this.failOn = null;
-            failed = { name: m.name, error: "no such table" };
-            break;
+            db.applied = db.applied.filter((name) => !applied.includes(name));
+            return r({
+              applied: [],
+              failed: { name: m.name, error: "no such table" },
+              level: this.level(client),
+            });
           }
           db.applied.push(m.name);
           applied.push(m.name);
         }
-        return r({ applied, failed, level: this.level(client) });
+        return r({ applied, failed: null, level: this.level(client) });
       }
-      case "bookmark": {
-        const id = `bm-${this.bookmarks.size}`;
-        this.bookmarks.set(id, JSON.stringify(this.db(client)));
-        return r({ bookmark: id });
-      }
-      case "restore":
-        this.dbs.set(client, JSON.parse(this.bookmarks.get(body.bookmark as string) as string));
-        return r({ undo: "u" });
       case "query":
         if (String(body.sql).includes("core_media")) {
           return r({
@@ -242,14 +246,16 @@ class FakeOperator implements Operator {
         this.dbs.set(client, { ...copied, applied: [...copied.applied] });
         return r({ applied: true, done: true });
       }
-      case "rebuild-views":
-        return r({ views: 0, formulaErrors: 0 });
       case "requeue-embeddings":
         return r({ queued: 0 });
       case "secrets-export":
         return r({ derived: this.secrets[client] ?? {}, given: {}, problems: [] });
       case "erase-db":
         this.dbs.set(client, { applied: [], rows: {}, erased: true });
+        return r({ ok: true, deferred: "remove-client" });
+      case "remove-client":
+        // Its schema and its registry rows in one transaction, as the operator's Worker does.
+        await removeClientRows(this.registry ?? registry, client as ClientId);
         return r({ ok: true });
       case "files-delete-page": {
         let deleted = 0;
@@ -298,7 +304,7 @@ function testIo(answers: string[] = [], interactive = false) {
   return { io, lines };
 }
 
-let registry: D1Database;
+let registry: RegistryStatements;
 let operator: FakeOperator;
 let keys: Awaited<ReturnType<typeof newHostKeys>>;
 let out: ReturnType<typeof testIo>;
@@ -324,8 +330,7 @@ const id = (s: string) => s as ClientId;
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 
 beforeEach(async () => {
-  registry = nodeD1();
-  await applyMigrations(registry, registryMigrations(), { table: REGISTRY_MIGRATIONS_TABLE });
+  registry = await testRegistry();
   operator = new FakeOperator();
   keys ??= await newHostKeys();
   out = testIo();
@@ -448,6 +453,7 @@ describe("cos fleet upgrade with three clients (criterion 12)", () => {
       to: "1.1.0",
       migrations: migrations(5),
       supportedContracts: [1],
+      backupTaken: true,
       upload: async () => {
         log.push("upload");
       },
@@ -485,23 +491,33 @@ describe("cos fleet upgrade with three clients (criterion 12)", () => {
     }
   });
 
-  it("with one client's migration made to fail: that client restored, nothing uploaded, the other two as they were", async () => {
+  it("refuses without the provider's backup taken, before anything is paused or migrated", async () => {
+    await three();
+    const { input, log } = update({ backupTaken: false });
+    await expect(fleetUpdate(ctx({ yes: true }), input)).rejects.toThrow(/--backup-taken/);
+    expect(log).toEqual([]);
+    expect(operator.calls.some((c) => c.startsWith("migrate"))).toBe(false);
+    for (const c of ["gym-a", "gym-b", "gym-c"]) expect(await statusOf(c)).toBe("active");
+  });
+
+  it("with one client's migration made to fail: that client left as it was and paused, the other two migrated, the Workers uploaded once", async () => {
     await three();
     operator.failOn = { client: "gym-b", migration: "0005_m.sql" };
     const { input, log } = update();
-    expect(await fleetUpdate(ctx({ yes: true }), input)).toBe("undone");
-    expect(log).toEqual([]);
-    for (const c of ["gym-a", "gym-b", "gym-c"]) {
+    expect(await fleetUpdate(ctx({ yes: true }), input)).toBe("succeeded");
+    expect(log).toEqual(["upload", "smoke callback.fleet.example", "version 1.1.0"]);
+    expect(await readClient(registry, id("gym-b"))).toMatchObject({
+      status: "paused",
+      schemaVersion: 3,
+    });
+    expect(operator.db("gym-b").applied.length).toBe(3);
+    for (const c of ["gym-a", "gym-c"]) {
       expect(await readClient(registry, id(c))).toMatchObject({
         status: "active",
-        schemaVersion: 3,
+        schemaVersion: 5,
       });
-      expect(operator.db(c).applied.length).toBe(3);
     }
-    expect(operator.calls.filter((c) => c.startsWith("restore"))).toEqual([
-      "restore gym-a",
-      "restore gym-b",
-    ]);
+    expect(out.lines.join("\n")).toContain("left as they were, paused: gym-b");
   });
 
   it("stops before changing anything when a client's own extension would stop working (decision 7)", async () => {
@@ -567,7 +583,7 @@ describe("cos fleet upgrade with three clients (criterion 12)", () => {
     expect(await fleetUpdate(ctx({ yes: true }), old.input)).toBe("blocked");
   });
 
-  it("after a failed smoke check, uploads the previous Workers and restores every client", async () => {
+  it("after a failed smoke check, uploads the previous Workers and serves every client again, its schema left migrated (the way back is the backup)", async () => {
     await three();
     const { input, log } = update({
       smoke: async () => {
@@ -579,9 +595,10 @@ describe("cos fleet upgrade with three clients (criterion 12)", () => {
     for (const c of ["gym-a", "gym-b", "gym-c"]) {
       expect(await readClient(registry, id(c))).toMatchObject({
         status: "active",
-        schemaVersion: 3,
+        schemaVersion: 5,
       });
     }
+    expect(out.lines.join("\n")).toMatch(/restore the database from the backup taken before/);
   });
 
   it("leaves a client the operator paused paused, and undoes a run a crash stopped, on the re-run", async () => {
@@ -595,7 +612,8 @@ describe("cos fleet upgrade with three clients (criterion 12)", () => {
     expect(operator.db("gym-a").applied.length).toBe(5);
     await expect(resumeClient(ctx(), "gym-a")).rejects.toThrow(/part-way/);
     expect(await fleetUpdate(ctx({ yes: true }), input)).toBe("undone");
-    expect(operator.db("gym-a").applied.length).toBe(3);
+    // Nothing is restored per client: gym-a's schema stays migrated, and it is served again.
+    expect(operator.db("gym-a").applied.length).toBe(5);
     expect(await statusOf("gym-a")).toBe("active");
     expect(await statusOf("gym-c")).toBe("paused");
     // And then it runs.
@@ -641,18 +659,20 @@ describe("cos fleet upgrade with three clients (criterion 12)", () => {
     expect(log).toContain("smoke callback.fleet.example");
   });
 
-  it("undoes a client whose migrations applied but whose answer was lost (review of #526, M2)", async () => {
+  it("after a client whose migrations applied but whose answer was lost, undoes the run, and the next brings every client to the new schema (review of #526, M2)", async () => {
     await three();
     operator.applyThenThrowOn = "gym-b";
     const { input } = update();
     await expect(fleetUpdate(ctx({ yes: true }), input)).rejects.toThrow(/answer was lost/);
     expect(operator.db("gym-b").applied.length).toBe(5);
     expect(await fleetUpdate(ctx({ yes: true }), input)).toBe("undone");
+    for (const c of ["gym-a", "gym-b", "gym-c"]) expect(await statusOf(c), c).toBe("active");
+    expect(await fleetUpdate(ctx({ yes: true }), input)).toBe("succeeded");
     for (const c of ["gym-a", "gym-b", "gym-c"]) {
-      expect(operator.db(c).applied.length, c).toBe(3);
+      expect(operator.db(c).applied.length, c).toBe(5);
       expect(await readClient(registry, id(c))).toMatchObject({
         status: "active",
-        schemaVersion: 3,
+        schemaVersion: 5,
       });
     }
   });
@@ -711,6 +731,7 @@ describe("one operator's command at a time (review of #526, S1)", () => {
       to: "1.1.0",
       migrations: migrations(5),
       supportedContracts: [1],
+      backupTaken: true,
       upload: async () => {
         // A second terminal, mid-upgrade: `list` reads the registry only.
         const listing = lazyOperator(registry, opener.open, { command: "client list" });
@@ -1184,9 +1205,6 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
     cf = new FakeCloudflare({
       token: "t",
       accountId: "acct",
-      sql: () => {
-        throw new Error("no SQL here");
-      },
       zones: [{ id: ZONE, name: "fleet.example" }],
     });
     cf.autoActivateCustomHostnames = false;
@@ -1488,13 +1506,18 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
   });
 
   it("with a live and a staging fleet on one zone, staging never adopts, re-points or deletes live's own domain (review of #543, M1)", async () => {
-    const stagingRegistry = nodeD1();
-    await applyMigrations(stagingRegistry, registryMigrations(), {
-      table: REGISTRY_MIGRATIONS_TABLE,
-    });
+    const stagingRegistry = await testRegistry();
+    // Staging's own operator's Worker, over its own registry.
+    const stagingOperator = new FakeOperator();
+    stagingOperator.registry = stagingRegistry;
     const live = (over: Partial<FleetContext> = {}) => edged(over);
     const staging = (over: Partial<FleetContext> = {}) =>
-      edged({ fleet: stagingFleet(), registry: stagingRegistry, ...over });
+      edged({
+        fleet: stagingFleet(),
+        registry: stagingRegistry,
+        operator: stagingOperator,
+        ...over,
+      });
     // Live: gym-a with its own domain, verified and served by live's cos-front.
     await addClient(live(), { id: "gym-a" });
     await hostnameCommand(live(), "add", "gym-a", "www.gym-a.example");
@@ -1528,7 +1551,7 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
     // (`cos-client=live:gym-a`) never verifies for staging, and live's route is never re-pointed.
     await stagingRegistry
       .prepare(
-        "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary, custom_hostname_id) VALUES ('www.gym-a.example', 'gym-a', 'web', 0, 0, ?)",
+        "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary, custom_hostname_id) VALUES ('www.gym-a.example', 'gym-a', 'web', FALSE, FALSE, ?)",
       )
       .bind(cf.customHostnames[0]?.id)
       .run();
@@ -2159,12 +2182,9 @@ describe("cos fleet install", () => {
         "fleet.example",
       ];
       const state = async () => {
-        const db = [...world.cf.d1.values()].find((d) => d.name === "demo");
-        const rows = await db?.engine.query(
-          "SELECT value FROM core_install WHERE key = 'deployment'",
-          [],
-        );
-        return JSON.parse(String(rows?.[0]?.value)).fleet;
+        const fleet = world.database(FLEET_CONNECTION_STRING).state?.fleet;
+        if (!fleet) throw new Error("no fleet state");
+        return fleet;
       };
       for (let run = 0; run < 2; run++) {
         const { code, output } = await runIn(world, ...args);
@@ -2185,47 +2205,7 @@ describe("cos fleet install", () => {
     }
   });
 
-  it("a fleet on D1 stays on D1 with COS_FLEET_DATABASE_URL set: the state says which database (stage 67 step 13)", async () => {
-    const { buildFixtureRelease } = await import("@composable-os/release/testing");
-    const { runIn, startWorld } = await import("./world.ts");
-    const world = await startWorld();
-    try {
-      await world.github.publish(
-        await buildFixtureRelease({ version: "1.0.0", fleet: true, clientGatekeepers: true }),
-      );
-      const keysPath = join(mkdtempSync(join(tmpdir(), "s67s13-keys-")), "staging.json");
-      expect(
-        (await runIn(world, "fleet", "keys", "--env", "staging", "--out", keysPath)).code,
-      ).toBe(0);
-      const installed = await runIn(
-        world,
-        "fleet",
-        "install",
-        "--env",
-        "staging",
-        "--keys-file",
-        keysPath,
-        "--callback-hostname",
-        "callback.fleet.example",
-        "--domain",
-        "fleet.example",
-      );
-      expect(installed.code, installed.output).toBe(0);
-      // The workflow hands every command the environment's connection string (fleet-operate.yml);
-      // nothing listens there, so a command that went to it would fail.
-      world.env = {
-        ...world.env,
-        COS_FLEET_DATABASE_URL: "postgres://fleet:fixture-password@127.0.0.1:9/fleet",
-      };
-      const listed = await runIn(world, "client", "list", "--env", "staging");
-      expect(listed.code, listed.output).toBe(0);
-      expect(listed.output).not.toContain("fixture-password");
-    } finally {
-      world.server.close();
-    }
-  });
-
-  it("installs a host of many clients: its registry migrated, cos-client-db and the operator's Worker, and the keys set", async () => {
+  it("installs a host of many clients: its database and registry prepared, the operator's Worker, and the keys set", async () => {
     const { buildFixtureRelease } = await import("@composable-os/release/testing");
     const { runIn, startWorld } = await import("./world.ts");
     const world = await startWorld();
@@ -2265,7 +2245,6 @@ describe("cos fleet install", () => {
       // payments one the release also carries, which holds one account for every client.
       expect([...world.cf.scripts.keys()].sort()).toEqual([
         "demo-app",
-        "demo-client-db",
         "demo-front",
         "demo-gatekeeper-email-send",
         "demo-operator",
@@ -2286,7 +2265,7 @@ describe("cos fleet install", () => {
           .filter((r) => !r.readOnly)
           .map((r) => [r.name, r.type, r.content, r.proxied]),
       ).toEqual([["clients.fleet.example", "AAAA", "100::", true]]);
-      // cos-front holds the registry and its two vars, and no secret.
+      // cos-front reaches the registry through Hyperdrive, with its vars, and holds no secret.
       const front = world.cf.live("demo-front")?.metadata.bindings as {
         name: string;
         type: string;
@@ -2294,16 +2273,15 @@ describe("cos fleet install", () => {
       expect(front.map((b) => b.name).sort()).toEqual([
         "COS_FLEET_DOMAIN",
         "COS_HOST_ENVIRONMENT",
-        "REGISTRY",
+        "COS_REGISTRY",
+        "HYPERDRIVE",
       ]);
       expect(world.cf.scripts.get("demo-front")?.secrets.size).toBe(0);
       expect(world.cf.scripts.get("demo-front")?.workersDev).toBe(false);
-      const registry = [...world.cf.d1.values()].find((d) => d.name === "demo-registry");
-      const applied = await registry?.engine.query(
-        "SELECT name FROM registry_migrations ORDER BY name",
-        [],
-      );
-      expect(applied?.map((r) => r.name)).toContain("0795_registry_operator.sql");
+      // The fleet's database made ready (its registry schema with it) before any Worker.
+      const fleetDb = world.database(FLEET_CONNECTION_STRING);
+      expect(fleetDb.prepared).toBe(true);
+      expect(fleetDb.calls[0]).toBe("prepare");
       expect(world.cf.scripts.get("demo-app")?.secrets.get("COS_PROPS_KEY")).toBe(
         keysFile.propsKey,
       );
@@ -2313,7 +2291,7 @@ describe("cos fleet install", () => {
       // A re-run converges: nothing is made twice.
       const again = await runIn(world, ...args);
       expect(again.code, again.output).toBe(0);
-      expect([...world.cf.d1.values()].filter((d) => d.name === "demo-registry").length).toBe(1);
+      expect(world.cf.hyperdrive.size).toBe(1);
       expect(world.cf.domains.length).toBe(1);
       expect(world.cf.routes.length).toBe(1);
       expect(world.cf.dnsRecords.filter((r) => !r.readOnly).length).toBe(1);
@@ -2335,6 +2313,7 @@ describe("cos fleet install", () => {
         "--keys-file",
         otherPath,
         "--yes",
+        "--backup-taken",
       );
       expect(upgrade.code).toBe(1);
       expect(upgrade.output).toContain("is not this live deployment's");
@@ -2368,13 +2347,7 @@ describe("cos fleet install", () => {
         );
       const first = await install("1.0.0", "fleet.example", "callback.fleet.example");
       expect(first.code, first.output).toBe(0);
-      const host = [...world.cf.d1.values()].find((d) => d.name === "demo");
-      const stateText = async () =>
-        String(
-          (
-            await host?.engine.query("SELECT value FROM core_install WHERE key = 'deployment'", [])
-          )?.[0]?.value,
-        );
+      const stateText = async () => JSON.stringify(world.database(FLEET_CONNECTION_STRING).state);
       const before = await stateText();
       const versions = () => world.cf.live("demo-app")?.metadata.bindings;
       const uploaded = JSON.stringify(versions());
@@ -2428,21 +2401,13 @@ describe("a fleet's gatekeepers (ADR 0618, issue #529)", () => {
     return runIn(
       world,
       ...["fleet", "upgrade", "--env", "live", "--keys-file", keysPath, "--version", version],
-      ...["--yes", "--skip-staging"],
+      ...["--yes", "--backup-taken", "--skip-staging"],
     );
   };
-  const hostDb = (world: Awaited<ReturnType<typeof import("./world.ts").startWorld>>) => {
-    const db = [...world.cf.d1.values()].find((d) => d.name === "demo");
-    if (!db) throw new Error("no host database");
-    return db.engine;
-  };
-  const stateOf = async (world: Awaited<ReturnType<typeof import("./world.ts").startWorld>>) => {
-    const [row] = await hostDb(world).query(
-      "SELECT value FROM core_install WHERE key = 'deployment'",
-      [],
-    );
-    return JSON.parse(String(row?.value)) as { gatekeepers: string[]; version: string };
-  };
+  const hostDb = (world: Awaited<ReturnType<typeof import("./world.ts").startWorld>>) =>
+    world.database(FLEET_CONNECTION_STRING);
+  const stateOf = async (world: Awaited<ReturnType<typeof import("./world.ts").startWorld>>) =>
+    structuredClone(hostDb(world).state) as unknown as { gatekeepers: string[]; version: string };
   /** What a fleet's email sending needs on Cloudflare: the Worker, the runner's binding, the flag. */
   const sendsPerClient = (world: Awaited<ReturnType<typeof import("./world.ts").startWorld>>) => {
     expect(world.cf.scripts.has("demo-gatekeeper-email-send")).toBe(true);
@@ -2485,7 +2450,7 @@ describe("a fleet's gatekeepers (ADR 0618, issue #529)", () => {
       expect(installed.code).toBe(1);
       expect(installed.output).toContain("has no email-send gatekeeper");
       expect([...world.cf.scripts.keys()]).toEqual([]);
-      expect([...world.cf.d1.values()].map((d) => d.name)).not.toContain("demo-registry");
+      expect(world.cf.hyperdrive.size).toBe(0);
     } finally {
       world.server.close();
     }
@@ -2505,9 +2470,9 @@ describe("a fleet's gatekeepers (ADR 0618, issue #529)", () => {
       expect(installed.code, installed.output).toBe(0);
       // As a fleet installed before this change has it: no gatekeeper in its state, none uploaded.
       const before = await stateOf(world);
-      await hostDb(world).query("UPDATE core_install SET value = ? WHERE key = 'deployment'", [
-        JSON.stringify({ ...before, gatekeepers: [] }),
-      ]);
+      hostDb(world).state = { ...before, gatekeepers: [] } as unknown as ReturnType<
+        typeof hostDb
+      >["state"];
       world.cf.scripts.delete("demo-gatekeeper-email-send");
       const first = await upgrade(world, keysPath, "1.1.0");
       expect(first.code, first.output).toBe(0);
@@ -2550,23 +2515,19 @@ describe("single-client commands on a fleet's deployment (review of #544, follow
         ...["--callback-hostname", "callback.fleet.example", "--domain", "fleet.example"],
       );
       expect(installed.code, installed.output).toBe(0);
-      const host = [...world.cf.d1.values()].find((d) => d.name === "demo");
-      const stateText = async () =>
-        String(
-          (
-            await host?.engine.query("SELECT value FROM core_install WHERE key = 'deployment'", [])
-          )?.[0]?.value,
-        );
+      // The single-client commands given the fleet's own database: they find its state there.
+      world.env = { ...world.env, COS_DATABASE_URL: FLEET_CONNECTION_STRING };
+      const stateText = async () => JSON.stringify(world.database(FLEET_CONNECTION_STRING).state);
       const before = await stateText();
-      // Every call but a read (a D1 query is a POST; the state is compared above).
+      // Every call but a read.
       const uploads = () =>
         world.cf.calls.filter((c) => c.method !== "GET" && !c.path.endsWith("/query")).length;
       const writes = uploads();
       const scripts = [...world.cf.scripts.keys()].sort();
-      const stores = [...world.cf.d1.values()].map((d) => d.name).sort();
+      const stores = [...world.cf.hyperdrive.values()].map((h) => h.name).sort();
       for (const argv of [
         ["install", "--yes", "--version", "1.0.0"],
-        ["upgrade", "--yes", "--version", "1.1.0"],
+        ["upgrade", "--yes", "--backup-taken", "--version", "1.1.0"],
         // `cos uninstall --yes` would delete the registry and everything the clients share.
         ["uninstall", "--yes"],
         ["rollback", "--yes"],
@@ -2579,7 +2540,7 @@ describe("single-client commands on a fleet's deployment (review of #544, follow
       }
       expect(uploads()).toBe(writes);
       expect([...world.cf.scripts.keys()].sort()).toEqual(scripts);
-      expect([...world.cf.d1.values()].map((d) => d.name).sort()).toEqual(stores);
+      expect([...world.cf.hyperdrive.values()].map((h) => h.name).sort()).toEqual(stores);
     } finally {
       world.server.close();
     }
@@ -2615,17 +2576,15 @@ describe("cos fleet install for the staging check (fleet-staging-check.yml)", ()
       expect(code, output).toBe(0);
       expect([...world.cf.scripts.keys()].sort()).toEqual([
         "demo-app-staging",
-        "demo-client-db-staging",
         "demo-front-staging",
         "demo-gatekeeper-email-send-staging",
         "demo-operator-staging",
         "demo-runner-staging",
       ]);
-      expect(world.cf.creates).toContainEqual({
-        type: "d1",
-        name: "demo-registry-staging",
-        locationHint: "oc",
-      });
+      // The hint goes with every store the install makes that takes one (the database is where its
+      // Postgres provider keeps it).
+      expect(world.cf.creates.length).toBeGreaterThan(0);
+      for (const made of world.cf.creates) expect(made.locationHint, made.name).toBe("oc");
       // AI off: no search index made, and the operator's Worker binds none.
       expect(world.cf.vectorize.size).toBe(0);
       expect(world.cf.liveBinding("demo-operator-staging", "VECTORIZE")).toBeUndefined();
@@ -2717,6 +2676,7 @@ describe("cos fleet install for the staging check (fleet-staging-check.yml)", ()
         "--model-roles",
         "default",
         "--yes",
+        "--backup-taken",
       );
       expect(same.code).toBe(1);
       expect(same.output).toContain("run cos fleet install again with --model-roles");
@@ -2856,56 +2816,7 @@ describe("the staging check's forced failure (COS_FLEET_FORCE_FAILURE)", () => {
     }
   });
 
-  it("fails the named client's migration only: every client migrated before it restored, nothing uploaded", async () => {
-    const { FORCED_MIGRATION, withForcedMigration } = await import(
-      "../src/fleet/forced-failure.ts"
-    );
-    for (const c of ["gym-a", "gym-b"]) await addClient(ctx(), { id: c });
-    // What each client's migrate call carried, seen beneath the forcing wrapper.
-    const carried: Record<string, string[]> = {};
-    const forced = withForcedMigration(
-      {
-        op: (action, body = {}) => {
-          if (action === "migrate") {
-            carried[body.client as string] = (body.migrations as Migration[]).map((m) => m.name);
-          }
-          return operator.op(action, body);
-        },
-        putFile: (client, key, bytes) => operator.putFile(client, key, bytes),
-        getExport: (p) => operator.getExport(p),
-      },
-      "gym-b",
-    );
-    operator.failOn = { client: "gym-b", migration: FORCED_MIGRATION.name };
-    const log: string[] = [];
-    const outcome = await fleetUpdate(ctx({ operator: forced, yes: true }), {
-      from: "1.0.0",
-      to: "1.1.0",
-      migrations: migrations(3),
-      supportedContracts: [1],
-      upload: async () => {
-        log.push("upload");
-      },
-      uploadPrevious: async () => {
-        log.push("upload-previous");
-      },
-      smoke: async () => {},
-      recordVersion: async () => {},
-    });
-    expect(outcome).toBe("undone");
-    expect(log).toEqual([]);
-    expect(carried["gym-a"]).not.toContain(FORCED_MIGRATION.name);
-    expect(carried["gym-b"]).toContain(FORCED_MIGRATION.name);
-    expect(out.lines.join("\n")).toMatch(/stopped before any upload: gym-a, gym-b restored/);
-    for (const c of ["gym-a", "gym-b"]) {
-      expect(await readClient(registry, id(c))).toMatchObject({
-        status: "active",
-        schemaVersion: 3,
-      });
-    }
-  });
-
-  it("on Postgres, both at once: the named client left as it was and paused, the other migrated, the release not taken", async () => {
+  it("both at once: the named client left as it was and paused, the other migrated, the release not taken", async () => {
     const { FORCED_MIGRATION, withForcedMigration } = await import(
       "../src/fleet/forced-failure.ts"
     );
@@ -2930,7 +2841,7 @@ describe("the staging check's forced failure (COS_FLEET_FORCE_FAILURE)", () => {
       },
     };
     // The run as cos fleet upgrade makes it with COS_FLEET_FORCE_FAILURE=migration:gym-b,smoke.
-    const first = await fleetUpdate(ctx({ operator: forced, yes: true, database: "postgres" }), {
+    const first = await fleetUpdate(ctx({ operator: forced, yes: true }), {
       ...update,
       smoke: async () => {
         throw new Error("COS_FLEET_FORCE_FAILURE=smoke: made to fail (the staging check)");
@@ -2951,7 +2862,7 @@ describe("the staging check's forced failure (COS_FLEET_FORCE_FAILURE)", () => {
     });
     // The second, without the switch: gym-b brought across, and still paused until resumed.
     log.length = 0;
-    const second = await fleetUpdate(ctx({ yes: true, database: "postgres" }), {
+    const second = await fleetUpdate(ctx({ yes: true }), {
       ...update,
       smoke: async () => {},
     });
@@ -2989,85 +2900,18 @@ describe("the staging check's forced failure (COS_FLEET_FORCE_FAILURE)", () => {
 });
 
 describe("an export installed in another account (criterion 13)", () => {
-  it("gives a single-client deployment with every row count and file hash the same, its staff secret kept", async () => {
-    const { buildFixtureRelease, BASE_MIGRATIONS } = await import("@composable-os/release/testing");
-    const { exportDatabase } = await import("@composable-os/db/sql-export");
-    const { migrationOf } = await import("@composable-os/db/sql-split");
-    const { createHash } = await import("node:crypto");
+  it("is refused for now, before anything is made: no single-client import on Postgres yet (stage 67 step 14)", async () => {
+    const { buildFixtureRelease } = await import("@composable-os/release/testing");
     const { runIn, startWorld } = await import("./world.ts");
-    // The client's database as its host would export it: the release's schema, some rows.
-    const source = nodeD1();
-    await applyMigrations(
-      source,
-      BASE_MIGRATIONS.map(([name, sql]) => migrationOf(name, sql)),
-    );
-    for (const key of ["a", "b", "c"]) {
-      await source
-        .prepare("INSERT INTO core_settings (key, value, updated_at) VALUES (?, '1', '2026-11-27')")
-        .bind(key)
-        .run();
-    }
-    const dir = mkdtempSync(join(tmpdir(), "s66s7-export-"));
-    mkdirSync(join(dir, "database"));
-    mkdirSync(join(dir, "files", "media"), { recursive: true });
-    const sha = (b: Uint8Array | string) => createHash("sha256").update(b).digest("hex");
-    const parts: { path: string; sha256: string; statements: number }[] = [];
-    let counts: Record<string, number> = {};
-    for await (const part of exportDatabase(source, { hold: "caller-paused" })) {
-      const text = JSON.stringify(part);
-      const path = `database/${String(part.index).padStart(6, "0")}.json`;
-      writeFileSync(join(dir, path), text);
-      parts.push({ path, sha256: sha(text), statements: part.statements.length });
-      counts = part.counts ?? counts;
-    }
-    const files = [
-      { key: "media/a.txt", bytes: new Uint8Array([7, 7, 7]) },
-      { key: "media/b.bin", bytes: new Uint8Array([1, 2]) },
-    ];
-    for (const f of files) writeFileSync(join(dir, "files", f.key), f.bytes);
-    writeFileSync(
-      join(dir, "manifest.json"),
-      JSON.stringify({
-        format: "cos-client-export/1",
-        client: "gym-a",
-        environment: "live",
-        generation: "0".repeat(32),
-        exportedAt: "2026-11-27T00:00:00Z",
-        schemaVersion: 160,
-        database: { parts, counts },
-        files: files.map((f) => ({ key: f.key, size: f.bytes.length, sha256: sha(f.bytes) })),
-        videos: "not exported",
-      }),
-    );
-    const staffSecret = "exported-staff-secret-0123456789abcdef";
-    writeFileSync(
-      join(dir, "secrets.json"),
-      JSON.stringify({
-        client: "gym-a",
-        derived: { BETTER_AUTH_SECRET: staffSecret, SUPPORT_COOKIE_SECRET: "s".repeat(40) },
-        given: {},
-      }),
-      { mode: 0o600 },
-    );
-
     const world = await startWorld();
     try {
       await world.github.publish(await buildFixtureRelease({ version: "1.0.0" }));
+      const dir = mkdtempSync(join(tmpdir(), "s66s7-export-"));
       const { code, output } = await runIn(world, "install", "--yes", "--import", dir);
-      expect(code, output).toBe(0);
-      const db = [...world.cf.d1.values()].find((d) => d.name === "demo");
-      const rows = await db?.engine.query("SELECT count(*) AS n FROM core_settings", []);
-      expect(rows?.[0]?.n).toBe(counts.core_settings);
-      for (const f of files) {
-        expect(sha(world.cf.r2Objects.get(`demo-blobs/${f.key}`) as Uint8Array)).toBe(sha(f.bytes));
-      }
-      expect(world.cf.scripts.get("demo-app")?.secrets.get("BETTER_AUTH_SECRET")).toBe(staffSecret);
-      expect(output).toContain("not set from the export");
-      expect(output).not.toContain(staffSecret);
-      // A second import into an install that exists is refused.
-      const again = await runIn(world, "install", "--yes", "--import", dir);
-      expect(again.code).toBe(1);
-      expect(again.output).toContain("makes a new install");
+      expect(code).toBe(1);
+      expect(output).toContain("--import is not available yet");
+      expect(world.cf.hyperdrive.size).toBe(0);
+      expect(world.cf.scripts.size).toBe(0);
     } finally {
       world.server.close();
     }

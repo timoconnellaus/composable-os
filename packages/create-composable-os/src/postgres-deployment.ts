@@ -1,5 +1,5 @@
-// A deployment on Postgres, as `cos` meets it (stage 67 step 12): the connection string, read as a
-// secret input, and the deployment found by its name whether it is on D1 or on Postgres.
+// A deployment's database, as `cos` meets it (stage 67 step 12): the connection string, read as a
+// secret input, and the deployment found by its name.
 //
 // - **The connection string is a secret input, never a flag:** COS_DATABASE_URL, or asked hidden
 //   at a terminal. A flag would land in shell history and the process list, so `--database-url`
@@ -7,10 +7,8 @@
 //   Every secret part of it goes to the redactor at once; it is never printed, never put in the
 //   deployment state and never logged. Hyperdrive keeps the password; `cos` holds the string
 //   only for the run.
-// - **A deployment's kind is what it is.** One on D1 is found by its D1 database's name, as
-//   before; one on Postgres by its Hyperdrive configuration, which has that same name
-//   (`hyperdriveName`), and its state is read from the database itself. A new install goes on
-//   Postgres with `--postgres` or when COS_DATABASE_URL (a fleet: COS_FLEET_DATABASE_URL) is set; otherwise on D1, until the switch.
+// - **A deployment is found by its Hyperdrive configuration,** named as its database
+//   (`hyperdriveName`); its state is read from the database itself.
 // - **One connection per database for a run,** ended when the command ends (`closeDatabases`).
 import {
   type CloudflareClient,
@@ -20,7 +18,6 @@ import {
   type DeploymentDatabase,
   type DeploymentState,
   type HyperdriveOrigin,
-  locateDeployment,
   parseConnectionString,
   type ReleaseBundle,
 } from "@composable-os/release";
@@ -53,19 +50,6 @@ export function refuseConnectionStringArgs(argv: readonly string[]): void {
       /postgres(?:ql)?:\/\//i.test(arg),
   );
   if (given) throw new CliError(DATABASE_URL_FLAG_REFUSED);
-}
-
-/**
- * Whether a new install is asked to go on Postgres: `--postgres`, or its connection string's
- * variable set (COS_DATABASE_URL for one client, COS_FLEET_DATABASE_URL for a fleet).
- */
-export function postgresWanted(
-  flags: Flags,
-  deps: Pick<Deps, "env">,
-  envName: string = DATABASE_URL_ENV,
-): boolean {
-  const value = (deps.env as Record<string, string | undefined>)[envName];
-  return Boolean(flags.postgres) || Boolean(value?.trim());
 }
 
 /** What one run of `cos` holds: the connection strings it was given and the databases it opened. */
@@ -132,8 +116,8 @@ export function originOf(url: string): HyperdriveOrigin {
 
 /**
  * The deployment database of a connection string: `deps.openPostgres` (tests), else
- * `@composable-os/release/postgres-database`, loaded only now so the D1 path never loads pg. One
- * per string and kind for the run.
+ * `@composable-os/release/postgres-database`, loaded only now so a command that reaches no
+ * database never loads pg. One per string and kind for the run.
  */
 export async function openDeploymentDatabase(
   url: string,
@@ -163,23 +147,16 @@ export async function closeDatabases(deps: Pick<Deps, "redactor">): Promise<void
   for (const database of open) await database.close().catch(() => {});
 }
 
-export type FoundDeployment =
-  | { kind: "d1"; databaseId: string; state: DeploymentState | null }
-  | {
-      kind: "postgres";
-      /** No D1 database: empty. */
-      databaseId: "";
-      hyperdrive: { id: string; name: string };
-      state: DeploymentState | null;
-      database: DeploymentDatabase;
-      url: string;
-    };
+export interface FoundDeployment {
+  hyperdrive: { id: string; name: string };
+  state: DeploymentState | null;
+  database: DeploymentDatabase;
+  url: string;
+}
 
 /**
- * The deployment named `name`: its D1 database (as `locateDeployment`), else its Hyperdrive
- * configuration of the same name, whose state is read from the database (the connection string
- * is asked for then). Null when neither exists. Where Postgres was not asked for, an account the
- * token cannot list Hyperdrive in is read as having none, so a D1 install is as it was.
+ * The deployment named `name`: its Hyperdrive configuration of that name, whose state is read
+ * from the database (the connection string is asked for then). Null when there is none.
  */
 export async function findDeployment(
   api: CloudflareClient,
@@ -189,15 +166,7 @@ export async function findDeployment(
   flags: Flags,
   options: { fleet: boolean; urlEnv?: string },
 ): Promise<FoundDeployment | null> {
-  const d1 = await locateDeployment(api, accountId, name);
-  if (d1) return { kind: "d1", ...d1 };
-  let configs: Awaited<ReturnType<CloudflareClient["listHyperdrive"]>>;
-  try {
-    configs = await api.listHyperdrive(accountId);
-  } catch (error) {
-    if (!postgresWanted(flags, deps, options.urlEnv)) return null;
-    throw error;
-  }
+  const configs = await api.listHyperdrive(accountId);
   const config = configs.find((c) => c.name === name);
   if (!config) return null;
   const url = await databaseUrl(
@@ -214,8 +183,6 @@ export async function findDeployment(
     );
   }
   return {
-    kind: "postgres",
-    databaseId: "",
     hyperdrive: { id: config.id, name },
     state,
     database,
@@ -223,7 +190,7 @@ export async function findDeployment(
   };
 }
 
-/** A deployment's state by its name, on D1 or Postgres (`cos deploy`'s look-ups). */
+/** A deployment's state by its name (`cos deploy`'s look-ups). */
 export async function locateState(
   api: CloudflareClient,
   accountId: string,
@@ -244,7 +211,7 @@ export function releasePostgresMigrations(bundle: ReleaseBundle): string[] {
 }
 
 /**
- * The preflight's migrations on Postgres: those the release carries that the database has not
+ * The preflight's migrations: those the release carries that the database has not
  * applied, and those the database has that the release does not know (it is newer). A
  * baseline's own record is neither.
  */
@@ -262,11 +229,11 @@ export function postgresMigrationPlan(
   };
 }
 
-/** The question an upgrade on Postgres asks before anything changes. */
+/** The question an upgrade asks before anything changes. */
 export const BACKUP_QUESTION =
   "Has a backup of the database been taken with its provider (a Neon branch or snapshot)? (yes/no)";
 
-/** What a rollback on Postgres asks when the update it undoes applied migrations. */
+/** What a rollback asks when the update it undoes applied migrations. */
 export const RESTORED_QUESTION =
   "Has the database been restored from the backup taken before the update (with its provider)? (yes/no)";
 

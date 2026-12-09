@@ -855,9 +855,8 @@ interface ClientRow {
 }
 
 /**
- * The registry's five reads as rows, from D1 (`readRegistry`) or from the Postgres registry
- * (`readPostgresRegistry`, postgres-fleet.ts): what `registrySnapshotOf` reads. A flag may be 0 or 1
- * (SQLite) or a boolean (Postgres).
+ * The registry's five reads as rows, from the Postgres registry (`readPostgresRegistry`,
+ * postgres-fleet.ts): what `registrySnapshotOf` reads. A flag is a boolean (or 0 or 1).
  */
 export interface RegistryRows {
   meta: { value: number; nonce: string } | null | undefined;
@@ -865,34 +864,6 @@ export interface RegistryRows {
   settings: readonly unknown[];
   hostnames: readonly unknown[];
   senders: readonly unknown[];
-}
-
-/**
- * The whole registry in one batch of five statements, whatever the number of clients: no
- * statement binds a parameter or joins a compound SELECT, so D1's limits (100 bound parameters,
- * 5 terms a compound SELECT, 1,000 statements an invocation) hold with any number. A batch is one
- * transaction, so the stamp is the stamp of the rows read with it. A row the code would not
- * accept is left out and named in `problems`.
- */
-export async function readRegistry(registry: RegistryStatements): Promise<RegistrySnapshot> {
-  const [meta, clients, settings, hostnames, senders] = await registry.batch([
-    registry.prepare(STAMP_SQL),
-    registry.prepare(
-      "SELECT id, environment, status, tier, repository, location_hint, schema_version, secret_generation, imported FROM registry_clients",
-    ),
-    registry.prepare("SELECT client, name, value FROM registry_settings"),
-    registry.prepare(
-      "SELECT hostname, client, surface, verified, is_primary FROM registry_hostnames",
-    ),
-    registry.prepare("SELECT domain, client, verified FROM registry_sender_domains"),
-  ]);
-  return registrySnapshotOf({
-    meta: meta?.results[0] as { value: number; nonce: string } | undefined,
-    clients: clients?.results ?? [],
-    settings: settings?.results ?? [],
-    hostnames: hostnames?.results ?? [],
-    senders: senders?.results ?? [],
-  });
 }
 
 /** A flag as SQLite (0 or 1) or Postgres (a boolean) gives it. */

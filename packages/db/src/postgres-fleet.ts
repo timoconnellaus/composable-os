@@ -300,7 +300,7 @@ export async function readPostgresRegistryStamp(registry: CrmDb): Promise<string
   return stampOf(result.rows[0]).stamp;
 }
 
-/** The whole registry, as `readRegistry` reads it from D1. */
+/** The whole registry, as one consistent read. */
 export async function readPostgresRegistry(registry: CrmDb): Promise<RegistrySnapshot> {
   const result = await registry.query.executeQuery<{
     meta: { value: number; nonce: string } | null;

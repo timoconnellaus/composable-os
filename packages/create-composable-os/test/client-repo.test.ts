@@ -258,8 +258,8 @@ describe("cos deploy", () => {
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     // Every Worker and resource takes the client's names; the release (demo-*) is unchanged.
-    expect([...world.cf.d1.values()].some((d) => d.name === "shop")).toBe(true);
-    expect([...world.cf.d1.values()].some((d) => d.name === "demo")).toBe(false);
+    expect([...world.cf.hyperdrive.values()].some((d) => d.name === "shop")).toBe(true);
+    expect([...world.cf.hyperdrive.values()].some((d) => d.name === "demo")).toBe(false);
     expect([...world.cf.scripts.keys()].filter((n) => n.startsWith("demo-"))).toEqual([]);
     // The product's label, for every surface that shows its name, on the app and the runner.
     expect(world.cf.liveBinding("shop-app", "COS_PRODUCT_LABEL")?.text).toBe("Shop");
@@ -267,17 +267,17 @@ describe("cos deploy", () => {
     // A second deploy finds the host under its own names and keeps them.
     const again = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(again.code, again.output).toBe(0);
-    expect([...world.cf.d1.values()].filter((d) => d.name === "shop")).toHaveLength(1);
+    expect([...world.cf.hyperdrive.values()].filter((d) => d.name === "shop")).toHaveLength(1);
     expect([...world.cf.scripts.keys()].filter((n) => n.startsWith("demo-"))).toEqual([]);
   });
 
-  it("product.ts's location hint goes to the first install's D1 and R2 only (ADR 0580)", async () => {
+  it("product.ts's location hint goes to the first install's R2 only (ADR 0580)", async () => {
     await publish("1.0.0");
     const dir = await created();
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     // No location in product.ts: no hint, and the installer asks nothing.
-    expect(world.cf.creates.map((c) => c.locationHint)).toEqual([undefined, undefined]);
+    expect(world.cf.creates.map((c) => c.locationHint)).toEqual([undefined]);
     // Added later: the host exists, so nothing is moved or sent, and the deploy says so.
     writeFileSync(
       join(dir, "product.ts"),
@@ -286,7 +286,7 @@ describe("cos deploy", () => {
     const again = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(again.code, again.output).toBe(0);
     expect(again.output).toContain("a setting cannot move them");
-    expect(world.cf.creates).toHaveLength(2);
+    expect(world.cf.creates).toHaveLength(1);
   });
 
   it("a new host from a product.ts with location oc is created with the hint", async () => {
@@ -298,10 +298,7 @@ describe("cos deploy", () => {
     );
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
-    expect(world.cf.creates).toEqual([
-      { type: "d1", name: "shop", locationHint: "oc" },
-      { type: "r2", name: "shop-blobs", locationHint: "oc" },
-    ]);
+    expect(world.cf.creates).toEqual([{ type: "r2", name: "shop-blobs", locationHint: "oc" }]);
   });
 
   it("keeps the names of a host deployed before client names, and never renames it (ADR 0193)", async () => {
@@ -323,7 +320,7 @@ describe("cos deploy", () => {
     const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(deployed.code, deployed.output).toBe(0);
     expect(world.cf.scripts.has("shop-app")).toBe(false);
-    expect([...world.cf.d1.values()].some((d) => d.name === "shop")).toBe(false);
+    expect([...world.cf.hyperdrive.values()].some((d) => d.name === "shop")).toBe(false);
     expect(world.cf.liveBinding("shop-web", "HOST")?.service).toBe("demo-app");
     // The label still reaches it: it is not a name.
     expect(world.cf.liveBinding("demo-app", "COS_PRODUCT_LABEL")?.text).toBe("Shop");
@@ -802,6 +799,13 @@ describe("environments (ADR 0450)", () => {
     const dir = await created();
     setEnvironments(dir, { staging: {}, live: {} });
     world.cf.calls.length = 0;
+    // Each environment's own database: its connection string is set for the run that deploys it.
+    const STAGING_URL = "postgres://shop:Staging-Pa55-not-real@staging-db.example.test/shop";
+    const LIVE_URL = world.env.COS_DATABASE_URL as string;
+    const deployTo = (env: "staging" | "live") => {
+      world.env.COS_DATABASE_URL = env === "staging" ? STAGING_URL : LIVE_URL;
+      return cos("deploy", "--env", env, "--skip-build", "--no-typecheck");
+    };
     const refused = await cos("deploy", "--skip-build", "--no-typecheck");
     expect(refused.code).toBe(1);
     expect(refused.output).toContain("say which with --env (live, staging)");
@@ -809,9 +813,9 @@ describe("environments (ADR 0450)", () => {
     expect(unknown.output).toContain("no environment prod. Its environments: live, staging");
     expect(world.cf.calls).toEqual([]);
 
-    const staging = await cos("deploy", "--env", "staging", "--skip-build", "--no-typecheck");
+    const staging = await deployTo("staging");
     expect(staging.code, staging.output).toBe(0);
-    const live = await cos("deploy", "--env", "live", "--skip-build", "--no-typecheck");
+    const live = await deployTo("live");
     expect(live.code, live.output).toBe(0);
     // Distinct Workers: live keeps the names a product without environments has.
     for (const worker of [
@@ -825,7 +829,10 @@ describe("environments (ADR 0450)", () => {
       expect(world.cf.scripts.has(worker), worker).toBe(true);
     }
     // Distinct databases, each with its own deployment state, and distinct buckets.
-    expect([...world.cf.d1.values()].map((d) => d.name).sort()).toEqual(["shop", "shop-staging"]);
+    expect([...world.cf.hyperdrive.values()].map((d) => d.name).sort()).toEqual([
+      "shop",
+      "shop-staging",
+    ]);
     // Each web app is bound to its own environment's host, and named to it for customer sign-in.
     expect(world.cf.liveBinding("shop-web-staging", "HOST")?.service).toBe("shop-staging-app");
     expect(world.cf.liveBinding("shop-web", "HOST")?.service).toBe("shop-app");
@@ -842,10 +849,13 @@ describe("environments (ADR 0450)", () => {
     }
     // Redeploying staging changes nothing of live's.
     const liveSecrets = new Map(world.cf.scripts.get("shop-app")?.secrets);
-    const liveDb = [...world.cf.d1.entries()].find(([, d]) => d.name === "shop")?.[0] as string;
+    const liveDb = [...world.cf.hyperdrive.entries()].find(
+      ([, h]) => h.name === "shop",
+    )?.[0] as string;
     world.cf.calls.length = 0;
-    const again = await cos("deploy", "--env", "staging", "--skip-build", "--no-typecheck");
+    const again = await deployTo("staging");
     expect(again.code, again.output).toBe(0);
+    expect(world.database(STAGING_URL).state).not.toEqual(world.database(LIVE_URL).state);
     expect(mutating().length).toBeGreaterThan(0);
     const touched = mutating().filter(
       (c) =>

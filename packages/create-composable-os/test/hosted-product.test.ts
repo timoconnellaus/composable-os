@@ -15,7 +15,7 @@ import {
   type FixtureRelease,
 } from "@composable-os/release/testing";
 import { describe, expect, it } from "vitest";
-import { runIn, startWorld, type World } from "./world.ts";
+import { FLEET_CONNECTION_STRING, runIn, startWorld, type World } from "./world.ts";
 
 // The repository's hosted product, its releases read from the fake GitHub's repository.
 const HOSTED: HostDefinition = {
@@ -55,7 +55,7 @@ async function publish(world: World, demo: FixtureRelease, alone = false) {
 function made(world: World) {
   return {
     scripts: [...world.cf.scripts.keys()].sort(),
-    d1: [...world.cf.d1.values()].map((d) => d.name).sort(),
+    hyperdrive: [...world.cf.hyperdrive.values()].map((h) => h.name).sort(),
     r2: [...world.cf.r2].sort(),
     queues: [...world.cf.queues.values()].map((q) => q.name).sort(),
     kv: [...world.cf.kv.values()].sort(),
@@ -97,13 +97,12 @@ describe("cos fleet install --host composable", () => {
       const names = made(world);
       expect(names.scripts).toEqual([
         "composable-app",
-        "composable-client-db",
         "composable-front",
         "composable-gatekeeper-email-send",
         "composable-operator",
         "composable-runner",
       ]);
-      expect(names.d1).toEqual(["composable", "composable-registry"]);
+      expect(names.hyperdrive).toEqual(["composable"]);
       expect(names.queues.length).toBeGreaterThan(0);
       for (const name of Object.values(names).flat()) {
         expect(name.startsWith("composable"), name).toBe(true);
@@ -219,16 +218,15 @@ describe("a command for another product than the deployment runs (review of #553
       ]);
     }
   }
-  const stateOf = async (world: World, name = "demo") => {
-    const db = [...world.cf.d1.values()].find((d) => d.name === name);
-    const rows = await db?.engine.query("SELECT value FROM core_install", []);
-    return JSON.parse(String(rows?.[0]?.value)) as Record<string, unknown>;
-  };
+  /** The deployment database: the fleet's (`composable`) or the single host's (`demo`). */
+  const databaseOf = (world: World, name: string) =>
+    world.database(name === "demo" ? undefined : FLEET_CONNECTION_STRING);
+  const stateOf = async (world: World, name = "demo") =>
+    structuredClone(databaseOf(world, name)?.state) as unknown as Record<string, unknown>;
   const setState = async (world: World, state: Record<string, unknown>, name = "demo") => {
-    const db = [...world.cf.d1.values()].find((d) => d.name === name);
-    await db?.engine.query("UPDATE core_install SET value = ? WHERE key = 'deployment'", [
-      JSON.stringify(state),
-    ]);
+    const db = databaseOf(world, name);
+    if (!db) throw new Error(`no database ${name}`);
+    db.state = structuredClone(state) as unknown as typeof db.state;
   };
   const footprint = (world: World) => ({
     ...made(world),
@@ -247,7 +245,7 @@ describe("a command for another product than the deployment runs (review of #553
       const check = async () => {
         const before = footprint(world);
         for (const argv of [
-          ["upgrade", "--yes", "--version", "1.1.0", ...wrong],
+          ["upgrade", "--yes", "--backup-taken", "--version", "1.1.0", ...wrong],
           ["rollback", "--yes", ...wrong],
           ["uninstall", "--yes", ...wrong],
           ["install", "--yes", "--version", "1.0.0", ...wrong],
@@ -265,7 +263,14 @@ describe("a command for another product than the deployment runs (review of #553
       await setState(world, legacy);
       await check();
       // It gains the field at its next upgrade.
-      const upgrade = await runIn(world, "upgrade", "--yes", "--version", "1.1.0");
+      const upgrade = await runIn(
+        world,
+        "upgrade",
+        "--yes",
+        "--backup-taken",
+        "--version",
+        "1.1.0",
+      );
       expect(upgrade.code, upgrade.output).toBe(0);
       expect((await stateOf(world)).product).toBe(DEMO.id);
     } finally {
@@ -361,6 +366,7 @@ describe("a command for another product than the deployment runs (review of #553
           "--version",
           "1.1.0",
           "--yes",
+          "--backup-taken",
           "--skip-staging",
         ],
         ["client", "list", "--host", HOSTED.id, "--env", "live"],

@@ -1,21 +1,16 @@
 // The self-updater's runtime in workerd (ADR 0164) against a fake GitHub and a fake Cloudflare
 // API: it refuses a tampered bundle (AC2), lists releases per channel (AC7), and runs a verified
 // update through the same procedure as `cos upgrade`.
-import { env } from "cloudflare:workers";
 import {
-  applyBundleMigrations,
   BACKUP_NEEDED,
   CloudflareClient,
   type DeploymentState,
-  d1ApiMigrations,
   deployWorkers,
   installRelease,
   neededResources,
   openBundle,
-  parseConnectionString,
   provisionResources,
   type RunRecord,
-  writeDeploymentState,
 } from "@composable-os/release";
 import {
   buildFixtureRelease,
@@ -25,7 +20,7 @@ import {
   FIXTURE_PRODUCT_DEFINITION,
   type MemoryDeployment,
   memoryDeployment,
-  type SqlEngine,
+  testPostgres,
 } from "@composable-os/release/testing";
 import { describe, expect, it } from "vitest";
 import { updaterRuntimeFor } from "../src/server/updater.ts";
@@ -33,54 +28,8 @@ import { updaterRuntimeFor } from "../src/server/updater.ts";
 const ACCOUNT = "acc000000000000000000000000000up";
 const TOKEN = "update-token-for-tests";
 
-/** A SqlEngine over a real D1 binding; bookmarks replay a log of writes (fixture SQL only). */
-function d1Engine(db: D1Database): SqlEngine {
-  const log: { sql: string; params: unknown[] }[] = [];
-  const run = async (sql: string, params: unknown[]) => {
-    const single = !sql.trim().replace(/;\s*$/, "").includes(";");
-    if (single)
-      return (
-        await db
-          .prepare(sql)
-          .bind(...params)
-          .all()
-      ).results as Record<string, unknown>[];
-    await db.exec(sql.replace(/\n/g, " ").replace(/;\s*/g, ";\n"));
-    return [];
-  };
-  return {
-    async query(sql, params) {
-      const rows = await run(sql, params);
-      if (!/^\s*select/i.test(sql)) log.push({ sql, params });
-      return rows;
-    },
-    async bookmark() {
-      return `bm-${log.length}`;
-    },
-    async restore(bookmark) {
-      const at = Number(bookmark.slice(3));
-      const tables = await db
-        .prepare(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
-        )
-        .all<{ name: string }>();
-      for (const t of tables.results) await db.prepare(`DROP TABLE "${t.name}"`).run();
-      const keep = log.splice(0, at);
-      log.length = 0;
-      for (const entry of keep) {
-        await run(entry.sql, entry.params);
-        log.push(entry);
-      }
-    },
-  };
-}
-
 async function world() {
-  const cf = new FakeCloudflare({
-    token: TOKEN,
-    accountId: ACCOUNT,
-    sql: () => d1Engine(env.UPDATER_FAKE_D1),
-  });
+  const cf = new FakeCloudflare({ token: TOKEN, accountId: ACCOUNT });
   const github = new FakeGitHub();
   const api = new CloudflareClient({
     token: TOKEN,
@@ -90,7 +39,6 @@ async function world() {
   const runtime = (version = "1.0.0", database?: MemoryDeployment) =>
     updaterRuntimeFor(
       {
-        DB: env.DB,
         COS_RELEASE_VERSION: version,
         COS_ACCOUNT_ID: ACCOUNT,
         COS_UPDATE_TOKEN: TOKEN,
@@ -129,16 +77,44 @@ function runRecord(from: string, to: string): RunRecord {
 
 const noAutomations = { pause: async () => {}, resume: async () => {} };
 
+/**
+ * A release deployed Worker by Worker (no install, so no AI Gateway yet), its state where the
+ * updater reads it: a deployment database in memory.
+ */
+async function deployedWithoutGateway(api: CloudflareClient, bytes: Uint8Array) {
+  const bundle = await openBundle(bytes);
+  const resources = await provisionResources(api, ACCOUNT, neededResources(bundle.manifest, []));
+  const state: DeploymentState = {
+    version: "1.0.0",
+    accountId: ACCOUNT,
+    hostname: "demo-app.example.workers.dev",
+    hostnameMode: "workers.dev",
+    identityProvider: "better-auth",
+    channel: "stable",
+    gatekeepers: [],
+    workerNames: {},
+    vars: {},
+    resources,
+  };
+  const database = memoryDeployment();
+  database.state = state;
+  await deployWorkers({
+    api,
+    bundle,
+    state,
+    secrets: { "demo-app": { BETTER_AUTH_SECRET: "s".repeat(64) } },
+  });
+  return { state, database };
+}
+
 describe("self-updater runtime", () => {
   it("can update only with a token, an account and a release version", () => {
-    expect(updaterRuntimeFor({ DB: env.DB, COS_RELEASE_VERSION: "" }).canUpdate).toBe(false);
+    expect(updaterRuntimeFor({ COS_RELEASE_VERSION: "" }).canUpdate).toBe(false);
     expect(
-      updaterRuntimeFor({ DB: env.DB, COS_RELEASE_VERSION: "1.0.0", COS_ACCOUNT_ID: ACCOUNT })
-        .canUpdate,
+      updaterRuntimeFor({ COS_RELEASE_VERSION: "1.0.0", COS_ACCOUNT_ID: ACCOUNT }).canUpdate,
     ).toBe(false);
     expect(
       updaterRuntimeFor({
-        DB: env.DB,
         COS_RELEASE_VERSION: "1.0.0",
         COS_ACCOUNT_ID: ACCOUNT,
         COS_UPDATE_TOKEN: TOKEN,
@@ -172,7 +148,6 @@ describe("self-updater runtime", () => {
     }
     const runtime = updaterRuntimeFor(
       {
-        DB: env.DB,
         COS_RELEASE_VERSION: "1.0.0",
         COS_ACCOUNT_ID: ACCOUNT,
         COS_UPDATE_TOKEN: TOKEN,
@@ -207,6 +182,7 @@ describe("self-updater runtime", () => {
         records.push(r);
       },
       automations: noAutomations,
+      backupTaken: true,
     });
     expect(outcome.status).toBe("failed");
     expect(outcome.error).toMatch(/failed verification/);
@@ -219,37 +195,18 @@ describe("self-updater runtime", () => {
     const v1 = await buildFixtureRelease({ version: "1.0.0" });
     const v2 = await buildFixtureRelease({
       version: "1.1.0",
-      migrations: [["0161_more.sql", "CREATE TABLE core_more (id TEXT);"]],
+      postgres: {
+        ...FIXTURE_POSTGRES,
+        "migrations/1900_more.sql": "CREATE TABLE core_more (id text);",
+      },
     });
     await github.publish(v1);
     await github.publish(v2);
-    // Install 1.0.0 into the fake account.
-    const bundle = await openBundle(v1.bundle);
-    const resources = await provisionResources(api, ACCOUNT, neededResources(bundle.manifest, []));
-    const databaseId = resources["D1_ID(demo)"] as string;
-    await applyBundleMigrations(bundle, d1ApiMigrations(api, ACCOUNT, databaseId));
-    const state: DeploymentState = {
-      version: "1.0.0",
-      accountId: ACCOUNT,
-      hostname: "demo-app.example.workers.dev",
-      hostnameMode: "workers.dev",
-      identityProvider: "better-auth",
-      channel: "stable",
-      gatekeepers: [],
-      workerNames: {},
-      vars: {},
-      resources,
-    };
-    await writeDeploymentState(api, databaseId, state);
-    await deployWorkers({
-      api,
-      bundle,
-      state,
-      secrets: { "demo-app": { BETTER_AUTH_SECRET: "s".repeat(64) } },
-    });
+    // 1.0.0 in the fake account, deployed before the AI Gateway was set up (ADR 0180).
+    const { state, database } = await deployedWithoutGateway(api, v1.bundle);
 
     const steps: string[] = [];
-    const outcome = await runtime().apply({
+    const outcome = await runtime("1.0.0", database).apply({
       version: "1.1.0",
       state,
       run: runRecord("1.0.0", "1.1.0"),
@@ -257,11 +214,12 @@ describe("self-updater runtime", () => {
         if (r.step) steps.push(r.step);
       },
       automations: noAutomations,
+      backupTaken: true,
     });
-    expect(outcome).toMatchObject({ status: "succeeded", migrations: ["0161_more.sql"] });
-    expect(steps).toEqual(["pause", "bookmark", "migrate", "switch", "smoke", "resume", "done"]);
+    expect(outcome).toMatchObject({ status: "succeeded", migrations: ["1900_more.sql"] });
+    expect(steps).toEqual(["pause", "migrate", "switch", "smoke", "resume", "done"]);
     expect(cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.1.0");
-    expect(cf.liveBinding("demo-runner", "DB")).toBeTruthy();
+
     expect(cf.scripts.get("demo-app")?.secrets.get("BETTER_AUTH_SECRET")).toHaveLength(64);
     // AI is on, so the update set up the AI Gateway the install lacked (ADR 0180).
     expect(cf.gateways.get("demo")).toMatchObject({ authentication: true, collect_logs: true });
@@ -283,8 +241,6 @@ describe("self-updater runtime", () => {
     await github.publish(v2);
     const bundle = await openBundle(v1.bundle);
     const resources = await provisionResources(api, ACCOUNT, neededResources(bundle.manifest, []));
-    const databaseId = resources["D1_ID(demo)"] as string;
-    await applyBundleMigrations(bundle, d1ApiMigrations(api, ACCOUNT, databaseId));
     // An install from before: a generated token with AI Gateway Run only, on both Workers.
     const old = await api.createAccountToken(ACCOUNT, "demo AI Gateway (Demo)", ["pg-aig-run"]);
     const state: DeploymentState = {
@@ -301,7 +257,8 @@ describe("self-updater runtime", () => {
       vars: { "demo-app": { AI_GATEWAY_ID: "demo" }, "demo-runner": { AI_GATEWAY_ID: "demo" } },
       resources,
     };
-    await writeDeploymentState(api, databaseId, state);
+    const database = memoryDeployment();
+    database.state = state;
     await deployWorkers({
       api,
       bundle,
@@ -313,12 +270,13 @@ describe("self-updater runtime", () => {
     });
     expect(cf.liveBinding("demo-app", "AI_GATEWAY_REST")?.text).toBe("");
 
-    const outcome = await runtime().apply({
+    const outcome = await runtime("1.0.0", database).apply({
       version: "1.1.0",
       state,
       run: runRecord("1.0.0", "1.1.0"),
       record: async () => {},
       automations: noAutomations,
+      backupTaken: true,
     });
     expect(outcome).toMatchObject({ status: "succeeded" });
     expect(cf.tokens.has(old.id)).toBe(false);
@@ -331,9 +289,7 @@ describe("self-updater runtime", () => {
   });
 });
 
-describe("self-updater runtime on Postgres (stage 67)", () => {
-  // A made-up connection string: the fake Cloudflare's Hyperdrive is given it, nothing reaches it.
-  const CONNECTION = "postgres://owner:Made-Up-Pa55word-for-tests@db.example.test:5432/cos";
+describe("self-updater runtime on its deployment database (stage 67)", () => {
   const postgresRelease = (version: string, extra: Record<string, string> = {}) =>
     buildFixtureRelease({ version, postgres: { ...FIXTURE_POSTGRES, ...extra } });
 
@@ -360,7 +316,7 @@ describe("self-updater runtime on Postgres (stage 67)", () => {
         resources: {},
       },
       secrets: { "demo-app": { BETTER_AUTH_SECRET: "s".repeat(64) } },
-      postgres: { origin: parseConnectionString(CONNECTION), database },
+      postgres: testPostgres(database),
     });
     return { ...w, database, state };
   }
@@ -384,7 +340,7 @@ describe("self-updater runtime on Postgres (stage 67)", () => {
     expect(database.applied).not.toContain("1900_more.sql");
   });
 
-  it("migrates through the deployment database with no bookmark, and records what it applied", async () => {
+  it("migrates through the deployment database, and records what it applied", async () => {
     const { cf, database, state, runtime } = await installed();
     const steps: string[] = [];
     const records: RunRecord[] = [];
@@ -400,15 +356,10 @@ describe("self-updater runtime on Postgres (stage 67)", () => {
       automations: noAutomations,
       backupTaken: true,
     } as Parameters<typeof update.apply>[0]);
-    expect(outcome).toMatchObject({
-      status: "succeeded",
-      bookmark: null,
-      migrations: ["1900_more.sql"],
-    });
+    expect(outcome).toMatchObject({ status: "succeeded", migrations: ["1900_more.sql"] });
     expect(steps).toEqual(["pause", "migrate", "switch", "smoke", "resume", "done"]);
     expect(database.state?.version).toBe("1.1.0");
-    expect(cf.calls.some((c) => c.path.includes("time_travel"))).toBe(false);
-    expect(cf.d1.size).toBe(0);
+    expect(cf.hyperdrive.size).toBe(1);
     expect(JSON.parse(records.at(-1)?.preflight ?? "{}")).toMatchObject({
       applied: ["1900_more.sql"],
     });

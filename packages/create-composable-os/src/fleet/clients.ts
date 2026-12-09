@@ -1,7 +1,8 @@
 // The operator's commands for a host of many clients (stage 66 step 7, ADR 0618): `cos client
 // add`, `pause`, `resume`, `list`, `secret set|remove`, `export`, `import` and `remove`. Each runs
-// over the registry (a `D1Database`: D1's REST API from `cos`, Node's SQLite in the tests) and the
-// operator's Worker (`Operator`), so the same code is what the tests drive.
+// over the registry (its `RegistryStatements`: the fleet database's `registry` schema from `cos`,
+// PGlite in the tests) and the operator's Worker (`Operator`), so the same code is what the tests
+// drive.
 //
 // Every command that changes more than one thing records where it has got to in
 // `registry_operations` (registry migration 0795), and a second run of the same command for the
@@ -12,6 +13,8 @@ import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import type { Migration, MigrationLevel } from "@composable-os/db";
+import type { RegistryStatements } from "@composable-os/db/postgres-operator";
+import type { SchemaExportPart as ExportPart } from "@composable-os/db/postgres-transfer";
 import {
   type ClientId,
   type ClientStatus,
@@ -52,7 +55,6 @@ import {
   readClient,
   recordCustomHostnameId,
   recordSchemaVersion,
-  removeClientRows,
   removeHostname,
   saveOperation,
   setClientStatus,
@@ -61,7 +63,6 @@ import {
   verifyHostname,
   wasRemoved,
 } from "@composable-os/db/registry-writes";
-import type { ExportPart } from "@composable-os/db/sql-export";
 import {
   flagsProblem,
   transferPathProblem,
@@ -86,16 +87,11 @@ import type { Operator } from "./operator-client.ts";
 export class FleetError extends Error {}
 
 export interface FleetContext {
-  registry: D1Database;
   /**
-   * The fleet's database (stage 67 step 11): `"postgres"` when the registry is the database's
-   * `registry` schema and each client a schema, reached by `cos` with the fleet's connection string
-   * (`COS_FLEET_DATABASE_URL`). Absent: D1, over the REST API. The operator's Worker answers the
-   * same actions either way; what differs here is removal (the schema and the rows go in one
-   * transaction), the views after an import (the reconciler's, step 7) and the update (no bookmark:
-   * the provider's backup, and a failed client is left as it was while the others go on).
+   * The fleet database's `registry` schema (stage 67 step 11), reached by `cos` with the fleet's
+   * connection string (`COS_FLEET_DATABASE_URL`); each client is a schema of the same database.
    */
-  database?: "postgres";
+  registry: RegistryStatements;
   operator: Operator;
   fleet: FleetState;
   /** The installed release's core migrations: what a client's database is migrated with. */
@@ -2121,17 +2117,8 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
     await saveOperation(ctx.registry, op.id, state);
   }
   if (state.step === "views") {
-    if (ctx.database === "postgres") {
-      // On Postgres the record views are the reconciler's (stage 67 step 7), not built yet.
-      ctx.io.out("  views: left to the reconciler on Postgres (stage 67 step 7)");
-    } else {
-      // No view came from the export: made again from the host's own definitions (N3).
-      const made = await ctx.operator.op<{ views: number }>("rebuild-views", {
-        client: id,
-        migrations: ctx.migrations,
-      });
-      ctx.io.out(`  views: ${made.views} made from this host's definitions`);
-    }
+    // The record views are the reconciler's (stage 67 step 7).
+    ctx.io.out("  views: left to the reconciler (stage 67 step 7)");
     state.step = "files";
     await saveOperation(ctx.registry, op.id, state);
   }
@@ -2348,13 +2335,9 @@ export async function removeClient(ctx: FleetContext, raw: string): Promise<numb
     state.step = "registry";
     await saveOperation(ctx.registry, op.id, state);
   }
-  if (ctx.database === "postgres") {
-    // Its schema and its registry rows in one transaction (stage 67 step 11): never one without
-    // the other. `erase-db` above left the schema for this step.
-    await ctx.operator.op("remove-client", { client: id });
-  } else {
-    await removeClientRows(ctx.registry, id);
-  }
+  // Its schema and its registry rows in one transaction (stage 67 step 11): never one without the
+  // other. `erase-db` above left the schema for this step.
+  await ctx.operator.op("remove-client", { client: id });
   state.step = "done";
   await finishOperation(ctx.registry, op.id, "succeeded", state);
   ctx.io.out(`\nRemoved ${id}. Its id is never used again. ${REFRESH_NOTE}`);

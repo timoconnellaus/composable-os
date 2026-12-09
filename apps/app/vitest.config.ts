@@ -79,8 +79,6 @@ const config = mergeConfig(
           COMPANY_WEB: "company-web",
           COMPANY_WEB_HOST: { name: "cos-app", entrypoint: "ClientApp" },
         },
-        // The fake Cloudflare account's D1 database in the self-updater tests.
-        d1Databases: { UPDATER_FAKE_D1: "updater-fake-d1" },
         workers: [
           {
             name: "cos-runner",

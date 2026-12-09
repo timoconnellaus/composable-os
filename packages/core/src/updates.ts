@@ -1,5 +1,5 @@
 // The self-updater's port (ADR 0054, ADR 0164). update.* operations read and write the
-// deployment's release state in D1 and call this port for everything that leaves the Worker:
+// deployment's release state in its database and call this port for everything that leaves the Worker:
 // GitHub Releases (read-only, public) and the Cloudflare API (with the stored scoped token). cos-app
 // implements it in src/server/updater.ts; tests pass a fake.
 import { type CoreDatabase, jsonColumnOf } from "@composable-os/db";
@@ -45,24 +45,21 @@ export interface UpdaterRuntime {
     record: (run: RunRecord) => Promise<void>;
     automations: AutomationControl;
     /**
-     * On a deployment on Postgres (stage 67), which takes no bookmark: the admin's word that the
-     * database provider's backup was taken just before. Without it an update there is refused
-     * before anything changes, as `cos upgrade` refuses without `--backup-taken`. Unread on D1.
+     * The admin's word that the database provider's backup was taken just before. Without it an
+     * update is refused before anything changes, as `cos upgrade` refuses without
+     * `--backup-taken`.
      */
     backupTaken?: boolean;
   }): Promise<UpdateOutcome>;
   /**
-   * Redeploys `run.from_version` and restores `run.bookmark`. On Postgres no data is restored:
-   * after an update that applied migrations it is refused unless `databaseRestored`.
+   * Redeploys `run.from_version`. No data is restored: after an update that applied migrations
+   * it is refused unless `databaseRestored`.
    */
   rollback(input: {
     run: RunRecord;
     state: DeploymentState;
     automations: AutomationControl;
-    /**
-     * On a deployment on Postgres: the admin's word that the database was restored from the
-     * backup taken before the update. Unread on D1, where the bookmark is restored.
-     */
+    /** The admin's word that the database was restored from the backup taken before the update. */
     databaseRestored?: boolean;
   }): Promise<void>;
 }

@@ -1,6 +1,6 @@
 // `cos install`, `upgrade`, `rollback`, `status` and `uninstall` on Postgres (stage 67 step 12),
-// against the fake Cloudflare and a deployment database in memory: a Hyperdrive configuration and
-// no D1, the database ready before any Worker, the provider's backup before an upgrade, a rollback
+// against the fake Cloudflare and a deployment database in memory: a Hyperdrive configuration, the
+// database ready before any Worker, the provider's backup before an upgrade, a rollback
 // that restores no data, and the connection string nowhere but in Hyperdrive's origin.
 import {
   buildFixtureRelease,
@@ -65,6 +65,12 @@ async function cli(
 const release = (version: string, migrations: Record<string, string> = {}) =>
   buildFixtureRelease({ version, postgres: { ...FIXTURE_POSTGRES, ...migrations } });
 
+/** The CLI's environment with no COS_DATABASE_URL (the world sets one by default). */
+function withoutUrl(): Env {
+  const { COS_DATABASE_URL: _, ...env } = world.env;
+  return env;
+}
+
 const live = (script: string, binding: string) => world.cf.liveBinding(script, binding);
 
 /** Everything outside Hyperdrive that could hold the string: uploads, calls, state, output. */
@@ -98,14 +104,13 @@ afterEach(() => {
 });
 
 describe("cos install on Postgres", () => {
-  it("makes a Hyperdrive configuration and no D1, prepares the database before any Worker, and keeps the connection string out of everything", async () => {
+  it("makes a Hyperdrive configuration, prepares the database before any Worker, and keeps the connection string out of everything", async () => {
     await world.github.publish(await release("1.0.0"));
-    const { code, output } = await cli(["install", "--yes", "--postgres"]);
+    const { code, output } = await cli(["install", "--yes"]);
     expect(code, output).toBe(0);
     expect(output).toContain("Hyperdrive demo: created");
     expect(output).toContain("https://demo-app.acme.workers.dev");
-    // No D1 at all; one Hyperdrive configuration, named as the database would be.
-    expect(world.cf.d1.size).toBe(0);
+    // One Hyperdrive configuration, named as the database would be.
     const configs = [...world.cf.hyperdrive.entries()];
     expect(configs.map(([, h]) => h.name)).toEqual(["demo"]);
     const [hyperdriveId, config] = configs[0] as [string, { origin: Record<string, unknown> }];
@@ -154,14 +159,12 @@ describe("cos install on Postgres", () => {
 
   it("a re-run finds the install by its Hyperdrive configuration and repairs it, on Postgres", async () => {
     await world.github.publish(await release("1.0.0"));
-    expect((await cli(["install", "--yes", "--postgres"])).code).toBe(0);
-    // No --postgres this time: the deployment is on Postgres because it is.
+    expect((await cli(["install", "--yes"])).code).toBe(0);
     const again = await cli(["install", "--yes"]);
     expect(again.code, again.output).toBe(0);
     expect(again.output).toContain("Found an existing install (1.0.0)");
     expect(again.output).toContain("Hyperdrive demo: exists");
     expect(world.cf.hyperdrive.size).toBe(1);
-    expect(world.cf.d1.size).toBe(0);
   });
 
   it("refuses a connection string on the command line, and asks for COS_DATABASE_URL where it cannot ask", async () => {
@@ -173,18 +176,17 @@ describe("cos install on Postgres", () => {
     const inline = await cli(["install", "--yes", `--database-url=${DATABASE_URL}`]);
     expect(inline.code).toBe(1);
     expect(world.cf.calls).toEqual([]);
-    const missing = await cli(["install", "--yes", "--postgres"], { env: world.env });
+    const missing = await cli(["install", "--yes"], { env: withoutUrl() });
     expect(missing.code).toBe(1);
     expect(missing.output).toContain("Set COS_DATABASE_URL");
     expect(world.cf.hyperdrive.size).toBe(0);
-    expect(world.cf.d1.size).toBe(0);
     expect(printed.join("\n")).not.toContain(PASSWORD);
   });
 
   it("asks for the connection string hidden at a terminal", async () => {
     await world.github.publish(await release("1.0.0"));
-    const { code, output } = await cli(["install", "--postgres", "--hostname", "workers.dev"], {
-      env: world.env,
+    const { code, output } = await cli(["install", "--hostname", "workers.dev"], {
+      env: withoutUrl(),
       interactive: true,
       answers: [DATABASE_URL, "1", "none"],
     });
@@ -197,7 +199,7 @@ describe("cos install on Postgres", () => {
 describe("cos upgrade, rollback, status and uninstall on Postgres", () => {
   beforeEach(async () => {
     await world.github.publish(await release("1.0.0"));
-    const installed = await cli(["install", "--yes", "--postgres"]);
+    const installed = await cli(["install", "--yes"]);
     expect(installed.code, installed.output).toBe(0);
     await world.github.publish(
       await release("1.1.0", {
@@ -224,7 +226,6 @@ describe("cos upgrade, rollback, status and uninstall on Postgres", () => {
     expect(db.applied).toContain("1871_add_widgets.sql");
     expect(db.state?.version).toBe("1.1.0");
     expect(db.runsKept[0]).toMatchObject({ kind: "update", status: "succeeded", bookmark: null });
-    expect(world.cf.d1.size).toBe(0);
     const everywhere = everywhereButHyperdrive();
     expect(everywhere).not.toContain(PASSWORD);
     expect(everywhere).not.toContain(DATABASE_URL);
