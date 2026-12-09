@@ -154,16 +154,40 @@ function CoreScreenView({ screen }: { screen: MyScreen }) {
 export function ScreenView({
   screen,
   recordId,
+  viewer,
 }: {
   screen: MyScreen;
   /** The record a record screen is shown on; absent when opened from the navigation. */
   recordId?: string;
+  /** Who is reading, for a screen drawn differently by role (Today's classes); not a permission. */
+  viewer?: ScreenViewer;
 }) {
   if (screen.pack === "core") return <CoreScreenView screen={screen} />;
-  return <PackScreenView screen={screen} {...(recordId ? { recordId } : {})} />;
+  return (
+    <PackScreenView
+      screen={screen}
+      {...(recordId ? { recordId } : {})}
+      {...(viewer ? { viewer } : {})}
+    />
+  );
 }
 
-function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: string }) {
+/**
+ * Whose screen it is, as a screen drawn for its reader takes it (Today's classes): the owner (an
+ * admin), a coach (the fixed `staffmember` role), or other staff. The app says so from the
+ * signed-in account; what each may read is still the host's: this only picks the view.
+ */
+export type ScreenViewer = "owner" | "coach" | "staff";
+
+function PackScreenView({
+  screen,
+  recordId,
+  viewer,
+}: {
+  screen: MyScreen;
+  recordId?: string;
+  viewer?: ScreenViewer;
+}) {
   const scope = `${screen.pack}/${screen.key}`;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -229,6 +253,7 @@ function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: str
   const Screen = loaded.Component;
   const props: Record<string, unknown> = { [screen.pack]: hooks };
   if (screen.record && recordId) props[screen.record.as] = recordId;
+  if (viewer) props.viewer = viewer;
   return (
     <ScreenBoundary label={screen.label}>
       <div data-screen={scope} {...pointAt({ kind: "block", block: scope, label: screen.label })}>

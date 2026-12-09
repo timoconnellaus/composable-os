@@ -52,7 +52,7 @@ const pascal = (s) =>
  * A part is the page's own: what a part draws inside itself is its own code's (the parts checks
  * check that), but for what its slots hold and the icons it shows.
  */
-export function expected(doc, page) {
+export function expected(doc, page, { placed = false } = {}) {
   connect ??= readConnect();
   const held = (n) => {
     if (n.type !== "instance") return null;
@@ -92,7 +92,9 @@ export function expected(doc, page) {
       walk(k, given.has(camelName(k.name)) && k.type === "instance" ? false : inside);
   };
   // A part drawn over the screen (a sheet, a dialog) is its own page: the part itself is placed.
-  if (page.type === "instance") walk(page, false);
+  // A page that is an instance itself (a frame's body, a product part the screen draws as its
+  // own layers with --unwrap) holds the page's parts: they are walked, not the part.
+  if (page.type === "instance" && placed) walk(page, false);
   else for (const k of children(doc, page)) walk(k, false);
   return { parts, texts };
 }
