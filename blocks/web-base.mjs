@@ -26,6 +26,7 @@ const uiPackage = JSON.parse(
 export const COMPONENTS = [
   "alert",
   "alert-dialog",
+  "avatar",
   "badge",
   "button",
   "card",

@@ -138,7 +138,11 @@ export function lintSource(source) {
     .split("\n")
     .forEach((line, index) => {
       for (const rule of RULES) {
-        if (rule.pattern.test(line))
+        // An attribute's name (data-avatar=) is not a sum: its hyphens are no minus.
+        const code = line.replace(/\b(?:data|aria)(?:-\w+)+=/g, (name) =>
+          name.replaceAll("-", "_"),
+        );
+        if (rule.pattern.test(code))
           problems.push({ line: index + 1, rule: rule.id, message: rule.message });
       }
     });
