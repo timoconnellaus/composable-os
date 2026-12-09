@@ -208,6 +208,11 @@ one for each flow, stay beside them until the owner removes them.
 - A hand-drawn copy of a library part is swapped for the part: a switch between views is
   `ToggleGroup` (two choices use its first and last item), and a row's menu is `DropdownMenu`, whose
   `items` slot takes `DropdownMenuItem` and `DropdownMenuSeparator`.
+- A part that marks where you are (a header's links, a tab bar) has a property saying which one is
+  current, with a value for none. A part that always marks its first item marks the wrong page
+  everywhere else (`SiteHeader / desktop`, `current=link1|link2|none`).
+- A screen's frame has a fixed height. A frame left to hug shrinks to its header when its content
+  is replaced, and the picture is a strip.
 - A page holds more than one theme, so the theme is set on each screen's frame, not on the page.
 - A library publish is followed by accepting the update in every file that uses it, in the same
   commit. `node design/check.mjs` fails on a broken library link or an update not accepted.
