@@ -3,7 +3,7 @@ import { EmptyState } from "@composable-os/ui/components/empty-state";
 import { cn } from "@composable-os/ui/lib/utils";
 import type { ComponentProps } from "react";
 
-export interface ErrorStateProps {
+export interface ErrorStateProps extends Omit<ComponentProps<"div">, "children" | "title"> {
   title: string;
   emptyStateAction?: ComponentProps<typeof EmptyState>["action"];
   emptyStateDescription?: ComponentProps<typeof EmptyState>["description"];
@@ -17,9 +17,10 @@ export function ErrorState({
   emptyStateDescription,
   emptyStateIcon,
   className,
+  ...props
 }: ErrorStateProps) {
   return (
-    <div className={cn("flex flex-col items-start", className)}>
+    <div role="alert" className={cn("flex flex-col items-start", className)} {...props}>
       <EmptyState
         className="self-stretch bg-destructive/5 border-destructive/30 border-solid"
         title={title}

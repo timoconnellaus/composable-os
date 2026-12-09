@@ -6,7 +6,7 @@ import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 import { DetailItem } from "../ui-record/record.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
-export interface ClassSheetProps {
+export interface ClassSheetProps extends Omit<ComponentProps<"div">, "children"> {
   description: string;
   count: number;
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
@@ -20,9 +20,10 @@ export function ClassSheet({
   itemSheetOnOpenChange,
   itemSheetOpen,
   className,
+  ...props
 }: ClassSheetProps) {
   return (
-    <div className={cn("flex flex-col items-start h-390 overflow-hidden", className)}>
+    <div className={cn("flex flex-col items-start h-390 overflow-hidden", className)} {...props}>
       <ItemSheet
         className="min-h-0 flex-1 self-stretch"
         open={itemSheetOpen}

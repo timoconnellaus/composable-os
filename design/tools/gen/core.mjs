@@ -135,6 +135,11 @@ export function createContext(doc, opts) {
     givenUsed: new Set(),
     // Layers filled with a picture: layer id -> the picture's hash in the file.
     pictures: new Map(),
+    // What the part's own link says its layers are (Semantics: in its notes), by layer name.
+    semantics: new Map(),
+    semanticsUsed: new Set(),
+    // Lines of the part's function before it returns (a heading's element, by its level).
+    statements: [],
     shown: [],
     words: new Map(),
     names: new Set(),
@@ -711,6 +716,130 @@ function nativeLayout(ctx, n) {
   return out;
 }
 
+// ---- what a layer is (headings, landmarks, roles, props passed through, links)
+
+/** The elements a layer may be named as: landmarks, lists, a paragraph, a heading by its level. */
+export const ELEMENTS = new Set([
+  "nav",
+  "header",
+  "footer",
+  "main",
+  "aside",
+  "section",
+  "article",
+  "ul",
+  "ol",
+  "li",
+  "dl",
+  "dt",
+  "dd",
+  "p",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+]);
+
+/**
+ * What a part's own link says its layers are: a line of its notes,
+ *
+ *   Semantics: root=section; title=h2 props; tasks=ul props; count=props; about=node
+ *
+ * one entry a layer ("root" is the part itself), each a list of: an element (nav, section, ul, li,
+ * h2, …); `heading`, a heading whose level is the prop <layer>Level; `role:<ARIA role>`; `props`,
+ * the layer's element takes the prop <layer>Props (an id, a test id, a handler); `node`, the
+ * layer's words may be any node (links), not only a string. Returns Map(layer -> {as, heading,
+ * role, props, node, unknown}).
+ */
+export function semanticsOf(link) {
+  const out = new Map();
+  const said = /(?:^|\n|\s)Semantics:\s*([^\n]*)/i.exec(String(link?.notes ?? ""))?.[1];
+  if (!said) return out;
+  for (const entry of said.split(";")) {
+    const m = entry.trim().match(/^([^=]+)=(.+?)\.?$/);
+    if (!m) continue;
+    const s = {};
+    for (const tok of m[2].trim().split(/\s+/)) {
+      if (ELEMENTS.has(tok)) s.as = tok;
+      else if (tok === "heading") s.heading = true;
+      else if (tok === "props") s.props = true;
+      else if (tok === "node") s.node = true;
+      else if (/^role:[a-z]+$/.test(tok)) s.role = tok.slice(5);
+      else s.unknown = tok;
+    }
+    out.set(m[1].trim() === "root" ? "root" : camel(m[1]), s);
+  }
+  return out;
+}
+
+/** What the part's link says a layer is, or null: its own layers only, never what fills a slot. */
+function meaningOf(ctx, n, isRoot, inSlot) {
+  if (ctx.mode !== "component" || inSlot || ctx.platform === "native") return null;
+  const key = isRoot ? "root" : camel(n.name ?? "");
+  const sem = ctx.semantics?.get(key);
+  if (!sem) return null;
+  ctx.semanticsUsed.add(key);
+  if (sem.unknown)
+    fault(
+      ctx,
+      "link-incomplete",
+      n,
+      `the link's Semantics say "${n.name}" is ${sem.unknown}, which is no element, role:<role>, heading, props or node`,
+    );
+  return sem;
+}
+
+/** A layer's element, role and passed-through props, as the link's Semantics say them. */
+function mean(ctx, el, sem, { isRoot = false, level = null } = {}) {
+  if (!sem) return;
+  const name = isRoot ? "root" : camel(el.name);
+  if (sem.as) el.as = sem.as;
+  if (sem.role) el.role = sem.role;
+  if (sem.heading) {
+    el.heading = addProp(ctx, `${name}Level`, {
+      type: "1 | 2 | 3 | 4 | 5 | 6",
+      optional: true,
+      default: level ?? 2,
+      design: "the heading's level in the page it is drawn in",
+    });
+    delete el.as;
+  }
+  // The part itself takes every other prop of its element already (…props).
+  if (sem.props && !isRoot) {
+    const tag = el.heading ? "h2" : (el.as ?? (el.tag === "text" ? "span" : "div"));
+    el.spread = addProp(ctx, `${name}Props`, {
+      type: `ComponentProps<"${tag}">`,
+      optional: true,
+      design: "what the caller gives the layer's element: an id, a test id, a handler",
+    });
+    addImport(ctx, "react", "ComponentProps", true);
+  }
+}
+
+/** The prop that gives the part its link component (the app's router link); an anchor without. */
+function linkProp(ctx) {
+  if (!ctx.props.has("link")) {
+    addProp(ctx, "link", {
+      type: 'ElementType<ComponentProps<"a">>',
+      optional: true,
+      default: "a",
+      alias: "Link",
+      design: "the component a link is drawn with (the app's router link); an anchor when left out",
+    });
+    addImport(ctx, "react", "ComponentProps", true);
+    addImport(ctx, "react", "ElementType", true);
+  }
+  return "Link";
+}
+
+/** The level of a heading text style ("Heading 3" is 3), or null. */
+export const headingLevel = (styleName) => {
+  const m = /^Heading ([1-6])\b/.exec(String(styleName ?? ""));
+  return m ? Number(m[1]) : null;
+};
+
 // ---- the element tree
 
 /**
@@ -742,6 +871,8 @@ export function build(
     text: null,
     part: null,
   };
+  const sem = meaningOf(ctx, n, isRoot, inSlot);
+  el.sem = sem;
   const c = n.child_layout ?? {};
   if (c.absolute && !isRoot) {
     // A sheet, dialog, toast or menu placed over the layout is that part open (it draws itself
@@ -779,6 +910,10 @@ export function build(
       el.tokens.push(...wf.classes);
     }
     el.tokens.push(...surfaceTokens(ctx, n, { text: true }));
+    // Words in a heading text style are a heading of its level, unless the link says otherwise.
+    const level = ctx.platform === "native" ? null : headingLevel(font.styleName);
+    if (level) el.as = `h${level}`;
+    mean(ctx, el, sem, { level });
     if (ctx.platform !== "native") {
       if (n.max_lines === 1 || n.auto_resize === "truncate") el.tokens.push("truncate");
       else if (n.max_lines > 1) el.tokens.push(`line-clamp-${n.max_lines}`);
@@ -812,6 +947,7 @@ export function build(
         ctx.givenUsed.add(to);
         el.href = addProp(ctx, to, { type: "string", design: `where ${words} goes` });
         el.hrefOf = words;
+        linkProp(ctx);
       }
     }
     if (el.text === null) return null;
@@ -844,6 +980,20 @@ export function build(
     if (native) addImport(ctx, "react-native", "ImageSourcePropType", true);
   }
   pressOf(ctx, el, isRoot ? "root" : name);
+  mean(ctx, el, sem, { isRoot });
+  // A layer the part's own link gives somewhere to go (backHref={…}) is a link to there.
+  if (ctx.mode === "component" && ctx.platform !== "native" && !isRoot && !inSlot) {
+    const to = `${camel(name)}Href`;
+    if (ctx.given?.has(to)) {
+      ctx.givenUsed.add(to);
+      el.href = addProp(ctx, to, {
+        type: "string",
+        optional: shownByProp(ctx.doc, n),
+        design: `where ${name} goes`,
+      });
+      linkProp(ctx);
+    }
+  }
   const kids = children(ctx.doc, n);
   if (refs.slot && ctx.mode === "component" && !inSlot) {
     el.slot = addProp(ctx, refs.slot, {
@@ -1101,11 +1251,12 @@ function openPart(ctx, n, key) {
   return part;
 }
 
-function ownProp(ctx, ref, shownByProp = false) {
+function ownProp(ctx, ref, shownByProp = false, anyNode = false) {
   // A boolean that shows a layer the caller fills is the caller giving it.
   if (ctx.given?.has(camel(ref))) return givenProp(ctx, camel(ref));
   const def = ctx.ownProps?.[ref];
-  const type = def?.type === "boolean" ? "boolean" : def?.type === "text" ? "string" : "ReactNode";
+  const type =
+    def?.type === "boolean" ? "boolean" : def?.type === "text" && !anyNode ? "string" : "ReactNode";
   if (def?.type === "text" && ctx.variantAt != null) {
     if (!ctx.textSeen.has(ref)) ctx.textSeen.set(ref, new Set());
     ctx.textSeen.get(ref).add(ctx.variantAt);
@@ -1153,8 +1304,10 @@ const WEB_PRESSABLE = "@composable-os/ui/components/pressable";
 /** The expression a text layer shows. */
 function textExpr(ctx, n, propRef, sample, layerName) {
   if (propRef) {
-    const p = ownProp(ctx, propRef, shownByProp(ctx.doc, n));
-    return { expr: p };
+    // Words the link says may be any node (Semantics: about=node): links, marks, not only a string.
+    const anyNode = ctx.mode === "component" && Boolean(ctx.semantics?.get(camel(layerName))?.node);
+    if (anyNode) addImport(ctx, "react", "ReactNode", true);
+    return { expr: ownProp(ctx, propRef, shownByProp(ctx.doc, n), anyNode) };
   }
   return wordsExpr(ctx, n, layerName, sample);
 }
@@ -1548,6 +1701,15 @@ function buildPart(ctx, n, el, parentLayout) {
     });
     addImport(ctx, "react", "ComponentProps", true);
   }
+  // A part the link's Semantics give props (Checkbox=props) takes them after its own.
+  if (el.sem?.props) {
+    el.spread = addProp(ctx, `${camel(n.name)}Props`, {
+      type: `Partial<ComponentProps<typeof ${link.name}>>`,
+      optional: true,
+      design: "what the caller gives the part inside: its state, its handler, its name",
+    });
+    addImport(ctx, "react", "ComponentProps", true);
+  }
   // An instance is sized as it sits in its parent only when it says so; else the part sizes itself.
   el.tokens = n.child_layout
     ? sizeTokens(ctx, n, parentLayout, false).filter(
@@ -1780,6 +1942,7 @@ export function buildSet(ctx, set) {
     Object.assign(ctx.ownProps, c.props ?? {});
   const ownLink = ctx.opts.connect?.get?.(set.name);
   ctx.given = givenOf(ownLink);
+  ctx.semantics = ctx.platform === "native" ? new Map() : semanticsOf(ownLink);
   ctx.textSeen = new Map();
   ctx.dataSeen = new Map();
   const trees = variants.map((v, i) => {
@@ -1808,6 +1971,15 @@ export function buildSet(ctx, set) {
         "link-incomplete",
         set,
         `the link leaves ${name} to the caller, but the design has no layer or slot of that name`,
+      );
+  }
+  for (const name of ctx.semantics.keys()) {
+    if (!ctx.semanticsUsed.has(name))
+      fault(
+        ctx,
+        "link-incomplete",
+        set,
+        `the link's Semantics name ${name}, but the design has no layer of that name`,
       );
   }
   for (const p of pseudo) {

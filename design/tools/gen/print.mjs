@@ -153,10 +153,12 @@ function partJsx(ctx, set, el) {
       jsx = `<View style={{ ${fills.map((t) => t.replace(":", ": ")).join(", ")} }}>${jsx}</View>`;
     }
   }
-  // A pressed part (--press) takes its handler and its accessibility after its own props.
-  if (el.press) {
+  // A pressed part (--press) takes its handler and its accessibility after its own props; so
+  // does a part the link's Semantics give props.
+  for (const given of [el.press, el.spread]) {
+    if (!given) continue;
     const open = new RegExp(`<${el.link.name}(?![\\w.])[^>]*?(?=\\s*/?>)`);
-    jsx = jsx.replace(open, (m) => `${m} {...${el.press}}`);
+    jsx = jsx.replace(open, (m) => `${m} {...${given}}`);
   }
   return jsx;
 }
@@ -329,7 +331,20 @@ export function printMerged(ctx, set, m, present, isRoot) {
     // A layer a press lands on (--press) is a Pressable that takes the press from a prop.
     const pressed = first.press && (!native || !isText);
     // Words with somewhere to go are a link; the one the part's `current` names is the page.
-    const href = !native && isText && !pressed ? first.href : null;
+    // So is a layer the part's link gives somewhere to go. The link is the caller's component
+    // (the app's router link), an anchor when the caller gives none.
+    const href = !native && !pressed ? first.href : null;
+    // What the layer is: a heading by its text style, or what the link's Semantics say (an
+    // element, a heading by a level prop). Inside a pressed layer it stays a span.
+    const meant = els.find((e) => e.as || e.heading) ?? first;
+    const heading = !native && !pressed && !ctx.inPress ? meant.heading : null;
+    const as = !native && !pressed && !ctx.inPress && !heading ? meant.as : null;
+    let headingTag = null;
+    if (heading) {
+      headingTag = `${pascal(heading)}Tag`;
+      const line = `const ${headingTag} = \`h\${${heading}}\` as const;`;
+      if (!ctx.statements.includes(line)) ctx.statements.push(line);
+    }
     // Inside a pressed layer on the web every layer is a span: a button holds no div.
     // A layer filled with a picture draws it behind what it holds.
     const picture = [...m.per.values()].find((el) => el.picture)?.picture;
@@ -344,10 +359,14 @@ export function printMerged(ctx, set, m, present, isRoot) {
       : pressed
         ? "Pressable"
         : href
-          ? "a"
-          : isText || ctx.inPress
-            ? "span"
-            : "div";
+          ? "Link"
+          : headingTag
+            ? headingTag
+            : as
+              ? as
+              : isText || ctx.inPress
+                ? "span"
+                : "div";
     const now =
       href && set.props?.find((a) => a.prop === "current" && a.values.includes(first.hrefOf));
     const link = href
@@ -356,10 +375,22 @@ export function printMerged(ctx, set, m, present, isRoot) {
     if (native) addImport(ctx, "react-native", tag);
     const saveClass = ctx.className;
     ctx.className = isRoot && ctx.mode === "component" && !native;
-    const attrs = native
+    let attrs = native
       ? styleAttr(ctx, first, base, conditional)
       : classAttr(ctx, base, conditional);
     ctx.className = saveClass;
+    if (!native) {
+      const role = els.find((e) => e.role)?.role;
+      if (role) attrs = ` role="${role}"${attrs}`;
+      const spread = els.find((e) => e.spread)?.spread;
+      if (spread && !pressed) attrs += ` {...${spread}}`;
+      // The part's own element takes every other prop of its element (an id, a test id, a
+      // label, a ref), as a packages/ui part does: after its own, so the caller's hold.
+      if (isRoot && ctx.mode === "component" && !pressed) {
+        ctx.rest = href ? "a" : heading ? "h2" : (as ?? (isText ? "span" : "div"));
+        attrs += " {...props}";
+      }
+    }
     const lines =
       native && isText && first.lines
         ? ` numberOfLines={${first.lines}}`

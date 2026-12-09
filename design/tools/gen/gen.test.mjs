@@ -1,7 +1,7 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
 import { besideBlock, blockImport } from "./blocks.mjs";
-import { classifyText } from "./core.mjs";
+import { classifyText, headingLevel, semanticsOf } from "./core.mjs";
 import { generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
@@ -41,7 +41,10 @@ const STYLE = {
 };
 
 /** A document from layers given as {id, parent, …}; the page is 1. */
-function documentOf(layers, { pageName = "Screens", connect = [], designOnly = [] } = {}) {
+function documentOf(
+  layers,
+  { pageName = "Screens", connect = [], designOnly = [], styles = [] } = {},
+) {
   const nodes = { 1: { id: 1, type: "page", name: pageName, children: [] } };
   for (const l of layers) {
     nodes[l.id] = { children: [], ...l };
@@ -51,7 +54,7 @@ function documentOf(layers, { pageName = "Screens", connect = [], designOnly = [
   const json = {
     pages: [1],
     nodes,
-    styles: [],
+    styles,
     variables: {
       collections: [
         { id: THEME, name: "Theme" },
@@ -573,7 +576,7 @@ describe("a true/false property", () => {
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("today?: boolean;");
-    expect(r.code).toContain("{ today = false, className }");
+    expect(r.code).toContain("{ today = false, className, ...props }");
     expect(r.code).toContain('!today && "bg-background"');
     expect(r.code).toContain('today && "bg-muted"');
   });
@@ -1121,8 +1124,11 @@ describe("what a part's link leaves to the caller", () => {
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("homeHref: string;");
-    expect(r.code).toContain("<a href={homeHref}");
-    expect(r.code).toContain("{home}</a>");
+    // The link is the caller's component (the app's router link), an anchor when none is given.
+    expect(r.code).toContain('link?: ElementType<ComponentProps<"a">>;');
+    expect(r.code).toContain('link: Link = "a"');
+    expect(r.code).toContain("<Link href={homeHref}");
+    expect(r.code).toContain("{home}</Link>");
   });
   it("is refused when the design has no layer of that name", () => {
     const r = gen(layers, 2, {}, { connect: [bar("<Masthead search={…} bell={…} />")] });
@@ -1491,5 +1497,212 @@ describe("a phone's part one of whose layers fills its height (an app's frame)",
   it("keeps a fixed height when nothing in it fills", () => {
     const r = gen(part(false), 2, { name: "Frame" });
     expect(r.code).toMatch(/root: \{[^}]*height: 844/);
+  });
+});
+
+describe("what a part's layers are (headings, landmarks, roles, props, links)", () => {
+  const HEADING = {
+    id: "S:h3",
+    name: "Heading 3",
+    type: "text",
+    style: { ...STYLE, font_size: 18 },
+  };
+  const styles = [HEADING];
+  const section = (notes, extra = []) => ({
+    layers: [
+      frame(2, 1, {
+        type: "component",
+        name: "Section",
+        layout: row({ mode: "vertical" }),
+        props: {
+          title: { type: "text", default: "Your tasks" },
+          about: { type: "text", default: "Nina" },
+          rows: { type: "slot" },
+        },
+      }),
+      frame(3, 2, {
+        name: "head",
+        layout: row(),
+        child_layout: { sizing_h: "fill", sizing_v: "hug" },
+      }),
+      text(4, 3, "title", "Your tasks", {
+        prop_refs: { characters: "title" },
+        style: { ...HEADING.style, style_id: "S:h3" },
+      }),
+      text(5, 3, "about", "Nina", { prop_refs: { characters: "about" } }),
+      frame(6, 2, {
+        name: "rows",
+        layout: row({ mode: "vertical" }),
+        prop_refs: { slot: "rows" },
+        child_layout: { sizing_h: "fill", sizing_v: "hug" },
+      }),
+      ...extra,
+    ],
+    connect: [
+      {
+        component: "Section",
+        importPath: "@composable-os/ui/components/section",
+        name: "Section",
+        template: "<Section title={title} about={about} rows={rows} />",
+        ...(notes ? { notes } : {}),
+      },
+    ],
+  });
+  const make = (notes, extra, spec = {}) => {
+    const { layers, connect } = section(notes, extra);
+    return gen(layers, 2, spec, { connect, styles });
+  };
+
+  it("reads a heading text style's level, and the link's Semantics line", () => {
+    expect(headingLevel("Heading 3")).toBe(3);
+    expect(headingLevel("Body strong")).toBeNull();
+    const said = semanticsOf({
+      notes:
+        "A section of Today.\nSemantics: root=section; title=h2 props; rows=ul; Ask AI=role:status; about=node.",
+    });
+    expect(Object.fromEntries(said)).toEqual({
+      root: { as: "section" },
+      title: { as: "h2", props: true },
+      rows: { as: "ul" },
+      askAI: { role: "status" },
+      about: { node: true },
+    });
+    expect(semanticsOf({ notes: "No such line." }).size).toBe(0);
+  });
+
+  it("words in a heading text style are a heading of that level", () => {
+    const r = make(null);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/<h3 className="[^"]*">\{title\}<\/h3>/);
+    expect(r.code).toMatch(/<span className="[^"]*">\{about\}<\/span>/);
+  });
+
+  it("the link's Semantics give a heading another level, or a level the caller chooses", () => {
+    const fixedLevel = make("Semantics: title=h2");
+    expect(fixedLevel.code).toMatch(/<h2 className="[^"]*">\{title\}<\/h2>/);
+    const chosen = make("Semantics: title=heading");
+    expect(chosen.faults).toEqual([]);
+    expect(chosen.code).toContain("titleLevel?: 1 | 2 | 3 | 4 | 5 | 6;");
+    // Left out, the level is the text style's.
+    expect(chosen.code).toContain("titleLevel = 3");
+    expect(chosen.code).toContain("const TitleLevelTag = `h${titleLevel}` as const;");
+    expect(chosen.code).toMatch(/<TitleLevelTag className="[^"]*">\{title\}<\/TitleLevelTag>/);
+  });
+
+  it("a layer is the landmark, list or ARIA role the link's Semantics name", () => {
+    const r = make("Semantics: root=section; head=header; rows=ul role:list");
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/return \(\s*<section /);
+    expect(r.code).toMatch(/<header className="[^"]*">/);
+    expect(r.code).toMatch(/<ul role="list" className="[^"]*">\{rows\}<\/ul>/);
+    const alert = make("Semantics: root=role:alert");
+    expect(alert.code).toMatch(/return \(\s*<div role="alert" /);
+  });
+
+  it("the part's own element takes the rest of its element's props: an id, a test id", () => {
+    const r = make("Semantics: root=section");
+    expect(r.code).toContain(
+      'interface SectionProps extends Omit<ComponentProps<"section">, "children" | "title" | "about"> {',
+    );
+    expect(r.code).toContain("className, ...props }: SectionProps");
+    expect(r.code).toMatch(/<section className=\{cn\([^)]*className\)\} \{\.\.\.props\}>/);
+    // With no Semantics it is a div, and takes a div's.
+    expect(make(null).code).toContain('extends Omit<ComponentProps<"div">');
+  });
+
+  it("a layer takes its own props where the Semantics say so, and so does a part inside", () => {
+    const tick = [
+      { id: 40, parent: 1, type: "component", name: "Checkbox", layout: row() },
+      {
+        id: 7,
+        parent: 3,
+        kind: { type: "instance", component: 40, props: {} },
+        source: 40,
+        name: "Checkbox",
+      },
+    ];
+    const { layers, connect } = section(
+      "Semantics: title=h2 props; rows=ul props; Checkbox=props",
+      tick,
+    );
+    const r = gen(
+      layers,
+      2,
+      {},
+      {
+        connect: [
+          ...connect,
+          {
+            component: "Checkbox",
+            importPath: "@composable-os/ui/components/checkbox",
+            name: "Checkbox",
+            template: "<Checkbox />",
+          },
+        ],
+        styles,
+      },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('titleProps?: ComponentProps<"h2">;');
+    expect(r.code).toContain('rowsProps?: ComponentProps<"ul">;');
+    expect(r.code).toContain("checkboxProps?: Partial<ComponentProps<typeof Checkbox>>;");
+    expect(r.code).toMatch(/<h2 className="[^"]*" \{\.\.\.titleProps\}>/);
+    expect(r.code).toMatch(/<ul className="[^"]*" \{\.\.\.rowsProps\}>/);
+    expect(r.code).toContain("<Checkbox {...checkboxProps} />");
+  });
+
+  it("words the Semantics call a node may be links or marks, not only a string", () => {
+    const r = make("Semantics: about=node");
+    expect(r.code).toContain("about: ReactNode;");
+    expect(make(null).code).toContain("about: string;");
+  });
+
+  it("a layer the link gives somewhere to go is the caller's link component", () => {
+    const { layers, connect } = section(null);
+    const r = gen(
+      layers,
+      2,
+      {},
+      {
+        connect: [
+          {
+            ...connect[0],
+            template: "<Section title={title} about={about} rows={rows} headHref={…} />",
+          },
+        ],
+        styles,
+      },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("headHref: string;");
+    expect(r.code).toContain('link: Link = "a"');
+    expect(r.code).toMatch(/<Link href=\{headHref\} className="[^"]*">/);
+    // packages/ui stays free of any router: the component is a prop, typed as an anchor's.
+    expect(r.code).not.toMatch(/tanstack|react-router/);
+  });
+
+  it("is refused when the Semantics name a layer the design lacks, or say what is not known", () => {
+    expect(make("Semantics: footer=footer").faults).toMatchObject([{ kind: "link-incomplete" }]);
+    expect(make("Semantics: head=banner").faults).toMatchObject([{ kind: "link-incomplete" }]);
+  });
+
+  it("a heading inside a pressed layer stays words: a button holds no heading", () => {
+    const r = make(null, [], { press: "head", local: true });
+    expect(r.faults).toEqual([]);
+    expect(r.code).not.toContain("<h3");
+  });
+
+  it("a screen's heading words are headings too", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row() }),
+        text(3, 2, "trade.today.title", "Today", { style: { ...HEADING.style, style_id: "S:h3" } }),
+      ],
+      2,
+      {},
+      { styles },
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/<h3 className="[^"]*">\{t\("trade\.today\.title"\)\}<\/h3>/);
   });
 });

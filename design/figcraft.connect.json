@@ -30,7 +30,8 @@
       "language": "react",
       "name": "AppHeader",
       "source": "packages/ui/src/components/app-shell.tsx",
-      "template": "<AppHeader search={…} build={…} askAI={…} notificationBell={…} userMenu={…} />"
+      "template": "<AppHeader search={…} build={…} askAI={…} notificationBell={…} userMenu={…} />",
+      "notes": "Semantics: root=header"
     },
     {
       "component": "AppSidebar",
@@ -432,7 +433,8 @@
       "language": "react",
       "name": "DetailItem",
       "source": "packages/ui/src/components/record.tsx",
-      "template": "<DetailItem label={label} value={value} />"
+      "template": "<DetailItem label={label} value={value} />",
+      "notes": "Semantics: label=dt; value=dd node"
     },
     {
       "component": "Dialog",
@@ -561,7 +563,8 @@
       "language": "react",
       "name": "ErrorState",
       "source": "packages/ui/src/components/error-state.tsx",
-      "template": "<ErrorState />"
+      "template": "<ErrorState />",
+      "notes": "Semantics: root=role:alert"
     },
     {
       "component": "Field",
@@ -1374,7 +1377,8 @@
       "language": "react",
       "name": "PlaceTabs",
       "source": "packages/ui/src/components/app-shell.tsx",
-      "template": "<PlaceTabs tabs={tabs} />"
+      "template": "<PlaceTabs tabs={tabs} />",
+      "notes": "Semantics: root=nav"
     },
     {
       "component": "PlanCell",
@@ -1529,7 +1533,8 @@
       "language": "react",
       "name": "RecordSection",
       "source": "packages/ui/src/components/record.tsx",
-      "template": "<RecordSection label={label} content={content} />"
+      "template": "<RecordSection label={label} content={content} />",
+      "notes": "Semantics: root=section; label=h2"
     },
     {
       "component": "RecordTab",
@@ -1538,7 +1543,7 @@
       "name": "RecordTab",
       "source": "packages/ui/src/components/record.tsx",
       "template": "<RecordTab active={active} size={size} count={count} hasCount={hasCount} />",
-      "notes": "tabsTriggerValue (the tab's value in its Tabs) is the caller's."
+      "notes": "tabsTriggerValue (the tab's value in its Tabs) is the caller's.\nSemantics: TabsTrigger=props"
     },
     {
       "component": "RecordTabsBar",
@@ -1546,7 +1551,8 @@
       "language": "react",
       "name": "RecordTabsBar",
       "source": "packages/ui/src/components/record.tsx",
-      "template": "<RecordTabsBar tabs={tabs} />"
+      "template": "<RecordTabsBar tabs={tabs} />",
+      "notes": "Semantics: tabs=props"
     },
     {
       "component": "RegionInput",
@@ -1684,7 +1690,8 @@
       "language": "react",
       "name": "SelectionBar",
       "source": "packages/ui/src/components/data-table.tsx",
-      "template": "<SelectionBar count={count} selectAll={selectAll} actions={actions} />"
+      "template": "<SelectionBar count={count} selectAll={selectAll} actions={actions} />",
+      "notes": "Semantics: root=role:toolbar; count=props; select all=props; Clear=props"
     },
     {
       "component": "Separator",
@@ -2076,7 +2083,8 @@
       "language": "react",
       "name": "TaskBucket",
       "source": "packages/ui/src/components/tasks.tsx",
-      "template": "<TaskBucket overdue={overdue} label={label} tasks={…} />"
+      "template": "<TaskBucket overdue={overdue} label={label} tasks={…} />",
+      "notes": "Semantics: root=section; label=heading"
     },
     {
       "component": "TaskList",
@@ -2084,7 +2092,8 @@
       "language": "react",
       "name": "TaskList",
       "source": "packages/ui/src/components/tasks.tsx",
-      "template": "<TaskList touch={touch} tasks={tasks} />"
+      "template": "<TaskList touch={touch} tasks={tasks} />",
+      "notes": "Semantics: tasks=ul props"
     },
     {
       "component": "TaskRow",
@@ -2092,7 +2101,8 @@
       "language": "react",
       "name": "TaskRow",
       "source": "packages/ui/src/components/tasks.tsx",
-      "template": "<TaskRow state={state} touch={touch} title={title} due={due} hasDue={hasDue} about={about} hasAbout={hasAbout} />"
+      "template": "<TaskRow state={state} touch={touch} title={title} due={due} hasDue={hasDue} about={about} hasAbout={hasAbout} />",
+      "notes": "Semantics: root=li; Checkbox=props; about=node"
     },
     {
       "component": "TextMessage",
@@ -2131,7 +2141,8 @@
       "language": "react",
       "name": "TileRow",
       "source": "packages/ui/src/components/today.tsx",
-      "template": "<TileRow tiles={tiles} />"
+      "template": "<TileRow tiles={tiles} />",
+      "notes": "Semantics: tiles=ul"
     },
     {
       "component": "TimeZonePicker",
@@ -2207,7 +2218,8 @@
       "language": "react",
       "name": "TodaySection",
       "source": "packages/ui/src/components/today.tsx",
-      "template": "<TodaySection title={title} hasCount={hasCount} hasAction={hasAction} action={action} content={content} />"
+      "template": "<TodaySection title={title} hasCount={hasCount} hasAction={hasAction} action={action} content={content} />",
+      "notes": "Semantics: root=section; title=h2 props; count=props"
     },
     {
       "component": "TodayTile",
