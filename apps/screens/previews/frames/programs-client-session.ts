@@ -70,7 +70,7 @@ export const fixture = {
         line: "Last time 8 @ 57.5 kg",
       },
     ],
-    count2: "B1 Romanian deadlift · 3 × 8 @ 60 kg",
+    count2: 3,
     label3: "B2 Chest-to-wall handstand · 3 × 30 s hold",
     workRows3: [
       {
@@ -98,9 +98,9 @@ export const fixture = {
         fact2: "Not done",
       },
     ],
-    count3: "B2 Chest-to-wall handstand · 3 × 30 s hold",
+    count3: 3,
     unit: "kg",
-    value: "67.5",
+    value: 67.5,
     value2: "5 reps @ 67.5 kg",
     value3: "5 @ 65 kg, Mon 30 Nov",
     value4: "Logged by Tess Walker",
@@ -172,7 +172,7 @@ export const fixture = {
         line: "Last time 8 @ 57.5 kg",
       },
     ],
-    count2: "B1 Romanian deadlift · 3 × 8 @ 60 kg",
+    count2: 3,
     label3: "B2 Chest-to-wall handstand · 3 × 30 s hold",
     workRows3: [
       {
@@ -200,9 +200,9 @@ export const fixture = {
         fact2: "Not done",
       },
     ],
-    count3: "B2 Chest-to-wall handstand · 3 × 30 s hold",
+    count3: 3,
     unit: "kg",
-    value: "67.5",
+    value: 67.5,
     value2: "5 reps @ 67.5 kg",
     value3: "5 @ 65 kg, Mon 30 Nov",
     value4: "Logged by Tess Walker",
@@ -274,7 +274,7 @@ export const fixture = {
         line: "Last time 8 @ 57.5 kg",
       },
     ],
-    count2: "B1 Romanian deadlift · 3 × 8 @ 60 kg",
+    count2: 3,
     label3: "B2 Chest-to-wall handstand · 3 × 30 s hold",
     workRows3: [
       {
@@ -302,9 +302,9 @@ export const fixture = {
         fact2: "Not done",
       },
     ],
-    count3: "B2 Chest-to-wall handstand · 3 × 30 s hold",
+    count3: 3,
     unit: "kg",
-    value: "67.5",
+    value: 67.5,
     value2: "5 reps @ 67.5 kg",
     value3: "5 @ 65 kg, Mon 30 Nov",
     value4: "Logged by Tess Walker",

@@ -15,13 +15,12 @@ export interface ClassSessionViewStep {
   state: NonNullable<ComponentProps<typeof Step>["state"]>;
 }
 
-export interface ClassSessionViewSetRow {
+export interface ClassSessionViewSetRow
+  extends Pick<ComponentProps<typeof SetRow>, "onTarget" | "onTick"> {
   id: string;
   unit: string;
   state: NonNullable<ComponentProps<typeof SetRow>["state"]>;
   set: NonNullable<ComponentProps<typeof SetRow>["set"]>;
-  onTarget?: ComponentProps<typeof SetRow>["onTarget"];
-  onTick?: ComponentProps<typeof SetRow>["onTick"];
 }
 
 export interface ClassSessionViewProps {
@@ -48,10 +47,6 @@ export interface ClassSessionViewProps {
   nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
   nativeSessionItemOnToggle?: ComponentProps<typeof SessionItem>["onToggle"];
   nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
-  nativeSessionItemOnToggle2?: ComponentProps<typeof Button>["onToggle"];
-  nativeSessionItemOnToggle3?: ComponentProps<typeof SessionItem>["onToggle"];
-  nativeSessionItemOnToggle4?: ComponentProps<typeof SessionItem>["onToggle"];
-  nativeButtonOnPress2?: ComponentProps<typeof Button>["onPress"];
 }
 
 export function ClassSessionView({
@@ -78,10 +73,6 @@ export function ClassSessionView({
   nativeBackHeaderOnBack,
   nativeSessionItemOnToggle,
   nativeButtonOnPress,
-  nativeSessionItemOnToggle2,
-  nativeSessionItemOnToggle3,
-  nativeSessionItemOnToggle4,
-  nativeButtonOnPress2,
 }: ClassSessionViewProps) {
   return (
     <View style={styles.root}>
@@ -162,7 +153,7 @@ export function ClassSessionView({
                       </View>
                     </>
                   }
-                  onToggle={nativeSessionItemOnToggle2}
+                  onToggle={nativeSessionItemOnToggle}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -176,7 +167,7 @@ export function ClassSessionView({
                   facts={facts3}
                   done={false}
                   divider
-                  onToggle={nativeSessionItemOnToggle3}
+                  onToggle={nativeSessionItemOnToggle}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -194,7 +185,7 @@ export function ClassSessionView({
                   facts={facts4}
                   done={false}
                   divider={false}
-                  onToggle={nativeSessionItemOnToggle4}
+                  onToggle={nativeSessionItemOnToggle}
                 />
               </View>
             </>
@@ -207,7 +198,7 @@ export function ClassSessionView({
           line={line}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button label={"Finish" /* TODO-words */} onPress={nativeButtonOnPress2} />
+              <Button label={"Finish" /* TODO-words */} onPress={nativeButtonOnPress} />
             </View>
           }
         />

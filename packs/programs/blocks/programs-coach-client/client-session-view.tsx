@@ -56,12 +56,12 @@ export interface ClientSessionViewProps {
   count: number;
   label2: string;
   workRows2: ClientSessionViewWorkRow2[];
-  count2: string;
+  count2: number;
   label3: string;
   workRows3: ClientSessionViewWorkRow3[];
-  count3: string;
+  count3: number;
   unit: string;
-  value: string;
+  value: ComponentProps<typeof SetCell>["value"];
   value2: string;
   value3: string;
   value4: string;

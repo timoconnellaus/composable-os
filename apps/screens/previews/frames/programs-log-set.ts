@@ -7,7 +7,7 @@ export const fixture = {
   /** Frame 111236. */
   main: {
     unit: "kg",
-    value: "67.5",
+    value: 67.5,
     value2: "5 reps @ 67.5 kg",
     value3: "5 @ 65 kg, Mon 30 Nov",
     value4: "Logged by Tess Walker",

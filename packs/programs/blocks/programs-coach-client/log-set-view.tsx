@@ -9,7 +9,7 @@ import { SetCell, SetLine } from "../ui-set-line/set-line.tsx";
 export interface LogSetViewProps {
   setCellPress?: Partial<ComponentProps<typeof SetCell>>;
   unit: string;
-  value: string;
+  value: ComponentProps<typeof SetCell>["value"];
   setCellPress2?: Partial<ComponentProps<typeof SetCell>>;
   setCellPress3?: Partial<ComponentProps<typeof SetCell>>;
   value2: string;

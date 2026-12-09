@@ -11,24 +11,22 @@ import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 import { Segments } from "../native-base/segments.tsx";
 
-export interface ClassLevelsViewItemRow {
+export interface ClassLevelsViewItemRow extends Pick<ComponentProps<typeof ItemRow>, "onPress"> {
   id: string;
   detail: string;
   status?: string;
   exerciseName: string;
   divider: boolean;
   hasStatus: boolean;
-  onPress?: ComponentProps<typeof ItemRow>["onPress"];
 }
 
-export interface ClassLevelsViewItemRow2 {
+export interface ClassLevelsViewItemRow2 extends Pick<ComponentProps<typeof ItemRow>, "onPress"> {
   id: string;
   detail: string;
   exerciseName: string;
   status?: string;
   divider: boolean;
   hasStatus: boolean;
-  onPress?: ComponentProps<typeof ItemRow>["onPress"];
 }
 
 export interface ClassLevelsViewProps {

@@ -10,21 +10,19 @@ import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
-export interface SessionViewItemRow {
+export interface SessionViewItemRow extends Pick<ComponentProps<typeof ItemRow>, "onPress"> {
   id: string;
   detail: string;
   status: string;
   exerciseName: string;
-  onPress?: ComponentProps<typeof ItemRow>["onPress"];
 }
 
-export interface SessionViewItemRow2 {
+export interface SessionViewItemRow2 extends Pick<ComponentProps<typeof ItemRow>, "onPress"> {
   id: string;
   detail: string;
   status: string;
   exerciseName: string;
   divider: boolean;
-  onPress?: ComponentProps<typeof ItemRow>["onPress"];
 }
 
 export interface SessionViewProps {
@@ -45,7 +43,6 @@ export interface SessionViewProps {
   nativeBackHeaderLine?: ComponentProps<typeof BackHeader>["line"];
   nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
   nativeItemRowOnPress?: ComponentProps<typeof ItemRow>["onPress"];
-  nativeItemRowOnPress2?: ComponentProps<typeof ItemRow>["onPress"];
   nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
 }
 
@@ -67,7 +64,6 @@ export function SessionView({
   nativeBackHeaderLine,
   nativeBackHeaderOnBack,
   nativeItemRowOnPress,
-  nativeItemRowOnPress2,
   nativeButtonOnPress,
 }: SessionViewProps) {
   return (
@@ -186,7 +182,7 @@ export function SessionView({
                           strongStatus={false}
                           status={status7}
                           divider
-                          onPress={nativeItemRowOnPress2}
+                          onPress={nativeItemRowOnPress}
                         />
                       </View>
                     </>

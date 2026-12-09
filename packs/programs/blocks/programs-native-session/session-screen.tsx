@@ -479,7 +479,6 @@ function NativeSet({
           accessibilityRole="checkbox"
           accessibilityLabel={`Set ${setNumber} done`}
           aria-checked={row.done}
-          aria-checked={row.done}
           hitSlop={8}
           onPress={() => {
             if (!row.done) onTicked(target);

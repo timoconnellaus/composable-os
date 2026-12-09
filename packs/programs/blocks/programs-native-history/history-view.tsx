@@ -7,12 +7,11 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
-export interface HistoryViewItemRow {
+export interface HistoryViewItemRow extends Pick<ComponentProps<typeof ItemRow>, "onPress"> {
   id: string;
   detail: string;
   title: string;
   divider: boolean;
-  onPress?: ComponentProps<typeof ItemRow>["onPress"];
 }
 
 export interface HistoryViewGroupHeading {

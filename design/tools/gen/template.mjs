@@ -122,12 +122,22 @@ export function holes(jsx) {
   const out = [];
   const re = /\s([A-Za-z_][\w-]*)=\{?…\}?|>(\s*)…(\s*)</g;
   for (let m = re.exec(jsx); m; m = re.exec(jsx)) {
+    // The element the hole is in: the innermost one still open there (a part's slot filled before
+    // its own attributes holds whole elements of its own).
     const head = jsx.slice(0, m.index + 1);
-    const open = [...head.matchAll(/<([A-Za-z][\w.]*)/g)].pop();
+    const stack = [];
+    for (const t of head.matchAll(/<\/>|<\/([A-Za-z][\w.]*)\s*>|<([A-Za-z][\w.]*)|\/>/g)) {
+      if (t[0] === "</>") continue;
+      if (t[2]) stack.push(t[2]);
+      else if (t[1]) {
+        const at = stack.lastIndexOf(t[1]);
+        if (at >= 0) stack.length = at;
+      } else stack.pop();
+    }
     out.push({
       index: m.index,
       length: m[0].length,
-      element: open?.[1] ?? null,
+      element: stack.at(-1) ?? null,
       attr: m[1] ?? null,
       text: m[0],
     });

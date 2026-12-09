@@ -9,14 +9,13 @@ import { Display } from "../native-base/display.tsx";
 import { List } from "../native-base/list.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
-export interface TimedViewCountRow {
+export interface TimedViewCountRow extends Pick<ComponentProps<typeof CountRow>, "onPress"> {
   id: string;
   count?: string;
   detail: string;
   title: string;
   state: NonNullable<ComponentProps<typeof CountRow>["state"]>;
   divider: boolean;
-  onPress?: ComponentProps<typeof CountRow>["onPress"];
 }
 
 export interface TimedViewProps {
@@ -54,7 +53,7 @@ export function TimedView({
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
-                  <Display size={64} text={text} />
+                  <Display size="64" text={text} />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <List>
@@ -91,7 +90,7 @@ export function TimedView({
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
-                  <Display size={64} text="3" />
+                  <Display size="64" text="3" />
                 </View>
               </>
             }

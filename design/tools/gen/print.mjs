@@ -108,12 +108,11 @@ function partJsx(ctx, set, el) {
         : "ReactNode";
     if (type.startsWith("ComponentProps")) addImport(ctx, "react", "ComponentProps", true);
     else addImport(ctx, "react", "ReactNode", true);
-    // A handler is the row's own in a list (each row says what pressing it does) and the
-    // instance's own outside one: two rows of one part side by side are pressed apart.
+    // What a row's part leaves to the code (its press, its name) is the row's own in a list: each
+    // row says what pressing it does.
     if (screenHandler(ctx, h)) {
       const row = ctx.rowStack?.at(-1);
-      if (row) return rowHandler(ctx, row, h.attr, type);
-      return instanceHandler(ctx, el, base, type);
+      if (row) return rowHandler(ctx, row, h.attr, isElement ? h.element : null, type);
     }
     return addProp(ctx, base, {
       type,
@@ -181,33 +180,27 @@ function partJsx(ctx, set, el) {
 /** A press or a change a part leaves to the code, on a screen: its handler is said where it lands. */
 const screenHandler = (ctx, h) => ctx.mode === "screen" && Boolean(h.attr);
 
-/** A row's handler or value: an optional field of its list's row type, given by each row. */
-function rowHandler(ctx, row, attr, type) {
+/**
+ * A row's handler or value, given by each row: the part's own prop, as the part takes it (the row
+ * type picks it from the part's props, so one the part needs the row needs), or else a field.
+ */
+function rowHandler(ctx, row, attr, element, type) {
   const field = camel(attr);
+  if (element && field === attr) {
+    ctx.rowPicks ??= new Map();
+    const pick = ctx.rowPicks.get(row.type) ?? { element, attrs: new Set() };
+    if (pick.element === element) {
+      pick.attrs.add(attr);
+      ctx.rowPicks.set(row.type, pick);
+      return `${row.item}.${field}`;
+    }
+  }
   const body = ctx.rowTypes?.get(row.type);
   if (body !== undefined && !new RegExp(`^  ${field}\\?:`, "m").test(body))
     ctx.rowTypes.set(row.type, `${body}\n  ${field}?: ${type};`);
   return `${row.item}.${field}`;
 }
 
-/**
- * An instance's handler: a prop of the screen named for the layer, one an instance (by its place
- * in the frame), the same instance in every state of the screen.
- */
-function instanceHandler(ctx, el, base, type) {
-  ctx.handlers ??= new Map();
-  const at = `${el.key}|${base}`;
-  if (ctx.handlers.has(at)) return ctx.handlers.get(at);
-  const taken = new Set(ctx.handlers.values());
-  let name = base;
-  for (let i = 2; taken.has(name); i++) name = `${base}${i}`;
-  ctx.handlers.set(at, name);
-  return addProp(ctx, name, {
-    type,
-    optional: true,
-    design: `what ${el.component}'s link leaves to the code`,
-  });
-}
 
 /**
  * A list's rows (lists.mjs): the row drawn for each item of its prop, known by the item's id. A row

@@ -10,17 +10,16 @@ import { List } from "../native-base/list.tsx";
 import { Banner } from "../native-base/notice.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
-export interface ExerciseViewCheckRow {
+export interface ExerciseViewCheckRow extends Pick<ComponentProps<typeof CheckRow>, "onPress"> {
   id: string;
   detail: string;
   title: string;
   state: NonNullable<ComponentProps<typeof CheckRow>["state"]>;
   divider: boolean;
   quantity: NonNullable<ComponentProps<typeof CheckRow>["quantity"]>;
-  onPress?: ComponentProps<typeof CheckRow>["onPress"];
 }
 
-export interface ExerciseViewCheckRow2 {
+export interface ExerciseViewCheckRow2 extends Pick<ComponentProps<typeof CheckRow>, "onPress"> {
   id: string;
   detail?: string;
   title: string;
@@ -29,7 +28,6 @@ export interface ExerciseViewCheckRow2 {
   divider: boolean;
   hasDetail: boolean;
   quantity: NonNullable<ComponentProps<typeof CheckRow>["quantity"]>;
-  onPress?: ComponentProps<typeof CheckRow>["onPress"];
 }
 
 export interface ExerciseViewProps {
@@ -109,7 +107,7 @@ export function ExerciseView({
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
-                  <Display size={64} text={text} />
+                  <Display size="64" text={text} />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <List>

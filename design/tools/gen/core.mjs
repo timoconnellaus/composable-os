@@ -1499,7 +1499,7 @@ function textExpr(ctx, n, propRef, sample, layerName) {
   return wordsExpr(ctx, n, layerName, sample);
 }
 
-function wordsExpr(ctx, n, layerName, sample) {
+function wordsExpr(ctx, n, layerName, sample, partType = null) {
   const k = classifyText(layerName, sample);
   if (k.kind === "key") {
     const said = ctx.words.get(k.key);
@@ -1533,11 +1533,20 @@ function wordsExpr(ctx, n, layerName, sample) {
     const anyNode =
       ctx.wordsAnyNode && !d?.helper && (d?.shape ?? d?.type ?? "string") === "string";
     if (anyNode) addImport(ctx, "react", "ReactNode", true);
+    // A number a part takes as an attribute (a stepper's value) is of the attribute's type when
+    // the words name no kind of their own.
+    const asPart =
+      ctx.mode === "screen" &&
+      partType &&
+      !d?.shape &&
+      (!d?.type || d.type === "string") &&
+      !d?.helper &&
+      /^-?\d+(\.\d+)?$/.test(String(sample));
     const prop = addProp(ctx, k.field, {
       // A screen's data is one prop a layer, its sample kept for the fixture (lists.mjs).
       unique: ctx.mode === "screen",
-      sample: sampleOf(d, sample),
-      type: anyNode ? "ReactNode" : (d?.shape ?? d?.type ?? "string"),
+      sample: asPart ? Number(sample) : sampleOf(d, sample),
+      type: anyNode ? "ReactNode" : asPart ? partType : (d?.shape ?? d?.type ?? "string"),
       // The layer's sources, for a file that draws the layer through another copy of them.
       chain: n?.id != null ? mirrorChain(ctx.doc, n) : [],
       // Data drawn only when a boolean says so need not be given when it is not.
@@ -1720,7 +1729,9 @@ function buildPart(ctx, n, el, parentLayout) {
     values[axis] =
       mapped === "true" || mapped === "false" || typeof mapped === "boolean"
         ? { bool: mapped === "true" || mapped === true }
-        : typeof mapped === "number" || /^-?\d+(\.\d+)?$/.test(String(mapped))
+        : typeof mapped === "number" ||
+            // A value the link maps to words (Display's size="64") stays words.
+            (/^-?\d+(\.\d+)?$/.test(String(mapped)) && link.values?.[axis]?.[value] === undefined)
           ? { expr: String(mapped) }
           : { literal: String(mapped) };
   }
@@ -1779,6 +1790,9 @@ function buildPart(ctx, n, el, parentLayout) {
         bound ?? n,
         KEY.test(name ?? "") || /^\{/.test(name ?? "") ? name : (bound?.name ?? prop),
         drawn,
+        placed[prop] === "attr" && link.name && !link.entry
+          ? `ComponentProps<typeof ${link.name}>[${JSON.stringify(prop)}]`
+          : null,
       );
       values[prop] = w.todo
         ? { expr: `${JSON.stringify(w.literal)} /* TODO-words */`, wordKey: w.wordKey }
@@ -1868,7 +1882,8 @@ function buildPart(ctx, n, el, parentLayout) {
             (h) => h.ref === d.prop_refs?.characters && h.ids.some((id) => ids.includes(id)),
           );
         });
-      const shown = m ? shownText(doc, m, n) : null;
+      // The words drawn are the layer's: an instance's prop can lag what its layer says.
+      const shown = m ? (typeof m.characters === "string" ? m.characters : shownText(doc, m, n)) : null;
       if (shown == null) continue;
       values[prop] = wordsExpr(ctx, m, `{${prop}}`, shown);
       if (values[prop].todo)

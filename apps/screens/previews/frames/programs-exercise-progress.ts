@@ -7,6 +7,8 @@ export const fixture = {
   /** Frame 106466. */
   main: {
     exerciseName: "Back squat",
+    trendLineValues: [55, 60, 60, 62.5, 65, 67.5],
+    trendLineLabel: "Heaviest set of 5, from 55 kg to 67.5 kg",
     facts: [
       {
         id: "1",

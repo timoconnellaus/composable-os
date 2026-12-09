@@ -8,14 +8,13 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
-export interface DoneViewItemRow {
+export interface DoneViewItemRow extends Pick<ComponentProps<typeof ItemRow>, "onPress"> {
   id: string;
   detail: string;
   status?: string;
   title: string;
   divider: boolean;
   strongStatus: boolean;
-  onPress?: ComponentProps<typeof ItemRow>["onPress"];
 }
 
 export interface DoneViewProps {

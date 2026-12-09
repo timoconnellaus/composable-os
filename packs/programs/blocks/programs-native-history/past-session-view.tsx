@@ -7,14 +7,13 @@ import { GroupHeading } from "../native-base/group-heading.tsx";
 import { List } from "../native-base/list.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
-export interface PastSessionViewCheckRow {
+export interface PastSessionViewCheckRow extends Pick<ComponentProps<typeof CheckRow>, "onPress"> {
   id: string;
   title: string;
   mark?: string;
   state: NonNullable<ComponentProps<typeof CheckRow>["state"]>;
   divider: boolean;
   quantity: NonNullable<ComponentProps<typeof CheckRow>["quantity"]>;
-  onPress?: ComponentProps<typeof CheckRow>["onPress"];
 }
 
 export interface PastSessionViewCheckRow2 {

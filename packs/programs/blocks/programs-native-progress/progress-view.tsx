@@ -8,13 +8,12 @@ import { ItemRow } from "../native-base/item-row.tsx";
 import { List } from "../native-base/list.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
-export interface ProgressViewItemRow {
+export interface ProgressViewItemRow extends Pick<ComponentProps<typeof ItemRow>, "onPress"> {
   id: string;
   detail: string;
   status: string;
   exerciseName: string;
   divider: boolean;
-  onPress?: ComponentProps<typeof ItemRow>["onPress"];
 }
 
 export interface ProgressViewProps {

@@ -9,11 +9,10 @@ import { List } from "../native-base/list.tsx";
 import { Row } from "../native-base/row.tsx";
 import { Screen } from "../native-base/screen.tsx";
 
-export interface FinishViewRow {
+export interface FinishViewRow extends Pick<ComponentProps<typeof Row>, "detail"> {
   id: string;
   exerciseName: string;
   divider: boolean;
-  detail?: ComponentProps<typeof Row>["detail"];
 }
 
 export interface FinishViewProps {
@@ -21,7 +20,6 @@ export interface FinishViewProps {
   line: string;
   nativeBackHeaderOnBack?: ComponentProps<typeof BackHeader>["onBack"];
   nativeButtonOnPress?: ComponentProps<typeof Button>["onPress"];
-  nativeButtonOnPress2?: ComponentProps<typeof Button>["onPress"];
 }
 
 export function FinishView({
@@ -29,7 +27,6 @@ export function FinishView({
   line,
   nativeBackHeaderOnBack,
   nativeButtonOnPress,
-  nativeButtonOnPress2,
 }: FinishViewProps) {
   return (
     <View style={styles.root}>
@@ -83,7 +80,7 @@ export function FinishView({
                   label={"Finish anyway" /* TODO-words */}
                   quiet
                   size="large"
-                  onPress={nativeButtonOnPress2}
+                  onPress={nativeButtonOnPress}
                 />
               </View>
             </>

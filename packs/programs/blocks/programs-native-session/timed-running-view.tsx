@@ -37,7 +37,7 @@ export function TimedRunningView({
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
-                <Display size={64} text={text} />
+                <Display size="64" text={text} />
               </View>
             </>
           }
