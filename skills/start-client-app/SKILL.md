@@ -198,8 +198,8 @@ a live host side by side in one account, `environments` in `product.ts`): each i
 
 ## The rules
 
-- Call operations through the typed client only. Never give a web app the template deploys a D1,
-  R2 or KV binding or a secret of its own; `cos deploy` refuses a build that has one.
+- Call operations through the typed client only. Never give a web app the template deploys a
+  database (D1 or Hyperdrive), R2 or KV binding or a secret of its own; `cos deploy` refuses a build that has one.
 - Rules live in the host: a screen never calculates a price, checks a capacity or decides what a
   customer may see.
 - Customers sign in on the company's own hostname through the web app; staff use the admin on
