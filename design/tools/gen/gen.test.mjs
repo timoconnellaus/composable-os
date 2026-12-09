@@ -1044,6 +1044,27 @@ describe("layers placed by position", () => {
     expect(specLine(spec)).toContain("--draw run");
   });
 
+  it("gives each Select a person chooses with its own choices, and the chosen one's words", () => {
+    const r = generate({
+      file: "design/apps/trade.figcraft",
+      id: "72007",
+      phone: "72577",
+      name: "BookVisitView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      draw: "PageHeader,body",
+      out: "apps/screens/waiting/jobs/book-visit.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    for (const input of ["work", "window", "length"]) {
+      expect(r.code).toContain(`${input}Select?: Partial<ComponentProps<typeof Select>>;`);
+      expect(r.code).toContain(`<SelectContent>{${input}Options}</SelectContent>`);
+    }
+    expect(r.code).toContain("{workSelect?.value === undefined");
+    expect(r.code).not.toContain("selectTriggerChildren");
+  });
+
   it("draws a part --draw names as a place: the page a sheet is opened over", () => {
     const r = generate({
       file: "design/apps/trade.figcraft",
