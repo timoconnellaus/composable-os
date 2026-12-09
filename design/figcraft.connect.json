@@ -25,6 +25,15 @@
       "template": "<AlertDialogMedia><Trash2Icon /></AlertDialogMedia>"
     },
     {
+      "component": "AppHeader",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "AppHeader",
+      "notes": "Not exported: the header FullLayout draws.",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<AppHeader />"
+    },
+    {
       "component": "AppSidebar",
       "importPath": "@composable-os/ui/components/app-shell",
       "language": "react",
@@ -187,6 +196,15 @@
       "template": "<Button variant={variant} size={size}{disabled ? \" disabled\" : \"\"}{invalid ? \" aria-invalid\" : \"\"}>{icon ? \"<PlusIcon />\" : \"\"}{label}{hasDetail ? \"<span className='pl-2 text-muted-foreground'>…</span>\" : \"\"}{iconEnd ? \"<XIcon />\" : \"\"}</Button>"
     },
     {
+      "component": "CandidateRow",
+      "importPath": "packs/rostering/blocks/rostering-week/assign",
+      "language": "react",
+      "name": "Assign",
+      "notes": "One person in the assign panel.",
+      "source": "packs/rostering/blocks/rostering-week/assign.tsx",
+      "template": "<Assign rostering={…} shift={shift} … />"
+    },
+    {
       "component": "Card",
       "importPath": "@composable-os/ui/components/card",
       "language": "react",
@@ -326,6 +344,22 @@
       "template": "<CountryPicker countries={COUNTRY_CODES} value={country} onValueChange={setCountry} businessCountry={businessCountry} />"
     },
     {
+      "component": "DataTable",
+      "importPath": "#/components/data-table/data-table",
+      "language": "react",
+      "name": "DataTable",
+      "source": "apps/app/src/components/data-table/data-table.tsx",
+      "template": "<DataTable object={…} label=\"…\" queryKey={…} fetchPage={…} columns={…} sort={…} onSortChange={…} />"
+    },
+    {
+      "component": "DataTableCell",
+      "importPath": "@composable-os/ui/components/data-table",
+      "language": "react",
+      "name": "DataTableCell",
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<DataTableCell content={content} value={value} />"
+    },
+    {
       "component": "DataTableHead",
       "importPath": "@composable-os/ui/components/data-table",
       "language": "react",
@@ -360,11 +394,12 @@
     },
     {
       "component": "DayColumn",
-      "importPath": "packs/rostering/blocks/rostering-week/parts",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
       "language": "react",
-      "name": "DayColumn",
-      "source": "packs/rostering/blocks/rostering-week/parts.tsx",
-      "template": "<DayColumn day={day} shifts={shifts} />"
+      "name": "RosterWeek",
+      "notes": "One day of the roster week.",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
     },
     {
       "component": "DayHead",
@@ -513,6 +548,14 @@
       "name": "EmptyState",
       "source": "packages/ui/src/components/empty-state.tsx",
       "template": "<EmptyState title={title}{has description ? \" description=…\" : \"\"}{action ? \" action=…\" : \"\"} />"
+    },
+    {
+      "component": "ErrorState",
+      "importPath": "@composable-os/ui/components/error-state",
+      "language": "react",
+      "name": "ErrorState",
+      "source": "packages/ui/src/components/error-state.tsx",
+      "template": "<ErrorState />"
     },
     {
       "component": "Field",
@@ -1098,6 +1141,15 @@
       "template": "<PageCount value={value} />"
     },
     {
+      "component": "PageHeader",
+      "importPath": "#/components/layout/page-layout",
+      "language": "react",
+      "name": "PageLayout",
+      "notes": "The header region of PageLayout; tabs and toolbar are its tabs and toolbar props.",
+      "source": "apps/app/src/components/layout/page-layout.tsx",
+      "template": "<PageLayout title={title} description={description} titleAddon={titleAddon} actions={…} tabs={tabs} toolbar={toolbar}>\n  …\n</PageLayout>"
+    },
+    {
       "component": "PaneActions",
       "language": "react",
       "importPath": "@composable-os/ui/components/list-and-item",
@@ -1354,11 +1406,20 @@
     },
     {
       "component": "RecordHeader",
-      "importPath": "@composable-os/ui/components/record",
+      "importPath": "#/components/record/record-layout",
       "language": "react",
-      "name": "RecordHeader",
-      "source": "packages/ui/src/components/record.tsx",
-      "template": "<RecordHeader avatar={avatar} title={title} subtitle={subtitle} backLabel={backLabel} back={back} hasSubtitle={hasSubtitle} hasBadge={hasBadge} badge={badge} actions={actions} />"
+      "name": "RecordLayout",
+      "notes": "The header of RecordLayout.",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "<RecordLayout title={title} subtitle={subtitle} actions={…} tabs={…} tab={…} onTabChange={…} side={…} />"
+    },
+    {
+      "component": "RecordLayout",
+      "importPath": "#/components/record/record-layout",
+      "language": "react",
+      "name": "RecordLayout",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "<RecordLayout title=\"…\" subtitle={…} back={…} actions={…} tabs={…} tab={…} onTabChange={…} side={…} />"
     },
     {
       "component": "RecordSection",
@@ -1367,6 +1428,15 @@
       "name": "RecordSection",
       "source": "packages/ui/src/components/record.tsx",
       "template": "<RecordSection label={label} content={content} />"
+    },
+    {
+      "component": "RecordTab",
+      "importPath": "#/components/record/record-layout",
+      "language": "react",
+      "name": "RecordLayout",
+      "notes": "One entry of RecordLayout's tabs.",
+      "source": "apps/app/src/components/record/record-layout.tsx",
+      "template": "{ value: \"…\", label: \"…\", count: … , content: … }"
     },
     {
       "component": "RecordTabsBar",
@@ -1499,6 +1569,14 @@
       "template": "<Select{disabled ? \" disabled\" : \"\"}>\n  <SelectTrigger size={size}{invalid ? \" aria-invalid\" : \"\"}>\n    <SelectValue placeholder={placeholder} />\n  </SelectTrigger>\n  <SelectContent>…</SelectContent>\n</Select>"
     },
     {
+      "component": "SelectionBar",
+      "importPath": "@composable-os/ui/components/data-table",
+      "language": "react",
+      "name": "SelectionBar",
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<SelectionBar count={count} selectAll={selectAll} actions={actions} />"
+    },
+    {
       "component": "Separator",
       "importPath": "@composable-os/ui/components/separator",
       "language": "react",
@@ -1555,6 +1633,39 @@
       "notes": "SheetContent draws this button itself (showCloseButton).",
       "source": "packages/ui/src/components/sheet.tsx",
       "template": "<SheetClose />"
+    },
+    {
+      "component": "Shell / desktop",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "FullLayout",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+    },
+    {
+      "component": "Shell / phone",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "FullLayout",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+    },
+    {
+      "component": "Shell / phone · menu open",
+      "importPath": "#/routes/_app",
+      "language": "react",
+      "name": "FullLayout",
+      "source": "apps/app/src/routes/_app.tsx",
+      "template": "<SidebarProvider className=\"h-dvh overflow-hidden\">\n  <AppSidebar />\n  <SidebarInset>\n    <AppHeader />\n    <PlaceTabs />\n    <Outlet />\n  </SidebarInset>\n</SidebarProvider>"
+    },
+    {
+      "component": "ShiftCard",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "notes": "One shift of the roster week (ShiftCard). The stripe is the kind of work's colour: variables kind-* of the Rostering collection.",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
     },
     {
       "component": "SidePanel",
@@ -1832,6 +1943,15 @@
       "template": "<TabsTrigger value=\"…\"{disabled ? \" disabled\" : \"\"}>{label}</TabsTrigger>"
     },
     {
+      "component": "TaskBucket",
+      "importPath": "#/routes/_app/tasks",
+      "language": "react",
+      "name": "MyTasks",
+      "notes": "One due-date group of My tasks.",
+      "source": "apps/app/src/routes/_app/tasks.tsx",
+      "template": "<MyTasks />"
+    },
+    {
       "component": "TaskList",
       "importPath": "@composable-os/ui/components/tasks",
       "language": "react",
@@ -1945,6 +2065,23 @@
       "template": "toast(\"…\", { action: { label: {label}, onClick: () => {} } })"
     },
     {
+      "component": "TodaySection",
+      "importPath": "@composable-os/ui/components/today",
+      "language": "react",
+      "name": "TodaySection",
+      "source": "packages/ui/src/components/today.tsx",
+      "template": "<TodaySection title={title} hasCount={hasCount} hasAction={hasAction} action={action} content={content} />"
+    },
+    {
+      "component": "TodayTile",
+      "importPath": "#/components/today/today-items",
+      "language": "react",
+      "name": "TodayItems",
+      "notes": "One tile of TodayItems (Tile).",
+      "source": "apps/app/src/components/today/today-items.tsx",
+      "template": "<TodayItems items={…} />"
+    },
+    {
       "component": "Toggle",
       "importPath": "@composable-os/ui/components/toggle",
       "language": "react",
@@ -2003,6 +2140,14 @@
       "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />"
     },
     {
+      "component": "ViewTypeSwitcher",
+      "importPath": "@composable-os/ui/components/data-table",
+      "language": "react",
+      "name": "ViewTypeSwitcher",
+      "source": "packages/ui/src/components/data-table.tsx",
+      "template": "<ViewTypeSwitcher current={current} />"
+    },
+    {
       "component": "VisitBlock",
       "language": "react",
       "importPath": "@composable-os/ui/components/schedule",
@@ -2019,6 +2164,23 @@
       "template": "<VisitChip />",
       "source": "packages/ui/src/components/schedule.tsx",
       "notes": "Not built yet (stage 95): the file the build step writes."
+    },
+    {
+      "component": "WeekCalendar",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
+    },
+    {
+      "component": "WeekHeader",
+      "importPath": "packs/rostering/blocks/rostering-week/week",
+      "language": "react",
+      "name": "RosterWeek",
+      "notes": "The heading and week buttons of the roster week.",
+      "source": "packs/rostering/blocks/rostering-week/week.tsx",
+      "template": "<RosterWeek rostering={rostering} />"
     },
     {
       "component": "WorkRow",

@@ -454,6 +454,22 @@
     },
     "Field": {
       "words": "in order"
+    },
+    "DataTableCell": {
+      "axes": {
+        "content": {
+          "as": "prop"
+        }
+      }
+    },
+    "PlaceTabs": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
     }
   },
   "designOnly": {

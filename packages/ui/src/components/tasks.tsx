@@ -28,7 +28,7 @@ export function TaskRow({
       className={cn(
         "flex",
         !touch && "gap-2 items-start",
-        touch && "gap-3 items-center",
+        touch && "gap-3 items-center min-h-11",
         className,
       )}
     >
