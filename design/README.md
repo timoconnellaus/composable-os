@@ -53,12 +53,18 @@ A frame the owner has agreed is the design its screen must match (U33 in
   sized to fit. `node design/check.mjs` now compares the frames inside every section too, each
   with the strip above it where its name is drawn.
 - **Charts.** A chart is drawn from the library's chart parts (`Bar`, `Tick`, `MeasureRow`,
-  `BarColumn`, `BarChart`, `BarCell`, `LegendKey`) and follows the `dataviz` skill: the form is
+  `BarColumn`, `BarChart`, `BarCell`, `HeatCell`, `RadarChart`, `LegendKey`) and follows the `dataviz` skill: the form is
   chosen before the colour; one colour, the theme's `chart-1`, which follows the brand in light and
   dark; the dark ink only for "now" or "all"; a reference is a tick or a grey bar, never a second
   colour; a bar starts at zero; no second axis, no grid, no 3-D; a key when a chart has two series
   or a tick; words and numbers in the text colours. Red stays for a fault. Charts sit on their own
-  view or page (the gym's Picture view), not beside a form.
+  view or page (the gym's Picture view), not beside a form. Where the shape is what is read (a
+  program, a person or a coach against a balance), a `RadarChart` leads and the bars or table sit
+  under it as detail; the actual shape is filled `chart-1`, what it is held against is a dashed ink
+  outline, an earlier period a grey one. A second measure on a bar chart is an ink line over the
+  columns with its own numbers (`BarChart`'s overlay), never a second axis. A chart's shapes and
+  lines are a component of the product file (the gym's "Chart shapes"), so a screen holds instances
+  only.
 - **A phone header's title wraps before it pushes the action off the screen.** At 320 wide the
   gym's program title ran under its Publish button (2026-12-09). The cause: `PageHeader` at phone
   width kept the title on one line. The part now has `longTitle`: set it on a phone header whose

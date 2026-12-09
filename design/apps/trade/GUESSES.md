@@ -79,6 +79,10 @@ cast and the model are in [`README.md`](README.md); the options are in [`OPTIONS
 62. Is TAFE, the Christmas close and sick leave kept in the same list as annual leave? Time off shows them together, and only annual leave is asked for and answered. (`team-time-off`)
 63. When time off is approved for a day with visits booked, do the visits go back to Visits to arrange? The design says so in the undo message. (`team-time-off`)
 64. Are a type of work's licence, usual length and price basis what the office sets for it? And is a stock place a van or the warehouse with one person who answers for it? (`jobs-settings`, `stock-settings`)
+65. Does a shift carry an unpaid break, so that 7 am to 3:30 pm is 8 h paid? The form to add a shift has the field, and the roster's hours assume it. (`team-roster-add-a-shift`)
+66. Is a shift refused on a day the person is away (TAFE, leave), or only warned about? The design refuses it and names the reason under the day. (`team-roster-refused-liam-is-at-tafe-that-day`)
+67. When the office adds time off for someone, is it approved at once with no request to answer, and is the person told? The design says yes to both. (`team-time-off-add-time-off`)
+68. Does time off say what happens to the person's van ("Van 1 off the road") and count the visits booked on those days? The form has a Cover field for it. (`team-time-off-add-time-off`)
 
 ## Invented for the pictures
 

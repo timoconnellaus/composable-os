@@ -109,6 +109,12 @@ visit booked (BH-11885), and a dripping mixer tap that came in later (BH-11907).
 - **WO-48152**, 17 Albermarle Street, Newtown. Tenant Jack Morrison, landlord Helen Zhou. Running
   toilet, inlet valve replaced. Invoice INV-1042.
 - **BH-11893**, 2/9 Livingstone Road, Petersham. Tenant Mohammed Aziz cannot be reached.
+- **The forms on Roster and Time off.** Jo adds Pat Marsh's Friday shift, Fri 11 Dec, 7:30 to
+  11:30 am at the warehouse, 4 h with no break; before it Pat has 32 h and Friday 5 people, 40 h.
+  A shift for Liam Kelly on Thu 10 Dec is refused: he is at TAFE all day. Jo books Sam Okafor's
+  annual leave, Mon 21 to Wed 23 Dec, 3 of his 12 days, with Van 1 off the road and 9 visits
+  booked on those days; annual leave owed goes from 61 to 58 days. Leave for Priya Shah on Wed 13
+  and Thu 14 Jan is refused: she is already off from Mon 11 to Fri 15 Jan.
 
 ## For the check
 
