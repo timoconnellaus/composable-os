@@ -15,8 +15,8 @@ Drawn with dummy data.
 | Skin | web |
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-away` |
-| Files | `away-list.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-select](/reference/blocks/ui-select/), [ui-input](/reference/blocks/ui-input/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/) |
+| Files | `away-list.tsx`, `LICENSE`, `away-view.tsx` |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-select](/reference/blocks/ui-select/), [ui-input](/reference/blocks/ui-input/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/), [ui-queue](/reference/blocks/ui-queue/), [ui-today](/reference/blocks/ui-today/), [ui-page-layout](/reference/blocks/ui-page-layout/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
 | Packages | `@composable-os/pack-rostering` |
 
 ## Operations it calls

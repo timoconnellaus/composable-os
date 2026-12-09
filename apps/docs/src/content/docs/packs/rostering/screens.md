@@ -12,6 +12,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
+| `home` | Team home | [rostering-home](/reference/blocks/rostering-home/) (`TeamHome`) | `team`, 5 | [timeWaiting](/packs/rostering/tools/#timewaiting), [leavePending](/packs/rostering/tools/#leavepending) |   |
 | `roster` | Roster | [rostering-week](/reference/blocks/rostering-week/) (`RosterWeek`) | `team`, 10 | [week](/packs/rostering/tools/#week) |   |
 | `myShifts` | My shifts | [rostering-checklist](/reference/blocks/rostering-checklist/) (`MyShiftsWithChecklist`) | `team`, 20 | [mine](/packs/rostering/tools/#mine), [offer](/packs/rostering/tools/#offer) |   |
 | `offers` | Offers | [rostering-offers](/reference/blocks/rostering-offers/) (`OffersToMe`) | `team`, 30 | [offers](/packs/rostering/tools/#offers), [take](/packs/rostering/tools/#take) |   |
@@ -128,6 +129,12 @@ Web. Pay (stage 45 step 7), for someone who handles pay, a person only: the pay 
 Web. Qualifications (stage 45 step 7), for someone who rosters: people down, kinds of work across (each class type, each duty), a tick each. [The block](/reference/blocks/rostering-qualifications/).
 
 <img class="cos-screen" src="/screens/rostering-qualifications.png" alt="rostering-qualifications, drawn with dummy data" width="900" height="462" loading="lazy" decoding="async" />
+
+### rostering-time
+
+Web. Timesheets (stage 96 step 4): the time waiting for approval, a row a person, sorted into longer than rostered, shorter than rostered and as rostered. [The block](/reference/blocks/rostering-time/).
+
+<img class="cos-screen" src="/screens/rostering-time.png" alt="rostering-time, drawn with dummy data" width="1440" height="611" loading="lazy" decoding="async" />
 
 ### rostering-week
 
