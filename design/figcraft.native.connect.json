@@ -165,6 +165,15 @@
       }
     },
     {
+      "component": "Native / HomeIndicator",
+      "importPath": "",
+      "language": "raw",
+      "name": "HomeIndicator",
+      "notes": "The phone draws its own home indicator: there is no code for it.",
+      "source": "",
+      "template": "the phone's own home indicator"
+    },
+    {
       "component": "Native / Icon / arrow-down",
       "importPath": "./native-base/icon.tsx",
       "language": "react",
@@ -341,7 +350,8 @@
       "language": "react",
       "name": "List",
       "source": "blocks/native-base/list.tsx",
-      "template": "<List empty={empty}>…</List>"
+      "template": "<List empty={empty}>{rows}</List>",
+      "supersedes": "<List empty={empty}>…</List>"
     },
     {
       "component": "Native / MessageDraft",
@@ -462,7 +472,8 @@
       "language": "react",
       "name": "Screen",
       "source": "blocks/native-base/screen.tsx",
-      "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>…</Screen>"
+      "template": "<Screen title={title}>{body}</Screen>",
+      "supersedes": "<Screen{hasTitle ? \" title=…\" : \"\"}>…</Screen>"
     },
     {
       "component": "Native / Scrim",
@@ -539,6 +550,15 @@
       "template": "<Sheet open title={title} onClose={…}>…</Sheet>"
     },
     {
+      "component": "Native / StatusBar",
+      "importPath": "",
+      "language": "raw",
+      "name": "StatusBar",
+      "notes": "The phone draws its own status bar: there is no code for it.",
+      "source": "",
+      "template": "the phone's own status bar"
+    },
+    {
       "component": "Native / Step",
       "language": "react",
       "importPath": "./native-base/step-track.tsx",
@@ -554,6 +574,14 @@
       }
     },
     {
+      "component": "Native / StepTrack",
+      "language": "react",
+      "importPath": "./native-base/step-track.tsx",
+      "name": "StepTrack",
+      "template": "<StepTrack steps={steps} />",
+      "source": "blocks/native-base/step-track.tsx"
+    },
+    {
       "component": "Native / Stepper",
       "importPath": "./native-base/stepper.tsx",
       "language": "react",
@@ -561,14 +589,6 @@
       "notes": "size=large is size=\"large\"; size=row leaves size out. least=true is the value at min.",
       "source": "blocks/native-base/stepper.tsx",
       "template": "<Stepper label=… value={value}{size ? \" size=…\" : \"\"}{hasCaption ? \" caption=…\" : \"\"} onChange={…} />"
-    },
-    {
-      "component": "Native / StepTrack",
-      "language": "react",
-      "importPath": "./native-base/step-track.tsx",
-      "name": "StepTrack",
-      "template": "<StepTrack steps={steps} />",
-      "source": "blocks/native-base/step-track.tsx"
     },
     {
       "component": "Native / StockRow",

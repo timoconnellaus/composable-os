@@ -5,7 +5,7 @@ import { VisitHeading } from "../../../packs/jobs/blocks/jobs-native-parts/visit
 export default function Preview() {
   return (
     <View style={{ gap: 16, width: 358 }}>
-      <VisitHeading />
+      <VisitHeading address="12 Example Road, Sampletown" summary="Blocked kitchen sink · tenant" />
       <NextVisit />
     </View>
   );
