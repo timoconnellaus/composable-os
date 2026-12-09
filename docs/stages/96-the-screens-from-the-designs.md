@@ -364,18 +364,38 @@ parallel).
   `JobsHooks` named no hook (fixed, 914e998b9); design fixes sent (TodayTile on the agency phone, the
   job report's edit fields, PageHeader back on invoices, dark invoices on the old layout).
 
-- **Step 3** — in progress — branch `stage/screens-3` — Tradies: scheduling. Built (7117a9a91,
-  b65636eba, bc86ddad2, fd668c5f4): the day by van, a Jobs block `jobs-schedule` (`ScheduleDay`,
-  generated `--page --phone 65955 --draw run` from #64881) on Rostering's week (`x.rostering.me`,
-  `x.rostering.week`), its runs from the day's crew places (`runsOfDay` in the Jobs client); the
-  generator's `--draw` makes a named layer a place drawn by hand. Deviations: a run is a crew, not a
-  van (no van in the data); drives, breaks, arrival windows and notes are not drawn and "Plan
-  tomorrow's runs" is disabled, all waiting on runs; 64881 and 65955 listed in
-  `frames-checks.json`. Waits: The text did not send (#75941, `apps/screens/waiting/jobs/`, on a
-  stage for message delivery); Plan the day (12 frames, on a stage for runs and route planning; its
-  design refuses: 4 word-mismatches, a variant-mismatch at #204299). Not built yet, waiting on design
-  fixes sent to the coordinator: the week by person (person bands), Book and Move (action words with
-  values), off sick (Separator #78554). TODO-words: 18.
+- **Step 3** — in progress — branch `stage/screens-3` — Tradies: scheduling.
+  - Built:
+    - The day by van (7117a9a91, b65636eba, bc86ddad2, fd668c5f4): a Jobs block `jobs-schedule`
+      (`ScheduleDay`, generated `--page --phone 65955 --draw run` from #64881) on Rostering's
+      week, its runs from the day's crew places (`runsOfDay`).
+    - Book a visit and Move a visit (224ab301c): `BookVisit` and `MoveVisit`, generated
+      `--page --unwrap --draw PageHeader,body --press OptionCard` from #72007 and #78124 with every
+      state, on `x.jobs.bookVisit`, `moveVisit` and `cancelVisit` (undo); the day by van opens
+      Move for a visit pressed.
+    - The Jobs client adds the visit types, the booking windows and lengths, and `visitAt`.
+  - Generator and check (441bd8575, 11454e99b, 6cec3e4c4, f432386ef):
+    - `--draw` may name a part, the page a sheet opens over, marked `data-callers` and left out of
+      the structure check.
+    - Each Select a person chooses lists its own choices.
+    - A sheet says onOpenChange once.
+    - `option-card` is in the web base layer (8fe826748).
+  - Deviations:
+    - A run is a crew, not a van (no van in the data). Drives, breaks, windows and notes are not
+      drawn, and "Plan tomorrow's runs" is disabled; 64881 and 65955 are in `frames-checks.json`.
+    - Who is told (and the words told) waits for texts (stage 36 step 4): `names` is empty.
+    - A crew card's line ("free from …") needs who is free at a time, which no operation answers
+      yet.
+    - A refusal is said in the sheet's description until the refused alert's layers are fields.
+    - Book picks one crew member (the design's radios).
+  - Frames: the 15 that draw OptionCards fail until the library's OptionCard radio takes its value
+    and the designs group each set in a RadioGroup (sent to the coordinator; the blocks wrap one by
+    hand); the rest pass.
+  - Waits: The text did not send (#75941, `apps/screens/waiting/jobs/`); Plan the day (12 frames,
+    runs and route planning; #85599 is a word mismatch). Off sick (79705, 80244, 80723) is the Visits
+    to arrange page, which waits for texts; its Move sheet is Move's `crewSick` state.
+  - Not built yet: the week by person.
+  - e2e: `jobs-acceptance.spec.ts` passes. TODO-words: 162.
 
 - **Step 4** — in progress — branch `stage/screens-4` — Tradies: the team (Home, roster, time, time off).
   Built (f7a89c86e, ba2918619, 598ea295c): Team home, a block `rostering-home` (`TeamHome` over
