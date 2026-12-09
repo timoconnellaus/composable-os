@@ -62,6 +62,26 @@ list, and a `RadarChart` (up to three shapes: `current`, `earlier`, `intended`) 
 figures as a table for a screen reader. They are plain elements and SVG, with no chart library;
 `chart` (shadcn's, on Recharts) stays for the dashboards' charts.
 
+## Builder parts
+
+A builder (the gym's program builder; a quote, a checklist or a course the same way) is made of
+these parts, each generated from the design library with its presses and typing by hand around
+it: `contents` (`ContentsGroup`, `ContentsRow`), `outline` (`OutlineGroup`, `OutlineRow`,
+`OutlineSubRow`, `OutlineText`, `OutlineBody`), `step-track` (`StepTrack`, `Step`), `set-line`
+(`SetLine`, `SetCell`), `side-panel` (`SidePanel`, `PanelGroup`, `PanelRow`, `PanelStack`,
+`PanelText`, `PanelNote`), `to-check` (`ToCheck`, `ToCheckItem`, which stacks on a phone),
+`plan-grid` (`PlanGrid`, `PlanTop`, `PlanHead`, `PlanColumn`, `PlanRow`, `PlanCell`),
+`inline-edit` (`InlineEdit`, `InsertPoint`, `StatusText`) and `assistant-message`
+(`AssistantMessage`). A row or cell is a button only when it is given a press (`onPress`,
+`onAction`, `onMore`); without one it is read, and holds no button. `SetCell` and `InlineEdit`
+are typed in where they stand (`onValueChange`): Enter or leaving the field keeps what was typed,
+Escape puts the old value back. An icon button's name for a screen reader is the caller's words
+(`moreLabel`, `closeLabel`).
+
+`pressable` (`Pressable`, `PressProps`) is the pressed layer of a generated part
+(`design/tools/gen.mjs --press`), and `useEditInPlace` (`src/hooks`) the typing in place; a
+screen uses the parts, not these. `page-header` holds `PageCount`, a page's count beside its title.
+
 Money, dates and clock times are written with the display helpers (`formatMinor`, `formatDay`,
 `formatClock` and the rest, `packages/sdk/src/display.ts`, from `@composable-os/client`), never a
 formatter of the screen's own: `pnpm lint` refuses one (`scripts/check-display.mjs`).
