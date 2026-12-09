@@ -1,0 +1,15 @@
+{
+  "name": "ui-photo",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "photo.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-checkbox",
+    "ui-utils"
+  ],
+  "packages": {}
+}

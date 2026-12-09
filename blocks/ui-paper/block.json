@@ -1,0 +1,14 @@
+{
+  "name": "ui-paper",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "paper.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

@@ -336,6 +336,92 @@
           "hover": "hover"
         }
       }
+    },
+    "WorkRow": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "hover": "hover",
+          "focus": "focus"
+        },
+        "breakpoint": {
+          "as": "width",
+          "desktop": 976,
+          "phone": 358
+        }
+      }
+    },
+    "VisitChip": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "hover": "hover",
+          "focus": "focus"
+        }
+      }
+    },
+    "VisitBlock": {
+      "axes": {
+        "state": {
+          "as": "pseudo",
+          "hover": "hover",
+          "focus": "focus"
+        }
+      }
+    },
+    "Queue": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        }
+      }
+    },
+    "QueueGroup": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 976,
+          "phone": 358
+        }
+      }
+    },
+    "MessageDraft": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 480,
+          "phone": 326
+        }
+      }
+    },
+    "ItemSheet": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 440,
+          "phone": 390
+        }
+      }
+    },
+    "Paper": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 640,
+          "phone": 358
+        }
+      }
+    },
+    "PaperHead": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 560,
+          "phone": 318
+        }
+      }
     }
   },
   "designOnly": {

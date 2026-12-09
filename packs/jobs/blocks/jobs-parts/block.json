@@ -1,0 +1,30 @@
+{
+  "name": "jobs-parts",
+  "pack": "jobs",
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "crew-week.tsx",
+    "field-pair-phone.tsx",
+    "field-pair-tenant.tsx",
+    "field-pair.tsx",
+    "history.tsx",
+    "invoice-lines.tsx",
+    "invoice-party-phone.tsx",
+    "invoice-party.tsx",
+    "letterhead.tsx",
+    "report-facts-phone.tsx",
+    "report-photos.tsx",
+    "report-section.tsx",
+    "sheet-foot.tsx",
+    "visit-photos-wrapped.tsx",
+    "visit-photos.tsx",
+    "week-day.tsx",
+    "week-days.tsx",
+    "work-order-steps-phone.tsx",
+    "work-order-steps.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": ["ui-field", "ui-input", "ui-paper", "ui-photo", "ui-utils"],
+  "packages": {}
+}
