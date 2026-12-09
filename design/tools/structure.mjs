@@ -57,7 +57,7 @@ const pascal = (s) =>
  * A part is the page's own: what a part draws inside itself is its own code's (the parts checks
  * check that), but for what its slots hold and the icons it shows.
  */
-export function expected(doc, page, { placed = false } = {}) {
+export function expected(doc, page, { placed = false, unwrap = false } = {}) {
   connect ??= readConnect();
   const held = (n) => {
     if (n.type !== "instance") return null;
@@ -80,6 +80,14 @@ export function expected(doc, page, { placed = false } = {}) {
       const link = info ? linkOf(doc, info.comp, info.set, connect) : null;
       // A part only the design draws (the phone's status bar) is no code of ours.
       if (info && !link?.template && connect.designOnly?.has(info.name)) return;
+      // A product part a screen generated with --unwrap draws as its own layers (a body placed on
+      // many screens): its layers are walked, as the screen's.
+      const library =
+        info && (doc.fromLibrary.has(info.comp.id) || doc.fromLibrary.has(info.set?.id));
+      if (unwrap && info && !library) {
+        for (const k of children(doc, n)) walk(k, inside, up);
+        return;
+      }
       const icon = info?.name.match(/(?:^|\/ )Icon \/ ([\w-]+)$/)?.[1];
       if (icon) parts.push({ name: `icon ${pascal(icon)}`, path: trail(n) });
       else if (link?.name && /Icon$/.test(link.name))

@@ -2340,3 +2340,39 @@ describe("the frames check's structure check", () => {
     ]);
   });
 });
+
+describe("a queue's groups (stage 96 step 9)", () => {
+  const queue = (states) =>
+    generate({
+      file: "design/apps/gym.figcraft",
+      id: "93947",
+      name: "MembershipsQueueView",
+      page: true,
+      unwrap: true,
+      literal: true,
+      phone: "97125",
+      states,
+      out: "packs/memberships/blocks/memberships-queue/queue-view.tsx",
+    });
+
+  it("takes a group of one row's words as its data, as a group of two", () => {
+    const r = queue(undefined);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("rows={workRows2.map((workRow) =>");
+    expect(r.code).not.toContain("Nora Lindqvist");
+    expect(r.code).toMatch(/workRows4: MembershipsQueueViewWorkRow2\[\]/);
+  });
+
+  it("keeps a state drawn on the desk only under one condition at both widths", () => {
+    const r = queue("empty=96671");
+    expect(r.faults).toEqual([]);
+    // The groups are drawn at both widths, and hidden when nothing needs anyone.
+    expect(r.code).toMatch(/\{!empty && \(\s*<QueueGroup\s+className="self-stretch"/);
+  });
+
+  it("gives a sheet drawn at one width in AtWidth no class to hide it as well", () => {
+    const r = queue("empty=96671,pause=95309,pauseTooLong=95763");
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open>/);
+    expect(r.code).not.toMatch(/<AtWidth className=/);
+  });
+});

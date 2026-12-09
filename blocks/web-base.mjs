@@ -74,6 +74,7 @@ export const COMPONENTS = [
   "told-card",
   "at-width",
   "set-line",
+  "side-panel",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */
