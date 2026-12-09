@@ -25,6 +25,11 @@
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-time/time-view.tsx#TimesheetsView",
       "fixture": "apps/screens/previews/frames/rostering-time.ts"
+    },
+    "rostering-away": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-away/away-view.tsx#TimeOffView",
+      "fixture": "apps/screens/previews/frames/rostering-away.ts"
     }
   },
   "frames": [
@@ -124,6 +129,38 @@
     {
       "id": "240985",
       "screen": "rostering-time",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "242757",
+      "screen": "rostering-away",
+      "state": "main"
+    },
+    {
+      "id": "243183",
+      "screen": "rostering-away",
+      "state": "mainPhone"
+    },
+    {
+      "id": "256186",
+      "screen": "rostering-away",
+      "state": "added"
+    },
+    {
+      "id": "256588",
+      "screen": "rostering-away",
+      "state": "addedPhone"
+    },
+    {
+      "id": "246797",
+      "screen": "rostering-away",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "247199",
+      "screen": "rostering-away",
       "state": "mainPhone",
       "theme": "dark"
     }
