@@ -15,15 +15,9 @@
 import {
   type AgreementsHooks,
   type AgreementsOutcome,
-  addDays,
-  dateIn,
   forgetAfter,
-  formatClock,
-  formatDay,
-  formatMinutes,
   purchaseErrorWords,
   type RefusedDocument,
-  todayIn,
   withAgreements,
 } from "@composable-os/client";
 import type {
@@ -35,9 +29,14 @@ import type {
 } from "@composable-os/pack-bookings/client";
 import {
   bookingFor,
+  byDay,
   classTime,
+  lengthAndCoach,
   placesLabel,
   refusalMessage,
+  timeAndTitle,
+  waitingFor,
+  waitlistPlace,
 } from "@composable-os/pack-bookings/client";
 import { useId, useState } from "react";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -77,22 +76,6 @@ export interface TimetableHandlers {
   keep(): void;
 }
 
-/** A day's heading: "Today, Tue 8 Dec", "Tomorrow, Wed 9 Dec", "Thu 10 Dec". */
-function dayHeading(date: string, zone: string | null): string {
-  const today = todayIn(zone);
-  const day = formatDay(date, { weekday: "short", year: false });
-  if (date === today) return `Today, ${day}`;
-  if (date === addDays(today, 1)) return `Tomorrow, ${day}`;
-  return day;
-}
-
-/** An ordinal for a waitlist place: 1st, 2nd, 3rd, 4th. */
-function ordinal(n: number): string {
-  const rest = n % 100;
-  if (rest >= 11 && rest <= 13) return `${n}th`;
-  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
-}
-
 /** The view's props from the timetable, the person's bookings and what is being asked. */
 export function timetableProps(
   data: {
@@ -106,21 +89,24 @@ export function timetableProps(
   },
   on: TimetableHandlers,
 ): TimetableViewProps {
-  const groups: TimetableViewQueueGroup[] = [];
-  for (const klass of data.classes) {
-    const date = dateIn(klass.startsAt, klass.timeZone);
-    let group = groups.find((g) => g.id === date);
-    if (!group) {
-      group = { id: date, count: 0, label: dayHeading(date, klass.timeZone), workRows: [] };
-      groups.push(group);
-    }
+  return {
+    summary: data.who,
+    queueGroups: byDay(data.classes).map((day) => timetableGroup(day, data, on)),
+    summary2: "",
+    className: "",
+  };
+}
+
+/** One day's classes, as the view's group takes them. */
+function timetableGroup(
+  day: { date: string; label: string; items: TimetableClass[] },
+  data: Parameters<typeof timetableProps>[0],
+  on: TimetableHandlers,
+): TimetableViewQueueGroup {
+  const workRows = day.items.map((klass, i) => {
     const name = klass.title ?? "Class";
     const booked = bookingFor(klass.id, data.bookings);
-    const waiting = data.bookings?.find((b) => b.classId === klass.id && b.state === "waiting");
-    const minutes =
-      klass.startsAt && klass.endsAt
-        ? (Date.parse(klass.endsAt) - Date.parse(klass.startsAt)) / 60_000
-        : null;
+    const waiting = waitingFor(klass.id, data.bookings);
     const action = (
       id: string,
       label: string,
@@ -146,24 +132,24 @@ export function timetableProps(
     else if (data.canPay && data.payable.has(klass.id))
       rowActions = [action("pay", "Pay", `Pay for ${name}`, () => on.pay(klass))];
     else rowActions = [action("book", "Book", `Book ${name}`, () => on.book(klass))];
-    group.workRows.push({
+    return {
       id: klass.id,
-      divider: group.workRows.length > 0,
-      title: [formatClock(klass.startsAt, klass.timeZone), name].filter(Boolean).join(" · "),
-      fact1: [formatMinutes(minutes), klass.staffMember?.name].filter(Boolean).join(" · "),
-      fact2: booked
+      divider: i > 0,
+      title: timeAndTitle(klass),
+      lengthAndCoach: lengthAndCoach(klass, klass.staffMember?.name),
+      status: booked
         ? "Booked"
         : waiting
-          ? `Full · you are ${ordinal(waiting.position ?? 1)} on the waitlist`
+          ? `Full · you are ${waitlistPlace(waiting.position)}`
           : placesLabel(klass.places),
-      hasFact2: true,
+      // A status draws quiet or strong, never both.
+      hasFact2: !(booked || waiting),
       strongFact2: Boolean(booked || waiting),
       hasAction: rowActions.length > 0,
       rowActions,
-    });
-    group.count = group.workRows.length;
-  }
-  return { summary: data.who, queueGroups: groups, summary2: "", className: "" };
+    };
+  });
+  return { id: day.date, day: day.label, count: workRows.length, workRows };
 }
 
 export function Timetable({

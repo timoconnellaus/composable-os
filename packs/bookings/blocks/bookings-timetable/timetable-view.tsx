@@ -21,32 +21,32 @@ export interface TimetableViewRowAction {
 
 export interface TimetableViewWorkRow {
   id: string;
+  lengthAndCoach: string;
+  status: string;
+  title: string;
   divider: boolean;
-  fact1: NonNullable<ComponentProps<typeof WorkRow>["fact1"]>;
-  fact2: NonNullable<ComponentProps<typeof WorkRow>["fact2"]>;
   hasAction: boolean;
   hasFact2: boolean;
   strongFact2: boolean;
-  title: NonNullable<ComponentProps<typeof WorkRow>["title"]>;
   rowActions: TimetableViewRowAction[];
 }
 
 export interface TimetableViewWorkRow2 {
   id: string;
+  lengthAndCoach: string;
+  status: string;
+  title: string;
   rowActions: TimetableViewRowAction[];
   divider: boolean;
-  fact1: NonNullable<ComponentProps<typeof WorkRow>["fact1"]>;
-  fact2: NonNullable<ComponentProps<typeof WorkRow>["fact2"]>;
   hasAction: boolean;
   hasFact2: boolean;
   strongFact2: boolean;
-  title: NonNullable<ComponentProps<typeof WorkRow>["title"]>;
 }
 
 export interface TimetableViewQueueGroup {
   id: string;
+  day: string;
   count: number;
-  label: NonNullable<ComponentProps<typeof QueueGroup>["label"]>;
   workRows: TimetableViewWorkRow[];
 }
 
@@ -56,7 +56,7 @@ export interface TimetableViewProps {
   queueGroups: TimetableViewQueueGroup[];
   summary2: string;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
-  actionPress?: Partial<ComponentProps<typeof Button>>;
+  bookPress?: Partial<ComponentProps<typeof Button>>;
   className: string;
   dialogOnOpenChange?: ComponentProps<typeof Dialog>["onOpenChange"];
 }
@@ -67,7 +67,7 @@ export function TimetableView({
   queueGroups,
   summary2,
   cancelPress,
-  actionPress,
+  bookPress,
   className,
   dialogOnOpenChange,
 }: TimetableViewProps) {
@@ -87,7 +87,7 @@ export function TimetableView({
               className="self-stretch"
               tone="plain"
               hasNote={false}
-              label={queueGroup.label}
+              label={queueGroup.day}
               rows={queueGroup.workRows.map((workRow) => (
                 <WorkRow
                   key={workRow.id}
@@ -103,8 +103,8 @@ export function TimetableView({
                     />
                   ))}
                   divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  fact2={workRow.fact2}
+                  fact1={workRow.lengthAndCoach}
+                  fact2={workRow.status}
                   hasAction={workRow.hasAction}
                   hasAttention={false}
                   hasFact1
@@ -127,7 +127,7 @@ export function TimetableView({
               className="self-stretch"
               tone="plain"
               hasNote={false}
-              label={queueGroup.label}
+              label={queueGroup.day}
               rows={queueGroup.workRows.map((workRow) => (
                 <WorkRow
                   key={workRow.id}
@@ -144,8 +144,8 @@ export function TimetableView({
                     />
                   ))}
                   divider={workRow.divider}
-                  fact1={workRow.fact1}
-                  fact2={workRow.fact2}
+                  fact1={workRow.lengthAndCoach}
+                  fact2={workRow.status}
                   hasAction={workRow.hasAction}
                   hasAttention={false}
                   hasFact1
@@ -177,7 +177,7 @@ export function TimetableView({
                     <Button className="h-9" variant="outline" size="default" {...cancelPress}>
                       {"Close" /* TODO-words */}
                     </Button>
-                    <Button className="h-9" variant="default" size="default" {...actionPress}>
+                    <Button className="h-9" variant="default" size="default" {...bookPress}>
                       {"Book" /* TODO-words */}
                     </Button>
                   </>

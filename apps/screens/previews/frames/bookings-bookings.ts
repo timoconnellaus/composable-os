@@ -1,14 +1,16 @@
 // The sample data of BookingsView's frames (design/apps/gym.figcraft#25263), written by design/tools/gen.mjs
 // --fixture: each frame's rows and data as the design draws them, edited by the step into the
 // operation's output shape. A frames check draws the screen with each (design/frames.json).
-import { createElement } from "react";
-import { Button } from "../../../../blocks/native-base/button.tsx";
 import type { BookingsViewProps } from "../../../../packs/bookings/blocks/bookings-native-timetable/bookings-view.tsx";
 
 export const fixture = {
   /** Frame 25263. */
   main: {
+    line: "5:30 pm · Kai Mercer · Booked",
+    className: "Handstands",
+    count: "2",
     day: "Coming up",
+    reason: "Tess is unwell and no coach can cover",
     lengthAndCoach: "60 min · Tess Walker",
     status: "You were 2nd on the waitlist",
     title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -34,7 +36,11 @@ export const fixture = {
   },
   /** Frame 25337. */
   placeFree: {
+    line: "5:30 pm · Kai Mercer · Booked",
+    className: "Handstands",
+    count: "2",
     day: "Coming up",
+    reason: "Tess is unwell and no coach can cover",
     lengthAndCoach: "60 min · Tess Walker",
     status: "You were 2nd on the waitlist",
     title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -61,6 +67,9 @@ export const fixture = {
   },
   /** Frame 25411. */
   cancelledByGym: {
+    line: "5:30 pm · Kai Mercer · Booked",
+    className: "Handstands",
+    count: "2",
     day: "Coming up",
     itemRows: [
       {
@@ -78,6 +87,7 @@ export const fixture = {
         divider: true,
       },
     ],
+    reason: "Tess is unwell and no coach can cover",
     lengthAndCoach: "60 min · Tess Walker",
     status: "You were 2nd on the waitlist",
     title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -88,7 +98,11 @@ export const fixture = {
   },
   /** Frame 25621. */
   empty: {
+    line: "5:30 pm · Kai Mercer · Booked",
+    className: "Handstands",
+    count: "2",
     day: "Coming up",
+    reason: "Tess is unwell and no coach can cover",
     lengthAndCoach: "60 min · Tess Walker",
     status: "You were 2nd on the waitlist",
     title: "Wed 9 Dec, 5:30 pm · Bodyweight",
@@ -113,6 +127,6 @@ export const fixture = {
     ],
     empty: true,
     // The empty state's action is a slot the screen fills (the library's EmptyState link).
-    nothingBookedAction: createElement(Button, { label: "See classes" }),
+    nothingBookedAction: { label: "See classes", onPress: () => {} },
   },
 } satisfies Record<string, Partial<BookingsViewProps>>;

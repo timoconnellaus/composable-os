@@ -20,21 +20,25 @@ export interface ClassesViewItemRow extends Pick<ComponentProps<typeof ItemRow>,
 
 export interface ClassesViewGroupHeading {
   id: string;
+  count: ComponentProps<typeof GroupHeading>["count"];
   day: string;
-  count: NonNullable<ComponentProps<typeof GroupHeading>["count"]>;
   itemRows: ClassesViewItemRow[];
 }
 
 export interface ClassesViewProps {
   noSignal?: boolean;
+  line: string;
+  className: string;
   groupHeadings: ClassesViewGroupHeading[];
-  nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
+  nextPress: ComponentProps<typeof Hero>["onPress"];
 }
 
 export function ClassesView({
   noSignal = false,
+  line,
+  className,
   groupHeadings,
-  nativeHeroPress,
+  nextPress,
 }: ClassesViewProps) {
   return (
     <View style={[styles.root, noSignal && styles.root2]}>
@@ -47,9 +51,9 @@ export function ClassesView({
                   <Hero
                     image="none"
                     kicker={"Next" /* TODO-words */}
-                    title={"Handstands" /* TODO-words */}
-                    line={"Today 5:30 pm · Kai Mercer · Booked" /* TODO-words */}
-                    onPress={nativeHeroPress}
+                    title={className}
+                    line={line}
+                    onPress={nextPress}
                   />
                 </View>
                 {groupHeadings.map((groupHeading) => (
@@ -104,9 +108,9 @@ export function ClassesView({
                   <Hero
                     image="none"
                     kicker={"Next" /* TODO-words */}
-                    title={"Handstands" /* TODO-words */}
-                    line={"Today 5:30 pm · Kai Mercer · Booked" /* TODO-words */}
-                    onPress={nativeHeroPress}
+                    title={className}
+                    line={line}
+                    onPress={nextPress}
                   />
                 </View>
                 {groupHeadings.map((groupHeading) => (

@@ -6,11 +6,13 @@ import type { ClassesViewProps } from "../../../../packs/bookings/blocks/booking
 export const fixture = {
   /** Frame 24219. */
   main: {
+    line: "Today 5:30 pm · Kai Mercer · Booked",
+    className: "Handstands",
     groupHeadings: [
       {
         id: "1",
-        day: "Today, Tue 8 Dec",
         count: "4",
+        day: "Today, Tue 8 Dec",
         itemRows: [
           {
             id: "1",
@@ -52,8 +54,8 @@ export const fixture = {
       },
       {
         id: "2",
-        day: "Tomorrow, Wed 9 Dec",
         count: "6",
+        day: "Tomorrow, Wed 9 Dec",
         itemRows: [
           {
             id: "5",
@@ -115,11 +117,13 @@ export const fixture = {
   },
   /** Frame 24370. */
   noSignal: {
+    line: "Today 5:30 pm · Kai Mercer · Booked",
+    className: "Handstands",
     groupHeadings: [
       {
         id: "1",
-        day: "Today, Tue 8 Dec",
         count: "4",
+        day: "Today, Tue 8 Dec",
         itemRows: [
           {
             id: "1",
@@ -161,8 +165,8 @@ export const fixture = {
       },
       {
         id: "2",
-        day: "Tomorrow, Wed 9 Dec",
         count: "6",
+        day: "Tomorrow, Wed 9 Dec",
         itemRows: [
           {
             id: "5",

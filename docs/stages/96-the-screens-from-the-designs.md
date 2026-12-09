@@ -410,16 +410,22 @@ parallel).
   the way: RowAction takes its press on its button (a35cfffac); an open dialog or sheet closes by
   its X (c35c673fe); a heading bound to the brand's heading roles takes its face (2d678a545); the
   structure check compares each part's variant props (48b922ddd); a checklist's rows are one list
-  (fcfee9908). Wired: the website's `Timetable` draws `TimetableView` (`timetableProps`: the
-  classes by day, each row's time and class, length and coach, places or Booked or the waitlist
-  place, and Book, Pay, Cancel); its old markup is gone. Not designed yet (the old screen's way stays,
-  shown around the view until drawn): booking for a child, the agreements step before booking or
-  paying, paying for one class (Pay in the row), the host's answer after a press, cancelling on the
-  website (Cancel in a booked row, then Confirm cancel or Keep it), loading and a failed load. Not
-  wired: the phone's four views and `MyBookingsView` draw a class's or a booking's data as literal
-  words (the Hero, the class's action, the rows of My bookings), so the phone keeps
-  `TimetableScreen` and the website has no My bookings yet; the website timetable's rows are
-  resized in the design (26351: fact widths 160 and 395 against the part's 152 and 92). Design faults, sent to the coordinator: the Hero's
+  (fcfee9908); a part whose link passes onOpenChange is not given it twice (e1e9ba402). Wired
+  on the gym editor's fixes (design/figcraft-gym 5c4ef6224, regions and fixtures regenerated): the
+  website's `Timetable` draws `TimetableView` (`timetableProps`) and the new `MyBookings` draws
+  `MyBookingsView` (`myBookingsProps`); the phone's `TimetableScreen` draws `ClassesView`,
+  `ClassView` and `BookingView` (`classesProps`), and the new `BookingsScreen` draws
+  `BookingsView` and `BookingView` (`bookingsProps`). The shared mapping (`byDay`, `dayHeading`,
+  `timeAndTitle`, `lengthAndCoach`, `waitlistPlace`, `waitingFor`) is in the Bookings client.
+  The old markup is gone. Not designed yet (the old screen's way stays, shown around the views
+  until drawn): booking for a child, the agreements step before booking or paying, paying for one
+  class (Pay in a website row), the host's answer after a press, cancelling on the website (Cancel
+  in a booked row, then Confirm cancel or Keep it) and the phone's cancel question (in time or
+  late, as the host says it), what opens My bookings' cancel and leave-the-waitlist dialogs on the
+  website (they are drawn; nothing opens them), the website's My bookings with nothing booked, and
+  loading and a failed load. The views' fixed-row states (a class the gym cancelled, a place came
+  free) are not used: a cancelled class is a row with its status. Still literal in the design:
+  ClassView's line ("Booked with The Athlete.") and the Hero's kicker ("Next", "Today"). Design faults, sent to the coordinator: the Hero's
   kicker, title and line, a group's count and the cancelled row on the phone are literal;
   `gym.app.class.action`, `gym.app.booking.cancel` and `gym.bookings.cancelNamed` show several
   texts; the website's dialog titles hold a class's name; `Classes list` is linked to the coach's
@@ -427,7 +433,7 @@ parallel).
   25195, 25485, 26648, 26969, 27290, 27450, 27610, 28461, 28614, 28920. Waiting on data the
   operations do not give (listed, not added): what a membership covers, the cancel-for-free time,
   when a booking was made, why the gym cancelled a class, a class's capacity. TODO-words: 6 files
-  (the six views). e2e: `bookings.spec.ts` 8 of 8, `agreement-blocks.spec.ts` 7 of 7.
+  (the six views). e2e: `bookings.spec.ts` 8 of 8, `agreement-blocks.spec.ts` 7 of 7 (on the wired screens).
 
 - **Step 9** — not built — needs: step 1 — Gym: memberships, my code and the door (with the kiosk)
 

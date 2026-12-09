@@ -16,7 +16,7 @@ export interface ClassViewProps {
   value4: string;
   classesLine: ComponentProps<typeof BackHeader>["line"];
   classesBack: ComponentProps<typeof BackHeader>["onBack"];
-  actionPress: ComponentProps<typeof Button>["onPress"];
+  bookPress: ComponentProps<typeof Button>["onPress"];
 }
 
 export function ClassView({
@@ -27,7 +27,7 @@ export function ClassView({
   value4,
   classesLine,
   classesBack,
-  actionPress,
+  bookPress,
 }: ClassViewProps) {
   return (
     <View style={styles.root}>
@@ -73,7 +73,7 @@ export function ClassView({
           line={"Booked with The Athlete." /* TODO-words */}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button label={"Book" /* TODO-words */} size="large" onPress={actionPress} />
+              <Button label={"Book" /* TODO-words */} size="large" onPress={bookPress} />
             </View>
           }
         />

@@ -13,7 +13,13 @@
     "me.agreements.due",
     "me.agreements.accept"
   ],
-  "files": ["timetable.tsx", "timetable-view.tsx", "my-bookings-view.tsx", "LICENSE"],
+  "files": [
+    "timetable.tsx",
+    "timetable-view.tsx",
+    "my-bookings.tsx",
+    "my-bookings-view.tsx",
+    "LICENSE"
+  ],
   "dependsOn": [
     "ui-button",
     "web-agree",

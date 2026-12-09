@@ -33,7 +33,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "a093697fa1779517"
+    "fingerprint": "e5285f9a812cde99"
   },
   "bookings-parts": {
     "skin": "web",
@@ -49,9 +49,9 @@
   },
   "bookings-timetable": {
     "skin": "web",
-    "width": 720,
-    "height": 1270,
-    "fingerprint": "4a85569c29db8a4d"
+    "width": 1280,
+    "height": 850,
+    "fingerprint": "bd7ed8b1ec5ce5fe"
   },
   "bookings-today": {
     "skin": "web",
