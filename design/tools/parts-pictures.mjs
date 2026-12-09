@@ -44,6 +44,7 @@ const code = readCode(linked.map((l) => l.link.ref).filter((r) => r && r !== "de
 
 const todo = [];
 const problems = [];
+let nothing = 0;
 for (const { part, link } of linked) {
   if (only.length && !only.includes(part.name)) continue;
   if (!link.ref || link.ref === "design-only" || link.ref.startsWith("npm:")) continue;
@@ -55,6 +56,12 @@ for (const { part, link } of linked) {
       node: library.nodes[variant.id],
       texts: textsOf(library.nodes, variant.id),
     };
+    // A part that is only its slots (BarChart) draws nothing until they are filled: there is no
+    // picture to take or to compare. Check 2 still measures it.
+    if (!(v.node?.width > 0 && v.node?.height > 0)) {
+      nothing++;
+      continue;
+    }
     const plan = propsFor(part, link, links, v, c);
     const label = part.name + labelOf(variant.values);
     if (plan.why) {
@@ -96,6 +103,7 @@ for (const t of todo) {
       width: t.plan.width,
       viewport: t.plan.viewport,
       native: t.part.platform === "native",
+      alone: t.plan.alone,
     })
     .catch((error) => ({ ok: false, error: String(error) }));
   if (!result.ok) {
@@ -103,12 +111,13 @@ for (const t of todo) {
     continue;
   }
   const kebab = t.c.name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+  // The part's outer element, as check 2 finds it: a wrapper that draws no box (a provider) is not it.
   const target =
     (await harness.page.$('[data-slot="' + kebab + '"]')) ??
     // A wrapper that draws no box of its own (display: contents) is not the part: what it holds is.
     (
       await harness.page.evaluateHandle(() => {
-        let el = document.querySelector("#frame > *");
+        let el = document.getElementById("frame")?.firstElementChild ?? null;
         while (el && getComputedStyle(el).display === "contents" && el.firstElementChild)
           el = el.firstElementChild;
         return el;
@@ -236,6 +245,7 @@ console.log(
   "\n" +
     (passed + empty) +
     " variants match, " +
+    (nothing ? nothing + " draw nothing of their own, " : "") +
     sorted.length +
     " fail (" +
     ((Date.now() - started) / 1000).toFixed(0) +

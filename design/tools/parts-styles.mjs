@@ -100,6 +100,7 @@ for (const { part, link } of linked) {
         width: plan.width,
         viewport: plan.viewport,
         native,
+        alone: plan.alone,
       })
       .catch((error) => ({ ok: false, error: String(error) }));
     if (!result.ok) {
@@ -230,8 +231,12 @@ function compare(d, c, native) {
           " in design, none in code",
       );
     else {
-      if (!sides.every((w) => num(w, d.stroke.weight)))
-        out.push("stroke width " + d.stroke.weight + " in design, " + nums(c.border) + " in code");
+      // Sides drawn one by one hold their own widths: FigCraft draws those, not the weight.
+      const weight = d.stroke.sides?.some((w) => w > 0)
+        ? Math.max(...d.stroke.sides)
+        : d.stroke.weight;
+      if (!sides.every((w) => num(w, weight)))
+        out.push("stroke width " + weight + " in design, " + nums(c.border) + " in code");
       add(colour("stroke", d.stroke, c.borderColor, native));
     }
   } else if (c.border.some((w) => w > 0) && c.borderColor)

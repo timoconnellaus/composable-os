@@ -171,6 +171,11 @@ describe("auto layout", () => {
     );
     expect(r.code).toBeNull();
     expect(r.faults[0].kind).toBe("drawing");
+    // Every chart part is one, whatever its layers: its marks sit on a scale its code works out.
+    for (const name of ["MeasureRow", "HeatCell", "Tick", "LegendKey"]) {
+      const part = gen([{ id: 2, parent: 1, type: "component", name, width: 10, height: 10 }], 2);
+      expect(part.faults.map((f) => f.kind)).toEqual(["drawing"]);
+    }
   });
 });
 
@@ -438,7 +443,7 @@ describe("variants", () => {
 });
 
 describe("a true/false property", () => {
-  it("is a boolean prop, tested as it is", () => {
+  it("is a boolean prop, tested as it is, when the part's link maps it to true and false", () => {
     const r = gen(
       [
         { id: 2, parent: 1, type: "componentSet", name: "DayHead" },
@@ -462,6 +467,18 @@ describe("a true/false property", () => {
         },
       ],
       2,
+      {},
+      {
+        connect: [
+          {
+            component: "DayHead",
+            importPath: "@composable-os/ui/components/schedule",
+            name: "DayHead",
+            template: "<DayHead today={today} />",
+            values: { today: { true: true, false: false } },
+          },
+        ],
+      },
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("today?: boolean;");
@@ -800,5 +817,32 @@ describe("what a layer's own size and lines say", () => {
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('<CheckIcon className="size-4 shrink-0" />');
+  });
+});
+
+describe("what a part's link leaves to the caller", () => {
+  const bar = (template) => ({
+    component: "Masthead",
+    importPath: "@composable-os/ui/components/masthead",
+    name: "Masthead",
+    template,
+  });
+  const layers = [
+    frame(2, 1, { type: "component", name: "Masthead", layout: row(), props: {} }),
+    frame(3, 2, { name: "search", width: 256, height: 36, child_layout: fixed }),
+    text(4, 3, "label", "Search or jump to"),
+  ];
+  it("is a place of the layer's size, drawn when the caller gives it", () => {
+    const r = gen(layers, 2, {}, { connect: [bar("<Masthead search={…} />")] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("search?: ReactNode;");
+    expect(r.code).toContain(
+      '{search && (<div className="grid w-64 shrink-0 h-9">{search}</div>)}',
+    );
+    expect(r.code).not.toContain("Search or jump to");
+  });
+  it("is refused when the design has no layer of that name", () => {
+    const r = gen(layers, 2, {}, { connect: [bar("<Masthead search={…} bell={…} />")] });
+    expect(r.faults).toMatchObject([{ kind: "link-incomplete" }]);
   });
 });

@@ -346,8 +346,8 @@ parallel).
 
 - **Step 1** — built — commit 360e84485 — The three checks and the baseline: ADR 1210, no migrations; links 214 problems (8 to 12 s, in `pnpm lint`), styles 707 differences (44 s), pictures 543 failures of 560 variants (230 s), all in `design/parts-known.json` ([baseline](assets/95/baseline.md))
 - **Step 2** — in progress — branch `stage/ui-parts-codegen` — The generator
-- **Step 3** — not built — needs: step 2 — The charts
-- **Step 4** — not built — needs: step 2 — The app shell
+- **Step 3** — built — commit b34fd2bcd — The charts: `bar-chart.tsx` (Bar, Tick, MeasureRow, LegendKey, BarColumn, BarChart, BarCell), `heat-map.tsx` (HeatCell), `radar-chart.tsx` (RadarChart, and RadarMark, code-only), by hand as elements and SVG; no ADR, no migrations; links and styles report nothing, pictures 0 to 1.3% except LegendKey 6.7% (an all-text picture: the font); BarChart is only its slots and has no picture; the checks now use a part's own preview for a data variant and `alone` in `parts-checks.json`
+- **Step 4** — built — branch `stage/ui-parts-4` — The app shell: `slice-shell.tsx` (SliceShell, TopBar, SliceLinks, SliceLink, SliceSidebar) and `site-header.tsx` (SiteHeader, and SiteHeaderPhone for `SiteHeader / phone`: two exports, where the spec names one), generated; no migrations, no ADR. The generator takes a layer the part's own link leaves to the caller (`search={…}`) as a place the caller fills; the checks draw a breakpoint's variant in a window of its width. Nothing in apps/app moves here (stage 86's shell is not on this branch; step 8)
 - **Step 5** — in progress — branch `stage/ui-parts-5` — The Tradies queue, record and schedule parts: 31 parts generated and ItemSheet by hand in `packages/ui`, all linked; left: BoardColumn (its PageCount is the app's until step 8 moves it), PaneActions' picture (its design is empty), and the pictures over 1% (the two Inter builds, step 9)
 - **Step 6** — not built — needs: step 2 — The gym's builder parts
 - **Step 7** — not built — needs: step 2 — The native parts

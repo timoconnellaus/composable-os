@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { codeLinkRef, linkOf, variantValues } from "./parts-lib.mjs";
+import { hasPreview, propsFor } from "./parts-render.mjs";
 
 test("a variant's name is its values", () => {
   assert.deepEqual(variantValues("variant=default, size=sm, state=free text"), {
@@ -49,4 +50,28 @@ test("a library link and a repository link that disagree are a conflict; the lib
     linkOf({ ...part, codeLinks: [] }, { designOnly: { A: "the system draws it" } }).ref,
     "design-only",
   );
+});
+
+test("a variant that is other data is drawn by the part's own preview, and not without one", () => {
+  const links = { parts: {}, axes: {}, props: {} };
+  const draw = (name) => {
+    const part = { name, axes: { axes: ["types"] }, props: {} };
+    const link = { entry: { axes: { axes: { as: "data" } } }, codeLink: null };
+    const variant = { values: { axes: "types" }, node: { width: 520 }, texts: {} };
+    return propsFor(part, link, links, variant, { props: {} });
+  };
+  // apps/screens/parts/RadarChart.tsx is there; no part is named "No such part".
+  assert.equal(hasPreview("RadarChart"), true);
+  assert.equal(draw("RadarChart").why, null);
+  assert.equal(hasPreview("No such part"), false);
+  assert.match(draw("No such part").why, /axes=types needs a preview of the part's own \(data\)/);
+});
+
+test("a part named like another export of its file says when it is drawn alone", () => {
+  const part = { name: "BarCell", axes: {}, props: {} };
+  const variant = { values: {}, node: { width: 112 }, texts: {} };
+  const plan = (entry) =>
+    propsFor(part, { entry, codeLink: null }, { parts: {} }, variant, { props: {} });
+  assert.equal(plan({ alone: true }).alone, true);
+  assert.equal(plan({}).alone, false);
 });

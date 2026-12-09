@@ -29,13 +29,11 @@ export function conditionsForSet(set, H, P) {
   return out;
 }
 
-/** A prop's test for one of its values: a true/false property is a boolean prop, tested as it is. */
-const is = (a, value) =>
-  a.boolean ? (value === "true" ? a.prop : `!${a.prop}`) : `${a.prop} === ${JSON.stringify(value)}`;
-
 /** The shortest condition on the props that holds for the variants h among p. */
 export function predicate(set, h, p) {
   const vals = (i) => set.variants[i].values;
+  const is = (a, v) =>
+    a.bool ? (v === "true" ? a.prop : `!${a.prop}`) : `${a.prop} === ${JSON.stringify(v)}`;
   for (const a of set.props) {
     const { axis, prop } = a;
     const S = new Set(h.map((i) => vals(i)[axis]));

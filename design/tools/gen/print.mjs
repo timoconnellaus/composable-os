@@ -56,7 +56,9 @@ function partJsx(ctx, set, el) {
     });
   });
   const from = importFrom(ctx, el.link);
-  addImport(ctx, from, el.link.name);
+  // A part in the file being written is there already: a module does not import itself.
+  const here = Boolean(ctx.opts.out && el.link.source && el.link.source === ctx.opts.out);
+  if (!here) addImport(ctx, from, el.link.name);
   // The elements the filled template draws come from the part's module (one a false property
   // leaves out is not imported); what fills a slot imports itself.
   const own = fill(el.template ?? el.link.template, {
@@ -71,7 +73,7 @@ function partJsx(ctx, set, el) {
     if (name === el.link.name) continue;
     if (/Icon$/.test(name))
       addImport(ctx, ctx.platform === "native" ? "lucide-react-native" : "lucide-react", name);
-    else addImport(ctx, from, name);
+    else if (!here) addImport(ctx, from, name);
   }
   if (el.tokens.length) {
     const attr = ctx.platform === "native" ? null : ` className="${el.tokens.join(" ")}"`;
@@ -196,6 +198,13 @@ export function printMerged(ctx, set, m, present, isRoot) {
       if (!groups.has(jsx)) groups.set(jsx, new Set());
       groups.get(jsx).add(vi);
     }
+    // A part drawn at one width only is hidden at the other, as a layer is.
+    if (hide.length && first.tag === "part" && ctx.platform !== "native") {
+      const hidden = new Map();
+      for (const [jsx, H] of groups) hidden.set(withClass(jsx, hide), H);
+      groups.clear();
+      for (const [jsx, H] of hidden) groups.set(jsx, H);
+    }
     if (groups.size === 1) out = [...groups.keys()][0];
     else {
       const list = [...groups];
@@ -281,6 +290,17 @@ export function printMerged(ctx, set, m, present, isRoot) {
   if (when) out = `{${when} && (${unwrap(out)})}`;
   if (wrapPred) out = `{${paren(wrapPred)} && (${unwrap(out)})}`;
   return out;
+}
+
+/** A part's JSX with more classes on its first element. */
+function withClass(jsx, classes) {
+  const open = jsx.match(/^<[A-Za-z][\w.]*/);
+  if (!open) return jsx;
+  const rest = jsx.slice(open[0].length);
+  const has = rest.match(/^ className="([^"]*)"/);
+  if (has)
+    return `${open[0]} className="${has[1]} ${classes.join(" ")}"${rest.slice(has[0].length)}`;
+  return `${open[0]} className="${classes.join(" ")}"${rest}`;
 }
 
 /** A condition, in parentheses only when it needs them before &&. */

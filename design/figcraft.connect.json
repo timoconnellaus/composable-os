@@ -121,36 +121,50 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/bar-chart",
       "name": "Bar",
-      "template": "<Bar />",
+      "template": "<Bar tone={tone} share=… />",
       "source": "packages/ui/src/components/bar-chart.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "notes": "share is the bar's length as a share of its track (0 to 1); the design resizes the instance. thin draws it 4 tall (a bar to compare with, or in a BarCell). In a LegendKey it takes className=\"w-4\".",
+      "values": {
+        "tone": {
+          "main": "main",
+          "quiet": "quiet",
+          "strong": "strong"
+        }
+      }
     },
     {
       "component": "BarCell",
       "language": "react",
       "importPath": "@composable-os/ui/components/bar-chart",
       "name": "BarCell",
-      "template": "<BarCell />",
+      "template": "<BarCell value={value}{hasValue ? \"\" : \" hasValue={false}\"} bar={bar} />",
       "source": "packages/ui/src/components/bar-chart.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "notes": "The bar slot takes a Bar with its share; BarCell draws it thin."
     },
     {
       "component": "BarChart",
       "language": "react",
       "importPath": "@composable-os/ui/components/bar-chart",
       "name": "BarChart",
-      "template": "<BarChart />",
+      "template": "<BarChart label=… columns={columns} overlay={overlay} />",
       "source": "packages/ui/src/components/bar-chart.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "notes": "label names the chart to a screen reader. barHeight is the tallest bar in pixels (120)."
     },
     {
       "component": "BarColumn",
       "language": "react",
       "importPath": "@composable-os/ui/components/bar-chart",
       "name": "BarColumn",
-      "template": "<BarColumn />",
+      "template": "<BarColumn tone={tone} value={value} label={label} mark={mark}{hasMark ? \" hasMark\" : \"\"} share=… />",
       "source": "packages/ui/src/components/bar-chart.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "notes": "share is the bar's height as a share of the chart's tallest bar (0 to 1); the design sets the instance's height.",
+      "values": {
+        "tone": {
+          "main": "main",
+          "quiet": "quiet",
+          "strong": "strong"
+        }
+      }
     },
     {
       "component": "BoardCard",
@@ -377,8 +391,8 @@
       "source": "packages/ui/src/components/schedule.tsx",
       "values": {
         "today": {
-          "false": "false",
-          "true": "true"
+          "false": false,
+          "true": true
         }
       }
     },
@@ -596,9 +610,18 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/heat-map",
       "name": "HeatCell",
-      "template": "<HeatCell />",
+      "template": "<HeatCell level=… value={value} />",
       "source": "packages/ui/src/components/heat-map.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "notes": "level is a number, 0 to 4: level={3}.",
+      "values": {
+        "level": {
+          "0": "0",
+          "1": "1",
+          "2": "2",
+          "3": "3",
+          "4": "4"
+        }
+      }
     },
     {
       "component": "HourRow",
@@ -1325,9 +1348,9 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/bar-chart",
       "name": "LegendKey",
-      "template": "<LegendKey />",
+      "template": "<LegendKey mark={mark} label={label} />",
       "source": "packages/ui/src/components/bar-chart.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "notes": "mark takes the mark as the chart draws it: <Bar className=\"w-4\" />, or a RadarMark for a radar's line."
     },
     {
       "component": "ListAndItem",
@@ -1358,9 +1381,9 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/bar-chart",
       "name": "MeasureRow",
-      "template": "<MeasureRow />",
+      "template": "<MeasureRow label={label} marks={marks} value={value} />",
       "source": "packages/ui/src/components/bar-chart.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "notes": "marks takes a Bar, a thin quiet Bar to compare with, and a Tick for a target."
     },
     {
       "component": "MessageDraft",
@@ -1744,7 +1767,7 @@
       "name": "PageLayout",
       "notes": "The header region of PageLayout; tabs and toolbar are its tabs and toolbar props.",
       "source": "apps/app/src/components/layout/page-layout.tsx",
-      "template": "<PageLayout title={title} description={description} actions={…}>\n  …\n</PageLayout>"
+      "template": "<PageLayout title={title} description={description} titleAddon={titleAddon} actions={…} tabs={tabs} toolbar={toolbar}>\n  …\n</PageLayout>"
     },
     {
       "component": "PaneActions",
@@ -1999,9 +2022,14 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/radar-chart",
       "name": "RadarChart",
-      "template": "<RadarChart />",
+      "template": "<RadarChart label=… axes=… current=… earlier=… intended=… />",
       "source": "packages/ui/src/components/radar-chart.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "notes": "The axes are data: axes takes the measures' names (the library's axes=types and axes=areas are two sets of names; design/parts-checks.json). The shapes slot's drawn shapes are current, earlier and intended in code, each {label, values}, with max the value at the outer ring.",
+      "values": {
+        "size": {
+          "default": "default"
+        }
+      }
     },
     {
       "component": "RadioGroup",
@@ -2079,8 +2107,8 @@
       "source": "packages/ui/src/components/queue.tsx",
       "values": {
         "touch": {
-          "false": "false",
-          "true": "true"
+          "false": false,
+          "true": true
         },
         "state": {
           "ready": "ready",
@@ -2345,7 +2373,7 @@
       "language": "react",
       "name": "SidebarMenuButton",
       "source": "packages/ui/src/components/sidebar.tsx",
-      "template": "<SidebarMenuButton variant={variant} size={size}{isActive ? \" isActive\" : \"\"}{disabled ? \" disabled\" : \"\"}>{icon ? \"<CalendarIcon />\" : \"\"}<span>{label}</span></SidebarMenuButton>{badge ? \"<SidebarMenuBadge>…</SidebarMenuBadge>\" : \"\"}"
+      "template": "<SidebarMenuButton variant={variant} size={size}{isActive ? \" isActive\" : \"\"}{disabled ? \" disabled\" : \"\"}>{content}</SidebarMenuButton>{badge ? \"<SidebarMenuBadge>…</SidebarMenuBadge>\" : \"\"}"
     },
     {
       "component": "SidebarMenuSkeleton",
@@ -2401,18 +2429,23 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/site-header",
       "name": "SiteHeader",
-      "template": "<SiteHeader />",
+      "template": "<SiteHeader current={current} name={name} link1={link1} link2={link2} link3={link3} action={…} />",
       "source": "packages/ui/src/components/site-header.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "current": {
+          "link1": "link1",
+          "link2": "link2",
+          "none": "none"
+        }
+      }
     },
     {
       "component": "SiteHeader / phone",
       "language": "react",
       "importPath": "@composable-os/ui/components/site-header",
-      "name": "SiteHeader",
-      "template": "<SiteHeader />",
-      "source": "packages/ui/src/components/site-header.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "name": "SiteHeaderPhone",
+      "template": "<SiteHeaderPhone name={name} menu={…} action={…} />",
+      "source": "packages/ui/src/components/site-header.tsx"
     },
     {
       "component": "Skeleton",
@@ -2427,36 +2460,42 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "SliceLink",
-      "template": "<SliceLink />",
+      "template": "<SliceLink size={size} current={current} label={label} waiting={waiting} hasBadge={hasBadge} />",
       "source": "packages/ui/src/components/slice-shell.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "size": {
+          "bar": "bar",
+          "phone": "phone"
+        },
+        "current": {
+          "true": true,
+          "false": false
+        }
+      }
     },
     {
       "component": "SliceLinks",
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "SliceLinks",
-      "template": "<SliceLinks />",
-      "source": "packages/ui/src/components/slice-shell.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<SliceLinks links={links} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
     },
     {
       "component": "SliceShell",
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "SliceShell",
-      "template": "<SliceShell />",
-      "source": "packages/ui/src/components/slice-shell.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
     },
     {
       "component": "SliceSidebar",
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "SliceSidebar",
-      "template": "<SliceSidebar />",
-      "source": "packages/ui/src/components/slice-shell.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<SliceSidebar hasMenu={hasMenu} acrossLabel=\"Across the business\" menu={menu} across={across} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
     },
     {
       "component": "SpendingLimit",
@@ -2618,9 +2657,9 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/bar-chart",
       "name": "Tick",
-      "template": "<Tick />",
+      "template": "<Tick at=… />",
       "source": "packages/ui/src/components/bar-chart.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "notes": "at is where the target lies along the track (0 to 1); the design places the instance. label says what it marks to a screen reader."
     },
     {
       "component": "TileRow",
@@ -2752,8 +2791,8 @@
       "source": "packages/ui/src/components/told-card.tsx",
       "values": {
         "told": {
-          "true": "true",
-          "false": "false"
+          "true": true,
+          "false": false
         }
       }
     },
@@ -2770,9 +2809,8 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/slice-shell",
       "name": "TopBar",
-      "template": "<TopBar />",
-      "source": "packages/ui/src/components/slice-shell.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<TopBar businessName={businessName} sidebarTrigger={…} links={…} search={…} build={…} askAI={…} notificationBell={…} userMenu={…} />",
+      "source": "packages/ui/src/components/slice-shell.tsx"
     },
     {
       "component": "ViewTypeSwitcher",
@@ -2851,6 +2889,15 @@
           "open": "open"
         }
       }
+    },
+    {
+      "component": "Trade shell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceShell",
+      "source": "packages/ui/src/components/slice-shell.tsx",
+      "notes": "Tradies' shell: SliceShell with the product's name, slices, menus and tabs, which the app reads from the host.",
+      "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />"
     }
   ],
   "version": 1
