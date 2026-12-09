@@ -1026,3 +1026,62 @@ describe("what a part's link leaves to the caller", () => {
     expect(r.faults).toMatchObject([{ kind: "link-incomplete" }]);
   });
 });
+
+describe("a part written into a block", () => {
+  const parts = [
+    { id: 40, parent: 1, type: "component", name: "Field", layout: row() },
+    { id: 41, parent: 1, type: "component", name: "Input", layout: row() },
+    frame(2, 1, { type: "component", name: "Pair", layout: row(), props: {} }),
+    {
+      id: 3,
+      parent: 2,
+      kind: { type: "instance", component: 40, props: {} },
+      source: 40,
+      name: "Field",
+    },
+  ];
+  const connect = [
+    {
+      component: "Field",
+      importPath: "@composable-os/ui/components/field",
+      name: "Field",
+      template: "<Field><Input /></Field>",
+    },
+    {
+      component: "Input",
+      importPath: "@composable-os/ui/components/input",
+      name: "Input",
+      template: "<Input />",
+    },
+  ];
+  it("imports the base layer's blocks beside it, as a pack's blocks do", () => {
+    const r = gen(parts, 2, { out: "packs/jobs/blocks/jobs-parts/pair.tsx" }, { connect });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain('import { Field } from "../ui-field/field.tsx";');
+    expect(r.code).toContain('import { cn } from "../ui-utils/utils.ts";');
+    expect(r.code).not.toContain("@composable-os/ui");
+  });
+  it("takes an element that is another part from that part's module", () => {
+    const r = gen(parts, 2, { out: "packs/jobs/blocks/jobs-parts/pair.tsx" }, { connect });
+    expect(r.code).toContain('import { Input } from "../ui-input/input.tsx";');
+  });
+  it("is refused when it needs a part the base layer does not have", () => {
+    const r = gen(
+      parts,
+      2,
+      { out: "packs/jobs/blocks/jobs-parts/pair.tsx" },
+      {
+        connect: [
+          { ...connect[0], importPath: "@composable-os/ui/components/not-a-block" },
+          connect[1],
+        ],
+      },
+    );
+    expect(r.faults).toMatchObject([{ kind: "not-in-base-layer" }]);
+  });
+  it("outside a block imports packages/ui", () => {
+    const r = gen(parts, 2, {}, { connect });
+    expect(r.code).toContain('import { Field } from "@composable-os/ui/components/field";');
+    expect(r.code).toContain('import { Input } from "@composable-os/ui/components/input";');
+  });
+});

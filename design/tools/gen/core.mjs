@@ -26,6 +26,8 @@ export const FAULTS = {
     "the code link's template has no place for what the design puts in the part: add it to the link",
   "word-mismatch": "one word key shows two texts: rename the layer that shows the other words",
   "native-token": "the native theme has no value for this design token",
+  "not-in-base-layer":
+    "a block imports the base layer's blocks: add the packages/ui component to blocks/web-base.mjs",
 };
 
 const PSEUDO = { hover: "hover:", focus: "focus-visible:" };

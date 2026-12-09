@@ -78,12 +78,16 @@ export function regionsIn(text, file = null) {
 
 function gitFilesWithRegions() {
   try {
-    return execFileSync("git", ["grep", "-l", "--untracked", "-F", BEGIN, "--", "*.ts", "*.tsx"], {
-      cwd: ROOT,
-    })
-      .toString()
-      .split("\n")
-      .filter((f) => f && !f.startsWith("design/tools/"));
+    return (
+      execFileSync("git", ["grep", "-l", "--untracked", "-F", BEGIN, "--", "*.ts", "*.tsx"], {
+        cwd: ROOT,
+      })
+        .toString()
+        .split("\n")
+        // The web base layer's blocks are copies blocks/web-base.mjs writes from packages/ui, where
+        // the region is: a copy is not a region of its own.
+        .filter((f) => f && !f.startsWith("design/tools/") && !/^blocks\/ui-[^/]+\//.test(f))
+    );
   } catch (error) {
     if (error.status === 1) return [];
     throw error;

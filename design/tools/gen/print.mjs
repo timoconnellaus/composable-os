@@ -1,6 +1,7 @@
 // Prints a merged element tree as TSX: Tailwind classes on web elements (cn() where a class depends
 // on a prop), React Native styles in a StyleSheet on phone ones.
 import { dirname, relative } from "node:path";
+import { inBlock } from "./blocks.mjs";
 import { addImport, addProp, camel, fault, merge, pascal } from "./core.mjs";
 import { elements, fill, fillHoles } from "./template.mjs";
 
@@ -22,10 +23,19 @@ function importFrom(ctx, link) {
     let rel = relative(dirname(ctx.opts.out), link.source);
     if (!rel.startsWith(".")) rel = `./${rel}`;
     // The web imports a module by its name; native-base writes the extension.
-    if (link.generated && ctx.platform !== "native") rel = rel.replace(/\.tsx?$/, "");
+    // A block writes it too: a client app's bundler takes the file as it is named.
+    if (link.generated && ctx.platform !== "native" && !inBlock(ctx.opts.out))
+      rel = rel.replace(/\.tsx?$/, "");
     return rel;
   }
   return from;
+}
+
+/** The link of another part a template names as an element, when it is in another module. */
+function otherPart(ctx, name, link) {
+  for (const l of ctx.opts.connect?.values?.() ?? [])
+    if (l.name === name && l.importPath && l.importPath !== link.importPath && !l.raw) return l;
+  return null;
 }
 
 /** One part's JSX for one variant. */
@@ -85,7 +95,13 @@ function partJsx(ctx, set, el) {
     if (name === el.link.name) continue;
     if (/Icon$/.test(name))
       addImport(ctx, ctx.platform === "native" ? "lucide-react-native" : "lucide-react", name);
-    else if (!here) addImport(ctx, from, name);
+    else {
+      // An element that is another linked part (an Input inside a Field) comes from that part's
+      // own module, not from this one's.
+      const other = otherPart(ctx, name, el.link);
+      if (other) addImport(ctx, importFrom(ctx, other), name);
+      else if (!here) addImport(ctx, from, name);
+    }
   }
   if (el.tokens.length) {
     const attr = ctx.platform === "native" ? null : ` className="${el.tokens.join(" ")}"`;

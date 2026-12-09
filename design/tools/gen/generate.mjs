@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { blockImport } from "./blocks.mjs";
 import { addImport, build, buildSet, createContext, DRAWING, merge, pascal } from "./core.mjs";
 import { readConnect } from "./links.mjs";
 import { printMerged } from "./print.mjs";
@@ -191,8 +192,10 @@ function assemble(ctx, set, name, body, spec) {
     .sort();
   // A region that shares its file leaves the imports to the file (--shared).
   for (const from of spec.shared ? [] : imports) {
+    // In a block, the base layer is the block beside it (blocks.mjs).
+    const to = blockImport(ctx, from, spec);
     // A name a region above this one imports is in the module already.
-    const has = ctx.above?.get(from) ?? new Set();
+    const has = ctx.above?.get(to) ?? new Set();
     const values = [...(ctx.imports.get(from) ?? [])].filter((v) => !has.has(v)).sort();
     const types = [...(ctx.typeImports.get(from) ?? [])]
       .filter((t) => !values.includes(t) && !has.has(t))
@@ -200,8 +203,8 @@ function assemble(ctx, set, name, body, spec) {
     if (!values.length && !types.length) continue;
     const parts = [...values, ...types.map((t) => `type ${t}`)];
     if (!values.length)
-      lines.push(`import type { ${types.join(", ")} } from ${JSON.stringify(from)};`);
-    else lines.push(`import { ${parts.join(", ")} } from ${JSON.stringify(from)};`);
+      lines.push(`import type { ${types.join(", ")} } from ${JSON.stringify(to)};`);
+    else lines.push(`import { ${parts.join(", ")} } from ${JSON.stringify(to)};`);
   }
   if (!spec.shared) lines.push("");
   const props = [];
