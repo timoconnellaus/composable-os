@@ -8,15 +8,20 @@ import { SetCell, SetLine } from "../ui-set-line/set-line.tsx";
 
 export interface LogSetViewProps {
   sessionName: string;
+  clientName: string;
   setTitle: string;
-  setCellSetCell?: Partial<ComponentProps<typeof SetCell>>;
+  reps: ComponentProps<typeof SetCell>["value"];
+  repsSetCell?: Partial<ComponentProps<typeof SetCell>>;
   unit: string;
-  value: ComponentProps<typeof SetCell>["value"];
-  valueSetCell?: Partial<ComponentProps<typeof SetCell>>;
-  setCellSetCell2?: Partial<ComponentProps<typeof SetCell>>;
+  load: ComponentProps<typeof SetCell>["value"];
+  loadSetCell?: Partial<ComponentProps<typeof SetCell>>;
+  rpe: ComponentProps<typeof SetCell>["value"];
+  rpeSetCell?: Partial<ComponentProps<typeof SetCell>>;
+  value: string;
   value2: string;
+  firstName: string;
   value3: string;
-  value4: string;
+  n: number;
   logSetPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
@@ -24,15 +29,20 @@ export interface LogSetViewProps {
 
 export function LogSetView({
   sessionName,
+  clientName,
   setTitle,
-  setCellSetCell,
+  reps,
+  repsSetCell,
   unit,
+  load,
+  loadSetCell,
+  rpe,
+  rpeSetCell,
   value,
-  valueSetCell,
-  setCellSetCell2,
   value2,
+  firstName,
   value3,
-  value4,
+  n,
   logSetPress,
   cancelPress,
   pageHeaderHref,
@@ -42,7 +52,7 @@ export function LogSetView({
       <PageHeader
         className="self-stretch"
         title={setTitle}
-        description={"For Nina Kowalski" /* TODO-words */}
+        description={`For ${clientName}` /* TODO-words */}
         count={false}
         back={
           <PageBack href={pageHeaderHref}>
@@ -65,8 +75,8 @@ export function LogSetView({
                     hasLabel
                     hasUnit={false}
                     label={"Reps" /* TODO-words */}
-                    value="5"
-                    {...setCellSetCell}
+                    value={reps}
+                    {...repsSetCell}
                   />
                   <SetCell
                     className="min-w-0 flex-1"
@@ -75,8 +85,8 @@ export function LogSetView({
                     hasUnit
                     label={"Load" /* TODO-words */}
                     unit={unit}
-                    value={value}
-                    {...valueSetCell}
+                    value={load}
+                    {...loadSetCell}
                   />
                   <SetCell
                     className="min-w-0 flex-1"
@@ -84,36 +94,30 @@ export function LogSetView({
                     hasLabel
                     hasUnit={false}
                     label={"RPE" /* TODO-words */}
-                    value="8"
-                    {...setCellSetCell2}
+                    value={rpe}
+                    {...rpeSetCell}
                   />
                 </>
               }
               hasSet={false}
             />
+            <DetailItem className="self-stretch" label={"Planned" /* TODO-words */} value={value} />
             <DetailItem
               className="self-stretch"
-              label={"Planned" /* TODO-words */}
+              label={"Last time" /* TODO-words */}
               value={value2}
             />
             <DetailItem
               className="self-stretch"
-              label={"Last time" /* TODO-words */}
+              label={`Shown to ${firstName} as` /* TODO-words */}
               value={value3}
-            />
-            <DetailItem
-              className="self-stretch"
-              label={"Shown to Nina as" /* TODO-words */}
-              value={value4}
             />
             <Button
               className="h-11 self-stretch min-w-11 w-auto"
               variant="default"
               size="touch"
               {...logSetPress}
-            >
-              {"Log set 4" /* TODO-words */}
-            </Button>
+            >{`Log set ${n}` /* TODO-words */}</Button>
             <Button
               className="h-11 self-stretch min-w-11 w-auto"
               variant="outline"

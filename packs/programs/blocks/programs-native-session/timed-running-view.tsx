@@ -10,7 +10,9 @@ import { Screen } from "../native-base/screen.tsx";
 export interface TimedRunningViewProps {
   exerciseName: string;
   text: string;
-  sessionLine: ComponentProps<typeof BackHeader>["line"];
+  n: number;
+  total: number;
+  seconds: number;
   sessionBack: ComponentProps<typeof BackHeader>["onBack"];
   stopPress: ComponentProps<typeof Button>["onPress"];
 }
@@ -18,7 +20,9 @@ export interface TimedRunningViewProps {
 export function TimedRunningView({
   exerciseName,
   text,
-  sessionLine,
+  n,
+  total,
+  seconds,
   sessionBack,
   stopPress,
 }: TimedRunningViewProps) {
@@ -33,7 +37,7 @@ export function TimedRunningView({
                   back={"Session" /* TODO-words */}
                   onBack={sessionBack}
                   title={exerciseName}
-                  line={sessionLine}
+                  line={"B2 · 3 × 30 s hold" /* TODO-words */}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -46,7 +50,7 @@ export function TimedRunningView({
       <View style={{ alignSelf: "stretch" }}>
         <ActionBar
           hasLine
-          line={"Set 2 of 3. Hold for 30 s." /* TODO-words */}
+          line={`Set ${n} of ${total}. Hold for ${seconds} s.` /* TODO-words */}
           actions={
             <View style={{ alignSelf: "stretch" }}>
               <Button label={"Stop" /* TODO-words */} size="large" onPress={stopPress} />

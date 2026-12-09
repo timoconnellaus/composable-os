@@ -23,7 +23,8 @@ export interface TimedViewProps {
   exerciseName: string;
   text: string;
   countRows: TimedViewCountRow[];
-  sessionLine: ComponentProps<typeof BackHeader>["line"];
+  n: number;
+  total: number;
   sessionBack: ComponentProps<typeof BackHeader>["onBack"];
   startPress: ComponentProps<typeof Button>["onPress"];
   cancelPress: ComponentProps<typeof Button>["onPress"];
@@ -34,7 +35,8 @@ export function TimedView({
   exerciseName,
   text,
   countRows,
-  sessionLine,
+  n,
+  total,
   sessionBack,
   startPress,
   cancelPress,
@@ -51,7 +53,7 @@ export function TimedView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={sessionLine}
+                    line={"B2 · 3 × 30 s hold" /* TODO-words */}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -88,7 +90,7 @@ export function TimedView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={sessionLine}
+                    line={"B2 · 3 × 30 s hold" /* TODO-words */}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -103,7 +105,7 @@ export function TimedView({
         <View style={{ alignSelf: "stretch" }}>
           <ActionBar
             hasLine
-            line={"Set 2 of 3" /* TODO-words */}
+            line={`Set ${n} of ${total}` /* TODO-words */}
             actions={
               <View style={{ alignSelf: "stretch" }}>
                 <Button label={"Start" /* TODO-words */} size="large" onPress={startPress} />
@@ -115,7 +117,7 @@ export function TimedView({
         <View style={{ alignSelf: "stretch" }}>
           <ActionBar
             hasLine
-            line={"Get ready. Set 2 of 3." /* TODO-words */}
+            line={`Get ready. Set ${n} of ${total}.` /* TODO-words */}
             actions={
               <View style={{ alignSelf: "stretch" }}>
                 <Button

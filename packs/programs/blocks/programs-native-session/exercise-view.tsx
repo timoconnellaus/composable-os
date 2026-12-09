@@ -36,10 +36,13 @@ export interface ExerciseViewProps {
   notSaved?: boolean;
   exerciseName: string;
   checkRows: ExerciseViewCheckRow[];
+  exerciseName2: string;
   line: string;
   text: string;
+  n: number;
+  total: number;
+  count: number;
   checkRows2: ExerciseViewCheckRow2[];
-  sessionLine: ComponentProps<typeof BackHeader>["line"];
   sessionBack: ComponentProps<typeof BackHeader>["onBack"];
   nextPress: ComponentProps<typeof Button>["onPress"];
   skipTheRestPress: ComponentProps<typeof Button>["onPress"];
@@ -52,10 +55,13 @@ export function ExerciseView({
   notSaved = false,
   exerciseName,
   checkRows,
+  exerciseName2,
   line,
   text,
+  n,
+  total,
+  count,
   checkRows2,
-  sessionLine,
   sessionBack,
   nextPress,
   skipTheRestPress,
@@ -73,7 +79,7 @@ export function ExerciseView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={sessionLine}
+                    line={"A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30" /* TODO-words */}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -107,7 +113,7 @@ export function ExerciseView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={sessionLine}
+                    line={"A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30" /* TODO-words */}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -144,14 +150,14 @@ export function ExerciseView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={sessionLine}
+                    line={"A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30" /* TODO-words */}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
                   <Banner
                     tone="quiet"
                     message={
-                      "No signal. 3 sets are on this phone and send when it is back." /* TODO-words */
+                      `No signal. ${count} sets are on this phone and send when it is back.` /* TODO-words */
                     }
                   />
                 </View>
@@ -186,7 +192,7 @@ export function ExerciseView({
                     back={"Session" /* TODO-words */}
                     onBack={sessionBack}
                     title={exerciseName}
-                    line={sessionLine}
+                    line={"A1 · 4 × 5 @ 67.5 kg · tempo 3111 · rest 2:30" /* TODO-words */}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -220,7 +226,7 @@ export function ExerciseView({
             actions={
               <View style={{ alignSelf: "stretch" }}>
                 <Button
-                  label={"Next: Romanian deadlift" /* TODO-words */}
+                  label={`Next: ${exerciseName2}` /* TODO-words */}
                   quiet
                   size="large"
                   onPress={nextPress}
@@ -233,7 +239,7 @@ export function ExerciseView({
         <View style={{ alignSelf: "stretch" }}>
           <ActionBar
             hasLine
-            line={"Rest. Set 4 of 4 is next." /* TODO-words */}
+            line={`Rest. Set ${n} of ${total} is next.` /* TODO-words */}
             actions={
               <View style={{ alignSelf: "stretch" }}>
                 <Button
@@ -253,7 +259,7 @@ export function ExerciseView({
             actions={
               <View style={{ alignSelf: "stretch" }}>
                 <Button
-                  label={"Save set 3 again" /* TODO-words */}
+                  label={`Save set ${n} again` /* TODO-words */}
                   size="large"
                   onPress={saveSetAgainPress}
                 />

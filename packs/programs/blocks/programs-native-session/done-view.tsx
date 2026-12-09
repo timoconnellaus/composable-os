@@ -22,9 +22,9 @@ export interface DoneViewProps {
   value: string;
   label: string;
   value2: string;
+  label2: string;
   value3: string;
   itemRows: DoneViewItemRow[];
-  trainingLine: ComponentProps<typeof BackHeader>["line"];
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
 }
 
@@ -33,9 +33,9 @@ export function DoneView({
   value,
   label,
   value2,
+  label2,
   value3,
   itemRows,
-  trainingLine,
   trainingBack,
 }: DoneViewProps) {
   return (
@@ -49,7 +49,7 @@ export function DoneView({
                   back={"Training" /* TODO-words */}
                   onBack={trainingBack}
                   title={sessionName}
-                  line={trainingLine}
+                  line={"Done today · 43 min" /* TODO-words */}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -63,11 +63,7 @@ export function DoneView({
                         <Fact label={label} value={value2} divider />
                       </View>
                       <View style={{ alignSelf: "stretch" }}>
-                        <Fact
-                          label={"Longest hold, chest to wall" /* TODO-words */}
-                          value={value3}
-                          divider
-                        />
+                        <Fact label={label2} value={value3} divider />
                       </View>
                     </>
                   }

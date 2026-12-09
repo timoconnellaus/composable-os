@@ -12,12 +12,12 @@ import { SetRow } from "../../../../blocks/native-base/set-row.tsx";
 export interface AssessmentInClassViewSetRow
   extends Pick<ComponentProps<typeof SetRow>, "onTarget" | "onTick"> {
   id: string;
+  n: string;
+  n2: string;
   unit: string;
   state: NonNullable<ComponentProps<typeof SetRow>["state"]>;
   set: NonNullable<ComponentProps<typeof SetRow>["set"]>;
   value: NonNullable<ComponentProps<typeof SetRow>["value"]>;
-  targetLabel?: NonNullable<ComponentProps<typeof SetRow>["targetLabel"]>;
-  tickLabel?: NonNullable<ComponentProps<typeof SetRow>["tickLabel"]>;
 }
 
 export interface AssessmentInClassViewProps {
@@ -39,7 +39,6 @@ export interface AssessmentInClassViewProps {
   label7: string;
   exerciseName4: string;
   line: string;
-  trainingLine: ComponentProps<typeof BackHeader>["line"];
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeSessionItemToggle: ComponentProps<typeof SessionItem>["onToggle"];
   progressionToggle: ComponentProps<typeof SessionItem>["onToggle"];
@@ -67,7 +66,6 @@ export function AssessmentInClassView({
   label7,
   exerciseName4,
   line,
-  trainingLine,
   trainingBack,
   nativeSessionItemToggle,
   progressionToggle,
@@ -86,7 +84,7 @@ export function AssessmentInClassView({
                   back={"Training" /* TODO-words */}
                   onBack={trainingBack}
                   title={className}
-                  line={trainingLine}
+                  line={"Today 5:30 pm · Kai Mercer · week 6 of term 4" /* TODO-words */}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -161,8 +159,8 @@ export function AssessmentInClassView({
                         value={setRow.value}
                         unit={setRow.unit}
                         hasEffort={false}
-                        tickLabel={setRow.tickLabel}
-                        targetLabel={setRow.targetLabel}
+                        tickLabel={`Set ${setRow.n2} done` /* TODO-words */}
+                        targetLabel={`Change set ${setRow.n}` /* TODO-words */}
                         onTick={setRow.onTick}
                         onTarget={setRow.onTarget}
                       />

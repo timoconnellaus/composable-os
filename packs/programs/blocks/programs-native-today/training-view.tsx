@@ -33,7 +33,6 @@ export interface TrainingViewProps {
   nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
   historyPress: ComponentProps<typeof ItemRow>["onPress"];
   progressPress: ComponentProps<typeof ItemRow>["onPress"];
-  noSessionsThisWeekLine: ComponentProps<typeof EmptyState>["line"];
 }
 
 export function TrainingView({
@@ -47,7 +46,6 @@ export function TrainingView({
   nativeHeroPress,
   historyPress,
   progressPress,
-  noSessionsThisWeekLine,
 }: TrainingViewProps) {
   return (
     <View style={styles.root}>
@@ -161,7 +159,7 @@ export function TrainingView({
               <View style={{ alignSelf: "stretch" }}>
                 <EmptyState
                   title={"No sessions this week" /* TODO-words */}
-                  line={noSessionsThisWeekLine}
+                  line={"Tess Walker has not sent a program." /* TODO-words */}
                 />
               </View>
             }

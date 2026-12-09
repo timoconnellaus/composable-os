@@ -13,7 +13,7 @@ export interface SetViewProps {
   reps: ComponentProps<typeof Stepper>["value"];
   weight: ComponentProps<typeof Stepper>["value"];
   effort: ComponentProps<typeof Stepper>["value"];
-  nativeBackHeaderLine: ComponentProps<typeof BackHeader>["line"];
+  n: number;
   nativeBackHeaderBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeStepperChange: ComponentProps<typeof Stepper>["onChange"];
   nativeStepperCaption: ComponentProps<typeof Stepper>["caption"];
@@ -33,7 +33,7 @@ export function SetView({
   reps,
   weight,
   effort,
-  nativeBackHeaderLine,
+  n,
   nativeBackHeaderBack,
   nativeStepperChange,
   nativeStepperCaption,
@@ -57,7 +57,7 @@ export function SetView({
                   back={exerciseName}
                   onBack={nativeBackHeaderBack}
                   title={setTitle}
-                  line={nativeBackHeaderLine}
+                  line={"Planned 5 reps @ 67.5 kg" /* TODO-words */}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -93,7 +93,11 @@ export function SetView({
           hasLine={false}
           actions={
             <View style={{ alignSelf: "stretch" }}>
-              <Button label={"Save set 3" /* TODO-words */} size="large" onPress={saveSetPress} />
+              <Button
+                label={`Save set ${n}` /* TODO-words */}
+                size="large"
+                onPress={saveSetPress}
+              />
             </View>
           }
         />

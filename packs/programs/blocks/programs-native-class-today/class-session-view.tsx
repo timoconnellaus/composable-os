@@ -18,14 +18,15 @@ export interface ClassSessionViewStep {
 export interface ClassSessionViewSetRow
   extends Pick<ComponentProps<typeof SetRow>, "onTarget" | "onTick"> {
   id: string;
+  n: string;
+  n2: string;
   unit: string;
   state: NonNullable<ComponentProps<typeof SetRow>["state"]>;
   set: NonNullable<ComponentProps<typeof SetRow>["set"]>;
-  targetLabel?: NonNullable<ComponentProps<typeof SetRow>["targetLabel"]>;
-  tickLabel?: NonNullable<ComponentProps<typeof SetRow>["tickLabel"]>;
 }
 
 export interface ClassSessionViewProps {
+  line: string;
   className: string;
   label: string;
   facts: string;
@@ -33,6 +34,7 @@ export interface ClassSessionViewProps {
   exerciseName: string;
   label3: string;
   steps: ClassSessionViewStep[];
+  levelName: string;
   setRows: ClassSessionViewSetRow[];
   facts2: string;
   label4: string;
@@ -44,8 +46,7 @@ export interface ClassSessionViewProps {
   facts4: string;
   label7: string;
   exerciseName4: string;
-  line: string;
-  trainingLine: ComponentProps<typeof BackHeader>["line"];
+  line2: string;
   trainingBack: ComponentProps<typeof BackHeader>["onBack"];
   nativeSessionItemToggle: ComponentProps<typeof SessionItem>["onToggle"];
   moveUpToPress: ComponentProps<typeof Button>["onPress"];
@@ -56,6 +57,7 @@ export interface ClassSessionViewProps {
 }
 
 export function ClassSessionView({
+  line,
   className,
   label,
   facts,
@@ -63,6 +65,7 @@ export function ClassSessionView({
   exerciseName,
   label3,
   steps,
+  levelName,
   setRows,
   facts2,
   label4,
@@ -74,8 +77,7 @@ export function ClassSessionView({
   facts4,
   label7,
   exerciseName4,
-  line,
-  trainingLine,
+  line2,
   trainingBack,
   nativeSessionItemToggle,
   moveUpToPress,
@@ -95,7 +97,7 @@ export function ClassSessionView({
                   back={"Training" /* TODO-words */}
                   onBack={trainingBack}
                   title={className}
-                  line={trainingLine}
+                  line={line}
                 />
               </View>
               <View style={{ alignSelf: "stretch" }}>
@@ -149,8 +151,8 @@ export function ClassSessionView({
                             value="30"
                             unit={setRow.unit}
                             hasEffort={false}
-                            tickLabel={setRow.tickLabel}
-                            targetLabel={setRow.targetLabel}
+                            tickLabel={`Set ${setRow.n2} done` /* TODO-words */}
+                            targetLabel={`Change set ${setRow.n}` /* TODO-words */}
                             onTick={setRow.onTick}
                             onTarget={setRow.onTarget}
                           />
@@ -158,7 +160,7 @@ export function ClassSessionView({
                       ))}
                       <View style={{ alignSelf: "stretch" }}>
                         <Button
-                          label={"Move up to Kick-up" /* TODO-words */}
+                          label={`Move up to ${levelName}` /* TODO-words */}
                           quiet
                           onPress={moveUpToPress}
                         />
@@ -207,7 +209,7 @@ export function ClassSessionView({
       <View style={{ alignSelf: "stretch" }}>
         <ActionBar
           hasLine
-          line={line}
+          line={line2}
           actions={
             <View style={{ alignSelf: "stretch" }}>
               <Button label={"Finish" /* TODO-words */} onPress={finishPress} />

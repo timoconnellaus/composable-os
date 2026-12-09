@@ -60,18 +60,24 @@ export interface ClientSessionViewProps {
   label3: string;
   workRows3: ClientSessionViewWorkRow3[];
   count3: number;
-  setCellSetCell?: Partial<ComponentProps<typeof SetCell>>;
+  reps: ComponentProps<typeof SetCell>["value"];
+  repsSetCell?: Partial<ComponentProps<typeof SetCell>>;
   unit: string;
-  value: ComponentProps<typeof SetCell>["value"];
-  valueSetCell?: Partial<ComponentProps<typeof SetCell>>;
-  setCellSetCell2?: Partial<ComponentProps<typeof SetCell>>;
+  load: ComponentProps<typeof SetCell>["value"];
+  loadSetCell?: Partial<ComponentProps<typeof SetCell>>;
+  rpe: ComponentProps<typeof SetCell>["value"];
+  rpeSetCell?: Partial<ComponentProps<typeof SetCell>>;
+  value: string;
   value2: string;
+  firstName: string;
   value3: string;
-  value4: string;
-  actionPress?: Partial<ComponentProps<typeof Button>>;
+  clientName2: string;
+  n: number;
+  logSetPress?: Partial<ComponentProps<typeof Button>>;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   setTitle: string;
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
+  sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
 export function ClientSessionView({
@@ -89,18 +95,24 @@ export function ClientSessionView({
   label3,
   workRows3,
   count3,
-  setCellSetCell,
+  reps,
+  repsSetCell,
   unit,
+  load,
+  loadSetCell,
+  rpe,
+  rpeSetCell,
   value,
-  valueSetCell,
-  setCellSetCell2,
   value2,
+  firstName,
   value3,
-  value4,
-  actionPress,
+  clientName2,
+  n,
+  logSetPress,
   cancelPress,
   setTitle,
   pageHeaderHref,
+  sheetOnOpenChange,
 }: ClientSessionViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -315,11 +327,11 @@ export function ClientSessionView({
       </>
       {log && (
         <AtWidth phone={false}>
-          <Sheet open>
+          <Sheet open onOpenChange={sheetOnOpenChange}>
             <SheetContent side="right" showCloseButton>
               <SheetHeader>
                 <SheetTitle>{setTitle}</SheetTitle>
-                <SheetDescription>{"For Nina Kowalski" /* TODO-words */}</SheetDescription>
+                <SheetDescription>{`For ${clientName2}` /* TODO-words */}</SheetDescription>
               </SheetHeader>
               <SheetBody>
                 {
@@ -334,8 +346,8 @@ export function ClientSessionView({
                             hasLabel
                             hasUnit={false}
                             label={"Reps" /* TODO-words */}
-                            value="5"
-                            {...setCellSetCell}
+                            value={reps}
+                            {...repsSetCell}
                           />
                           <SetCell
                             className="min-w-0 flex-1"
@@ -344,8 +356,8 @@ export function ClientSessionView({
                             hasUnit
                             label={"Load" /* TODO-words */}
                             unit={unit}
-                            value={value}
-                            {...valueSetCell}
+                            value={load}
+                            {...loadSetCell}
                           />
                           <SetCell
                             className="min-w-0 flex-1"
@@ -353,8 +365,8 @@ export function ClientSessionView({
                             hasLabel
                             hasUnit={false}
                             label={"RPE" /* TODO-words */}
-                            value="8"
-                            {...setCellSetCell2}
+                            value={rpe}
+                            {...rpeSetCell}
                           />
                         </>
                       }
@@ -363,17 +375,17 @@ export function ClientSessionView({
                     <DetailItem
                       className="self-stretch"
                       label={"Planned" /* TODO-words */}
-                      value={value2}
+                      value={value}
                     />
                     <DetailItem
                       className="self-stretch"
                       label={"Last time" /* TODO-words */}
-                      value={value3}
+                      value={value2}
                     />
                     <DetailItem
                       className="self-stretch"
-                      label={"Shown to Nina as" /* TODO-words */}
-                      value={value4}
+                      label={`Shown to ${firstName} as` /* TODO-words */}
+                      value={value3}
                     />
                   </>
                 }
@@ -385,10 +397,8 @@ export function ClientSessionView({
                       className="h-9 self-stretch w-auto"
                       variant="default"
                       size="default"
-                      {...actionPress}
-                    >
-                      {"Log set 4" /* TODO-words */}
-                    </Button>
+                      {...logSetPress}
+                    >{`Log set ${n}` /* TODO-words */}</Button>
                     <Button
                       className="h-9 self-stretch w-auto"
                       variant="outline"
