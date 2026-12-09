@@ -22,7 +22,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setPreset } from "./automation-fixture.ts";
 import { rawSql } from "./database.ts";
-import { createAdmin, createMember, db, host, queriesOf, unique } from "./helpers.ts";
+import { createAdmin, createMember, db, host, steadyQueriesOf, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
   Object.fromEntries(
@@ -1242,11 +1242,15 @@ describe("the register's cost (AC 17)", () => {
     for (let i = 0; i < 20; i += 20) {
       await run("record.createMany", { object: ITEM, records: batch(20, i) }, staff(admin));
     }
-    const small = await queriesOf(() => run("x.equipment.register", { category }, staff(member)));
+    // A steady reading: the reports above queue their automation's runs, which may still be
+    // running beside the read (steadyQueriesOf).
+    const small = await steadyQueriesOf(() =>
+      run("x.equipment.register", { category }, staff(member)),
+    );
     for (let i = 20; i < 500; i += 50) {
       await run("record.createMany", { object: ITEM, records: batch(50, i) }, staff(admin));
     }
-    const large = await queriesOf(() =>
+    const large = await steadyQueriesOf(() =>
       run<{ items: unknown[]; truncated: boolean }>(
         "x.equipment.register",
         { category },

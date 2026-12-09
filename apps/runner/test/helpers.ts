@@ -172,6 +172,29 @@ export async function queriesOf(
   return { queries: statements.length, outcome };
 }
 
+/**
+ * `queriesOf` for a read whose statements cannot be counted on a handle of its own (an extension
+ * tool's reads, which the runner's host makes over `env.DB` itself): the file's handle also carries
+ * whatever runs beside the call, such as an automation run that a record event queued earlier
+ * starts (the queue delivers it within seconds), and a single reading can catch one. Reads until
+ * two readings in a row agree and returns that one, so `call` must be safe to repeat. Where the
+ * call takes a `db`, count on `meterDatabase()`'s handle instead (today.test.ts).
+ */
+export async function steadyQueriesOf(
+  call: () => Promise<unknown>,
+  tries = 6,
+): Promise<{ queries: number; outcome: string }> {
+  let last = await queriesOf(call);
+  const readings = [last.queries];
+  for (let i = 1; i < tries; i++) {
+    const next = await queriesOf(call);
+    readings.push(next.queries);
+    if (next.outcome === last.outcome && next.queries === last.queries) return next;
+    last = next;
+  }
+  throw new Error(`No two readings in a row agreed: ${readings.join(", ")} statements`);
+}
+
 /** Calls an operation in `ctx`, staff or outside, and returns its output as `T`. */
 export function run<T = Record<string, unknown>>(
   name: string,

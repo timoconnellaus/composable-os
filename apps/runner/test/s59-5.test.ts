@@ -15,8 +15,8 @@ import {
 } from "@composable-os/core";
 import { jsonColumn } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
-import { rawSql } from "./database.ts";
-import { createAdmin, db, host, newCustomer, queriesOf, unique } from "./helpers.ts";
+import { meterDatabase, rawSql } from "./database.ts";
+import { createAdmin, db, host, newCustomer, unique } from "./helpers.ts";
 
 const packFiles = (sources: Record<string, string>) =>
   Object.fromEntries(
@@ -369,22 +369,32 @@ describe("Out of order: what members read of the items (AC 9, decision 5)", () =
         tag: unique("LT-"),
         listForMembers: "listed",
       }));
-    const read = () =>
-      run(
+    // Counted on a handle of its own (as today.test.ts's today.get): the file's handle also
+    // carries what the faults reported above start in the background (their automation's runs,
+    // queued), which may still be running beside the read.
+    const read = async () => {
+      const meter = meterDatabase();
+      const outcome = await run(
         "my.list",
         {
           object: ITEM,
           filter: { and: [{ field: "state", op: "eq", value: "out_of_service" }] },
           limit: 50,
         },
-        outside(bob),
+        { ...outside(bob), db: meter.db },
+      ).then(
+        () => "ok",
+        (e: { code?: string }) => String(e.code),
       );
+      return { queries: meter.statements, outcome };
+    };
     await run("record.createMany", { object: ITEM, records: batch(20, 0) }, staff(admin));
-    const small = await queriesOf(read);
+    const small = await read();
     for (let i = 20; i < 500; i += 48) {
       await run("record.createMany", { object: ITEM, records: batch(48, i) }, staff(admin));
     }
-    const large = await queriesOf(read);
+    const large = await read();
+    expect(small.queries).toBeGreaterThan(0);
     expect(small.outcome).toBe("ok");
     expect(large.outcome).toBe("ok");
     expect(large.queries).toBe(small.queries);
