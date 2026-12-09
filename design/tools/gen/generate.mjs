@@ -518,7 +518,12 @@ function assemble(ctx, set, name, body, spec) {
     props.push({ name: "className", type: "string", optional: true });
   // A list's row type, one interface a shape (lists.mjs).
   for (const [type, body] of ctx.rowTypes ?? []) {
-    lines.push(`${exported}interface ${type} {`, body, "}", "");
+    // What each row gives its part (its handler, its name) is the part's own prop, picked.
+    const pick = ctx.rowPicks?.get(type);
+    const from = pick
+      ? ` extends Pick<ComponentProps<typeof ${pick.element}>, ${[...pick.attrs].map((a) => JSON.stringify(a)).join(" | ")}>`
+      : "";
+    lines.push(`${exported}interface ${type}${from} {`, body, "}", "");
   }
   if (props.length) {
     // The element's own props the part takes too, but for those it names itself (a title that

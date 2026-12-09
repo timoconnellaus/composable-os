@@ -172,7 +172,7 @@ function abstractRows(ctx, units, name) {
         f = `${camel(def?.wanted ?? prop)}${k}`;
       map.set(prop, f);
       rows[r][f] = samples.get(prop);
-      if (!fields.has(f)) fields.set(f, { type: def?.type ?? "string" });
+      if (!fields.has(f)) fields.set(f, { type: def?.type ?? "string", optional: def?.optional });
     }
     return map;
   });
@@ -259,6 +259,23 @@ function abstractRows(ctx, units, name) {
           words: vs.map((x) => (x.kind === "key" ? x.words : x.value)),
         });
     }
+    // Words no key names, the same in every row the frame draws, are still each row's data (a
+    // set's "Not done", a day's "8 h"): the sample happens to agree. A control's words are not.
+    const sampled =
+      keys.size === 1 &&
+      vs.length > 1 &&
+      vs[0].kind === "words" &&
+      (vs[0].todo || vs[0].field) &&
+      !CONTROL.test(layers?.part ?? "") &&
+      layers?.refs;
+    if (sampled) {
+      const type = typeOf?.() ?? "string";
+      const f = field(vs[0].field ?? wanted, type, false);
+      vs.forEach((x, r) => {
+        rows[r][f] = x.value;
+      });
+      return { expr: `${item}.${f}` };
+    }
     if (keys.size === 1) {
       const x = vs[0];
       if (x.kind === "bool") return { bool: x.value };
@@ -285,7 +302,7 @@ function abstractRows(ctx, units, name) {
     if (
       kinds.size === 1 &&
       kinds.has("expr") &&
-      vs.every((x) => x.kind === "none" || /^-?\d+(\.\d+)?$/.test(String(x.value)))
+      vs.every((x) => x.kind === "none" || /^-?\d+(\.\d+)?$/.test(unquoted(x.value)))
     ) {
       // As the part takes it (a count a part shows as words is its string); a number otherwise.
       const type = typeOf?.() ?? "number";
@@ -295,7 +312,8 @@ function abstractRows(ctx, units, name) {
         vs.some((x) => x.kind === "none"),
       );
       vs.forEach((x, r) => {
-        if (x.kind !== "none") rows[r][f] = type === "number" ? Number(x.value) : String(x.value);
+        if (x.kind !== "none")
+          rows[r][f] = type === "number" ? Number(unquoted(x.value)) : unquoted(x.value);
       });
       return { expr: `${item}.${f}` };
     }
@@ -419,6 +437,12 @@ function abstractRows(ctx, units, name) {
       });
       if (v) out.text = v.bool !== undefined ? { literal: String(v.bool) } : v;
     }
+    // A pressed part's press is the row's (each row says what pressing it does).
+    if (first.press) {
+      const ps = new Set(els.map((e, r) => swap(e.press, r)));
+      if (ps.size !== 1) why("pressed by different props");
+      out.press = swap(first.press, 0);
+    }
     if (first.when) {
       const ws = new Set(els.map((e, r) => swap(e.when, r)));
       if (ws.size !== 1) why("shown under different conditions");
@@ -525,4 +549,9 @@ function rowType(ctx, base, fields) {
     }
     if (known === body) return name;
   }
+}
+
+/** A count drawn in a part's words is its string ("6"): the number it says. */
+function unquoted(v) {
+  return String(v).replace(/^"(-?\d+(?:\.\d+)?)"$/, "$1");
 }

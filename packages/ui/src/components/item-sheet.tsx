@@ -42,7 +42,8 @@ export function ItemSheet({
         side={side}
         // With no description the dialog has nothing to be described by.
         {...(description ? {} : { "aria-describedby": undefined })}
-        className={cn(side === "right" ? "sm:max-w-110" : "max-h-[85dvh]", className)}
+        // On a phone the sheet fills the window below the top bar (3.5rem), as the design draws it.
+        className={cn(side === "right" ? "sm:max-w-110" : "h-[calc(100dvh-3.5rem)]", className)}
       >
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>

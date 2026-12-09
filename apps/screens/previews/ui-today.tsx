@@ -28,6 +28,8 @@ export default function Preview() {
                   label="Time to approve"
                   value="5"
                   detail="Last week"
+                  attention
+                  attentionLabel="Overdue"
                 />
               </li>
               <li className="min-w-0 flex-1 flex">

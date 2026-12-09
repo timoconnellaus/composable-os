@@ -52,6 +52,7 @@ import type {
   feedRevoke,
   feedRotate,
   follow,
+  leavePending,
   lock,
   markNotWorked,
   me,
@@ -74,6 +75,7 @@ import type {
   setPattern,
   take,
   tick,
+  timeWaiting,
   uncovered,
   week,
   withdraw,
@@ -113,6 +115,8 @@ export type RosteringOperations = {
   "x.rostering.awayFor": { kind: "mutation" } & Io<typeof awayFor>;
   "x.rostering.awayList": { kind: "query" } & Io<typeof awayList>;
   "x.rostering.uncovered": { kind: "query" } & Io<typeof uncovered>;
+  "x.rostering.timeWaiting": { kind: "query" } & Io<typeof timeWaiting>;
+  "x.rostering.leavePending": { kind: "query" } & Io<typeof leavePending>;
   "x.rostering.markNotWorked": { kind: "mutation" } & Io<typeof markNotWorked>;
   "x.rostering.payBasis": { kind: "mutation" } & Io<typeof payBasis>;
   "x.rostering.payBases": { kind: "query" } & Io<typeof payBases>;
@@ -577,6 +581,8 @@ export const ROSTERING_HOOKS_CALL = {
   useAwayFor: ["x.rostering.awayFor"],
   useAwayList: ["x.rostering.awayList"],
   useUncovered: ["x.rostering.uncovered"],
+  useTimeWaiting: ["x.rostering.timeWaiting"],
+  useLeavePending: ["x.rostering.leavePending"],
   useMarkNotWorked: ["x.rostering.markNotWorked"],
   usePayBases: ["x.rostering.payBases"],
   usePayBasis: ["x.rostering.payBasis"],
@@ -733,6 +739,14 @@ function allRosteringHooks(
     /** A rosterer: shifts with nobody on them. */
     useUncovered(input: In<"x.rostering.uncovered"> = {}, enabled = true) {
       return useQuery({ ...api.query("x.rostering.uncovered", input), enabled });
+    },
+    /** Whoever approves time: entries waiting for approval, each beside its shift. */
+    useTimeWaiting(input: In<"x.rostering.timeWaiting"> = {}, enabled = true) {
+      return useQuery({ ...api.query("x.rostering.timeWaiting", input), enabled, gcTime: 0 });
+    },
+    /** Whoever approves leave: requests waiting for a decision, soonest first. */
+    useLeavePending(input: In<"x.rostering.leavePending"> = {}, enabled = true) {
+      return useQuery({ ...api.query("x.rostering.leavePending", input), enabled, gcTime: 0 });
     },
     /** A rosterer: mark a started shift not worked, with why (forgotten once the call is over). */
     useMarkNotWorked() {

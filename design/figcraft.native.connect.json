@@ -531,7 +531,7 @@
       "language": "react",
       "importPath": "./native-base/set-row.tsx",
       "name": "SetRow",
-      "template": "<SetRow state={state} set={set} value={value} unit={unit} hasEffort={hasEffort} effort={effort} onTick={…} onTarget={…} />",
+      "template": "<SetRow state={state} set={set} value={value} unit={unit} hasEffort={hasEffort} effort={effort} tickLabel=… targetLabel=… onTick={…} onTarget={…} />",
       "source": "blocks/native-base/set-row.tsx",
       "values": {
         "state": {

@@ -19,6 +19,8 @@ export interface RosterWeekViewWeekDay {
   id: string;
   time: string;
   state: NonNullable<ComponentProps<typeof VisitChip>["state"]>;
+  what: NonNullable<ComponentProps<typeof VisitChip>["what"]>;
+  where: NonNullable<ComponentProps<typeof VisitChip>["where"]>;
 }
 
 export interface RosterWeekViewWeekDay2 {
@@ -47,6 +49,7 @@ export interface RosterWeekViewCrewWeek {
 export interface RosterWeekViewToggleGroupItem {
   id: string;
   day: string;
+  toggleGroupItemPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
   pressed: boolean;
 }
 
@@ -56,6 +59,7 @@ export interface RosterWeekViewPerson {
   name: string;
   time: string;
   where: string;
+  what: NonNullable<ComponentProps<typeof VisitChip>["what"]>;
 }
 
 export interface RosterWeekViewSeparator {
@@ -64,10 +68,12 @@ export interface RosterWeekViewSeparator {
   name: string;
   time: string;
   where: string;
+  what: NonNullable<ComponentProps<typeof VisitChip>["what"]>;
 }
 
 export interface RosterWeekViewToggleGroupItem2 {
   id: string;
+  toggleGroupItemPress?: Partial<ComponentProps<typeof ToggleGroupItem>>;
   pressed: boolean;
   label: NonNullable<ComponentProps<typeof ToggleGroupItem>["value"]>;
 }
@@ -83,10 +89,14 @@ export interface RosterWeekViewSeparator2 {
 
 export interface RosterWeekViewProps {
   added?: boolean;
+  previousPress?: Partial<ComponentProps<typeof Button>>;
+  nextPress?: Partial<ComponentProps<typeof Button>>;
+  bookVisitPress?: Partial<ComponentProps<typeof Button>>;
   dayHeads: RosterWeekViewDayHead[];
   time3: string;
   weekDays: RosterWeekViewWeekDay[];
   crewWeeks: RosterWeekViewCrewWeek[];
+  buttonPress?: Partial<ComponentProps<typeof Button>>;
   toggleGroupItems: RosterWeekViewToggleGroupItem[];
   persons: RosterWeekViewPerson[];
   separators: RosterWeekViewSeparator[];
@@ -96,10 +106,14 @@ export interface RosterWeekViewProps {
 
 export function RosterWeekView({
   added = false,
+  previousPress,
+  nextPress,
+  bookVisitPress,
   dayHeads,
   time3,
   weekDays,
   crewWeeks,
+  buttonPress,
   toggleGroupItems,
   persons,
   separators,
@@ -116,13 +130,13 @@ export function RosterWeekView({
           back={false}
           actions={
             <>
-              <Button className="h-9" variant="outline" size="default">
+              <Button className="h-9" variant="outline" size="default" {...previousPress}>
                 {"Previous week" /* TODO-words */}
               </Button>
-              <Button className="h-9" variant="outline" size="default">
+              <Button className="h-9" variant="outline" size="default" {...nextPress}>
                 {"Next week" /* TODO-words */}
               </Button>
-              <Button className="h-9 px-3" variant="default" size="default">
+              <Button className="h-9 px-3" variant="default" size="default" {...bookVisitPress}>
                 <PlusIcon />
                 {"Add a shift" /* TODO-words */}
               </Button>
@@ -135,7 +149,12 @@ export function RosterWeekView({
           count={false}
           back={false}
           actions={
-            <Button className="w-11 shrink-0 h-11" variant="default" size="icon-touch">
+            <Button
+              className="w-11 shrink-0 h-11"
+              variant="default"
+              size="icon-touch"
+              {...buttonPress}
+            >
               <PlusIcon />
             </Button>
           }
@@ -157,6 +176,7 @@ export function RosterWeekView({
                   key={toggleGroupItem.id}
                   className="h-11 min-w-11"
                   value={toggleGroupItem.day}
+                  {...toggleGroupItem.toggleGroupItemPress}
                 >
                   {toggleGroupItem.day}
                 </ToggleGroupItem>
@@ -177,6 +197,7 @@ export function RosterWeekView({
                   key={toggleGroupItem.id}
                   className="h-11 min-w-11"
                   value={toggleGroupItem.label}
+                  {...toggleGroupItem.toggleGroupItemPress}
                 >
                   {toggleGroupItem.label}
                 </ToggleGroupItem>
@@ -202,7 +223,7 @@ export function RosterWeekView({
                         state="default"
                         hasWhat
                         time={person.time}
-                        what="8 h"
+                        what={person.what}
                         where={person.where}
                       />
                     }
@@ -257,7 +278,7 @@ export function RosterWeekView({
                             state="default"
                             hasWhat
                             time={separator.time}
-                            what="8 h"
+                            what={separator.what}
                             where={separator.where}
                           />
                         }
@@ -328,8 +349,8 @@ export function RosterWeekView({
                       state={weekDay.state}
                       hasWhat
                       time={weekDay.time}
-                      what="8 h"
-                      where="Van 1"
+                      what={weekDay.what}
+                      where={weekDay.where}
                     />
                   }
                 />

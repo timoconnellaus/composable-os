@@ -701,6 +701,7 @@
     "Native / MapBase": "the map's tiles, drawn by the map provider"
   },
   "codeOnly": {
+    "blocks/native-base/hero.tsx#Hero": "the gym file's part (design/apps/gym.figcraft), not the library's",
     "blocks/native-base/photo.tsx#PhotoFigure": "drawn inside Photo and Camera (the subject's figure)",
     "blocks/native-base/pin-dots.tsx#PinDots": "the gym file's part (design/apps/gym.figcraft), not the library's",
     "blocks/native-base/sheet.tsx#Sheet": "a SheetPanel over a Scrim in a Modal: its look is those two parts'",

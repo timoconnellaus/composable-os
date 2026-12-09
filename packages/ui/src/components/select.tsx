@@ -1,3 +1,4 @@
+import { useFieldId } from "@composable-os/ui/components/field";
 import { cn } from "@composable-os/ui/lib/utils";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
@@ -66,13 +67,16 @@ function SelectTrigger({
   className,
   size = "default",
   children,
+  id,
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   /** Not shadcn's: `touch` is 44 high, for a field on a phone. */
   size?: "sm" | "default" | "touch";
 }) {
+  const fieldId = useFieldId();
   return (
     <SelectPrimitive.Trigger
+      id={id ?? fieldId}
       data-slot="select-trigger"
       data-size={size}
       className={cn(

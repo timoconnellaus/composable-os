@@ -51,9 +51,9 @@ export function SettingSentence({
           {before}
         </span>
         {control === "pick" && (
-          <Select>
+          <Select defaultValue={"7 days" /* TODO-words */}>
             <SelectTrigger className="w-30 shrink-0 h-8" size="sm">
-              <SelectValue />
+              <SelectValue>{"7 days" /* TODO-words */}</SelectValue>
             </SelectTrigger>
             <SelectContent>{selectTriggerChildren}</SelectContent>
           </Select>

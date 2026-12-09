@@ -56,6 +56,11 @@
       "view": "packs/jobs/blocks/jobs-work-orders/view.tsx#WorkOrdersView",
       "fixture": "apps/screens/previews/frames/jobs-work-orders.ts"
     },
+    "rostering-home": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-home/home-view.tsx#TeamHomeView",
+      "fixture": "apps/screens/previews/frames/rostering-home.ts"
+    },
     "rostering-week": {
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-week/week-view.tsx#RosterWeekView",
@@ -163,6 +168,18 @@
       "screen": "bookings-today",
       "state": "main",
       "box": "117220"
+    },
+    {
+      "id": "18247",
+      "screen": "bookings-today",
+      "state": "coach",
+      "box": "117222"
+    },
+    {
+      "id": "18664",
+      "screen": "bookings-today",
+      "state": "owner",
+      "box": "117224"
     },
     {
       "id": "49242",
@@ -401,6 +418,28 @@
     {
       "id": "205642",
       "screen": "jobs-work-orders",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "220436",
+      "screen": "rostering-home",
+      "state": "main"
+    },
+    {
+      "id": "220948",
+      "screen": "rostering-home",
+      "state": "mainPhone"
+    },
+    {
+      "id": "226587",
+      "screen": "rostering-home",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "227013",
+      "screen": "rostering-home",
       "state": "mainPhone",
       "theme": "dark"
     },
