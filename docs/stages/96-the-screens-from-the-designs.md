@@ -337,7 +337,9 @@ Spec agreed (2026-12-10). Each build step changes its own line here (CONTRIBUTIN
 parallel).
 
 - **Step 1** — in progress — branch `stage/screens` — The generator and the check for screens
-  (built locally, its PR the branch's one at the end).
+  (built locally, its PR the branch's one at the end). The frames check also checks structure
+  (`design/tools/structure.mjs`: parts, icons, chosen states and words by layer path); the phone
+  takes the product's theme (`blocks/native-base/brands.ts`, from design/tokens).
   `design/tools/gen.mjs`: `--page` (the frame's page, a product part around it unwrapped),
   `--states name=id,name@phone=id` (each a boolean prop; the phone frame is the width), `--fixture`
   (each frame's rows and data, written once); repeated rows are a map over a record list, nested as

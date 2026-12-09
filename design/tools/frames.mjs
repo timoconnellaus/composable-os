@@ -11,6 +11,10 @@
 // screen cannot draw the same way for a stated reason (a map's tiles, a live camera) is listed in
 // design/frames-checks.json with why, and counted apart.
 //
+// Beside the picture, the structure check (structure.mjs): every part and icon the page holds has
+// its rendered component, chosen where the design draws it chosen, and every {field} and word key
+// its words, in order; what is missing or extra is named by layer path. A frame passes when both do.
+//
 //   node design/tools/frames.mjs                    every frame in design/frames.json
 //   node design/tools/frames.mjs rostering-week …   these screens' frames (or frame ids)
 //   --numbers      also prints what every frame measured
@@ -25,6 +29,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { join, relative } from "node:path";
 import { generate, pageLayer, platformOf } from "./gen/generate.mjs";
 import { find, node, ROOT, readDocument } from "./gen/read.mjs";
+import { collect, compare, expected } from "./structure.mjs";
 
 const FIGCRAFT =
   process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
@@ -300,6 +305,7 @@ async function check() {
   const problems = [];
   const measured = [];
   const photographs = new Map();
+  const structures = new Map();
   const backgrounds = new Map();
   const harness = await openHarness();
   try {
@@ -331,6 +337,7 @@ async function check() {
         .locator("#frame")
         .screenshot({ path, animations: "disabled", caret: "hide", timeout: 15000 });
       photographs.set(f.id, path);
+      structures.set(f.id, await harness.page.evaluate(collect));
       // What the page is drawn on (the theme's background), as rgb: the design's page box leaves
       // the shell's background out, so its picture is laid on the same.
       backgrounds.set(
@@ -351,6 +358,20 @@ async function check() {
     await harness.close();
   }
   const design = designSide(frames, photographs);
+  // The structure check (structure.mjs): the page's parts, icons and words, against what was drawn.
+  for (const f of frames) {
+    if (!structures.has(f.id)) continue;
+    const doc = readDocument(f.file);
+    const want = expected(doc, node(doc, Number(f.box)));
+    const found = structures.get(f.id);
+    // What each side holds, beside the pictures, for reading a failure.
+    writeFileSync(
+      join(OUT, "code", `${f.id}.structure.json`),
+      JSON.stringify({ want, found }, null, 1),
+    );
+    const lines = compare(want, found);
+    if (lines.length) problems.push({ f, line: `structure: ${lines.join("; ")}` });
+  }
   let passed = 0;
   let worst = 0;
   for (const f of frames) {
@@ -387,6 +408,9 @@ async function check() {
       problems.push({ f, line: `${what}${layers ? `; ${layers}` : ""}` });
     } else passed++;
   }
+  // A frame passes when both checks do.
+  const failing = new Set(problems.map((p) => p.f.id));
+  passed = frames.filter((f) => photographs.has(f.id) && !failing.has(f.id)).length;
   const lines = problems.map((p) => ({ line: `${label(p.f)}: ${p.line}`, why: meant[p.f.id] }));
   const failed = lines
     .filter((l) => !l.why)
