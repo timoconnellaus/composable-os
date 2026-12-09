@@ -6,7 +6,7 @@
       "language": "react",
       "name": "Alert",
       "source": "packages/ui/src/components/alert.tsx",
-      "template": "<Alert variant={variant}>{icon ? \"<CircleAlertIcon />\" : \"\"}<AlertTitle>{title}</AlertTitle><AlertDescription>{description}</AlertDescription></Alert>"
+      "template": "<Alert variant={variant}>{icon ? \"<CircleAlertIcon />\" : \"\"}<AlertTitle>{title}</AlertTitle><AlertDescription>{description}</AlertDescription>{hasAction ? \"<AlertAction>\" : \"\"}{action}{hasAction ? \"</AlertAction>\" : \"\"}</Alert>"
     },
     {
       "component": "AlertDialog",
@@ -209,6 +209,14 @@
       "template": "<Card><CardHeader><CardTitle>{title}</CardTitle><CardDescription>{description}</CardDescription>{action ? \"<CardAction>…</CardAction>\" : \"\"}</CardHeader><CardContent>…</CardContent>{footer ? \"<CardFooter>…</CardFooter>\" : \"\"}</Card>"
     },
     {
+      "component": "Chart pair",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "ChartPair",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<ChartPair>{content}</ChartPair>"
+    },
+    {
       "component": "ChartContainer",
       "importPath": "@composable-os/ui/components/chart",
       "language": "react",
@@ -270,7 +278,7 @@
       "language": "react",
       "name": "CommandGroup",
       "source": "packages/ui/src/components/command.tsx",
-      "template": "<CommandGroup heading={heading}>\n  <CommandItem>…</CommandItem>\n</CommandGroup>"
+      "template": "<CommandGroup heading={heading}>{items}</CommandGroup>"
     },
     {
       "component": "CommandInput",
@@ -432,7 +440,7 @@
       "language": "react",
       "name": "DialogContent",
       "source": "packages/ui/src/components/dialog.tsx",
-      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
+      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
     },
     {
       "component": "DialogClose",
@@ -465,7 +473,7 @@
       "language": "react",
       "name": "DropdownMenuContent",
       "source": "packages/ui/src/components/dropdown-menu.tsx",
-      "template": "<DropdownMenuContent>\n  <DropdownMenuLabel>My account</DropdownMenuLabel>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem><UserIcon />Profile<DropdownMenuShortcut>⇧⌘P</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuItem><CreditCardIcon />Billing<DropdownMenuShortcut>⌘B</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuCheckboxItem checked>Show archived</DropdownMenuCheckboxItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuSub><DropdownMenuSubTrigger><UsersIcon />Invite people</DropdownMenuSubTrigger></DropdownMenuSub>\n  <DropdownMenuItem disabled><LogOutIcon />Log out<DropdownMenuShortcut>⇧⌘Q</DropdownMenuShortcut></DropdownMenuItem>\n  <DropdownMenuSeparator />\n  <DropdownMenuItem variant=\"destructive\"><Trash2Icon />Delete list</DropdownMenuItem>\n</DropdownMenuContent>"
+      "template": "<DropdownMenuContent>{items}</DropdownMenuContent>"
     },
     {
       "component": "DropdownMenuCheckboxItem",
@@ -620,6 +628,15 @@
       "template": "<FieldTitle>{title}</FieldTitle>"
     },
     {
+      "component": "Gym shell",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/slice-shell",
+      "name": "SliceShell",
+      "source": "packages/ui/src/components/slice-shell.tsx",
+      "notes": "The gym's shell: SliceShell with the product's name, slices, menus and tabs, which the app reads from the host.",
+      "template": "<SliceShell topBar={…} sliceLinks={…} sliceSidebar={…} placeTabs={…} page={page} />"
+    },
+    {
       "component": "HeatCell",
       "language": "react",
       "importPath": "@composable-os/ui/components/heat-map",
@@ -708,7 +725,7 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/item-sheet",
       "name": "ItemSheet",
-      "template": "<ItemSheet />",
+      "template": "<ItemSheet open={…} onOpenChange={…} title={title} description={description} footer={footer}>{content}</ItemSheet>",
       "source": "packages/ui/src/components/item-sheet.tsx"
     },
     {
@@ -736,6 +753,38 @@
       "template": "<Label htmlFor=\"…\">{label}</Label>"
     },
     {
+      "component": "Legend mark dashed",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/radar-chart",
+      "name": "RadarMark",
+      "source": "packages/ui/src/components/radar-chart.tsx",
+      "template": "<RadarMark shape=\"intended\" />"
+    },
+    {
+      "component": "Legend mark grey",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "LineMark",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<LineMark tone=\"grey\" />"
+    },
+    {
+      "component": "Legend mark line",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "LineMark",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<LineMark tone=\"line\" />"
+    },
+    {
+      "component": "Legend mark second",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/radar-chart",
+      "name": "RadarMark",
+      "source": "packages/ui/src/components/radar-chart.tsx",
+      "template": "<RadarMark shape=\"earlier\" />"
+    },
+    {
       "component": "LegendKey",
       "language": "react",
       "importPath": "@composable-os/ui/components/bar-chart",
@@ -743,6 +792,15 @@
       "template": "<LegendKey mark={mark} label={label} />",
       "source": "packages/ui/src/components/bar-chart.tsx",
       "notes": "mark takes the mark as the chart draws it: <Bar className=\"w-4\" />, or a RadarMark for a radar's line."
+    },
+    {
+      "component": "Line chart / Bodyweight, heaviest set",
+      "language": "react",
+      "importPath": "@composable-os/ui/components/line-chart",
+      "name": "LineChart",
+      "source": "packages/ui/src/components/line-chart.tsx",
+      "template": "<LineChart label=… points=… />",
+      "notes": "The points are data: each {label, value}."
     },
     {
       "component": "ListAndItem",
@@ -991,7 +1049,7 @@
       "language": "react",
       "name": "List",
       "source": "blocks/native-base/list.tsx",
-      "template": "<List empty={empty}>…</List>"
+      "template": "<List empty={empty}>{rows}</List>"
     },
     {
       "component": "Native / Row",
@@ -1007,7 +1065,7 @@
       "language": "react",
       "name": "Screen",
       "source": "blocks/native-base/screen.tsx",
-      "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>…</Screen>"
+      "template": "<Screen{hasTitle ? \" title=…\" : \"\"}>{body}</Screen>"
     },
     {
       "component": "Native / Scrim",
@@ -1160,11 +1218,12 @@
     },
     {
       "component": "PageHeader",
-      "importPath": "@composable-os/ui/components/page-header",
+      "importPath": "@composable-os/ui/components/page-layout",
       "language": "react",
-      "name": "PageHeader",
-      "source": "packages/ui/src/components/page-header.tsx",
-      "template": "<PageHeader longTitle={longTitle} title={title} description={description} hasDescription={hasDescription} count={count} back={back} backLabel={backLabel} hasTitleAddon={hasTitleAddon} hasTabs={hasTabs} hasToolbar={hasToolbar} titleAddon={titleAddon} actions={actions} tabs={tabs} toolbar={toolbar} />"
+      "name": "PageLayout",
+      "notes": "The header region of PageLayout; tabs and toolbar are its tabs and toolbar props.",
+      "source": "packages/ui/src/components/page-layout.tsx",
+      "template": "<PageLayout title={title} description={description} titleAddon={titleAddon} actions={…} tabs={tabs} toolbar={toolbar}>\n  …\n</PageLayout>"
     },
     {
       "component": "PaneActions",
@@ -1529,7 +1588,7 @@
       "language": "react",
       "name": "SaveBar",
       "source": "packages/ui/src/components/page-layout.tsx",
-      "template": "<SaveBar message={message} actions={actions} />"
+      "template": "<SaveBar dirty message={message}>…</SaveBar>"
     },
     {
       "component": "ScrollArea",
@@ -1679,7 +1738,7 @@
       "language": "react",
       "name": "SheetContent",
       "source": "packages/ui/src/components/sheet.tsx",
-      "template": "<SheetContent side={side} showCloseButton={closeButton}>\n  <SheetHeader>\n    <SheetTitle>{title}</SheetTitle>\n    <SheetDescription>{description}</SheetDescription>\n  </SheetHeader>\n  <SheetFooter>\n    <Button>Apply</Button>\n    <SheetClose asChild><Button variant=\"outline\">Clear</Button></SheetClose>\n  </SheetFooter>\n</SheetContent>"
+      "template": "<SheetContent side={side} showCloseButton={closeButton}>\n  <SheetHeader>\n    <SheetTitle>{title}</SheetTitle>\n    <SheetDescription>{description}</SheetDescription>\n  </SheetHeader>\n  <SheetBody>{content}</SheetBody>\n  <SheetFooter>\n    <Button>Apply</Button>\n    <SheetClose asChild><Button variant=\"outline\">Clear</Button></SheetClose>\n  </SheetFooter>\n</SheetContent>"
     },
     {
       "component": "SheetClose",
@@ -2172,7 +2231,7 @@
       "language": "react",
       "name": "ToggleGroup",
       "source": "packages/ui/src/components/toggle-group.tsx",
-      "template": "<ToggleGroup type=\"single\" variant={variant} size={size} spacing={spacing}>\n  <ToggleGroupItem value=\"monday\">Monday</ToggleGroupItem>\n</ToggleGroup>"
+      "template": "<ToggleGroup type=\"single\" variant={variant} size={size} spacing={spacing}>{content}</ToggleGroup>"
     },
     {
       "component": "ToggleGroupItem",

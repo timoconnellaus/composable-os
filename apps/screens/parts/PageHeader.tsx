@@ -1,26 +1,18 @@
-// A page's header as the design draws it: its count beside the title and the page's one action.
-import { Button } from "@composable-os/ui/components/button";
-import { PageHeader } from "@composable-os/ui/components/page-header";
+// The parts checks' preview of PageHeader (design/tools/parts-styles.mjs, parts-pictures.mjs): the
+// header region of PageLayout with what its design's variant holds, over an empty body.
 import { PlusIcon } from "lucide-react";
+import { Button } from "../../../packages/ui/src/components/button.tsx";
+import { PageCount } from "../../../packages/ui/src/components/page-header.tsx";
+import { PageLayout } from "../../../packages/ui/src/components/page-layout.tsx";
 
-export default function PageHeaderPreview({
-  values,
-  texts,
-}: {
-  values: Record<string, string>;
-  texts: Record<string, string>;
-}) {
+export default function Preview({ values }: { values: Record<string, string> }) {
   const phone = values.breakpoint === "phone";
   return (
-    <PageHeader
-      longTitle={values.longTitle === "true"}
-      title={texts.title ?? "Page title"}
-      count={values.count !== "false"}
-      value={7}
-      back={values.back === "true"}
-      backLabel={texts.backLabel ?? "Back"}
-      hasDescription={values.hasDescription !== "false"}
-      description={texts.description ?? "Description"}
+    <PageLayout
+      title={values.longTitle === "true" ? "Replace toilet inlet valve and cistern" : "Page title"}
+      count={<PageCount value={7} />}
+      description="Description"
+      scroll="none"
       actions={
         phone ? (
           <Button size="icon-touch" aria-label="New job">
@@ -33,6 +25,8 @@ export default function PageHeaderPreview({
           </Button>
         )
       }
-    />
+    >
+      {null}
+    </PageLayout>
   );
 }

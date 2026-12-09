@@ -3,10 +3,10 @@ import { cn } from "../ui-utils/utils.ts";
 
 export interface VisitChipProps {
   state?: "default" | "done" | "selected" | "attention" | "free" | "away" | "empty";
-  time: string;
-  where: string;
-  what: string;
-  note: string;
+  time?: string;
+  where?: string;
+  what?: string;
+  note?: string;
   hasWhat?: boolean;
   className?: string;
 }
@@ -96,7 +96,7 @@ export interface VisitBlockProps {
   line?: string;
   hasFact?: boolean;
   fact?: string;
-  note: string;
+  note?: string;
   className?: string;
 }
 

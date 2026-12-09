@@ -1,17 +1,13 @@
-// The bar under an edited form as the design draws it.
-import { Button } from "@composable-os/ui/components/button";
-import { SaveBar } from "@composable-os/ui/components/page-layout";
+// The parts checks' preview of SaveBar (design/tools/parts-styles.mjs, parts-pictures.mjs): the bar
+// as an edited form shows it, with what its design holds.
+import { Button } from "../../../packages/ui/src/components/button.tsx";
+import { SaveBar } from "../../../packages/ui/src/components/page-layout.tsx";
 
-export default function SaveBarPreview() {
+export default function Preview(_: { values: Record<string, string> }) {
   return (
-    <SaveBar
-      message="You have unsaved changes"
-      actions={
-        <>
-          <Button variant="ghost">Cancel</Button>
-          <Button>Save</Button>
-        </>
-      }
-    />
+    <SaveBar dirty>
+      <Button variant="ghost">Cancel</Button>
+      <Button>Save</Button>
+    </SaveBar>
   );
 }

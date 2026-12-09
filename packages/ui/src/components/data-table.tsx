@@ -206,9 +206,9 @@ import { Badge } from "@composable-os/ui/components/badge";
 
 export interface DataTableCellProps {
   content?: "text" | "strong" | "destructive" | "empty" | "person" | "tags";
-  value: string;
-  firstTag: string;
-  secondTag: string;
+  value?: string;
+  firstTag?: string;
+  secondTag?: string;
   avatarChildren?: ReactNode;
   className?: string;
 }

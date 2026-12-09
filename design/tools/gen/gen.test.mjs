@@ -1,6 +1,6 @@
 // The generator's rules, one test each (vitest, globals): a design layer built by hand, the code
 // it gives, and the faults it refuses with.
-import { besideBlock } from "./blocks.mjs";
+import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText } from "./core.mjs";
 import { generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
@@ -41,7 +41,7 @@ const STYLE = {
 };
 
 /** A document from layers given as {id, parent, …}; the page is 1. */
-function documentOf(layers, { pageName = "Screens", connect = [] } = {}) {
+function documentOf(layers, { pageName = "Screens", connect = [], designOnly = [] } = {}) {
   const nodes = { 1: { id: 1, type: "page", name: pageName, children: [] } };
   for (const l of layers) {
     nodes[l.id] = { children: [], ...l };
@@ -69,6 +69,7 @@ function documentOf(layers, { pageName = "Screens", connect = [] } = {}) {
   const doc = openDocument(json, "design/test.figcraft");
   const links = new Map(connect.map((l) => [l.component, l]));
   links.regions = new Map();
+  links.designOnly = new Set(designOnly);
   return { doc, links };
 }
 
@@ -418,6 +419,11 @@ describe("instances", () => {
     expect(r.faults).toMatchObject([
       { kind: "unlinked-instance", message: '"Badge" has no code link' },
     ]);
+    expect(r.code).not.toContain("Waiting");
+  });
+  it("of a part only the design draws (parts-checks.json, designOnly) are left out", () => {
+    const r = gen(layers, 2, {}, { designOnly: ["Badge"] });
+    expect(r.faults).toEqual([]);
     expect(r.code).not.toContain("Waiting");
   });
   it("leave what the link leaves to the code as typed props", () => {
@@ -1378,6 +1384,81 @@ describe("a prop that takes a list of entries (a tab bar's tabs)", () => {
     expect(r.code).toContain('"crew": [{ key: "myDay", label: "My day" /* TODO-words */ }],');
     expect(r.code).toContain('"store": [{ key: "stock", label: "Stock" /* TODO-words */ }],');
     expect(r.code).toContain("} as const;");
+  });
+});
+
+describe("a layer filled with a picture", () => {
+  const picture = [{ type: "image", image: "abc123", scale_mode: "fill", visible: true }];
+  const layers = (platformFill) => [
+    frame(2, 1, {
+      type: "component",
+      name: "Hero",
+      layout: row(),
+      fills: picture,
+      ...platformFill,
+    }),
+    text(3, 2, "title", "Handstands", { prop_refs: { characters: "title" } }),
+  ];
+
+  it("takes the picture as a prop and draws it behind what it holds", () => {
+    const r = gen(layers(), 2);
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("picture?: string");
+    expect(r.code).toContain("bg-cover bg-center");
+    expect(r.code).toContain(
+      "style={picture ? { backgroundImage: `url(${picture})` } : undefined}",
+    );
+    expect([...r.pictures]).toEqual([[2, "abc123"]]);
+  });
+
+  it("is an ImageBackground in a native part", () => {
+    const r = gen(layers(), 2, { native: true });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("picture?: ImageSourcePropType");
+    expect(r.code).toContain("<ImageBackground");
+    expect(r.code).toContain("source={picture}");
+  });
+});
+
+describe("a text property only some variants draw", () => {
+  it("is optional: the other variants have nowhere to show it", () => {
+    const variant = (id, name, withNote) => [
+      {
+        id,
+        parent: 2,
+        type: "component",
+        name,
+        layout: row(),
+        props: { label: { type: "text", default: "Row" }, note: { type: "text", default: "Note" } },
+      },
+      text(id + 1, id, "label", "Row", { prop_refs: { characters: "label" } }),
+      ...(withNote
+        ? [text(id + 2, id, "note", "Note", { prop_refs: { characters: "note" } })]
+        : []),
+    ];
+    const r = gen(
+      [
+        { id: 2, parent: 1, type: "componentSet", name: "Line" },
+        ...variant(10, "kind=plain", false),
+        ...variant(20, "kind=noted", true),
+      ],
+      2,
+    );
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("label: string");
+    expect(r.code).toContain("note?: string");
+  });
+});
+
+describe("a block's import of the app's own part", () => {
+  it("is refused: a client app has only packages/ui's parts", () => {
+    const ctx = { platform: "web", faults: [], opts: {} };
+    blockImport(ctx, "#/components/layout/page-layout", {
+      id: "7",
+      out: "packs/bookings/blocks/bookings-parts/page.tsx",
+    });
+    expect(ctx.faults.map((f) => f.kind)).toEqual(["not-in-base-layer"]);
+    expect(ctx.faults[0].message).toContain("move the part there first");
   });
 });
 

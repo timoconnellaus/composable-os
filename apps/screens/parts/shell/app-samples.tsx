@@ -8,7 +8,7 @@ import {
   DataTableRow,
 } from "@composable-os/ui/components/data-table";
 import { Kbd } from "@composable-os/ui/components/kbd";
-import { PageHeader } from "@composable-os/ui/components/page-header";
+import { PageLayout } from "@composable-os/ui/components/page-layout";
 import {
   DetailItem,
   RecordHeader,
@@ -197,15 +197,14 @@ export function HeaderSamples(phone: boolean) {
 /** The page the shells are drawn with: Today, and nothing under its header. */
 export function PageSample() {
   return (
-    <>
-      <PageHeader
-        className="self-stretch"
-        title="Today"
-        description="Tuesday 8 December"
-        count={false}
-      />
-      <div className="min-h-0 flex-1 self-stretch" />
-    </>
+    <PageLayout
+      className="self-stretch"
+      title="Today"
+      description="Tuesday 8 December"
+      scroll="none"
+    >
+      {null}
+    </PageLayout>
   );
 }
 

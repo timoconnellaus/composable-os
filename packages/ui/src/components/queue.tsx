@@ -198,9 +198,9 @@ import { CircleCheckIcon } from "lucide-react";
 export interface RowActionProps {
   touch?: boolean;
   state?: "ready" | "done";
-  label: string;
-  result: string;
-  undoLabel: string;
+  label?: string;
+  result?: string;
+  undoLabel?: string;
   className?: string;
 }
 

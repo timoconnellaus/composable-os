@@ -26,6 +26,14 @@ export function besideBlock(out, source) {
 export function blockImport(ctx, from, spec = {}, components = COMPONENTS) {
   if (ctx.platform === "native" || !inBlock(spec.out ?? ctx.opts?.out)) return from;
   if (from === "@composable-os/ui/lib/utils") return "../ui-utils/utils.ts";
+  // A part of the app (#/components/…) is no part a client app has.
+  if (from.startsWith("#/"))
+    ctx.faults.push({
+      kind: "not-in-base-layer",
+      id: spec.id,
+      path: spec.out ?? ctx.opts?.out,
+      message: `imports ${from}, the app's own part: a block takes only packages/ui's parts, so move the part there first`,
+    });
   const name = /^@composable-os\/ui\/components\/([a-z0-9-]+)$/.exec(from)?.[1];
   if (!name) return from;
   if (!components.includes(name))

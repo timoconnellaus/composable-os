@@ -5,7 +5,7 @@ export interface ToldCardProps {
   told?: boolean;
   who: string;
   how: string;
-  words: string;
+  words?: string;
   className?: string;
 }
 

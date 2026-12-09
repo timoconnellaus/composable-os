@@ -35,15 +35,20 @@ export const COMPONENTS = [
   "field",
   "input",
   "item",
+  "item-sheet",
   "label",
+  "page-layout",
   "paper",
   "photo",
   "queue",
   "schedule",
   "picker",
   "radio-group",
+  "record",
   "select",
   "separator",
+  "sheet",
+  "sidebar",
   "skeleton",
   "switch",
   "table",
@@ -51,10 +56,11 @@ export const COMPONENTS = [
   "textarea",
   "toggle",
   "toggle-group",
+  "tooltip",
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */
-export const HOOKS = ["use-forget-on-leave"];
+export const HOOKS = ["use-forget-on-leave", "use-mobile"];
 
 /** What the app has that a block never imports: a client app has its own. */
 const PROVIDED = new Set(["react", "react-dom"]);
@@ -88,6 +94,12 @@ export function asBlock(source, { components = COMPONENTS, versions = uiPackage.
         );
       dependsOn.add(`ui-${component}`);
       return `${keyword}"../ui-${component}/${component}.tsx"`;
+    }
+    // A hook of the base layer (HOOKS) is in the ui-hooks block beside it.
+    const hook = /^@composable-os\/ui\/hooks\/([a-z-]+)$/.exec(specifier)?.[1];
+    if (hook && HOOKS.includes(hook)) {
+      dependsOn.add("ui-hooks");
+      return `${keyword}"../ui-hooks/${hook}.ts"`;
     }
     if (specifier.startsWith("@composable-os/") || specifier.startsWith("."))
       throw new Error(`imports ${specifier}, which a client app does not have`);

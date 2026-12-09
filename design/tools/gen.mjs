@@ -42,8 +42,17 @@
 //              window's width (md: and max-md:).
 //   --needs    the named props, which a part inside leaves to the code, must be given (a
 //              stepper's label and its change); the others it leaves stay optional.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve } from "node:path";
 import { FAULTS } from "./gen/core.mjs";
 import { faultsOf } from "./gen/faults.mjs";
 import { generate } from "./gen/generate.mjs";
@@ -145,5 +154,37 @@ if (flag("--check")) {
     console.log(
       `${relative(ROOT, path)}: ${result.name} from ${spec.file}#${spec.id} (${result.platform})`,
     );
+    exportPictures(spec, result, path);
+  }
+}
+
+/**
+ * The pictures the design fills layers with, as files in assets/ beside the file written (FigCraft's
+ * file.exportAssets: the file's own bytes, named by their content). The part takes its picture as a
+ * prop; these are the design's samples, for a preview or a default.
+ */
+function exportPictures(spec, result, path) {
+  if (!result.pictures?.size) return;
+  const cli = process.env.FIGCRAFT_CLI ?? "/Applications/FigCraft.app/Contents/MacOS/figcraft-cli";
+  const work = mkdtempSync(join(tmpdir(), "gen-pictures-"));
+  const script = join(work, "export.json");
+  writeFileSync(
+    script,
+    JSON.stringify([
+      { command: "file.exportAssets", params: { ids: [...result.pictures.keys()], dir: work } },
+    ]),
+  );
+  const ran = execFileSync(cli, ["run", script, "--in", resolve(ROOT, spec.file)], {
+    encoding: "utf8",
+  });
+  const assets = JSON.parse(ran.split("\n").find((l) => l.includes('"assets"')) ?? "{}").result
+    ?.assets;
+  const wanted = new Set(result.pictures.values());
+  const dir = join(dirname(path), "assets");
+  for (const a of assets ?? []) {
+    if (!wanted.has(a.hash)) continue;
+    mkdirSync(dir, { recursive: true });
+    copyFileSync(a.path, join(dir, a.file));
+    console.log(`${relative(ROOT, join(dir, a.file))}: the picture of "${a.layers?.[0]?.name}"`);
   }
 }

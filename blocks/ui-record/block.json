@@ -1,0 +1,14 @@
+{
+  "name": "ui-record",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "record.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

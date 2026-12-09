@@ -3,10 +3,10 @@ import { cn } from "@composable-os/ui/lib/utils";
 
 export interface VisitChipProps {
   state?: "default" | "done" | "selected" | "attention" | "free" | "away" | "empty";
-  time: string;
-  where: string;
-  what: string;
-  note: string;
+  time?: string;
+  where?: string;
+  what?: string;
+  note?: string;
   hasWhat?: boolean;
   className?: string;
 }
@@ -85,4 +85,5 @@ export function VisitChip({
     </div>
   );
 }
+
 // @end generated

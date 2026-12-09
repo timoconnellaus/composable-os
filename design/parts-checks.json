@@ -341,6 +341,18 @@
         }
       }
     },
+    "PageHeader": {
+      "axes": {
+        "breakpoint": {
+          "as": "width",
+          "desktop": 1024,
+          "phone": 390
+        },
+        "longTitle": {
+          "as": "text"
+        }
+      }
+    },
     "TabsTrigger": {
       "axes": {
         "variant": {
@@ -507,15 +519,6 @@
         }
       }
     },
-    "PageHeader": {
-      "axes": {
-        "breakpoint": {
-          "as": "width",
-          "desktop": 1024,
-          "phone": 390
-        }
-      }
-    },
     "RecordHeader": {
       "axes": {
         "breakpoint": {
@@ -542,11 +545,31 @@
     }
   },
   "designOnly": {
+    "Gym shell desktop · tabs": "the gym product's tabs, which the app reads from the host (products/gym/product.ts)",
+    "Gym shell desktop · menu": "the gym product's menu, which the app reads from the host (products/gym/product.ts)",
+    "Gym shell phone · tabs": "the gym product's tabs, which the app reads from the host (products/gym/product.ts)",
+    "Radar / Bodyweight, types": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Bodyweight, areas": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Timetable, types": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Timetable, areas": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Nina, types": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coaches, supply and demand": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coach, Tess Walker": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coach, Kai Mercer": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "Radar / Coach, Rosa Delgado": "sample shapes in RadarChart's shapes slot: the code gives current, earlier and intended",
+    "ScanCamera": "the camera's view, which the app gives the door's scanner (ticketing-native-scanner's CodeScanner)",
     "Native / StatusBar": "the phone's own status bar, drawn by the system",
     "Native / HomeIndicator": "the phone's own home indicator, drawn by the system",
     "Native / MapBase": "the map's tiles, drawn by the map provider"
   },
   "codeOnly": {
+    "packages/ui/src/components/line-chart.tsx#LineChart": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/line-chart.tsx#LineMark": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/line-chart.tsx#ChartPair": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "blocks/native-base/trend-line.tsx#TrendLine": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "blocks/native-base/pin-dots.tsx#PinDots": "the gym file's part (design/apps/gym.figcraft), not the library's",
+    "packages/ui/src/components/page-layout.tsx#PageBack": "drawn inside PageHeader (the back link above the title)",
+    "packages/ui/src/components/page-layout.tsx#PageBackMark": "drawn inside PageHeader (the back link's mark)",
     "packages/ui/src/components/alert-dialog.tsx#AlertDialog": "no look of its own",
     "packages/ui/src/components/alert-dialog.tsx#AlertDialogAction": "drawn inside AlertDialog (its Button)",
     "packages/ui/src/components/alert-dialog.tsx#AlertDialogCancel": "drawn inside AlertDialog (its Button)",
@@ -637,6 +660,8 @@
     "packages/ui/src/components/radar-chart.tsx#RadarMark": "drawn inside LegendKey (a radar line's mark in the chart's key)",
     "packages/ui/src/components/pressable.tsx#Pressable": "no look of its own (a pressed layer of a generated part)",
     "blocks/native-base/photo.tsx#PhotoFigure": "drawn inside Photo and Camera (the subject's figure)",
+    "packages/ui/src/components/alert.tsx#AlertAction": "drawn inside Alert (its action's place)",
+    "packages/ui/src/components/sheet.tsx#SheetBody": "drawn inside Sheet (its content's place)",
     "blocks/native-base/tab-bar.tsx#TabBarTab": "drawn inside TabBar (one tab; Native / Tab links to TabBar as an entry of its tabs)"
   }
 }

@@ -90,6 +90,7 @@ export function generateFrom(
     out: spec.out ? relative(ROOT, resolve(ROOT, spec.out)) : null,
     connect: connect ?? links(),
     press: spec.press,
+    local: spec.local,
     edit: spec.edit,
     needs: spec.needs,
     partProps: (spec) => partProps(spec, { connect, webRoles, nativeRoles, nativeShadows }),
@@ -170,7 +171,15 @@ export function generateFrom(
     }
   const code = assemble(ctx, set, name, body, spec);
   const out = format ? formatTsx(code, spec.out) : code;
-  return { code: out, faults: ctx.faults, name, platform, words: ctx.words, props: ctx.props };
+  return {
+    code: out,
+    faults: ctx.faults,
+    name,
+    platform,
+    words: ctx.words,
+    props: ctx.props,
+    pictures: ctx.pictures,
+  };
 }
 
 /**

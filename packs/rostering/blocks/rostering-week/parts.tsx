@@ -15,7 +15,7 @@ export interface ShiftCardProps {
   offerLabel?: string;
   hasChecklist?: boolean;
   checklist?: string;
-  warningLabel: string;
+  warningLabel?: string;
   className?: string;
 }
 
@@ -91,8 +91,8 @@ export interface CandidateRowProps {
   kind?: "free" | "warning" | "blocked";
   name: string;
   putOnLabel: string;
-  tag: string;
-  reason: string;
+  tag?: string;
+  reason?: string;
   className?: string;
 }
 

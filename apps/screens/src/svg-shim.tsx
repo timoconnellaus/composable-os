@@ -12,4 +12,5 @@ export const Circle = el("circle");
 export const G = el("g");
 export const Line = el("line");
 export const Path = el("path");
+export const Polyline = el("polyline");
 export const Rect = el("rect");
