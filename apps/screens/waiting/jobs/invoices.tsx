@@ -146,17 +146,8 @@ export function InvoicesView({
   return (
     <div className="flex flex-col items-start">
       <>
-        <PageHeader
-          className="self-stretch max-md:hidden"
-          title={"Invoices to send" /* TODO-words */}
-          count
-        />
         {!one && (
-          <PageHeader
-            className="self-stretch md:hidden"
-            title={"Invoices to send" /* TODO-words */}
-            count
-          />
+          <PageHeader className="self-stretch" title={"Invoices to send" /* TODO-words */} count />
         )}
         {one && (
           <PageHeader

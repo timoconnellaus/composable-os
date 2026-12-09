@@ -9,6 +9,7 @@ import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate } from "./template.mjs";
+import { webFont } from "./tokens.mjs";
 
 const THEME = "C:theme";
 const BASE = "C:base";
@@ -351,6 +352,16 @@ describe("text", () => {
     expect(classifyText("{name}", "Jack").kind).toBe("data");
     expect(classifyText("label", "–").kind).toBe("mark");
     expect(classifyText("label", "Mark sent").kind).toBe("words");
+  });
+});
+
+describe("a heading in the brand's face", () => {
+  it("takes font-heading for its face, weight and case, not the base's classes", () => {
+    const brand = { family: true, weight: true, upper: true, size: false };
+    const { classes } = webFont({ variables: new Map() }, { family: "Inter", size: 20, weight: 600, upper: true, brand });
+    expect(classes).toContain("font-heading");
+    expect(classes).not.toContain("font-semibold");
+    expect(classes).not.toContain("uppercase");
   });
 });
 
@@ -817,7 +828,7 @@ describe("parts and overlays", () => {
       { connect: [sheet] },
     );
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('<Sheet open side="right" />');
+    expect(r.code).toContain('<Sheet open onOpenChange={sheetOnOpenChange} side="right" />');
     expect(r.code).not.toContain("DialogOverlay");
   });
   it("placed by position in a layout are the part open", () => {
@@ -839,7 +850,7 @@ describe("parts and overlays", () => {
       { connect: [sheet] },
     );
     expect(r.faults).toEqual([]);
-    expect(r.code).toContain('<Sheet open side="left" />');
+    expect(r.code).toContain('<Sheet open onOpenChange={sheetOnOpenChange} side="left" />');
   });
   it("drawn over a frame's shell are kept with its page (--page), the part open", () => {
     const r = gen(
@@ -872,7 +883,7 @@ describe("parts and overlays", () => {
     );
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('t("trade.roster.title")');
-    expect(r.code).toContain('<Sheet open side="right" />');
+    expect(r.code).toContain('<Sheet open onOpenChange={sheetOnOpenChange} side="right" />');
     expect(r.code).not.toContain("DialogOverlay");
     expect(r.code).not.toContain("shell");
   });
@@ -2187,7 +2198,7 @@ describe("a screen from its frame", () => {
       states: "log=108664",
       out: "packs/programs/blocks/programs-coach-client/client-session-view.tsx",
     });
-    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open>/);
+    expect(r.code).toMatch(/<AtWidth phone=\{false\}>\s*<Sheet open onOpenChange=\{\w+\}>/);
     expect(r.code).not.toMatch(/<Sheet className=/);
   });
 
@@ -2278,6 +2289,43 @@ describe("a screen from its frame", () => {
     // The timetable's chips are rows the screen maps from its data.
     expect(r.code).toMatch(/\.map\(\(visitChip\) =>/);
     expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
+  });
+
+  it("makes rows a list when a control's true or false only adds an attribute (a ticked checkbox)", () => {
+    // Check-in for a class: each row's Checkbox is ticked or not ({checked ? " defaultChecked" : ""}).
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "16631",
+      name: "CheckInView",
+      page: true,
+      literal: true,
+      out: "packs/bookings/blocks/bookings-check-in/check-in-view.tsx",
+    });
+    expect(r.code).toMatch(/rows=\{workRows\.map\(\(workRow\) =>/);
+    expect(r.code).toContain("defaultChecked={workRow.checked}");
+    expect(r.code).toMatch(/\{\.\.\.workRow\.\w+\}/);
+    expect(r.code).not.toMatch(/checkbox\w*2\b/i);
+    expect(r.code).toMatch(/checked: boolean;/);
+  });
+
+  it("takes a website frame's page from below the site's header, a dialog drawn at one width open at both", () => {
+    // The gym's member website: SiteHeader (the website's) over the product file's page part; the
+    // leave dialog was drawn on the desk only, the late one on both.
+    const r = generate({
+      file: "design/apps/gym.figcraft",
+      id: "27770",
+      phone: "28332",
+      name: "MyBookingsView",
+      page: true,
+      literal: true,
+      states: "leave=27450,late=27290,late@phone=28461",
+      out: "packs/bookings/blocks/bookings-timetable/my-bookings-view.tsx",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).not.toContain("SiteHeader");
+    expect(r.code).toMatch(/\{\(leave \|\| late\) && \(/);
+    // Open as the frame draws it, and closed by its X or Escape through the screen's handler.
+    expect(r.code).toMatch(/<Dialog open onOpenChange=\{\w+OnOpenChange\}>/);
   });
 
   it("opens a desk's dialog and a phone's sheet each at its own width, with the design's words", () => {
