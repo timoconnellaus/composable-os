@@ -1,6 +1,4 @@
 {
   "$comment": "Frames a code screen draws otherwise on purpose, each with why (design/tools/frames.mjs counts them apart), as parts-checks.json's intended. One line a frame, sorted by id.",
-  "intended": {
-    "95309": "Pause a membership: the library's Sheet is 440 wide, code's sm:max-w-sm 384, and the frame draws Back focused; until the library and code agree (stage 96 step 9, sent to the coordinator)."
-  }
+  "intended": {}
 }
