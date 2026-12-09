@@ -55,9 +55,9 @@ export interface TimetableViewProps {
   summary: string;
   queueGroups: TimetableViewQueueGroup[];
   summary2: string;
-  className: string;
   cancelPress?: Partial<ComponentProps<typeof Button>>;
   actionPress?: Partial<ComponentProps<typeof Button>>;
+  className: string;
 }
 
 export function TimetableView({
@@ -65,9 +65,9 @@ export function TimetableView({
   summary,
   queueGroups,
   summary2,
-  className,
   cancelPress,
   actionPress,
+  className,
 }: TimetableViewProps) {
   return (
     <div className="flex flex-col gap-6 md:px-40 md:pt-8 md:pb-12 items-start overflow-hidden max-md:px-4 max-md:pt-5 max-md:pb-8">

@@ -21,7 +21,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "2a3ed5b9936bbd04"
+    "fingerprint": "31d10fe6d8489d5a"
   },
   "bookings-native-parts": {
     "skin": "native",
@@ -51,7 +51,7 @@
     "skin": "web",
     "width": 720,
     "height": 775,
-    "fingerprint": "3b6fb7e05ad1ea60"
+    "fingerprint": "34016b5039ecbea3"
   },
   "bookings-today": {
     "skin": "web",
@@ -357,7 +357,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "acc25b09c6e425de"
+    "fingerprint": "82153ad3ddeb6a7e"
   },
   "native-agreements-due": {
     "skin": "native",
@@ -387,7 +387,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "b32f8e045e0b7227"
+    "fingerprint": "ee4c8f016e3b2534"
   },
   "programs-bank": {
     "skin": "web",

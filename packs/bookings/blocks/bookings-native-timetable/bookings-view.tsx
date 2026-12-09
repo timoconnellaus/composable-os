@@ -28,6 +28,7 @@ export interface BookingsViewProps {
   status2: string;
   title2: string;
   itemRows: BookingsViewItemRow[];
+  nativeHeroPress: ComponentProps<typeof Hero>["onPress"];
   noticePress: ComponentProps<typeof ItemRow>["onPress"];
   nativeItemRowPress: ComponentProps<typeof ItemRow>["onPress"];
   nothingBookedAction: ComponentProps<typeof EmptyState>["action"];
@@ -45,6 +46,7 @@ export function BookingsView({
   status2,
   title2,
   itemRows,
+  nativeHeroPress,
   noticePress,
   nativeItemRowPress,
   nothingBookedAction,
@@ -60,8 +62,9 @@ export function BookingsView({
                   <Hero
                     image="none"
                     kicker={"Today" /* TODO-words */}
-                    line={"5:30 pm · Kai Mercer · Booked" /* TODO-words */}
                     title={"Handstands" /* TODO-words */}
+                    line={"5:30 pm · Kai Mercer · Booked" /* TODO-words */}
+                    onPress={nativeHeroPress}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
@@ -99,8 +102,9 @@ export function BookingsView({
                   <Hero
                     image="none"
                     kicker={"Today" /* TODO-words */}
-                    line={"5:30 pm · Kai Mercer · Booked" /* TODO-words */}
                     title={"Handstands" /* TODO-words */}
+                    line={"5:30 pm · Kai Mercer · Booked" /* TODO-words */}
+                    onPress={nativeHeroPress}
                   />
                 </View>
                 <View style={{ alignSelf: "stretch" }}>
