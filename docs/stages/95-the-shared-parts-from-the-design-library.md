@@ -229,6 +229,12 @@ generate now (drift), and runs in the stage beside the three checks. Built on it
 (`stage/ui-parts-codegen`) from step 1's; it reads `design/figcraft.connect.json` in Code
 Connect's export format.
 
+The generator ships with tests and runs in `pnpm lint` (`design/tools/gen.mjs --check`). A design
+passes when `gen.mjs --faults` reports none for it: text layers named by word key or `{field}`,
+every instance linked, every link with a place for each slot's content, theme roles present in code.
+A generated part or screen is accepted at 5% changedPercent or less in `inspect.compare`; most of
+what remains at that level is the one-pixel offset between the two Inter builds, which step 9 removes.
+
 ### Step 3: the charts (group a, 9 parts, web)
 
 `packages/ui/src/components/bar-chart.tsx`: `Bar`, `BarColumn`, `BarChart`, `BarCell`, `Tick`,
