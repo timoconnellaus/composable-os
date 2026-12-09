@@ -59,7 +59,8 @@ function partJsx(ctx, set, el) {
     else addImport(ctx, "react", "ReactNode", true);
     return addProp(ctx, base, {
       type,
-      optional: true,
+      // --needs names the ones the part inside cannot do without (a stepper's label and change).
+      optional: !ctx.needs?.has(base),
       design: `what ${el.component}'s link leaves to the code`,
     });
   });

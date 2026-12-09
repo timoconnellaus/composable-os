@@ -77,12 +77,14 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     fontFamily: theme.font.family,
     fontSize: theme.font.body,
+    lineHeight: 19,
     fontWeight: "500",
     color: theme.color.text,
   },
   mark: {
     fontFamily: theme.font.family,
     fontSize: theme.font.small,
+    lineHeight: 16,
     fontWeight: "600",
     color: theme.color.dangerText,
   },
@@ -90,6 +92,7 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
     fontFamily: theme.font.family,
     fontSize: theme.font.small,
+    lineHeight: 16,
     color: theme.color.muted,
   },
   levelWrap: {
@@ -118,6 +121,7 @@ const styles = StyleSheet.create({
   quantity: {
     fontFamily: theme.font.family,
     fontSize: 28,
+    lineHeight: 34,
     fontWeight: "600",
     letterSpacing: -0.28,
     fontVariant: ["tabular-nums"],
@@ -127,6 +131,7 @@ const styles = StyleSheet.create({
   unit: {
     fontFamily: theme.font.family,
     fontSize: theme.font.small,
+    lineHeight: 16,
     color: theme.color.muted,
     textAlign: "right",
   },

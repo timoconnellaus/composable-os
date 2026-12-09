@@ -16,7 +16,7 @@
 //   node design/tools/gen.mjs <file.figcraft>#<layer id or name> --out <file.tsx> [--name Export]
 //        [--native | --web] [--literal] [--words <module exporting t>]
 //        [--shared] [--local] [--press <layer,layer>] [--edit <layer,layer>]
-//        [--phone <layer id>]
+//        [--phone <layer id>] [--needs <prop,prop>]
 //   node design/tools/gen.mjs --check [file …]      fails when a marked region differs from what
 //                                                   its design gives now (the drift check; lint)
 //   node design/tools/gen.mjs --faults <file.figcraft …> [--json]
@@ -40,6 +40,8 @@
 //   --phone    the part's design at a phone's width is a component of its own (ToCheckItem /
 //              phone), named here by its id: the two are written as one part, drawn by the
 //              window's width (md: and max-md:).
+//   --needs    the named props, which a part inside leaves to the code, must be given (a
+//              stepper's label and its change); the others it leaves stay optional.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { FAULTS } from "./gen/core.mjs";

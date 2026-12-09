@@ -90,12 +90,18 @@ export function generateFrom(
     connect: connect ?? links(),
     press: spec.press,
     edit: spec.edit,
+    needs: spec.needs,
     partProps: (spec) => partProps(spec, { connect, webRoles, nativeRoles, nativeShadows }),
     webRoles,
     nativeRoles,
     nativeShadows,
   });
   ctx.styles = new Map();
+  // A region that shares its file names its styles for the part (keyStyles).
+  if (spec.shared) {
+    const own = spec.name ?? pascal(stripVariant(root.name));
+    ctx.stylesName = `${own[0].toLowerCase()}${own.slice(1)}Styles`;
+  }
   ctx.above = above ?? new Map();
   // A region that shares its file names its styles for the part (keyStyles).
   if (spec.shared) {
