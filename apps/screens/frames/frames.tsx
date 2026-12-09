@@ -35,9 +35,11 @@ export interface FrameSpec {
   view: string;
   /** Its fixture module and the state drawn: path#state. */
   fixture: string;
-  /** The page's size in the design. */
+  /** The page's size in the design; with `page`, the frame's (the window it is drawn in). */
   width: number;
   height: number;
+  /** A frame pictured whole (a sheet over its shell): where the page sits in it, and its size. */
+  page?: { x: number; y: number; width: number; height: number };
   native: boolean;
   theme: "light" | "dark";
   /** The Brand mode the frame is drawn in (design/tokens/tokens.css); "Composable OS" is the default. */
@@ -118,12 +120,34 @@ async function renderFrame(spec: FrameSpec): Promise<{ ok: boolean; error?: stri
     flexDirection: "column",
     background: "var(--background)",
   };
+  // A frame pictured whole: the window is the frame, the page sits at its offset in it, and what
+  // the screen opens over it (a sheet, in a portal) covers the window as it covers the frame.
+  const content = createElement(Boundary, { onError }, element);
+  const inner = spec.page
+    ? createElement(
+        "div",
+        {
+          style: {
+            position: "absolute",
+            left: spec.page.x,
+            top: spec.page.y,
+            width: spec.page.width,
+            height: spec.page.height,
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+          },
+        },
+        content,
+      )
+    : content;
+  if (spec.page) style.position = "relative";
   await new Promise<void>((resolve) => {
     root.render(
       createElement(
         "div",
         { id: "frame", "data-skin": spec.native ? "native" : "web", style, key: Math.random() },
-        createElement(Boundary, { onError }, element),
+        inner,
       ),
     );
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));

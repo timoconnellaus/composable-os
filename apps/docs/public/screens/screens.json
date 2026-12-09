@@ -201,7 +201,7 @@
     "skin": "web",
     "width": 640,
     "height": 350,
-    "fingerprint": "5aa36955a8c0a735"
+    "fingerprint": "51d665d6992ffdfc"
   },
   "knowledge-help-centre": {
     "skin": "web",
@@ -579,7 +579,7 @@
     "skin": "web",
     "width": 1440,
     "height": 988,
-    "fingerprint": "28e97c9d4788c29c"
+    "fingerprint": "8eaf3b442c7e2da2"
   },
   "shop-basket": {
     "skin": "web",
@@ -683,6 +683,12 @@
     "height": 432,
     "fingerprint": "418d41e42fb2cb89"
   },
+  "ui-at-width": {
+    "skin": "web",
+    "width": 480,
+    "height": 94,
+    "fingerprint": "c3e832f10ea30bcb"
+  },
   "ui-avatar": {
     "skin": "web",
     "width": 480,
@@ -779,6 +785,12 @@
     "height": 232,
     "fingerprint": "008da15d167b5ae5"
   },
+  "ui-pressable": {
+    "skin": "web",
+    "width": 480,
+    "height": 228,
+    "fingerprint": "95f9cb2245b9001d"
+  },
   "ui-queue": {
     "skin": "web",
     "width": 640,
@@ -857,6 +869,12 @@
     "height": 374,
     "fingerprint": "a87f05d123b79394"
   },
+  "ui-today": {
+    "skin": "web",
+    "width": 640,
+    "height": 204,
+    "fingerprint": "a8706560b9810418"
+  },
   "ui-toggle": {
     "skin": "web",
     "width": 480,
@@ -869,6 +887,12 @@
     "height": 240,
     "fingerprint": "3c051d7d87ad241f"
   },
+  "ui-told-card": {
+    "skin": "web",
+    "width": 480,
+    "height": 228,
+    "fingerprint": "17786397150f7440"
+  },
   "ui-tooltip": {
     "skin": "web",
     "width": 320,
@@ -880,6 +904,12 @@
     "width": 1248,
     "height": 723,
     "fingerprint": "d188f8415e8eabf5"
+  },
+  "ui-week": {
+    "skin": "web",
+    "width": 640,
+    "height": 188,
+    "fingerprint": "fdec3afe964090eb"
   },
   "web-account": {
     "skin": "web",

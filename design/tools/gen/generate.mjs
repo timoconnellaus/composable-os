@@ -9,8 +9,10 @@ import {
   buildSet,
   createContext,
   DRAWING,
+  listSlotsIn,
   merge,
-  overlaysOverShell,
+  openPart,
+  overlaysOfFrame,
   pascal,
 } from "./core.mjs";
 import { readConnect } from "./links.mjs";
@@ -152,9 +154,21 @@ export function generateFrom(
     ctx.ownProps = {};
     ctx.screenName = name;
     const frames = screenFrames(doc, root, spec);
+    // A slot that holds a list of a part in one frame holds a list of one where it holds one.
+    ctx.listSlots = listSlotsIn(
+      doc,
+      frames.flatMap((f) => [f.page, ...(f.overlays ?? [])]),
+    );
     const trees = frames.map((f, i) => {
       ctx.variantAt = i;
-      return build(ctx, f.page, { isRoot: true, key: "root" });
+      const tree = build(ctx, f.page, { isRoot: true, key: "root" });
+      // What the frame draws over its shell (a sheet, a dialog, a toast) is the part open over the
+      // page: it draws itself in a portal, so it is the page's last child wherever it sits.
+      for (const o of f.overlays ?? []) {
+        const part = tree && openPart(ctx, { ...o, child_layout: undefined }, `root/${o.name}`);
+        if (part) tree.children.push(part);
+      }
+      return tree;
     });
     ctx.variantAt = null;
     ctx.frames = frames;
@@ -190,6 +204,7 @@ export function generateFrom(
   } else {
     ctx.ownProps = {};
     ctx.screenName = name;
+    ctx.listSlots = listSlotsIn(doc, [root]);
     const tree = build(ctx, root, { isRoot: true, key: "root" });
     set = { trees: [tree], variants: [{ values: {} }], props: [], axes: [] };
   }
@@ -263,9 +278,8 @@ export function screenFrames(doc, root, spec) {
   for (const f of out) {
     for (const s of states) f.values[s] = f.state === s ? "true" : "false";
     f.page = spec.page ? pageLayer(doc, f.frame) : f.frame;
-    // A sheet, dialog or toast the frame draws over its shell is drawn open over its page.
-    const over = f.page !== f.frame ? overlaysOverShell(doc, f.frame) : null;
-    if (over) f.page = { ...f.page, overTheShell: over };
+    // With --page, the parts the frame draws over its shell are kept: the page with them open.
+    f.overlays = spec.page ? overlaysOfFrame(doc, f.frame) : [];
   }
   return out;
 }

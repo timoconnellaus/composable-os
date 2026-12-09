@@ -5,6 +5,8 @@
 // and its theme; its width and height are its page's (the layer its shell's page slot holds, or its
 // phone app's screen). apps/screens/frames.html draws the screen at 2x in that box; FigCraft draws
 // the page from its product file (read only: a run with no --out) and names the layers that differ.
+// A frame with a sheet or dialog over its shell is pictured whole: the screen in a window the
+// frame's size with the page at its offset, and only the page and the parts over it measured.
 // The share of the picture that changed is the parts pictures check's measure: the two pictures'
 // difference, the pixels over CHANNEL, worn down by one pixel (ImageMagick's Erode Square:1). A
 // frame fails over TOLERANCE percent, or when the sizes differ by more than SIZE_SLACK. A frame a
@@ -28,6 +30,7 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { overlaysOfFrame } from "./gen/core.mjs";
 import { generate, pageLayer, platformOf } from "./gen/generate.mjs";
 import { find, node, ROOT, readDocument } from "./gen/read.mjs";
 import { collect, compare, expected } from "./structure.mjs";
@@ -68,6 +71,14 @@ export function framesToCheck(filter = []) {
         page = frame;
       }
     }
+    // A sheet or dialog the frame draws over its shell reaches past the page: the frame is
+    // pictured whole, in a window its size, with the page at its offset and only the page and
+    // what is drawn over the shell compared (the shell is the app's). A toast is a call, said in
+    // the screen as a note, and is not drawn by it.
+    const over =
+      page === frame ? [] : overlaysOfFrame(doc, frame).filter((o) => DRAWN.test(o.name));
+    const at = offsetIn(doc, page, frame);
+    const windowed = over.length > 0;
     out.push({
       ...f,
       id: String(f.id),
@@ -75,14 +86,55 @@ export function framesToCheck(filter = []) {
       view: screen.view,
       fixture: `${screen.fixture}#${f.state ?? "main"}`,
       box: page.id,
+      // What FigCraft pictures: the page, or the whole frame when it is pictured whole.
+      shot: windowed ? frame.id : page.id,
+      // The parts drawn over the shell, which the structure check expects after the page's.
+      over: over.map((o) => o.id),
       name: frame.name,
-      width: Math.round(page.width),
-      height: Math.round(page.height),
+      width: Math.round(windowed ? frame.width : page.width),
+      height: Math.round(windowed ? frame.height : page.height),
+      ...(windowed
+        ? {
+            page: {
+              x: at.x,
+              y: at.y,
+              width: Math.round(page.width),
+              height: Math.round(page.height),
+            },
+            areas: [
+              { x: at.x, y: at.y, width: page.width, height: page.height },
+              ...over.map((o) => ({
+                ...offsetIn(doc, o, frame),
+                width: o.width,
+                height: o.height,
+              })),
+            ].map((a) => ({
+              x: Math.round(a.x),
+              y: Math.round(a.y),
+              width: Math.round(a.width),
+              height: Math.round(a.height),
+            })),
+          }
+        : {}),
       native: platformOf(doc, frame) === "native",
       ...modesOf(doc, page, f),
     });
   }
   return out;
+}
+
+/** The parts drawn over a shell that the screen draws itself (open): not a toast, which is a call. */
+const DRAWN = /sheet|dialog|drawer|popover|side ?panel/i;
+
+/** Where a layer sits in a frame: its offsets from the layers between, added up. */
+function offsetIn(doc, layer, frame) {
+  let x = 0;
+  let y = 0;
+  for (let n = layer; n && n.id !== frame.id; n = n.parent != null ? node(doc, n.parent) : null) {
+    x += n.transform?.[4] ?? 0;
+    y += n.transform?.[5] ?? 0;
+  }
+  return { x, y };
 }
 
 /**
@@ -188,8 +240,36 @@ async function openHarness() {
   };
 }
 
-/** The share of the picture that differs by more than CHANNEL once worn down by a pixel. */
-function changedPercent(design, photograph, background = "white") {
+/**
+ * The share of the picture that differs by more than CHANNEL once worn down by a pixel. With
+ * areas (a frame pictured whole), only they are measured: the share of their pixels.
+ */
+function changedPercent(design, photograph, background = "white", areas = null) {
+  if (areas) {
+    const { width, height } = sizeOf(photograph);
+    const mask = join(OUT, "mask.png");
+    execFileSync("magick", [
+      "-size",
+      `${width * 2}x${height * 2}`,
+      "xc:black",
+      "-fill",
+      "white",
+      ...areas.flatMap((a) => [
+        "-draw",
+        `rectangle ${a.x * 2},${a.y * 2} ${(a.x + a.width) * 2 - 1},${(a.y + a.height) * 2 - 1}`,
+      ]),
+      mask,
+    ]);
+    const share = Number(
+      execFileSync("magick", [mask, "-format", "%[fx:mean]", "info:"], { encoding: "utf8" }).trim(),
+    );
+    const changed = measured(design, photograph, background, mask);
+    return share > 0 ? changed / share : changed;
+  }
+  return measured(design, photograph, background, null);
+}
+
+function measured(design, photograph, background, mask) {
   const out = execFileSync(
     "magick",
     [
@@ -217,6 +297,8 @@ function changedPercent(design, photograph, background = "white") {
       "-morphology",
       "Erode",
       "Square:1",
+      // Only the areas measured (white in the mask) count.
+      ...(mask ? [mask, "-compose", "multiply", "-composite"] : []),
       "-format",
       "%[fx:mean*100]",
       "info:",
@@ -267,7 +349,7 @@ function designSide(frames, photographs) {
         commands.push({
           command: "file.export",
           params: {
-            ids: [f.box],
+            ids: [f.shot],
             path: join(OUT, "design", `${f.id}.png`),
             scale: 2,
             format: "png",
@@ -278,7 +360,7 @@ function designSide(frames, photographs) {
         steps.push({ f, kind: "compare" });
         commands.push({
           command: "inspect.compare",
-          params: { id: f.box, path: photographs.get(f.id), density: 2, tolerance: CHANNEL },
+          params: { id: f.shot, path: photographs.get(f.id), density: 2, tolerance: CHANNEL },
         });
       }
       writeFileSync(script, JSON.stringify(commands));
@@ -321,6 +403,7 @@ async function check() {
         fixture: f.fixture,
         width: f.width,
         height: f.height,
+        page: f.page,
         native: f.native,
         theme: f.theme,
         brand: f.brand,
@@ -368,7 +451,9 @@ async function check() {
   for (const f of frames) {
     if (!structures.has(f.id)) continue;
     const doc = readDocument(f.file);
-    const want = expected(doc, node(doc, Number(f.box)));
+    // The page's, then each part drawn over its shell (a sheet: the screen's last, in a portal).
+    const wants = [f.box, ...(f.over ?? [])].map((id) => expected(doc, node(doc, Number(id))));
+    const want = { parts: wants.flatMap((w) => w.parts), texts: wants.flatMap((w) => w.texts) };
     const found = structures.get(f.id);
     // What each side holds, beside the pictures, for reading a failure.
     writeFileSync(
@@ -395,7 +480,7 @@ async function check() {
       Math.abs(code.height - drawn.height) > SIZE_SLACK;
     const changed = sizeOff
       ? 100
-      : changedPercent(designPath, photographs.get(f.id), backgrounds.get(f.id));
+      : changedPercent(designPath, photographs.get(f.id), backgrounds.get(f.id), f.areas);
     if (!sizeOff) {
       measured.push(`${label(f)}: ${changed.toFixed(1)}%`);
       worst = Math.max(worst, changed);

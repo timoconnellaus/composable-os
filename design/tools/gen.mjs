@@ -48,8 +48,8 @@
 //
 // A screen (stage 96, ADR 1220): a frame is a state of a code screen, generated as one region.
 //   --page     the region is the frame's page: what its shell's page slot holds (the slice
-//              shell), or its phone app's screen; the shell is the app's. A sheet, dialog or
-//              toast the frame draws over its shell is drawn open over the page.
+//              shell), or its phone app's screen; the shell is the app's. A part the frame
+//              draws over its shell (a sheet, a dialog, a toast) is kept, given open.
 //   --unwrap   (a screen) the product file's own parts on the page (a body, a timetable placed
 //              on many screens) are drawn as the screen's layers, so their rows are its data;
 //              the library's parts stay parts.
