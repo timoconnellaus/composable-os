@@ -11,13 +11,14 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Booked": "{status}",
       "Bookings": "gym.app.title",
+      "Cancelled by the gym: Tess is unwell and no coach can cover": "gym.app.class.cancelledByGym: Cancelled by the gym: {reason}",
       "Coming up": "{day}",
       "Ghetto Movement": "{gymName}",
       "Handstands": "{className}",
       "Memberships": "gym.bookings.memberships",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
       "Timetable": "gym.bookings.timetable",
-      "Today": "gym.app.bookings.today",
+      "Today": "{when}",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / A class opened": {
@@ -28,7 +29,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Book": "gym.app.class.book",
       "Book someone in": "gym.timetable.bookSomeoneIn",
-      "Booked with The Athlete.": "gym.bookings.bookedWith",
+      "Booked with The Athlete.": "gym.bookings.bookedWith: Booked with {membershipName}.",
       "Cancel for free": "gym.bookings.cancelForFree",
       "Classes": "gym.bookings.classes",
       "Coach": "gym.bookings.coach",
@@ -101,7 +102,9 @@
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
+      "A place that comes free before Wed 3:30 pm is booked for you, and you get an email.": "gym.bookings.aPlaceThatComesFreeBefore: A place that comes free before {time} is booked for you, and you get an email.",
       "Bodyweight": "{className}",
+      "Bodyweight is full": "gym.bookings.classIsFull: {className} is full",
       "Classes": "gym.bookings.classes",
       "Coach": "gym.bookings.coach",
       "Ghetto Movement": "{gymName}",
@@ -132,7 +135,7 @@
       "Coming up": "{day}",
       "Handstands": "{className}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
-      "Today": "gym.app.bookings.today",
+      "Today": "{when}",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / A place came free, with undo": {
@@ -204,7 +207,7 @@
       "Coming up": "{day}",
       "Handstands": "{className}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
-      "Today": "gym.app.bookings.today",
+      "Today": "{when}",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / Bookings · Ghetto Movement": {
@@ -245,6 +248,7 @@
       "Bodyweight": "{className}",
       "Booked": "gym.bookings.booked",
       "Bookings": "gym.bookings.bookings",
+      "Cancel Bodyweight, Thu 10 Dec, 6:00 am?": "gym.bookings.cancelNamed: Cancel {className}, {when}?",
       "Cancel booking": "gym.app.booking.cancel",
       "Cancel for free": "gym.bookings.cancelForFree",
       "Coach": "gym.bookings.coach",
@@ -265,6 +269,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Booked": "gym.bookings.booked",
       "Bookings": "gym.bookings.bookings",
+      "Cancel Handstands, today 5:30 pm?": "gym.bookings.cancelNamed: Cancel {className}, {when}?",
       "Cancel booking late": "gym.app.booking.cancelLate",
       "Coach": "gym.bookings.coach",
       "Ghetto Movement": "{gymName}",
@@ -279,12 +284,14 @@
       "Where": "gym.bookings.where"
     },
     "Bookings / Cancel a booking, late · phone": {
+      "Cancel Handstands, today 5:30 pm?": "gym.bookings.cancelNamed: Cancel {className}, {when}?",
       "Cancel booking late": "gym.app.booking.cancelLate",
       "Ghetto Movement": "{gymName}",
       "Less than 4 hours to go, so this is a late cancel. With The Athlete it costs nothing.": "{summary}"
     },
     "Bookings / Cancel a class": {
       "Book someone in": "gym.timetable.bookSomeoneIn",
+      "Cancel Bodyweight, Wed 9 Dec, 5:30 pm?": "gym.bookings.cancelNamed: Cancel {className}, {when}?",
       "Home": "gym.shell.menu.home",
       "Next week": "gym.timetable.nextWeek",
       "Previous week": "gym.timetable.previousWeek",
@@ -356,6 +363,8 @@
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
+      "Booked: Lift & Build, today 6:30 pm": "gym.bookings.bookedNamed: Booked: {className}, {when}",
+      "Cancel for free until 2:30 pm today": "gym.bookings.cancelFreeUntil: Cancel for free until {time}",
       "Full · you are 2nd on the waitlist": "{status}",
       "Ghetto Movement": "{gymName}",
       "Handstands": "{className}",
@@ -389,6 +398,7 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Booked": "{status}",
+      "Booked: Lift & Build, today 6:30 pm": "gym.bookings.bookedNamed: Booked: {className}, {when}",
       "Full · you are 2nd on the waitlist": "{status}",
       "Handstands": "{className}",
       "Not covered": "{status}",
@@ -420,6 +430,7 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Booked": "{status}",
+      "Booked: Lift & Build, today 6:30 pm": "gym.bookings.bookedNamed: Booked: {className}, {when}",
       "Full · you are 2nd on the waitlist": "{status}",
       "Handstands": "{className}",
       "Not covered": "{status}",
@@ -429,6 +440,8 @@
     },
     "Bookings / Class booked, with undo · phone": {
       "Booked": "{status}",
+      "Booked: Lift & Build, today 6:30 pm": "gym.bookings.bookedNamed: Booked: {className}, {when}",
+      "Cancel for free until 2:30 pm today": "gym.bookings.cancelFreeUntil: Cancel for free until {time}",
       "Ghetto Movement": "{gymName}"
     },
     "Bookings / Classes": {
@@ -604,6 +617,7 @@
       "Classes": "gym.bookings.classes",
       "Coach": "gym.bookings.coach",
       "Ghetto Movement": "{gymName}",
+      "Leave the Bodyweight waitlist?": "gym.bookings.leaveWaitlist: Leave the {className} waitlist?",
       "Leave the waitlist": "gym.app.class.leaveWaitlist",
       "Memberships": "gym.bookings.memberships",
       "None of 14": "{value}",
@@ -711,7 +725,7 @@
       "9:30 am · Mobility": "{title}",
       "Check-in opens 3:30 pm": "{line}",
       "Classes": "gym.bookings.classes",
-      "Today": "gym.timetable.title",
+      "Today": "gym.today.title",
       "Wed 9 Dec": "{line}",
       "Wed 9 Dec · 2 on the waitlist": "{line}"
     },
@@ -738,7 +752,7 @@
       "Rosa Delgado · check-in opens 2:30 pm": "{line}",
       "Tess Walker · check-in opens 3:30 pm": "{line}",
       "Tess Walker · check-in opens 5:30 pm": "{line}",
-      "Today": "gym.timetable.title"
+      "Today": "gym.today.title"
     },
     "Bookings / Today, the owner": {
       "4": "{count}",
@@ -758,7 +772,7 @@
       "Tess Walker · 2 on the waitlist": "{line}",
       "Thu 10 Dec, 4:30 pm · SPT - Lift & Build": "{title}",
       "Thu 10 Dec, 6:30 pm · Mobility": "{title}",
-      "Today": "gym.timetable.title",
+      "Today": "gym.today.title",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / Training · Ghetto Movement": {
@@ -795,9 +809,13 @@
       "This week": "gym.bookings.thisWeek",
       "Wed 9 Dec · Pull and push": "{title}"
     },
+    "Components / Check-in code": {
+      "482 915": "{code}",
+      "New code in 18 seconds": "gym.app.newCodeIn: New code in {seconds} seconds"
+    },
     "Components / CheckInCode": {
       "482 915": "{code}",
-      "New code in 18 seconds": "gym.app.newCodeIn"
+      "New code in 18 seconds": "gym.app.newCodeIn: New code in {seconds} seconds"
     },
     "Components / Class sheet": {
       "2": "{count}",
@@ -913,7 +931,9 @@
       "5:30 pm · Handstands": "{title}",
       "60 min · Kai Mercer": "{lengthAndCoach}",
       "60 min · Tess Walker": "{lengthAndCoach}",
+      "Cancel booking": "gym.app.booking.cancel",
       "Coming up": "{day}",
+      "Leave the waitlist": "gym.app.class.leaveWaitlist",
       "My bookings": "gym.website.myBookings",
       "Nina Kowalski · The Athlete": "{summary}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
@@ -926,7 +946,9 @@
       "5:30 pm · Handstands": "{title}",
       "60 min · Kai Mercer": "{lengthAndCoach}",
       "60 min · Tess Walker": "{lengthAndCoach}",
+      "Cancel booking": "gym.app.booking.cancel",
       "Coming up": "{day}",
+      "Leave the waitlist": "gym.app.class.leaveWaitlist",
       "My bookings": "gym.website.myBookings",
       "Nina Kowalski · The Athlete": "{summary}",
       "Thu 10 Dec, 6:00 am · Bodyweight": "{title}",
@@ -1027,7 +1049,7 @@
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "Check someone in": "gym.door.checkSomeoneIn",
       "Door": "gym.shell.menu.door",
       "Elena Marchetti-Fitzgerald": "{title}",
@@ -1051,7 +1073,7 @@
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "Check someone in": "gym.door.checkSomeoneIn",
       "Door": "gym.shell.menu.door",
       "Elena Marchetti-Fitzgerald": "{title}",
@@ -1075,7 +1097,7 @@
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "Classes": "gym.door.classes",
       "Elena Marchetti-Fitzgerald": "{title}",
       "Farid Haddad": "{title}",
@@ -1097,7 +1119,7 @@
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "Classes": "gym.door.classes",
       "Elena Marchetti-Fitzgerald": "{title}",
       "Farid Haddad": "{title}",
@@ -1131,7 +1153,9 @@
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
+      "Booked into 5:30 pm Handstands": "{line}",
+      "Check in Noah Petrovic": "gym.door.checkInNamed: Check in {name}",
       "Check someone in": "gym.door.checkSomeoneIn",
       "Door": "gym.shell.menu.door",
       "Elena Marchetti-Fitzgerald": "{title}",
@@ -1141,10 +1165,15 @@
       "Mei-Ling Zhou": "{title}",
       "Membership paused until Mon 14 Dec": "{line}",
       "Nina Kowalski": "{title}",
+      "Noah Petrovic": "{title}",
+      "Nora Lindqvist": "{title}",
       "Not booked into a class today": "{line}",
+      "Nothing booked today · 1 of 2 classes left this week": "{line}",
       "Open gym": "{line}",
       "Sofia Bianchi": "{title}",
+      "The Athlete": "{fact1}",
       "The Master": "{fact1}",
+      "The Mover": "{fact1}",
       "Tom Ferreira": "{title}"
     },
     "Front desk and the door / Check-in PIN": {
@@ -1225,7 +1254,7 @@
       "No signal. Your code needs signal. Give your name and PIN at the door.": "gym.door.noSignalYourCodeNeedsSignal"
     },
     "Front desk and the door / Nobody in yet": {
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "Check someone in": "gym.door.checkSomeoneIn",
       "Door": "gym.shell.menu.door",
       "Home": "gym.shell.menu.home",
@@ -1239,7 +1268,7 @@
       "Home": "gym.shell.menu.home",
       "Mei-Ling Zhou": "{title}",
       "Nina Kowalski is in": "gym.door.isIn",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "Tom Ferreira": "{title}"
@@ -1249,7 +1278,7 @@
       "Aroha Ngata": "{title}",
       "Classes": "gym.door.classes",
       "Mei-Ling Zhou": "{title}",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "Tom Ferreira": "{title}"
@@ -1260,7 +1289,7 @@
       "Check someone in by name": "gym.door.checkSomeoneInByName",
       "Classes": "gym.door.classes",
       "Mei-Ling Zhou": "{title}",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "The camera is off": "gym.door.theCameraIsOff",
@@ -1272,7 +1301,7 @@
       "Classes": "gym.door.classes",
       "Mei-Ling Zhou": "{title}",
       "Not found": "gym.door.notFound",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "The code has changed. Ask to see it again.": "gym.door.codeChanged",
@@ -1285,7 +1314,7 @@
       "Classes": "gym.door.classes",
       "Mei-Ling Zhou": "{title}",
       "Nina Kowalski is in": "gym.door.isIn",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "Tom Ferreira": "{title}"
@@ -1297,7 +1326,7 @@
       "Mei-Ling Zhou": "{title}",
       "No signal": "gym.door.noSignal",
       "Nobody can be checked in until it is back.": "gym.door.noSignalDetail",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "Tom Ferreira": "{title}"
@@ -1310,7 +1339,7 @@
       "Mei-Ling Zhou": "{title}",
       "Membership paused until Mon 14 Dec.": "{summary}",
       "Open his membership": "gym.door.openMembership",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "Tom Ferreira": "{title}"
@@ -1318,25 +1347,27 @@
     "Front desk and the door / Someone to see, opened": {
       "2": "{count}",
       "6": "{count}",
+      "21 Day Reset": "{fact1}",
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "5:30 pm Handstands · 2 places left": "{value}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "At the tablet 5:19 pm": "{summary}",
+      "Book into Handstands and check in": "gym.door.bookIntoAndCheckIn: Book into {className} and check in",
       "Check someone in": "gym.door.checkSomeoneIn",
       "Door": "gym.shell.menu.door",
       "Elena Marchetti-Fitzgerald": "{title}",
       "Farid Haddad": "{title}",
+      "Hamish Doyle": "{title}",
       "Home": "gym.shell.menu.home",
       "Mei-Ling Zhou": "{title}",
       "Membership": "gym.door.membership",
+      "Membership paused until Mon 14 Dec": "{line}",
       "Nina Kowalski": "{title}",
-      "Not booked into a class today": "{value}",
       "Open gym": "{line}",
-      "Sofia Bianchi": "{personName}",
       "Starting next": "gym.door.startingNext",
-      "The Athlete": "{membershipName}",
+      "The Master": "{fact1}",
       "Tom Ferreira": "{title}",
       "Why": "gym.door.why"
     },
@@ -1404,7 +1435,7 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Mon 30 Nov, $65.00": "{value}",
       "Mon 7 Dec, $65.00: card declined. Tried twice.": "{value}",
       "Next try": "gym.memberships.nextTry",
@@ -1442,7 +1473,7 @@
     },
     "Memberships / Cancel membership": {
       "4 of $65.00": "{value}",
-      "4 weeks' notice": "gym.memberships.notice",
+      "4 weeks' notice": "gym.memberships.notice: {weeks} weeks' notice",
       "@Native / Tab: Account": "gym.app.tab.account",
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
@@ -1463,6 +1494,7 @@
     },
     "Memberships / Cancel membership · 430 by 932": {
       "4 of $65.00": "{value}",
+      "4 weeks' notice": "gym.memberships.notice: {weeks} weeks' notice",
       "@Native / Tab: Account": "gym.app.tab.account",
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
@@ -1479,7 +1511,7 @@
     },
     "Memberships / Cancel membership · phone": {
       "4 of $65.00": "{value}",
-      "4 weeks' notice": "gym.memberships.notice",
+      "4 weeks' notice": "gym.memberships.notice: {weeks} weeks' notice",
       "Bookings after Tue 5 Jan": "gym.memberships.bookingsAfter",
       "Cancel membership": "gym.memberships.cancelMembership",
       "Cancelled": "{value}",
@@ -1493,18 +1525,19 @@
     "Memberships / End a membership": {
       "1": "{count}",
       "2": "{count}",
+      "After 4 weeks' notice": "gym.memberships.afterNotice: After {weeks} weeks' notice",
       "Callum Reid": "{title}",
       "Card declined Mon 7 Dec, tried twice. Next try Thu 10 Dec.": "{line}",
       "Classes": "gym.memberships.classes",
       "Dimitra Papadakis": "{title}",
-      "End Dimitra Papadakis's membership": "gym.memberships.endMembershipOf",
+      "End Dimitra Papadakis's membership": "gym.memberships.endMembershipOf: End {name}'s membership",
       "Farid Haddad": "{title}",
       "Gave 4 weeks' notice today. Last day Tue 5 Jan.": "{line}",
       "Gave notice Mon 23 Nov. Last day Mon 21 Dec.": "{line}",
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Notice given": "gym.memberships.noticeGiven",
       "She can change her mind until": "gym.memberships.canChangeMindUntil",
       "Sign someone up": "gym.memberships.signSomeoneUp",
@@ -1513,9 +1546,9 @@
       "Today, Tue 8 Dec": "{value}"
     },
     "Memberships / End a membership · phone": {
-      "After 4 weeks' notice": "{title}",
+      "After 4 weeks' notice": "gym.memberships.afterNotice: After {weeks} weeks' notice",
       "Cancel": "gym.memberships.cancel",
-      "End her membership": "gym.timetable.title",
+      "End her membership": "gym.memberships.endMembershipTitle",
       "End on Tue 5 Jan": "gym.memberships.endOn",
       "Last day Tue 5 Jan. 4 more payments of $45.00.": "{line}",
       "Members": "gym.memberships.members",
@@ -1559,7 +1592,7 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Sign someone up": "gym.memberships.signSomeoneUp",
       "The Athlete": "{fact1}"
     },
@@ -1576,7 +1609,7 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Sign someone up": "gym.memberships.signSomeoneUp",
       "The Athlete": "{fact1}"
     },
@@ -1592,7 +1625,7 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "The Athlete": "{fact1}"
     },
     "Memberships / Memberships · phone · dark": {
@@ -1607,7 +1640,7 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "The Athlete": "{fact1}"
     },
     "Memberships / My membership": {
@@ -1709,7 +1742,7 @@
       "Classes": "gym.memberships.classes",
       "Every payment went through, and no one is leaving or paused": "gym.memberships.allPaid",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Sign someone up": "gym.memberships.signSomeoneUp"
     },
     "Memberships / Pause": {
@@ -1727,7 +1760,7 @@
       "Next payment": "gym.memberships.nextPayment",
       "None": "{value}",
       "Pause": "gym.memberships.pause",
-      "Pause for 4 weeks": "gym.memberships.pauseFor",
+      "Pause for 4 weeks": "gym.memberships.pauseFor: Pause for {weeks} weeks",
       "Payments while paused": "gym.memberships.paymentsWhilePaused",
       "The Athlete": "{membershipName}"
     },
@@ -1746,14 +1779,17 @@
       "Gave 4 weeks' notice today. Last day Tue 5 Jan.": "{line}",
       "Gave notice Mon 23 Nov. Last day Mon 21 Dec.": "{line}",
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
+      "Knee surgery, back when her physio clears her": "{reason}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Mon 11 Jan, $45.00": "{value}",
       "Next payment": "gym.memberships.nextPayment",
       "None": "{value}",
-      "Pause Imogen Brandt": "gym.memberships.pauseMember",
+      "Pause Imogen Brandt": "gym.memberships.pauseMember: Pause {name}",
+      "Pause for 4 weeks": "gym.memberships.pauseFor: Pause for {weeks} weeks",
       "Payments while paused": "gym.memberships.paymentsWhilePaused",
+      "Reason": "gym.memberships.reason",
       "Sign someone up": "gym.memberships.signSomeoneUp",
       "The Athlete": "{fact1}",
       "The Mover · $45 a week": "{summary}"
@@ -1761,7 +1797,7 @@
     "Memberships / Pause, too long": {
       "1": "{count}",
       "2": "{count}",
-      "8 weeks is the longest. Back by Mon 8 Feb.": "gym.memberships.pauseTooLong",
+      "8 weeks is the longest. Back by Mon 8 Feb.": "gym.memberships.pauseTooLong: {weeks} weeks is the longest. Back by {day}.",
       "Back": "gym.memberships.back",
       "Callum Reid": "{title}",
       "Card declined Mon 7 Dec, tried twice. Next try Thu 10 Dec.": "{line}",
@@ -1772,10 +1808,12 @@
       "Gave 4 weeks' notice today. Last day Tue 5 Jan.": "{line}",
       "Gave notice Mon 23 Nov. Last day Mon 21 Dec.": "{line}",
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
+      "Knee surgery, back when her physio clears her": "{reason}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
-      "Pause Imogen Brandt": "gym.memberships.pauseMember",
+      "Memberships": "gym.memberships.title",
+      "Pause Imogen Brandt": "gym.memberships.pauseMember: Pause {name}",
+      "Reason": "gym.memberships.reason",
       "Sign someone up": "gym.memberships.signSomeoneUp",
       "The Athlete": "{fact1}",
       "The Mover · $45 a week": "{summary}"
@@ -1809,7 +1847,8 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
+      "Send the link to nora.lindqvist@example.com": "gym.memberships.sendLinkTo: Send the link to {email}",
       "Sign someone up": "gym.memberships.signSomeoneUp"
     },
     "Programs / A class session · 320 by 568": {
@@ -1833,7 +1872,7 @@
       "Handstand line": "{exerciseName}",
       "Handstands": "{className}",
       "Hollow body hold": "{exerciseName}",
-      "Move up to Kick-up": "gym.programs.moveUpTo",
+      "Move up to Kick-up": "gym.programs.moveUpTo: Move up to {levelName}",
       "Progression": "gym.programs.progression",
       "Training": "gym.programs.training",
       "Wrists and shoulders": "{exerciseName}",
@@ -1860,7 +1899,7 @@
       "Handstand line": "{exerciseName}",
       "Handstands": "{className}",
       "Hollow body hold": "{exerciseName}",
-      "Move up to Kick-up": "gym.programs.moveUpTo",
+      "Move up to Kick-up": "gym.programs.moveUpTo: Move up to {levelName}",
       "Progression": "gym.programs.progression",
       "Training": "gym.programs.training",
       "Wrists and shoulders": "{exerciseName}",
@@ -1887,7 +1926,7 @@
       "Handstand line": "{exerciseName}",
       "Handstands": "{className}",
       "Hollow body hold": "{exerciseName}",
-      "Move up to Kick-up": "gym.programs.moveUpTo",
+      "Move up to Kick-up": "gym.programs.moveUpTo: Move up to {levelName}",
       "Progression": "gym.programs.progression",
       "Today 5:30 pm · Kai Mercer · week 6 of term 4": "{line}",
       "Training": "gym.programs.training",
@@ -3863,7 +3902,7 @@
       "Delete for good": "gym.photos.deleteForGood",
       "Delete this photo?": "gym.photos.deleteThisPhoto",
       "Deletes it from Nina’s photos for good. There is no Trash.": "gym.photos.deletesForGood",
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Keep": "gym.photos.keep",
       "Members": "gym.photos.members"
@@ -3872,13 +3911,13 @@
       "Delete for good": "gym.photos.deleteForGood",
       "Delete this photo?": "gym.photos.deleteThisPhoto",
       "Deletes it from Nina’s photos for good. There is no Trash.": "gym.photos.deletesForGood",
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Keep": "gym.photos.keep",
       "Members": "gym.photos.members"
     },
     "Programs / Coach, no signal": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "No signal": "gym.photos.noSignal",
@@ -3886,7 +3925,7 @@
       "The camera will not take or send a photo. Nothing is kept on this phone.": "gym.photos.noSignalDetail"
     },
     "Programs / Coach, no signal · dark": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "No signal": "gym.photos.noSignal",
@@ -3906,7 +3945,7 @@
     "Programs / Coach, photo sent": {
       "Delete, wrong shot": "gym.photos.deleteWrongShot",
       "Done": "gym.photos.done",
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sent to Nina’s photos": "gym.photos.sentTo",
@@ -3915,7 +3954,7 @@
     "Programs / Coach, photo sent · dark": {
       "Delete, wrong shot": "gym.photos.deleteWrongShot",
       "Done": "gym.photos.done",
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sent to Nina’s photos": "gym.photos.sentTo",
@@ -3942,26 +3981,26 @@
       "Week 6 · Mon 7 Dec · she took it": "{week}"
     },
     "Programs / Coach, sending": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sending to Nina’s photos": "gym.photos.sendingTo"
     },
     "Programs / Coach, sending · dark": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Sending to Nina’s photos": "gym.photos.sendingTo"
     },
     "Programs / Coach, storage full": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Not sent. The gym’s storage is full": "gym.photos.storageFull",
       "The photo was not kept. Nothing is on this phone.": "gym.photos.notKept"
     },
     "Programs / Coach, storage full · dark": {
-      "For Nina Kowalski": "gym.photos.forMember",
+      "For Nina Kowalski": "gym.photos.forMember: For {clientName}",
       "Front split, photo": "{title}",
       "Members": "gym.photos.members",
       "Not sent. The gym’s storage is full": "gym.photos.storageFull",
@@ -6633,7 +6672,7 @@
       "Wall walk": "{exerciseName}",
       "Warm-up": "gym.training.warmUp",
       "Wrists and shoulders": "{exerciseName}",
-      "You are booked. Log from 5:30 pm.": "gym.training.youAreBookedLogFrom"
+      "You are booked. Log from 5:30 pm.": "gym.training.youAreBookedLogFrom: You are booked. Log from {time}."
     },
     "Today's training / A client with no program": {
       "Assign a program": "gym.training.assignAProgram",
@@ -6827,10 +6866,10 @@
       "Last time 4 × 5 @ 65 kg": "{status}",
       "Last time 6, 6, 5": "{status}",
       "Lower strength and handstand line": "{sessionName}",
-      "Ring row with feet raised on a 60 cm box, 5 second lower": "{title}",
+      "Ring row with feet raised on a 60 cm box, 5 second lower": "{exerciseName}",
       "Romanian deadlift": "{exerciseName}",
       "Rower sprint": "{exerciseName}",
-      "Slow lowers. Leave two reps in the tank.": "gym.training.slowLowersLeaveTwoRepsIn",
+      "Slow lowers. Leave two reps in the tank.": "{note}",
       "Start": "gym.training.start",
       "Training": "gym.training.training",
       "Week 6 · from Tess Walker": "{line}"
@@ -6844,7 +6883,7 @@
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
       "Not saved": "{mark}",
-      "Save set 3 again": "gym.training.saveSetAgain",
+      "Save set 3 again": "gym.session.saveSetAgain: Save set {n} again",
       "Session": "gym.training.session"
     },
     "Today's training / A timed set": {
@@ -6861,7 +6900,7 @@
       "Session": "gym.training.session",
       "Set 1": "{title}",
       "Set 2": "{title}",
-      "Set 2 of 3": "gym.training.set",
+      "Set 2 of 3": "gym.session.setOf: Set {n} of {total}",
       "Set 3": "{title}",
       "Start": "gym.training.start"
     },
@@ -6872,7 +6911,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Cancel": "gym.training.cancel",
       "Chest-to-wall handstand": "{exerciseName}",
-      "Get ready. Set 2 of 3.": "gym.training.getReadySet",
+      "Get ready. Set 2 of 3.": "gym.session.getReady: Get ready. Set {n} of {total}.",
       "Session": "gym.training.session"
     },
     "Today's training / A timed set, running": {
@@ -6883,7 +6922,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Chest-to-wall handstand": "{exerciseName}",
       "Session": "gym.training.session",
-      "Set 2 of 3. Hold for 30 s.": "gym.training.set",
+      "Set 2 of 3. Hold for 30 s.": "gym.session.hold: Set {n} of {total}. Hold for {seconds} s.",
       "Stop": "gym.training.stop"
     },
     "Today's training / Change a set": {
@@ -6895,7 +6934,7 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
-      "Save set 3": "gym.training.saveSet",
+      "Save set 3": "gym.session.saveSet: Save set {n}",
       "Set 3": "{setTitle}"
     },
     "Today's training / Correct a set": {
@@ -6904,8 +6943,9 @@
       "@Native / Tab: Classes": "gym.app.tab.classes",
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat, set 4": "{setTitle}",
+      "Mon 30 Nov": "{day}",
       "Remove this set": "gym.training.removeThisSet",
-      "Save set 4": "gym.training.saveSet"
+      "Save set 4": "gym.session.saveSet: Save set {n}"
     },
     "Today's training / Finishing with sets not done": {
       "19 of 22 sets done · 43 min": "{line}",
@@ -6945,22 +6985,25 @@
     },
     "Today's training / Log a set for a client": {
       "4": "{count}",
+      "5": "{reps}",
+      "8": "{rpe}",
       "4 @ 67.5 kg · RPE 8": "{fact1}",
       "5 @ 65 kg, Mon 30 Nov": "{value}",
       "5 @ 67.5 kg": "{fact1}",
       "5 reps @ 67.5 kg": "{value}",
-      "67.5": "{value}",
+      "67.5": "{load}",
       "A1 Back squat · 4 × 5 @ 67.5 kg": "{label}",
       "B1 Romanian deadlift · 3 × 8 @ 60 kg": "{label}",
       "B2 Chest-to-wall handstand · 3 × 30 s hold": "{label}",
       "Back squat, set 4": "{setTitle}",
       "Classes": "gym.training.classes",
-      "For Nina Kowalski": "gym.training.forMember",
+      "For Nina Kowalski": "gym.coach.forClient: For {clientName}",
       "Last time": "gym.training.lastTime",
       "Last time 24 s": "{line}",
       "Last time 28 s": "{line}",
       "Last time 30 s": "{line}",
-      "Load": "gym.training.load",
+      "Load": "gym.coach.log.load",
+      "Log set 4": "gym.coach.logSet: Log set {n}",
       "Logged by Tess Walker": "{value}",
       "Lower strength and handstand line": "{sessionName}",
       "Mark done": "gym.training.markDone",
@@ -6968,31 +7011,33 @@
       "Nina Kowalski": "{clientName}",
       "Nina Kowalski · today": "{summary}",
       "Planned": "gym.training.planned",
-      "RPE": "gym.training.rpe",
-      "Reps": "gym.training.reps",
+      "RPE": "gym.coach.log.rpe",
+      "Reps": "gym.coach.log.reps",
       "Set 1": "{title}",
       "Set 2": "{title}",
       "Set 3": "{title}",
       "Set 4": "{title}",
-      "Shown to Nina as": "gym.training.shownAs"
+      "Shown to Nina as": "gym.coach.shownTo: Shown to {firstName} as"
     },
     "Today's training / Log a set for a client · phone": {
+      "5": "{reps}",
+      "8": "{rpe}",
       "5 @ 65 kg, Mon 30 Nov": "{value}",
       "5 reps @ 67.5 kg": "{value}",
-      "67.5": "{value}",
+      "67.5": "{load}",
       "Back squat, set 4": "{setTitle}",
       "Cancel": "gym.training.cancel",
-      "For Nina Kowalski": "gym.training.forMember",
+      "For Nina Kowalski": "gym.coach.forClient: For {clientName}",
       "Last time": "gym.training.lastTime",
-      "Load": "gym.training.load",
-      "Log set 4": "gym.training.logSet",
+      "Load": "gym.coach.log.load",
+      "Log set 4": "gym.coach.logSet: Log set {n}",
       "Logged by Tess Walker": "{value}",
       "Lower strength and handstand line": "{sessionName}",
       "Members": "gym.training.members",
       "Planned": "gym.training.planned",
-      "RPE": "gym.training.rpe",
-      "Reps": "gym.training.reps",
-      "Shown to Nina as": "gym.training.shownAs"
+      "RPE": "gym.coach.log.rpe",
+      "Reps": "gym.coach.log.reps",
+      "Shown to Nina as": "gym.coach.shownTo: Shown to {firstName} as"
     },
     "Today's training / Logging sets": {
       "2 of 22 sets done": "{line}",
@@ -7003,7 +7048,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
-      "Next: Romanian deadlift": "gym.training.next",
+      "Next: Romanian deadlift": "gym.session.next: Next: {exerciseName}",
       "Session": "gym.training.session"
     },
     "Today's training / Logging sets · 320 by 568": {
@@ -7015,7 +7060,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
-      "Next: Romanian deadlift": "gym.training.next",
+      "Next: Romanian deadlift": "gym.session.next: Next: {exerciseName}",
       "Session": "gym.training.session"
     },
     "Today's training / Logging, no signal": {
@@ -7027,8 +7072,8 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
-      "Next: Romanian deadlift": "gym.training.next",
-      "No signal. 3 sets are on this phone and send when it is back.": "gym.training.noSignal",
+      "Next: Romanian deadlift": "gym.session.next: Next: {exerciseName}",
+      "No signal. 3 sets are on this phone and send when it is back.": "gym.session.noSignal: No signal. {count} sets are on this phone and send when it is back.",
       "Session": "gym.training.session"
     },
     "Today's training / No training yet": {
@@ -7092,7 +7137,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
-      "Rest. Set 4 of 4 is next.": "gym.training.restSet",
+      "Rest. Set 4 of 4 is next.": "gym.session.restNext: Rest. Set {n} of {total} is next.",
       "Session": "gym.training.session",
       "Skip the rest": "gym.training.skipTheRest"
     },
@@ -7105,7 +7150,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Back squat": "{exerciseName}",
       "Last time 5 @ 65 kg": "{detail}",
-      "Rest. Set 4 of 4 is next.": "gym.training.restSet",
+      "Rest. Set 4 of 4 is next.": "gym.session.restNext: Rest. Set {n} of {total} is next.",
       "Session": "gym.training.session",
       "Skip the rest": "gym.training.skipTheRest"
     },
@@ -7121,7 +7166,7 @@
       "@Native / Tab: Training": "gym.app.tab.training",
       "Class · Kai Mercer": "{detail}",
       "Heaviest 5, back squat": "{label}",
-      "Longest hold, chest to wall": "gym.training.longestHold",
+      "Longest hold, chest to wall": "{label}",
       "Lower strength and handstand line": "{sessionName}",
       "Next": "gym.training.next",
       "Sets": "gym.training.sets",
@@ -7187,8 +7232,13 @@
       " / Today, the owner / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row / words / meta\nKai Mercer": "{line}",
       " / Today, the owner / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row / words / meta\nTess Walker": "{line}"
     },
-    "Front desk and the door / Check someone in": {
-      " / Check someone in / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row\nThe Athlete": "{fact1}"
+    "Front desk and the door / Someone to see, opened": {
+      " / Someone to see, opened / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row\nThe Athlete": "{fact1}",
+      " / Someone to see, opened / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row / words\nSofia Bianchi": "{title}",
+      " / Someone to see, opened / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row / words / meta\nNot booked into a class today": "{line}",
+      " / Someone to see, opened / Sheet / content / DetailItem\nNot booked into a class today": "{value}",
+      " / Someone to see, opened / Sheet / content / DetailItem\nThe Athlete": "{membershipName}",
+      " / Someone to see, opened / Sheet / header\nSofia Bianchi": "{personName}"
     },
     "Memberships / End a membership · phone": {
       " / End a membership · phone / Gym shell / Shell / page / body / content / OptionCard / words\nToday": "{title}"
