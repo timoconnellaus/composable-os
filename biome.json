@@ -90,6 +90,7 @@
         "packs/memberships/blocks/memberships-mine/**",
         "packs/memberships/blocks/memberships-staff-holdings/**",
         "packs/jobs/blocks/jobs-parts/**",
+        "packs/jobs/blocks/jobs-schedule/**",
         "packs/rostering/blocks/rostering-week/**",
         "packs/rostering/blocks/rostering-my-shifts/**",
         "packs/rostering/blocks/rostering-offers/**",
@@ -117,7 +118,8 @@
         "packs/knowledge/blocks/knowledge-help-page/**",
         "apps/screens/src/**",
         "apps/screens/previews/**",
-        "apps/screens/parts/**"
+        "apps/screens/parts/**",
+        "apps/screens/waiting/**"
       ],
       "linter": { "rules": { "correctness": { "noReactNativeRawText": "off" } } }
     },

@@ -195,13 +195,19 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "9723a9cd762c0d09"
+    "fingerprint": "8e06763e98547e00"
   },
   "jobs-parts": {
     "skin": "web",
     "width": 640,
     "height": 350,
-    "fingerprint": "f3c8023f19161004"
+    "fingerprint": "4d9ee481239779b8"
+  },
+  "jobs-schedule": {
+    "skin": "web",
+    "width": 1280,
+    "height": 923,
+    "fingerprint": "be26d8ac60f4c25e"
   },
   "knowledge-help-centre": {
     "skin": "web",

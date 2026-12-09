@@ -20,6 +20,16 @@
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-home/home-view.tsx#TeamHomeView",
       "fixture": "apps/screens/previews/frames/rostering-home.ts"
+    },
+    "jobs-schedule-day": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/jobs/blocks/jobs-schedule/day-view.tsx#DayByVanView",
+      "fixture": "apps/screens/previews/frames/jobs-schedule-day.tsx"
+    },
+    "jobs-text-not-sent": {
+      "file": "design/apps/trade.figcraft",
+      "view": "apps/screens/waiting/jobs/text-not-sent.tsx#TextNotSentView",
+      "fixture": "apps/screens/waiting/jobs/text-not-sent.fixture.ts"
     }
   },
   "frames": [
@@ -99,6 +109,21 @@
       "screen": "rostering-home",
       "state": "mainPhone",
       "theme": "dark"
+    },
+    {
+      "id": "64881",
+      "screen": "jobs-schedule-day",
+      "state": "main"
+    },
+    {
+      "id": "65955",
+      "screen": "jobs-schedule-day",
+      "state": "mainPhone"
+    },
+    {
+      "id": "75941",
+      "screen": "jobs-text-not-sent",
+      "state": "main"
     }
   ]
 }

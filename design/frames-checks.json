@@ -1,4 +1,7 @@
 {
   "$comment": "Frames a code screen draws otherwise on purpose, each with why (design/tools/frames.mjs counts them apart), as parts-checks.json's intended. One line a frame, sorted by id.",
-  "intended": {}
+  "intended": {
+    "64881": "Day by van: the visits are the roster's crew places; the vans, drives, breaks, arrival windows and notes the design draws wait for runs (Plan the day)",
+    "65955": "Day by van on a phone: as 64881 (vans, drives, breaks and windows wait for runs)"
+  }
 }

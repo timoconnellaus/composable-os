@@ -1,0 +1,13 @@
+{
+  "name": "jobs-schedule",
+  "pack": "jobs",
+  "skin": "web",
+  "operations": ["x.rostering.me", "x.rostering.week"],
+  "files": ["day.tsx", "day-view.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-field", "ui-page-layout", "ui-schedule", "ui-toggle-group"],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-jobs": "*",
+    "@composable-os/pack-rostering": "*"
+  }
+}
