@@ -73,6 +73,12 @@ cast and the model are in [`README.md`](README.md); the options are in [`OPTIONS
 56. What should the Jobs slice's Home show first? It shows new work orders, approvals not answered, tenants not answering, job reports and invoices to send, and overdue invoices. (`jobs-home`)
 57. Does a paid invoice need anything done to it, such as a receipt sent again? The design shows the invoice and what happened, with no button. (`paid-invoices`)
 58. The Team slice's Home shows time off to answer, timesheets to approve and who is away. Is that what the office looks for about the team each morning? (`team-home`)
+59. Is a shift one line a day for each person (start, finish, the van or place), with the break taken off the paid hours? The roster shows 7 am to 3:30 pm as 8 h. (`team-roster`)
+60. Does the office approve timesheets once a week before a pay run, and is "differs from the roster" what it checks? Time sorts the week's timesheets into longer than rostered, shorter, and as rostered. (`team-time`)
+61. Do Jo Marsh's own hours go through a timesheet? The design gives timesheets to the 5 people paid by the hour and leaves Jo out. (`team-time`)
+62. Is TAFE, the Christmas close and sick leave kept in the same list as annual leave? Time off shows them together, and only annual leave is asked for and answered. (`team-time-off`)
+63. When time off is approved for a day with visits booked, do the visits go back to Visits to arrange? The design says so in the undo message. (`team-time-off`)
+64. Are a type of work's licence, usual length and price basis what the office sets for it? And is a stock place a van or the warehouse with one person who answers for it? (`jobs-settings`, `stock-settings`)
 
 ## Invented for the pictures
 

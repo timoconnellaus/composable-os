@@ -214,6 +214,33 @@ screen has a desktop picture and a phone one. The cast and the model the picture
 
 **Picked: A.** A count made without seeing the recorded number is the count that can be trusted. B invites ticking through the list.
 
+### The roster (page Scheduling, section "Roster")
+
+| Option | What it is | Pictures |
+| --- | --- | --- |
+| A (picked) | The week, one row per person, one shift in each day | [desktop](scheduling/team-roster-roster-week.png), [phone](scheduling/team-roster-roster-week-phone.png) |
+| B | One day at a time: who is on, where and for how long | [desktop](scheduling/team-roster-b-one-day-at-a-time-who-is-on-and-where.png), [phone](scheduling/team-roster-b-one-day-at-a-time-who-is-on-and-where-phone.png) |
+
+**Picked: A.** It is the Schedule's week, so the office reads both the same way, and a gap in a van shows as a hole in a row. B answers only "who is on today", which the Team slice's Home already says.
+
+### Timesheets (page Scheduling, section "Time")
+
+| Option | What it is | Pictures |
+| --- | --- | --- |
+| A (picked) | The week's timesheets by how they differ from the roster | [desktop](scheduling/team-time-timesheets.png), [phone](scheduling/team-time-timesheets-phone.png) |
+| B | The week as a grid, one row per person, each day's times | [desktop](scheduling/team-time-b-the-week-as-a-grid-one-row-per-person.png), [phone](scheduling/team-time-b-the-week-as-a-grid-one-row-per-person-phone.png) |
+
+**Picked: A.** Approving is checking the ones that differ: longer than rostered first, then shorter, and the ones as rostered last. B shows every day at once and leaves the office to find the difference; its days are what a timesheet opens to in A.
+
+### Time off (page Scheduling, section "Time off")
+
+| Option | What it is | Pictures |
+| --- | --- | --- |
+| A (picked) | Time off by whether it is answered: to answer, coming up, the last 30 days | [desktop](scheduling/team-time-off-time-off.png), [phone](scheduling/team-time-off-time-off-phone.png) |
+| B | Every absence in date order, month by month | [desktop](scheduling/team-time-off-b-every-absence-in-date-order-month-by-month.png), [phone](scheduling/team-time-off-b-every-absence-in-date-order-month-by-month-phone.png) |
+
+**Picked: A.** The one thing to do is answer a request, and it is first. A request opens to what approving it costs: the leave left, the shift, the visits booked that day.
+
 ## Screens with no options
 
 - The Stock slice's Home (page Stock, section "Stock", page Home): [desktop](stock/stock-stock-home.png), [phone](stock/stock-stock-home-phone.png).
@@ -221,6 +248,6 @@ screen has a desktop picture and a phone one. The cast and the model the picture
 - The Jobs slice's Home and the Team slice's Home (pages Real estate work and Scheduling), drawn as the Stock slice's Home is: [Jobs](real-estate-work/jobs-home-jobs-home.png), [phone](real-estate-work/jobs-home-jobs-home-phone.png), [Team](scheduling/team-home-team-home.png), [phone](scheduling/team-home-team-home-phone.png).
 - Customer jobs, drawn as the list of work orders is (option A, picked): [desktop](real-estate-work/customer-jobs-customer-jobs.png), [phone](real-estate-work/customer-jobs-customer-jobs-phone.png).
 - Paid invoices, drawn as invoices to send and unpaid invoices are (option A, picked): [desktop](real-estate-work/paid-invoices-paid-invoices-one-open.png), [phone](real-estate-work/paid-invoices-paid-invoices-phone.png).
-- Jobs settings and Stock settings, the set-up page (U36), a named pattern: [Jobs](real-estate-work/jobs-settings-jobs-settings.png), [phone](real-estate-work/jobs-settings-jobs-settings-phone.png), [Stock](stock/stock-settings-stock-settings.png), [phone](stock/stock-settings-stock-settings-phone.png).
+- Jobs settings and Stock settings, the set-up page (U36), a named pattern, each ending in its list (types of work, stock places) drawn as the queue's rows are: [Jobs](real-estate-work/jobs-settings-jobs-settings.png), [phone](real-estate-work/jobs-settings-jobs-settings-phone.png), [Stock](stock/stock-settings-stock-settings.png), [phone](stock/stock-settings-stock-settings-phone.png).
 - Each office flow's main state in dark: the pictures ending `-dark.png` and `-dark-phone.png`.
 - Each flow's states (an opened item, a sheet, a refusal, an undo, an empty list) are the other pictures in its folder.

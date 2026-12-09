@@ -58,6 +58,18 @@ A work order can carry its own limit, lower or higher than the agency's.
 - 6 invoices paid since 1 November, $1,544.40.
 - 4 customer jobs: 1 not contacted, 1 booked, 2 done and ready to invoice.
 - The team worked 190 h last week, 6 h of it overtime; 5 timesheets to approve, 1 day off asked for.
+- Roster, week of Mon 7 Dec: the three vans 7 am to 3:30 pm (8 h paid, half an hour's break), Pat Marsh
+  7:30 am to 4 pm and a half day Friday, Jo Marsh 8 am to 4:30 pm. 228 h in all; Liam Kelly is at TAFE
+  on Thursday.
+- Timesheets, week to Sun 6 Dec (rostered 186 h): Priya Shah 44 h (Wed to 6 pm, Thu to 5 pm), Sam Okafor
+  42 h (Tue to 5:30 pm), Dale Nguyen 38 h (left 1:30 pm Fri), Liam Kelly 30 h and 8 h at TAFE, Pat Marsh
+  36 h. The pay run is Wed 9 Dec. Jo Marsh has no timesheet.
+- Time off: Dale Nguyen asked on Mon 7 Dec for Fri 18 Dec (annual leave, 12 days left, 5 visits booked
+  for Van 2 that day). Liam Kelly is at TAFE each Thursday to 17 Dec. The business closes Thu 24 Dec to
+  Sun 3 Jan with Sam Okafor on call. Priya Shah has Mon 11 to Fri 15 Jan. Pat Marsh was sick Mon 23 Nov.
+- Types of work: blocked drain, gas appliance service ($198.00 fixed), gas leak, hot water unit
+  replacement (quoted), leaking tap or mixer, toilet repair. Stock places: the Warehouse (Unit 4, 22
+  Carrington Road, Marrickville) and Vans 1 to 3.
 - 50 visits this week, 15 done. 11 today, 4 done.
 - Wednesday: 13 visits in 3 runs, 3 h 15 min of driving.
 - Stock: 17 parts in the Warehouse and 3 vans, 5 below their minimum somewhere. 3 vans to restock,

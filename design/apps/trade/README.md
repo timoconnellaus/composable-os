@@ -37,9 +37,9 @@ app flow's pictures start with `crew-`.
 The 23 older files under `staff/` and `mobile/` hold the same screens and are to be removed once
 the owner has looked at the new file.
 
-Not drawn yet: the Team slice's Roster, Time and Time off (the Rostering pack's screens), and the
-lists on the two settings pages (types of work, stock places), which the set-up page draws as plain
-tables.
+The Team slice's Roster, Time and Time off (the Rostering pack's screens) are on the Scheduling page
+below Team home; their pictures are `scheduling/team-*.png`. Not drawn yet: the forms to add a shift
+and to add time off.
 
 ## The frame: slices
 
