@@ -1,6 +1,7 @@
 // cos-runner's unit tests: the bundle, then the main workerd suite (vitest.config.ts), the
 // products suite (vitest.products.config.ts), the two-client suite (vitest.two-client.config.ts)
-// and the bundle budget. Unsharded, all of them, in that order.
+// and the bundle budget. Unsharded, all of them, in that order. Every suite runs on Postgres
+// (stage 67): `node scripts/postgres.mjs` locally, the service container in CI.
 //
 // With CI's `--shard=i/n` (scripts/ci-unit-shards.mjs) the main suite is split by file across the
 // n shards, and the two other suites, each a few files that a file split could leave some shard
@@ -19,21 +20,14 @@ const extras = [
   [["vitest", "run", "--config", "vitest.products.config.ts", ...rest]],
   [
     ["vitest", "run", "--config", "vitest.two-client.config.ts", ...rest],
-    // The two-client files listed to run on a fleet on Postgres (stage 67 step 10).
-    ["vitest", "run", "--config", "vitest.two-client.postgres.config.ts", ...rest],
     ["node", "scripts/bundle-budget.mjs"],
   ],
 ];
 const shardOf = (j) => ((((j + n - extras.length) % n) + n) % n) + 1;
 
-// The files listed to run on Postgres (vitest.postgres.config.ts, stage 67 step 10), split by the
-// same shard flag as the main suite; left out when files are named. It needs a Postgres:
-// `node scripts/postgres.mjs` locally, the service container in CI.
-const named = rest.some((arg) => !arg.startsWith("-"));
 const runs = [
   ["node", "scripts/bundle.mjs"],
   ["vitest", "run", ...args],
-  ...(named ? [] : [["vitest", "run", "--config", "vitest.postgres.config.ts", ...args]]),
   ...extras.flatMap((cmds, j) => (shardOf(j) === i ? cmds : [])),
 ];
 for (const [cmd, ...cmdArgs] of runs) {

@@ -9,8 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run && vitest run --config vitest.postgres.config.ts",
-    "test:postgres": "vitest run --config vitest.postgres.config.ts"
+    "test": "vitest run"
   },
   "dependencies": {
     "@composable-os/core": "workspace:*",

@@ -1,20 +1,17 @@
-// An app's suite on Postgres (stage 67 step 10), as packages/core runs its own
-// (vitest.postgres.config.ts there): the D1 config's Workers and bindings, with `COS_TEST_DB=postgres`
-// (vitest.ts: a HYPERDRIVE binding to the local Postgres, and postgres-env-db.ts in place of the
-// SQLite migrations), running only the files its list names.
+// An app's Workers suite (stage 67: Postgres the only database), as packages/core runs its own:
+// the app's config (its Workers and bindings, @composable-os/db/testing/vitest's `withClientDb`: a
+// HYPERDRIVE binding to the local Postgres, and postgres-env-db.ts putting each test file's own
+// schema where `env.DB` is), with the Postgres global setup, every file it includes, and its known
+// failures marked.
 //
-// The list (`test/postgres/list.ts` in the app) starts small and honest: a file is listed only when
-// it passes whole on Postgres, but for its known failures, each with what makes it pass (`until`);
-// a known failure runs as `it.fails`, so it turns red the day it passes.
-// COS_POSTGRES_FILES (comma-separated test files, or "all") runs those files instead, with no
-// known failures: how a file is tried before it is listed.
+// A known failure is a case that fails on Postgres until a later step, each with what makes it
+// pass (`until`); it runs as `it.fails`, so it turns red the day it passes.
+// COS_POSTGRES_FILES (comma-separated test files) runs those files only, with no known failures.
 //
-//   const base = await postgresBase(() => import("./vitest.config.ts"));
-//   export default postgresSuite(base, { root: here, list });
-import { dirname, resolve } from "node:path";
+//   export default postgresSuite(config, { root: here, knownFailures });
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ViteUserConfig } from "vitest/config";
-import { POSTGRES_MODE, TEST_DB_VAR } from "./vitest.ts";
 
 /** A case that fails on Postgres until a later step, by its name, with what makes it pass. */
 export interface KnownFailure {
@@ -24,71 +21,38 @@ export interface KnownFailure {
   until: string;
 }
 
-/** The files of a suite that run on Postgres, every case passing but the known failures. */
-export interface PostgresList {
-  files: string[];
-  knownFailures: Record<string, KnownFailure[]>;
-}
+/** A suite's known failures, by test file. */
+export type KnownFailures = Record<string, KnownFailure[]>;
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url).href);
 
 /**
- * The app's D1 config, loaded with `COS_TEST_DB=postgres` set first (so its `withClientDb` and
- * `clientDbSetupFiles` make the Postgres run's bindings and setup).
- */
-export async function postgresBase(
-  load: () => Promise<{ default: ViteUserConfig | Promise<ViteUserConfig> }>,
-): Promise<ViteUserConfig> {
-  process.env[TEST_DB_VAR] = POSTGRES_MODE;
-  return await (await load()).default;
-}
-
-/**
- * `base` (the app's D1 config, from `postgresBase`) as its Postgres run: the listed files (or
- * COS_POSTGRES_FILES), the known failures as `it.fails`, the suite's `test/database.ts` swapped
- * for postgres-database.ts, and the Postgres global setup.
+ * `base` (the app's config) as its run: every file it includes (or COS_POSTGRES_FILES), the known
+ * failures as `it.fails`, and the Postgres global setup.
  */
 export function postgresSuite(
   base: ViteUserConfig,
   {
     root,
-    list,
-    helper = "test/database.ts",
+    knownFailures: listed = {},
     twoClients = false,
   }: {
     root: string;
-    list: PostgresList;
-    helper?: string;
+    knownFailures?: KnownFailures;
     /**
-     * A two-client suite (`vitest.two-client.postgres.config.ts`): the run's own database
-     * (two-clients-postgres-setup.ts) in place of the shared one, and one file at a time, since
-     * each file makes the fleet's fixed schemas (`registry`, `c_<id>`) again in it.
+     * A two-client suite: the run's own database (two-clients-postgres-setup.ts) in place of the
+     * shared one, and one file at a time, since each file makes the fleet's fixed schemas
+     * (`registry`, `c_<id>`) again in it.
      */
     twoClients?: boolean;
   },
 ): ViteUserConfig {
   const named = process.env.COS_POSTGRES_FILES?.trim();
-  const files = named
-    ? named === "all"
-      ? (base.test?.include ?? [])
-      : named.split(",").map((file) => file.trim())
-    : list.files;
-  const knownFailures = named ? {} : list.knownFailures;
-  for (const file of Object.keys(knownFailures)) {
-    if (!list.files.includes(file)) {
-      throw new Error(`The known failures name ${file}, which is not in the list's files`);
-    }
-  }
-  const helperPath = resolve(root, helper);
-  const swapDatabase: Plugin = {
-    name: "cos-postgres-database",
-    enforce: "pre",
-    resolveId(source, importer) {
-      if (!importer || !source.endsWith("database.ts") || !source.startsWith(".")) return null;
-      const from = importer.split("?")[0] ?? "";
-      return resolve(dirname(from), source) === helperPath ? here("./postgres-database.ts") : null;
-    },
-  };
+  const files =
+    named && named !== "all"
+      ? named.split(",").map((file) => file.trim())
+      : (base.test?.include ?? []);
+  const knownFailures = named ? {} : listed;
   const markKnownFailures: Plugin = {
     name: "cos-postgres-known-failures",
     enforce: "pre",
@@ -107,13 +71,13 @@ export function postgresSuite(
   };
   return {
     ...base,
-    plugins: [swapDatabase, markKnownFailures, ...(base.plugins ?? [])],
+    plugins: [markKnownFailures, ...(base.plugins ?? [])],
     test: {
       ...base.test,
       include: files,
-      // A shard of the app's CI run can hold none of the listed files.
+      // A shard of the app's CI run can hold none of the files.
       passWithNoTests: true,
-      // Vitest keeps transformed modules between runs, keyed by the file, not by the run's swaps.
+      // Vitest keeps transformed modules between runs, keyed by the file, not by the marking.
       fsModuleCache: false,
       globalSetup: [
         here(twoClients ? "./two-clients-postgres-setup.ts" : "./postgres-global-setup.ts"),

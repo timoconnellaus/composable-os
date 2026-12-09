@@ -1,8 +1,7 @@
-// Running a Workers test suite on a client's database instead of D1 (stage 66 step 1, ADR 0612),
-// without a copy of its tests: `COS_TEST_DB=client-db pnpm test` (or `pnpm test:client-db` in a
-// package that has it). The suite's Worker gains a `CLIENT_DB` binding to `ClientDb` in a Worker
-// of its own (testing/client-db-worker.ts), and a first setup file puts that client's database
-// where `env.DB` was (testing/use-client-db.ts). With the variable unset nothing changes.
+// The Workers test suites' database (stage 67: Postgres the only database): a suite's Worker gets a
+// `HYPERDRIVE` binding to the local Postgres (node scripts/postgres.mjs, or CI's service
+// container), and a first setup file puts a schema of the test file's own where `env.DB` is
+// (postgres-env-db.ts). The two-client suites run a fleet on Postgres in the run's own database.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,24 +38,19 @@ export function clientDbQueriesBinding(
   };
 }
 
-export function usingClientDb(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env[TEST_DB_VAR] === CLIENT_DB_MODE;
-}
-
-/**
- * The value that runs a suite on Postgres (stage 67 step 10): `env.DB` is the handle for a schema of
- * the test file's own, reached through a `HYPERDRIVE` binding to the local Postgres
- * (postgres-env-db.ts). An app's `vitest.postgres.config.ts` sets it (postgres-suite.ts).
- */
-export const POSTGRES_MODE = "postgres";
-
-export function usingPostgres(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env[TEST_DB_VAR] === POSTGRES_MODE;
-}
-
-/** The setup file that puts the file's schema where `env.DB` was, on Postgres. */
+/** The setup file that puts the file's schema where `env.DB` is. */
 export const POSTGRES_SETUP_FILE = fileURLToPath(
   new URL("./postgres-env-db.ts", import.meta.url).href,
+);
+
+/** The suites' global setup: the server answers, and the database is ready for the handle. */
+export const POSTGRES_GLOBAL_SETUP = fileURLToPath(
+  new URL("./postgres-global-setup.ts", import.meta.url).href,
+);
+
+/** The two-client suites' global setup: the run's own database, made and dropped. */
+export const TWO_CLIENTS_GLOBAL_SETUP = fileURLToPath(
+  new URL("./two-clients-postgres-setup.ts", import.meta.url).href,
 );
 
 /** The setup file that swaps `env.DB`; it runs before the suite's own setup files. */
@@ -87,16 +81,10 @@ interface MiniflareLike {
   [key: string]: unknown;
 }
 
-/**
- * The suite's Miniflare options, with the client's database added when the suite runs on it, and
- * unchanged otherwise.
- */
+/** The suite's Miniflare options with the `HYPERDRIVE` binding to the local Postgres. */
 export async function withClientDb<T extends MiniflareLike>(miniflare: T): Promise<T> {
-  if (usingPostgres()) {
-    const hyperdrives = (miniflare as { hyperdrives?: Record<string, string> }).hyperdrives;
-    return { ...miniflare, hyperdrives: { ...hyperdrives, HYPERDRIVE: postgresUrl() } };
-  }
-  return usingClientDb() ? addClientDb(miniflare) : miniflare;
+  const hyperdrives = (miniflare as { hyperdrives?: Record<string, string> }).hyperdrives;
+  return { ...miniflare, hyperdrives: { ...hyperdrives, HYPERDRIVE: postgresUrl() } };
 }
 
 /**
@@ -115,12 +103,11 @@ export function twoClientPostgresUrl(): string {
 }
 
 /**
- * A two-client suite's Miniflare options as a fleet on Postgres has them, when the suite runs on
- * Postgres (`COS_TEST_DB=postgres`): no `REGISTRY` D1, `COS_REGISTRY = "postgres"` and a
- * `HYPERDRIVE` binding to the run's database (`twoClientPostgresUrl`). Unchanged otherwise.
+ * A two-client suite's Miniflare options as a fleet on Postgres has them: no `REGISTRY` D1,
+ * `COS_REGISTRY = "postgres"` and a `HYPERDRIVE` binding to the run's database
+ * (`twoClientPostgresUrl`).
  */
 export function twoClientRegistry<T extends MiniflareLike>(miniflare: T): T {
-  if (!usingPostgres()) return miniflare;
   const d1 = miniflare.d1Databases as string[] | undefined;
   const bindings = (miniflare as { bindings?: Record<string, unknown> }).bindings;
   const hyperdrives = (miniflare as { hyperdrives?: Record<string, string> }).hyperdrives;
@@ -208,16 +195,9 @@ export async function addClientDbService<T extends MiniflareLike>(
   };
 }
 
-/** The suite's setup files, with the swap first when the suite runs on a client's database. */
+/** The suite's setup files, after the one that gives each test file its own schema. */
 export function clientDbSetupFiles(setupFiles: string[]): string[] {
-  // On Postgres the schema is built from the baseline: the SQLite migrations are not applied.
-  if (usingPostgres()) {
-    return [
-      POSTGRES_SETUP_FILE,
-      ...setupFiles.filter((file) => !/apply-migrations\.ts$/.test(file)),
-    ];
-  }
-  return usingClientDb() ? [CLIENT_DB_SETUP_FILE, ...setupFiles] : setupFiles;
+  return [POSTGRES_SETUP_FILE, ...setupFiles.filter((file) => !/apply-migrations\.ts$/.test(file))];
 }
 
 /** JSONC → JSON: drops // and /* comments outside strings, and trailing commas. */

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineWorkersTestConfig, TEST_CATALOGUE } from "@composable-os/config/vitest";
 import { clientAppProps } from "@composable-os/db/client-proofs";
+import { postgresSuite } from "@composable-os/db/testing/postgres-suite";
 import { TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import {
   addClientDbService,
@@ -72,7 +73,7 @@ const webApp = (name: string, props?: Record<string, string>) => ({
   },
 });
 
-export default mergeConfig(
+const config = mergeConfig(
   defineWorkersTestConfig({
     include: ["test-two-clients/**/*.test.ts"],
     // Two products (stage 92 Part D): gym-a runs the fixture, gym-b its variant fixture-b.
@@ -80,8 +81,8 @@ export default mergeConfig(
     workers: async () => ({
       wrangler: { configPath: "./wrangler.jsonc" },
       main: "./test-two-clients/worker.ts",
-      // On Postgres (vitest.two-client.postgres.config.ts): the registry and the clients' schemas
-      // in the run's own database through HYPERDRIVE, in place of REGISTRY (stage 67 step 10).
+      // A fleet on Postgres: the registry and the clients' schemas in the run's own database
+      // through HYPERDRIVE (stage 67 step 10).
       miniflare: twoClientRegistry(
         await addClientDbService({
           d1Databases: ["REGISTRY"],
@@ -166,3 +167,8 @@ export default mergeConfig(
     },
   },
 );
+
+export default postgresSuite(config, {
+  root: fileURLToPath(new URL(".", import.meta.url)),
+  twoClients: true,
+});

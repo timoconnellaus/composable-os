@@ -8,9 +8,7 @@ name: CI
 on:
   pull_request:
   push:
-    # `postgres`: stage 67's long-lived branch, where pull requests each green can merge apart into
-    # red. Taken out at the switch (step 14).
-    branches: [main, postgres]
+    branches: [main]
   # Ready for a merge queue: the event fires only if one is configured on main, and never otherwise.
   merge_group:
   workflow_call:
@@ -19,22 +17,14 @@ on:
         description: Run the full suite (every unit shard, the npm packages, every Playwright suite)
         type: boolean
         default: true
-      e2e_postgres:
-        description: Also run the app's Playwright suite on Postgres (stage 67 step 12; not required)
-        type: boolean
-        default: false
-  # By hand (Actions → CI → Run workflow, or `gh workflow run ci.yml --ref <branch> -f
-  # e2e_postgres=true`), with the same inputs; `-f full=false` leaves out the D1 e2e shards.
+  # By hand (Actions → CI → Run workflow, or `gh workflow run ci.yml --ref <branch>`), with the
+  # same input; `-f full=false` leaves out the e2e shards.
   workflow_dispatch:
     inputs:
       full:
         description: Run the full suite (every unit shard, the npm packages, every Playwright suite)
         type: boolean
         default: true
-      e2e_postgres:
-        description: Also run the app's Playwright suite on Postgres (stage 67 step 12; not required)
-        type: boolean
-        default: false
 
 # In a called run, github.workflow is the caller's name, so a nightly or release run is never
 # cancelled by a push to main.
@@ -241,29 +231,26 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup
-      # The local Postgres the Postgres suites reach (stage 67, ADR 1101), for the shards that run
-      # them: core's Postgres shards (`core postgres i/n`, each its share of the files the areas
-      # list, packages/core/scripts/test.mjs), the app's and the runner's (each runs its share of its
-      # listed files, apps/*/scripts/test.mjs) and the rest (@composable-os/db, @composable-os/auth).
-      # Core's D1 thirds run no Postgres. Started by `node scripts/postgres.mjs --throwaway`, not as
-      # a service container: the same image and port, with the shared memory and the settings a
+      # The local Postgres every suite reaches (stage 67: Postgres the only database, ADR 1101), for
+      # every shard but the gatekeepers', which have no database. Started by
+      # `node scripts/postgres.mjs --throwaway`, not as a service container: the same image and port, with the shared memory and the settings a
       # throwaway test database wants (THROWAWAY there), which a service container cannot be given.
       # With a service container's defaults (64 MB of /dev/shm) core's Postgres shards crashed the
       # server mid-run (run 48075291265).
-      - if: startsWith(matrix.shard, 'core postgres ') || startsWith(matrix.shard, 'app ') || startsWith(matrix.shard, 'runner ') || matrix.shard == 'the rest'
+      - if: matrix.shard != 'gatekeepers'
         run: node scripts/postgres.mjs --throwaway
       - run: node scripts/ci-unit-shards.mjs --run "$SHARD" --only "$ONLY"
         env:
           SHARD: ${{ matrix.shard }}
           # Empty in the full suite: the whole shard.
           ONLY: ${{ matrix.only }}
-          # Core's Postgres files at once (packages/core/vitest.postgres.config.ts): each builds a
+          # Core's files at once (packages/core/vitest.config.ts): each builds a
           # schema of about 13,000 objects in the one Postgres beside the workers on the runner's
           # 4 vCPU (the standard lane), so fewer than the 4 a 10-core machine runs.
           COS_POSTGRES_WORKERS: "3"
       # When a shard on Postgres fails, what the server said: a backend killed, a restart, refused
       # connections (stage 67: "Connection terminated unexpectedly" reaches the tests with none of it).
-      - if: failure() && (startsWith(matrix.shard, 'core postgres ') || startsWith(matrix.shard, 'app ') || startsWith(matrix.shard, 'runner ') || matrix.shard == 'the rest')
+      - if: failure() && matrix.shard != 'gatekeepers'
         run: docker logs cos-postgres 2>&1 | grep -E "FATAL|PANIC|terminated by signal|recovery|too many clients|out of memory|No space" | sort | uniq -c | sort -rn | head -40 || true
 
   # The npm packages a client repo installs (ADR 0423), as the release's build job makes them:
@@ -342,7 +329,7 @@ jobs:
           retention-days: 7
 
   # The app's Playwright suite, split across four runners (`--shard`). Each shard starts its own
-  # dev server and local D1, so specs never share a database across shards. The job named
+  # dev server and its own schema, so specs never share a database across shards. The job named
   # "E2E smoke (Playwright)" (`e2e`, below) gathers the shards, so the required check keeps its
   # name.
   #
@@ -350,6 +337,10 @@ jobs:
   # about a minute; the shards take four of the fast lane's eight runners for about ten minutes,
   # and a change that fails lint would have held them for nothing while other pull requests
   # queued. When lint fails the shards are skipped, which fails "E2E smoke (Playwright)" too.
+  #
+  # The app runs on Postgres (stage 67), against a postgres:17 service container on the local
+  # container's port, as the unit job has; e2e/dev-server.mjs builds the run's schema from the
+  # baseline before the dev server starts.
   e2e-shard:
     name: E2E shard ${{ matrix.shard }}/4
     needs: [changes, lint]
@@ -357,45 +348,6 @@ jobs:
     runs-on: ${{ needs.changes.outputs.fast }}
     strategy:
       # Let every shard finish, so one failure shows all the others too.
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup
-        with:
-          playwright: "@composable-os/app"
-      - run: pnpm --filter @composable-os/app test:e2e --shard=${{ matrix.shard }}/4
-      # Every server function of a production build (`vite build`, run by `vite preview`), called
-      # with no session: `*.public.ts` answers 200, every other one 401. The suite above runs the
-      # dev server, and the sign-in page renders its functions in-process (release beta.16). Then
-      # the same build holds none of local dev's one-click sign-in (check-dev-only-absent.mjs).
-      - if: matrix.shard == 1
-        run: pnpm --filter @composable-os/app test:built
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-report-shard-${{ matrix.shard }}
-          path: |
-            apps/app/playwright-report
-            apps/app/test-results
-          retention-days: 7
-
-  # The app's Playwright suite on Postgres (stage 67 step 12): the same shards with
-  # COS_DEV_DATABASE=postgres (apps/app/dev-database.ts), against a postgres:17 service container on
-  # the local container's port, as the unit job has; e2e/dev-server.mjs builds the run's schema
-  # from the baseline before the dev server starts. Until the switch (step 14) the app's own server
-  # code is not all on Postgres (step 10), so this lane runs only when asked (the `e2e_postgres`
-  # input of a dispatched or called run, or the `e2e-postgres` label on a pull request, seen from
-  # its next push) and never fails the run (continue-on-error); "E2E smoke (Playwright)" does not
-  # gather it. Step 14 makes it the only e2e lane and removes the opt-in and the continue-on-error.
-  e2e-postgres-shard:
-    name: E2E on Postgres shard ${{ matrix.shard }}/4 (not required)
-    needs: [changes, lint]
-    if: inputs.e2e_postgres == true || contains(github.event.pull_request.labels.*.name, 'e2e-postgres')
-    continue-on-error: true
-    runs-on: ${{ needs.changes.outputs.fast }}
-    strategy:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
@@ -423,10 +375,16 @@ jobs:
         with:
           playwright: "@composable-os/app"
       - run: pnpm --filter @composable-os/app test:e2e --shard=${{ matrix.shard }}/4
+      # Every server function of a production build (`vite build`, run by `vite preview`), called
+      # with no session: `*.public.ts` answers 200, every other one 401. The suite above runs the
+      # dev server, and the sign-in page renders its functions in-process (release beta.16). Then
+      # the same build holds none of local dev's one-click sign-in (check-dev-only-absent.mjs).
+      - if: matrix.shard == 1
+        run: pnpm --filter @composable-os/app test:built
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-postgres-shard-${{ matrix.shard }}
+          name: playwright-report-shard-${{ matrix.shard }}
           path: |
             apps/app/playwright-report
             apps/app/test-results

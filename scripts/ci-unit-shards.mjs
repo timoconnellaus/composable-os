@@ -20,9 +20,7 @@
 //
 // A shard marked `critical` runs on CI's fast runner (the Namespace profile, ADR 0630); the others
 // run on GitHub's runners. The profile runs only a few jobs at once, so only the shards that would
-// otherwise finish after the e2e shards go there. On Namespace's 8 vCPU (Nov 2026) core 2/3 took
-// 168 s and the runner 199 s, against 233-388 s and 292-384 s on GitHub's 4; every other shard
-// finishes on GitHub (at most ~290 s) before the e2e shards do on Namespace (~300-320 s).
+// otherwise finish after the e2e shards do go there (the runner's, Dec 2026).
 //
 // Each shard is `turbo run test --only` over some packages: the test tasks alone, not their
 // `^typecheck` (the Typecheck job checks every package once; GENERATE writes first what those
@@ -34,8 +32,7 @@
 //
 // Balanced by measured time, not by count. On main (Nov 2026, the single job at --concurrency=2)
 // core took 426-519 s, runner 222-288 s, app 138-222 s, the gatekeepers ~170 s and every other
-// package ~190 s together. Core's slowest files are http-isolation (~130 s) and
-// audiences-isolation (~80 s); vitest's split by thirds puts them in different shards. The runner
+// package ~190 s together. The runner
 // grew to ~11 min on the fast lane by Dec 2026 and is split in three (apps/runner/scripts/test.mjs).
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -47,38 +44,21 @@ import { fileURLToPath } from "node:url";
  * `group` names a package split across several shards; `after` runs once the tests pass.
  * `concurrency` caps how many packages run at once (as `pnpm test --concurrency=2` did).
  */
-// The shards that run a Postgres suite (core's Postgres shards, packages/core/scripts/test.mjs; and
-// "the rest", @composable-os/db) get the Postgres service container in .github/workflows/ci.yml, by
-// name.
-//
-// Core's suite runs twice until the switch (stage 67): on D1 in thirds, and its Postgres run (the
-// files step 5's areas list, packages/core/test/postgres/areas/) in shards of its own, so the
-// Postgres files, each building its own schema (a few seconds a file), never lengthen the D1 thirds
-// and grow by adding a shard. A package split into two runs names each run's `suite` (`--db=…`,
-// which core's test script reads); `--check` accepts a package in two groups only so.
+// Every shard but the gatekeepers' runs a Postgres suite (stage 67: Postgres the only database),
+// and gets the local Postgres in .github/workflows/ci.yml.
 /**
- * Core's Postgres shards, on the standard lane (GitHub's 4 vCPU, 16 GB), each running 3 files at
- * once (COS_POSTGRES_WORKERS in .github/workflows/ci.yml) against its own throwaway Postgres
- * (`node scripts/postgres.mjs --throwaway`). Keep each under about 15 minutes; add one when a
- * shard passes that.
+ * Core's shards, on the standard lane (GitHub's 4 vCPU, 16 GB), each running 3 files at once
+ * (COS_POSTGRES_WORKERS in .github/workflows/ci.yml), each file building its own schema (a few
+ * seconds a file) in the shard's throwaway Postgres (`node scripts/postgres.mjs --throwaway`).
+ * Keep each under about 15 minutes; add one when a shard passes that.
  */
-export const CORE_POSTGRES_SHARDS = 4;
+export const CORE_SHARDS = 4;
 const NAMED = [
-  ...[1, 2, 3].map((i) => ({
-    name: `core ${i}/3`,
+  ...Array.from({ length: CORE_SHARDS }, (_, k) => ({
+    name: `core ${k + 1}/${CORE_SHARDS}`,
     group: "core",
-    suite: "d1",
     filter: ["@composable-os/core"],
-    args: ["--db=d1", `--shard=${i}/3`],
-    // Core's second third holds its slowest file (http-isolation).
-    critical: i === 2,
-  })),
-  ...Array.from({ length: CORE_POSTGRES_SHARDS }, (_, k) => ({
-    name: `core postgres ${k + 1}/${CORE_POSTGRES_SHARDS}`,
-    group: "core postgres",
-    suite: "postgres",
-    filter: ["@composable-os/core"],
-    args: ["--db=postgres", `--shard=${k + 1}/${CORE_POSTGRES_SHARDS}`],
+    args: [`--shard=${k + 1}/${CORE_SHARDS}`],
   })),
   // The runner in three (apps/runner/scripts/test.mjs): its main suite split by file, the products
   // suite in the second, the two-client suite and the bundle budget in the third. Whole, it took
@@ -220,11 +200,7 @@ export function coverageProblems(all, runs) {
   for (const { shard, packages } of runs) {
     if (packages.length === 0) problems.push(`shard "${shard.name}" runs no tests`);
     const key = shard.group ?? shard.name;
-    const group = groups.get(key) ?? {
-      shards: [],
-      packages: new Set(packages),
-      suite: shard.suite,
-    };
+    const group = groups.get(key) ?? { shards: [], packages: new Set(packages) };
     group.shards.push(shard);
     if ([...group.packages].sort().join() !== [...packages].sort().join()) {
       problems.push(`the shards of "${key}" do not all run the same packages`);
@@ -253,10 +229,7 @@ export function coverageProblems(all, runs) {
   for (const pkg of all) {
     const keys = owners.get(pkg) ?? [];
     if (keys.length === 0) problems.push(`${pkg} has a test script but is in no shard`);
-    // A package in two groups is one suite in each (core's D1 and Postgres runs), never the same.
-    const suites = keys.map((key) => groups.get(key)?.suite);
-    const bySuite = suites.every(Boolean) && new Set(suites).size === suites.length;
-    if (keys.length > 1 && !bySuite) {
+    if (keys.length > 1) {
       problems.push(`${pkg} is in more than one shard: ${keys.join(", ")}`);
     }
   }

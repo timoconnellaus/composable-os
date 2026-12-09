@@ -1,18 +1,19 @@
-// The test run's database (stage 67 step 4): the handle the code under test is given, and `rawSql`,
-// raw SQL for a test's fixtures and checks. This file is the D1 run's (vitest.config.ts): both are
-// over `env.DB`. The Postgres run (vitest.postgres.config.ts) swaps it for test/postgres/database.ts,
-// which has the same exports over the test file's schema. A test reaches the database only through
-// here, so it runs on whichever handle the run has. scripts/postgres-fixtures-codemod.mjs moves
-// tests written with `env.DB.prepare(…)` onto `rawSql`.
+// The test run's database (stage 67): the handle the code under test is given, the file's schema
+// on Postgres (test/postgres/schema.ts), and `rawSql`, raw SQL for a test's fixtures and checks.
+// A test reaches the database only through here. `rawSql` takes `?` and `?NNN` placeholders and
+// numbers them `$1…`.
 //
-// Also, the same on both runs (stage 67 step 5): `meterDatabase()`, a handle that counts the
-// statements and round trips a call costs (./database-meter.ts), and `secondDatabase(name)`, a
-// second client's database (./second-database.ts).
+// Also: `meterDatabase()`, a handle that counts the statements and round trips a call costs
+// (./database-meter.ts), and `secondDatabase(name)`, a second client's database
+// (./second-database.ts), a second schema beside the file's own.
 import { env } from "cloudflare:workers";
-import { applyMigrations, createCrmDb, databaseOf, type Migration } from "@composable-os/db";
-import { fillCopy } from "@composable-os/db/client-draft";
-import { emptyDatabase } from "@composable-os/db/sql-export";
-import { type DatabaseMeter, meterD1 } from "./database-meter.ts";
+import { CORE_SCHEMA_VERSION, type CrmDb, databaseOf, numberPlaceholders } from "@composable-os/db";
+import { createPostgresCrmDb } from "@composable-os/db/postgres";
+import { copySchema, dropSchemaCopy } from "@composable-os/db/postgres-draft";
+import { buildSchema, createEmptySchema } from "@composable-os/db/testing/postgres-baseline";
+import { CompiledQuery } from "kysely";
+import { type DatabaseMeter, meterPostgres } from "./database-meter.ts";
+import { alsoDrop, db, pool, schema } from "./postgres/schema.ts";
 import type { RawSql, RawStatement } from "./raw-sql.ts";
 import type {
   SecondDatabase,
@@ -23,65 +24,57 @@ import type {
 export type { DatabaseMeter, MeteredStatement } from "./database-meter.ts";
 export type { RawSql, RawStatement } from "./raw-sql.ts";
 export type { SecondDatabase, SecondDatabaseName } from "./second-database.ts";
+/** `sql` with SQLite's `?` and `?NNN` placeholders written as Postgres's `$N`. */
+export { db, numberPlaceholders };
 
-/** Which run this is: `"d1"` here, `"postgres"` in test/postgres/database.ts. */
-export const dialect = "d1" as "d1" | "postgres";
+/** Which run this is. */
+export const dialect = "postgres" as "d1" | "postgres";
 
-/** The handle the code under test is given. */
-export const db = createCrmDb(env.DB);
+function compile({ sql, params }: RawStatement): CompiledQuery {
+  return CompiledQuery.raw(numberPlaceholders(sql), [...params]);
+}
 
-/** Raw SQL against a D1 database, with `?` placeholders. */
-function rawSqlOver(binding: D1Database): RawSql {
-  function prepare({ sql, params }: RawStatement): D1PreparedStatement {
-    const statement = binding.prepare(sql);
-    return params.length > 0 ? statement.bind(...params) : statement;
-  }
+/** Raw SQL against a schema's handle, with `?` placeholders. */
+function rawSqlOver(handle: CrmDb): RawSql {
   return {
     statement: (sql, ...params) => ({ sql, params }),
     async run(sql: string | RawStatement, ...params: unknown[]) {
       const statement = typeof sql === "string" ? { sql, params } : sql;
-      const { meta } = await prepare(statement).run();
-      return { changes: meta.changes };
+      const result = await handle.query.executeQuery(compile(statement));
+      return { changes: Number(result.numAffectedRows ?? 0n) };
     },
-    first<T>(sql: string, ...params: unknown[]) {
-      return prepare({ sql, params }).first<T>();
+    async first<T>(sql: string, ...params: unknown[]) {
+      const { rows } = await handle.query.executeQuery<T>(compile({ sql, params }));
+      return rows[0] ?? null;
     },
     async all<T>(sql: string, ...params: unknown[]) {
-      const { results } = await prepare({ sql, params }).all<T>();
-      return results;
+      const { rows } = await handle.query.executeQuery<T>(compile({ sql, params }));
+      return [...rows];
     },
     async batch(statements) {
       if (statements.length === 0) return;
-      await binding.batch(statements.map(prepare));
+      await handle.batch(statements.map(compile));
     },
   };
 }
 
-/** Raw SQL against the test run's database, with `?` placeholders. */
-export const rawSql: RawSql = rawSqlOver(env.DB);
+export const rawSql: RawSql = rawSqlOver(db);
 
-/**
- * A handle over the run's database that counts what each call costs: statements and round trips,
- * the same numbers on both runs (./database-meter.ts says how a test asserts them).
- */
+/** A handle over the file's schema that counts statements and round trips (../database-meter.ts). */
 export function meterDatabase(): DatabaseMeter {
-  return meterD1(env.DB, createCrmDb);
+  return meterPostgres(pool, (connection) => createPostgresCrmDb({ connection, schema }));
 }
 
-const bindings = env as unknown as {
-  DB_OTHER_CLIENT: D1Database;
-  DRAFT_COPY: D1Database;
-  TEST_MIGRATIONS: Migration[];
-};
-const BINDING: Record<SecondDatabaseName, keyof typeof bindings> = {
-  "other-client": "DB_OTHER_CLIENT",
-  "draft-copy": "DRAFT_COPY",
+const SUFFIX: Record<SecondDatabaseName, string> = {
+  "other-client": "other",
+  "draft-copy": "copy",
 };
 const seconds = new Map<SecondDatabaseName, SecondDatabase>();
 
 /**
- * A second client's database: here a second D1 database of the test Worker, migrated by `ready()`
- * (on Postgres a second schema). One per name and test file.
+ * A second client's database: here a second schema beside the file's own, built from the whole
+ * baseline by `ready()` (about as long as the file's own, a few seconds) and dropped with it. One
+ * per name and test file.
  */
 export function secondDatabase(
   name: SecondDatabaseName,
@@ -89,26 +82,30 @@ export function secondDatabase(
 ): SecondDatabase {
   const known = seconds.get(name);
   if (known) return known;
-  const binding = bindings[BINDING[name]] as D1Database;
-  const handle = createCrmDb(binding);
+  const second = `${schema}_${SUFFIX[name]}`;
+  const handle = createPostgresCrmDb({ connection: pool, schema: second });
   let made: Promise<void> | undefined;
-  const second: SecondDatabase = {
+  const value: SecondDatabase = {
     db: handle,
-    rawSql: rawSqlOver(binding),
+    rawSql: rawSqlOver(handle),
     database: databaseOf(handle),
-    name: BINDING[name],
+    name: second,
     ready() {
-      made ??= options.empty
-        ? Promise.resolve()
-        : applyMigrations(binding, bindings.TEST_MIGRATIONS).then(() => undefined);
+      made ??= (async () => {
+        alsoDrop(second);
+        const url = env.HYPERDRIVE.connectionString;
+        if (options.empty) await createEmptySchema(url, second);
+        else await buildSchema(url, second, { schemaVersion: CORE_SCHEMA_VERSION });
+      })();
       return made;
     },
     async copyOfRun() {
-      const filled = await fillCopy(env.DB, binding, { hold: "unheld" });
-      return { filledAt: filled.filledAt, method: filled.method };
+      alsoDrop(second);
+      const copied = await copySchema(pool, schema, second);
+      return { filledAt: copied.filledAt, method: "copy" };
     },
-    throwAway: () => emptyDatabase(binding),
+    throwAway: () => dropSchemaCopy(pool, second),
   };
-  seconds.set(name, second);
-  return second;
+  seconds.set(name, value);
+  return value;
 }

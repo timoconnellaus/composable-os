@@ -7,8 +7,7 @@ import type { DashboardDeclaration } from "@composable-os/sdk";
 
 const IN = (column: string) => `${column} >= :paid_from AND ${column} < :paid_to`;
 /** The Monday of the week a timestamp column is in, as a date (the stats tool's weeks too). */
-export const WEEK = (column: string) =>
-  `date(${column}, '-' || ((strftime('%w', ${column}) + 6) % 7) || ' days')`;
+export const WEEK = (column: string) => `to_char(date_trunc('week', ${column}), 'YYYY-MM-DD')`;
 /** A course's or a bundle's paid lines in the period, with what they sold. */
 const LINES = `FROM rec_order_line l JOIN rec_order o ON o.id = l.order_id
   WHERE l.object_type IN ('courses.course', 'courses.bundle') AND o.state IN ('paid', 'part_paid')

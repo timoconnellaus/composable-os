@@ -95,7 +95,7 @@ export function harnessRuntime(): HarnessRuntime {
         key: string;
         kind: string;
         state: string;
-        made: string | null;
+        made: { id?: string | null } | null;
       }>(
         "SELECT key, kind, state, made FROM core_product_setup WHERE product = ? ORDER BY key",
         product,
@@ -105,7 +105,7 @@ export function harnessRuntime(): HarnessRuntime {
           key: r.key,
           kind: r.kind,
           state: r.state,
-          id: (JSON.parse(r.made ?? "null") as { id?: string | null } | null)?.id ?? null,
+          id: r.made?.id ?? null,
         }),
       );
     },
