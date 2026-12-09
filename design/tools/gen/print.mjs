@@ -109,6 +109,11 @@ function partJsx(ctx, set, el) {
     const named = new RegExp(`(<${el.link.name})(?![\\w.])`);
     if (attr) jsx = jsx.replace(named.test(jsx) ? named : /^(<[A-Za-z][\w.]*)/, `$1${attr}`);
   }
+  // A pressed part (--press) takes its handler and its accessibility after its own props.
+  if (el.press) {
+    const open = new RegExp(`<${el.link.name}(?![\\w.])[^>]*?(?=\\s*/?>)`);
+    jsx = jsx.replace(open, (m) => `${m} {...${el.press}}`);
+  }
   return jsx;
 }
 
@@ -277,21 +282,24 @@ export function printMerged(ctx, set, m, present, isRoot) {
     base.push(...hide);
     const native = ctx.platform === "native";
     const isText = first.tag === "text";
-    // Words with somewhere to go are a link; the one the part's `current` names is the page.
-    const href = !native && isText ? first.href : null;
     // A layer a press lands on (--press) is a Pressable that takes the press from a prop.
-    const pressed = native && !isText && first.press;
+    const pressed = first.press && (!native || !isText);
+    // Words with somewhere to go are a link; the one the part's `current` names is the page.
+    const href = !native && isText && !pressed ? first.href : null;
+    // Inside a pressed layer on the web every layer is a span: a button holds no div.
     const tag = native
       ? isText
         ? "Text"
         : pressed
           ? "Pressable"
           : "View"
-      : href
-        ? "a"
-        : isText
-          ? "span"
-          : "div";
+      : pressed
+        ? "Pressable"
+        : href
+          ? "a"
+          : isText || ctx.inPress
+            ? "span"
+            : "div";
     const now =
       href && set.props?.find((a) => a.prop === "current" && a.values.includes(first.hrefOf));
     const link = href
@@ -308,7 +316,9 @@ export function printMerged(ctx, set, m, present, isRoot) {
       native && isText && first.lines
         ? ` numberOfLines={${first.lines}}`
         : pressed
-          ? ` {...${first.press}}`
+          ? native
+            ? ` {...${first.press}}`
+            : ` press={${first.press}}${isText ? " inline" : ""}`
           : "";
     let inner = "";
     if (first.slot) inner = `{${first.slot}}`;
@@ -333,7 +343,14 @@ export function printMerged(ctx, set, m, present, isRoot) {
         }, null);
         inner = `{${expr}}`;
       }
-    } else inner = m.children.map((c) => printMerged(ctx, set, c, has, false)).join("\n");
+    } else {
+      if (pressed && !native) ctx.inPress = (ctx.inPress ?? 0) + 1;
+      inner = m.children.map((c) => printMerged(ctx, set, c, has, false)).join("\n");
+      if (pressed && !native) ctx.inPress -= 1;
+    }
+    // A text a person types in (--edit) shows its field in the words' place.
+    if (isText && first.edit)
+      inner = `{${first.edit} ?? ${inner.startsWith("{") ? inner.slice(1, -1) : JSON.stringify(inner)}}`;
     out = inner
       ? `<${tag}${link}${attrs}${lines}>${inner}</${tag}>`
       : `<${tag}${link}${attrs}${lines} />`;

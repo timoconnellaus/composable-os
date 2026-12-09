@@ -136,4 +136,5 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
 });
+
 // @end generated

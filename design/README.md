@@ -418,7 +418,9 @@ one for each flow, stay beside them until the owner removes them.
 ### Parts for a document a person builds
 
 The gym's program builder is made of these library parts (Patterns page), and another product's
-builder (a quote, a checklist, a course) uses the same ones. All are designed, not built.
+builder (a quote, a checklist, a course) uses the same ones. All are built: the web parts in
+`packages/ui` ([its README](../packages/ui/README.md), Builder parts and Charts), the native ones
+in `blocks/native-base`.
 
 | Part | What it is |
 | --- | --- |

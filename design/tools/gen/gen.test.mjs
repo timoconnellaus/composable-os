@@ -1085,3 +1085,73 @@ describe("a part written into a block", () => {
     expect(r.code).toContain('import { Input } from "@composable-os/ui/components/input";');
   });
 });
+
+describe("a part its hand code presses and types in, on the web", () => {
+  const cell = (id, name, fill, extra = {}) => [
+    {
+      id,
+      parent: 2,
+      type: "component",
+      name,
+      layout: row({ strokes_included: false }),
+      fills: solid(),
+      bound: { fill },
+      ...extra,
+    },
+    text(id + 1, id, "value", "0", { prop_refs: { characters: "value" } }),
+  ];
+  const set = [
+    { id: 2, parent: 1, type: "componentSet", name: "Cell" },
+    ...cell(10, "state=rest", "V:bg"),
+    ...cell(20, "state=hover", "V:muted"),
+    ...cell(30, "state=editing", "V:bg", {
+      strokes: solid(0, 0, 0),
+      stroke: { weight: 2, align: "inside", sides: null },
+      bound: { fill: "V:bg", stroke: "V:fg" },
+    }),
+  ];
+  const r = gen(set, 2, { name: "CellLook", local: true, press: "root", edit: "value" });
+  it("is a Pressable that takes its press from a prop (--press)", () => {
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain(
+      'import { Pressable, type PressProps } from "@composable-os/ui/components/pressable";',
+    );
+    expect(r.code).toContain("rootPress?: PressProps;");
+    expect(r.code).toContain("press={rootPress}>");
+  });
+  it("shows the field its hand code gives in the words' place (--edit)", () => {
+    expect(r.code).toContain("valueEdit?: ReactNode;");
+    expect(r.code).toContain("{valueEdit ?? value}");
+  });
+  it('folds hover into the resting variant, named "rest"', () => {
+    expect(r.code).toContain('state?: "rest" | "editing";');
+    expect(r.code).toContain('state === "rest" && "hover:bg-muted"');
+  });
+  it("draws an inside stroke the layout leaves out as an inset ring", () => {
+    expect(r.code).toContain('state === "editing" && "inset-ring-2 inset-ring-foreground"');
+    expect(r.code).not.toContain("border-2");
+  });
+});
+
+describe("a part with a phone's design of its own (--phone)", () => {
+  it("is one part, drawn by the window's width", () => {
+    const item = (id, name, mode) => [
+      {
+        id,
+        parent: 1,
+        type: "component",
+        name,
+        layout: row({ mode }),
+        fills: solid(),
+        bound: { fill: "V:bg" },
+      },
+      text(id + 1, id, "{what}", "What"),
+    ];
+    const r = gen([...item(2, "Item", "horizontal"), ...item(5, "Item / phone", "vertical")], 2, {
+      phone: "5",
+    });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain("export function Item(");
+    expect(r.code).toContain("max-md:flex-col");
+  });
+});

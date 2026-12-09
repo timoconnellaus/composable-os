@@ -158,6 +158,12 @@ export function linkOf(part, links) {
   if (fromLibrary) found.push({ ref: fromLibrary, from: "the library's code link" });
   const inRepo = links.connect?.[part.name];
   const fromRepo = codeLinkRef(inRepo);
+  // A part that has moved out of the app: the library names it in apps/ until the repository's
+  // links are loaded into it (step 9), so the repository's link is the one that holds.
+  const moved = Boolean(
+    fromLibrary?.startsWith("apps/") && fromRepo && !fromRepo.startsWith("apps/"),
+  );
+  if (moved) found.length = 0;
   if (fromRepo) found.push({ ref: fromRepo, from: "figcraft.connect.json" });
   if (links.designOnly?.[part.name]) found.push({ ref: "design-only", from: "parts-checks.json" });
   const refs = [...new Set(found.map((f) => f.ref))];
@@ -166,7 +172,7 @@ export function linkOf(part, links) {
     from: found[0]?.from ?? null,
     conflict: refs.length > 1 ? found.map((f) => f.from + " says " + f.ref).join(", ") : null,
     entry: links.parts?.[part.name] ?? {},
-    codeLink: inLibrary ?? inRepo ?? null,
+    codeLink: (moved ? inRepo : inLibrary) ?? inRepo ?? null,
   };
 }
 
