@@ -11,7 +11,8 @@ A frame the owner has agreed is the design its screen must match (U33 in
 | `library-native.figcraft` | The phone apps' old library, merged into `library.figcraft`. Kept until the owner has looked; nothing new goes in it |
 | `figcraft.connect.json`, `figcraft.native.connect.json` | Each component's link to its code (code connect), both exported from `library.figcraft`: the web parts in the first, the `Native / …` parts in the second |
 | `apps/<product>/<app>/_shell.figcraft` | A product's own frame, filled once and published as a library: `apps/trade/staff/_shell` ("Trade shell", the slices) and `apps/trade/mobile/_shell` ("Trade mobile shell", the phone app's tabs by role) |
-| `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, and when a file has a broken library link or an update it has not accepted |
+| `check.mjs` | Fails when two top-level layers on a page overlap, when a layer carries a raw value, when the cards in a row differ in height, and when a file has a broken library link or an update it has not accepted |
+| `tools/componentize.mjs` | Makes the parts a product file draws three times or more into components on its Components page, and swaps each for an instance. It refuses a part if any pixel of a screen changes |
 | `apps/<product>/<app>/<flow>.figcraft` | One file per screen or flow of an app: `apps/trade/staff/`, `apps/trade/mobile/`, `apps/gym/staff/`, `apps/gym/member/`. Each uses the library |
 
 ## Rules
@@ -74,11 +75,20 @@ The library's variables are in tiers. Only Base holds raw values.
   every brand agrees. A see-through role such as `muted-50` is its role at that opacity.
 - **Radius:** `radius-sm` to `radius-xl`, each pointing at a Base corner size.
 - **The phone apps' roles** are in Theme under `native/`, with the names `blocks/native-base/theme.ts`
-  uses (`native/text`, `native/surface`, `native/onPrimary`, `native/chrome`), and the map's under
-  `map/`. They are separate roles because the phone apps' default greys differ from the web's in the
-  code (zinc against neutral): `native/background` and `background` are not the same colour in the
-  Composable OS brand. The phone apps share `heading-family`, `heading-weight`, `heading-case` and
-  `button-radius` with the web.
+  uses, and the map's under `map/`. A native role with a web equivalent points at it (Themes, below),
+  so the phone and the web are one colour. These native roles are kept, each for a reason:
+  - `native/surface`: the ground of a phone card or field. For Tradies and Gym it is `muted` in
+    light and `card` in dark; for Ghetto Movement it is `card` in both. No one web role gives that.
+  - `native/chromeBorder`: the tab bar's edge. Ghetto Movement's dark one is a solid grey, where
+    `topbar-border` is white at 10%.
+  - `native/buttonBorder`: the outline of a quiet phone button, which only some brands draw.
+  - `native/primaryText`: the brand's colour for words. It is `primary-ink` for Gym and Ghetto
+    Movement, and not for Tradies.
+  - `native/dangerText`, `native/dangerSurface`, `native/successSurface`, `native/info`,
+    `native/warning`: the web has no role for these. They are the same in every brand.
+  - `native/scrim`: behind a phone sheet, 30% in light and 60% in dark. The web's `overlay` is 50%.
+  The phone apps share `heading-family`, `heading-weight`, `heading-case` and `button-radius` with
+  the web.
 
 A frame's look is two modes: its brand in Brand and light or dark in Theme. `tokens/modes.md` shows
 that each of the eight modes Theme had before resolves to the same values now.
@@ -96,6 +106,28 @@ do not use Display on a layer inside a component.
 
 Applying a text style clears a layer's OpenType features. Set tabular figures again afterwards
 (`text.setFeatures {features: {tnum: true}}`).
+
+## Themes
+
+Themes are shared by the web and the phone at every level (the owner, 2026-12-09):
+
+- **The default (Composable OS):** the phone and the web are themed the same.
+- **A product (Tradies, Gym):** one product theme for its web and its phone apps.
+- **A customer (Ghetto Movement, and any later gym):** may choose its own theme, and it applies to
+  the web and the phone alike.
+
+Each of these is one mode of Brand. Both platforms read the same roles: `native/background` is
+`background`, `native/text` is `foreground`, `native/muted` is `muted-foreground`,
+`native/primary` is `primary`, `native/onPrimary` is `primary-foreground`, `native/border` is
+`border`, `native/danger` is `destructive`, `native/success` is `success`, and the tab bar's
+`native/chrome`, `chromeText`, `chromeMuted` and `chromeCurrent` are `topbar`,
+`topbar-foreground`, `topbar-muted-foreground` and `slice-current`.
+
+Adding a customer is adding one mode of Brand and nothing else. What a customer's theme cannot
+change, because it sits outside Brand: the corner sizes other than a button's (`Radius` has one
+mode), the map's colours (`map/`, apart from the route, which takes `primary`), the status colours
+(`destructive`, `success`, the `kind-*` and chart colours), and a logo, which is a picture. A text
+style takes its face once, so a brand's title face is bound on the layer (Variables, above).
 
 ## A product's theme
 
