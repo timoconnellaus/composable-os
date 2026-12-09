@@ -157,18 +157,16 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/board",
       "name": "BoardCard",
-      "template": "<BoardCard />",
-      "source": "packages/ui/src/components/board.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<BoardCard attention={attention} fact1={fact1} fact2={fact2} hasAttention={hasAttention} hasFact1={hasFact1} hasFact2={hasFact2} hasLine={hasLine} line={line} title={title} />",
+      "source": "packages/ui/src/components/board.tsx"
     },
     {
       "component": "BoardColumn",
       "language": "react",
       "importPath": "@composable-os/ui/components/board",
       "name": "BoardColumn",
-      "template": "<BoardColumn />",
-      "source": "packages/ui/src/components/board.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<BoardColumn cards={cards} label={label} />",
+      "source": "packages/ui/src/components/board.tsx"
     },
     {
       "component": "Button",
@@ -375,18 +373,22 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/schedule",
       "name": "DayHead",
-      "template": "<DayHead />",
+      "template": "<DayHead today={today} day={day} load={load} />",
       "source": "packages/ui/src/components/schedule.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "today": {
+          "false": "false",
+          "true": "true"
+        }
+      }
     },
     {
       "component": "DayNote",
       "language": "react",
       "importPath": "@composable-os/ui/components/schedule",
       "name": "DayNote",
-      "template": "<DayNote />",
-      "source": "packages/ui/src/components/schedule.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<DayNote label={label} />",
+      "source": "packages/ui/src/components/schedule.tsx"
     },
     {
       "component": "DetailItem",
@@ -426,9 +428,8 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/schedule",
       "name": "DriveSegment",
-      "template": "<DriveSegment />",
-      "source": "packages/ui/src/components/schedule.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<DriveSegment label={label} />",
+      "source": "packages/ui/src/components/schedule.tsx"
     },
     {
       "component": "DropdownMenu",
@@ -604,9 +605,8 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/schedule",
       "name": "HourRow",
-      "template": "<HourRow />",
-      "source": "packages/ui/src/components/schedule.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<HourRow hour={hour} />",
+      "source": "packages/ui/src/components/schedule.tsx"
     },
     {
       "component": "icon/arrow-down",
@@ -1294,8 +1294,7 @@
       "importPath": "@composable-os/ui/components/item-sheet",
       "name": "ItemSheet",
       "template": "<ItemSheet />",
-      "source": "packages/ui/src/components/item-sheet.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "source": "packages/ui/src/components/item-sheet.tsx"
     },
     {
       "component": "Kbd",
@@ -1335,9 +1334,15 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/list-and-item",
       "name": "ListAndItem",
-      "template": "<ListAndItem />",
+      "template": "<ListAndItem listWidth={listWidth} item={item} list={list} />",
       "source": "packages/ui/src/components/list-and-item.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "listWidth": {
+          "wide": "wide",
+          "narrow": "narrow",
+          "full": "full"
+        }
+      }
     },
     {
       "component": "ListToolbar",
@@ -1362,18 +1367,23 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/messages",
       "name": "MessageDraft",
-      "template": "<MessageDraft />",
-      "source": "packages/ui/src/components/messages.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<MessageDraft actions={actions} attached={attached} hasAttached={hasAttached} hasSubject={hasSubject} subject={subject} text={text} to={to} />",
+      "source": "packages/ui/src/components/messages.tsx"
     },
     {
       "component": "MoneyLine",
       "language": "react",
       "importPath": "@composable-os/ui/components/paper",
       "name": "MoneyLine",
-      "template": "<MoneyLine />",
+      "template": "<MoneyLine kind={kind} amount={amount} detail={detail} hasDetail={hasDetail} what={what} />",
       "source": "packages/ui/src/components/paper.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "kind": {
+          "line": "line",
+          "subtotal": "subtotal",
+          "total": "total"
+        }
+      }
     },
     {
       "component": "Native / BackHeader",
@@ -1652,18 +1662,27 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/schedule",
       "name": "NowLine",
-      "template": "<NowLine />",
-      "source": "packages/ui/src/components/schedule.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<NowLine time={time} />",
+      "source": "packages/ui/src/components/schedule.tsx"
     },
     {
       "component": "OptionCard",
       "language": "react",
       "importPath": "@composable-os/ui/components/option-card",
       "name": "OptionCard",
-      "template": "<OptionCard />",
+      "template": "<OptionCard control={control} kind={kind} line={line} title={title} />",
       "source": "packages/ui/src/components/option-card.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "control": {
+          "radio": "radio",
+          "check": "check"
+        },
+        "kind": {
+          "open": "open",
+          "chosen": "chosen",
+          "blocked": "blocked"
+        }
+      }
     },
     {
       "component": "OutlineBody",
@@ -1732,18 +1751,22 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/list-and-item",
       "name": "PaneActions",
-      "template": "<PaneActions />",
+      "template": "<PaneActions layout={layout} content={content} />",
       "source": "packages/ui/src/components/list-and-item.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "layout": {
+          "row": "row",
+          "stacked": "stacked"
+        }
+      }
     },
     {
       "component": "PaneHeading",
       "language": "react",
       "importPath": "@composable-os/ui/components/list-and-item",
       "name": "PaneHeading",
-      "template": "<PaneHeading />",
-      "source": "packages/ui/src/components/list-and-item.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PaneHeading actions={actions} hasSubtitle={hasSubtitle} subtitle={subtitle} title={title} />",
+      "source": "packages/ui/src/components/list-and-item.tsx"
     },
     {
       "component": "PanelGroup",
@@ -1795,54 +1818,73 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/paper",
       "name": "Paper",
-      "template": "<Paper />",
-      "source": "packages/ui/src/components/paper.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<Paper content={content} />",
+      "source": "packages/ui/src/components/paper.tsx"
     },
     {
       "component": "PaperHead",
       "language": "react",
       "importPath": "@composable-os/ui/components/paper",
       "name": "PaperHead",
-      "template": "<PaperHead />",
-      "source": "packages/ui/src/components/paper.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PaperHead from={from} fromLines={fromLines} number={number} title={title} />",
+      "source": "packages/ui/src/components/paper.tsx"
     },
     {
       "component": "PaperText",
       "language": "react",
       "importPath": "@composable-os/ui/components/paper",
       "name": "PaperText",
-      "template": "<PaperText />",
+      "template": "<PaperText kind={kind} text={text} />",
       "source": "packages/ui/src/components/paper.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "kind": {
+          "body": "body",
+          "heading": "heading",
+          "muted": "muted"
+        }
+      }
     },
     {
       "component": "PartyCard",
       "language": "react",
       "importPath": "@composable-os/ui/components/party-card",
       "name": "PartyCard",
-      "template": "<PartyCard />",
+      "template": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} role={role} />",
       "source": "packages/ui/src/components/party-card.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "frame": {
+          "plain": "plain",
+          "card": "card"
+        }
+      }
     },
     {
       "component": "PersonBand",
       "language": "react",
       "importPath": "@composable-os/ui/components/schedule",
       "name": "PersonBand",
-      "template": "<PersonBand />",
-      "source": "packages/ui/src/components/schedule.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<PersonBand line={line} name={name} />",
+      "source": "packages/ui/src/components/schedule.tsx"
     },
     {
       "component": "Photo",
       "language": "react",
       "importPath": "@composable-os/ui/components/photo",
       "name": "Photo",
-      "template": "<Photo />",
+      "template": "<Photo size={size} pick={pick} caption={caption} hasCaption={hasCaption} />",
       "source": "packages/ui/src/components/photo.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "size": {
+          "sm": "sm",
+          "md": "md",
+          "lg": "lg"
+        },
+        "pick": {
+          "none": "none",
+          "picked": "picked",
+          "left out": "left out"
+        }
+      }
     },
     {
       "component": "Picker",
@@ -1935,18 +1977,22 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/queue",
       "name": "Queue",
-      "template": "<Queue />",
-      "source": "packages/ui/src/components/queue.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<Queue groups={groups} />",
+      "source": "packages/ui/src/components/queue.tsx"
     },
     {
       "component": "QueueGroup",
       "language": "react",
       "importPath": "@composable-os/ui/components/queue",
       "name": "QueueGroup",
-      "template": "<QueueGroup />",
+      "template": "<QueueGroup tone={tone} hasNote={hasNote} label={label} note={note} rows={rows} count={count} />",
       "source": "packages/ui/src/components/queue.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "tone": {
+          "plain": "plain",
+          "attention": "attention"
+        }
+      }
     },
     {
       "component": "RadarChart",
@@ -2029,18 +2075,26 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/queue",
       "name": "RowAction",
-      "template": "<RowAction />",
+      "template": "<RowAction touch={touch} state={state} result={result} label={label} undoLabel={undoLabel} />",
       "source": "packages/ui/src/components/queue.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "touch": {
+          "false": "false",
+          "true": "true"
+        },
+        "state": {
+          "ready": "ready",
+          "done": "done"
+        }
+      }
     },
     {
       "component": "RunHead",
       "language": "react",
       "importPath": "@composable-os/ui/components/schedule",
       "name": "RunHead",
-      "template": "<RunHead />",
-      "source": "packages/ui/src/components/schedule.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "template": "<RunHead crew={crew} hasSum={hasSum} licence={licence} start={start} sum={sum} van={van} />",
+      "source": "packages/ui/src/components/schedule.tsx"
     },
     {
       "component": "SaveBar",
@@ -2178,9 +2232,14 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/setting-sentence",
       "name": "SettingSentence",
-      "template": "<SettingSentence />",
+      "template": "<SettingSentence control={control} after={after} before={before} hasAfter={hasAfter} hasSays={hasSays} says={says} />",
       "source": "packages/ui/src/components/setting-sentence.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "control": {
+          "pick": "pick",
+          "switch": "switch"
+        }
+      }
     },
     {
       "component": "Sheet",
@@ -2404,18 +2463,32 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/spending-limit",
       "name": "SpendingLimit",
-      "template": "<SpendingLimit />",
+      "template": "<SpendingLimit state={state} action={action} cost={cost} costLabel={costLabel} diff={diff} diffLabel={diffLabel} hasDiff={hasDiff} hasMessage={hasMessage} limit={limit} limitLabel={limitLabel} message={message} />",
       "source": "packages/ui/src/components/spending-limit.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "state": {
+          "within": "within",
+          "over": "over",
+          "asked": "asked",
+          "approved": "approved"
+        }
+      }
     },
     {
       "component": "StatusStep",
       "language": "react",
       "importPath": "@composable-os/ui/components/status-step",
       "name": "StatusStep",
-      "template": "<StatusStep />",
+      "template": "<StatusStep state={state} detail={detail} hasDetail={hasDetail} label={label} />",
       "source": "packages/ui/src/components/status-step.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "state": {
+          "done": "done",
+          "now": "now",
+          "next": "next",
+          "problem": "problem"
+        }
+      }
     },
     {
       "component": "StatusText",
@@ -2531,9 +2604,14 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/messages",
       "name": "TextMessage",
-      "template": "<TextMessage />",
+      "template": "<TextMessage from={from} hasMeta={hasMeta} meta={meta} text={text} />",
       "source": "packages/ui/src/components/messages.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "from": {
+          "us": "us",
+          "them": "them"
+        }
+      }
     },
     {
       "component": "Tick",
@@ -2558,9 +2636,14 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/timeline",
       "name": "TimelineEntry",
-      "template": "<TimelineEntry />",
+      "template": "<TimelineEntry kind={kind} body={body} hasBody={hasBody} meta={meta} what={what} />",
       "source": "packages/ui/src/components/timeline.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "kind": {
+          "default": "default",
+          "attention": "attention"
+        }
+      }
     },
     {
       "component": "TimeZonePicker",
@@ -2665,9 +2748,14 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/told-card",
       "name": "ToldCard",
-      "template": "<ToldCard />",
+      "template": "<ToldCard told={told} how={how} who={who} words={words} />",
       "source": "packages/ui/src/components/told-card.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "told": {
+          "true": "true",
+          "false": "false"
+        }
+      }
     },
     {
       "component": "Tooltip",
@@ -2699,18 +2787,39 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/schedule",
       "name": "VisitBlock",
-      "template": "<VisitBlock />",
+      "template": "<VisitBlock state={state} fact={fact} hasFact={hasFact} hasLine={hasLine} line={line} note={note} title={title} />",
       "source": "packages/ui/src/components/schedule.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "state": {
+          "default": "default",
+          "done": "done",
+          "now": "now",
+          "attention": "attention",
+          "selected": "selected",
+          "was": "was",
+          "goes": "goes",
+          "noted": "noted"
+        }
+      }
     },
     {
       "component": "VisitChip",
       "language": "react",
       "importPath": "@composable-os/ui/components/schedule",
       "name": "VisitChip",
-      "template": "<VisitChip />",
+      "template": "<VisitChip state={state} hasWhat={hasWhat} note={note} time={time} what={what} where={where} />",
       "source": "packages/ui/src/components/schedule.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "state": {
+          "default": "default",
+          "done": "done",
+          "selected": "selected",
+          "attention": "attention",
+          "free": "free",
+          "away": "away",
+          "empty": "empty"
+        }
+      }
     },
     {
       "component": "WeekCalendar",
@@ -2734,9 +2843,14 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/queue",
       "name": "WorkRow",
-      "template": "<WorkRow />",
+      "template": "<WorkRow state={state} action={action} attention={attention} divider={divider} fact1={fact1} fact2={fact2} fact3={fact3} hasAction={hasAction} hasAttention={hasAttention} hasFact1={hasFact1} hasFact2={hasFact2} hasFact3={hasFact3} hasLine={hasLine} hasName={hasName} line={line} name={name} strongFact2={strongFact2} title={title} />",
       "source": "packages/ui/src/components/queue.tsx",
-      "notes": "Not built yet (stage 95): the file the build step writes."
+      "values": {
+        "state": {
+          "default": "default",
+          "open": "open"
+        }
+      }
     }
   ],
   "version": 1
