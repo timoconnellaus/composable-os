@@ -4,16 +4,23 @@ import { PageHeader } from "../ui-page-layout/page-layout.tsx";
 import { QueueGroup, WorkRow } from "../ui-queue/queue.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
-export interface WebsiteBookingsDesktopProps extends Omit<ComponentProps<"div">, "children"> {
+export interface WebsiteBookingsDesktopProps
+  extends Omit<ComponentProps<"div">, "children" | "title"> {
   summary?: string;
-  label: string;
+  day: string;
+  lengthAndCoach?: string;
+  status?: string;
+  title: string;
   count: number;
   className?: string;
 }
 
 export function WebsiteBookingsDesktop({
   summary,
-  label,
+  day,
+  lengthAndCoach,
+  status,
+  title,
   count,
   className,
   ...props
@@ -33,14 +40,14 @@ export function WebsiteBookingsDesktop({
         className="self-stretch"
         tone="plain"
         hasNote={false}
-        label={label}
+        label={day}
         rows={
           <WorkRow
             className="self-stretch"
             state="default"
             divider={false}
-            fact1={"60 min · Kai Mercer" /* TODO-words */}
-            fact2={"Booked" /* TODO-words */}
+            fact1={lengthAndCoach}
+            fact2={status}
             hasAction={false}
             hasAttention={false}
             hasFact1
@@ -49,7 +56,7 @@ export function WebsiteBookingsDesktop({
             hasLine={false}
             hasName={false}
             strongFact2
-            title={"5:30 pm · Handstands" /* TODO-words */}
+            title={title}
           />
         }
         count={count}
@@ -58,15 +65,15 @@ export function WebsiteBookingsDesktop({
         className="self-stretch"
         tone="plain"
         hasNote={false}
-        label={"Coming up" /* TODO-words */}
+        label={day}
         rows={
           <>
             <WorkRow
               className="self-stretch"
               state="default"
               divider={false}
-              fact1={"60 min · Tess Walker" /* TODO-words */}
-              fact2={"2nd on the waitlist" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction={false}
               hasAttention={false}
               hasFact1
@@ -75,14 +82,14 @@ export function WebsiteBookingsDesktop({
               hasLine={false}
               hasName={false}
               strongFact2
-              title={"Wed 9 Dec, 5:30 pm · Bodyweight" /* TODO-words */}
+              title={title}
             />
             <WorkRow
               className="self-stretch"
               state="default"
               divider
-              fact1={"60 min · Kai Mercer" /* TODO-words */}
-              fact2={"Booked" /* TODO-words */}
+              fact1={lengthAndCoach}
+              fact2={status}
               hasAction={false}
               hasAttention={false}
               hasFact1
@@ -91,7 +98,7 @@ export function WebsiteBookingsDesktop({
               hasLine={false}
               hasName={false}
               strongFact2
-              title={"Thu 10 Dec, 6:00 am · Bodyweight" /* TODO-words */}
+              title={title}
             />
           </>
         }

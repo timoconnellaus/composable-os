@@ -2,7 +2,7 @@
 // it gives, and the faults it refuses with.
 
 import { t as proofWords } from "../../../apps/screens/gen-proof/words.ts";
-import { compare, isField } from "../structure.mjs";
+import { compare, isField, propsOf } from "../structure.mjs";
 import { besideBlock, blockImport } from "./blocks.mjs";
 import { classifyText, headingLevel, semanticsOf, valuesIn } from "./core.mjs";
 import { fixtureModule, generate, generateFrom } from "./generate.mjs";
@@ -2249,7 +2249,7 @@ describe("a screen from its frame", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("groupHeadings: ClassesViewGroupHeading[];");
-    expect(r.code).toContain('count: NonNullable<ComponentProps<typeof GroupHeading>["count"]>;');
+    expect(r.code).toContain('count: ComponentProps<typeof GroupHeading>["count"];');
     expect(r.code).toContain("<List>\n");
     expect(r.code).toContain("{groupHeading.itemRows.map((itemRow) =>");
   });
@@ -2647,5 +2647,43 @@ describe("the frames check's structure check", () => {
       "extra ToggleGroupItem after toggles / ToggleGroupItem",
       'out of order "tue 8": toggles / {day}',
     ]);
+  });
+
+  it("names a part drawn in another variant than the design's, by the prop its link passes", () => {
+    const rows = {
+      parts: [
+        { name: "WorkRow", path: "rows / WorkRow", props: { state: "open", hasAction: "false" } },
+        { name: "WorkRow", path: "rows / WorkRow", props: { state: "default" } },
+      ],
+      texts: [],
+    };
+    const found = {
+      parts: [
+        {
+          name: "WorkRow",
+          own: true,
+          shown: true,
+          props: { state: "default", hasAction: "false" },
+        },
+        // A prop the code leaves to the part's default is not compared.
+        { name: "WorkRow", own: true, shown: true, props: {} },
+      ],
+      texts: [],
+    };
+    expect(compare(rows, found, new Set(["WorkRow"]))).toEqual([
+      "variant WorkRow state: design open, code default: rows / WorkRow",
+    ]);
+  });
+
+  it("reads the props an instance gives its part through its link", () => {
+    const link = {
+      template: "<RowAction touch={touch} state={state} label={label} />",
+      values: { touch: { false: false, true: true } },
+    };
+    const info = {
+      variant: { touch: "true", state: "done", breakpoint: "phone" },
+      comp: { props: { hasUndo: { type: "boolean", default: true } } },
+    };
+    expect(propsOf({ kind: { props: {} } }, info, link)).toEqual({ touch: "true", state: "done" });
   });
 });
