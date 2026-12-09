@@ -12,7 +12,6 @@ export interface PartyCardProps extends Omit<ComponentProps<"div">, "children"> 
   note?: string;
   hasActions?: boolean;
   actions?: ReactNode;
-  role2: string;
   className?: string;
 }
 
@@ -26,7 +25,6 @@ export function PartyCard({
   note,
   hasActions = true,
   actions,
-  role2,
   className,
   ...props
 }: PartyCardProps) {
@@ -40,9 +38,7 @@ export function PartyCard({
       {...props}
     >
       <div className="flex flex-col gap-0.5 items-start min-w-0 flex-1">
-        <span className="text-xs text-muted-foreground">
-          {frame === "plain" ? partyRole : role2}
-        </span>
+        <span className="text-xs text-muted-foreground">{partyRole}</span>
         <span className="self-stretch text-sm font-medium text-foreground">{name}</span>
         {hasDetail && (
           <span className="self-stretch text-[13px] leading-4.5 text-muted-foreground">
