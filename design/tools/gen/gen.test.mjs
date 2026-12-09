@@ -1404,3 +1404,35 @@ describe("a block's import of the app's own part", () => {
     expect(ctx.faults[0].message).toContain("move the part there first");
   });
 });
+
+describe("a phone's part one of whose layers fills its height (an app's frame)", () => {
+  const part = (fill) => [
+    {
+      id: 2,
+      parent: 1,
+      type: "component",
+      name: "Native / Frame",
+      width: 390,
+      height: 844,
+      layout: row({ mode: "vertical", cross_align: "min" }),
+      child_layout: { sizing_h: "fixed", sizing_v: "fixed" },
+      fills: solid(),
+      bound: { fill: "V:nbg" },
+    },
+    frame(3, 2, {
+      name: "screen",
+      layout: row({ mode: "vertical" }),
+      child_layout: { sizing_h: "fill", sizing_v: fill ? "fill" : "hug" },
+    }),
+  ];
+  it("is as tall as its place, not the height it is drawn at", () => {
+    const r = gen(part(true), 2, { name: "Frame" });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toMatch(/root: \{[^}]*flex: 1/);
+    expect(r.code).not.toContain("height: 844");
+  });
+  it("keeps a fixed height when nothing in it fills", () => {
+    const r = gen(part(false), 2, { name: "Frame" });
+    expect(r.code).toMatch(/root: \{[^}]*height: 844/);
+  });
+});

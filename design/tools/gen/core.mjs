@@ -334,10 +334,16 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
   if (isRoot) {
     // A part of a fixed height keeps it on the phone too (a key, a step of a track); its width is
     // its place's.
-    if (native)
-      return c.sizing_v === "fixed" && ctx.mode === "component" && typeof n.height === "number"
-        ? [`height:${px(n.height)}`]
-        : [];
+    if (native) {
+      if (c.sizing_v !== "fixed" || ctx.mode !== "component" || typeof n.height !== "number")
+        return [];
+      // A part one of whose layers fills its height (an app's frame: the screen between its bars)
+      // is as tall as its place: the design can only draw that at a phone's height.
+      const fills =
+        n.layout?.mode === "vertical" &&
+        children(ctx.doc, n).some((k) => k.visible !== false && sizingOf(k).v === "fill");
+      return fills ? ["flex:1"] : [`height:${px(n.height)}`];
+    }
     if (c.sizing_h === "hug" || (!c.sizing_h && n.layout && n.layout.mode)) {
       if (c.sizing_h === "hug") out.push("w-fit");
     }

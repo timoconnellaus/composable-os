@@ -38,7 +38,7 @@ const styles = StyleSheet.create({
   root: {
     flexDirection: "column",
     alignItems: "flex-start",
-    height: 844,
+    flex: 1,
     backgroundColor: theme.color.background,
     overflow: "hidden",
   },

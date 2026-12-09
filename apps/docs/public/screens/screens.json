@@ -27,7 +27,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "0b1a359169562fe7"
+    "fingerprint": "537348a751201088"
   },
   "bookings-native-timetable": {
     "skin": "native",
@@ -183,7 +183,7 @@
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "50e746dfb1ff5d30"
+    "fingerprint": "4d56ce0bddb56da8"
   },
   "jobs-parts": {
     "skin": "web",
@@ -548,7 +548,7 @@
   "rostering-pay": {
     "skin": "web",
     "width": 900,
-    "height": 830,
+    "height": 1310,
     "fingerprint": "e721afd39eb66ea0"
   },
   "rostering-qualifications": {

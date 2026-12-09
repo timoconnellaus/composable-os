@@ -26,7 +26,7 @@ const styles = StyleSheet.create({
     gap: 32,
     padding: 48,
     alignItems: "center",
-    height: 1180,
+    flex: 1,
     backgroundColor: theme.color.background,
     overflow: "hidden",
   },

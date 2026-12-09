@@ -10,7 +10,7 @@ export default function Preview({ values }: { values: Record<string, string> }) 
   return (
     <PageLayout
       title={values.longTitle === "true" ? "Replace toilet inlet valve and cistern" : "Page title"}
-      count={<PageCount value="7" />}
+      count={<PageCount value={7} />}
       description="Description"
       scroll="none"
       actions={
