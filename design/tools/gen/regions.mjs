@@ -88,8 +88,9 @@ export function splice(before, spec, region) {
   const key = `${spec.file}#${spec.id}`;
   for (let i = 0; i < lines.length; i++) {
     if (!lines[i].startsWith(BEGIN)) continue;
-    const own = lines[i].slice(BEGIN.length).trim().split(/\s+/)[0];
-    if (own !== key) continue;
+    // The same layer's region, or the same export's (a part moved to another file or layer).
+    const own = parseSpec(lines[i].slice(BEGIN.length));
+    if (`${own.file}#${own.id}` !== key && !(spec.name && own.name === spec.name)) continue;
     const end = lines.findIndex((l, j) => j > i && l.startsWith(END));
     return [...lines.slice(0, i), region.trimEnd(), ...lines.slice(end + 1)].join("\n");
   }

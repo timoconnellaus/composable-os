@@ -39,6 +39,9 @@ export function faultsOf(files, { literal = false, all = false } = {}) {
     const doc = readDocument(file);
     const items = itemsOf(doc, { all });
     const byKind = {};
+    // The same problem met in many screens (a shell's unlinked part) is one to fix.
+    const distinct = {};
+    const seen = new Set();
     let refused = 0;
     let total = 0;
     for (const item of items) {
@@ -52,13 +55,17 @@ export function faultsOf(files, { literal = false, all = false } = {}) {
       total += r.faults.length;
       for (const f of r.faults) {
         byKind[f.kind] = (byKind[f.kind] ?? 0) + 1;
+        if (!seen.has(`${f.kind}|${f.message}`)) {
+          seen.add(`${f.kind}|${f.message}`);
+          distinct[f.kind] = (distinct[f.kind] ?? 0) + 1;
+        }
         if (!report.examples[f.kind]) report.examples[f.kind] = [];
         const ex = report.examples[f.kind];
         if (ex.length < 6 && !ex.some((e) => e.message === f.message))
           ex.push({ file, id: f.id, path: f.path, message: f.message });
       }
     }
-    report.files[file] = { items: items.length, refused, faults: total, byKind };
+    report.files[file] = { items: items.length, refused, faults: total, byKind, distinct };
   }
   return report;
 }

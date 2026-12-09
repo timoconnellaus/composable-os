@@ -57,7 +57,8 @@ function partJsx(ctx, set, el) {
   });
   const from = importFrom(ctx, el.link);
   addImport(ctx, from, el.link.name);
-  for (const name of elements(jsx)) {
+  // The template's own elements come from the part's module; what fills a slot imports itself.
+  for (const name of elements(el.template ?? el.link.template)) {
     if (name === el.link.name) continue;
     if (/Icon$/.test(name))
       addImport(ctx, ctx.platform === "native" ? "lucide-react-native" : "lucide-react", name);

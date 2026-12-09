@@ -2,7 +2,7 @@
 // it gives, and the faults it refuses with.
 import { classifyText } from "./core.mjs";
 import { generateFrom } from "./generate.mjs";
-import { openDocument } from "./read.mjs";
+import { node, openDocument } from "./read.mjs";
 import { regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate } from "./template.mjs";
 
@@ -259,6 +259,29 @@ describe("text", () => {
       'import { formatClock, formatDay, formatMinor } from "@composable-os/client";',
     );
   });
+  it("with one key showing two texts is refused", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row() }),
+        text(3, 2, "trade.queue.title", "Work orders"),
+        text(4, 2, "trade.queue.title", "Jobs"),
+      ],
+      2,
+    );
+    expect(r.faults).toMatchObject([
+      { kind: "word-mismatch", path: "Screens / f2 / trade.queue.title" },
+    ]);
+  });
+  it("in a row that wraps may wrap", () => {
+    const r = gen(
+      [
+        frame(2, 1, { layout: row({ wrap: true }) }),
+        text(3, 2, "trade.queue.title", "Work orders"),
+      ],
+      2,
+    );
+    expect(r.code).toContain('className="shrink-0 max-w-full text-sm text-foreground"');
+  });
   it("classifies words, data and marks", () => {
     expect(classifyText("shop.orders.markSent", "Mark sent").kind).toBe("key");
     expect(classifyText("{name}", "Jack").kind).toBe("data");
@@ -307,6 +330,23 @@ describe("instances", () => {
     expect(r.faults).toEqual([]);
     expect(r.code).toContain('<Badge variant="secondary">{t("trade.queue.waiting")}</Badge>');
     expect(r.code).toContain('import { Badge } from "@composable-os/ui/components/badge";');
+  });
+  it("show the text a layer inside them was given", () => {
+    const own = [
+      ...layers.slice(0, 5),
+      {
+        id: 4,
+        parent: 3,
+        mirror: true,
+        source: 12,
+        name: "label",
+        overrides: ["characters"],
+        kind: { type: "text", characters: "Waiting" },
+      },
+    ];
+    const { doc } = documentOf(own);
+    expect(node(doc, 4).characters).toBe("Waiting");
+    expect(node(doc, 4).prop_refs).toEqual({ characters: "label" });
   });
   it("with no link are refused, never inlined", () => {
     const r = gen(layers, 2);

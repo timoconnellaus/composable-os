@@ -53,6 +53,7 @@ export function generateFrom(
     words: spec.words,
     out: spec.out ? relative(ROOT, resolve(ROOT, spec.out)) : null,
     connect: connect ?? links(),
+    partProps: (spec) => partProps(spec, { connect, webRoles, nativeRoles }),
     webRoles,
     nativeRoles,
   });
@@ -84,7 +85,19 @@ export function generateFrom(
   const body = printMerged(ctx, set, merged, new Set(set.trees.map((_, i) => i)), true);
   const code = assemble(ctx, set, name, body, spec);
   const out = format ? formatTsx(code, spec.out) : code;
-  return { code: out, faults: ctx.faults, name, platform };
+  return { code: out, faults: ctx.faults, name, platform, words: ctx.words, props: ctx.props };
+}
+
+const partCache = new Map();
+/** The props a part this tool wrote takes, from its design. */
+function partProps(spec, options) {
+  const key = `${spec.file}#${spec.id}`;
+  if (!partCache.has(key)) {
+    partCache.set(key, new Map());
+    const r = generate(spec, { ...options, format: false });
+    partCache.set(key, r.props ?? new Map());
+  }
+  return partCache.get(key);
 }
 
 function usesNative(doc, n, depth = 0) {
@@ -150,10 +163,12 @@ function assemble(ctx, set, name, body, _spec) {
   }
   if (ctx.mode === "component" && ctx.platform === "web")
     props.push({ name: "className", type: "string", optional: true });
-  lines.push(`export interface ${name}Props {`);
-  for (const p of props) lines.push(`  ${p.name}${p.optional ? "?" : ""}: ${p.type};`);
-  lines.push("}");
-  lines.push("");
+  if (props.length) {
+    lines.push(`export interface ${name}Props {`);
+    for (const p of props) lines.push(`  ${p.name}${p.optional ? "?" : ""}: ${p.type};`);
+    lines.push("}");
+    lines.push("");
+  }
   const args = props.map((p) => (p.default !== undefined ? `${p.name} = ${p.default}` : p.name));
   lines.push(
     `export function ${name}(${props.length ? `{ ${args.join(", ")} }: ${name}Props` : ""}) {`,

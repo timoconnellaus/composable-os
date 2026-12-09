@@ -93,7 +93,7 @@ if (flag("--check")) {
         `${file}: ${r.items} parts and screens, ${r.refused} refused, ${r.faults} faults`,
       );
       for (const [kind, n] of Object.entries(r.byKind).sort((a, b) => b[1] - a[1]))
-        console.log(`  ${kind}: ${n}`);
+        console.log(`  ${kind}: ${n} (${r.distinct[kind]} distinct)`);
     }
   }
 } else {

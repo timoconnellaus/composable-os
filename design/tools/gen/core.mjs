@@ -22,6 +22,9 @@ export const FAULTS = {
   "variant-mismatch":
     "the variants differ in a way one component cannot draw: make the layer the same kind in each",
   "no-words-module": "pass --words <module that exports t>",
+  "link-incomplete":
+    "the code link's template has no place for what the design puts in the part: add it to the link",
+  "word-mismatch": "one word key shows two texts: rename the layer that shows the other words",
   "native-token": "the native theme has no value for this design token",
 };
 
@@ -121,6 +124,7 @@ export function createContext(doc, opts) {
     typeImports: new Map(),
     props: new Map(),
     holes: new Map(),
+    words: new Map(),
     names: new Set(),
     platform: opts.platform ?? "web",
     roles:
@@ -343,7 +347,8 @@ function sizeTokens(ctx, n, parentLayout, isRoot) {
   } else if (horizontal) {
     if (w === "fill") out.push("min-w-0", "flex-1");
     else if (w === "fixed") out.push(sizeCls("w", n.width), "shrink-0");
-    else out.push("shrink-0");
+    // A hugging layer in a row that wraps is never wider than the row (its text wraps).
+    else out.push("shrink-0", ...(parentLayout?.wrap ? ["max-w-full"] : []));
     if (h === "fill") out.push("self-stretch");
     else if (h === "fixed") out.push(sizeCls("h", n.height));
   } else if (vertical) {
@@ -781,21 +786,31 @@ export function build(
   return el;
 }
 
-function ownProp(ctx, ref) {
+function ownProp(ctx, ref, shownByProp = false) {
   const def = ctx.ownProps?.[ref];
   const type = def?.type === "boolean" ? "boolean" : def?.type === "text" ? "string" : "ReactNode";
   return addProp(ctx, ref, {
     type,
-    optional: def?.type === "boolean",
+    // Text drawn only when a boolean says so need not be given when it is not.
+    optional: def?.type === "boolean" || (def?.type === "text" && shownByProp),
     default: def?.type === "boolean" ? def.default : undefined,
     design: ref,
   });
 }
 
+/** Whether a layer, or a layer holding it, is shown by a boolean property. */
+function shownByProp(doc, n) {
+  for (let k = n; k; k = k.parent != null ? doc.nodes[k.parent] : null) {
+    if (k.prop_refs?.visible) return true;
+    if (k.type === "component" || k.type === "componentSet") return false;
+  }
+  return false;
+}
+
 /** The expression a text layer shows. */
 function textExpr(ctx, n, propRef, sample, layerName) {
   if (propRef) {
-    const p = ownProp(ctx, propRef);
+    const p = ownProp(ctx, propRef, shownByProp(ctx.doc, n));
     return { expr: p };
   }
   return wordsExpr(ctx, n, layerName, sample);
@@ -804,6 +819,10 @@ function textExpr(ctx, n, propRef, sample, layerName) {
 function wordsExpr(ctx, n, layerName, sample) {
   const k = classifyText(layerName, sample);
   if (k.kind === "key") {
+    const said = ctx.words.get(k.key);
+    if (said !== undefined && said !== String(sample ?? ""))
+      fault(ctx, "word-mismatch", n, `"${k.key}" says "${sample}" here and "${said}" elsewhere`);
+    else ctx.words.set(k.key, String(sample ?? ""));
     if (!ctx.opts.words)
       fault(ctx, "no-words-module", null, "the region uses t(key): pass --words <module>");
     else addImport(ctx, ctx.opts.words, "t");
@@ -812,9 +831,16 @@ function wordsExpr(ctx, n, layerName, sample) {
   if (k.kind === "mark") return { literal: k.text };
   if (k.kind === "data") {
     const d = k.data;
+    // A screen drawn with --literal shows its sample data as it is.
+    if (ctx.opts.literal && ctx.mode === "screen") {
+      if ((d?.shape ?? d?.type) === "number" && /^-?\d+(\.\d+)?$/.test(String(sample)))
+        return { expr: String(sample) };
+      return { literal: String(sample), todo: true };
+    }
     const prop = addProp(ctx, k.field, {
       type: d?.shape ?? d?.type ?? "string",
       design: `sample "${sample}"`,
+      layer: n?.id,
     });
     if (d?.helper) {
       addImport(ctx, ctx.opts.display ?? "@composable-os/client", d.helper);
@@ -849,11 +875,12 @@ function buildPart(ctx, n, el, parentLayout) {
   const link = linkOf(doc, info.comp, info.set, ctx.opts.connect);
   if (!link?.template) {
     fault(ctx, "unlinked-instance", n, `"${info.name}" has no code link`);
-    // What the instance's slots hold is the screen's own: look there too, so every fault is listed.
-    for (const m of descendants(doc, n)) {
-      if (!(m.overrides?.includes("slot") || m.prop_refs?.slot)) continue;
-      for (const k of children(doc, m))
+    // What the instance's slots hold is the screen's own, however deep: look there too, so every
+    // fault is listed.
+    for (const m of slotFrames(doc, n)) {
+      for (const k of children(doc, m)) {
         if (k.visible !== false) build(ctx, k, { parentLayout: m.layout, key: `${el.key}/slot` });
+      }
     }
     return null;
   }
@@ -924,19 +951,79 @@ function buildPart(ctx, n, el, parentLayout) {
       if (!(prop in placed))
         fault(
           ctx,
-          "unlinked-instance",
+          "link-incomplete",
           frame,
           `"${info.name}"'s link has no {${prop}} for the slot's content`,
         );
       values[prop] = { elements: kids, slotFrame: frame };
     }
   }
+  // A part this tool wrote shows data its design gives no property for (a count in a nested part):
+  // pass what this instance's layer shows.
+  if (link.generated && link.spec && ctx.opts.partProps) {
+    const deep = deepDescendants(doc, n);
+    for (const [prop, p] of ctx.opts.partProps(link.spec)) {
+      if (p.layer == null || prop in values) continue;
+      const m = deep.find((d) => mirrorChain(doc, d).includes(p.layer));
+      const shown = m ? shownText(doc, m, n) : null;
+      if (shown == null) continue;
+      values[prop] = wordsExpr(ctx, m, `{${prop}}`, shown);
+      if (values[prop].todo) values[prop] = { expr: `${JSON.stringify(shown)} /* TODO-words */` };
+      if (!new RegExp(`\\s${prop}=`).test(el.template))
+        el.template = el.template.replace(/\s*\/>$/, ` ${prop}={${prop}} />`);
+    }
+  }
   el.values = values;
   // An instance is sized as it sits in its parent only when it says so; else the part sizes itself.
   el.tokens = n.child_layout
-    ? sizeTokens(ctx, n, parentLayout, false).filter((t) => t && t !== "shrink-0")
+    ? sizeTokens(ctx, n, parentLayout, false).filter(
+        (t) => t && !(t === "shrink-0" && sizingOf(n).h !== "fixed"),
+      )
     : [];
   return el;
+}
+
+/** The slot frames inside an instance, through the instances it holds, with what fills them. */
+function slotFrames(doc, n, out = []) {
+  for (const k of children(doc, n)) {
+    if (k.overrides?.includes("slot") || k.prop_refs?.slot) out.push(k);
+    else slotFrames(doc, k, out);
+  }
+  return out;
+}
+
+/** Every layer under an instance, through the instances it holds. */
+function deepDescendants(doc, n, out = []) {
+  for (const k of children(doc, n)) {
+    out.push(k);
+    deepDescendants(doc, k, out);
+  }
+  return out;
+}
+
+/** What a text layer shows: the value its nearest instance gives the property it is bound to. */
+function shownText(doc, m, root) {
+  const ref = m.prop_refs?.characters;
+  if (ref) {
+    for (let k = doc.nodes[m.parent]; k; k = k.id === root.id ? null : doc.nodes[k.parent]) {
+      const v = k.kind?.props?.[ref];
+      if (v != null) return String(v);
+      if (k.id === root.id) break;
+    }
+  }
+  return m.characters ?? null;
+}
+
+/** A mirror layer's sources, nearest first. */
+function mirrorChain(doc, k) {
+  const out = [];
+  for (let s = doc.nodes[k.id]?.source; s != null && out.length < 20; s = doc.nodes[s]?.source) {
+    out.push(s);
+    // A layer copied from the library is known there by its library id.
+    const lib = doc.fromLibrary?.get(s);
+    if (lib) out.push(lib.id);
+  }
+  return out;
 }
 
 function descendants(doc, n, out = []) {

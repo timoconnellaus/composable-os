@@ -78,6 +78,11 @@ export function node(doc, id) {
     }
     out.type = raw.kind?.type === "instance" ? "instance" : (raw.type ?? base.type);
     if (raw.kind?.type === "instance") out.kind = raw.kind;
+    // A mirror's own text is kept in its kind.
+    if (raw.kind?.type === "text") {
+      if (raw.kind.characters !== undefined) out.characters = raw.kind.characters;
+      if (raw.kind.style) out.style = raw.kind.style;
+    }
     out.mirrorOf = raw.source;
   } else if (raw.kind?.type === "instance") {
     out = { ...raw, type: "instance" };

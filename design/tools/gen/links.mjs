@@ -19,7 +19,7 @@ export function readConnect(root = ROOT) {
   out.regions = new Map();
   for (const r of findRegions(null)) {
     const name = r.spec.name ?? r.body.match(/export function (\w+)/)?.[1];
-    if (name) out.regions.set(`${r.spec.file}#${r.spec.id}`, { name, file: r.file });
+    if (name) out.regions.set(`${r.spec.file}#${r.spec.id}`, { name, file: r.file, spec: r.spec });
   }
   return out;
 }
@@ -77,6 +77,7 @@ function generatedLink(doc, region, comp, set) {
     template: `<${region.name}${attrs.join("")} />`,
     source: region.file,
     generated: true,
+    spec: region.spec,
   };
 }
 
