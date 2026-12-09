@@ -104,7 +104,10 @@ export function homeProps(
     fact3: "",
   }));
   return {
-    // The tiles' values are drawn as the design's words until it names them {field} (Status).
+    workingToday: String(people.size),
+    timeToApprove: String(byPerson.size),
+    hoursLastWeek: formatMinutes(lastMinutes) || "0 h",
+    timeOffToAnswer: String(leave.length),
     detail: `${plural(people.size, "person", "people")}, ${plural(todays.length, "shift")}`,
     attentionLabel: "Working today",
     detail2: waiting ? `${dayLabel(waiting.from, locale)} to ${dayLabel(waiting.to, locale)}` : "",

@@ -28,7 +28,6 @@ export function WebsiteBookingsPhone({
         title={"My bookings" /* TODO-words */}
         description={summary}
         count={false}
-        back={false}
       />
       <QueueGroup
         className="self-stretch"
