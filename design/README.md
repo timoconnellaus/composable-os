@@ -247,6 +247,16 @@ one for each flow, stay beside them until the owner removes them.
   with "Undo" as an underlined word, so the screen's main action stays the only filled button. It has
   a strip of its own at the bottom of the page: the page's content ends above it (U45). On a phone it
   sits above the main button and the tab bar.
+- A sheet on a phone ends at the bottom of its frame, and the frame ends there too: no strip of the
+  page shows under it, and no button is cut by the frame. A change to what a sheet holds is followed
+  by setting the sheet's place again, by script. A sheet with no description hides the description:
+  an empty one keeps its line and leaves a gap under the title. A sheet's close button comes from
+  `ItemSheet`; when a file's copy of it is stale, the library is published again and the file
+  accepts it, since a layer inside an instance cannot be moved.
+- A count of none is not drawn: a page heading or a group heading with nothing to count has no "0"
+  beside it. The empty state under it says so once.
+- A section holds every frame in it. A frame that grows is followed by its section, and the sections
+  of a page are set one under the other again, by script, so none lies over the next.
 - One size and line height has one text style. A heavier weight of it is the same name with "strong"
   or "bold" (`Caption`, `Caption strong`, `Caption bold`). The phone keeps its own steps (`Native /
   Text`), since a phone's body text is 16, not 14.
