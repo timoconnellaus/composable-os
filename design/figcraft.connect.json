@@ -444,7 +444,8 @@
       "language": "react",
       "name": "DialogContent",
       "source": "packages/ui/src/components/dialog.tsx",
-      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
+      "template": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>{footer}</DialogFooter>\n</DialogContent>",
+      "supersedes": "<DialogContent showCloseButton={closeButton}>\n  <DialogHeader>\n    <DialogTitle>{title}</DialogTitle>\n    <DialogDescription>{description}</DialogDescription>\n  </DialogHeader>\n  {content}\n  <DialogFooter>\n    <DialogClose asChild><Button variant=\"outline\">Cancel</Button></DialogClose>\n    <Button>Save</Button>\n  </DialogFooter>\n</DialogContent>"
     },
     {
       "component": "DialogClose",
@@ -693,7 +694,8 @@
       "language": "react",
       "name": "Input",
       "source": "packages/ui/src/components/input.tsx",
-      "template": "<Input placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+      "template": "<Input placeholder={placeholder} defaultValue={value}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />",
+      "supersedes": "<Input placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
     },
     {
       "component": "InsertPoint",
@@ -1858,7 +1860,8 @@
       "language": "react",
       "name": "Textarea",
       "source": "packages/ui/src/components/textarea.tsx",
-      "template": "<Textarea placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
+      "template": "<Textarea placeholder={placeholder} defaultValue={value}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />",
+      "supersedes": "<Textarea placeholder={placeholder}{invalid ? \" aria-invalid\" : \"\"}{disabled ? \" disabled\" : \"\"} />"
     },
     {
       "component": "Tick",

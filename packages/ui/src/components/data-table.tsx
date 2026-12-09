@@ -110,17 +110,23 @@ export function DataTableHead({
 import { Input } from "@composable-os/ui/components/input";
 
 export interface DataTableNumberCellProps extends Omit<ComponentProps<"div">, "children"> {
+  value: number;
   inputPress?: Partial<ComponentProps<typeof Input>>;
   className?: string;
 }
 
-export function DataTableNumberCell({ inputPress, className, ...props }: DataTableNumberCellProps) {
+export function DataTableNumberCell({
+  value,
+  inputPress,
+  className,
+  ...props
+}: DataTableNumberCellProps) {
   return (
     <div
       className={cn("flex gap-2 px-3 py-2 justify-end items-center w-fit", className)}
       {...props}
     >
-      <Input className="w-16 shrink-0 h-8" {...inputPress} />
+      <Input className="w-16 shrink-0 h-8" defaultValue={value} {...inputPress} />
     </div>
   );
 }

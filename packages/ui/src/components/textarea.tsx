@@ -6,6 +6,7 @@ function Textarea({
   className,
   size = "default",
   id,
+  defaultValue,
   ...props
 }: React.ComponentProps<"textarea"> & {
   /** Not shadcn's: `touch` starts 44 high, one line, for a field on a phone. */
@@ -15,6 +16,8 @@ function Textarea({
   return (
     <textarea
       id={id ?? fieldId}
+      // Not shadcn's: a value given (a controlled field) wins over a starting one (a screen's sample).
+      defaultValue={props.value === undefined ? defaultValue : undefined}
       data-slot="textarea"
       data-size={size}
       className={cn(
