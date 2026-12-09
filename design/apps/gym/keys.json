@@ -725,7 +725,7 @@
       "9:30 am · Mobility": "{title}",
       "Check-in opens 3:30 pm": "{line}",
       "Classes": "gym.bookings.classes",
-      "Today": "gym.timetable.title",
+      "Today": "gym.today.title",
       "Wed 9 Dec": "{line}",
       "Wed 9 Dec · 2 on the waitlist": "{line}"
     },
@@ -752,7 +752,7 @@
       "Rosa Delgado · check-in opens 2:30 pm": "{line}",
       "Tess Walker · check-in opens 3:30 pm": "{line}",
       "Tess Walker · check-in opens 5:30 pm": "{line}",
-      "Today": "gym.timetable.title"
+      "Today": "gym.today.title"
     },
     "Bookings / Today, the owner": {
       "4": "{count}",
@@ -772,7 +772,7 @@
       "Tess Walker · 2 on the waitlist": "{line}",
       "Thu 10 Dec, 4:30 pm · SPT - Lift & Build": "{title}",
       "Thu 10 Dec, 6:30 pm · Mobility": "{title}",
-      "Today": "gym.timetable.title",
+      "Today": "gym.today.title",
       "Wed 9 Dec, 5:30 pm · Bodyweight": "{title}"
     },
     "Bookings / Training · Ghetto Movement": {
@@ -811,7 +811,7 @@
     },
     "Components / CheckInCode": {
       "482 915": "{code}",
-      "New code in 18 seconds": "gym.app.newCodeIn"
+      "New code in 18 seconds": "gym.app.newCodeIn: New code in {seconds} seconds"
     },
     "Components / Class sheet": {
       "2": "{count}",
@@ -1041,7 +1041,7 @@
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "Check someone in": "gym.door.checkSomeoneIn",
       "Door": "gym.shell.menu.door",
       "Elena Marchetti-Fitzgerald": "{title}",
@@ -1065,7 +1065,7 @@
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "Check someone in": "gym.door.checkSomeoneIn",
       "Door": "gym.shell.menu.door",
       "Elena Marchetti-Fitzgerald": "{title}",
@@ -1089,7 +1089,7 @@
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "Classes": "gym.door.classes",
       "Elena Marchetti-Fitzgerald": "{title}",
       "Farid Haddad": "{title}",
@@ -1111,7 +1111,7 @@
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "Classes": "gym.door.classes",
       "Elena Marchetti-Fitzgerald": "{title}",
       "Farid Haddad": "{title}",
@@ -1145,7 +1145,9 @@
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
+      "Booked into 5:30 pm Handstands": "{line}",
+      "Check in Noah Petrovic": "gym.door.checkInNamed: Check in {name}",
       "Check someone in": "gym.door.checkSomeoneIn",
       "Door": "gym.shell.menu.door",
       "Elena Marchetti-Fitzgerald": "{title}",
@@ -1155,10 +1157,15 @@
       "Mei-Ling Zhou": "{title}",
       "Membership paused until Mon 14 Dec": "{line}",
       "Nina Kowalski": "{title}",
+      "Noah Petrovic": "{title}",
+      "Nora Lindqvist": "{title}",
       "Not booked into a class today": "{line}",
+      "Nothing booked today · 1 of 2 classes left this week": "{line}",
       "Open gym": "{line}",
       "Sofia Bianchi": "{title}",
+      "The Athlete": "{fact1}",
       "The Master": "{fact1}",
+      "The Mover": "{fact1}",
       "Tom Ferreira": "{title}"
     },
     "Front desk and the door / Check-in PIN": {
@@ -1239,7 +1246,7 @@
       "No signal. Your code needs signal. Give your name and PIN at the door.": "gym.door.noSignalYourCodeNeedsSignal"
     },
     "Front desk and the door / Nobody in yet": {
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "Check someone in": "gym.door.checkSomeoneIn",
       "Door": "gym.shell.menu.door",
       "Home": "gym.shell.menu.home",
@@ -1253,7 +1260,7 @@
       "Home": "gym.shell.menu.home",
       "Mei-Ling Zhou": "{title}",
       "Nina Kowalski is in": "gym.door.isIn",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "Tom Ferreira": "{title}"
@@ -1263,7 +1270,7 @@
       "Aroha Ngata": "{title}",
       "Classes": "gym.door.classes",
       "Mei-Ling Zhou": "{title}",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "Tom Ferreira": "{title}"
@@ -1274,7 +1281,7 @@
       "Check someone in by name": "gym.door.checkSomeoneInByName",
       "Classes": "gym.door.classes",
       "Mei-Ling Zhou": "{title}",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "The camera is off": "gym.door.theCameraIsOff",
@@ -1286,7 +1293,7 @@
       "Classes": "gym.door.classes",
       "Mei-Ling Zhou": "{title}",
       "Not found": "gym.door.notFound",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "The code has changed. Ask to see it again.": "gym.door.codeChanged",
@@ -1299,7 +1306,7 @@
       "Classes": "gym.door.classes",
       "Mei-Ling Zhou": "{title}",
       "Nina Kowalski is in": "gym.door.isIn",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "Tom Ferreira": "{title}"
@@ -1311,7 +1318,7 @@
       "Mei-Ling Zhou": "{title}",
       "No signal": "gym.door.noSignal",
       "Nobody can be checked in until it is back.": "gym.door.noSignalDetail",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "Tom Ferreira": "{title}"
@@ -1324,7 +1331,7 @@
       "Mei-Ling Zhou": "{title}",
       "Membership paused until Mon 14 Dec.": "{summary}",
       "Open his membership": "gym.door.openMembership",
-      "Scan a code": "gym.timetable.title",
+      "Scan a code": "gym.door.scanTitle",
       "The Athlete": "{fact1}",
       "The Master": "{fact1}",
       "Tom Ferreira": "{title}"
@@ -1332,25 +1339,27 @@
     "Front desk and the door / Someone to see, opened": {
       "2": "{count}",
       "6": "{count}",
+      "21 Day Reset": "{fact1}",
       "4:30 pm SPT - Lift & Build": "{line}",
       "5:30 pm Handstands": "{line}",
       "5:30 pm Handstands · 2 places left": "{value}",
       "Aroha Ngata": "{title}",
-      "At the door": "gym.timetable.title",
+      "At the door": "gym.door.title",
       "At the tablet 5:19 pm": "{summary}",
+      "Book into Handstands and check in": "gym.door.bookIntoAndCheckIn: Book into {className} and check in",
       "Check someone in": "gym.door.checkSomeoneIn",
       "Door": "gym.shell.menu.door",
       "Elena Marchetti-Fitzgerald": "{title}",
       "Farid Haddad": "{title}",
+      "Hamish Doyle": "{title}",
       "Home": "gym.shell.menu.home",
       "Mei-Ling Zhou": "{title}",
       "Membership": "gym.door.membership",
+      "Membership paused until Mon 14 Dec": "{line}",
       "Nina Kowalski": "{title}",
-      "Not booked into a class today": "{value}",
       "Open gym": "{line}",
-      "Sofia Bianchi": "{personName}",
       "Starting next": "gym.door.startingNext",
-      "The Athlete": "{membershipName}",
+      "The Master": "{fact1}",
       "Tom Ferreira": "{title}",
       "Why": "gym.door.why"
     },
@@ -1418,7 +1427,7 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Mon 30 Nov, $65.00": "{value}",
       "Mon 7 Dec, $65.00: card declined. Tried twice.": "{value}",
       "Next try": "gym.memberships.nextTry",
@@ -1456,7 +1465,7 @@
     },
     "Memberships / Cancel membership": {
       "4 of $65.00": "{value}",
-      "4 weeks' notice": "gym.memberships.notice",
+      "4 weeks' notice": "gym.memberships.notice: {weeks} weeks' notice",
       "@Native / Tab: Account": "gym.app.tab.account",
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
@@ -1477,6 +1486,7 @@
     },
     "Memberships / Cancel membership · 430 by 932": {
       "4 of $65.00": "{value}",
+      "4 weeks' notice": "gym.memberships.notice: {weeks} weeks' notice",
       "@Native / Tab: Account": "gym.app.tab.account",
       "@Native / Tab: Bookings": "gym.app.tab.bookings",
       "@Native / Tab: Classes": "gym.app.tab.classes",
@@ -1493,7 +1503,7 @@
     },
     "Memberships / Cancel membership · phone": {
       "4 of $65.00": "{value}",
-      "4 weeks' notice": "gym.memberships.notice",
+      "4 weeks' notice": "gym.memberships.notice: {weeks} weeks' notice",
       "Bookings after Tue 5 Jan": "gym.memberships.bookingsAfter",
       "Cancel membership": "gym.memberships.cancelMembership",
       "Cancelled": "{value}",
@@ -1507,18 +1517,19 @@
     "Memberships / End a membership": {
       "1": "{count}",
       "2": "{count}",
+      "After 4 weeks' notice": "gym.memberships.afterNotice: After {weeks} weeks' notice",
       "Callum Reid": "{title}",
       "Card declined Mon 7 Dec, tried twice. Next try Thu 10 Dec.": "{line}",
       "Classes": "gym.memberships.classes",
       "Dimitra Papadakis": "{title}",
-      "End Dimitra Papadakis's membership": "gym.memberships.endMembershipOf",
+      "End Dimitra Papadakis's membership": "gym.memberships.endMembershipOf: End {name}'s membership",
       "Farid Haddad": "{title}",
       "Gave 4 weeks' notice today. Last day Tue 5 Jan.": "{line}",
       "Gave notice Mon 23 Nov. Last day Mon 21 Dec.": "{line}",
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Notice given": "gym.memberships.noticeGiven",
       "She can change her mind until": "gym.memberships.canChangeMindUntil",
       "Sign someone up": "gym.memberships.signSomeoneUp",
@@ -1527,9 +1538,9 @@
       "Today, Tue 8 Dec": "{value}"
     },
     "Memberships / End a membership · phone": {
-      "After 4 weeks' notice": "{title}",
+      "After 4 weeks' notice": "gym.memberships.afterNotice: After {weeks} weeks' notice",
       "Cancel": "gym.memberships.cancel",
-      "End her membership": "gym.timetable.title",
+      "End her membership": "gym.memberships.endMembershipTitle",
       "End on Tue 5 Jan": "gym.memberships.endOn",
       "Last day Tue 5 Jan. 4 more payments of $45.00.": "{line}",
       "Members": "gym.memberships.members",
@@ -1573,7 +1584,7 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Sign someone up": "gym.memberships.signSomeoneUp",
       "The Athlete": "{fact1}"
     },
@@ -1590,7 +1601,7 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Sign someone up": "gym.memberships.signSomeoneUp",
       "The Athlete": "{fact1}"
     },
@@ -1606,7 +1617,7 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "The Athlete": "{fact1}"
     },
     "Memberships / Memberships · phone · dark": {
@@ -1621,7 +1632,7 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "The Athlete": "{fact1}"
     },
     "Memberships / My membership": {
@@ -1723,7 +1734,7 @@
       "Classes": "gym.memberships.classes",
       "Every payment went through, and no one is leaving or paused": "gym.memberships.allPaid",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Sign someone up": "gym.memberships.signSomeoneUp"
     },
     "Memberships / Pause": {
@@ -1741,7 +1752,7 @@
       "Next payment": "gym.memberships.nextPayment",
       "None": "{value}",
       "Pause": "gym.memberships.pause",
-      "Pause for 4 weeks": "gym.memberships.pauseFor",
+      "Pause for 4 weeks": "gym.memberships.pauseFor: Pause for {weeks} weeks",
       "Payments while paused": "gym.memberships.paymentsWhilePaused",
       "The Athlete": "{membershipName}"
     },
@@ -1760,14 +1771,17 @@
       "Gave 4 weeks' notice today. Last day Tue 5 Jan.": "{line}",
       "Gave notice Mon 23 Nov. Last day Mon 21 Dec.": "{line}",
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
+      "Knee surgery, back when her physio clears her": "{reason}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
       "Mon 11 Jan, $45.00": "{value}",
       "Next payment": "gym.memberships.nextPayment",
       "None": "{value}",
-      "Pause Imogen Brandt": "gym.memberships.pauseMember",
+      "Pause Imogen Brandt": "gym.memberships.pauseMember: Pause {name}",
+      "Pause for 4 weeks": "gym.memberships.pauseFor: Pause for {weeks} weeks",
       "Payments while paused": "gym.memberships.paymentsWhilePaused",
+      "Reason": "gym.memberships.reason",
       "Sign someone up": "gym.memberships.signSomeoneUp",
       "The Athlete": "{fact1}",
       "The Mover · $45 a week": "{summary}"
@@ -1775,7 +1789,7 @@
     "Memberships / Pause, too long": {
       "1": "{count}",
       "2": "{count}",
-      "8 weeks is the longest. Back by Mon 8 Feb.": "gym.memberships.pauseTooLong",
+      "8 weeks is the longest. Back by Mon 8 Feb.": "gym.memberships.pauseTooLong: {weeks} weeks is the longest. Back by {day}.",
       "Back": "gym.memberships.back",
       "Callum Reid": "{title}",
       "Card declined Mon 7 Dec, tried twice. Next try Thu 10 Dec.": "{line}",
@@ -1786,10 +1800,12 @@
       "Gave 4 weeks' notice today. Last day Tue 5 Jan.": "{line}",
       "Gave notice Mon 23 Nov. Last day Mon 21 Dec.": "{line}",
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
+      "Knee surgery, back when her physio clears her": "{reason}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
-      "Pause Imogen Brandt": "gym.memberships.pauseMember",
+      "Memberships": "gym.memberships.title",
+      "Pause Imogen Brandt": "gym.memberships.pauseMember: Pause {name}",
+      "Reason": "gym.memberships.reason",
       "Sign someone up": "gym.memberships.signSomeoneUp",
       "The Athlete": "{fact1}",
       "The Mover · $45 a week": "{summary}"
@@ -1823,7 +1839,8 @@
       "His bank asked him to confirm Mon 7 Dec. Link sent.": "{line}",
       "Lachlan O'Brien": "{title}",
       "Members": "gym.memberships.members",
-      "Memberships": "gym.timetable.title",
+      "Memberships": "gym.memberships.title",
+      "Send the link to nora.lindqvist@example.com": "gym.memberships.sendLinkTo: Send the link to {email}",
       "Sign someone up": "gym.memberships.signSomeoneUp"
     },
     "Programs / A class session · 320 by 568": {
@@ -7207,8 +7224,13 @@
       " / Today, the owner / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row / words / meta\nKai Mercer": "{line}",
       " / Today, the owner / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row / words / meta\nTess Walker": "{line}"
     },
-    "Front desk and the door / Check someone in": {
-      " / Check someone in / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row\nThe Athlete": "{fact1}"
+    "Front desk and the door / Someone to see, opened": {
+      " / Someone to see, opened / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row\nThe Athlete": "{fact1}",
+      " / Someone to see, opened / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row / words\nSofia Bianchi": "{title}",
+      " / Someone to see, opened / Gym shell / Shell / under / SidebarInset / page / body / content / QueueGroup / rows / WorkRow / row / words / meta\nNot booked into a class today": "{line}",
+      " / Someone to see, opened / Sheet / content / DetailItem\nNot booked into a class today": "{value}",
+      " / Someone to see, opened / Sheet / content / DetailItem\nThe Athlete": "{membershipName}",
+      " / Someone to see, opened / Sheet / header\nSofia Bianchi": "{personName}"
     },
     "Memberships / End a membership · phone": {
       " / End a membership · phone / Gym shell / Shell / page / body / content / OptionCard / words\nToday": "{title}"
