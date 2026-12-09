@@ -154,8 +154,12 @@ export interface WorkOrdersViewProps {
   tenantMobileInput?: Partial<ComponentProps<typeof Input>>;
   spendingLimitInput?: Partial<ComponentProps<typeof Input>>;
   queueGroups3: WorkOrdersViewQueueGroup3[];
-  selectTriggerChildren?: ReactNode;
+  offerOptions?: ReactNode;
+  offerSecondOptions?: ReactNode;
   itemSheetOnOpenChange?: ComponentProps<typeof ItemSheet>["onOpenChange"];
+  agencyOptions?: ReactNode;
+  propertyManagerOptions?: ReactNode;
+  propertyOptions?: ReactNode;
 }
 
 export function WorkOrdersView({
@@ -187,8 +191,12 @@ export function WorkOrdersView({
   tenantMobileInput,
   spendingLimitInput,
   queueGroups3,
-  selectTriggerChildren,
+  offerOptions,
+  offerSecondOptions,
   itemSheetOnOpenChange,
+  agencyOptions,
+  propertyManagerOptions,
+  propertyOptions,
 }: WorkOrdersViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -434,7 +442,6 @@ export function WorkOrdersView({
               <ItemSheet
                 open
                 onOpenChange={itemSheetOnOpenChange}
-                onOpenChange={itemSheetOnOpenChange}
                 title={title13}
                 description={description}
                 footer={
@@ -495,10 +502,12 @@ export function WorkOrdersView({
                             >
                               <SelectTrigger className="h-9 self-stretch" size="default">
                                 <SelectValue>
-                                  {"Wed 9 Dec, 8 to 10 am" /* TODO-words */}
+                                  {offerSelect?.value === undefined
+                                    ? "Wed 9 Dec, 8 to 10 am" /* TODO-words */
+                                    : undefined}
                                 </SelectValue>
                               </SelectTrigger>
-                              <SelectContent>{selectTriggerChildren}</SelectContent>
+                              <SelectContent>{offerOptions}</SelectContent>
                             </Select>
                             <FieldDescription className="self-stretch">
                               {"Sam is in Newtown that morning." /* TODO-words */}
@@ -516,10 +525,12 @@ export function WorkOrdersView({
                             >
                               <SelectTrigger className="h-9 self-stretch" size="default">
                                 <SelectValue>
-                                  {"Fri 11 Dec, 8 to 10 am" /* TODO-words */}
+                                  {offerSecondSelect?.value === undefined
+                                    ? "Fri 11 Dec, 8 to 10 am" /* TODO-words */
+                                    : undefined}
                                 </SelectValue>
                               </SelectTrigger>
-                              <SelectContent>{selectTriggerChildren}</SelectContent>
+                              <SelectContent>{offerSecondOptions}</SelectContent>
                             </Select>
                             <FieldDescription className="self-stretch">
                               {"Priya starts in Newtown." /* TODO-words */}
@@ -546,7 +557,6 @@ export function WorkOrdersView({
             <AtWidth phone>
               <ItemSheet
                 open
-                onOpenChange={itemSheetOnOpenChange}
                 onOpenChange={itemSheetOnOpenChange}
                 title={title9}
                 description={description}
@@ -613,10 +623,12 @@ export function WorkOrdersView({
                             >
                               <SelectTrigger className="h-11 self-stretch" size="touch">
                                 <SelectValue>
-                                  {"Wed 9 Dec, 8 to 10 am" /* TODO-words */}
+                                  {offerSelect?.value === undefined
+                                    ? "Wed 9 Dec, 8 to 10 am" /* TODO-words */
+                                    : undefined}
                                 </SelectValue>
                               </SelectTrigger>
-                              <SelectContent>{selectTriggerChildren}</SelectContent>
+                              <SelectContent>{offerOptions}</SelectContent>
                             </Select>
                             <FieldDescription className="self-stretch">
                               {"Sam is in Newtown that morning." /* TODO-words */}
@@ -634,10 +646,12 @@ export function WorkOrdersView({
                             >
                               <SelectTrigger className="h-11 self-stretch" size="touch">
                                 <SelectValue>
-                                  {"Fri 11 Dec, 8 to 10 am" /* TODO-words */}
+                                  {offerSecondSelect?.value === undefined
+                                    ? "Fri 11 Dec, 8 to 10 am" /* TODO-words */
+                                    : undefined}
                                 </SelectValue>
                               </SelectTrigger>
-                              <SelectContent>{selectTriggerChildren}</SelectContent>
+                              <SelectContent>{offerSecondOptions}</SelectContent>
                             </Select>
                             <FieldDescription className="self-stretch">
                               {"Priya starts in Newtown." /* TODO-words */}
@@ -664,7 +678,6 @@ export function WorkOrdersView({
             <AtWidth phone={false}>
               <ItemSheet
                 open
-                onOpenChange={itemSheetOnOpenChange}
                 onOpenChange={itemSheetOnOpenChange}
                 title={title13}
                 description={description}
@@ -740,7 +753,6 @@ export function WorkOrdersView({
             <AtWidth phone>
               <ItemSheet
                 open
-                onOpenChange={itemSheetOnOpenChange}
                 onOpenChange={itemSheetOnOpenChange}
                 title={title9}
                 description={description}
@@ -817,7 +829,6 @@ export function WorkOrdersView({
               <ItemSheet
                 open
                 onOpenChange={itemSheetOnOpenChange}
-                onOpenChange={itemSheetOnOpenChange}
                 title={"New work order" /* TODO-words */}
                 description={description}
                 footer={
@@ -852,9 +863,13 @@ export function WorkOrdersView({
                             {...agencySelect}
                           >
                             <SelectTrigger className="h-9 self-stretch" size="default">
-                              <SelectValue>{"Inner West Property Co" /* TODO-words */}</SelectValue>
+                              <SelectValue>
+                                {agencySelect?.value === undefined
+                                  ? "Inner West Property Co" /* TODO-words */
+                                  : undefined}
+                              </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
+                            <SelectContent>{agencyOptions}</SelectContent>
                           </Select>
                         </>
                       }
@@ -869,9 +884,13 @@ export function WorkOrdersView({
                               {...propertyManagerSelect}
                             >
                               <SelectTrigger className="h-9 self-stretch" size="default">
-                                <SelectValue>{"Hannah Lim" /* TODO-words */}</SelectValue>
+                                <SelectValue>
+                                  {propertyManagerSelect?.value === undefined
+                                    ? "Hannah Lim" /* TODO-words */
+                                    : undefined}
+                                </SelectValue>
                               </SelectTrigger>
-                              <SelectContent>{selectTriggerChildren}</SelectContent>
+                              <SelectContent>{propertyManagerOptions}</SelectContent>
                             </Select>
                           </>
                         }
@@ -899,7 +918,7 @@ export function WorkOrdersView({
                                 placeholder={"Search an address" /* TODO-words */}
                               ></SelectValue>
                             </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
+                            <SelectContent>{propertyOptions}</SelectContent>
                           </Select>
                         </>
                       }
@@ -967,7 +986,6 @@ export function WorkOrdersView({
               <ItemSheet
                 open
                 onOpenChange={itemSheetOnOpenChange}
-                onOpenChange={itemSheetOnOpenChange}
                 title={"New work order" /* TODO-words */}
                 description={description}
                 footer={
@@ -1002,9 +1020,13 @@ export function WorkOrdersView({
                             {...agencySelect}
                           >
                             <SelectTrigger className="h-11 self-stretch" size="touch">
-                              <SelectValue>{"Inner West Property Co" /* TODO-words */}</SelectValue>
+                              <SelectValue>
+                                {agencySelect?.value === undefined
+                                  ? "Inner West Property Co" /* TODO-words */
+                                  : undefined}
+                              </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
+                            <SelectContent>{agencyOptions}</SelectContent>
                           </Select>
                         </>
                       }
@@ -1019,9 +1041,13 @@ export function WorkOrdersView({
                               {...propertyManagerSelect}
                             >
                               <SelectTrigger className="h-11 self-stretch" size="touch">
-                                <SelectValue>{"Hannah Lim" /* TODO-words */}</SelectValue>
+                                <SelectValue>
+                                  {propertyManagerSelect?.value === undefined
+                                    ? "Hannah Lim" /* TODO-words */
+                                    : undefined}
+                                </SelectValue>
                               </SelectTrigger>
-                              <SelectContent>{selectTriggerChildren}</SelectContent>
+                              <SelectContent>{propertyManagerOptions}</SelectContent>
                             </Select>
                           </>
                         }
@@ -1049,7 +1075,7 @@ export function WorkOrdersView({
                                 placeholder={"Search an address" /* TODO-words */}
                               ></SelectValue>
                             </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
+                            <SelectContent>{propertyOptions}</SelectContent>
                           </Select>
                         </>
                       }

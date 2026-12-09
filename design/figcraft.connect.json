@@ -1233,6 +1233,10 @@
       "values": {
         "size": {
           "default": "default"
+        },
+        "axes": {
+          "types": "…",
+          "areas": "…"
         }
       }
     },

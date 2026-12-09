@@ -15,8 +15,8 @@ export interface VisitsAgreedViewTextMessage {
 export interface VisitsAgreedViewProps {
   description: string;
   title: string;
-  callLabel: string;
-  buttonPress?: Partial<ComponentProps<typeof Button>>;
+  phone: string;
+  callNumberPress?: Partial<ComponentProps<typeof Button>>;
   bookPress?: Partial<ComponentProps<typeof Button>>;
   offerAnotherPress?: Partial<ComponentProps<typeof Button>>;
   textMessages: VisitsAgreedViewTextMessage[];
@@ -26,8 +26,8 @@ export interface VisitsAgreedViewProps {
 export function VisitsAgreedView({
   description,
   title,
-  callLabel,
-  buttonPress,
+  phone,
+  callNumberPress,
   bookPress,
   offerAnotherPress,
   textMessages,
@@ -53,10 +53,8 @@ export function VisitsAgreedView({
             className="h-11 self-stretch min-w-11 w-auto"
             variant="outline"
             size="touch"
-            {...buttonPress}
-          >
-            {callLabel}
-          </Button>
+            {...callNumberPress}
+          >{`Call ${phone}` /* TODO-words */}</Button>
           {textMessages.map((textMessage) => (
             <TextMessage
               key={textMessage.id}

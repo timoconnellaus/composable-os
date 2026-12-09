@@ -6,16 +6,18 @@ import type { TimesheetsViewProps } from "../../../../packs/rostering/blocks/ros
 export const fixture = {
   /** Frame 236402. */
   main: {
+    weekTitle: "Week to Sunday 6 December",
+    toApprove: "5",
     detail: "All 5 are in",
     attentionLabel: "Needs attention",
     detail2: "Rostered 186 h",
-    value: "190 h",
+    hoursWorked: "190 h",
     attentionLabel2: "Needs attention",
     detail3: "Priya Shah 4 h, Sam Okafor 2 h",
+    overtime: "6 h",
     attentionLabel3: "Needs attention",
     detail4: "Timesheets close Tue 5 pm",
-    value2: "2026-12-09",
-    currency: "AUD",
+    payRun: "2026-12-09",
     attentionLabel4: "Needs attention",
     workRows: [
       {
@@ -76,11 +78,14 @@ export const fixture = {
   },
   /** Frame 236828. */
   mainPhone: {
+    weekTitle: "Week to Sunday 6 December",
+    toApprove: "5",
     detail: "All 5 are in",
     attentionLabel: "Needs attention",
     detail2: "Rostered 186 h",
     attentionLabel2: "Needs attention",
     detail3: "Priya Shah 4 h, Sam Okafor 2 h",
+    overtime: "6 h",
     attentionLabel3: "Needs attention",
     detail4: "Timesheets close Tue 5 pm",
     attentionLabel4: "Needs attention",
@@ -140,8 +145,7 @@ export const fixture = {
       },
     ],
     count3: 2,
-    value: "190 h",
-    value2: "2026-12-09",
-    currency: "AUD",
+    hoursWorked: "190 h",
+    payRun: "2026-12-09",
   },
 } satisfies Record<string, Partial<TimesheetsViewProps>>;

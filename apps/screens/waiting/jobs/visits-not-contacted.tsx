@@ -41,11 +41,11 @@ export interface VisitsNotContactedViewWorkRow3 {
 
 export interface VisitsNotContactedViewProps {
   callPress?: Partial<ComponentProps<typeof Button>>;
-  role: string;
+  workOrderNumber: string;
   offerSelect?: Partial<ComponentProps<typeof Select>>;
   offerSecondSelect?: Partial<ComponentProps<typeof Select>>;
-  sendLabel: string;
-  primaryPress?: Partial<ComponentProps<typeof Button>>;
+  name: string;
+  sendToPress?: Partial<ComponentProps<typeof Button>>;
   workRows: VisitsNotContactedViewWorkRow[];
   count: number;
   workRows2: VisitsNotContactedViewWorkRow2[];
@@ -54,16 +54,17 @@ export interface VisitsNotContactedViewProps {
   count3: number;
   workRows4: VisitsNotContactedViewWorkRow3[];
   count4: number;
-  selectTriggerChildren?: ReactNode;
+  offerOptions?: ReactNode;
+  offerSecondOptions?: ReactNode;
 }
 
 export function VisitsNotContactedView({
   callPress,
-  role,
+  workOrderNumber,
   offerSelect,
   offerSecondSelect,
-  sendLabel,
-  primaryPress,
+  name,
+  sendToPress,
   workRows,
   count,
   workRows2,
@@ -72,7 +73,8 @@ export function VisitsNotContactedView({
   count3,
   workRows4,
   count4,
-  selectTriggerChildren,
+  offerOptions,
+  offerSecondOptions,
 }: VisitsNotContactedViewProps) {
   return (
     <div className="flex flex-col items-start">
@@ -97,7 +99,7 @@ export function VisitsNotContactedView({
                 hasNote
                 name={"Amy Tran" /* TODO-words */}
                 note={"Toilet cistern runs constantly" /* TODO-words */}
-                partyRole={role}
+                partyRole={`Tenant · ${workOrderNumber}` /* TODO-words */}
               />
               <Separator className="h-px self-stretch" orientation="horizontal" />
               <div className="flex gap-3 items-start self-stretch">
@@ -110,9 +112,13 @@ export function VisitsNotContactedView({
                         {...offerSelect}
                       >
                         <SelectTrigger className="h-9 self-stretch px-3" size="default">
-                          <SelectValue>{"Wed 9 Dec, 8 to 10 am" /* TODO-words */}</SelectValue>
+                          <SelectValue>
+                            {offerSelect?.value === undefined
+                              ? "Wed 9 Dec, 8 to 10 am" /* TODO-words */
+                              : undefined}
+                          </SelectValue>
                         </SelectTrigger>
-                        <SelectContent>{selectTriggerChildren}</SelectContent>
+                        <SelectContent>{offerOptions}</SelectContent>
                       </Select>
                       <FieldDescription className="self-stretch">
                         {"Dale is in Dulwich Hill that morning." /* TODO-words */}
@@ -129,9 +135,13 @@ export function VisitsNotContactedView({
                         {...offerSecondSelect}
                       >
                         <SelectTrigger className="h-9 self-stretch px-3" size="default">
-                          <SelectValue>{"Thu 10 Dec, 12 to 2 pm" /* TODO-words */}</SelectValue>
+                          <SelectValue>
+                            {offerSecondSelect?.value === undefined
+                              ? "Thu 10 Dec, 12 to 2 pm" /* TODO-words */
+                              : undefined}
+                          </SelectValue>
                         </SelectTrigger>
-                        <SelectContent>{selectTriggerChildren}</SelectContent>
+                        <SelectContent>{offerSecondOptions}</SelectContent>
                       </Select>
                       <FieldDescription className="self-stretch">
                         {"Priya is in Marrickville until 12." /* TODO-words */}
@@ -143,9 +153,9 @@ export function VisitsNotContactedView({
               <MessageDraft
                 className="self-stretch"
                 actions={
-                  <Button className="h-9" variant="default" size="default" {...primaryPress}>
-                    {sendLabel}
-                  </Button>
+                  <Button className="h-9" variant="default" size="default" {...sendToPress}>{
+                    `Send text to ${name}` /* TODO-words */
+                  }</Button>
                 }
                 hasAttached={false}
                 hasSubject={false}
