@@ -180,6 +180,11 @@
       "file": "design/apps/trade.figcraft",
       "view": "apps/screens/waiting/jobs/work-order-from-email.tsx#WorkOrderFromEmailView",
       "fixture": "apps/screens/waiting/jobs/work-order-from-email.fixture.ts"
+    },
+    "waiting-memberships-my-membership-app": {
+      "file": "design/apps/gym.figcraft",
+      "view": "apps/screens/waiting/memberships/my-membership-app.tsx#MyMembershipAppView",
+      "fixture": "apps/screens/waiting/memberships/my-membership-app.fixture.ts"
     }
   },
   "frames": [
@@ -864,6 +869,36 @@
       "id": "15904",
       "screen": "waiting-jobs-work-order-from-email",
       "state": "main"
+    },
+    {
+      "id": "101944",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "main"
+    },
+    {
+      "id": "101948",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "cancel"
+    },
+    {
+      "id": "101950",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "none"
+    },
+    {
+      "id": "101951",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "noSignal"
+    },
+    {
+      "id": "101952",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "main"
+    },
+    {
+      "id": "101953",
+      "screen": "waiting-memberships-my-membership-app",
+      "state": "cancel"
     }
   ]
 }
