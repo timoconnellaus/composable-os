@@ -1139,10 +1139,26 @@ function buildPart(ctx, n, el, parentLayout) {
       if (bound && !shownIn(doc, bound, n, given, defs)) continue;
       if (!bound) {
         if (v === def.default) continue;
-        if (KEY.test(n.name ?? "")) {
-          values[prop] = wordsExpr(ctx, n, n.name, v);
-          continue;
+        // Changed words with no layer in the instance are keyed by the instance's layer name. A
+        // prop the part takes as an attribute (an empty state) gets them; words the part shows
+        // as its content (a label), with no layer for them (an icon-only button), are its
+        // accessible name.
+        const to = placed[prop] === "attr" ? prop : "ariaLabel";
+        if (KEY.test(n.name ?? "")) values[to] = wordsExpr(ctx, n, n.name, v);
+        else if (ctx.opts.literal) values[to] = { literal: String(v), todo: true };
+        else {
+          fault(
+            ctx,
+            "text-not-key",
+            n,
+            to === "ariaLabel"
+              ? `"${String(v).slice(0, 40)}" names the ${info.name}, which has no layer for it (its aria-label): name the instance by its word key`
+              : `"${String(v).slice(0, 40)}" is the ${info.name}'s ${prop}, with no layer for it: name the instance by its word key`,
+          );
         }
+        if (values[to]?.todo)
+          values[to] = { expr: `${JSON.stringify(values[to].literal)} /* TODO-words */` };
+        continue;
       }
       const name =
         bound && bound.name !== (node(doc, bound.mirrorOf)?.name ?? bound.name)
@@ -1210,6 +1226,8 @@ function buildPart(ctx, n, el, parentLayout) {
         el.template = el.template.replace(/\s*\/>$/, ` ${prop}={${prop}} />`);
     }
   }
+  if (values.ariaLabel && !/\saria-label=/.test(el.template))
+    el.template = el.template.replace(/^<([\w.]+)/, "<$1 aria-label={ariaLabel}");
   el.values = values;
   // An instance is sized as it sits in its parent only when it says so; else the part sizes itself.
   el.tokens = n.child_layout

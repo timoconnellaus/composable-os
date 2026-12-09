@@ -658,6 +658,45 @@ describe("parts and overlays", () => {
   });
 });
 
+describe("an icon-only part", () => {
+  const button = {
+    component: "Button",
+    importPath: "@composable-os/ui/components/button",
+    name: "Button",
+    template: "<Button size={size}>{label}</Button>",
+  };
+  const parts = [
+    { id: 60, parent: 1, type: "componentSet", name: "Button" },
+    {
+      id: 61,
+      parent: 60,
+      type: "component",
+      name: "size=icon",
+      layout: row(),
+      props: { label: { type: "text", default: "Button" } },
+    },
+    frame(2, 1, { layout: row() }),
+  ];
+  const inst = (name) => ({
+    id: 3,
+    parent: 2,
+    kind: { type: "instance", component: 61, props: { label: "Next week" } },
+    source: 61,
+    name,
+  });
+  it("is named by its aria-label, keyed by the instance's layer name", () => {
+    const r = gen([...parts, inst("gym.programs.week.next")], 2, {}, { connect: [button] });
+    expect(r.faults).toEqual([]);
+    expect(r.code).toContain(
+      '<Button aria-label={t("gym.programs.week.next")} size="icon"></Button>',
+    );
+  });
+  it("with an instance not named by a key is refused", () => {
+    const r = gen([...parts, inst("Button")], 2, {}, { connect: [button] });
+    expect(r.faults).toMatchObject([{ kind: "text-not-key", path: "Screens / f2 / Button" }]);
+  });
+});
+
 describe("layers placed by position", () => {
   const at = (x, y) => [1, 0, 0, 1, x, y];
   it("on a regular grid are a CSS grid", () => {
