@@ -1,5 +1,5 @@
 import { linkOf } from "./links.mjs";
-import { groupRows } from "./lists.mjs";
+import { CONTROL, groupRows } from "./lists.mjs";
 import { children, componentOf, node, parseVariant, pathOf } from "./read.mjs";
 import { parseTemplate, placements } from "./template.mjs";
 import * as tokens from "./tokens.mjs";
@@ -262,8 +262,12 @@ function addScreenProp(ctx, wanted, def) {
   return name;
 }
 
-/** Builds a frame's children in order, each knowing the props its build added (for lists). */
-function buildKids(ctx, kids, each) {
+/**
+ * Builds a frame's children in order, each knowing the props its build added (for lists). With
+ * slot (a part's slot, "Part:slot"), one instance of a part the slot holds a list of elsewhere is
+ * a list of one.
+ */
+function buildKids(ctx, kids, each, slot = null) {
   const out = [];
   for (const [i, k] of kids.entries()) {
     const mark = ctx.propLog.length;
@@ -275,7 +279,51 @@ function buildKids(ctx, kids, each) {
       out.push(child);
     }
   }
+  if (slot && out.length === 1 && out[0].tag === "part" && ctx.listSlots?.size) {
+    const inst = node(ctx.doc, out[0].id);
+    const name = inst?.type === "instance" ? componentOf(ctx.doc, inst)?.name : null;
+    if (name && ctx.listSlots.has(`${slot}:${name}`)) return groupRows(ctx, out, { one: true });
+  }
   return groupRows(ctx, out);
+}
+
+/**
+ * The slots that hold a list somewhere in these layers: "Part:slot:Row" for a slot of Part that
+ * holds two instances or more of Row in some instance of Part, or none in one and some in another
+ * (a day's visits). Never a control's (a header's buttons).
+ */
+export function listSlotsIn(doc, roots) {
+  const slots = new Map();
+  const seen = new Set();
+  const walk = (n, owner) => {
+    if (!n || seen.has(n.id)) return;
+    seen.add(n.id);
+    const own = n.type === "instance" ? (componentOf(doc, n)?.name ?? owner) : owner;
+    const slot =
+      n.prop_refs?.slot ??
+      (n.overrides?.includes("slot") ? node(doc, n.mirrorOf)?.prop_refs?.slot : undefined);
+    const kids = children(doc, n).filter((k) => k.visible !== false);
+    if (slot && owner) {
+      const key = `${owner}:${slot}`;
+      if (!slots.has(key)) slots.set(key, { names: new Set(), counts: new Set(), mixed: false });
+      const s = slots.get(key);
+      s.counts.add(kids.length);
+      for (const k of kids)
+        if (k.type === "instance") s.names.add(componentOf(doc, k)?.name);
+        else s.mixed = true;
+    }
+    for (const k of kids) walk(k, own);
+  };
+  for (const r of roots) walk(r, null);
+  const out = new Set();
+  for (const [key, s] of slots) {
+    const [name] = [...s.names];
+    if (s.mixed || s.names.size !== 1 || CONTROL.test(name ?? "")) continue;
+    const counts = [...s.counts];
+    if (counts.some((c) => c >= 2) || (counts.includes(0) && counts.some((c) => c >= 1)))
+      out.add(`${key}:${name}`);
+  }
+  return out;
 }
 
 const RESERVED = new Set([
@@ -1706,6 +1754,8 @@ function buildPart(ctx, n, el, parentLayout) {
             inSlot: true,
           });
         },
+
+        `${info.name}:${prop}`,
       );
       if (!kids.length) continue;
       if (!(prop in placed))

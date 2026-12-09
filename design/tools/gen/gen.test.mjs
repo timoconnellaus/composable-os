@@ -1788,6 +1788,67 @@ describe("what a part's layers are (headings, landmarks, roles, props, links)", 
 
 // Stage 96: screens from the product files' frames, their rows as lists of records and their
 // sample data as the fixture. These read the design files as they are.
+describe("a slot's rows", () => {
+  const links = [
+    { component: "Day", importPath: "./day", name: "Day", template: "<Day content={content} />" },
+    { component: "Chip", importPath: "./chip", name: "Chip", template: "<Chip label={label} />" },
+  ];
+  const parts = [
+    {
+      id: 60,
+      parent: 1,
+      type: "component",
+      name: "Day",
+      layout: row(),
+      props: { content: { type: "slot" } },
+    },
+    frame(61, 60, { name: "content", prop_refs: { slot: "content" }, layout: row() }),
+    {
+      id: 70,
+      parent: 1,
+      type: "component",
+      name: "Chip",
+      layout: row(),
+      props: { label: { type: "text", default: "Chip" } },
+    },
+    text(71, 70, "label", "Chip", { prop_refs: { characters: "label" } }),
+  ];
+  const day = (id, chips) => [
+    {
+      id,
+      parent: 2,
+      kind: { type: "instance", component: 60, props: {} },
+      source: 60,
+      name: "Day",
+    },
+    { id: id + 1, parent: id, mirror: true, source: 61, overrides: ["slot"] },
+    ...chips.map((label, i) => ({
+      id: id + 2 + i,
+      parent: id + 1,
+      kind: { type: "instance", component: 70, props: { label } },
+      source: 70,
+      name: "Chip",
+    })),
+  ];
+  it("are a list of one where the slot holds one and a list elsewhere", () => {
+    const r = gen(
+      [
+        ...parts,
+        frame(2, 1, { name: "Week", layout: { ...row(), mode: "vertical" } }),
+        ...day(10, ["8 am", "9 am"]),
+        text(20, 2, "{title}", "Week"),
+        ...day(30, ["10 am"]),
+      ],
+      2,
+      { literal: true },
+      { connect: links },
+    );
+    expect(r.faults).toEqual([]);
+    // Both days map their chips: the one that holds one chip too.
+    expect(r.code.match(/\.map\(\(chip\) =>/g)).toHaveLength(2);
+  });
+});
+
 describe("a screen from its frame", () => {
   const roster = {
     file: "design/apps/trade.figcraft",

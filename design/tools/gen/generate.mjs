@@ -9,6 +9,7 @@ import {
   buildSet,
   createContext,
   DRAWING,
+  listSlotsIn,
   merge,
   openPart,
   overlaysOfFrame,
@@ -152,6 +153,11 @@ export function generateFrom(
     ctx.ownProps = {};
     ctx.screenName = name;
     const frames = screenFrames(doc, root, spec);
+    // A slot that holds a list of a part in one frame holds a list of one where it holds one.
+    ctx.listSlots = listSlotsIn(
+      doc,
+      frames.flatMap((f) => [f.page, ...(f.overlays ?? [])]),
+    );
     const trees = frames.map((f, i) => {
       ctx.variantAt = i;
       const tree = build(ctx, f.page, { isRoot: true, key: "root" });
@@ -197,6 +203,7 @@ export function generateFrom(
   } else {
     ctx.ownProps = {};
     ctx.screenName = name;
+    ctx.listSlots = listSlotsIn(doc, [root]);
     const tree = build(ctx, root, { isRoot: true, key: "root" });
     set = { trees: [tree], variants: [{ values: {} }], props: [], axes: [] };
   }
