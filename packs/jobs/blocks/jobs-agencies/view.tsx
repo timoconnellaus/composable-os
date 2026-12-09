@@ -229,7 +229,6 @@ export function AgenciesView({
             <ItemSheet
               open
               onOpenChange={itemSheetOnOpenChange}
-              onOpenChange={itemSheetOnOpenChange}
               title={"New agency" /* TODO-words */}
               footer={
                 <>
@@ -366,7 +365,6 @@ export function AgenciesView({
           <AtWidth phone>
             <ItemSheet
               open
-              onOpenChange={itemSheetOnOpenChange}
               onOpenChange={itemSheetOnOpenChange}
               title={"New agency" /* TODO-words */}
               footer={

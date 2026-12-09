@@ -1071,6 +1071,8 @@ describe("layers placed by position", () => {
     expect(r.code).toContain("{body}");
     expect(r.code).not.toContain("<PageHeader");
     expect(r.code).toContain("{...bookPress}");
+    // A sheet whose link leaves its open and its change to the code says its change once.
+    expect(r.code).not.toMatch(/onOpenChange=\{\w+\}\s+onOpenChange=/);
   });
 
   it("inside a screen, a drawing is a place its caller fills with the part drawn by hand", () => {
