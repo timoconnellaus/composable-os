@@ -9,6 +9,7 @@ import { fixtureModule, generate, generateFrom } from "./generate.mjs";
 import { node, openDocument } from "./read.mjs";
 import { importsOf, regionsIn, specLine, splice } from "./regions.mjs";
 import { fill, holes, parseTemplate } from "./template.mjs";
+import { webFont } from "./tokens.mjs";
 
 const THEME = "C:theme";
 const BASE = "C:base";
@@ -351,6 +352,16 @@ describe("text", () => {
     expect(classifyText("{name}", "Jack").kind).toBe("data");
     expect(classifyText("label", "–").kind).toBe("mark");
     expect(classifyText("label", "Mark sent").kind).toBe("words");
+  });
+});
+
+describe("a heading in the brand's face", () => {
+  it("takes font-heading for its face, weight and case, not the base's classes", () => {
+    const brand = { family: true, weight: true, upper: true, size: false };
+    const { classes } = webFont({ variables: new Map() }, { family: "Inter", size: 20, weight: 600, upper: true, brand });
+    expect(classes).toContain("font-heading");
+    expect(classes).not.toContain("font-semibold");
+    expect(classes).not.toContain("uppercase");
   });
 });
 
