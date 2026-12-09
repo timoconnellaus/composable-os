@@ -7,14 +7,6 @@ export const fixture = {
   /** Frame 186805. */
   main: {
     className: "Handstands",
-    label: "A",
-    facts: "5 min",
-    label2: "A1",
-    exerciseName: "Wrists and shoulders",
-    label3: "B",
-    facts2: "Heel pulls · 4 × 30 s",
-    label4: "B1",
-    exerciseName2: "Handstand line",
     facts3: "3 × 30 s",
     label5: "B2",
     exerciseName3: "Hollow body hold",
@@ -49,6 +41,25 @@ export const fixture = {
     facts4: "Best of 3 · last time 4 s, Tue 24 Nov",
     label7: "C1",
     exerciseName4: "Freestanding hold",
+    groupHeadings: [
+      {
+        id: "1",
+        label: "A",
+        facts: "5 min",
+        label2: "A1",
+        exerciseName: "Wrists and shoulders",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        label: "B",
+        facts: "Heel pulls · 4 × 30 s",
+        label2: "B1",
+        exerciseName: "Handstand line",
+        hasTag: true,
+        tag: "Progression",
+      },
+    ],
     line: "9 of 12 sets done",
   },
 } satisfies Record<string, Partial<AssessmentInClassViewProps>>;

@@ -245,6 +245,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -600,6 +624,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -951,6 +999,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -1311,6 +1383,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -1667,6 +1763,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -2023,6 +2143,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -2387,6 +2531,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -2743,6 +2911,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     title4: "Week 4",
     sidePanels5: [
       {
@@ -3099,6 +3291,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -3347,7 +3563,7 @@ export const fixture = {
     name10: "Weighted ring dip",
     facts6: "30 s hold",
     name11: "Hollow body hold",
-    facts7: "10 reps · rest 1:00",
+    facts7: "No sets",
     name12: "Hollow body hold",
     facts8: "Records the step reached · best of 3",
     name13: "Pike compression lift",
@@ -3566,6 +3782,30 @@ export const fixture = {
         note: "Shoulders down, elbows locked at the top.",
         summary2: "The same in weeks 2 and 3. Level 3 goes to 12.5 kg in week 4.",
         title: "B2 · Dip",
+      },
+    ],
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
       },
     ],
     nothingToCheck: true,
@@ -3808,6 +4048,30 @@ export const fixture = {
     name25: "Ring support hold, turned out",
     summary5: "8 weeks · 24 sessions · Bodyweight classes",
     summary6: "Published today, 2:15 pm",
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -4167,6 +4431,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -4512,6 +4800,30 @@ export const fixture = {
     where4: "Week 1, Wed B3",
     value10: 2,
     summary5: "Sun 7 Feb, after week 8",
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     name25: "Legs and core",
     commandItems: [
       {
@@ -4879,6 +5191,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -5225,6 +5561,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -5583,6 +5943,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -5948,6 +6332,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
@@ -6300,6 +6708,30 @@ export const fixture = {
     where3: "Week 1, Mon C2",
     where4: "Week 1, Wed B3",
     value10: 2,
+    outlineRows: [
+      {
+        id: "1",
+        facts: "30 s hold",
+        label: "C1",
+        name: "Hollow body hold",
+        hasTag: false,
+      },
+      {
+        id: "2",
+        facts: "10 reps · rest 1:00",
+        label: "C2",
+        name: "Pike compression lift",
+        hasTag: false,
+      },
+      {
+        id: "3",
+        facts: "Records the step reached · best of 3",
+        label: "C3",
+        name: "Planche hold",
+        hasTag: true,
+        tag: "Assessment",
+      },
+    ],
     commandItems: [
       {
         id: "1",
