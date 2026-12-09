@@ -168,7 +168,7 @@ export function RecordHeader({
             <h1
               {...titleProps}
               className={cn(
-                "shrink-0 md:text-xl font-semibold tracking-tight text-foreground max-md:text-lg",
+                "shrink-0 md:font-heading md:text-xl tracking-tight text-foreground max-md:text-lg max-md:font-semibold",
                 titleProps?.className,
               )}
             >

@@ -159,10 +159,11 @@ export function JobReportView({
         <RecordTabsBar
           className="self-stretch px-6 max-md:hidden"
           tabs={
-            <Tabs className="contents">
+            <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
               <TabsList variant="line" className="contents">
                 {recordTabs.map((recordTab) => (
                   <RecordTab
+                    tabsTriggerValue={recordTab.id}
                     key={recordTab.id}
                     className="h-9"
                     active={recordTab.active}
@@ -179,10 +180,11 @@ export function JobReportView({
         <RecordTabsBar
           className="self-stretch px-4 md:hidden"
           tabs={
-            <Tabs className="contents">
+            <Tabs className="contents" value={recordTabs.find((tab) => tab.active)?.id}>
               <TabsList variant="line" className="contents">
                 {recordTabs.map((recordTab) => (
                   <RecordTab
+                    tabsTriggerValue={recordTab.id}
                     key={recordTab.id}
                     className="h-11"
                     active={recordTab.active}
@@ -298,7 +300,7 @@ export function JobReportView({
                 className="self-stretch"
                 label={"What we found and did" /* TODO-words */}
                 content={
-                  <Field className="self-stretch px-3 py-2" orientation="vertical">
+                  <Field className="self-stretch" orientation="vertical">
                     {
                       <>
                         <Textarea
@@ -320,7 +322,7 @@ export function JobReportView({
               />
             )}
             {!noPhoto && (
-              <Field className="self-stretch px-3 py-2" orientation="vertical">
+              <Field className="self-stretch" orientation="vertical">
                 {
                   <>
                     <FieldLabel>{"Recommendations" /* TODO-words */}</FieldLabel>

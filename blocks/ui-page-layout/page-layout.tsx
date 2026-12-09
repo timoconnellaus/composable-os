@@ -181,7 +181,7 @@ export function PageHeader({
       {back}
       <div className="flex min-w-0 items-center gap-2">
         <h1
-          className="min-w-0 text-xl font-semibold tracking-tight break-words outline-none sm:text-2xl"
+          className="min-w-0 font-heading text-xl tracking-tight break-words outline-none sm:text-2xl"
           tabIndex={-1}
           data-page-title
         >

@@ -1,20 +1,45 @@
 {
   "$comment": "The frames check (design/tools/frames.mjs, stage 96): each code screen's view and fixture, and each frame drawn by it, in a state of its fixture and a theme. Sorted by screen, then frame.",
   "screens": {
+    "bookings-booking": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-timetable/booking-view.tsx#BookingView",
+      "fixture": "apps/screens/previews/frames/bookings-booking.ts"
+    },
+    "bookings-bookings": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-timetable/bookings-view.tsx#BookingsView",
+      "fixture": "apps/screens/previews/frames/bookings-bookings.ts"
+    },
     "bookings-check-in-pin": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-native-check-in/pin-view.tsx#CheckInPinView",
       "fixture": "apps/screens/previews/frames/bookings-check-in-pin.ts"
+    },
+    "bookings-class": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-native-timetable/class-view.tsx#ClassView",
+      "fixture": "apps/screens/previews/frames/bookings-class.ts"
     },
     "bookings-classes": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-native-timetable/classes-view.tsx#ClassesView",
       "fixture": "apps/screens/previews/frames/bookings-classes.ts"
     },
+    "bookings-my-bookings": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-timetable/my-bookings-view.tsx#MyBookingsView",
+      "fixture": "apps/screens/previews/frames/bookings-my-bookings.ts"
+    },
     "bookings-my-code": {
       "file": "design/apps/gym.figcraft",
       "view": "packs/bookings/blocks/bookings-native-check-in/my-code-view.tsx#MyCodeView",
       "fixture": "apps/screens/previews/frames/bookings-my-code.ts"
+    },
+    "bookings-timetable": {
+      "file": "design/apps/gym.figcraft",
+      "view": "packs/bookings/blocks/bookings-timetable/timetable-view.tsx#TimetableView",
+      "fixture": "apps/screens/previews/frames/bookings-timetable.ts"
     },
     "bookings-today": {
       "file": "design/apps/gym.figcraft",
@@ -71,10 +96,20 @@
       "view": "packs/memberships/blocks/memberships-queue/queue-view.tsx#MembershipsQueueView",
       "fixture": "apps/screens/previews/frames/memberships-queue.ts"
     },
+    "rostering-away": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-away/away-view.tsx#TimeOffView",
+      "fixture": "apps/screens/previews/frames/rostering-away.ts"
+    },
     "rostering-home": {
       "file": "design/apps/trade.figcraft",
       "view": "packs/rostering/blocks/rostering-home/home-view.tsx#TeamHomeView",
       "fixture": "apps/screens/previews/frames/rostering-home.ts"
+    },
+    "rostering-time": {
+      "file": "design/apps/trade.figcraft",
+      "view": "packs/rostering/blocks/rostering-time/time-view.tsx#TimesheetsView",
+      "fixture": "apps/screens/previews/frames/rostering-time.ts"
     },
     "rostering-week": {
       "file": "design/apps/trade.figcraft",
@@ -204,6 +239,31 @@
   },
   "frames": [
     {
+      "id": "25553",
+      "screen": "bookings-booking",
+      "state": "main"
+    },
+    {
+      "id": "25263",
+      "screen": "bookings-bookings",
+      "state": "main"
+    },
+    {
+      "id": "25337",
+      "screen": "bookings-bookings",
+      "state": "placeFree"
+    },
+    {
+      "id": "25411",
+      "screen": "bookings-bookings",
+      "state": "cancelledByGym"
+    },
+    {
+      "id": "25621",
+      "screen": "bookings-bookings",
+      "state": "empty"
+    },
+    {
       "id": "82875",
       "screen": "bookings-check-in-pin",
       "state": "main"
@@ -214,9 +274,34 @@
       "state": "turnedOff"
     },
     {
+      "id": "24991",
+      "screen": "bookings-class",
+      "state": "main"
+    },
+    {
       "id": "24219",
       "screen": "bookings-classes",
       "state": "main"
+    },
+    {
+      "id": "24370",
+      "screen": "bookings-classes",
+      "state": "noSignal"
+    },
+    {
+      "id": "27770",
+      "screen": "bookings-my-bookings",
+      "state": "main"
+    },
+    {
+      "id": "27906",
+      "screen": "bookings-my-bookings",
+      "state": "cancelledByGym"
+    },
+    {
+      "id": "28332",
+      "screen": "bookings-my-bookings",
+      "state": "mainPhone"
     },
     {
       "id": "82871",
@@ -237,6 +322,16 @@
       "id": "82878",
       "screen": "bookings-my-code",
       "state": "main"
+    },
+    {
+      "id": "26351",
+      "screen": "bookings-timetable",
+      "state": "main"
+    },
+    {
+      "id": "28042",
+      "screen": "bookings-timetable",
+      "state": "mainPhone"
     },
     {
       "id": "17758",
@@ -534,6 +629,48 @@
       "theme": "dark"
     },
     {
+      "id": "242757",
+      "screen": "rostering-away",
+      "state": "main"
+    },
+    {
+      "id": "243183",
+      "screen": "rostering-away",
+      "state": "mainPhone"
+    },
+    {
+      "id": "244998",
+      "screen": "rostering-away",
+      "state": "empty"
+    },
+    {
+      "id": "245424",
+      "screen": "rostering-away",
+      "state": "emptyPhone"
+    },
+    {
+      "id": "246797",
+      "screen": "rostering-away",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "247199",
+      "screen": "rostering-away",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "256186",
+      "screen": "rostering-away",
+      "state": "added"
+    },
+    {
+      "id": "256588",
+      "screen": "rostering-away",
+      "state": "addedPhone"
+    },
+    {
       "id": "220436",
       "screen": "rostering-home",
       "state": "main"
@@ -552,6 +689,28 @@
     {
       "id": "227013",
       "screen": "rostering-home",
+      "state": "mainPhone",
+      "theme": "dark"
+    },
+    {
+      "id": "236402",
+      "screen": "rostering-time",
+      "state": "main"
+    },
+    {
+      "id": "236828",
+      "screen": "rostering-time",
+      "state": "mainPhone"
+    },
+    {
+      "id": "240607",
+      "screen": "rostering-time",
+      "state": "main",
+      "theme": "dark"
+    },
+    {
+      "id": "240985",
+      "screen": "rostering-time",
       "state": "mainPhone",
       "theme": "dark"
     },

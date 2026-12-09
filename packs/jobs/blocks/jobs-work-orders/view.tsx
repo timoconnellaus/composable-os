@@ -434,6 +434,7 @@ export function WorkOrdersView({
               <ItemSheet
                 open
                 onOpenChange={itemSheetOnOpenChange}
+                onOpenChange={itemSheetOnOpenChange}
                 title={title13}
                 description={description}
                 footer={
@@ -545,6 +546,7 @@ export function WorkOrdersView({
             <AtWidth phone>
               <ItemSheet
                 open
+                onOpenChange={itemSheetOnOpenChange}
                 onOpenChange={itemSheetOnOpenChange}
                 title={title9}
                 description={description}
@@ -663,6 +665,7 @@ export function WorkOrdersView({
               <ItemSheet
                 open
                 onOpenChange={itemSheetOnOpenChange}
+                onOpenChange={itemSheetOnOpenChange}
                 title={title13}
                 description={description}
                 footer={
@@ -738,6 +741,7 @@ export function WorkOrdersView({
               <ItemSheet
                 open
                 onOpenChange={itemSheetOnOpenChange}
+                onOpenChange={itemSheetOnOpenChange}
                 title={title9}
                 description={description}
                 footer={
@@ -812,6 +816,7 @@ export function WorkOrdersView({
             <AtWidth phone={false}>
               <ItemSheet
                 open
+                onOpenChange={itemSheetOnOpenChange}
                 onOpenChange={itemSheetOnOpenChange}
                 title={"New work order" /* TODO-words */}
                 description={description}
@@ -961,6 +966,7 @@ export function WorkOrdersView({
             <AtWidth phone>
               <ItemSheet
                 open
+                onOpenChange={itemSheetOnOpenChange}
                 onOpenChange={itemSheetOnOpenChange}
                 title={"New work order" /* TODO-words */}
                 description={description}
