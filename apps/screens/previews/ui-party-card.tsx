@@ -6,17 +6,15 @@ export const width = 480;
 export default function Preview() {
   return (
     <div className="flex flex-col gap-3">
-      {/* biome-ignore lint/a11y/useValidAriaRole: PartyCard's role is the party's (Customer), not an ARIA role. */}
       <PartyCard
-        role="Customer"
+        partyRole="Customer"
         name="Alex Example"
         hasDetail
         detail="12 Sample Street, Sampletown"
       />
-      {/* biome-ignore lint/a11y/useValidAriaRole: PartyCard's role is the party's (Customer), not an ARIA role. */}
       <PartyCard
         frame="card"
-        role="Site contact"
+        partyRole="Site contact"
         name="Sam Example"
         hasDetail
         detail="0400 000 000"

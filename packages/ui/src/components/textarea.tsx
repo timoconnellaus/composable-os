@@ -1,16 +1,20 @@
+import { useFieldId } from "@composable-os/ui/components/field";
 import { cn } from "@composable-os/ui/lib/utils";
 import type * as React from "react";
 
 function Textarea({
   className,
   size = "default",
+  id,
   ...props
 }: React.ComponentProps<"textarea"> & {
   /** Not shadcn's: `touch` starts 44 high, one line, for a field on a phone. */
   size?: "default" | "touch";
 }) {
+  const fieldId = useFieldId();
   return (
     <textarea
+      id={id ?? fieldId}
       data-slot="textarea"
       data-size={size}
       className={cn(

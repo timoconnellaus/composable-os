@@ -21,7 +21,7 @@ export function FieldPairTenant({
       <Field className="min-w-0 flex-1" orientation="vertical">
         {
           <>
-            <FieldLabel htmlFor="…">{"Window" /* TODO-words */}</FieldLabel>
+            <FieldLabel>{"Window" /* TODO-words */}</FieldLabel>
             <Select defaultValue={"Thu 10 Dec, 12 to 2 pm" /* TODO-words */}>
               <SelectTrigger className="h-9 self-stretch" size="default">
                 <SelectValue>{"Thu 10 Dec, 12 to 2 pm" /* TODO-words */}</SelectValue>
@@ -39,7 +39,7 @@ export function FieldPairTenant({
       <Field className="w-28 shrink-0" orientation="vertical">
         {
           <>
-            <FieldLabel htmlFor="…">{"Length" /* TODO-words */}</FieldLabel>
+            <FieldLabel>{"Length" /* TODO-words */}</FieldLabel>
             <Select defaultValue={"45 min" /* TODO-words */}>
               <SelectTrigger className="h-9 self-stretch" size="default">
                 <SelectValue>{"45 min" /* TODO-words */}</SelectValue>

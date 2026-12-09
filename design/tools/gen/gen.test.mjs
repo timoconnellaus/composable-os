@@ -1962,7 +1962,8 @@ describe("a screen from its frame", () => {
     expect(r.code).toContain("gettingInTextarea?: Partial<ComponentProps<typeof Textarea>>;");
     // A Select drawn by its trigger takes its value on the Select.
     expect(r.code).toContain("agencySelect?: Partial<ComponentProps<typeof Select>>;");
-    expect(r.code).toContain("<Select {...agencySelect}>");
+    // (after the value the design shows, so the export's value wins)
+    expect(r.code).toMatch(/<Select\s[^>]*\{\.\.\.agencySelect\}\s*>/);
   });
   it("draws a sample count in a part's words as words", () => {
     // A tile's value is its words ("6"), so a drawn count goes in as a string, not 6.
@@ -2075,6 +2076,12 @@ describe("a screen from its frame", () => {
     // The timetable's chips are rows the screen maps from its data.
     expect(r.code).toMatch(/\.map\(\(visitChip\) =>/);
     expect(specLine({ ...timetable, unwrap: true })).toContain("--page --unwrap --states");
+  });
+
+  it("names a part's role property for the part, never the ARIA attribute", () => {
+    const r = generate({ file: "design/library.figcraft", id: "PartyCard" });
+    expect(r.code).toContain("partyRole: string;");
+    expect(r.code).not.toMatch(/\brole: string;/);
   });
 
   it("draws a field's own parts: its label, its select, its description", () => {

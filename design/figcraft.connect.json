@@ -599,7 +599,8 @@
       "language": "react",
       "name": "FieldLabel",
       "source": "packages/ui/src/components/field.tsx",
-      "template": "<FieldLabel htmlFor=\"…\">{label}</FieldLabel>"
+      "template": "<FieldLabel>{label}</FieldLabel>",
+      "supersedes": "<FieldLabel htmlFor=\"…\">{label}</FieldLabel>"
     },
     {
       "component": "FieldLegend",
@@ -1055,14 +1056,15 @@
       "language": "react",
       "importPath": "@composable-os/ui/components/party-card",
       "name": "PartyCard",
-      "template": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} role={role} />",
+      "template": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} partyRole={role} />",
       "source": "packages/ui/src/components/party-card.tsx",
       "values": {
         "frame": {
           "plain": "plain",
           "card": "card"
         }
-      }
+      },
+      "supersedes": "<PartyCard frame={frame} actions={actions} detail={detail} hasActions={hasActions} hasDetail={hasDetail} hasNote={hasNote} name={name} note={note} role={role} />"
     },
     {
       "component": "PersonBand",
