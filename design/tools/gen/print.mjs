@@ -650,6 +650,7 @@ export function printMerged(ctx, set, m, present, isRoot) {
             : pressAttrs
           : "";
     let inner = "";
+    const callers = first.callers && !native ? " data-callers" : "";
     if (first.slot) inner = `{${first.slot}}`;
     else if (isText) {
       const texts = new Map();
@@ -689,8 +690,8 @@ export function printMerged(ctx, set, m, present, isRoot) {
     if (first.slot && els.some((e) => e.bare)) out = inner;
     else
       out = inner
-        ? `<${tag}${link}${attrs}${shows}${lines}>${inner}</${tag}>`
-        : `<${tag}${link}${attrs}${shows}${lines} />`;
+        ? `<${tag}${link}${attrs}${callers}${shows}${lines}>${inner}</${tag}>`
+        : `<${tag}${link}${attrs}${callers}${shows}${lines} />`;
     // On the phone a pressed layer filled with a picture is the picture in a Pressable: a
     // Pressable draws no picture of its own.
     if (native && pressed && picture) {

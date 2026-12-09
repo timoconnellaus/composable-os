@@ -1039,7 +1039,7 @@ describe("layers placed by position", () => {
     const r = generate(spec);
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("run: ReactNode;");
-    expect(r.code).toContain("{run}</div>");
+    expect(r.code).toMatch(/data-callers>\s*\{run\}\s*<\/div>/);
     expect(r.code).not.toContain("DriveSegment");
     expect(specLine(spec)).toContain("--draw run");
   });
@@ -1078,7 +1078,8 @@ describe("layers placed by position", () => {
     });
     expect(r.faults).toEqual([]);
     expect(r.code).toContain("pageHeader: ReactNode;");
-    expect(r.code).toContain("{pageHeader}</div>");
+    // Marked as the caller's, for the frames check's structure to leave out.
+    expect(r.code).toMatch(/data-callers>\s*\{pageHeader\}\s*<\/div>/);
     expect(r.code).toContain("{body}");
     expect(r.code).not.toContain("<PageHeader");
     expect(r.code).toContain("{...bookPress}");
