@@ -31,6 +31,8 @@
   --accent-foreground: oklch(0.205 0 0);
   /* The library's red/550: red words readable on the background. */
   --destructive: #c9000a;
+  /* The fill of a destructive button or badge (the library's red/500): white words sit on it. */
+  --button-destructive-bg: #e7000b;
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -83,6 +85,7 @@
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --button-destructive-bg: rgb(255 100 103 / 0.6);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -128,6 +131,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-button-destructive-bg: var(--button-destructive-bg);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
