@@ -72,11 +72,36 @@ with Kai Mercer, week 6 of term 4, level 2. She has done 14 sessions since Mon 3
 one (Fri 27 Nov, sore wrist). On Mon 30 Nov set 4 of back squat was logged as 3 reps; she corrects
 it to 4.
 
+## The clock
+
+Every phone says 2:15, the story's now, except a screen that shows a later or earlier moment. Those
+are listed in the block below ("scenes", by screen or by page) and nowhere else: the waitlist joined
+at 7:02 am, the place that came free at 3:12 pm, the class cancelled at 2:40 pm, the door at 5:21 pm,
+and the training session as it goes: logging back squat at 2:24, the rest after set 3 at 2:27, the
+handstand holds at 2:41, finishing at 2:58.
+
 ## For the check
 
 ```json
 {
   "today": "Tue 8 Dec",
+  "now": "2:15",
+  "scenes": {
+    "Front desk and the door": "5:21",
+    "A full class, join the waitlist": "7:02",
+    "A place came free": "3:12",
+    "A class cancelled by the gym": "2:40",
+    "Logging sets": "2:24",
+    "Rest timer": "2:27",
+    "Change a set": "2:27",
+    "Logging, no signal": "2:27",
+    "A set did not save": "2:27",
+    "A timed set": "2:41",
+    "A timed set, get ready": "2:41",
+    "A timed set, running": "2:41",
+    "Finishing with sets not done": "2:58",
+    "Session done": "2:58"
+  },
   "people": [
     "Tess Walker",
     "Kai Mercer",

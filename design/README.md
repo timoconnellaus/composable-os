@@ -213,6 +213,16 @@ one for each flow, stay beside them until the owner removes them.
   everywhere else (`SiteHeader / desktop`, `current=link1|link2|none`).
 - A screen's frame has a fixed height. A frame left to hug shrinks to its header when its content
   is replaced, and the picture is a strip.
+- Under a page's title goes an identity line or nothing: what the thing is, whose it is, when it is,
+  joined by ` · ` ("Client program · Nina Kowalski · version 2"). Never a sentence, and never a count
+  of what the page lists ("146 paid, 2 failed"): the page says that itself. The parts are
+  `PageHeader`'s `description` and `Native / BackHeader`'s `line`; `node design/check.mjs` fails on a
+  sentence or a count there.
+- Every phone's clock is the story's now. A screen that shows another moment has its time in the
+  story's block (`scenes`, by screen name or page name) and in the story's words; the check fails on
+  any other clock.
+- A row that opens something is `Native / ItemRow`, which carries the chevron, whether or not it shows
+  a value. `Native / Row` is a line that opens nothing; `Native / Fact` is a label and its value.
 - A page holds more than one theme, so the theme is set on each screen's frame, not on the page.
 - A library publish is followed by accepting the update in every file that uses it, in the same
   commit. `node design/check.mjs` fails on a broken library link or an update not accepted.

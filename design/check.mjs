@@ -25,6 +25,12 @@
 //
 // Fails when a product file carries another product's words, in text, in a property or in a
 // layer's name.
+//
+// Fails when the line under a page's title is a sentence or a count of what is on the page
+// (design/README.md, Rules): only an identity line belongs there.
+//
+// Fails when a phone's clock is not the story's now, unless the story gives that screen or its
+// page a time of its own ("now" and "scenes" in the story's block).
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -322,6 +328,11 @@ function otherProductWords(file) {
  */
 const PAST_TODAY =
   /\b(?:asked for|sent|received|finished|started|counted|joined|approved|recorded|as (?:it|they) w(?:as|ere))\b[^.]{0,40}?\b(?:today,? (?:at )?|at )(\d{1,2})(?::(\d\d))? ?(am|pm)/gi;
+// Under a page title: a sentence, or a count of what the page lists. An identity line says what the
+// thing is, whose it is and when ("Client program · Nina Kowalski · version 2").
+const NOT_AN_IDENTITY_LINE =
+  /[.!?]$|[.!?] [A-Z]|: |\b(?:is|are|was|were|has|have|opens?|closes?|did|does|will|can)\b|\b\d+ (?:of \d+ )?(?:\w+ )?(?:paid|failed|waiting|checked in|done|skipped|booked)\b/i;
+const PAGE_HEADERS = { PageHeader: "description", "Native / BackHeader": "line" };
 const NOT_A_FIRST_NAME =
   /^(Hi|To|From|Dear|Email|Emailed|Text|Texted|Call|Called|Asked|Told|Landlord|Tenant|Coach|What|For|With|And|By|Send|Thanks)$/;
 
@@ -371,6 +382,17 @@ function againstStory(file) {
   const screens = Object.values(nodes).filter(
     (node) => node.type === "frame" && nodes[node.parent]?.type === "section",
   );
+  const headerOf = (id) => {
+    for (let at = nodes[id]?.parent, n = 0; at != null && n < 6; at = nodes[at]?.parent, n++) {
+      const part = partName(at);
+      if (part) return part;
+    }
+  };
+  const pageOf = (id) => {
+    let node = nodes[id];
+    while (node && nodes[node.parent]) node = nodes[node.parent];
+    return node?.name;
+  };
   for (const screen of screens) {
     let clock = null;
     let latest = -1;
@@ -378,6 +400,12 @@ function againstStory(file) {
       if (!shown(id)) return;
       const text = words(id);
       if (typeof text === "string") {
+        const header = headerOf(id);
+        if (
+          PAGE_HEADERS[header] === up(id, (node) => node.name) &&
+          NOT_AN_IDENTITY_LINE.test(text)
+        )
+          say(screen.name, `under the page title: "${text}" (only an identity line goes there)`);
         if (partName(nodes[id].parent) === "Native / StatusBar" && /^\d{1,2}:\d\d$/.test(text))
           clock = text;
         latest = Math.max(latest, minutes(text));
@@ -418,6 +446,13 @@ function againstStory(file) {
     };
     walk(screen.id);
     if (clock === "9:41") say(screen.name, "the phone's clock is still 9:41");
+    else if (clock && story.now) {
+      const scenes = story.scenes ?? {};
+      const due =
+        scenes[screen.name] ?? scenes[screen.name.split(" · ")[0]] ?? scenes[pageOf(screen.id)] ?? story.now;
+      if (clock !== due)
+        say(screen.name, `the phone's clock is ${clock}; the story says ${due} for this screen`);
+    }
     else if (clock && latest >= 0) {
       const [hour, minute] = clock.split(":").map(Number);
       // The clock has no am or pm: it passes when either reading is within 6 hours after that time.
