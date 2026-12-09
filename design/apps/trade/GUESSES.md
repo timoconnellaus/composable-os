@@ -68,6 +68,11 @@ cast and the model are in [`README.md`](README.md); the options are in [`OPTIONS
 51. Do you say "items" for the total count ("3 parts, 7 items")? (`transfer`, `transfers`)
 52. My day is drawn on the Scheduling page of `design/apps/trade.figcraft`; its guesses are that work's to list here.
 53. On the phone the storeperson's Stock tab shows what the Warehouse holds, the parts below minimum first, and a part opens to what each place holds. Is looking enough there, or does Pat order from the supplier on the phone too? (phone `stock`)
+54. Which rules does the office change itself? Jobs settings holds the fallback spending limit, when a tenant counts as not answering, when an approval is late, the visit window, the texts to tenants, payment terms, reminders and the three prices. Stock settings holds load lists, how often each place is counted, and how a part is priced on an invoice. (`jobs-settings`, `stock-settings`)
+55. Is a part with no price of its own charged at cost plus a set percentage? The design says 40%. (`stock-settings`)
+56. What should the Jobs slice's Home show first? It shows new work orders, approvals not answered, tenants not answering, job reports and invoices to send, and overdue invoices. (`jobs-home`)
+57. Does a paid invoice need anything done to it, such as a receipt sent again? The design shows the invoice and what happened, with no button. (`paid-invoices`)
+58. The Team slice's Home shows time off to answer, timesheets to approve and who is away. Is that what the office looks for about the team each morning? (`team-home`)
 
 ## Invented for the pictures
 

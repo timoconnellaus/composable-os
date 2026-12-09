@@ -21,9 +21,9 @@ are laid out). An area is a page, with the office and the crew app together.
 | --- | --- |
 | Cover | What the file is |
 | Components | The office shell (`Trade shell / desktop`, `Trade shell / phone`) and the crew app's shell (`Trade app`) |
-| Real estate work | Work orders, A work order, Arrange access, Properties, Agencies, Job report, Agency invoice |
-| Scheduling | Schedule, Book a visit, Move a visit, Plan the day, and the crew app's My day (the crew's day on a map) |
-| Stock | Stock (with the Stock slice's Home), Transfers, Stocktakes; the crew app's Van stock, Use a part and Transfer; the storeperson's Stock, Receive a delivery and Stocktake |
+| Real estate work | Work orders, A work order, Arrange access, Properties, Agencies, Job report, Agency invoice; the Jobs slice's Home, Customer jobs, Paid invoices and Jobs settings |
+| Scheduling | Schedule, Book a visit, Move a visit, Plan the day, the Team slice's Home, and the crew app's My day (the crew's day on a map) |
+| Stock | Stock (with the Stock slice's Home), Transfers, Stocktakes, Stock settings; the crew app's Van stock, Use a part and Transfer; the storeperson's Stock, Receive a delivery and Stocktake |
 
 Each flow is a section. Inside it, **Options** holds the main screen as two or three options
 (frames "A · …", "B · …") and **Flow** the recommended option with its states.
@@ -37,8 +37,9 @@ app flow's pictures start with `crew-`.
 The 23 older files under `staff/` and `mobile/` hold the same screens and are to be removed once
 the owner has looked at the new file.
 
-Not drawn yet: the Jobs and Team slices' Home, Customer jobs, Paid invoices, Jobs and Stock
-settings, the storeperson's Stock tab on the phone.
+Not drawn yet: the Team slice's Roster, Time and Time off (the Rostering pack's screens), and the
+lists on the two settings pages (types of work, stock places), which the set-up page draws as plain
+tables.
 
 ## The frame: slices
 
@@ -78,8 +79,11 @@ Decided here, for the owner to confirm:
 - **Schedule's tabs** are Week by person (`schedule` option A), Day by van (option B) and Visits
   to arrange (`arrange-access`; `schedule` option C is folded into it). **Plan the day**
   (`plan-the-day`) is reached from Day by van, by the header button "Plan tomorrow's runs".
-- **A slice's Home is titled "Home",** the word of its menu entry. Only the Stock slice's is drawn
-  (`stock`, page Home).
+- **A slice's Home is titled "Home",** the word of its menu entry. Each is what waits for the office
+  in that slice: four counts, then the items behind them. Jobs and Stock are the product's; Team's
+  shows what the Rostering pack would put there (time off to answer, timesheets to approve).
+- **A slice's settings are a set-up page** (U36): each setting a sentence with its value in it, the
+  library's `SettingSentence`, grouped by what it governs.
 
 ## The phone app's frame
 
@@ -219,12 +223,43 @@ M-2266 there (garden tap, washer and O-ring replaced) was Dale's visit on Mon 7 
 | Waiting | Cooks River M-2266, garden tap leaking at the wall | $185.00 | Waits for its job report |
 | INV-1046 | Inner West WO-48177, the hot water unit, once approved and done | over the $500 limit | Drawn two days on (10 December), copy to Marcus Reid |
 
-**Customer jobs** (the client rang; handled the same way as a tenant)
+**Paid invoices** (6 since 1 November, $1,544.40; the one drawn open is INV-1031)
+
+| Invoice | For | Amount | Paid |
+| --- | --- | --- | --- |
+| INV-1031 | Inner West WO-48108, leaking basin tap replaced, 17 Albermarle Street (Priya, Thu 12 Nov; call-out $95.00, labour 30 min $55.00, basin mixer $79.00, GST $22.90); invoiced Fri 13 Nov | $251.90 | Mon 7 Dec, bank transfer |
+| INV-1029 | Belle & Hart, blocked toilet cleared, 88 Marion Street | $242.00 | Thu 3 Dec |
+| INV-1036 | Emma Sutherland (customer), outdoor tap replaced | $176.00 | Wed 2 Dec, card |
+| INV-1021 | Cooks River M-2198, toilet cistern inlet valve replaced, 3/41 Wardell Road | $176.00 | Mon 30 Nov |
+| INV-1027 | Inner West, shower mixer cartridge replaced, 6/30 Stanmore Road | $390.50 | Fri 27 Nov |
+| INV-1025 | Kevin Tran (customer), gas bayonet fitted | $308.00 | Mon 23 Nov, card |
+
+**The team last week** (week to Sun 6 Dec, 190 h, 6 h of it overtime; drawn on the Team slice's Home)
+
+| Who | Hours | Overtime |
+| --- | --- | --- |
+| Sam Okafor | 42 h | 2 h |
+| Dale Nguyen | 38 h | none |
+| Liam Kelly | 30 h, and 8 h at TAFE on Thursday | none |
+| Priya Shah | 44 h | 4 h |
+| Pat Marsh | 36 h | none |
+
+Dale Nguyen asked on Mon 7 Dec for Fri 18 Dec off (annual leave, 12 days left).
+
+**The settings drawn.** Jobs: a work order with no limit uses its agency's or $300; a tenant is
+"not answering" after 2 tries; an approval is late after 3 days; a visit's window is 2 hours;
+invoices are due in 14 days unless the agency has terms, reminded 7 days after due and every 14
+days; call-out $95.00, plumber $110.00 an hour, plumber with apprentice $150.00 an hour. Stock:
+vans counted every 4 weeks, the Warehouse every 3 months; a part with no price is cost plus 40%.
+
+**Customer jobs** (the client rang; handled the same way as a tenant; 4 open)
 
 | Client | Where | What | Where it is up to |
 | --- | --- | --- | --- |
 | Karen Whitfield, 0414 555 663 | 22 Frederick Street, Ashfield | Replace the kitchen tap | Not contacted (rang Mon 4:55 pm) |
 | Corner Bakehouse (Leo Marchetti, 0420 555 384) | 301 King Street, Newtown | No hot water at the kitchen sink | Agreed: Wed 9 Dec, before 7 am |
+| Tom Nair | 14 Gordon Street, Petersham | Kitchen sink mixer replaced | Done Mon 7 Dec by Priya, $412.50, invoice ready |
+| Wendy Liu | 7 Renwick Street, Marrickville | Gas heater serviced | Done Mon 7 Dec by Sam, $198.00, invoice ready |
 
 **Stocked parts: on hand and minimum in each place** (bold is below minimum)
 
@@ -248,7 +283,7 @@ M-2266 there (garden tap, washer and O-ring replaced) was Dale's visit on Mon 7 
 | Basin mixer, chrome | each | 4, minimum 2 | 1, minimum 1 | 1, minimum 1 | 1, minimum 1 |
 | Cooktop thermocouple | each | 6, minimum 4 | 2, minimum 1 | not kept | 2, minimum 1 |
 
-Costs: Copper tube 15 mm $21.60, PTFE tape $0.95, Flexi hose 300 mm $7.40, Mini cistern cock
+Costs: Copper tube 15 mm $21.60, PTFE tape $0.95, Flexi hose 300 mm $3.70, Mini cistern cock
 $11.20.
 
 ## The model: one word and one sequence in the office and on the phone

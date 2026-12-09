@@ -55,6 +55,9 @@ A work order can carry its own limit, lower or higher than the agency's.
 - 8 properties for 3 agencies; 2 have a repeat fault.
 - 3 agencies owe $4,318.50 on 9 unpaid invoices. Cooks River Realty has 3 overdue, $1,243.50.
 - 4 invoices to send: 3 ready, $825.00 in all.
+- 6 invoices paid since 1 November, $1,544.40.
+- 4 customer jobs: 1 not contacted, 1 booked, 2 done and ready to invoice.
+- The team worked 190 h last week, 6 h of it overtime; 5 timesheets to approve, 1 day off asked for.
 - 50 visits this week, 15 done. 11 today, 4 done.
 - Wednesday: 13 visits in 3 runs, 3 h 15 min of driving.
 - Stock: 17 parts in the Warehouse and 3 vans, 5 below their minimum somewhere. 3 vans to restock,
