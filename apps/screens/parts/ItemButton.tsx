@@ -9,7 +9,14 @@ import { ChevronRightIcon } from "lucide-react";
 
 export default function ItemButtonPreview({ values }: { values: Record<string, string> }) {
   return (
-    <ItemButton aria-pressed={values.pressed === "true"} disabled={values.disabled === "true"}>
+    <ItemButton
+      variant={
+        values.variant === "default" ? "default" : values.variant === "muted" ? "muted" : "outline"
+      }
+      size={values.size === "default" ? "default" : "sm"}
+      aria-pressed={values.pressed === "true"}
+      disabled={values.disabled === "true"}
+    >
       <ItemContent>
         <ItemTitle>Evening strength</ItemTitle>
         <ItemDescription>Thursday 6:30 pm · Sam Okafor</ItemDescription>

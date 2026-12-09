@@ -1444,6 +1444,11 @@ function overrideTokens(ctx, n) {
     const s = (n.strokes ?? []).filter((x) => x.visible !== false)[0];
     const r = s ? role("stroke", s, b.stroke ?? b["strokes/0/color"]) : null;
     if (r) out.push(`border-${r}`);
+    // A dashed edge the instance draws whole (or a whole one it dashes) is said too.
+    const own = componentOf(ctx.doc, n)?.comp;
+    const dashed = (x) => Boolean(x?.stroke?.dashes?.length);
+    if (r && own && dashed(own) !== dashed(n))
+      out.push(dashed(n) ? "border-dashed" : "border-solid");
   }
   if (changed.has("padding") && n.layout) out.push(...paddingTokens(ctx, n));
   // A part that is one frame under its own (a line tab's trigger over its underline) is padded

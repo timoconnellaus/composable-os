@@ -315,7 +315,10 @@ export async function codeLook(page, exportName, { wordsInOrder = false, slot } 
       // element inside that one (Sidebar's container) names it in parts-checks.json (slot).
       const kebab = slot ?? name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
       const frame = document.getElementById("frame");
-      let el = document.querySelector('[data-slot="' + kebab + '"]');
+      // A part another library draws (a toast) has no data-slot: its slot is a selector then.
+      let el = document.querySelector(
+        kebab.startsWith("[") ? kebab : '[data-slot="' + kebab + '"]',
+      );
       if (!el) {
         el = frame?.firstElementChild ?? null;
         while (el && getComputedStyle(el).display === "contents" && el.firstElementChild)
@@ -394,8 +397,10 @@ export async function codeLook(page, exportName, { wordsInOrder = false, slot } 
       }
       return {
         rect: { x: box.x, y: box.y, width: box.width, height: box.height },
-        // A box with no fill and no padding that holds one element is drawn by that element's fill.
+        // A box a part names (slot) that has no fill or padding and holds one element is drawn by
+        // that element's fill.
         fill:
+          slot &&
           clear(hex(cs.backgroundColor)) &&
           el.childElementCount === 1 &&
           !px(cs.paddingTop) &&

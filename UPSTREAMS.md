@@ -172,5 +172,7 @@ only be fixed inside vendored code, so we propose them upstream instead of patch
   `item.tsx` an `ItemButton` (a whole row that is pressed, 44px on a phone), `table.tsx` a
   `scroll={false}` (no scrolling container, for a table in a scroller of its own) and `alert.tsx` a
   `warning` variant; `picker.tsx`,
-  `empty-state.tsx` and `hooks/use-forget-on-leave.ts` are ours, not the registry's. Keep them when
+  `empty-state.tsx` and `hooks/use-forget-on-leave.ts` are ours, not the registry's. Stage 95 step 8:
+  `field.tsx`'s `FieldContent` keeps the column's gap over a description that an error follows, and
+  `tabs.tsx`'s line trigger given `p-0` or `px-0` has no padding round its words. Keep them when
   the components are regenerated.

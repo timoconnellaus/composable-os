@@ -545,7 +545,7 @@
       "language": "react",
       "name": "EmptyState",
       "source": "packages/ui/src/components/empty-state.tsx",
-      "template": "<EmptyState title={title}{has description ? \" description=…\" : \"\"}{action ? \" action=…\" : \"\"} />"
+      "template": "<EmptyState title={title}{icon ? \" icon=…\" : \"\"}{has description ? \" description=…\" : \"\"}{action ? \" action=…\" : \"\"} />"
     },
     {
       "component": "ErrorState",
@@ -693,7 +693,7 @@
       "language": "react",
       "name": "ItemButton",
       "source": "packages/ui/src/components/item.tsx",
-      "template": "<ItemButton{pressed ? \" aria-pressed\" : \"\"}{disabled ? \" disabled\" : \"\"}><ItemContent><ItemTitle>{title}</ItemTitle>{has description ? \"<ItemDescription>…</ItemDescription>\" : \"\"}</ItemContent>{chevron ? \"<ChevronRightIcon />\" : \"\"}</ItemButton>"
+      "template": "<ItemButton variant={variant} size={size}{pressed ? \" aria-pressed\" : \"\"}{disabled ? \" disabled\" : \"\"}><ItemContent><ItemTitle>{title}</ItemTitle>{has description ? \"<ItemDescription>…</ItemDescription>\" : \"\"}</ItemContent>{chevron ? \"<ChevronRightIcon />\" : \"\"}</ItemButton>"
     },
     {
       "component": "ItemMedia",
@@ -2170,7 +2170,7 @@
       "language": "react",
       "name": "ToggleGroup",
       "source": "packages/ui/src/components/toggle-group.tsx",
-      "template": "<ToggleGroup type=\"single\" variant={variant} spacing={spacing}>\n  <ToggleGroupItem value=\"monday\">Monday</ToggleGroupItem>\n</ToggleGroup>"
+      "template": "<ToggleGroup type=\"single\" variant={variant} size={size} spacing={spacing}>\n  <ToggleGroupItem value=\"monday\">Monday</ToggleGroupItem>\n</ToggleGroup>"
     },
     {
       "component": "ToggleGroupItem",

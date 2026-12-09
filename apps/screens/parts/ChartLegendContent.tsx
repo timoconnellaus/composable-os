@@ -14,7 +14,9 @@ const SERIES = [
 export default function ChartLegendContentPreview({ values }: { values: Record<string, string> }) {
   return (
     <ChartContainer config={CONFIG} className="aspect-auto h-10 justify-start">
+      {/* Recharts' container gives what it holds no width of its own: the key is as wide as its words. */}
       <ChartLegendContent
+        className="w-max"
         payload={SERIES}
         verticalAlign={values.verticalAlign === "top" ? "top" : "bottom"}
       />

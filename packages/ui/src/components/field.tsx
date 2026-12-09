@@ -89,7 +89,12 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="field-content"
-      className={cn("group/field-content flex flex-1 flex-col gap-1.5 leading-snug", className)}
+      className={cn(
+        // Not upstream's: a description over an error keeps the column's gap (upstream pulls a
+        // description up to a control that follows it, which this column never holds).
+        "group/field-content flex flex-1 flex-col gap-1.5 leading-snug [&>[data-slot=field-description]]:mt-0",
+        className,
+      )}
       {...props}
     />
   );

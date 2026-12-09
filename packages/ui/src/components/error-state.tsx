@@ -7,6 +7,7 @@ export interface ErrorStateProps {
   title: string;
   emptyStateAction?: ComponentProps<typeof EmptyState>["action"];
   emptyStateDescription?: ComponentProps<typeof EmptyState>["description"];
+  emptyStateIcon?: ComponentProps<typeof EmptyState>["icon"];
   className?: string;
 }
 
@@ -14,13 +15,15 @@ export function ErrorState({
   title,
   emptyStateAction,
   emptyStateDescription,
+  emptyStateIcon,
   className,
 }: ErrorStateProps) {
   return (
     <div className={cn("flex flex-col items-start", className)}>
       <EmptyState
-        className="self-stretch bg-destructive/5 border-destructive/30"
+        className="self-stretch bg-destructive/5 border-destructive/30 border-solid"
         title={title}
+        icon={emptyStateIcon}
         description={emptyStateDescription}
         action={emptyStateAction}
       />
