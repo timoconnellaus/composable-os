@@ -229,6 +229,21 @@ one for each flow, stay beside them until the owner removes them.
   heads (`section-head-size`); the corners (`brand-radius/…`, which the Radius values follow); and
   the brand's picture (`brand-image`, which picks `Hero`'s `image`). A screen that needs a colour,
   face or corner of its own for one brand is a fault: add the value to Brand.
+- A state of a screen is that screen with one thing changed. It keeps the screen's `Hero`, tabs,
+  signed-in person and clock unless the state is about one of them. A state built on its own drifts
+  from the screen it belongs to. The person in the top bar is the story's person for that role (the
+  coach's screens are signed in as the coach).
+- A review opens every picture at full size, one screen at a time. A contact sheet shows that a
+  screen exists, not that it is right.
+- Content that scrolls under a fixed footer stops at a line: the footer has a top line and the page
+  colour behind it, so a row is never cut in mid-air.
+- A message over a page (a toast) never covers the page's title. On a phone it sits at the bottom of
+  the first view.
+- A confirmation uses the check mark, not the alert mark: an alert mark on good news reads as a fault.
+- A dialog or sheet with no line under its title hides the line; an empty line leaves a gap.
+- A preview of another app inside a screen is that app's own screen, not a drawing of it.
+- A top bar holds the longest name in the story at its narrowest width. Where the links and the
+  search do not fit, the search gives up width first, then the labelled actions.
 - A page holds more than one theme, so the theme is set on each screen's frame, not on the page.
 - A library publish is followed by accepting the update in every file that uses it, in the same
   commit. `node design/check.mjs` fails on a broken library link or an update not accepted.
