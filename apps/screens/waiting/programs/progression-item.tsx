@@ -139,6 +139,7 @@ export interface ProgressionItemViewProps {
   summary5: string;
   copyToWeeksPress?: Partial<ComponentProps<typeof Button>>;
   title9: string;
+  selectTriggerOptions?: ReactNode;
   selectTriggerChildren?: ReactNode;
 }
 
@@ -237,6 +238,7 @@ export function ProgressionItemView({
   summary5,
   copyToWeeksPress,
   title9,
+  selectTriggerOptions,
   selectTriggerChildren,
 }: ProgressionItemViewProps) {
   return (
@@ -717,9 +719,13 @@ export function ProgressionItemView({
               <>
                 <Select defaultValue={"A progression" /* TODO-words */} {...selectTriggerSelect}>
                   <SelectTrigger className="h-8 self-stretch" size="sm">
-                    <SelectValue>{"A progression" /* TODO-words */}</SelectValue>
+                    <SelectValue>
+                      {selectTriggerSelect?.value === undefined
+                        ? "A progression" /* TODO-words */
+                        : undefined}
+                    </SelectValue>
                   </SelectTrigger>
-                  <SelectContent>{selectTriggerChildren}</SelectContent>
+                  <SelectContent>{selectTriggerOptions}</SelectContent>
                 </Select>
                 <PanelGroup
                   className="self-stretch"

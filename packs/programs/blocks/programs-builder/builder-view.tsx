@@ -370,6 +370,7 @@ export interface BuilderViewProps {
   copyAnotherProgramPress?: Partial<ComponentProps<typeof Button>>;
   actionPress?: Partial<ComponentProps<typeof Button>>;
   pageHeaderHref?: ComponentProps<typeof PageBack>["href"];
+  selectTriggerOptions?: ReactNode;
   selectTriggerChildren?: ReactNode;
   commandItemChildren?: ReactNode;
   sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
@@ -539,6 +540,7 @@ export function BuilderView({
   copyAnotherProgramPress,
   actionPress,
   pageHeaderHref,
+  selectTriggerOptions,
   selectTriggerChildren,
   commandItemChildren,
   sheetOnOpenChange,
@@ -1021,9 +1023,13 @@ export function BuilderView({
               {...selectTriggerSelect}
             >
               <SelectTrigger className="h-11 self-stretch" size="touch">
-                <SelectValue>{"Week 1 · Monday · Push and planche" /* TODO-words */}</SelectValue>
+                <SelectValue>
+                  {selectTriggerSelect?.value === undefined
+                    ? "Week 1 · Monday · Push and planche" /* TODO-words */
+                    : undefined}
+                </SelectValue>
               </SelectTrigger>
-              <SelectContent>{selectTriggerChildren}</SelectContent>
+              <SelectContent>{selectTriggerOptions}</SelectContent>
             </Select>
             <OutlineGroup
               className="self-stretch"
@@ -7003,9 +7009,13 @@ export function BuilderView({
                             {...selectTriggerSelect}
                           >
                             <SelectTrigger className="h-8 self-stretch" size="sm">
-                              <SelectValue>{"Bodyweight" /* TODO-words */}</SelectValue>
+                              <SelectValue>
+                                {selectTriggerSelect?.value === undefined
+                                  ? "Bodyweight" /* TODO-words */
+                                  : undefined}
+                              </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
+                            <SelectContent>{selectTriggerOptions}</SelectContent>
                           </Select>
                         }
                         label={"Class type" /* TODO-words */}

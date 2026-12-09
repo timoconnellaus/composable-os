@@ -99,7 +99,7 @@ export interface AssessmentResultsViewProps {
   barColumnShare4?: ComponentProps<typeof BarColumn>["share"];
   barColumnShare5?: ComponentProps<typeof BarColumn>["share"];
   barChartLabel?: ComponentProps<typeof BarChart>["label"];
-  selectTriggerChildren?: ReactNode;
+  selectTriggerOptions?: ReactNode;
   sheetOnOpenChange?: ComponentProps<typeof Sheet>["onOpenChange"];
 }
 
@@ -144,7 +144,7 @@ export function AssessmentResultsView({
   barColumnShare4,
   barColumnShare5,
   barChartLabel,
-  selectTriggerChildren,
+  selectTriggerOptions,
   sheetOnOpenChange,
 }: AssessmentResultsViewProps) {
   return (
@@ -414,9 +414,13 @@ export function AssessmentResultsView({
                             {...selectTriggerSelect}
                           >
                             <SelectTrigger className="w-50 shrink-0 h-8" size="sm">
-                              <SelectValue>{"Choose a step" /* TODO-words */}</SelectValue>
+                              <SelectValue>
+                                {selectTriggerSelect?.value === undefined
+                                  ? "Choose a step" /* TODO-words */
+                                  : undefined}
+                              </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>{selectTriggerChildren}</SelectContent>
+                            <SelectContent>{selectTriggerOptions}</SelectContent>
                           </Select>
                         </>
                       }
