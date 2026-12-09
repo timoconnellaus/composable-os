@@ -5,12 +5,14 @@
 // workedOn record, nothing), the finish-missing cron, and the workedOn declaration. Acceptance
 // criteria 1 to 4. Every operation is called as a shipped pack's tool run would call it (the
 // extension's account as `ctx.user`, the person as the verified caller). Every clock is injected.
-import { env } from "cloudflare:workers";
+import { flag } from "@composable-os/db";
 import { validateManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, checkManifest, invokeByName, runStaffingDue } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal } from "./helpers.ts";
+import { upsertSql } from "./replace-shapes.ts";
 
 const ext = extId("sttime");
 const KIND = `${ext}.kind`;
@@ -179,16 +181,21 @@ async function duty(staff: ActingUser | null, startsAt: string, endsAt: string, 
   return create(DUTY, { name, kind, staff: staff?.id ?? null, startsAt, endsAt });
 }
 async function rows(account: string) {
-  return (
-    await env.DB.prepare("SELECT * FROM core_time_entry WHERE account_id = ? ORDER BY starts")
-      .bind(account)
-      .all<Record<string, unknown>>()
-  ).results;
+  const all = await rawSql.all<Record<string, unknown>>(
+    "SELECT * FROM core_time_entry WHERE account_id = ? ORDER BY starts",
+    account,
+  );
+  // The flag as 0 or 1 on both databases (a boolean on Postgres).
+  return all.map(
+    (r): Record<string, unknown> => ({ ...r, finish_missing: flag(r.finish_missing) ? 1 : 0 }),
+  );
 }
 async function setRecording(on: boolean) {
-  await env.DB.prepare("UPDATE core_extension_settings SET value = ? WHERE extension_id = ?")
-    .bind(JSON.stringify({ recordsTime: on }), ext)
-    .run();
+  await rawSql.run(
+    "UPDATE core_extension_settings SET value = ? WHERE extension_id = ?",
+    JSON.stringify({ recordsTime: on }),
+    ext,
+  );
 }
 const s = (iso: string) => Date.parse(iso) / 1000;
 const plus = (iso: string, minutes: number) =>
@@ -197,25 +204,28 @@ const plus = (iso: string, minutes: number) =>
 beforeAll(async () => {
   admin = await createUser("admin");
   extUser = await createUser("member");
-  await env.DB.prepare("UPDATE core_user SET kind = 'extension' WHERE id = ?")
-    .bind(extUser.id)
-    .run();
-  await env.DB.prepare(
+  await rawSql.run("UPDATE core_user SET kind = 'extension' WHERE id = ?", extUser.id);
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES ('org_timezone', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(JSON.stringify("UTC"), BEFORE)
-    .run();
+    JSON.stringify("UTC"),
+    BEFORE,
+  );
   await reconcile(fixture, BEFORE);
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify(installed), admin.id, BEFORE, BEFORE)
-    .run();
-  await env.DB.prepare(
+    ext,
+    JSON.stringify(installed),
+    admin.id,
+    BEFORE,
+    BEFORE,
+  );
+  await rawSql.run(
     "INSERT INTO core_extension_settings (extension_id, value, updated_at, updated_by) VALUES (?, ?, ?, ?)",
-  )
-    .bind(ext, JSON.stringify({ recordsTime: true }), BEFORE, admin.id)
-    .run();
+    ext,
+    JSON.stringify({ recordsTime: true }),
+    BEFORE,
+    admin.id,
+  );
   kind = await create(KIND, { name: "Cleaning" });
 }, 60_000);
 
@@ -478,14 +488,14 @@ describe("entering time afterwards", () => {
       localDate: "2026-06-08",
     });
     // A locked pay period takes no entry.
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_pay_period (id, start_date, end_date, zone, starts, ends, version, state, locked_by, locked_at) VALUES ('ppe_time1', '2026-06-01', '2026-06-07', 'UTC', ?, ?, 1, 'locking', ?, ?)",
-    )
-      .bind(s("2026-06-01T00:00:00.000Z"), s("2026-06-08T00:00:00.000Z"), admin.id, NOW)
-      .run();
-    await env.DB.prepare(
-      "UPDATE core_pay_period SET state = 'locked' WHERE id = 'ppe_time1'",
-    ).run();
+      s("2026-06-01T00:00:00.000Z"),
+      s("2026-06-08T00:00:00.000Z"),
+      admin.id,
+      NOW,
+    );
+    await rawSql.run("UPDATE core_pay_period SET state = 'locked' WHERE id = 'ppe_time1'");
     // (A locked period is never deleted: it stays for the rest of this file, before its dates.)
     const locked = await refusal(
       time("enter", { startsAt: "2026-06-05T09:00", endsAt: "2026-06-05T10:00" }, who),
@@ -508,11 +518,10 @@ describe("correcting and withdrawing", () => {
     );
     expect((await refusal(time("withdraw", { id: e.id }, other))).code).toBe("not_found");
     // Rejected (step 2's approver), then corrected: waiting again, the reason cleared.
-    await env.DB.prepare(
+    await rawSql.run(
       "UPDATE core_time_entry SET state = 'rejected', rejected_why = 'Wrong day' WHERE id = ?",
-    )
-      .bind(e.id)
-      .run();
+      e.id,
+    );
     const fixed = await time(
       "edit",
       { id: e.id, startsAt: "2026-06-09T10:00", endsAt: "2026-06-09T12:00", breakMinutes: 10 },
@@ -526,9 +535,7 @@ describe("correcting and withdrawing", () => {
       starts: s("2026-06-09T10:00:00.000Z"),
     });
     // Approved: no longer theirs to change or withdraw.
-    await env.DB.prepare("UPDATE core_time_entry SET state = 'approved' WHERE id = ?")
-      .bind(e.id)
-      .run();
+    await rawSql.run("UPDATE core_time_entry SET state = 'approved' WHERE id = ?", e.id);
     expect((await refusal(time("edit", { id: e.id, breakMinutes: 0 }, who))).details).toMatchObject(
       {
         rule: "time_approved",
@@ -537,9 +544,7 @@ describe("correcting and withdrawing", () => {
     expect((await refusal(time("withdraw", { id: e.id }, who))).details).toMatchObject({
       rule: "time_approved",
     });
-    await env.DB.prepare("UPDATE core_time_entry SET state = 'waiting' WHERE id = ?")
-      .bind(e.id)
-      .run();
+    await rawSql.run("UPDATE core_time_entry SET state = 'waiting' WHERE id = ?", e.id);
     await time("withdraw", { id: e.id }, who);
     expect(await rows(who.id)).toHaveLength(0);
   });
@@ -579,21 +584,19 @@ describe("a missing finish", () => {
     const ran = await runStaffingDue(db, { clock: () => new Date("2026-06-11T17:00:00.000Z") });
     expect(ran.finishMissing).toBeGreaterThanOrEqual(1);
     expect((await rows(who.id))[0]).toMatchObject({ finish_missing: 1, ends: null, state: "open" });
-    const told = await env.DB.prepare(
+    const told = await rawSql.all(
       "SELECT title, human_only FROM core_notifications WHERE user_id = ? AND title = 'Enter the time you finished'",
-    )
-      .bind(who.id)
-      .all();
-    expect(told.results).toHaveLength(1);
+      who.id,
+    );
+    expect(told).toHaveLength(1);
     // Again: marked once, told once.
     await runStaffingDue(db, { clock: () => new Date("2026-06-11T17:01:00.000Z") });
     expect(
       (
-        await env.DB.prepare(
+        await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND title = 'Enter the time you finished'",
+          who.id,
         )
-          .bind(who.id)
-          .first<{ n: number }>()
       )?.n,
     ).toBe(1);
     // The clock cannot finish it now; the person enters their real finish.
@@ -624,20 +627,17 @@ describe("a missing finish", () => {
 describe("the review's sequences (PR #364)", () => {
   /** A pay period locked as the lock writes it: made `locking`, then `locked`. */
   async function lock(id: string, start: string, end: string) {
-    await env.DB.prepare(
+    await rawSql.run(
       "INSERT INTO core_pay_period (id, start_date, end_date, zone, starts, ends, version, state, locked_by, locked_at) VALUES (?, ?, ?, 'UTC', ?, ?, 1, 'locking', ?, ?)",
-    )
-      .bind(
-        id,
-        start,
-        end,
-        s(`${start}T00:00:00.000Z`),
-        s(`${end}T00:00:00.000Z`) + 86_400,
-        admin.id,
-        NOW,
-      )
-      .run();
-    await env.DB.prepare("UPDATE core_pay_period SET state = 'locked' WHERE id = ?").bind(id).run();
+      id,
+      start,
+      end,
+      s(`${start}T00:00:00.000Z`),
+      s(`${end}T00:00:00.000Z`) + 86_400,
+      admin.id,
+      NOW,
+    );
+    await rawSql.run("UPDATE core_pay_period SET state = 'locked' WHERE id = ?", id);
   }
 
   it("a finish missing for longer than the days back can still be entered, or the entry withdrawn", async () => {
@@ -735,12 +735,31 @@ describe("the review's sequences (PR #364)", () => {
 });
 
 describe("overlaps, refused by the database", () => {
-  const insert = (verb: string, id: string, account: string, starts: number, ends: number | null) =>
-    env.DB.prepare(
-      `${verb} INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, made_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'UTC', '2026-05-04', 'entered', ?, ?, ?, ?)`,
-    )
-      .bind(id, account, starts, ends, ends === null ? "open" : "waiting", account, NOW, NOW)
-      .run();
+  const COLUMNS = [
+    ...["id", "account_id", "starts", "ends", "zone", "local_date", "how", "state", "made_by"],
+    ...["created_at", "updated_at"],
+  ];
+  const VALUES = "VALUES (?, ?, ?, ?, 'UTC', '2026-05-04', 'entered', ?, ?, ?, ?)";
+  const insert = (
+    verb: "INSERT" | "INSERT OR REPLACE",
+    id: string,
+    account: string,
+    starts: number,
+    ends: number | null,
+  ) =>
+    rawSql.run(
+      verb === "INSERT"
+        ? `INSERT INTO core_time_entry (${COLUMNS.join(", ")}) ${VALUES}`
+        : upsertSql("core_time_entry", COLUMNS, ["id"], VALUES),
+      id,
+      account,
+      starts,
+      ends,
+      ends === null ? "open" : "waiting",
+      account,
+      NOW,
+      NOW,
+    );
   const overlap = async (p: Promise<unknown>) => {
     const e = await p.then(
       () => null,
@@ -768,23 +787,19 @@ describe("overlaps, refused by the database", () => {
     await insert("INSERT OR REPLACE", "tme_b", a, T0 + 2 * H, T0 + 150 * 60);
     // An upsert moving a row onto another's time.
     await overlap(
-      env.DB.prepare(
+      rawSql.run(
         "INSERT INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, made_by, created_at, updated_at) VALUES ('tme_b', ?, ?, ?, 'UTC', '2026-05-04', 'entered', 'waiting', ?, ?, ?) ON CONFLICT (id) DO UPDATE SET starts = excluded.starts",
-      )
-        .bind(a, T0 + H, T0 + 150 * 60, a, NOW, NOW)
-        .run(),
+        a,
+        T0 + H,
+        T0 + 150 * 60,
+        a,
+        NOW,
+        NOW,
+      ),
     );
+    await overlap(rawSql.run("UPDATE core_time_entry SET starts = ? WHERE id = 'tme_b'", T0 + H));
     await overlap(
-      env.DB.prepare("UPDATE core_time_entry SET starts = ? WHERE id = 'tme_b'")
-        .bind(T0 + H)
-        .run(),
-    );
-    await overlap(
-      env.DB.prepare(
-        "UPDATE OR REPLACE core_time_entry SET id = 'tme_c', starts = ? WHERE id = 'tme_b'",
-      )
-        .bind(T0 + H)
-        .run(),
+      rawSql.run("UPDATE core_time_entry SET id = 'tme_c', starts = ? WHERE id = 'tme_b'", T0 + H),
     );
     // An open entry runs on: it overlaps everything after its start, and a second one is refused.
     await insert("INSERT", "tme_open", a, T0 + 10 * H, null);
@@ -795,9 +810,7 @@ describe("overlaps, refused by the database", () => {
     const nullId = /NOT NULL constraint failed: core_time_entry\.id|core_time_overlap/;
     await expect(insert("INSERT", null as never, a, T0 + 30 * 60, T0 + H)).rejects.toThrow(nullId);
     await expect(
-      env.DB.prepare("UPDATE core_time_entry SET id = NULL, starts = ? WHERE id = 'tme_b'")
-        .bind(T0 + H)
-        .run(),
+      rawSql.run("UPDATE core_time_entry SET id = NULL, starts = ? WHERE id = 'tme_b'", T0 + H),
     ).rejects.toThrow(nullId);
     // Another account's time is its own.
     const other = await createUser("member");

@@ -23,8 +23,10 @@ import { join, relative } from "node:path";
 import type { KitCatalog, KitProduct } from "@composable-os/products";
 
 /**
- * Never part of the kit: build output, dependencies, local state, and the template mobile app's
- * platform-only tsconfig (it reads the blocks from this repository's blocks/).
+ * Never part of the kit: build output, dependencies, local state, the template mobile app's
+ * platform-only tsconfig (it reads the blocks from this repository's blocks/), and the TV app's
+ * Gradle output, SDK path and settings file (`cos client generate` writes `tv.properties` for
+ * each product).
  */
 const SKIP = new Set([
   "node_modules",
@@ -34,6 +36,11 @@ const SKIP = new Set([
   ".tanstack",
   ".expo",
   "tsconfig.platform.json",
+  "build",
+  ".gradle",
+  ".kotlin",
+  "local.properties",
+  "tv.properties",
 ]);
 
 function walk(dir: string, base: string, out: Map<string, Uint8Array>, prefix: string) {

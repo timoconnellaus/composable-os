@@ -25,6 +25,12 @@
 #     no address is kept in a public run's history. The summary has it redacted. Stream's token,
 #     signing key and account id are secrets; the token and key reach only fleet install, by
 #     0600 file.
+#   - A fleet on Postgres (stage 67 step 13): the environment secret FLEET_DATABASE_URL, the fleet's
+#     Neon database's direct connection string, reaches only the Run step, which the script takes
+#     out of its environment at once, masks (whole, its password, its host) and hands to cos alone,
+#     as COS_FLEET_DATABASE_URL. A live upgrade also gets staging's (FLEET_STAGING_DATABASE_URL, a
+#     fleet-live secret) to check staging runs the release. No step that installs dependencies sees
+#     either. backup_taken says a Neon branch or snapshot was taken before an upgrade.
 name: Fleet operate
 
 on:
@@ -109,7 +115,15 @@ on:
         description: client add and client-first-admin, the SHA-256 of the setup token from cos client first-admin-token, run on your own machine (64 hex; it opens nothing); the address is the environment secret CLIENT_<ID>_ADMIN_EMAIL
         default: ""
       hostname:
-        description: hostname commands only, the client's own web hostname
+        description: hostname commands only, a hostname on the client's own domain (its web hostname, or with hostname_surface its staff or desk hostname)
+        default: ""
+      hostname_surface:
+        description: hostname-add only, what the hostname is for - web (cos-front), or staff or desk on the client's own domain (cos-app, its address once verified)
+        type: choice
+        default: web
+        options: [web, staff, desk]
+      staff_hostname:
+        description: client-add only, the client's staff hostname on its own domain (admin.<its domain>), added unverified with <id>-admin.<fleet domain> its address until hostname-verify; empty for <id>-admin.<fleet domain>
         default: ""
       sender_domain:
         description: sender commands only, the domain
@@ -128,6 +142,10 @@ on:
         default: ""
       take_over:
         description: Take the operator's session from a command that was killed
+        type: boolean
+        default: false
+      backup_taken:
+        description: fleet-upgrade only, a fleet on Postgres - a backup of its database was taken with Neon (a branch or snapshot) just before this run; the upgrade refuses without it
         type: boolean
         default: false
 
@@ -164,6 +182,8 @@ jobs:
           OP_MODEL_ROLES: ${{ inputs.model_roles }}
           OP_SETTINGS: ${{ inputs.settings }}
           OP_HOSTNAME: ${{ inputs.hostname }}
+          OP_HOSTNAME_SURFACE: ${{ inputs.hostname_surface }}
+          OP_STAFF_HOSTNAME: ${{ inputs.staff_hostname }}
           OP_SENDER_DOMAIN: ${{ inputs.sender_domain }}
           OP_SECRET_NAME: ${{ inputs.secret_name }}
           OP_SETTING_NAME: ${{ inputs.setting_name }}
@@ -172,6 +192,7 @@ jobs:
           OP_LABEL: ${{ inputs.label }}
           OP_ADMIN_TOKEN_SHA256: ${{ inputs.admin_token_sha256 }}
           OP_TAKE_OVER: ${{ inputs.take_over }}
+          OP_BACKUP_TAKEN: ${{ inputs.backup_taken }}
         run: node scripts/fleet-operate.mjs validate
 
   operate:
@@ -245,6 +266,8 @@ jobs:
           OP_MODEL_ROLES: ${{ inputs.model_roles }}
           OP_SETTINGS: ${{ inputs.settings }}
           OP_HOSTNAME: ${{ inputs.hostname }}
+          OP_HOSTNAME_SURFACE: ${{ inputs.hostname_surface }}
+          OP_STAFF_HOSTNAME: ${{ inputs.staff_hostname }}
           OP_SENDER_DOMAIN: ${{ inputs.sender_domain }}
           OP_SECRET_NAME: ${{ inputs.secret_name }}
           OP_SETTING_NAME: ${{ inputs.setting_name }}
@@ -253,6 +276,7 @@ jobs:
           OP_LABEL: ${{ inputs.label }}
           OP_ADMIN_TOKEN_SHA256: ${{ inputs.admin_token_sha256 }}
           OP_TAKE_OVER: ${{ inputs.take_over }}
+          OP_BACKUP_TAKEN: ${{ inputs.backup_taken }}
           FLEET_ENVIRONMENT: ${{ secrets.FLEET_ENVIRONMENT }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.FLEET_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.FLEET_CLOUDFLARE_ACCOUNT_ID }}
@@ -275,4 +299,10 @@ jobs:
           FLEET_STREAM_SIGNING_KEY_ID: ${{ inputs.command == 'fleet-install' && vars.FLEET_STREAM_SIGNING_KEY_ID || '' }}
           FLEET_STREAM_API_TOKEN: ${{ inputs.command == 'fleet-install' && secrets.FLEET_STREAM_API_TOKEN || '' }}
           FLEET_STREAM_SIGNING_JWK: ${{ inputs.command == 'fleet-install' && secrets.FLEET_STREAM_SIGNING_JWK || '' }}
+          # The fleet's Postgres (stage 67 step 13): its Neon database's direct connection string,
+          # for every command (cos reads it only for a fleet on Postgres, or an install where none
+          # exists); staging's, a fleet-live secret, for a live upgrade only. Taken out of the
+          # script's environment before any import, masked, and given to cos alone.
+          FLEET_DATABASE_URL: ${{ secrets.FLEET_DATABASE_URL }}
+          FLEET_STAGING_DATABASE_URL: ${{ inputs.env == 'live' && inputs.command == 'fleet-upgrade' && secrets.FLEET_STAGING_DATABASE_URL || '' }}
         run: node scripts/fleet-operate.mjs run

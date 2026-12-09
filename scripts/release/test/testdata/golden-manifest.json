@@ -28,7 +28,7 @@
   },
   "channel": "stable",
   "commit": "0123456789abcdef0123456789abcdef01234567",
-  "coreSchemaVersion": "<from packages/db/migrations>",
+  "coreSchemaVersion": "<from packages/db/postgres>",
   "extensionContract": {
     "supported": [
       1
@@ -166,33 +166,11 @@
     }
   ],
   "manifestVersion": 1,
-  "migrations": "<from packages/db/migrations>",
+  "migrations": [],
   "product": "fixture",
   "productLabel": "Fixture",
   "repository": "timoconnellaus/composable-os",
   "resources": [
-    {
-      "implicit": false,
-      "name": "fixture",
-      "optional": false,
-      "placeholder": "$D1_ID(fixture)",
-      "type": "d1",
-      "usedBy": [
-        "fixture-app",
-        "fixture-runner"
-      ]
-    },
-    {
-      "implicit": false,
-      "name": "fixture-draft",
-      "optional": false,
-      "placeholder": "$D1_ID(fixture-draft)",
-      "type": "d1",
-      "usedBy": [
-        "fixture-app",
-        "fixture-runner"
-      ]
-    },
     {
       "implicit": true,
       "name": "fixture-app:AgentJob",
@@ -236,15 +214,6 @@
       "type": "durable_object",
       "usedBy": [
         "fixture-checks"
-      ]
-    },
-    {
-      "implicit": true,
-      "name": "fixture-client-db:ClientDb",
-      "optional": true,
-      "type": "durable_object",
-      "usedBy": [
-        "fixture-client-db"
       ]
     },
     {
@@ -458,16 +427,6 @@
         }
       },
       "bindings": [
-        {
-          "database_id": "$D1_ID(fixture)",
-          "name": "DB",
-          "type": "d1"
-        },
-        {
-          "database_id": "$D1_ID(fixture-draft)",
-          "name": "DRAFT_DB",
-          "type": "d1"
-        },
         {
           "bucket_name": "$R2_NAME(fixture-blobs)",
           "name": "BLOBS",
@@ -1047,7 +1006,7 @@
           "source": "user"
         }
       ],
-      "sha256": "49b001e22370ed118d878464084bbb7a15dc8d8233b62e58e6ca084be6a03316"
+      "sha256": "c10781f1ebe88348c81dae1309c9f9066c7f1c7f26fa4c412976446fb3338769"
     },
     {
       "bindings": [
@@ -1098,46 +1057,6 @@
       "sha256": "f86be260b11a4e55a01e6179dc4b147b48a8264d4a6d8e3449040df3e5de4c61"
     },
     {
-      "bindings": [
-        {
-          "class_name": "ClientDb",
-          "name": "CLIENT_DB",
-          "type": "durable_object_namespace"
-        }
-      ],
-      "compatibilityDate": "2026-10-01",
-      "compatibilityFlags": [
-        "nodejs_compat"
-      ],
-      "crons": [],
-      "dependsOn": [],
-      "durableObjectMigrations": [
-        {
-          "new_sqlite_classes": [
-            "ClientDb"
-          ],
-          "tag": "v1"
-        }
-      ],
-      "mainModule": "index.js",
-      "modules": [
-        {
-          "name": "index.js",
-          "sha256": "a35f00a98e4d5201d00623b0c8a3e42c5dfbcb7e9667a7a8aafd6f63b6a8ea20",
-          "size": 56,
-          "type": "esm"
-        }
-      ],
-      "name": "fixture-client-db",
-      "optional": true,
-      "package": "apps/client-db",
-      "public": false,
-      "queueConsumers": [],
-      "role": "fleet",
-      "secrets": [],
-      "sha256": "d59e5fa077d341b73bf5a8f0e12924a6bd3049e3f017d02be74bfae811f4e1be"
-    },
-    {
       "bindings": [],
       "compatibilityDate": "2026-10-01",
       "compatibilityFlags": [],
@@ -1163,14 +1082,7 @@
       "sha256": "97119d0837ee47ddde4bb81cefdc4024f257e532e1b681b9fe4dc5b6ae8d1562"
     },
     {
-      "bindings": [
-        {
-          "class_name": "ClientDb",
-          "name": "CLIENT_DB",
-          "script_name": "$WORKER_NAME(fixture-client-db)",
-          "type": "durable_object_namespace"
-        }
-      ],
+      "bindings": [],
       "compatibilityDate": "2026-10-01",
       "compatibilityFlags": [
         "nodejs_compat"
@@ -1194,20 +1106,10 @@
       "queueConsumers": [],
       "role": "fleet",
       "secrets": [],
-      "sha256": "6601c571ffba672137ef31442e5992b140e073360414d3a3a7d03e463644b59e"
+      "sha256": "a4b1219266b0fd30f0b6ffb8f2c91a0bb37748d6cb6b95990b0d4757fa9e3352"
     },
     {
       "bindings": [
-        {
-          "database_id": "$D1_ID(fixture)",
-          "name": "DB",
-          "type": "d1"
-        },
-        {
-          "database_id": "$D1_ID(fixture-draft)",
-          "name": "DRAFT_DB",
-          "type": "d1"
-        },
         {
           "bucket_name": "$R2_NAME(fixture-blobs)",
           "name": "BLOBS",
@@ -1454,13 +1356,13 @@
       "role": "runner",
       "secrets": [
         {
-          "description": "Optional. Cloudflare Turnstile's secret key (stage 29, ADR 0722): forms check a visitor's spam token with it, and without it take no answers from people who are not signed in. Set by a person (docs/deploying.md, Forms: Turnstile); never stored in D1.",
+          "description": "Optional. Cloudflare Turnstile's secret key (stage 29, ADR 0722): forms check a visitor's spam token with it, and without it take no answers from people who are not signed in. Set by a person (docs/deploying.md, Forms: Turnstile); never stored in the database.",
           "name": "TURNSTILE_SECRET_KEY",
           "required": false,
           "source": "user"
         }
       ],
-      "sha256": "ce400dc75df8de4ce3f8c58757ee7f990f655282926ed8288b9c0632cfb53b0a"
+      "sha256": "cabef5e8af8fd1adc559277b7274cfa33e40dc9ce2b6d0756acbd114040cd3f9"
     },
     {
       "bindings": [],

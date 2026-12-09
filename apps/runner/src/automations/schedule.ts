@@ -16,7 +16,7 @@ import {
   recordsOnLocalDate,
   zonedTime,
 } from "@composable-os/core";
-import { type CrmDb, createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { type CandidateOrigin, type DispatchEnv, type StartResult, startRuns } from "./dispatch.ts";
 
 /** core_automation_counters row that marks the day's date-relative scan as done. */
@@ -64,7 +64,7 @@ export async function runAutomationCron(
   zonedDateRelative: StartResult | null;
   moments: StartResult | null;
 }> {
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const settings = await loadAutomationSettings(crm.query);
   if (settings.killSwitch) {
     return { schedule: null, dateRelative: null, zonedDateRelative: null, moments: null };
@@ -121,7 +121,7 @@ export async function runMomentDateRelative(
   settings?: AutomationSettings,
   enabled?: AutomationDefinition[],
 ): Promise<StartResult | null> {
-  const db = createCrmDb(env.DB).query;
+  const db = env.DB.query;
   const automations = (enabled ?? (await loadEnabledAutomations(db, ["dateRelative"]))).filter(
     (a) =>
       a.spec.trigger.type === "dateRelative" &&
@@ -180,7 +180,7 @@ export async function runZonedDateRelative(
   settings?: AutomationSettings,
   enabled?: AutomationDefinition[],
 ): Promise<StartResult> {
-  const db = createCrmDb(env.DB).query;
+  const db = env.DB.query;
   const loaded = settings ?? (await loadAutomationSettings(db));
   const automations = enabled ?? (await loadEnabledAutomations(db, ["dateRelative"]));
   const candidates: RunCandidate[] = [];
@@ -221,7 +221,7 @@ export async function runDateRelative(
   settings?: AutomationSettings,
   enabled?: AutomationDefinition[],
 ): Promise<StartResult> {
-  const db = createCrmDb(env.DB).query;
+  const db = env.DB.query;
   const automations = enabled ?? (await loadEnabledAutomations(db, ["dateRelative"]));
   const candidates: RunCandidate[] = [];
   for (const a of automations) {

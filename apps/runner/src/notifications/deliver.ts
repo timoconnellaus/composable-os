@@ -20,7 +20,7 @@ import {
   resolveChannelTarget,
   runNotificationDelivery,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import { runnerModels } from "../extensions/ai.ts";
 import { integrationRuntime } from "../integrations/runtime.ts";
 
@@ -50,12 +50,12 @@ export function systemCallIntegration(env: NotificationEnv): CallIntegration {
     let caller = callers.get(connectionId);
     if (!caller) {
       caller = (async () => {
-        const row = await env.DB.prepare(
-          `SELECT u.id, u.name, u.role FROM core_integration_connection c
-           JOIN core_user u ON u.id = c.owner_user_id WHERE c.id = ?`,
-        )
-          .bind(connectionId)
-          .first<{ id: string; name: string; role: string }>();
+        const row = await env.DB.query
+          .selectFrom("core_integration_connection as c")
+          .innerJoin("core_user as u", "u.id", "c.owner_user_id")
+          .select(["u.id", "u.name", "u.role"])
+          .where("c.id", "=", connectionId)
+          .executeTakeFirst();
         if (!row) throw new Error(`Connection ${connectionId} has no owner`);
         return {
           actor: "automation",
@@ -90,7 +90,7 @@ export async function runNotificationCron(
   } = {},
 ): Promise<DeliveryReport> {
   const report = await runNotificationDelivery({
-    db: createCrmDb(env.DB).query,
+    db: env.DB.query,
     now: at,
     appOrigin: appOrigin(env),
     callIntegration: options.callIntegration ?? systemCallIntegration(env),
@@ -106,7 +106,7 @@ export async function runNotificationCron(
  * throws: a failed post is recorded in the ledger and the batch's runs go on.
  */
 export async function deliverNotificationRoutes(
-  env: { DB: D1Database } & Partial<Pick<Env, "INTEGRATION_HOST" | "APP_ORIGIN">>,
+  env: { DB: CrmDb } & Partial<Pick<Env, "INTEGRATION_HOST" | "APP_ORIGIN">>,
   messages: readonly AutomationQueueMessage[],
   options: { now?: Date; callIntegration?: CallIntegration } = {},
 ): Promise<DeliveryResult[]> {
@@ -114,7 +114,7 @@ export async function deliverNotificationRoutes(
     const records = messages.filter((m) => m.kind === "record");
     if (!records.length) return [];
     if (!env.INTEGRATION_HOST && !options.callIntegration) return [];
-    const db = createCrmDb(env.DB).query;
+    const db = env.DB.query;
     const routes = (await loadRoutes(db)).filter((r) => r.enabled);
     if (!routes.length) return [];
     const matches = records.flatMap((message) => matchNotificationRoutes(message, routes));

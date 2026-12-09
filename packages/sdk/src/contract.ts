@@ -1084,6 +1084,42 @@ export interface DeviceRoleSpec {
 }
 
 /**
+ * A view a screen (an enrolled device of use `screen`, the TV on a wall; ADRs 1030 and 1032) can
+ * show, declared by a shipped pack in `screenViews`. Staff put a view on a screen with
+ * `screen.show { deviceId, view: "<id>.<name>", args }`; the screen's page renders `block` and
+ * reads it through `read`, called with exactly `args`. The view's arguments are its read tool's
+ * input (the host parses them with it). `read` is a tool of this pack open to `device` only, a
+ * read, waiting for no person.
+ *
+ * `selfSelect: true` lets the screen choose the view itself (`screen.select`, the TV's remote;
+ * ADR 0781's note of 2026-12-09): only for a view about no one person. The contract check refuses
+ * it on a view whose read tool's input or output names a person (a key such as `personId`,
+ * `client` or `members`). Only a shipped pack may declare views.
+ *
+ * `over: true` lets the view also run over whatever the screen shows (a timer over a class's
+ * program), drawn small at its edge: the screen's second slot (`screen.select { over }`, ADR 1032's
+ * note of 2026-12-09). Only beside `selfSelect`.
+ */
+export interface ScreenViewSpec {
+  label: string;
+  /** What it shows, for the staff who put it on a screen. */
+  description?: string;
+  /** The web block that draws it: a web block of this pack (`<id>-<name>`). */
+  block: string;
+  /**
+   * The component the block exports (PascalCase), as a staff screen names one. The screen's page
+   * draws it with the read's answer (stage 83 step 5).
+   */
+  export: string;
+  /** The tool of this pack the screen reads it through (open to `device` only, a read). */
+  read: string;
+  /** The screen may choose it itself (its remote): a view about no one person only. */
+  selfSelect?: true;
+  /** It may run over the view the screen shows (a timer): only with `selfSelect`. */
+  over?: true;
+}
+
+/**
  * Who started a tool (ADR 0436), set by the host from the session it verified and never from the
  * input: a staff user, a signed-in customer, the public, or an enrolled device holding one of
  * this extension's device roles (ADR 0781: the device's id and the name an admin gave it, "Front
@@ -1409,6 +1445,18 @@ export interface ExtensionSpec {
    * as nobody, calling only the tools the role holds (`audiences: ["device"]`).
    */
   deviceRoles?: Record<string, DeviceRoleSpec>;
+  /**
+   * Views a screen can show (ADRs 1030 and 1032): each a block of this pack and the device read
+   * it shows through.
+   */
+  screenViews?: Record<string, ScreenViewSpec>;
+  /**
+   * The page a paired screen draws (the desk origin's `/screen`, stage 83 step 5): a web block of
+   * this pack that pairs the TV, draws whatever it shows with that view's block, follows its live
+   * topic and answers its remote. The app finds it in the build, naming no pack; one shipped pack
+   * of a build declares it.
+   */
+  screenPage?: { block: string; export: string };
   /**
    * Permissions of this extension's tools (`<id>:<word>`) a human admin may grant to a staff
    * account one by one (ADR 0449), on top of its role: a coach who is a member granted the

@@ -8,6 +8,8 @@
 // Sample data is created through the ordinary record operations (so it is audited and searchable
 // like anything else) and remembered in core_sample_records, so "Remove sample data" erases
 // exactly those records and nothing a person added.
+
+import { jsonColumn } from "@composable-os/db";
 import { z } from "zod";
 import { ConflictError } from "../errors.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -42,7 +44,7 @@ async function loadSetup(ctx: Pick<HandlerContext, "db">) {
   const status = row?.status ?? "skipped";
   let data: Record<string, unknown> = {};
   try {
-    data = row ? (JSON.parse(row.data) as Record<string, unknown>) : {};
+    data = row ? (jsonColumn(row.data) as Record<string, unknown>) : {};
   } catch {}
   const step = (SETUP_STEPS as readonly string[]).includes(row?.step ?? "")
     ? (row?.step as SetupStep)

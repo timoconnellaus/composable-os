@@ -1,6 +1,7 @@
 // user.* operations: the deployment's users and their roles. Changing a role is admin-only and
 // human-only (identity is not AI-configurable), and the last admin cannot be demoted.
 
+import { jsonColumn } from "@composable-os/db";
 import { toolPermissions } from "@composable-os/sdk";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -380,7 +381,7 @@ export async function grantable(
     .orderBy("id")
     .execute();
   const packs = rows.flatMap((row) => {
-    const manifest = JSON.parse(row.manifest ?? "{}") as {
+    const manifest = jsonColumn(row.manifest ?? "{}") as {
       label?: string;
       grantable?: string[];
       grantableLabels?: Record<string, string>;
@@ -410,6 +411,7 @@ export async function grantable(
     "people:link": "Link a parent or guardian to a child, and end the link",
     "practitioners:manage": "Invite outside practitioners and end their accounts",
     "screens:upload": "Upload and seal versions of the screens, and see them (publishing is apart)",
+    "screens:control": "Put a view on the business's screens (the TVs on the wall)",
     "agreements:manage": "Write agreement documents, and publish, attach and retire them",
     "agreements:paper": "Record that someone signed an agreement on paper",
     "agreements:health": "Read members' health form answers (every read is logged)",

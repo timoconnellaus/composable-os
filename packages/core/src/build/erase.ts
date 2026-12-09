@@ -19,8 +19,8 @@ export async function queueEraseBuild(
     .where(
       sql<SqlBool>`${mentionsSql(
         terms,
-        sql`c.input || ' ' || coalesce(c.result, '') || ' ' || c.words || ' ' || coalesce(c.error, '')
-          || ' ' || coalesce(c.reverse, '')`,
+        sql`CAST(c.input AS text) || ' ' || coalesce(CAST(c.result AS text), '') || ' ' || c.words
+          || ' ' || coalesce(c.error, '') || ' ' || coalesce(CAST(c.reverse AS text), '')`,
       )}`,
     )
     .execute();

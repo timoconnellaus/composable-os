@@ -17,7 +17,6 @@ import {
   type RoutineRunReport,
   runRoutineChecks,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { runnerJudge } from "../extensions/ai.ts";
 import type { AutomationRunParams } from "./dispatch.ts";
 import { PermanentStepError, type RunEnv } from "./run.ts";
@@ -41,7 +40,7 @@ export async function checkRoutineRun(
   params: AutomationRunParams,
   judge = runnerJudge(env),
 ): Promise<RoutineChecked> {
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const row = await crm.query
     .selectFrom("core_routine as r")
     .innerJoin("core_user as u", "u.id", "r.owner_user_id")
@@ -88,8 +87,8 @@ export async function queueRoutineDelivery(
   if (!env.ROUTINE_DELIVERY) {
     throw new PermanentStepError("no_delivery", "This deployment has no delivery queue");
   }
-  const row = await createCrmDb(env.DB)
-    .query.selectFrom("core_routine")
+  const row = await env.DB.query
+    .selectFrom("core_routine")
     .select(["id", "owner_user_id"])
     .where("automation_id", "=", params.automationId)
     .executeTakeFirst();

@@ -1,10 +1,8 @@
 // Stage 65 step 3 (ADR 0922), what a load costs: a `members` list of 3,000 people of whom 800 are
 // members, and a `timetable` list of 28 days of 15 classes with their bookings, each read and
-// written within 250 D1 statements (acceptance criterion 11). D1 allows 1,000 statements an
+// written within 250 statements (acceptance criterion 11). 1,000 are allowed statements an
 // invocation and 100 bound parameters a statement; the local runtime enforces neither, so this
 // counts them: every write is set based, 100 rows to a statement as one JSON parameter.
-import { env } from "cloudflare:workers";
-import { createCrmDb } from "@composable-os/db";
 import {
   type BookingSystemBooking,
   type BookingSystemClass,
@@ -17,49 +15,13 @@ import {
 import { beforeAll, describe, expect, it } from "vitest";
 import type { ActingUser } from "../src/index.ts";
 import { planMembers, planTimetable, readMembers, readTimetable } from "../src/outside/ingest.ts";
+import { meterDatabase, rawSql } from "./database.ts";
 import { createUser } from "./helpers.ts";
 
-let queries = 0;
-let maxParams = 0;
-
-/** env.DB, counting statements and the most parameters any one binds. */
-const metered = new Proxy(env.DB, {
-  get(target, prop) {
-    if (prop === "prepare") {
-      return (query: string) => {
-        const wrap = (stmt: D1PreparedStatement): D1PreparedStatement =>
-          new Proxy(stmt, {
-            get(s, p) {
-              if (p === "bind") {
-                return (...args: unknown[]) => {
-                  maxParams = Math.max(maxParams, args.length);
-                  return wrap(s.bind(...args));
-                };
-              }
-              if (p === "all" || p === "run" || p === "first" || p === "raw") {
-                return async (...args: unknown[]) => {
-                  queries += 1;
-                  return (s[p] as (...a: unknown[]) => Promise<unknown>)(...args);
-                };
-              }
-              const value = Reflect.get(s, p);
-              return typeof value === "function" ? value.bind(s) : value;
-            },
-          });
-        return wrap(target.prepare(query));
-      };
-    }
-    if (prop === "batch") {
-      return async (statements: D1PreparedStatement[]) => {
-        queries += statements.length;
-        return target.batch(statements);
-      };
-    }
-    const value = Reflect.get(target, prop);
-    return typeof value === "function" ? value.bind(target) : value;
-  },
-});
-const db = createCrmDb(metered);
+/** The meter (test/database.ts): statements and the values each binds, the same on both runs. */
+const meter = meterDatabase();
+const db = meter.db;
+const maxParams = () => Math.max(0, ...meter.bound);
 const NOW = "2026-11-24T09:00:00.000Z";
 const DAY = 86_400_000;
 
@@ -157,21 +119,28 @@ describe("the cost of a load", () => {
     const persons = [];
     for (let i = 0; i < 300; i++) {
       persons.push(
-        env.DB.prepare(
+        rawSql.statement(
           "INSERT INTO core_person (id, display_name, created_at, updated_at) VALUES (?, ?, ?, ?)",
-        ).bind(`per_cost${i}`, `Cost ${i}`, NOW, NOW),
-        env.DB.prepare(
-          "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, 1, 0, ?)",
-        ).bind(`eml_cost${i}`, `per_cost${i}`, `cost${i}@cost.example.com`, NOW),
+          `per_cost${i}`,
+          `Cost ${i}`,
+          NOW,
+          NOW,
+        ),
+        rawSql.statement(
+          "INSERT INTO core_person_emails (id, person_id, email, is_primary, position, created_at) VALUES (?, ?, ?, true, 0, ?)",
+          `eml_cost${i}`,
+          `per_cost${i}`,
+          `cost${i}@cost.example.com`,
+          NOW,
+        ),
       );
     }
-    await env.DB.batch(persons);
+    await rawSql.batch(persons);
   });
 
   it("loads a members list of 3,000 rows with 800 members within 250 statements", async () => {
     const session = fixture();
-    queries = 0;
-    maxParams = 0;
+    meter.reset();
     const plan = await planMembers(db.query, await readMembers(session), {
       exportedOn: "2026-11-23",
       by: admin.id,
@@ -182,16 +151,16 @@ describe("the cost of a load", () => {
     await db.batch(plan.statements);
     expect(plan.counts).toMatchObject({ kept: 800, notKept: 2200, linked: 300 });
     // About 34: six reads, and set-based writes of 100 rows each (measured 2026-11-24).
-    expect(queries).toBeLessThanOrEqual(250);
-    expect(queries).toBeLessThan(60);
-    expect(maxParams).toBeLessThanOrEqual(100);
-    const rows = await env.DB.prepare("SELECT count(*) AS n FROM core_outside_person").first<{
+    expect(meter.statements).toBeLessThanOrEqual(250);
+    expect(meter.statements).toBeLessThan(60);
+    expect(maxParams()).toBeLessThanOrEqual(100);
+    const rows = await rawSql.first<{
       n: number;
-    }>();
+    }>("SELECT count(*) AS n FROM core_outside_person");
     expect(rows?.n).toBe(800);
 
     // Loading it again (every link held now) costs the same, not a statement per row.
-    queries = 0;
+    meter.reset();
     const again = await planMembers(db.query, await readMembers(session), {
       exportedOn: "2026-11-24",
       by: admin.id,
@@ -201,13 +170,12 @@ describe("the cost of a load", () => {
     });
     await db.batch(again.statements);
     expect(again.counts).toMatchObject({ links: 300, linked: 0 });
-    expect(queries).toBeLessThanOrEqual(250);
+    expect(meter.statements).toBeLessThanOrEqual(250);
   }, 120_000);
 
   it("loads a timetable of 28 days of 15 classes with their bookings within 250 statements", async () => {
     const session = fixture();
-    queries = 0;
-    maxParams = 0;
+    meter.reset();
     const data = await readTimetable(session, {
       from: "2026-11-24T00:00:00.000Z",
       until: "2026-12-22T00:00:00.000Z",
@@ -222,8 +190,8 @@ describe("the cost of a load", () => {
     await db.batch(plan.statements);
     expect(plan.counts.items).toMatchObject({ classes: 420, bookings: 5040 });
     // About 69, most of them the bookings' 51 inserts (measured 2026-11-24).
-    expect(queries).toBeLessThanOrEqual(250);
-    expect(queries).toBeLessThan(100);
-    expect(maxParams).toBeLessThanOrEqual(100);
+    expect(meter.statements).toBeLessThanOrEqual(250);
+    expect(meter.statements).toBeLessThan(100);
+    expect(maxParams()).toBeLessThanOrEqual(100);
   }, 120_000);
 });

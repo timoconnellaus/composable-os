@@ -2,10 +2,10 @@
 // shows as "Unnamed extension", never its id, everywhere a person reads its name: the extensions
 // list, its settings, Settings → Your business, a pack permission's label and the routine mail
 // kinds. One with a label shows its label, unchanged.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName, routineKinds } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 
 const UNLABELLED = "cos62nolabel";
@@ -38,11 +38,14 @@ function manifestOf(id: string, label?: string) {
 
 async function install(id: string, label?: string) {
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', '1.0.0', 'c1', ?, ?, ?, ?)",
-  )
-    .bind(id, JSON.stringify(manifestOf(id, label)), admin.id, now, now)
-    .run();
+    id,
+    JSON.stringify(manifestOf(id, label)),
+    admin.id,
+    now,
+    now,
+  );
 }
 
 /** What each of the five places calls `id`. */

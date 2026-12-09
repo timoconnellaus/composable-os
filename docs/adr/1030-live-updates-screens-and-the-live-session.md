@@ -128,3 +128,22 @@ credential that rotates, detects clones and lapses, held by a device that reads 
   different chat, and nothing closes. Its design is
   [ADR 1070](1070-a-chat-is-between-people.md) and [stage 85](../stages/85-chat-between-people.md),
   agreed the same day.
+
+## Note, 2026-12-09: the TV moves first, and keeps its remote
+
+The owner's interview of 2026-12-09 (stage 83, decisions 13 to 17):
+
+- **Consequences, "the first gym's TV moves all at once, when its coaching has moved"** is
+  replaced: it moves first, once its views are built (steps 4 to 6) and its programs are imported,
+  still all at once. The first move carries slides, timer, the class program, classes, home,
+  message and idle; the client and semi-private views come later.
+- **Decision 7, "a screen reaches only the read of the view it shows, with exactly those
+  arguments"** holds, but what it shows is no longer only staff's to set: the TV keeps its remote,
+  so a screen may put on itself a view about no one person (`selfSelect`, `screen.select`).
+  The spec's "the TV never chooses" holds for any view about one person. The exact rule is ADR
+  0781's note of this date; as built, ADR 1032.
+- **Decision 8:** the classes view reads the first gym's classes from a timetable file exported
+  from its booking system and loaded by staff through the booking-system connection's file source
+  (stage 65), reloaded when the timetable changes; not from Bookings. There will be no live
+  connection to that system.
+

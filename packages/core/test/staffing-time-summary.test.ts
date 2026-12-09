@@ -3,9 +3,9 @@
 // them and whose, never one notice per entry; never their own entries (unless they are the only
 // approver, an admin, who may approve them); never a time, a note or a reason. Nothing is sent when
 // nothing waits, before 07:00, or twice in a day. The person whose time waits is not told.
-import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import { type ActingUser, runStaffingDue } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { createUser, db } from "./helpers.ts";
 
 let seq = 0;
@@ -13,50 +13,44 @@ let seq = 0;
 async function waiting(account: string, date: string, note: string | null = null) {
   seq += 1;
   const starts = Date.parse(`${date}T09:00:00.000Z`) / 1000 + seq * 600;
-  await env.DB.prepare(
+  await rawSql.run(
     `INSERT INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, note,
        made_by, created_at, updated_at)
      VALUES (?, ?, ?, ?, 'UTC', ?, 'entered', ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      `tme_sum${seq}`,
-      account,
-      starts,
-      starts + 300,
-      date,
-      "waiting",
-      note,
-      account,
-      "2026-06-01T00:00:00.000Z",
-      "2026-06-01T00:00:00.000Z",
-    )
-    .run();
+    `tme_sum${seq}`,
+    account,
+    starts,
+    starts + 300,
+    date,
+    "waiting",
+    note,
+    account,
+    "2026-06-01T00:00:00.000Z",
+    "2026-06-01T00:00:00.000Z",
+  );
 }
 
 async function named(role: "admin" | "member", name: string): Promise<ActingUser> {
   const user = await createUser(role);
-  await env.DB.prepare("UPDATE core_user SET name = ? WHERE id = ?").bind(name, user.id).run();
+  await rawSql.run("UPDATE core_user SET name = ? WHERE id = ?", name, user.id);
   return { ...user, name };
 }
 
 async function told(account: string) {
-  return (
-    await env.DB.prepare(
-      "SELECT title, body FROM core_notifications WHERE user_id = ? AND title LIKE '%for approval' ORDER BY created_at",
-    )
-      .bind(account)
-      .all<{ title: string; body: string }>()
-  ).results;
+  return await rawSql.all<{ title: string; body: string }>(
+    "SELECT title, body FROM core_notifications WHERE user_id = ? AND title LIKE '%for approval' ORDER BY created_at",
+    account,
+  );
 }
 
 const at = (iso: string) => ({ clock: () => new Date(iso) });
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_time_entry").run();
-  await env.DB.prepare("DELETE FROM core_staff_run").run();
-  await env.DB.prepare("DELETE FROM core_notifications").run();
+  await rawSql.run("DELETE FROM core_time_entry");
+  await rawSql.run("DELETE FROM core_staff_run");
+  await rawSql.run("DELETE FROM core_notifications");
   // Only this test's people approve.
-  await env.DB.prepare("UPDATE core_user SET deactivated_at = '2026-01-01T00:00:00.000Z'").run();
+  await rawSql.run("UPDATE core_user SET deactivated_at = '2026-01-01T00:00:00.000Z'");
 });
 
 describe("the daily summary of time waiting", () => {
@@ -94,11 +88,11 @@ describe("the daily summary of time waiting", () => {
     // The people whose time waits are not told, and no note, time or reason is in a notice.
     expect(await told(sam.id)).toEqual([]);
     expect(await told(ann.id)).toEqual([]);
-    const all = await env.DB.prepare("SELECT title, body FROM core_notifications").all<{
+    const all = await rawSql.all<{
       title: string;
       body: string;
-    }>();
-    for (const n of all.results) {
+    }>("SELECT title, body FROM core_notifications");
+    for (const n of all) {
       expect(`${n.title} ${n.body}`).not.toMatch(/Traffic|09:|AM|PM/);
     }
 
@@ -107,9 +101,7 @@ describe("the daily summary of time waiting", () => {
     expect(again.waiting).toBe(0);
     expect(await told(owner.id)).toHaveLength(1);
     // The next morning, what still waits.
-    await env.DB.prepare("UPDATE core_time_entry SET state = 'rejected' WHERE account_id = ?")
-      .bind(sam.id)
-      .run();
+    await rawSql.run("UPDATE core_time_entry SET state = 'rejected' WHERE account_id = ?", sam.id);
     const next = await runStaffingDue(db, at("2026-06-13T07:30:00.000Z"));
     expect(next.waiting).toBe(2);
     const owners = await told(owner.id);

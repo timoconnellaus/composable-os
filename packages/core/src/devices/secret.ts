@@ -1,7 +1,7 @@
 // The secrets of an enrolled device and a desk signing session (stage 51 step 1 and stage 44 step
 // 6, ADRs 0780 and 0649): enrolment codes, device credentials, session codes and session tokens.
 // The host keeps each one only as an HMAC-SHA-256 under an env secret (DESK_SECRET, an auth
-// secret, never in D1 or a setting), each under its own purpose, so a value for one is never
+// secret, never in the database or a setting), each under its own purpose, so a value for one is never
 // accepted as another.
 //
 // A credential rotated by the host is derived from the one it replaces (`nextCredential`): the
@@ -10,7 +10,15 @@
 // clear to make that so. Without the secret nobody can work out the next one.
 
 /** What each kind of secret is HMACed as. */
-export type SecretPurpose = "enrol" | "credential" | "code" | "token" | "handover-page";
+export type SecretPurpose =
+  | "enrol"
+  | "credential"
+  | "code"
+  | "token"
+  | "handover-page"
+  | "screen-code"
+  | "screen-pairing"
+  | "screen-address";
 
 const encoder = new TextEncoder();
 const keys = new Map<string, Promise<CryptoKey>>();
@@ -91,6 +99,8 @@ export function normaliseCode(typed: string): string {
   return typed.toUpperCase().replace(/[\s-]+/g, "");
 }
 
+/** The code a TV shows to be paired as a screen: 6 characters, single use, 10 minutes. */
+export const SCREEN_CODE_LENGTH = 6;
 /** The enrolment code an admin is given: 10 characters, single use, 10 minutes. */
 export const ENROL_CODE_LENGTH = 10;
 /** The desk session's code: 8 characters, single use, 2 minutes until claimed. */

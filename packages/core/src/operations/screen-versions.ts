@@ -21,6 +21,8 @@
 // repository and its CI, sent by `cos` with a person's staff device token (step 7), so an AI
 // caller has no file to send and nothing needs it to. Publishing is step 4's `screens.publish`,
 // with its own permission. Staff only: no customer or public caller is told these exist.
+
+import { jsonColumn, jsonList, jsonRows, typed } from "@composable-os/db";
 import {
   canonicalScreenVersionManifest,
   SCREEN_VERSION_KINDS,
@@ -33,7 +35,13 @@ import {
 import { sql } from "kysely";
 import { z } from "zod";
 import { sha256Hex } from "../digest.ts";
-import { ConflictError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
+import {
+  ConflictError,
+  NotFoundError,
+  OperationError,
+  ruleRaised,
+  ValidationError,
+} from "../errors.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import {
@@ -162,57 +170,57 @@ async function openVersion(ctx: HandlerContext, id: string): Promise<VersionRow>
 
 /** A refusal the database made at commit (migration 1490's triggers), said plainly. */
 async function explainStoreFailure(error: OperationError): Promise<OperationError | null> {
-  // The trigger's name is in the message, or in the reason an unrecognised error keeps.
-  const message = `${error.message} ${JSON.stringify(error.details ?? null)}`;
-  if (message.includes("core_screen_version_sealed")) {
+  // The rule code migration 1490's trigger raised (the database's normal form).
+  const code = ruleRaised(error);
+  if (code === "core_screen_version_sealed") {
     return new ConflictError("A sealed version is never changed", {
       rule: "screen_version",
       reason: "sealed",
     });
   }
-  if (message.includes("core_screen_version_file_refused")) {
+  if (code === "core_screen_version_file_refused") {
     return new ConflictError(
       "A file of the manifest is not one this host holds at that size, or the version is no longer open: put it again",
       { rule: "screen_version", reason: "missing_files" },
     );
   }
-  if (message.includes("core_screen_version_not_open")) {
+  if (code === "core_screen_version_not_open") {
     return new ConflictError("This version is no longer open", {
       rule: "screen_version",
       reason: "not_open",
     });
   }
-  if (message.includes("core_screen_version_too_many_open")) {
+  if (code === "core_screen_version_too_many_open") {
     return new ConflictError(
       `${MAX_OPEN_VERSIONS} versions of this kind are being uploaded already: seal one, or wait until one is swept`,
       { rule: "screen_version", reason: "too_many_open", max: MAX_OPEN_VERSIONS },
     );
   }
-  if (message.includes("core_screen_version_day_full")) {
+  if (code === "core_screen_version_day_full") {
     return new ConflictError(
       `At most ${DAILY_VERSIONS} versions are begun a day: try again tomorrow`,
       { rule: "screen_version", reason: "day_full", max: DAILY_VERSIONS },
     );
   }
-  if (message.includes("core_screen_day_full")) {
+  if (code === "core_screen_day_full") {
     return new ConflictError(
       `At most ${DAILY_BYTES} bytes of new files are stored a day: try again tomorrow`,
       { rule: "screen_version", reason: "day_full", max: DAILY_BYTES, httpStatus: 413 },
     );
   }
-  if (message.includes("core_screen_version_too_many_files")) {
+  if (code === "core_screen_version_too_many_files") {
     return new ValidationError(`A version holds at most ${SCREEN_VERSION_LIMITS.maxFiles} files`, {
       reason: "too_many_files",
       max: SCREEN_VERSION_LIMITS.maxFiles,
     });
   }
-  if (message.includes("core_screen_version_too_large")) {
+  if (code === "core_screen_version_too_large") {
     return new ValidationError(
       `A version's files are at most ${SCREEN_VERSION_LIMITS.maxTotalBytes} bytes together`,
       { reason: "too_large", max: SCREEN_VERSION_LIMITS.maxTotalBytes, httpStatus: 413 },
     );
   }
-  if (message.includes("core_screen_version_seal_mismatch")) {
+  if (code === "core_screen_version_seal_mismatch") {
     return new ConflictError("The seal does not match the version's files", {
       rule: "screen_version",
       reason: "seal_mismatch",
@@ -256,9 +264,8 @@ export const screenVersionBegin = defineOperation({
     const id = newId("screenVersion");
     const expiresAt = new Date(Date.parse(ctx.now) + OPEN_VERSION_HOURS * 3_600_000).toISOString();
     const wanted = [...new Set(input.sha256)];
-    // The hashes as one parameter (json_each): a statement takes at most 100, a build 1000 files.
-    const listed = JSON.stringify(wanted);
-    const inListed = sql<boolean>`sha256 IN (SELECT value FROM json_each(${listed}))`;
+    // The hashes as one parameter (jsonList): a statement takes at most 100, a build 1000 files.
+    const inListed = sql<boolean>`sha256 IN ${jsonList(wanted)}`;
     const held = wanted.length
       ? await ctx.db
           .selectFrom("core_screen_blob")
@@ -280,8 +287,8 @@ export const screenVersionBegin = defineOperation({
     if (held.length) {
       ctx.write(
         sql`INSERT INTO core_screen_version_upload (version_id, sha256, size, received_at)
-          SELECT ${id}, b.sha256, b.size, ${ctx.now} FROM core_screen_blob b
-          WHERE b.sha256 IN (SELECT value FROM json_each(${listed}))`.compile(ctx.db),
+          SELECT ${id}, b.sha256, b.size, ${typed(ctx.db, ctx.now, "timestamptz")} FROM core_screen_blob b
+          WHERE b.sha256 IN ${jsonList(wanted)}`.compile(ctx.db),
       );
     }
     return {
@@ -463,7 +470,7 @@ export const screenVersionSeal = defineOperation({
         await ctx.db
           .selectFrom("core_screen_blob")
           .select(["sha256", "size"])
-          .where(sql<boolean>`sha256 IN (SELECT value FROM json_each(${JSON.stringify(hashes)}))`)
+          .where(sql<boolean>`sha256 IN ${jsonList(hashes)}`)
           .execute()
       ).map((b) => [b.sha256, b.size]),
     );
@@ -508,13 +515,13 @@ export const screenVersionSeal = defineOperation({
       .map((s) => s.sha256)
       .filter((h) => !named.has(h))
       .sort();
-    // One statement for every file (json_each: the manifest is one parameter), then the seal,
+    // One statement for every file (jsonRows: the manifest is one parameter), then the seal,
     // which its trigger checks against those files; then what it was sent is no longer claimed.
     ctx.write(
       sql`INSERT INTO core_screen_version_file (version_id, path, sha256, size, content_type)
-        SELECT ${input.version}, json_extract(j.value, '$.path'), json_extract(j.value, '$.sha256'),
-          json_extract(j.value, '$.size'), json_extract(j.value, '$.type')
-        FROM json_each(${JSON.stringify(files)}) j`.compile(ctx.db),
+        SELECT ${input.version}, j.value ->> 'path', j.value ->> 'sha256',
+          CAST(j.value ->> 'size' AS bigint), j.value ->> 'type'
+        FROM ${jsonRows(ctx.db, files)}`.compile(ctx.db),
       ctx.db
         .updateTable("core_screen_version")
         .set({
@@ -632,7 +639,7 @@ export const screenVersionGet = defineOperation({
         : [];
     return {
       ...summary(row),
-      manifest: full?.manifest ? (JSON.parse(full.manifest) as unknown) : null,
+      manifest: full?.manifest ? (jsonColumn(full.manifest) as unknown) : null,
       files: files.map((f) => ({
         path: f.path,
         sha256: f.sha256,

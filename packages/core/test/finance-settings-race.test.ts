@@ -1,21 +1,21 @@
 // Stage 52 step 1, the review of PR #337 (ADR 0790's amendment): an earlier first month set while
 // the first close is in flight never opens months behind a closed one. Every clock injected.
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { closePlan, periodBook } from "../src/finance/close.ts";
 import { rangeOf } from "../src/finance/periods.ts";
 import { type ActingUser, invokeByName, newId } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, db } from "./helpers.ts";
 
 const call = <T>(name: string, input: unknown, user: ActingUser, now: string) =>
   invokeByName(name, input, context(user, { clock: () => new Date(now) })) as Promise<T>;
 
 async function setSetting(key: string, value: unknown) {
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, 'now') ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-  )
-    .bind(key, JSON.stringify(value))
-    .run();
+    key,
+    JSON.stringify(value),
+  );
 }
 
 describe("the first month and the first close at once", () => {
@@ -50,10 +50,10 @@ describe("the first month and the first close at once", () => {
     );
     expect(out.firstMonth).toBe("2030-03");
     expect(out.periods.some((p) => p.month < "2030-03")).toBe(false);
-    const jan = await env.DB.prepare(
-      "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_jan', '2030-01', '2030-01-01', '2030-01-31', 'UTC', 1, 2, 1, 'closing', 'x', 'x', 0, 0, 0)",
-    )
-      .run()
+    const jan = await rawSql
+      .run(
+        "INSERT INTO core_finance_period (id, month, start_date, end_date, zone, starts, ends, version, state, closed_by, closed_at, entry_count, line_count, row_count) VALUES ('fip_jan', '2030-01', '2030-01-01', '2030-01-31', 'UTC', 1, 2, 1, 'closing', 'x', '2030-01-01T00:00:00.000Z', 0, 0, 0)",
+      )
       .catch((e: unknown) => String(e));
     expect(String(jan)).toMatch(/core_finance_period_order/);
   });

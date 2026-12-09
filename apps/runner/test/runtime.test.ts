@@ -1,7 +1,8 @@
 // AC4: the runtime. No network, only declared host modules, quarantine after 3 consecutive
 // failures, rollback to last-known-good; and extension.check's structured errors.
-import { env } from "cloudflare:workers";
+import { catalogue } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
+import { db, rawSql } from "./database.ts";
 import { call, createAdmin, extensionRow, host, install, source, unique } from "./helpers.ts";
 
 let admin: Awaited<ReturnType<typeof createAdmin>>;
@@ -159,13 +160,12 @@ describe("failures and quarantine", () => {
       code: "forbidden",
     });
     // Every run is in the history.
-    const runs = await env.DB.prepare(
+    const runs = await rawSql.all<{ outcome: string }>(
       "SELECT outcome FROM core_extension_runs WHERE extension_id = ? AND kind = 'tool' ORDER BY started_at, id",
-    )
-      .bind(id)
-      .all<{ outcome: string }>();
+      id,
+    );
     // (The bad input was refused by the operation's schema before any run.)
-    expect(runs.results.map((r) => r.outcome)).toEqual([
+    expect(runs.map((r) => r.outcome)).toEqual([
       "error",
       "error",
       "ok",
@@ -245,9 +245,10 @@ describe("versions and rollback", () => {
     });
     expect(got.values).toEqual({ name: "kept" });
     // v2's data is hidden, not lost.
-    const stored = await env.DB.prepare(`SELECT size FROM x_${id}_item WHERE id = ?`)
-      .bind(item.id)
-      .first<{ size: number }>();
+    const stored = await rawSql.first<{ size: number }>(
+      `SELECT size FROM x_${id}_item WHERE id = ?`,
+      item.id,
+    );
     expect(stored?.size).toBe(3);
     // Only installed versions can be rolled back to.
     await expect(
@@ -299,12 +300,15 @@ describe("extension.check", () => {
       files: source(id, `fields: { organisation: { code: { type: "text", label: "Code" } } },`),
     });
     expect(ok.ok).toBe(true);
-    expect(ok.plan?.ddl).toContain(`ALTER TABLE x_${id}_organisation ADD COLUMN code TEXT`);
+    // SQLite's TEXT or Postgres's text column.
+    expect(ok.plan?.ddl).toContainEqual(
+      expect.stringMatching(
+        new RegExp(`^ALTER TABLE x_${id}_organisation ADD COLUMN code (TEXT|text COLLATE "C")$`),
+      ),
+    );
     // check changes nothing.
-    const table = await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE name = ?")
-      .bind(`x_${id}_organisation`)
-      .first();
-    expect(table).toBeNull();
+    const tables = await catalogue(db, ["table"]);
+    expect(tables.some((t) => t.name === `x_${id}_organisation`)).toBe(false);
 
     await install(
       admin,

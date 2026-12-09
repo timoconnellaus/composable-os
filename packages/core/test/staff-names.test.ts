@@ -5,9 +5,9 @@
 // own (publishable, a customer) and one whose title is not plain text reach the read: none of
 // them is given a name. The contract refuses them at install (packages/sdk/test/staff-names.test.ts,
 // apps/runner/test/knowledge.test.ts).
-import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 
@@ -74,11 +74,15 @@ beforeAll(async () => {
   admin = await createUser("admin");
   await reconcile(m);
   const now = new Date().toISOString();
-  await env.DB.prepare(
+  await rawSql.run(
     "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES (?, 'shipped', 'active', ?, 'c1', ?, ?, ?, ?)",
-  )
-    .bind(EXT, m.version, JSON.stringify(m), admin.id, now, now)
-    .run();
+    EXT,
+    m.version,
+    JSON.stringify(m),
+    admin.id,
+    now,
+    now,
+  );
 });
 
 describe("staffNames as the host reads them (ADR 0708)", () => {

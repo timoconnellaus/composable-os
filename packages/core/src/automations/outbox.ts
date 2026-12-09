@@ -1,6 +1,6 @@
 // The automation events outbox (ADR 0171). Stage 5 sent events after commit and only logged a
 // failed send, so a queue hiccup lost them. Now an operation that changes records writes its
-// events into core_automation_outbox in the same D1 batch as the change, sends them after commit
+// events into core_automation_outbox in the same batch as the change, sends them after commit
 // and deletes the row; cos-runner's minute cron retries rows that are still there, with backoff.
 //
 // Cost: one row insert and one delete per event-producing operation (never per read, never per
@@ -9,13 +9,13 @@
 //
 // Delivery is at least once (a send that succeeded but whose delete was lost is sent again);
 // runs are exactly once per event id (ADR 0130: the Workflow id is derived from it).
-import type { CrmDb } from "@composable-os/db";
+import { type CrmDb, jsonColumn } from "@composable-os/db";
 import type { Compilable } from "kysely";
 import { newId } from "../ids.ts";
 import { maskForLog } from "../log.ts";
 import type { AutomationQueueMessage, EventSink } from "./types.ts";
 
-/** One outbox row holds at most this much JSON (D1 rows and values stop at 2 MB). */
+/** One outbox row holds at most this much JSON (rows and values are kept under 2 MB). */
 export const OUTBOX_ROW_MAX_BYTES = 900_000;
 /** The cron leaves a fresh row alone this long: the post-commit send is still in flight. */
 export const OUTBOX_GRACE_MS = 60_000;
@@ -174,7 +174,7 @@ export async function retryOutbox(
     if (row.next_at > iso) continue;
     let messages: AutomationQueueMessage[];
     try {
-      messages = JSON.parse(row.messages) as AutomationQueueMessage[];
+      messages = jsonColumn(row.messages) as AutomationQueueMessage[];
     } catch {
       messages = [];
     }

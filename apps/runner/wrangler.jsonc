@@ -1,6 +1,6 @@
 // cos-runner: runs extension code, automations and Workflows (ADR 0004). Reached by cos-app over a
 // service binding. Self-contained and account-agnostic: no account or resource IDs are committed
-// (ADR 0012); wrangler provisions the D1 database by name on first deploy.
+// (ADR 0012); the database is reached through Hyperdrive, set by the deploy engine.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cos-runner",
@@ -17,19 +17,6 @@
   "workers_dev": false,
   "preview_urls": false,
   "observability": { "enabled": true },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "cos",
-      "migrations_dir": "../../packages/db/migrations",
-      "migrations_table": "core_migrations"
-    },
-    // The builder's preview copy on a single-client deployment (stage 87 step 2, ADR 1091): filled
-    // from DB by the export and import of ADR 0614 while a draft lives, thrown away at Publish and
-    // Discard. Never migrated (an import goes only into an empty database). A host of many clients
-    // never reads it: each client's copy is a second ClientDb object.
-    { "binding": "DRAFT_DB", "database_name": "cos-draft" }
-  ],
   "workflows": [
     {
       "binding": "HELLO_WORKFLOW",
@@ -123,7 +110,7 @@
       ]
     }
   ],
-  // Email bodies of synced mail (ADR 0112): D1 keeps a snippet only (cost audit U1).
+  // Email bodies of synced mail (ADR 0112): the database keeps a snippet only (cost audit U1).
   "r2_buckets": [{ "binding": "BLOBS", "bucket_name": "cos-blobs" }],
   // Gatekeepers (ADR 0007): each is a Worker's GatekeeperVendor entrypoint, enabled per
   // deployment by an admin. Deploy the gatekeeper Workers you use and add their bindings here

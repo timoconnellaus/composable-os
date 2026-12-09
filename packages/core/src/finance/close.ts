@@ -1,13 +1,3 @@
-// Closing a month (stage 52, ADR 0790): one batch writes a version of the month `closing`, its book
-// entries and their lines, its report rows and every source it counted, then `closed`. Before it,
-// the close reads what its figures came from (`guards`: integer SQL) and guards each value in the
-// batch (`core_finance_guard`): a write in between fails the close whole (`finance_changed`), so a
-// closed version is exactly what it read. A month too big to close in one batch is refused, never
-// cut short. The tables' triggers keep a closed version as it was, for every writer.
-//
-// What a month holds is `periodBook`'s: the reports each add their entries, rows, sources and
-// guards there. Step 3 adds the day summaries, Sales, Tax and Refunds (`finance/book.ts`), step 4
-// the payout entries and Payouts (`finance/payouts.ts`); steps 5, 6 and 8 add theirs.
 import { CompiledQuery } from "kysely";
 import { ConflictError } from "../errors.ts";
 import type { HandlerContext } from "../operation.ts";
@@ -22,7 +12,7 @@ export const MAX_CLOSE_LINES = 100_000;
 /** Rows per insert statement: one JSON parameter each, so a month of 100,000 lines is 200. */
 export const CLOSE_CHUNK = 500;
 /**
- * The most bytes one statement's JSON parameter carries (D1 caps a value at 2 MB; the local
+ * The most bytes one statement's JSON parameter carries (a value is kept under 2 MB; the local
  * runtime enforces nothing): a chunk ends at 500 rows or this many bytes, whichever comes first.
  */
 export const CLOSE_CHUNK_BYTES = 1_000_000;
@@ -30,7 +20,7 @@ export const CLOSE_CHUNK_BYTES = 1_000_000;
 export const MAX_ROW_BYTES = 100_000;
 /** The most guards one close reads and writes (one statement each, before and in the batch). */
 export const MAX_CLOSE_GUARDS = 50;
-/** The most statements one close's batch holds: D1 runs 1,000 an invocation, the rest is the pipeline's. */
+/** The most statements one close's batch holds: 1,000 run an invocation, the rest is the pipeline's. */
 export const MAX_CLOSE_STATEMENTS = 900;
 
 export const REPORTS = [
@@ -127,21 +117,27 @@ export async function readGuards(
 /** Each guard fails the batch when its value is no longer what was read. */
 export function guardStatements(queries: readonly string[], values: readonly number[]) {
   return queries.map((q, i) =>
-    CompiledQuery.raw(`INSERT INTO core_finance_guard (expected, actual) SELECT ?, (${q})`, [
-      values[i] ?? 0,
-    ]),
+    CompiledQuery.raw(
+      `INSERT INTO core_finance_guard (expected, actual) SELECT CAST(? AS bigint), (${q})`,
+      [values[i] ?? 0],
+    ),
   );
 }
+
+/** A column's type on Postgres, where a JSON array's rows are read as typed columns. */
+type ColumnType = "text" | "bigint" | "date" | "jsonb";
 
 /** Rows inserted from one JSON array parameter, `CLOSE_CHUNK` rows or `CLOSE_CHUNK_BYTES` to a statement. */
 function jsonInserts(
   table: string,
-  cols: readonly (readonly [column: string, key: string])[],
+  cols: readonly (readonly [column: string, key: string, type: ColumnType])[],
   rows: readonly Record<string, unknown>[],
 ): CompiledQuery[] {
+  const names = cols.map(([c]) => c).join(", ");
   const statement =
-    `INSERT INTO ${table} (${cols.map(([c]) => c).join(", ")}) SELECT ` +
-    `${cols.map(([, k]) => `json_extract(value, '$.${k}')`).join(", ")} FROM json_each(?)`;
+    `INSERT INTO ${table} (${names}) SELECT ` +
+    `${cols.map(([, k, t]) => (t === "jsonb" ? `CAST(j.${k} AS jsonb)` : `j.${k}`)).join(", ")} ` +
+    `FROM jsonb_to_recordset(CAST(? AS jsonb)) AS j(${cols.map(([, k, t]) => `${k} ${t === "jsonb" ? "text" : t}`).join(", ")})`;
   const out: CompiledQuery[] = [];
   let part: string[] = [];
   let bytes = 2;
@@ -213,52 +209,52 @@ export function closeInserts(
     ...jsonInserts(
       "core_finance_entry",
       [
-        ["period_id", "p"],
-        ["entry_key", "k"],
-        ["n", "n"],
-        ["kind", "t"],
-        ["date", "d"],
-        ["belongs_to", "b"],
-        ["fingerprint", "f"],
+        ["period_id", "p", "text"],
+        ["entry_key", "k", "text"],
+        ["n", "n", "bigint"],
+        ["kind", "t", "text"],
+        ["date", "d", "date"],
+        ["belongs_to", "b", "text"],
+        ["fingerprint", "f", "text"],
       ],
       entryRows,
     ),
     ...jsonInserts(
       "core_finance_entry_line",
       [
-        ["period_id", "p"],
-        ["entry_key", "k"],
-        ["n", "n"],
-        ["heading", "h"],
-        ["side", "s"],
-        ["amount", "a"],
-        ["tax_code", "tc"],
-        ["tax_country", "tx"],
-        ["method", "m"],
-        ["category", "c"],
+        ["period_id", "p", "text"],
+        ["entry_key", "k", "text"],
+        ["n", "n", "bigint"],
+        ["heading", "h", "text"],
+        ["side", "s", "text"],
+        ["amount", "a", "bigint"],
+        ["tax_code", "tc", "text"],
+        ["tax_country", "tx", "text"],
+        ["method", "m", "text"],
+        ["category", "c", "text"],
       ],
       lineRows,
     ),
     ...jsonInserts(
       "core_finance_row",
       [
-        ["period_id", "p"],
-        ["report", "r"],
-        ["n", "n"],
-        ["person_id", "pe"],
-        ["name", "nm"],
-        ["email", "em"],
-        ["data", "d"],
+        ["period_id", "p", "text"],
+        ["report", "r", "text"],
+        ["n", "n", "bigint"],
+        ["person_id", "pe", "text"],
+        ["name", "nm", "text"],
+        ["email", "em", "text"],
+        ["data", "d", "jsonb"],
       ],
       rowRows,
     ),
     ...jsonInserts(
       "core_finance_counted",
       [
-        ["source_kind", "k"],
-        ["source_id", "i"],
-        ["period_id", "p"],
-        ["month", "m"],
+        ["source_kind", "k", "text"],
+        ["source_id", "i", "text"],
+        ["period_id", "p", "text"],
+        ["month", "m", "text"],
       ],
       countedRows,
     ),
@@ -358,7 +354,7 @@ export async function closePlan(
       .where("id", "=", args.id)
       .compile(),
   ];
-  // Chunked by bytes too, so the count is checked once built: never more than D1 runs.
+  // Chunked by bytes too, so the count is checked once built: never more than an invocation runs.
   if (statements.length > MAX_CLOSE_STATEMENTS) throw tooLarge();
   return { entries, lines: kept, statements };
 }

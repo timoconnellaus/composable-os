@@ -25,7 +25,7 @@
 // Quiet hours hold a text or push (never an email) until they end (quiet.ts, ADR 0676). A kind the
 // host declares itself is asked for by host code (`prepareHostRoutineMail`), not an automation.
 
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, jsonColumnOf } from "@composable-os/db";
 import {
   calendarsOf,
   channelsOf,
@@ -151,7 +151,7 @@ export const ROUTINE_LOG_MONTHS = 12;
 
 export const routineMailSettingsSchema = z.object({
   /**
-   * Extension id → routine email turned on (ADR 0590, the coordinator's D1): off until a human
+   * Extension id → routine email turned on (ADR 0590, the coordinator's first decision): off until a human
    * admin turns it on once; until then its emails are ordinary sends, decided by the policy.
    */
   packs: z.record(z.string().max(40), z.boolean()).default({}),
@@ -247,7 +247,7 @@ export async function loadRoutineMailSettings(db: Db): Promise<RoutineMailSettin
     .where("key", "=", ROUTINE_MAIL_SETTING)
     .executeTakeFirst();
   try {
-    const parsed = routineMailSettingsSchema.safeParse(row ? JSON.parse(row.value) : {});
+    const parsed = routineMailSettingsSchema.safeParse(row ? jsonColumnOf(db, row.value) : {});
     return parsed.success ? parsed.data : DEFAULT_SETTINGS;
   } catch {
     return DEFAULT_SETTINGS;
@@ -371,7 +371,7 @@ export async function routineKinds(db: Db): Promise<RoutineKind[]> {
   for (const row of rows) {
     let manifest: { label?: string; routineMail?: Record<string, RoutineMailKindManifest> };
     try {
-      manifest = JSON.parse(row.manifest);
+      manifest = jsonColumn(row.manifest);
     } catch {
       continue;
     }
@@ -1191,7 +1191,7 @@ export async function prepareRoutineMail(
       extension: input.extensionId,
     });
   }
-  const manifest = JSON.parse(extension.manifest) as {
+  const manifest = jsonColumn(extension.manifest) as {
     automations?: Record<string, unknown>;
     routineMail?: Record<string, RoutineMailKindManifest>;
   };
@@ -1220,7 +1220,7 @@ export async function prepareRoutineMail(
     !run ||
     run.automation_id !== input.automationId ||
     run.extension_id !== input.extensionId ||
-    run.test === 1
+    flag(run.test)
   ) {
     throw new ForbiddenError("Routine mail is sent only from a recorded run of the automation");
   }
@@ -1255,12 +1255,12 @@ export async function prepareRoutineMail(
 
   let trigger: { type?: string; originalRunId?: string; manual?: unknown } = {};
   try {
-    trigger = JSON.parse(run.trigger) as typeof trigger;
+    trigger = jsonColumn(run.trigger) as typeof trigger;
   } catch {}
   const chain = text(trigger.originalRunId) ?? input.runId;
   const settings = await loadRoutineMailSettings(db);
   const on = settings.kinds[kindId] ?? spec.on !== false;
-  // D1: until a human admin turns the extension's routine email on, its emails are ordinary sends.
+  // The first decision: until a human admin turns the extension's routine email on, its emails are ordinary sends.
   const packOn = settings.packs[input.extensionId] === true;
 
   // Why the whole send waits for a person, whoever it goes to.
@@ -2142,7 +2142,7 @@ async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMail> {
         .execute();
     }
   }
-  // Read back in chunks: D1 binds at most 100 values a statement.
+  // Read back in chunks: at most 100 bound values a statement.
   const stored: { id: string; status: string; routine: number; channel: string }[] = [];
   for (let i = 0; i < keys.length; i += 90) {
     stored.push(
@@ -2162,12 +2162,12 @@ async function prepareRows(db: Db, p: Prepare): Promise<PreparedRoutineMail> {
         id: row.id,
         channel: row.channel,
         status: row.status,
-        routine: row.routine === 1,
+        routine: flag(row.routine),
       });
     } else if (row.status === "ready" || row.status === "sending") {
-      toSend.push({ id: row.id, routine: row.routine === 1 });
+      toSend.push({ id: row.id, routine: flag(row.routine) });
     } else {
-      done.push({ id: row.id, status: row.status, routine: row.routine === 1 });
+      done.push({ id: row.id, status: row.status, routine: flag(row.routine) });
     }
   }
   return { kind: p.kindId, off: !on, toSend, done, phone, none: false };
@@ -2449,13 +2449,13 @@ export async function claimRoutineMail(
       .execute();
     return "stopped";
   }
-  if (row.routine === 1 && !kind.packOn) {
+  if (flag(row.routine) && !kind.packOn) {
     await db
       .updateTable("core_routine_mail")
       .set({ routine: 0, ordinary: 1, updated_at: now })
       .where("id", "=", id)
       .execute();
-  } else if (row.routine === 1) {
+  } else if (flag(row.routine)) {
     const day = new Date(Date.parse(now) - 86_400_000).toISOString();
     // Receipts (ADR 0724) have a daily cap of their own for the organisation, and do not count
     // toward the cap the rest of routine email needs: a flood of answers from typed addresses
@@ -2614,11 +2614,11 @@ export async function claimRoutineMail(
   }
   let related: string[] = [];
   try {
-    related = (JSON.parse(row.related ?? "[]") as unknown[]).map(String).slice(0, 20);
+    related = (jsonColumn(row.related ?? "[]") as unknown[]).map(String).slice(0, 20);
   } catch {}
   let calendar: unknown;
   try {
-    calendar = row.calendar ? JSON.parse(row.calendar) : undefined;
+    calendar = row.calendar ? jsonColumn(row.calendar) : undefined;
   } catch {}
   const events = Array.isArray(calendar) ? calendar : [];
   const stopScope = stopScopeOf(kind.id, kind.spec);
@@ -2628,7 +2628,7 @@ export async function claimRoutineMail(
   // site changed since it was prepared leaves the header off: the email is then an ordinary send,
   // held for a person, never refused and retried (the review of PR #451).
   const listUnsubscribe =
-    stopScope && row.recipient_person_id && row.routine === 1
+    stopScope && row.recipient_person_id && flag(row.routine)
       ? await stopLinkOf(db, row.body, siteOriginOf(settings.siteOrigin), {
           person: row.recipient_person_id,
           channel: "email",
@@ -2638,8 +2638,8 @@ export async function claimRoutineMail(
   return {
     id: row.id,
     kind: row.kind,
-    routine: row.routine === 1,
-    ordinary: row.ordinary === 1,
+    routine: flag(row.routine),
+    ordinary: flag(row.ordinary),
     heldReason: row.held_reason,
     automationId: row.automation_id,
     runId: row.run_id,
@@ -2696,7 +2696,7 @@ async function personalLinkAtSend(
   now: string,
   sendsOnItsOwn: boolean,
 ): Promise<{ url: string } | { unsent: "failed" | "over_limit"; why: string }> {
-  if (row.routine !== 1) {
+  if (!flag(row.routine)) {
     return {
       unsent: "failed",
       why: row.held_reason
@@ -2712,7 +2712,7 @@ async function personalLinkAtSend(
   }
   let plan: FormLinkPlan;
   try {
-    plan = JSON.parse(row.form_link ?? "") as FormLinkPlan;
+    plan = jsonColumn(row.form_link ?? "") as FormLinkPlan;
   } catch {
     return { unsent: "failed", why: "no personal link could be made" };
   }
@@ -2763,7 +2763,7 @@ export async function settleRoutineMail(
     if (row?.form_link) {
       let plan: FormLinkPlan | null = null;
       try {
-        plan = JSON.parse(row.form_link) as FormLinkPlan;
+        plan = jsonColumn(row.form_link) as FormLinkPlan;
       } catch {}
       const others = await db
         .selectFrom("core_routine_mail")
@@ -2813,7 +2813,7 @@ export async function releaseWaitingRoutineMessages(
   let expired = 0;
   const kinds = new Map((await routineKinds(db)).map((k) => [k.id, k]));
   const set = async (ids: string[], values: Updateable<CoreDatabase["core_routine_mail"]>) => {
-    // Chunks well under D1's 100 bound values a statement.
+    // Chunks well under 100 bound values a statement.
     for (let i = 0; i < ids.length; i += 90) {
       await db
         .updateTable("core_routine_mail")
@@ -2843,7 +2843,7 @@ export async function releaseWaitingRoutineMessages(
       const channel = row.channel === "text" || row.channel === "push" ? row.channel : null;
       if (!channel || !kind?.on || !kind.packOn || !kind.channels[channel]) off.push(row.id);
       else if (row.until_at !== null && row.until_at <= now) late.push(row.id);
-      else if (row.routine !== 1) held.push(row.id);
+      else if (!flag(row.routine)) held.push(row.id);
       else ready.push({ id: row.id, channel });
     }
     const cleared = { subject: null, body: null, recipient: "", updated_at: now };

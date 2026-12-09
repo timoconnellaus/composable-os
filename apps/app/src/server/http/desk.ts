@@ -10,6 +10,10 @@
 //                            tools (`x.<pack>.<tool>`), called as the enrolled device; the
 //                            pipeline resolves it from its credential and refuses anything its
 //                            device role does not hold
+//   GET  /screen             a screen's page, the TV on the wall (stage 83 step 4, ADR 1032)
+//   POST /api/desk/<call>    its calls: screen.pairStart and screen.pairPoll (pairing, by the
+//                            pairing cookie), and as the paired screen screen.current,
+//                            screen.select and the read tool of the view it shows
 //   GET  /live               a screen's live socket (stage 83, ADR 1030): its first message is a
 //                            ticket a device's live read answered with
 //   GET  /accept             the page handed to a customer on the business's phone (stage 39 step
@@ -56,7 +60,6 @@ import {
   readBounded,
   ValidationError,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { type DeskEnv, deskOrigin } from "../desk.ts";
 import { DESK_LIVE_PATH, type LiveEnv, liveSignerFor, liveSocket } from "../live/index.ts";
 import { type SupportEnv, supportPrincipal } from "../support.ts";
@@ -66,6 +69,8 @@ export const DEVICE_COOKIE = "__Host-cos-desk-device";
 export const SESSION_COOKIE = "__Host-cos-desk-session";
 /** The hand-over page's cookie (ADR 0753): one record's page, until it ends. */
 export const HANDOVER_COOKIE = "__Host-cos-handover";
+/** A TV's pairing secret (ADR 1032): until an admin types its code, or the code runs out. */
+export const PAIRING_COOKIE = "__Host-cos-screen-pairing";
 
 /** The calls the desk origin answers, and nothing else. */
 export const DESK_CALLS = new Set([
@@ -80,6 +85,8 @@ export const DESK_CALLS = new Set([
   "handover.show",
   "handover.accept",
   "handover.decline",
+  "screen.pairStart",
+  "screen.pairPoll",
 ]);
 
 /**
@@ -87,10 +94,10 @@ export const DESK_CALLS = new Set([
  * pipeline's to decide, from the device's role; any other name is answered as not found here.
  */
 export const DEVICE_CALL_RE =
-  /^(?:device\.heartbeat|x\.[a-z][a-z0-9]{1,29}\.[a-z][a-zA-Z0-9]{0,39})$/;
+  /^(?:device\.heartbeat|screen\.current|screen\.select|x\.[a-z][a-z0-9]{1,29}\.[a-z][a-zA-Z0-9]{0,39})$/;
 
 /** The desk's own pages. */
-export const DESK_PAGES = new Set(["/desk", "/enrol", "/accept"]);
+export const DESK_PAGES = new Set(["/desk", "/enrol", "/accept", "/screen"]);
 
 /** Paths that belong to the desk origin, which the staff origin answers as not found. */
 export function isDeskPath(pathname: string): boolean {
@@ -105,6 +112,8 @@ const DEVICE_MAX_AGE = 400 * 24 * 60 * 60;
 const SESSION_MAX_AGE = 20 * 60;
 /** A hand-over ends 15 minutes after its start: its cookie with it. */
 const HANDOVER_MAX_AGE = 15 * 60;
+/** A pairing code lives 10 minutes: its cookie a little longer, so the TV hears it ran out. */
+const PAIRING_MAX_AGE = 15 * 60;
 
 const PUBLIC: PublicPrincipal = Object.freeze({ kind: "public" });
 /** A device call: which device, the pipeline reads from its credential (ADR 0781). */
@@ -233,18 +242,24 @@ export async function handleDesk(
       throw new ValidationError("The request body is not JSON");
     }
     const jar = cookies(request);
-    const issued: { credential?: string; token?: string | null; handover?: string | null } = {};
+    const issued: {
+      credential?: string;
+      token?: string | null;
+      handover?: string | null;
+      pairing?: string | null;
+    } = {};
     const deskRequest: DeskRequest = {
       credential: jar.get(DEVICE_COOKIE) ?? null,
       token: jar.get(SESSION_COOKIE) ?? null,
       handover: jar.get(HANDOVER_COOKIE) ?? null,
+      pairing: jar.get(PAIRING_COOKIE) ?? null,
       userAgent: request.headers.get("user-agent"),
       address,
       issue: (set) => Object.assign(issued, set),
     };
     const ctx = await outsideContext(
       env,
-      createCrmDb(env.DB),
+      env.DB,
       PUBLIC,
       null,
       await connectionAddress(request, env),
@@ -275,6 +290,8 @@ export async function handleDesk(
       set.push(setCookie(SESSION_COOKIE, issued.token, SESSION_MAX_AGE));
     if (issued.handover !== undefined)
       set.push(setCookie(HANDOVER_COOKIE, issued.handover, HANDOVER_MAX_AGE));
+    if (issued.pairing !== undefined)
+      set.push(setCookie(PAIRING_COOKIE, issued.pairing, PAIRING_MAX_AGE));
     return reply(dataReply(data, ticket), set);
   } catch (error) {
     // A session the host ended (or a device it revoked) clears the token on the tablet too.

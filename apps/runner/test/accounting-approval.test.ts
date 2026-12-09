@@ -4,8 +4,8 @@
 // do stays a person's: no assistant, MCP client, automation or extension approves a day, retries
 // or skips an entry, changes the start date or approval, maps, or reaches the books, under the
 // balanced or the autonomous preset. Through the real integration host, against the fake books.
-import { env } from "cloudflare:workers";
 import { ACCOUNTING_HOST_ONLY, type ActingUser } from "@composable-os/core";
+import { flag } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type Books,
@@ -20,6 +20,7 @@ import {
   summaryEntry,
 } from "./accounting-fixture.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin } from "./helpers.ts";
 
 const NOW = "2026-11-26T03:00:00.000Z";
@@ -31,29 +32,28 @@ let granted: ActingUser;
 const entries = new Map<number, { id: string; reference: string }[]>();
 
 async function approvedDays(): Promise<number> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ approved_days: number }>(
     "SELECT approved_days FROM core_accounting_settings WHERE id = 1",
-  ).first<{ approved_days: number }>();
+  );
   return row?.approved_days ?? -1;
 }
 
 async function automaticNotices(): Promise<number> {
-  const row = await env.DB.prepare(
+  const row = await rawSql.first<{ n: number }>(
     "SELECT count(*) AS n FROM core_notifications WHERE user_id = ? AND title = 'Entries now go to the books without approval'",
-  )
-    .bind(b.admin.id)
-    .first<{ n: number }>();
+    b.admin.id,
+  );
   return row?.n ?? 0;
 }
 
 beforeAll(async () => {
   b = await connectBooks({ approved: false });
-  await env.DB.prepare("UPDATE core_accounting_settings SET daily_date = '2099-12-31'").run();
+  await rawSql.run("UPDATE core_accounting_settings SET daily_date = '2099-12-31'");
   member = await createAdmin();
-  await env.DB.prepare("UPDATE core_user SET role = 'member' WHERE id = ?").bind(member.id).run();
+  await rawSql.run("UPDATE core_user SET role = 'member' WHERE id = ?", member.id);
   member = { ...member, role: "member" };
   granted = await createAdmin();
-  await env.DB.prepare("UPDATE core_user SET role = 'member' WHERE id = ?").bind(granted.id).run();
+  await rawSql.run("UPDATE core_user SET role = 'member' WHERE id = ?", granted.id);
   granted = { ...granted, role: "member" };
   await op("user.setPermissions", { id: granted.id, permissions: ["accounting:manage"] }, b.admin);
   for (let n = 1; n <= 16; n++) {
@@ -127,10 +127,11 @@ describe("while approval is on", () => {
     }
     expect(await approvedDays()).toBe(0);
     expect((await post(first?.id as string)).state).toBe("awaiting_approval");
-    const settings = await env.DB.prepare(
+    const settings = await rawSql.first<{ start_date: string; enabled: unknown }>(
       "SELECT start_date, enabled FROM core_accounting_settings",
-    ).first<{ start_date: string; enabled: number }>();
-    expect(settings).toMatchObject({ start_date: "2026-11-01", enabled: 1 });
+    );
+    expect(settings?.start_date).toBe("2026-11-01");
+    expect(flag(settings?.enabled)).toBe(true);
     await runAt(minutes(NOW, 2));
     expect(await books.writesOf(b.name, first?.reference as string)).toBe(0);
   });
@@ -206,7 +207,7 @@ describe("after the fourteenth approved day", () => {
     expect((await post(again.id)).state).toBe("awaiting_approval");
     await runAt(minutes(NOW, 30));
     expect(await books.writesOf(b.name, again.reference)).toBe(0);
-    await env.DB.prepare("UPDATE core_accounting_settings SET approved_days = approve_until").run();
+    await rawSql.run("UPDATE core_accounting_settings SET approved_days = approve_until");
     await runAt(minutes(NOW, 31));
     expect(await automaticNotices()).toBe(2);
   });

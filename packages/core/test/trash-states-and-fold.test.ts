@@ -3,12 +3,12 @@
 //   - Which states are guarded (only tools or the host leave them), and the tools that leave each:
 //     what decides who may put a record in the Trash.
 //   - Folded uniqueness: the text the host keeps, and a filter's value folded to match it.
-import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import type { ObjectDefinition } from "../src/fields/types.ts";
 import { compileFilter, invoke, personObject } from "../src/index.ts";
 import { guardedStates, guardedStateTools } from "../src/records/trash-states.ts";
 import { foldUniqueValues } from "../src/records/unique.ts";
+import { rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db } from "./helpers.ts";
 
@@ -143,16 +143,13 @@ describe("a rule gaining fold (ADR 0864)", () => {
     expect((await plan(withRule(true))).issues).toEqual([]);
     await reconcile(withRule(true));
     const table = (
-      await env.DB.prepare("SELECT table_name FROM core_extension_objects WHERE name = ?")
-        .bind(`${id}.thing`)
-        .first<{ table_name: string }>()
+      await rawSql.first<{ table_name: string }>(
+        "SELECT table_name FROM core_extension_objects WHERE name = ?",
+        `${id}.thing`,
+      )
     )?.table_name;
-    const tags = await env.DB.prepare(`SELECT * FROM ${table} ORDER BY id`).all<
-      Record<string, unknown>
-    >();
-    const values = tags.results
-      .map((r) => Object.entries(r).find(([k]) => k.includes("tag"))?.[1])
-      .sort();
+    const tags = await rawSql.all<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY id`);
+    const values = tags.map((r) => Object.entries(r).find(([k]) => k.includes("tag"))?.[1]).sort();
     expect(values).toEqual(["TM-03", "TM-04", "TM-05"]);
     // The old row and a new one the same once folded are one value now.
     const twice = await invoke(

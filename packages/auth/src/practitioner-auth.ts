@@ -30,11 +30,11 @@ import {
   practitionerSignedInStatement,
   type RateLimitBinding,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
 import { betterAuth } from "better-auth";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
 import { beforeCodeRequest, cookieOptions, randomId, uniformCodeSignIn } from "./better-auth.ts";
+import { type AuthDatabase, betterAuthDatabase } from "./database.ts";
 
 export const PRACTITIONER_AUTH_BASE_PATH = "/api/practitioner-auth";
 /** Practitioner cookies are `cos-practitioner.*`; customers' `cos-customer.*`; staff `better-auth.*`. */
@@ -76,7 +76,8 @@ export async function practitionerSessionSecret(customerSecret: string): Promise
 export type SendPractitionerCode = (message: { to: string; code: string }) => Promise<void>;
 
 export interface PractitionerAuthOptions {
-  db: D1Database;
+  /** The client's handle (`env.DB`). */
+  db: AuthDatabase;
   /** The key sessions are signed with (`practitionerSessionSecret`). Never another sign-in's. */
   secret: string;
   /** The business's web app, where practitioners sign in. Inferred from the request when unset. */
@@ -98,10 +99,10 @@ export interface PractitionerAuthOptions {
 const timestamps = { createdAt: "created_at", updatedAt: "updated_at" } as const;
 
 export function createPractitionerAuth(options: PractitionerAuthOptions) {
-  const crm = createCrmDb(options.db);
+  const crm = options.db;
   const clock = options.clock ?? (() => new Date());
   return betterAuth({
-    database: options.db,
+    database: betterAuthDatabase(crm),
     secret: options.secret,
     ...(options.baseURL ? { baseURL: options.baseURL } : {}),
     basePath: PRACTITIONER_AUTH_BASE_PATH,
@@ -232,9 +233,9 @@ export interface PractitionerIdentity {
 
 export function practitionerIdentity(
   auth: PractitionerAuthInstance | Promise<PractitionerAuthInstance>,
-  d1: D1Database,
+  db: AuthDatabase,
 ): PractitionerIdentity {
-  const crm = createCrmDb(d1);
+  const crm = db;
   const identity: PractitionerIdentity = {
     async resolve(request) {
       return (await identity.resolveSession(request)).principal;

@@ -1,5 +1,4 @@
-// person.* reference operations, end to end through the pipeline on real D1.
-import { env } from "cloudflare:workers";
+// person.* reference operations, end to end through the pipeline on real Postgres.
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -8,6 +7,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { auditChanges, context, createUser, unique } from "./helpers.ts";
 
 let user: ActingUser;
@@ -48,11 +48,10 @@ describe("person.create and person.get", () => {
     expect(possibleDuplicates).toEqual([]);
     expect(read).toEqual(record);
 
-    const phone = await env.DB.prepare(
+    const phone = await rawSql.first<{ number_normalised: string }>(
       "SELECT number_normalised FROM core_person_phones WHERE person_id = ?",
-    )
-      .bind(created.id)
-      .first<{ number_normalised: string }>();
+      created.id,
+    );
     expect(phone?.number_normalised).toBe("+61299990000");
   });
 

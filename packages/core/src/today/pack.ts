@@ -1,12 +1,13 @@
 // A shipped pack's Today items (stage 60 step 3, ADR 0874): which the caller may see, their
 // values, and the rows behind one. The SQL is the pack's, checked at install (ADR 0870) and again
-// here with the widget guards (`validateReadOnlySql`: one SELECT or WITH over rec_* views, writing
-// nothing), and run only through `runReadOnlySql` with its row and time limits.
+// here with the database's guards (`checkReadOnlySql`: one SELECT or WITH over rec_* views, writing
+// nothing; Postgres's validator there), and run only through `runReadOnlySql` with its row and time
+// limits.
 //
 // Cost: every visible item is one column of one statement (`json_array` of its value today and,
 // when it compares, at the same time yesterday or a week ago), so the statement count does not
 // grow with the items or the records: a statement holds up to ITEM_COLUMNS items and
-// MAX_COMBINED_SQL_LENGTH characters (D1 allows 100 columns and 100,000 bytes), and binds the
+// MAX_COMBINED_SQL_LENGTH characters (kept to 100 columns and 100,000 bytes), and binds the
 // same nine parameters (the three windows' `:today_from`, `:today_to`, `:now`) whatever it holds.
 // A statement's answer is cached 60 seconds by its SQL (which names exactly the items its caller
 // may see), the windows, the zone and the caller's visibility scope.
@@ -22,6 +23,7 @@
 // An item that fails when read is left out for FAILED_ITEM_MS (in the isolate), its error logged
 // once, and listed for admins (`host.unreadable`): one bad item costs one failed statement.
 
+import { jsonColumn } from "@composable-os/db";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { clientState } from "../client-scope.ts";
 import { cacheApiWidgetCache, visibilityScope, widgetCacheKey } from "../dashboards/cache.ts";
@@ -29,11 +31,11 @@ import { schemaNames, WIDGET_LIMITS } from "../dashboards/run.ts";
 import { viewOf } from "../extensions/naming.ts";
 import { toolOperation } from "../extensions/tools.ts";
 import {
+  checkReadOnlySql,
   MAX_COMBINED_SQL_LENGTH,
   runReadOnlySql,
   SqlRejectedError,
   tokenize,
-  validateReadOnlySql,
 } from "../operations/query.ts";
 import { mayOpenScreen } from "../operations/screens.ts";
 import { readLimited } from "../pack-role-today.ts";
@@ -47,7 +49,7 @@ import {
   type Viewer,
 } from "./items.ts";
 
-/** At most this many items in one statement (D1: 100 result columns). */
+/** At most this many items in one statement (100 result columns). */
 export const ITEM_COLUMNS = 90;
 
 /** The windows' parameter slots: `?1`–`?3` today, `?4`–`?6` yesterday, `?7`–`?9` a week ago. */
@@ -209,11 +211,11 @@ function shiftWindow(sql: string, slot: Slot): { sql: string; uses: number } {
 }
 
 /** Whether the caller passes the item's gate, and what its SQL is when they do. */
-export function visiblePackItem(
+export async function visiblePackItem(
   viewer: Viewer,
   item: PackItem,
   names: ReadonlySet<string>,
-): VisiblePackItem | null {
+): Promise<VisiblePackItem | null> {
   const { spec, manifest } = item;
   const opens = spec.opens ?? [];
   if (!opens.length) return null;
@@ -231,9 +233,13 @@ export function visiblePackItem(
   }
   try {
     const today = bindWindow(spec.sql, "today");
-    const checked = validateReadOnlySql(today.sql, names);
+    // Postgres's read-only validator.
+    const checked = {
+      ...(await checkReadOnlySql(today.sql, names)),
+      sql: trimmedSql(today.sql),
+    };
     const rowsChecked = spec.rows
-      ? validateReadOnlySql(bindWindow(spec.rows.sql, "today").sql, names)
+      ? await checkReadOnlySql(bindWindow(spec.rows.sql, "today").sql, names)
       : null;
     const reach = role
       ? roleReach(role, byRole, {
@@ -284,16 +290,24 @@ export async function visiblePackItems(viewer: Viewer): Promise<VisiblePackItem[
   const items = packItemsOf(viewer);
   if (!items.length) return [];
   const names = await schemaNames(viewer.ctx.db);
-  return items.flatMap((item) => {
-    const visible = visiblePackItem(viewer, item, names);
-    return visible ? [visible] : [];
-  });
+  const visible = await Promise.all(items.map((item) => visiblePackItem(viewer, item, names)));
+  return visible.filter((item): item is VisiblePackItem => item !== null);
+}
+
+/** The SQL without trailing semicolons or comments, as the widget guards give it back. */
+function trimmedSql(source: string): string {
+  const tokens = tokenize(source).filter((token) => token.kind !== "comment");
+  let end = tokens.length;
+  while (end > 0 && tokens[end - 1]?.text === ";") end--;
+  const last = tokens[end - 1];
+  return last ? source.slice(0, last.start + last.text.length) : source;
 }
 
 const scalarOf = (query: string) => `(SELECT value FROM (\n${query}\n) LIMIT 1)`;
 
+/** An item's values as one array column (`jsonb_build_array`). */
 const columnOf = (item: VisiblePackItem, index: number) =>
-  `json_array(${scalarOf(item.today)}${item.compare ? `, ${scalarOf(item.compare.sql)}` : ""}) AS c${index}`;
+  `jsonb_build_array(${scalarOf(item.today)}${item.compare ? `, ${scalarOf(item.compare.sql)}` : ""}) AS c${index}`;
 
 /** The items as statements: at most ITEM_COLUMNS columns and MAX_COMBINED_SQL_LENGTH each. */
 export function chunksOf(items: readonly VisiblePackItem[]): VisiblePackItem[][] {
@@ -329,7 +343,7 @@ async function runChunk(
   names: ReadonlySet<string>,
 ): Promise<[number, number | null][]> {
   const { ctx } = viewer;
-  const sql = `SELECT ${chunk.map(columnOf).join(", ")}`;
+  const sql = `SELECT ${chunk.map((item, i) => columnOf(item, i)).join(", ")}`;
   const uses = Math.max(...chunk.map((i) => i.uses));
   const params = paramsOf(viewer.windows).slice(0, uses);
   const cache = ctx.widgetCache ?? cacheApiWidgetCache();
@@ -354,9 +368,11 @@ async function runChunk(
   const row = result.rows[0] ?? {};
   const values: Stored = chunk.map((item, i) => {
     const raw = row[`c${i}`];
+    // The array as the driver parsed it.
     let pair: unknown[] = [];
     try {
-      pair = typeof raw === "string" ? (JSON.parse(raw) as unknown[]) : [];
+      const parsed: unknown = raw === null || raw === undefined ? [] : jsonColumn(raw);
+      pair = Array.isArray(parsed) ? parsed : [];
     } catch {
       pair = [];
     }

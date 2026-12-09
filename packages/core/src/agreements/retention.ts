@@ -9,7 +9,7 @@
 //   copy row first. It passes by one a person put on hold, and one whose copy still owes the
 //   email gatekeeper a scrub. Migration 0855's triggers refuse any other delete, by any writer,
 //   whatever this code does.
-import type { CoreDatabase, CrmDb } from "@composable-os/db";
+import { type CoreDatabase, type CrmDb, jsonColumn } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import type { GateFloor } from "../gate.ts";
@@ -31,11 +31,14 @@ export const keepYearsSchema = z
  * early; the database's triggers read it the same way).
  */
 export async function loadKeepYears(db: Kysely<CoreDatabase>): Promise<number | null> {
-  // Read by SQLite's own JSON functions, exactly as migration 0855's triggers read it, so the
-  // host and the database never disagree (`7.0` is a real, not an integer, to both: the review
-  // of PR #288).
+  // Read by the database's own JSON functions, exactly as migration 0855's triggers read it, so
+  // the host and the database never disagree (`7.0` is a real, not an integer, to both: the
+  // review of PR #288). Postgres's jsonb keeps the number as written, so a whole number is one
+  // whose text is digits, as its triggers read it.
   const { rows } = await sql<{ type: string | null; years: unknown }>`
-    SELECT json_type(value, '$.years') AS type, json_extract(value, '$.years') AS years
+    SELECT ${sql`CASE WHEN jsonb_typeof(value -> 'years') = 'number'
+          AND value ->> 'years' ~ '^-?[0-9]+$' THEN 'integer'
+        ELSE jsonb_typeof(value -> 'years') END`} AS type, value ->> 'years' AS years
     FROM core_settings WHERE key = ${KEEP_SETTING}`.execute(db);
   const row = rows[0];
   if (!row) return DEFAULT_KEEP_YEARS;
@@ -88,12 +91,13 @@ export async function purgeableKept(
       AND NOT EXISTS (SELECT 1 FROM core_agreement_hold h WHERE h.acceptance_id = a.id)
       AND NOT EXISTS (SELECT 1 FROM core_agreement_copy c
         WHERE c.acceptance_id = a.id AND c.scrub_due_at IS NOT NULL
-          AND NOT (c.scrub_error IS 'unreachable' AND c.scrub_gone_since < ${giveUp}))
+          AND NOT (c.scrub_error IS NOT DISTINCT FROM 'unreachable'
+            AND c.scrub_gone_since < ${giveUp}))
     ORDER BY a.erased_at
     LIMIT ${limit}`.execute(db);
   const list = (text: string | null): string[] => {
     try {
-      return text ? (JSON.parse(text) as string[]) : [];
+      return text ? (jsonColumn(text) as string[]) : [];
     } catch {
       return [];
     }

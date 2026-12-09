@@ -5,7 +5,6 @@
 // the binding. Nothing a caller passes can drop the payload switch. Without the var, without a
 // token, or with `--ai-gateway off`, Workers AI stays on the binding exactly as before.
 // No network: a fake OpenAI-compatible server and a fake Workers AI binding.
-import { env } from "cloudflare:workers";
 import { generateText, streamText } from "ai";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -17,6 +16,7 @@ import {
   workersAiRestFetch,
 } from "../src/index.ts";
 import { type FetchCall, fakeOpenAiServer, testRunner } from "./ai-helpers.ts";
+import { rawSql } from "./database.ts";
 
 const ACCOUNT = "0123456789abcdef0123456789abcdef";
 const REST = {
@@ -28,7 +28,7 @@ const REST = {
 const BASE = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/ai/v1`;
 
 beforeEach(async () => {
-  await env.DB.prepare("DELETE FROM core_settings WHERE key = ?").bind(AI_SETTINGS).run();
+  await rawSql.run("DELETE FROM core_settings WHERE key = ?", AI_SETTINGS);
 });
 
 /** Every header this path must carry, on one recorded call. */

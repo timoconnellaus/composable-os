@@ -1,13 +1,14 @@
 // s89-5 (stage 89 step 5, ADR 1141): parties, a core record on any object. The owner's
-// examples, as tests against the real D1: core_party, party.add / party.remove / party.list on an
+// examples, as tests against the real Postgres: core_party, party.add / party.remove / party.list on an
 // object that declares `parties: { roles }` with that object's own permissions, every record a
 // person or organisation is on across objects, the Trash, merge and erase carrying parties, and
 // Deals' participants carried onto parties when the pack upgrades (dry run counted first).
-import { env } from "cloudflare:workers";
+import { tableColumns } from "@composable-os/db";
 import deals from "@composable-os/pack-deals";
 import { type ExtensionManifest, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
+import { db, rawSql } from "./database.ts";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import dealsBefore from "./fixtures/s89-5-deals-before.json";
 import { context, createUser, refusal, unique } from "./helpers.ts";
@@ -117,18 +118,13 @@ const on = async (object: string, id: string) =>
   (await list(object, id)).items.map((p) => `${p.who.object}:${p.who.id}:${p.role}`).sort();
 /** core_party's rows that name `value` in any column (whatever the columns are called). */
 const partyRows = async (value: string) =>
-  (await env.DB.prepare("SELECT * FROM core_party").all<Record<string, unknown>>()).results.filter(
-    (row) => Object.values(row).includes(value),
+  (await rawSql.all<Record<string, unknown>>("SELECT * FROM core_party")).filter((row) =>
+    Object.values(row).includes(value),
   );
 
 describe("core_party (migration 1830)", () => {
   it("given the migrations, then core_party holds the record, a person or an organisation, a role, a note and who added it", async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT name FROM pragma_table_info('core_party')",
-    ).all<{
-      name: string;
-    }>();
-    const cols = results.map((r) => r.name);
+    const cols = await tableColumns(db, "core_party");
     expect(cols.length).toBeGreaterThan(0);
     for (const part of [/record/, /person/, /organisation/, /role/, /note/, /added|by/]) {
       expect(
@@ -319,16 +315,18 @@ describe("Deals' participants are carried onto parties", () => {
     // Deals as installed today (the participant object, no parties), as a host has it.
     await reconcile(before);
     const stamp = new Date().toISOString();
-    await env.DB.prepare(
-      "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:deals', 'Deals', 'deals@extensions.crm.invalid', 0, ?, ?, 'member', 'extension')",
-    )
-      .bind(stamp, stamp)
-      .run();
-    await env.DB.prepare(
-      "INSERT OR REPLACE INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('deals', 'shipped', 'active', ?, 'test', ?, 'extension:deals', ?, ?)",
-    )
-      .bind(before.version, JSON.stringify(before), stamp, stamp)
-      .run();
+    await rawSql.run(
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:deals', 'Deals', 'deals@extensions.crm.invalid', false, ?, ?, 'member', 'extension') ON CONFLICT DO NOTHING",
+      stamp,
+      stamp,
+    );
+    await rawSql.run(
+      "INSERT INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('deals', 'shipped', 'active', ?, 'test', ?, 'extension:deals', ?, ?) ON CONFLICT (id) DO UPDATE SET source = excluded.source, status = excluded.status, version = excluded.version, commit_oid = excluded.commit_oid, manifest = excluded.manifest, user_id = excluded.user_id, installed_at = excluded.installed_at, updated_at = excluded.updated_at",
+      before.version,
+      JSON.stringify(before),
+      stamp,
+      stamp,
+    );
 
     const made: { deal: string; person: string; role: string; note: string | null }[] = [];
     for (const [role, note] of [

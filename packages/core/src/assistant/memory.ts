@@ -1,12 +1,13 @@
 // Assistant memory (ADR 0342, stage 17 W3): what each person's assistant remembers, and what the
-// team's assistants share, in D1 `core_memory`. This module holds what the operations, the
+// team's assistants share, in the database `core_memory`. This module holds what the operations, the
 // thread and erase share: reading the lines, the memory block the thread puts in its cached
 // prefix, conditional lines matched against the record in context, the condition in words, the
 // deterministic checks used when the judge is off, and the erase index.
 //
 // Customer facts never live here: they go on the record as a note (ADR 0342 decision 5).
 import { type PendingLine, pendingTailBlock, type TailBlock } from "@composable-os/agent-core";
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag, jsonColumn, jsonColumnOf } from "@composable-os/db";
+import { searchDocs } from "@composable-os/db/search";
 import { type Kysely, sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
@@ -113,10 +114,10 @@ const COLUMNS = [
   "updated_at",
 ] as const;
 
-function parseJson<T>(value: string | null, fallback: T): T {
-  if (!value) return fallback;
+function parseJson<T>(value: unknown, fallback: T): T {
+  if (value === null || value === undefined || value === "") return fallback;
   try {
-    return JSON.parse(value) as T;
+    return jsonColumn<T>(value);
   } catch {
     return fallback;
   }
@@ -180,7 +181,7 @@ export async function memoryPaused(db: Kysely<CoreDatabase>, userId: string): Pr
     .select("paused")
     .where("user_id", "=", userId)
     .executeTakeFirst();
-  return row?.paused === 1;
+  return flag(row?.paused);
 }
 
 /** The workspace's team memory governance. A missing or unreadable setting is the default. */
@@ -190,7 +191,7 @@ export async function teamGovernance(db: Kysely<CoreDatabase>): Promise<TeamGove
     .select("value")
     .where("key", "=", TEAM_GOVERNANCE_SETTING)
     .executeTakeFirst();
-  const value = parseJson<unknown>(row?.value ?? null, null);
+  const value = row ? jsonColumnOf(db, row.value) : null;
   return (TEAM_GOVERNANCE as readonly unknown[]).includes(value)
     ? (value as TeamGovernance)
     : DEFAULT_TEAM_GOVERNANCE;
@@ -228,7 +229,7 @@ export async function memoryForAssistant(
     .select(["id", "kind", "text", "condition", "active_since", "created_at"])
     .where("status", "=", "active")
     .where((eb) => eb.or([eb("user_id", "=", userId), eb("kind", "=", "team")]))
-    .orderBy("active_since")
+    .orderBy("active_since", (ob) => ob.asc().nullsFirst())
     .orderBy("id")
     .execute()) as Pick<
     MemoryRow,
@@ -326,7 +327,7 @@ export async function recordMatches(
 //
 // Only one thing is kept between turns: `foldedAt`, when the memory block was last rewritten. A
 // line active since then is pending and rides in the tail; a line active before it is in the block.
-// Both are read live from D1 each turn, so a line that is undone, deleted, erased or paused simply
+// Both are read live from the database each turn, so a line that is undone, deleted, erased or paused simply
 // stops being sent, and the prefix bytes change only when a line in the block does (the person
 // edited memory, which ADR 0342 accepts) or at a fold.
 
@@ -607,15 +608,14 @@ export async function customersNamedIn(
   const own = new Set(searchTerms(ownName ?? ""));
   const words = searchTerms(nameWords(text).join(" ")).filter((w) => !own.has(w));
   if (!words.length) return { names: [], ids: [] };
-  // searchTerms leaves letters and digits only, so no FTS syntax gets through.
-  const match = `title : (${words.map((w) => `"${w}"`).join(" OR ")})`;
-  const hits = await sql<{ object_type: string; record_id: string; title: string }>`
-    SELECT d.object_type, d.record_id, d.title
-    FROM core_search
-    JOIN core_search_docs d ON d.id = core_search.rowid
-    WHERE core_search MATCH ${match} AND d.object_type IN ('person', 'organisation')
-    LIMIT 50
-  `.execute(db);
+  const hits = await searchDocs({
+    words: words.join(" "),
+    titleOnly: true,
+    prefix: false,
+    every: false,
+    objects: ["person", "organisation"],
+    limit: 50,
+  }).execute(db);
   const line = searchTerms(text).join(" ");
   const names = new Set<string>();
   const ids: string[] = [];
@@ -654,17 +654,26 @@ export async function memoryRefs(
   return [...new Set([...written, ...named.ids])];
 }
 
+/**
+ * The strings of a list as a row source with one text column, `value`, in one bound parameter
+ * (one parameter, whatever the count): `.selectFrom(textRows(refs).as("j"))`.
+ */
+export function textRows(values: readonly string[]) {
+  const json = JSON.stringify(values);
+  return sql<{ value: string }>`jsonb_array_elements_text(CAST(${json} AS jsonb))`;
+}
+
 /** Queues a line's refs. A line keeps refs it had: a team line's history still holds old text. */
 export function queueMemoryRefs(ctx: HandlerContext, id: string, refs: readonly string[]): void {
   if (!refs.length) return;
   ctx.write(
     ctx.db
       .insertInto("core_memory_refs")
-      .orIgnore()
+      .onConflict((oc) => oc.doNothing())
       .columns(["memory_id", "ref"])
       .expression(
         ctx.db
-          .selectFrom(sql<{ value: string }>`json_each(${JSON.stringify(refs)})`.as("j"))
+          .selectFrom(textRows(refs).as("j"))
           .select([sql<string>`${id}`.as("memory_id"), "j.value as ref"]),
       ),
   );
@@ -740,13 +749,10 @@ export async function queueEraseMemory(
           : []),
         ...(terms.length
           ? [
-              eb(
-                mentionsSql(
-                  terms,
-                  sql`text || ' ' || coalesce(condition, '') || ' ' || coalesce(history, '')`,
-                ),
-                "=",
-                sql<boolean>`1`,
+              // The JSON columns as text (jsonb on Postgres).
+              mentionsSql(
+                terms,
+                sql`text || ' ' || coalesce(CAST(condition AS text), '') || ' ' || coalesce(CAST(history AS text), '')`,
               ),
             ]
           : []),

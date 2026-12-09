@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
+import { e2ePort } from "./dev-database.ts";
 
-// The e2e suite runs against `vite dev`: both Workers, local D1 and the hello Workflow.
+// The e2e suite runs against `vite dev`: both Workers, the local Postgres and the hello Workflow.
+// dev-server.mjs builds a fresh schema for the run before the server starts (apps/app/dev-database.ts).
 // - `smoke` signs in through the UI itself, at desktop size.
 // - `desktop` (1280 px) runs every app spec signed in, from the storage state global-setup saves.
 // - `phone` (390 px) runs only the tests tagged `@phone`: `test("…", { tag: "@phone" }, …)`, on
@@ -9,7 +11,7 @@ import { defineConfig, devices } from "@playwright/test";
 //   drag or hover, a phone-only assertion), not by default. See CONTRIBUTING.md (End-to-end tests).
 //   A walkthrough or screen-check run (below) runs every test at phone width too.
 // CI splits the run across runners with `--shard=N/4` (.github/workflows/ci.yml).
-const PORT = Number(process.env.E2E_PORT ?? 5179);
+const PORT = e2ePort(process.env);
 const baseURL = `http://localhost:${PORT}`;
 const storageState = "e2e/.auth/user.json";
 // A recorded walkthrough (WALKTHROUGH=1, used by QA to show screen work): a video of every test, slowed so a

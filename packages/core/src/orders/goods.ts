@@ -20,7 +20,7 @@
 // `order.quote` runs the same rules and reports what the buyer has still to do (choose a delivery,
 // give an address) and what is not available, instead of refusing; everything else it refuses as
 // `order.start` would.
-import type { CoreDatabase } from "@composable-os/db";
+import { type CoreDatabase, flag } from "@composable-os/db";
 import { type DeliveryKind, SOLD_IN, type SoldIn } from "@composable-os/sdk";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -230,7 +230,13 @@ async function namedElsewhere(
     .execute()) as { kind: unknown; countries: unknown; active?: unknown }[];
   const named = new Set<string>();
   for (const row of rows) {
-    if (row.kind !== "post" || row.active === 0 || row.active === false) continue;
+    // An option with no `active` field is on; only one switched off is passed over.
+    if (
+      row.kind !== "post" ||
+      (row.active !== undefined && row.active !== null && !flag(row.active))
+    ) {
+      continue;
+    }
     for (const country of parseCountries(row.countries).countries) named.add(country);
   }
   return named;

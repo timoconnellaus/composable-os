@@ -124,17 +124,20 @@ async function claimTry(
     at.now.getTime() + (entry === "name" ? NAME_LOCK_MS : CODE_LOCK_MS),
   ).toISOString();
   // Every SET reads the row as it was.
-  const tries = sql`CASE WHEN window_started_at <= ${windowOpen} THEN 1 ELSE failures + 1 END`;
+  // Named by the table: Postgres's ON CONFLICT … DO UPDATE sees the row and `excluded` alike.
+  const tries = sql`CASE WHEN core_identify_lockout.window_started_at <= ${windowOpen} THEN 1 ELSE core_identify_lockout.failures + 1 END`;
   const { rows } = await sql<{ window_started_at: string; locked_until: string | null }>`
     INSERT INTO core_identify_lockout (device_id, entry, window_started_at, failures, locked_until)
     VALUES (${at.deviceId}, ${entry}, ${now}, 1, NULL)
     ON CONFLICT (device_id, entry) DO UPDATE SET
       locked_until = CASE
-        WHEN locked_until > ${now} THEN locked_until
+        WHEN core_identify_lockout.locked_until > ${now} THEN core_identify_lockout.locked_until
         WHEN ${tries} > ${limit} THEN ${until}
-        ELSE locked_until END,
+        ELSE core_identify_lockout.locked_until END,
       failures = ${tries},
-      window_started_at = CASE WHEN window_started_at <= ${windowOpen} THEN ${now} ELSE window_started_at END
+      window_started_at = CASE
+        WHEN core_identify_lockout.window_started_at <= ${windowOpen} THEN ${now}
+        ELSE core_identify_lockout.window_started_at END
     RETURNING window_started_at, locked_until`.execute(db);
   const row = rows[0];
   if (!row || (row.locked_until && row.locked_until > now)) return null;
@@ -148,7 +151,7 @@ async function refundTry(
   entry: "name" | "code",
   window: string,
 ): Promise<void> {
-  await sql`UPDATE core_identify_lockout SET failures = MAX(failures - 1, 0)
+  await sql`UPDATE core_identify_lockout SET failures = CASE WHEN failures > 0 THEN failures - 1 ELSE 0 END
     WHERE device_id = ${at.deviceId} AND entry = ${entry} AND window_started_at = ${window}`.execute(
     db,
   );

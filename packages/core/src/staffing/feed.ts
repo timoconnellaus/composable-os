@@ -158,7 +158,7 @@ export async function feedRevocations(
     ];
   }
   const guard = CompiledQuery.raw(
-    "INSERT INTO core_staff_guard (expected, actual) SELECT 1, count(*) FROM core_staff_feed WHERE account_id = ? AND tool IS ?",
+    "INSERT INTO core_staff_guard (expected, actual) SELECT 1, count(*) FROM core_staff_feed WHERE account_id = ? AND tool IS NOT DISTINCT FROM ?",
     [account, row.tool],
   );
   if (await mayHoldFeed(db, account, row.tool, after)) return [guard];
@@ -182,16 +182,25 @@ export async function feedAccessGuard(
     .where("deactivated_at", "is", null)
     .executeTakeFirst();
   return CompiledQuery.raw(
-    "INSERT INTO core_staff_guard (expected, actual) SELECT 1, count(*) FROM core_user WHERE id = ? AND deactivated_at IS NULL AND role IS ? AND pack_role IS ? AND granted_permissions IS ? AND support_grant_id IS ?",
+    "INSERT INTO core_staff_guard (expected, actual) SELECT 1, count(*) FROM core_user WHERE id = ? AND deactivated_at IS NULL AND role IS NOT DISTINCT FROM ? AND pack_role IS NOT DISTINCT FROM ? AND granted_permissions IS NOT DISTINCT FROM ? AND support_grant_id IS NOT DISTINCT FROM ?",
     [
       account,
       user?.role ?? "__gone__",
       user?.pack_role ?? null,
-      user?.granted_permissions ?? null,
+      // JSON (jsonb on Postgres, read back parsed): compared as its text, which Postgres reads as jsonb.
+      jsonText(user?.granted_permissions ?? null),
       user?.support_grant_id ?? null,
     ],
   );
 }
+
+/** A JSON column's value as JSON text (text already, or `jsonb` as the driver parsed it), or null. */
+const jsonText = (value: unknown): string | null =>
+  value === null || value === undefined
+    ? null
+    : typeof value === "string"
+      ? value
+      : JSON.stringify(value);
 
 /** The statement deleting `account`'s feed (its address then answers as a missing path). */
 export function revokeFeed(db: Kysely<CoreDatabase>, account: string): Compilable {

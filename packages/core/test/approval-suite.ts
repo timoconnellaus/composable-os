@@ -2,7 +2,6 @@
 // overlay, dependencies, approval, rejection cascades, conflicts and expiry. The suite runs once
 // for an MCP client and once for the in-app assistant (stage 7 AC 3, ADR 0200): the assistant's
 // writes follow the gate, change sets and simulation exactly as MCP's do.
-import { env } from "cloudflare:workers";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -15,6 +14,7 @@ import {
   type PendingApproval,
   PendingApprovalError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, setPreset, unique } from "./helpers.ts";
 
 export type AgentActor = "mcp" | "assistant";
@@ -60,11 +60,10 @@ export function approvalSuite(actor: AgentActor) {
       expect(p.simulated).toMatchObject({ id: p.provisionalIds[0], displayName: name });
       expect(p.message).toMatch(/NOT applied/);
 
-      const real = await env.DB.prepare(
+      const real = await rawSql.first<{ n: number }>(
         "SELECT COUNT(*) AS n FROM core_person WHERE display_name = ?",
-      )
-        .bind(name)
-        .first<{ n: number }>();
+        name,
+      );
       expect(real?.n).toBe(0);
 
       const set = await invoke("approval.get", { changeSetId: p.changeSetId }, human());
@@ -76,11 +75,10 @@ export function approvalSuite(actor: AgentActor) {
         risk: "write",
       });
       expect(set.actions[0]?.preview[0]?.diff.displayName).toEqual({ before: null, after: name });
-      const audit = await env.DB.prepare(
+      const audit = await rawSql.first(
         "SELECT gate_decision, outcome, pending_action_id FROM core_audit WHERE pending_action_id = ?",
-      )
-        .bind(p.actionId)
-        .first();
+        p.actionId,
+      );
       expect(audit).toMatchObject({ gate_decision: "review", outcome: "review" });
     });
 
@@ -236,13 +234,12 @@ export function approvalSuite(actor: AgentActor) {
       );
       expect(status.changeSets[0]?.actions.map((a) => a.status)).toEqual(["applied", "applied"]);
       // The applied audit row links back to the pending action.
-      const audit = await env.DB.prepare(
+      const audit = await rawSql.all(
         "SELECT outcome, actor, gate_decision FROM core_audit WHERE pending_action_id = ? ORDER BY at, id",
-      )
-        .bind(created.actionId)
-        .all();
-      expect(audit.results.map((r) => r.outcome)).toEqual(["review", "ok"]);
-      expect(audit.results[1]).toMatchObject({ actor });
+        created.actionId,
+      );
+      expect(audit.map((r) => r.outcome)).toEqual(["review", "ok"]);
+      expect(audit[1]).toMatchObject({ actor });
       // The session no longer sees a simulated copy.
       await expect(
         invoke("person.get", { id: provisional }, mcp(member, session)),

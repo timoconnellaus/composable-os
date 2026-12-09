@@ -5,9 +5,6 @@
 import type { DashboardDeclaration } from "@composable-os/sdk";
 
 const IN = (column: string) => `${column} >= :date_from AND ${column} < :date_to`;
-/** A week: the Monday it starts on. */
-const WEEK = (column: string) =>
-  `date(${column}, '-' || ((strftime('%w', ${column}) + 6) % 7) || ' days')`;
 
 export const training: DashboardDeclaration = {
   title: "Training",
@@ -85,7 +82,7 @@ WHERE s.kind = 'personal' AND s.state = 'done' AND ${IN("s.date")}`,
       description: "Clients with an active program and no set logged in the last 14 days.",
       sql: `SELECT count(DISTINCT a.person) AS value FROM rec_x_programs_assignment a
 WHERE a.kind = 'personal' AND a.state = 'active' AND NOT EXISTS (
-  SELECT 1 FROM rec_x_programs_log l WHERE l.person = a.person AND l.date >= date(:today, '-14 days'))`,
+  SELECT 1 FROM rec_x_programs_log l WHERE l.person = a.person AND l.date >= CAST(:today AS date) - 14)`,
       mapping: { value: "value" },
       options: { compare: false },
       layout: { w: 3, h: 1 },
@@ -95,11 +92,11 @@ WHERE a.kind = 'personal' AND a.state = 'active' AND NOT EXISTS (
       type: "bar",
       title: "Planned and done, by week",
       description: "Clients' own sessions per week of the period: planned, done and skipped.",
-      sql: `SELECT ${WEEK("s.date")} AS week, count(*) AS planned,
+      sql: `SELECT to_char(date_trunc('week', s.date), 'YYYY-MM-DD') AS week, count(*) AS planned,
   sum(CASE WHEN s.state = 'done' THEN 1 ELSE 0 END) AS done,
   sum(CASE WHEN s.state = 'skipped' THEN 1 ELSE 0 END) AS skipped
-FROM rec_x_programs_session s WHERE s.kind = 'personal' AND ${IN("s.date")}
-GROUP BY week ORDER BY week`,
+FROM rec_x_programs_session s WHERE s.kind = 'personal' AND s.date >= :date_from AND s.date < :date_to
+GROUP BY date_trunc('week', s.date) ORDER BY week`,
       mapping: { x: "week", y: ["planned", "done", "skipped"] },
       layout: { w: 6, h: 2 },
     },
@@ -108,8 +105,9 @@ GROUP BY week ORDER BY week`,
       type: "line",
       title: "Sets logged by week",
       description: "Sets logged per week of the period, by their session's date.",
-      sql: `SELECT ${WEEK("l.date")} AS week, count(*) AS sets
-FROM rec_x_programs_log l WHERE ${IN("l.date")} GROUP BY week ORDER BY week`,
+      sql: `SELECT to_char(date_trunc('week', l.date), 'YYYY-MM-DD') AS week, count(*) AS sets
+FROM rec_x_programs_log l WHERE l.date >= :date_from AND l.date < :date_to
+GROUP BY date_trunc('week', l.date) ORDER BY week`,
       mapping: { x: "week", y: ["sets"] },
       layout: { w: 6, h: 2 },
     },
@@ -144,7 +142,7 @@ WHERE ${IN("l.date")} GROUP BY e.id, e.name ORDER BY value DESC, label LIMIT 10`
   (SELECT max(l.date) FROM rec_x_programs_log l WHERE l.person = a.person) AS last_logged
 FROM rec_x_programs_assignment a JOIN rec_person p ON p.id = a.person
 WHERE a.kind = 'personal' AND a.state = 'active' AND NOT EXISTS (
-  SELECT 1 FROM rec_x_programs_log l WHERE l.person = a.person AND l.date >= date(:today, '-14 days'))
+  SELECT 1 FROM rec_x_programs_log l WHERE l.person = a.person AND l.date >= CAST(:today AS date) - 14)
 ORDER BY last_logged, client LIMIT 50`,
       mapping: { columns: ["client", "program", "last_logged"] },
       clickThrough: { object: "person", filter: { field: "id", op: "eq", value: { $row: "id" } } },

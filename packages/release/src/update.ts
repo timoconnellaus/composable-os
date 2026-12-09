@@ -2,30 +2,21 @@
 // `cos upgrade` so both do exactly the same thing:
 //
 //   1. pause automations          (AutomationControl: the automations kill switch)
-//   2. take a D1 Time Travel bookmark
-//   3. apply core migrations
-//   4. create resources the new release adds (and the AI Gateway, ADR 0180), then switch all
+//   2. apply core migrations      (the deployment's database: every pending one in one transaction)
+//   3. create resources the new release adds (and the AI Gateway, ADR 0180), then switch all
 //      Workers together
-//   5. smoke check the new version
-//   6. resume automations
+//   4. smoke check the new version
+//   5. resume automations
 //
-// A failure in 3 restores the bookmark (no Worker has changed yet). A failure in 4 or 5
-// redeploys the previous release's bundle and restores the bookmark. Automations are resumed
-// whatever happens.
-//
-// Restoring the bookmark rewinds the whole database, including any record of this update kept
-// there, so callers re-record the run in `onStep("restored")`.
+// Before an upgrade the operator takes the provider's backup (a Neon branch or snapshot), and the
+// update refuses to start unless the caller says one was taken (`backupTaken`, stage 67 step 12).
+// A failure in 2 leaves the schema as it was; a failure in 3 or 4 redeploys the previous release's
+// Workers and leaves the schema migrated (the new release's migrations stay: undoing them is a
+// restore of that backup, by the operator). Automations are resumed whatever happens.
 import type { ReleaseBundle } from "./bundle.ts";
 import type { CloudflareClient } from "./cloudflare.ts";
-import {
-  applyBundleMigrations,
-  assertSameProduct,
-  type DeploymentState,
-  deployWorkers,
-  type Log,
-  type MigrationRunner,
-  writeDeploymentState,
-} from "./deploy.ts";
+import type { DeploymentDatabase } from "./database.ts";
+import { assertSameProduct, type DeploymentState, deployWorkers, type Log } from "./deploy.ts";
 import {
   mergeSecrets,
   provisionAiGateway,
@@ -48,7 +39,7 @@ export const noAutomationControl: AutomationControl = {
 /** Stage 5's admin kill switch (core_settings, JSON boolean, migration 0130). */
 export const KILL_SWITCH_SETTING = "automations_kill_switch";
 
-/** Where the kill switch is read and written: D1 directly (the app) or over the REST API (CLI). */
+/** Where the kill switch is read and written: the deployment's database. */
 export interface KillSwitchStore {
   /** The current value; false when unset. */
   read(): Promise<boolean>;
@@ -59,8 +50,7 @@ export interface KillSwitchStore {
  * Pauses automations with Stage 5's kill switch, reversibly: pause turns it on and remembers
  * whether it was already on; resume turns it off only if pause turned it on. So a switch an
  * admin had flipped before the update stays on afterwards. Resume runs after the smoke check,
- * and after a rollback too (a Time Travel restore brings back the "on" taken after pause, which
- * resume then turns off).
+ * and after a rollback too.
  */
 export function killSwitchControl(store: KillSwitchStore): AutomationControl {
   let turnedOn = false;
@@ -78,75 +68,42 @@ export function killSwitchControl(store: KillSwitchStore): AutomationControl {
   };
 }
 
-/** The kill switch over the D1 REST API, for `cos upgrade` and `cos rollback`. */
-export function apiKillSwitchStore(
-  api: CloudflareClient,
-  accountId: string,
-  databaseId: string,
-): KillSwitchStore {
-  return {
-    async read() {
-      try {
-        const [first] = await api.queryD1<{ value: string }>(
-          accountId,
-          databaseId,
-          "SELECT value FROM core_settings WHERE key = ?",
-          [KILL_SWITCH_SETTING],
-        );
-        const row = first?.results[0];
-        return row ? JSON.parse(row.value) === true : false;
-      } catch {
-        // No core_settings yet (a database older than any automation): nothing runs to pause.
-        return true;
-      }
-    },
-    async write(on) {
-      const now = new Date().toISOString();
-      await api.queryD1(
-        accountId,
-        databaseId,
-        "INSERT INTO core_settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-        [KILL_SWITCH_SETTING, JSON.stringify(on), now],
-      );
-    },
-  };
-}
-
-export type UpdateStep =
-  | "pause"
-  | "bookmark"
-  | "migrate"
-  | "switch"
-  | "smoke"
-  | "resume"
-  | "rollback"
-  | "restored"
-  | "done";
+export type UpdateStep = "pause" | "migrate" | "switch" | "smoke" | "resume" | "rollback" | "done";
 
 export interface UpdateOutcome {
   status: "succeeded" | "rolled_back" | "failed";
   from: string;
   to: string;
-  bookmark: string | null;
   migrations: string[];
   error?: string;
   /** Set when even the rollback failed: the deployment needs an operator. */
   rollbackError?: string;
+  /**
+   * After a rollback: what became of the database (its migrations rolled back with their
+   * transaction, or applied and kept until the operator restores the backup).
+   */
+  databaseNote?: string;
 }
+
+/** Refused before anything changes: an upgrade needs the provider's backup first. */
+export const BACKUP_NEEDED =
+  "Take a backup of the database with its provider first (a Neon branch or snapshot, an RDS snapshot), then confirm it was taken: an upgrade has no bookmark to restore.";
 
 export interface UpdateInput {
   api: CloudflareClient;
   state: DeploymentState;
-  databaseId: string;
   target: ReleaseBundle;
   targetDigest?: string;
   /** The installed release's bundle, for rolling back after a failed switch. */
   previous: () => Promise<ReleaseBundle | null>;
-  migrations: MigrationRunner;
+  /** Where the deployment's records are: its migrations and state. */
+  database: DeploymentDatabase;
+  /** The caller confirms the provider's backup was taken before this update. */
+  backupTaken?: boolean;
   automations?: AutomationControl;
   /** Throws when the new version is not healthy. */
   smoke: (hostname: string, version: string) => Promise<void>;
-  /** Called as each step starts (and with "restored" after a restore). */
+  /** Called as each step starts. */
   onStep?: (step: UpdateStep, outcome?: Partial<UpdateOutcome>) => Promise<void> | void;
   secrets?: Record<string, Record<string, string>>;
   log?: Log;
@@ -155,14 +112,14 @@ export interface UpdateInput {
 export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
   const log = input.log ?? (() => {});
   const automations = input.automations ?? noAutomationControl;
-  const { api, databaseId, target } = input;
+  const { api, target, database } = input;
   const state = input.state;
   assertSameProduct(state, target.manifest.product);
+  if (input.backupTaken !== true) throw new Error(BACKUP_NEEDED);
   const outcome: UpdateOutcome = {
     status: "failed",
     from: state.version,
     to: target.manifest.version,
-    bookmark: null,
     migrations: [],
   };
   const step = async (name: UpdateStep) => {
@@ -175,11 +132,10 @@ export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
     await step("pause");
     await automations.pause();
 
-    await step("bookmark");
-    outcome.bookmark = await api.d1Bookmark(state.accountId, databaseId);
-
+    // Ready (idempotent) and migrated in one transaction.
     await step("migrate");
-    outcome.migrations = await applyBundleMigrations(target, input.migrations, log);
+    await database.prepare(target, log);
+    outcome.migrations = await database.migrate(target, log);
     phase = "migrated";
 
     await step("switch");
@@ -226,31 +182,34 @@ export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
       ...(input.targetDigest ? { bundleDigest: input.targetDigest } : {}),
       updatedAt: new Date().toISOString(),
     };
-    await writeDeploymentState(api, databaseId, next);
+    await database.writeState(next);
     outcome.status = "succeeded";
     // A gateway token this update replaced (ADR 0330) is deleted only now that the new one is live.
     await retireGatewayToken(api, state.accountId, gateway.retiredTokenId, log);
   } catch (error) {
     outcome.error = (error as Error).message;
     log(`update failed: ${outcome.error}`);
-    if (outcome.bookmark) {
-      await step("rollback");
-      try {
-        if (phase === "switched" || phase === "migrated") {
-          const previous = await input.previous();
-          if (previous) {
-            await deployWorkers({ api, bundle: previous, state, secrets: {}, log });
-          } else if (phase === "switched") {
-            throw new Error("the previous release's bundle is not available to redeploy");
-          }
+    // The previous Workers again; the database as the failure left it.
+    await step("rollback");
+    try {
+      if (phase === "switched" || phase === "migrated") {
+        const previous = await input.previous();
+        if (previous) {
+          await deployWorkers({ api, bundle: previous, state, secrets: {}, log });
+        } else if (phase === "switched") {
+          throw new Error("the previous release's bundle is not available to redeploy");
         }
-        await api.d1Restore(state.accountId, databaseId, outcome.bookmark);
-        outcome.status = "rolled_back";
-        await input.onStep?.("restored", outcome);
-      } catch (rollbackError) {
-        outcome.rollbackError = (rollbackError as Error).message;
-        log(`rollback failed: ${outcome.rollbackError}`);
       }
+      outcome.status = "rolled_back";
+      outcome.databaseNote =
+        phase === "before"
+          ? "The database is as it was: the migrations rolled back with their transaction."
+          : outcome.migrations.length
+            ? `The database keeps this update's migrations (${outcome.migrations.join(", ")}); to undo them, restore the backup taken before the update.`
+            : "The database is as it was: the update applied no migration.";
+    } catch (rollbackError) {
+      outcome.rollbackError = (rollbackError as Error).message;
+      log(`rollback failed: ${outcome.rollbackError}`);
     }
   } finally {
     try {
@@ -264,18 +223,31 @@ export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
   return outcome;
 }
 
-/** Admin rollback: redeploy the previous release and restore the bookmark taken before the update. */
+/** Admin rollback: redeploy the previous release; the database is restored by the operator. */
 export async function runRollback(input: {
   api: CloudflareClient;
   state: DeploymentState;
-  databaseId: string;
   previous: ReleaseBundle;
   previousDigest?: string;
-  bookmark: string | null;
+  /** Where the state is written. */
+  database: DeploymentDatabase;
+  /**
+   * When the update being rolled back applied migrations: the operator confirms the
+   * database was restored from the backup taken before it (the previous release's Workers would
+   * otherwise run on a schema newer than theirs).
+   */
+  databaseRestored?: boolean;
+  /** The migrations the update being rolled back applied (its run's record), if known. */
+  updateMigrations?: string[];
   automations?: AutomationControl;
   log?: Log;
-}): Promise<{ version: string; restoredBookmark: string | null }> {
+}): Promise<{ version: string }> {
   assertSameProduct(input.state, input.previous.manifest.product);
+  if (input.updateMigrations?.length && input.databaseRestored !== true) {
+    throw new Error(
+      `The update applied migrations (${input.updateMigrations.join(", ")}). Restore the database from the backup taken before it with its provider, then confirm it was restored: a rollback redeploys the previous release and restores no data.`,
+    );
+  }
   const automations = input.automations ?? noAutomationControl;
   const log = input.log ?? (() => {});
   await automations.pause();
@@ -288,20 +260,17 @@ export async function runRollback(input: {
       secrets: {},
       log,
     });
-    if (input.bookmark) {
-      log("restoring the database bookmark…");
-      await input.api.d1Restore(input.state.accountId, input.databaseId, input.bookmark);
-    }
-    await writeDeploymentState(input.api, input.databaseId, {
+    const rolledBack: DeploymentState = {
       ...input.state,
       version: input.previous.manifest.version,
       ...(input.previousDigest ? { bundleDigest: input.previousDigest } : {}),
       updatedAt: new Date().toISOString(),
-    });
+    };
+    await input.database.writeState(rolledBack);
   } finally {
     await automations.resume();
   }
-  return { version: input.previous.manifest.version, restoredBookmark: input.bookmark };
+  return { version: input.previous.manifest.version };
 }
 
 /**

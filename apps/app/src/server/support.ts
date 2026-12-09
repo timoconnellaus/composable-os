@@ -20,7 +20,7 @@ import {
   supportUserEmail,
   supportUserName,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 
 export const SUPPORT_ENTER_PATH = "/support/enter";
 export const SUPPORT_EXIT_PATH = "/support/exit";
@@ -32,7 +32,7 @@ export const SUPPORT_TOKEN_MAX_LIFETIME = 600;
 const CLOCK_SKEW = 60;
 
 export interface SupportEnv {
-  DB: D1Database;
+  DB: CrmDb;
   BETTER_AUTH_SECRET?: string;
   /** Set in a client's environment on a host of many clients (ADR 0616). */
   COS_CLIENT_ID?: string;
@@ -237,7 +237,7 @@ export async function supportPrincipal(
     Math.floor(now / 1000),
   );
   if (!grantId) return null;
-  const grant = await loadSupportGrant(createCrmDb(env.DB).query, grantId);
+  const grant = await loadSupportGrant(env.DB.query, grantId);
   if (!grant?.user_id || !isGrantActive(grant, now)) return null;
   return principalFor(grant);
 }
@@ -281,7 +281,7 @@ export async function handleSupportRoute(
   if (!checked.ok) return refuse(checked.reason);
   const { claims } = checked;
 
-  const db = createCrmDb(env.DB);
+  const db = env.DB;
   const grant = await loadSupportGrant(db.query, claims.sub);
   if (!grant) return refuse("unknown grant");
   if (!grant.user_id || !isGrantActive(grant, now)) return refuse(`grant is ${grant.status}`);

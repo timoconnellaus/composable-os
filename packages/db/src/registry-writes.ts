@@ -1,6 +1,6 @@
 // The operator's writes to the registry (stage 66 step 7, ADR 0618): what `cos client add`, the
-// update, `export`, `import`, `remove`, `pause` and `resume` change, over any `D1Database` (the
-// registry's binding in a test, or D1's REST API from `cos`, packages/release `d1OverRest`).
+// update, `export`, `import`, `remove`, `pause` and `resume` change, over any `RegistryStatements` (the
+// registry's binding in a test, or the Postgres registry from `cos`).
 //
 // Exported as `@composable-os/db/registry-writes`, never from `@composable-os/db`: packages/core
 // and the packs cannot name `@composable-os/db/registry*` (registry-unreachable), and no Worker of
@@ -24,6 +24,7 @@ import {
   parseFirstAdmin,
   validateClientId,
 } from "./registry.ts";
+import type { RegistryStatements } from "./registry-statements.ts";
 
 /** Where a client's database is created the first time it is reached (a Durable Object hint). */
 export const CLIENT_LOCATION_HINTS = [
@@ -49,8 +50,11 @@ export interface NewClient {
   imported?: boolean;
   /**
    * Its hostnames. Each is verified, and its surface's address, unless `verified: false`: a
-   * client's own domain (a web hostname) is written unverified and verified only once Cloudflare
-   * reports its custom hostname active (stage 66 step 8, `verifyHostname`).
+   * hostname on the client's own domain (its web hostname, and a staff or desk hostname there,
+   * stage 67 step 13) is written unverified and verified only once Cloudflare reports its custom
+   * hostname active (stage 66 step 8, `verifyHostname`, `promoteHostname`). A surface has at most
+   * one verified hostname here and at most one unverified one: a staff hostname on the client's
+   * own domain is added beside the verified one on the fleet's, its fallback until it is verified.
    */
   hostnames: { hostname: string; surface: HostnameSurface; verified?: boolean }[];
   /** Deploy-time settings by env name (`CLIENT_SETTINGS`). */
@@ -93,7 +97,8 @@ export function newClientProblems(
     : null;
   const seen = new Set<string>();
   const surfaces = new Set<string>();
-  for (const { hostname, surface } of client.hostnames) {
+  const pending = new Set<string>();
+  for (const { hostname, surface, verified } of client.hostnames) {
     const canonical = canonicalHostname(hostname);
     if (canonical !== hostname) problems.push(`${hostname} is not a canonical hostname`);
     if (!HOSTNAME_SURFACES.includes(surface)) {
@@ -103,17 +108,22 @@ export function newClientProblems(
       problems.push(`${hostname} is the deployment's callback hostname, no client's`);
     }
     if (seen.has(hostname)) problems.push(`${hostname} is named twice`);
-    if (surfaces.has(surface)) problems.push(`two ${surface} hostnames: name one`);
+    const counted = verified === false ? pending : surfaces;
+    if (counted.has(surface)) {
+      problems.push(`two ${verified === false ? "unverified " : ""}${surface} hostnames: name one`);
+    }
     seen.add(hostname);
-    surfaces.add(surface);
+    counted.add(surface);
   }
   if (!surfaces.has("staff")) problems.push("a client needs a staff hostname");
   // The operator's settings only, each checked (stage 66 step 9): the same list and checks as a
   // running client's (`setClientSetting`).
   const ownHostnames = client.hostnames.map((h) => h.hostname);
+  const appHostnames = client.hostnames.filter((h) => h.surface !== "web").map((h) => h.hostname);
   for (const [name, value] of Object.entries(client.settings ?? {})) {
     const problem = operatorSettingProblem(name, value, {
       ownHostnames,
+      appHostnames,
       fleetDomain: deployment.fleetDomain ?? null,
       ...(deployment.products ? { products: deployment.products } : {}),
     });
@@ -124,7 +134,7 @@ export function newClientProblems(
 
 /** A client's row as the operator reads it: the reader's record and its status. */
 export async function readClient(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
 ): Promise<(ClientRecord & { status: ClientStatus }) | null> {
   const row = await registry
@@ -159,7 +169,7 @@ export async function readClient(
 
 /** Every client of the registry, with its status, in id order. */
 export async function listClients(
-  registry: D1Database,
+  registry: RegistryStatements,
 ): Promise<(ClientRecord & { status: ClientStatus })[]> {
   const { results } = await registry
     .prepare("SELECT id FROM registry_clients ORDER BY id")
@@ -174,7 +184,7 @@ export async function listClients(
 }
 
 /** Whether `id` was a client once and was removed: never used again (migration 0794). */
-export async function wasRemoved(registry: D1Database, id: string): Promise<boolean> {
+export async function wasRemoved(registry: RegistryStatements, id: string): Promise<boolean> {
   const row = await registry
     .prepare("SELECT 1 AS one FROM registry_removed_clients WHERE id = ?")
     .bind(id)
@@ -184,7 +194,7 @@ export async function wasRemoved(registry: D1Database, id: string): Promise<bool
 
 /** Hostnames of `hostnames` the registry already holds, with the client that holds each. */
 export async function hostnamesTaken(
-  registry: D1Database,
+  registry: RegistryStatements,
   hostnames: string[],
 ): Promise<{ hostname: string; client: string }[]> {
   const out: { hostname: string; client: string }[] = [];
@@ -205,7 +215,7 @@ export async function hostnamesTaken(
  * writes its secret generation itself and refuses a removed id (migrations 0792 to 0794).
  */
 export async function addClientRows(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: NewClient,
   /** The fleet's registrable domain: a setting that needs it is refused without it (S-R1). */
   deployment: { fleetDomain?: string | null; products?: readonly string[] } = {},
@@ -247,7 +257,7 @@ export async function addClientRows(
  * the host compares with its code (`isSchemaBehind`).
  */
 export async function recordSchemaVersion(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   version: number | null,
 ): Promise<void> {
@@ -267,7 +277,7 @@ export async function recordSchemaVersion(
  * it changed: false when the client is not in one of `from`, or not there at all.
  */
 export async function setClientStatus(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   status: ClientStatus,
   from?: readonly ClientStatus[],
@@ -293,13 +303,25 @@ export async function setClientStatus(
   return after?.status === status;
 }
 
-/** A client's verified hostnames: what a setting may name as the client's own. */
-async function hostnamesOf(registry: D1Database, client: ClientId): Promise<string[]> {
+/**
+ * A client's hostnames as a setting is checked against them: its verified ones (what a setting
+ * may name as the client's own) and every one cos-app serves, verified or not (staff, desk and
+ * preview: never an allowed origin, stage 67 step 13).
+ */
+async function hostnamesOf(
+  registry: RegistryStatements,
+  client: ClientId,
+): Promise<{ ownHostnames: string[]; appHostnames: string[] }> {
   const { results } = await registry
-    .prepare("SELECT hostname FROM registry_hostnames WHERE client = ? AND verified = 1")
+    .prepare("SELECT hostname, surface, verified FROM registry_hostnames WHERE client = ?")
     .bind(client)
-    .all<{ hostname: string }>();
-  return results.map((r) => r.hostname);
+    .all<{ hostname: string; surface: string; verified: number | boolean }>();
+  return {
+    ownHostnames: results
+      .filter((r) => r.verified === true || Number(r.verified) === 1)
+      .map((r) => r.hostname),
+    appHostnames: results.filter((r) => r.surface !== "web").map((r) => r.hostname),
+  };
 }
 
 /**
@@ -309,7 +331,7 @@ async function hostnamesOf(registry: D1Database, client: ClientId): Promise<stri
  * `setFirstAdmin`. `fleetDomain` is the fleet's registrable domain, for the checks of origins.
  */
 export async function setClientSetting(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   name: string,
   value: string | null,
@@ -317,7 +339,9 @@ export async function setClientSetting(
 ): Promise<void> {
   const client = validateClientId(id);
   const problem = operatorSettingProblem(name, value, {
-    ownHostnames: value === null ? [] : await hostnamesOf(registry, client),
+    ...(value === null
+      ? { ownHostnames: [], appHostnames: [] }
+      : await hostnamesOf(registry, client)),
     fleetDomain: deployment.fleetDomain ?? null,
     ...(deployment.products ? { products: deployment.products } : {}),
   });
@@ -332,7 +356,7 @@ export async function setClientSetting(
  * `cos client product set` calls it once it has shown that nothing the client sees changes.
  */
 export async function setClientProduct(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   product: string,
   additions: readonly string[],
@@ -375,7 +399,7 @@ export async function setClientProduct(
  * `cos client add --admin` and `cos client first-admin`. A value that does not read is refused.
  */
 export async function setFirstAdmin(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   value: string,
 ): Promise<void> {
@@ -384,7 +408,7 @@ export async function setFirstAdmin(
 }
 
 async function writeSetting(
-  registry: D1Database,
+  registry: RegistryStatements,
   client: ClientId,
   name: string,
   value: string | null,
@@ -410,7 +434,7 @@ async function writeSetting(
  * DELETE trigger keeps its id in `registry_removed_clients` for good (migration 0794). The host
  * stops serving it within `REGISTRY_REFRESH_MS`.
  */
-export async function removeClientRows(registry: D1Database, id: ClientId): Promise<void> {
+export async function removeClientRows(registry: RegistryStatements, id: ClientId): Promise<void> {
   const client = validateClientId(id);
   await registry.batch(
     [
@@ -434,7 +458,10 @@ export interface HostnameRow {
 }
 
 /** A client's hostnames, verified or not, in hostname order. */
-export async function listHostnames(registry: D1Database, id: ClientId): Promise<HostnameRow[]> {
+export async function listHostnames(
+  registry: RegistryStatements,
+  id: ClientId,
+): Promise<HostnameRow[]> {
   const { results } = await registry
     .prepare(
       "SELECT hostname, surface, verified, is_primary, custom_hostname_id FROM registry_hostnames WHERE client = ? ORDER BY hostname",
@@ -461,7 +488,7 @@ export async function listHostnames(registry: D1Database, id: ClientId): Promise
  * what makes it this deployment's, so no other deployment's on the same zone is ever acted on.
  */
 export async function recordCustomHostnameId(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   hostname: string,
   customHostnameId: string,
@@ -480,7 +507,7 @@ export async function recordCustomHostnameId(
  * client's), or when it is the deployment's callback hostname.
  */
 export async function addHostname(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   hostname: string,
   surface: HostnameSurface,
@@ -506,7 +533,7 @@ export async function addHostname(
   }
   await registry
     .prepare(
-      "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, ?, 0, 0)",
+      "INSERT INTO registry_hostnames (hostname, client, surface, verified, is_primary) VALUES (?, ?, ?, FALSE, FALSE)",
     )
     .bind(hostname, client, surface)
     .run();
@@ -518,7 +545,7 @@ export async function addHostname(
  * hostname and certificate active.
  */
 export async function verifyHostname(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
   hostname: string,
 ): Promise<void> {
@@ -530,32 +557,75 @@ export async function verifyHostname(
   if (!row) throw new RangeError(`${hostname} is not ${client}'s`);
   await registry.batch([
     registry
-      .prepare("UPDATE registry_hostnames SET verified = 1 WHERE hostname = ? AND client = ?")
+      .prepare("UPDATE registry_hostnames SET verified = TRUE WHERE hostname = ? AND client = ?")
       .bind(hostname, client),
     registry
       .prepare(
-        "UPDATE registry_hostnames SET is_primary = 1 WHERE hostname = ? AND client = ? AND NOT EXISTS (SELECT 1 FROM registry_hostnames WHERE client = ? AND surface = ? AND is_primary = 1)",
+        "UPDATE registry_hostnames SET is_primary = TRUE WHERE hostname = ? AND client = ? AND NOT EXISTS (SELECT 1 FROM registry_hostnames WHERE client = ? AND surface = ? AND is_primary = TRUE)",
       )
       .bind(hostname, client, client, row.surface),
   ]);
 }
 
 /**
- * Removes a client's hostname (its mark first: only a verified hostname may be marked). A
- * client's staff hostname is never removed this way: a client needs one.
+ * Makes a client's hostname verified and its surface's address, in one batch: the mark taken off
+ * the surface's other hostnames first (one marked a surface, migration 0791). For a staff or desk
+ * hostname on the client's own domain once Cloudflare reports it active (stage 67 step 13): it
+ * takes over from the one on the fleet's domain at once, since a passkey is bound to the hostname
+ * it is made on and the sign-in mail and links must name the one that stays.
  */
-export async function removeHostname(
-  registry: D1Database,
+export async function promoteHostname(
+  registry: RegistryStatements,
   id: ClientId,
   hostname: string,
-): Promise<boolean> {
+): Promise<void> {
   const client = validateClientId(id);
   const row = await registry
     .prepare("SELECT surface FROM registry_hostnames WHERE hostname = ? AND client = ?")
     .bind(hostname, client)
     .first<{ surface: string }>();
+  if (!row) throw new RangeError(`${hostname} is not ${client}'s`);
+  await registry.batch([
+    registry
+      .prepare(
+        "UPDATE registry_hostnames SET is_primary = FALSE WHERE client = ? AND surface = ? AND hostname <> ?",
+      )
+      .bind(client, row.surface, hostname),
+    registry
+      .prepare(
+        "UPDATE registry_hostnames SET verified = TRUE, is_primary = TRUE WHERE hostname = ? AND client = ?",
+      )
+      .bind(hostname, client),
+  ]);
+}
+
+/**
+ * Removes a client's hostname (its mark first: only a verified hostname may be marked). A
+ * client's staff address is never removed this way: a client needs one. A staff hostname that is
+ * not its address goes when another is (an unverified one on the client's own domain, or the
+ * fleet's one it took over from, stage 67 step 13).
+ */
+export async function removeHostname(
+  registry: RegistryStatements,
+  id: ClientId,
+  hostname: string,
+): Promise<boolean> {
+  const client = validateClientId(id);
+  const row = await registry
+    .prepare("SELECT surface, is_primary FROM registry_hostnames WHERE hostname = ? AND client = ?")
+    .bind(hostname, client)
+    .first<{ surface: string; is_primary: number | boolean }>();
   if (!row) return false;
-  if (row.surface === "staff") throw new RangeError("a client's staff hostname stays");
+  if (row.surface === "staff") {
+    const marked = row.is_primary === true || Number(row.is_primary) === 1;
+    const other = await registry
+      .prepare(
+        "SELECT hostname FROM registry_hostnames WHERE client = ? AND surface = 'staff' AND is_primary = TRUE AND hostname <> ?",
+      )
+      .bind(client, hostname)
+      .first<{ hostname: string }>();
+    if (marked || !other) throw new RangeError("a client's staff hostname stays");
+  }
   await registry
     .prepare("DELETE FROM registry_hostnames WHERE hostname = ? AND client = ?")
     .bind(hostname, client)
@@ -583,7 +653,7 @@ function operationId(): string {
 
 /** The unfinished run of `kind` for `client` (null: an update), or null when there is none. */
 export async function unfinishedOperation<S>(
-  registry: D1Database,
+  registry: RegistryStatements,
   kind: OperationKind,
   client: string | null,
 ): Promise<Operation<S> | null> {
@@ -604,14 +674,15 @@ export async function unfinishedOperation<S>(
     id: row.id,
     kind: row.kind,
     client: row.client,
-    state: JSON.parse(row.state) as S,
+    // Parsed already (`jsonb`), or text from an older reader.
+    state: (typeof row.state === "string" ? JSON.parse(row.state) : row.state) as S,
     startedAt: row.started_at,
   };
 }
 
 /** Every unfinished run, of any kind: what `cos client list` shows. */
 export async function unfinishedOperations(
-  registry: D1Database,
+  registry: RegistryStatements,
 ): Promise<{ id: string; kind: OperationKind; client: string | null; startedAt: string }[]> {
   const { results } = await registry
     .prepare(
@@ -628,7 +699,7 @@ export async function unfinishedOperations(
 
 /** Starts a run; refused (the unique index) while another run of the kind for it is unfinished. */
 export async function beginOperation<S>(
-  registry: D1Database,
+  registry: RegistryStatements,
   kind: OperationKind,
   client: string | null,
   state: S,
@@ -642,7 +713,11 @@ export async function beginOperation<S>(
 }
 
 /** Records where a run has got to. */
-export async function saveOperation<S>(registry: D1Database, id: string, state: S): Promise<void> {
+export async function saveOperation<S>(
+  registry: RegistryStatements,
+  id: string,
+  state: S,
+): Promise<void> {
   await registry
     .prepare(
       "UPDATE registry_operations SET state = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND finished_at IS NULL",
@@ -653,7 +728,7 @@ export async function saveOperation<S>(registry: D1Database, id: string, state: 
 
 /** Ends a run, with its outcome and its last state. */
 export async function finishOperation<S>(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: string,
   outcome: OperationOutcome,
   state: S,
@@ -680,7 +755,7 @@ export interface OperatorSessionHeld {
  * choice, when a command was killed). The run that holds it renews it with the same call.
  */
 export async function takeOperatorSession(
-  registry: D1Database,
+  registry: RegistryStatements,
   holder: string,
   command: string,
   ttlMs: number,
@@ -691,9 +766,9 @@ export async function takeOperatorSession(
     .prepare(
       `INSERT INTO registry_operator_session (id, holder, command, until) VALUES ('operator', ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET holder = excluded.holder, command = excluded.command, until = excluded.until
-       WHERE registry_operator_session.holder = excluded.holder OR registry_operator_session.until < ? OR ? = 1`,
+       WHERE registry_operator_session.holder = excluded.holder OR registry_operator_session.until < ? OR ? = TRUE`,
     )
-    .bind(holder, command, now + ttlMs, now, options.takeOver ? 1 : 0)
+    .bind(holder, command, now + ttlMs, now, options.takeOver === true)
     .run();
   const row = await registry
     .prepare("SELECT holder, command, until FROM registry_operator_session WHERE id = 'operator'")
@@ -706,7 +781,10 @@ export async function takeOperatorSession(
 }
 
 /** Whether `holder` holds the operator's Worker now. */
-export async function holdsOperatorSession(registry: D1Database, holder: string): Promise<boolean> {
+export async function holdsOperatorSession(
+  registry: RegistryStatements,
+  holder: string,
+): Promise<boolean> {
   const row = await registry
     .prepare("SELECT holder FROM registry_operator_session WHERE id = 'operator'")
     .first<{ holder: string }>();
@@ -714,7 +792,10 @@ export async function holdsOperatorSession(registry: D1Database, holder: string)
 }
 
 /** Gives the operator's Worker back, if `holder` still holds it. */
-export async function releaseOperatorSession(registry: D1Database, holder: string): Promise<void> {
+export async function releaseOperatorSession(
+  registry: RegistryStatements,
+  holder: string,
+): Promise<void> {
   await registry
     .prepare("DELETE FROM registry_operator_session WHERE id = 'operator' AND holder = ?")
     .bind(holder)
@@ -725,7 +806,7 @@ export async function releaseOperatorSession(registry: D1Database, holder: strin
 
 /** A client's own settings rows, by name (none: every setting inherited or empty). */
 export async function readClientSettings(
-  registry: D1Database,
+  registry: RegistryStatements,
   id: ClientId,
 ): Promise<Record<string, string>> {
   const { results } = await registry
@@ -736,10 +817,13 @@ export async function readClientSettings(
 }
 
 /** A client's staff hostname: its marked verified one, else any verified one, else null. */
-export async function staffHostnameOf(registry: D1Database, id: ClientId): Promise<string | null> {
+export async function staffHostnameOf(
+  registry: RegistryStatements,
+  id: ClientId,
+): Promise<string | null> {
   const row = await registry
     .prepare(
-      "SELECT hostname FROM registry_hostnames WHERE client = ? AND surface = 'staff' AND verified = 1 ORDER BY is_primary DESC, hostname LIMIT 1",
+      "SELECT hostname FROM registry_hostnames WHERE client = ? AND surface = 'staff' AND verified = TRUE ORDER BY is_primary DESC, hostname LIMIT 1",
     )
     .bind(validateClientId(id))
     .first<{ hostname: string }>();

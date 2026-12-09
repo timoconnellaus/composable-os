@@ -7,7 +7,8 @@
 // back publishes a draft of reverses. Every builder tool declares its reverse, none is outbound,
 // running the business (settings, records, journeys, automations) is never the builder's, and
 // erase reaches the build tables.
-import { env } from "cloudflare:workers";
+
+import { jsonColumn } from "@composable-os/db";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -20,6 +21,7 @@ import {
   NEVER_BUILDER_TOOLS,
   ValidationError,
 } from "../src/index.ts";
+import { rawSql } from "./database.ts";
 import { context, createUser, refusal, unique } from "./helpers.ts";
 
 let owner: ActingUser;
@@ -41,11 +43,10 @@ const change = (user: ActingUser, operation: string, input: unknown, words?: str
 const draft = (user = owner) => invoke("build.draft", {}, person(user));
 const through = async () => (await draft()).changes.at(-1)?.seq ?? 0;
 const dashboards = async (title: string) =>
-  (
-    await env.DB.prepare("SELECT id, title, owner_id FROM core_dashboards WHERE title = ?")
-      .bind(title)
-      .all<{ id: string; title: string; owner_id: string }>()
-  ).results;
+  await rawSql.all<{ id: string; title: string; owner_id: string }>(
+    "SELECT id, title, owner_id FROM core_dashboards WHERE title = ?",
+    title,
+  );
 
 beforeAll(async () => {
   owner = await createUser("admin");
@@ -219,14 +220,13 @@ describe("Publish and History (criteria 7, 8)", () => {
     expect(live).toHaveLength(1);
     expect(live[0]?.id).not.toMatch(/_pending_/);
     // Each change ran as the publisher, with the change and who asked in its audit origin.
-    const audit = await env.DB.prepare(
-      "SELECT user_id, actor, origin FROM core_audit WHERE operation = 'dashboard.create' AND origin LIKE '%\"build\"%' AND input LIKE ? LIMIT 1",
-    )
-      .bind(`%${asked}%`)
-      .first<{ user_id: string; actor: string; origin: string }>();
+    const audit = await rawSql.first<{ user_id: string; actor: string; origin: string }>(
+      "SELECT user_id, actor, origin FROM core_audit WHERE operation = 'dashboard.create' AND CAST(origin AS text) LIKE '%\"build\"%' AND CAST(input AS text) LIKE ? LIMIT 1",
+      `%${asked}%`,
+    );
     expect(audit?.user_id).toBe(owner.id);
     expect(audit?.actor).toBe("human");
-    expect(JSON.parse(audit?.origin ?? "{}")).toMatchObject({
+    expect(jsonColumn(audit?.origin ?? "{}")).toMatchObject({
       surface: "build",
       askedBy: partner.id,
     });
@@ -335,9 +335,14 @@ describe("erase (criterion 1)", () => {
       `Dashboard for ${created.id}`,
     );
     await invoke("person.erase", { id: created.id }, person(owner));
-    const row = await env.DB.prepare(
-      "SELECT input, words, state, result FROM core_build_change WHERE words LIKE 'Dashboard for %' ORDER BY made_at DESC LIMIT 1",
-    ).first<{ input: string; words: string; state: string; result: string | null }>();
+    const row = await rawSql.first<{
+      input: string;
+      words: string;
+      state: string;
+      result: string | null;
+    }>(
+      "SELECT CAST(input AS text) AS input, words, state, result FROM core_build_change WHERE words LIKE 'Dashboard for %' ORDER BY made_at DESC LIMIT 1",
+    );
     expect(row?.input).toBe(JSON.stringify("[erased]"));
     expect(row?.words).not.toContain(created.id);
     expect(row?.state).toBe("failed");

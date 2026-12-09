@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV shell test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b0b; color: #fff; font: 20px/1.4 system-ui, sans-serif; }
+  body { box-sizing: border-box; border: 6px solid #e33; padding: 24px 32px; overflow: hidden; }
+  h1 { margin: 0 0 12px; font-size: 28px; }
+  #key { font-size: 64px; font-weight: 700; color: #ffd400; margin: 8px 0 16px; }
+  table { border-collapse: collapse; }
+  td { padding: 2px 16px 2px 0; vertical-align: top; }
+  td:first-child { color: #999; }
+  #log { margin-top: 12px; color: #9cf; font-size: 16px; white-space: pre; }
+  .corner { position: fixed; width: 24px; height: 24px; background: #3c3; }
+</style>
+</head>
+<body>
+<div class="corner" style="top:0;left:0"></div><div class="corner" style="top:0;right:0"></div>
+<div class="corner" style="bottom:0;left:0"></div><div class="corner" style="bottom:0;right:0"></div>
+<h1>TV shell test page</h1>
+<div id="key">press a key</div>
+<table>
+  <tr><td>last key / code / keyCode</td><td id="detail">-</td></tr>
+  <tr><td>origin</td><td id="origin"></td></tr>
+  <tr><td>viewport</td><td id="viewport"></td></tr>
+  <tr><td>localStorage</td><td id="storage"></td></tr>
+  <tr><td>audio</td><td id="audio">-</td></tr>
+  <tr><td>off-origin nav test</td><td id="nav">press F (link click) or J (location.href)</td></tr>
+</table>
+<a id="off" href="https://example.com/">off-origin link</a>
+<div id="log"></div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const log = [];
+  function addLog(s) { log.unshift(s); log.length = Math.min(log.length, 8); $('log').textContent = log.join('\n'); console.log(s); }
+
+  $('origin').textContent = location.origin;
+  function vp() {
+    $('viewport').textContent = innerWidth + 'x' + innerHeight + ' CSS px, dpr ' + devicePixelRatio +
+      ' (= ' + Math.round(innerWidth * devicePixelRatio) + 'x' + Math.round(innerHeight * devicePixelRatio) + ' device px); screen ' + screen.width + 'x' + screen.height;
+  }
+  vp(); addEventListener('resize', vp);
+
+  try {
+    const prev = localStorage.getItem('launches');
+    let token = localStorage.getItem('token');
+    const first = !token;
+    if (!token) { token = Math.random().toString(36).slice(2, 10); localStorage.setItem('token', token); }
+    const n = (parseInt(prev || '0', 10) + 1);
+    localStorage.setItem('launches', String(n));
+    $('storage').textContent = `${(first ? 'NEW token ' : 'persisted token ') + token}, page loads: ${n}`;
+  } catch (e) { $('storage').textContent = `error: ${e}`; }
+
+  let ctx;
+  function beep() {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.frequency.value = 880; g.gain.value = 0.2;
+      o.connect(g); g.connect(ctx.destination);
+      o.start(); o.stop(ctx.currentTime + 0.25);
+      $('audio').textContent = `beep played, AudioContext ${ctx.state} at ${new Date().toLocaleTimeString()}`;
+    } catch (e) { $('audio').textContent = `error: ${e}`; }
+  }
+  // Try an AudioContext without a gesture to show the autoplay policy.
+  try { const c = new AudioContext(); $('audio').textContent = `AudioContext on load: ${c.state}`; c.close(); } catch (e) {}
+
+  function navTest(how) {
+    const before = location.href;
+    if (how === 'link') $('off').click(); else location.href = 'https://example.com/';
+    setTimeout(() => {
+      $('nav').textContent = `${(location.href === before ? 'BLOCKED (still here) via ' : 'NAVIGATED via ') + how} at ${new Date().toLocaleTimeString()}`;
+    }, 2500);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    $('key').textContent = e.key;
+    $('detail').textContent = `${JSON.stringify(e.key)} / ${JSON.stringify(e.code)} / ${e.keyCode}${e.repeat ? ' (repeat)' : ''}`;
+    addLog(`${new Date().toLocaleTimeString()} keydown ${e.key} code=${e.code} keyCode=${e.keyCode}`);
+    if (e.key === 'Enter') beep();
+    if (e.key === 'f') navTest('link');
+    if (e.key === 'j') navTest('location');
+    e.preventDefault();
+  });
+</script>
+</body>
+</html>

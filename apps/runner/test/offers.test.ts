@@ -1,6 +1,6 @@
 // Stage 34, build step 5: the Offers pack (packs/offers) in the real host, beside the packs it
 // takes money off (Ticketing, Bookings with Programs, Memberships), installed the way a product
-// that lists them installs them, with real D1, the real payments gatekeeper and its fake provider's
+// that lists them installs them, with real Postgres, the real payments gatekeeper and its fake provider's
 // page. Step 4's `discount` behaviour does the work; the pack only declares discounts and codes.
 //
 // What is checked: a person makes a 20% code live and a guest's ticket order gets it, paid on the
@@ -10,6 +10,7 @@
 // expired or ended discount gives the one answer an unknown code gets; the assistant's draft is
 // not live, and its "make live" and its writes of codes wait for a person (its "make codes" is
 // refused: codes are shown once, to a person); a discount for drop-ins does not apply to a ticket.
+
 import { env, exports } from "cloudflare:workers";
 import {
   type ActingUser,
@@ -20,10 +21,12 @@ import {
   type OutsideInvocationContext,
   refreshSchemaRegistry,
 } from "@composable-os/core";
+import { jsonColumn } from "@composable-os/db";
 import { codeHash } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
+import { rawSql } from "./database.ts";
 import { createAdmin, db, host, refusal, run, unique } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
@@ -105,11 +108,14 @@ async function customerAt(email: string): Promise<CustomerPrincipal> {
   )) as { id: string };
   const customerId = `cus_${unique("off").toLowerCase()}`;
   const now = new Date().toISOString();
-  await env.DB.prepare(
-    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
-  )
-    .bind(customerId, person.id, email, now, now)
-    .run();
+  await rawSql.run(
+    "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, TRUE, ?, ?)",
+    customerId,
+    person.id,
+    email,
+    now,
+    now,
+  );
   return { kind: "customer", customerId, personId: person.id };
 }
 
@@ -249,11 +255,11 @@ describe("a promo code (criterion 1, through the pack)", () => {
     expect(order.deal).toMatchObject({ kind: "code", amount: 900 });
     const checkout = await pay(order, guest);
     expect(checkout.amount).toBe(3_600);
-    const use = await env.DB.prepare(
+    const use = await rawSql.first(
       "SELECT state, amount FROM core_discount_use WHERE order_id = ? AND discount_id = ?",
-    )
-      .bind(order.id, id)
-      .first();
+      order.id,
+      id,
+    );
     expect(use).toEqual({ state: "used", amount: 900 });
     // The pack's list reads the host's record of it.
     const listed = await run<{ discounts: { id: string; used: number; given: number }[] }>(
@@ -305,11 +311,10 @@ describe("a member's price (criterion 7, through the pack)", () => {
     expect(paid.status).toBe(303);
     await vi.waitFor(
       async () => {
-        const row = await env.DB.prepare(
+        const row = await rawSql.first<{ state: string }>(
           "SELECT state FROM core_subscription WHERE holder_person_id = ?",
-        )
-          .bind(member.personId)
-          .first<{ state: string }>();
+          member.personId,
+        );
         expect(["trialing", "active"]).toContain(row?.state);
       },
       { timeout: 20_000 },
@@ -354,12 +359,12 @@ describe("single-use codes (kept as their hash)", () => {
       ).items,
     );
     expect(stored).toContain(await codeHash(first));
-    const audit = await env.DB.prepare("SELECT * FROM core_audit").all();
-    const changes = await env.DB.prepare("SELECT * FROM core_audit_changes").all();
+    const audit = await rawSql.all("SELECT * FROM core_audit");
+    const changes = await rawSql.all("SELECT * FROM core_audit_changes");
     for (const code of batch.codes) {
       expect(stored).not.toContain(code);
-      expect(JSON.stringify(audit.results)).not.toContain(code);
-      expect(JSON.stringify(changes.results)).not.toContain(code);
+      expect(JSON.stringify(audit)).not.toContain(code);
+      expect(JSON.stringify(changes)).not.toContain(code);
     }
     // The batch, as the pack reports it: never a code.
     const batches = await run<{ batches: { batch: string; made: number; used: number }[] }>(
@@ -499,8 +504,8 @@ describe("the assistant drafts; a person decides (criterion 20)", () => {
       run("x.offers.voidCodes", { discountId: draft.id, codes: [voidCode] }, assistant()),
     );
     expect(typed.code).toBe("forbidden");
-    const pending = await env.DB.prepare("SELECT input, simulated FROM core_pending_action").all();
-    expect(JSON.stringify(pending.results)).not.toContain(voidCode);
+    const pending = await rawSql.all("SELECT input, simulated FROM core_pending_action");
+    expect(JSON.stringify(pending)).not.toContain(voidCode);
 
     // A person approves the assistant's request: it is live, and the code works.
     const approve = (confirm?: string) =>
@@ -588,10 +593,11 @@ describe("a person approves the terms they were shown (review item 1)", () => {
     expect(asked.code).toBe("pending_approval");
     const actionId = String(asked.details?.actionId);
     // The approval says the terms in words.
-    const row = await env.DB.prepare("SELECT simulated FROM core_pending_action WHERE id = ?")
-      .bind(actionId)
-      .first<{ simulated: string }>();
-    const notes = (JSON.parse(row?.simulated ?? "{}") as { notes?: string[] }).notes ?? [];
+    const row = await rawSql.first<{ simulated: string }>(
+      "SELECT simulated FROM core_pending_action WHERE id = ?",
+      actionId,
+    );
+    const notes = (jsonColumn(row?.simulated ?? "{}") as { notes?: string[] }).notes ?? [];
     expect(notes.join(" ")).toContain('It names the discount "Ten off" as it is now');
     expect(notes.join(" ")).toContain("Percentage off: 10");
     // A draft is anyone's to edit: the assistant raises it to 90% after asking.
@@ -658,9 +664,9 @@ describe("a person's tools under every approval policy (review item 3)", () => {
     it(`a person makes codes and makes a discount live (${preset})`, async () => {
       await setPreset(preset);
       try {
-        const before = await env.DB.prepare(
+        const before = await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_pending_action WHERE status = 'pending'",
-        ).first<{ n: number }>();
+        );
         const id = await liveDiscount({ kind: "amount", amount: 5 });
         const batch = await run<{ made: number; complete: boolean; codes: string[] }>(
           "x.offers.generateCodes",
@@ -669,9 +675,9 @@ describe("a person's tools under every approval policy (review item 3)", () => {
         );
         expect(batch).toMatchObject({ made: 60, complete: true });
         expect(await buyTicket(batch.codes[59] as string)).toMatchObject({ discount: 500 });
-        const after = await env.DB.prepare(
+        const after = await rawSql.first<{ n: number }>(
           "SELECT count(*) AS n FROM core_pending_action WHERE status = 'pending'",
-        ).first<{ n: number }>();
+        );
         // Nothing of a person's own tools was left waiting.
         expect(after?.n).toBe(before?.n);
       } finally {
@@ -750,10 +756,14 @@ describe("approving two requests together (second review, S2)", () => {
       const updateId = String(update.details?.actionId);
       const activateId = String(activate.details?.actionId);
       // Its words say another request names the same discount.
-      const row = await env.DB.prepare("SELECT simulated FROM core_pending_action WHERE id = ?")
-        .bind(activateId)
-        .first<{ simulated: string }>();
-      expect(row?.simulated).toContain(updateId);
+      const row = await rawSql.first<{ simulated: unknown }>(
+        "SELECT simulated FROM core_pending_action WHERE id = ?",
+        activateId,
+      );
+      // A jsonb value, read as an object.
+      const simulated =
+        typeof row?.simulated === "string" ? row.simulated : JSON.stringify(row?.simulated);
+      expect(simulated).toContain(updateId);
       const approve = (confirm?: string) =>
         run<{ results: { actionId: string; status: string; error: unknown }[] }>(
           "approval.approve",

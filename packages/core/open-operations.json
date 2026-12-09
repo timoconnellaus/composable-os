@@ -593,6 +593,38 @@
       }
     },
     {
+      "name": "screen.current",
+      "audiences": ["device"],
+      "risk": "read",
+      "hostInternal": true
+    },
+    {
+      "name": "screen.pairPoll",
+      "audiences": ["public"],
+      "risk": "write",
+      "hostInternal": true,
+      "deskOnly": true,
+      "perAddress": {
+        "tier": "write"
+      }
+    },
+    {
+      "name": "screen.pairStart",
+      "audiences": ["public"],
+      "risk": "write",
+      "hostInternal": true,
+      "deskOnly": true,
+      "perAddress": {
+        "tier": "write"
+      }
+    },
+    {
+      "name": "screen.select",
+      "audiences": ["device"],
+      "risk": "write",
+      "hostInternal": true
+    },
+    {
       "name": "staffing.free",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -731,6 +763,12 @@
     {
       "name": "x.bookings.mine",
       "audiences": ["customer"],
+      "risk": "read",
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.screenClasses",
+      "audiences": ["device"],
       "risk": "read",
       "pack": "bookings"
     },
@@ -927,6 +965,12 @@
       "pack": "programs"
     },
     {
+      "name": "x.programs.screenClass",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "programs"
+    },
+    {
       "name": "x.programs.sessionComplete",
       "audiences": ["staff", "customer"],
       "risk": "write",
@@ -961,6 +1005,36 @@
         "tier": "read"
       },
       "pack": "shop"
+    },
+    {
+      "name": "x.signage.homeView",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.idleView",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.messageView",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.slidesView",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "signage"
+    },
+    {
+      "name": "x.signage.timerView",
+      "audiences": ["device"],
+      "risk": "read",
+      "pack": "signage"
     },
     {
       "name": "x.ticketing.eventsOnSale",

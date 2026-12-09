@@ -16,7 +16,7 @@ import {
   type RunStepRecord,
   TERMINAL_RUN_STATUSES,
 } from "@composable-os/core";
-import { createCrmDb } from "@composable-os/db";
+import type { CrmDb } from "@composable-os/db";
 import type {
   AutomationAdvance,
   AutomationEvent,
@@ -32,7 +32,7 @@ import type { AutomationRunParams } from "./dispatch.ts";
 const JOURNAL_VALUE_MAX = 64_000;
 
 export interface RunEnv {
-  DB: D1Database;
+  DB: CrmDb;
   AUTOMATION_EVENTS?: Queue;
 }
 
@@ -50,8 +50,8 @@ export class PermanentStepError extends Error {
 export type StartOutcome = { stopped: string } | { event: AutomationEvent };
 
 async function runStatus(env: RunEnv, runId: string): Promise<RunStatus | null> {
-  const row = await createCrmDb(env.DB)
-    .query.selectFrom("core_automation_runs")
+  const row = await env.DB.query
+    .selectFrom("core_automation_runs")
     .select("status")
     .where("id", "=", runId)
     .executeTakeFirst();
@@ -60,7 +60,7 @@ async function runStatus(env: RunEnv, runId: string): Promise<RunStatus | null> 
 
 /** Why the run must stop before its next step (kill switch, cancelled), or null. */
 async function stopReason(env: RunEnv, runId: string): Promise<string | null> {
-  const db = createCrmDb(env.DB).query;
+  const db = env.DB.query;
   const settings = await loadAutomationSettings(db);
   if (settings.killSwitch) {
     await finishRun(env, runId, "cancelled", { reason: "Stopped by the kill switch" });
@@ -75,7 +75,7 @@ async function stopReason(env: RunEnv, runId: string): Promise<string | null> {
 export async function startRun(env: RunEnv, params: AutomationRunParams): Promise<StartOutcome> {
   const stopped = await stopReason(env, params.runId);
   if (stopped) return { stopped };
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const now = new Date().toISOString();
   const record = params.record
     ? await loadTriggerRecord(crm.query, params.record.object, params.record.id)
@@ -131,8 +131,8 @@ export async function loadRunSpec(
   env: RunEnv,
   automationId: string,
 ): Promise<AutomationManifest | null> {
-  const row = await createCrmDb(env.DB)
-    .query.selectFrom("core_automations")
+  const row = await env.DB.query
+    .selectFrom("core_automations")
     .select("spec")
     .where("id", "=", automationId)
     .executeTakeFirst();
@@ -245,7 +245,7 @@ export async function advanceRun(
   const writes = exec.operations
     .filter((op) => op.ok && !op.pending && isWrite(op.operation))
     .reduce((n, op) => n + (op.writes ?? 1), 0);
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const statements = [];
   if (advance.kind === "do") {
     const value = JSON.stringify(advance.value ?? null);
@@ -289,8 +289,14 @@ export async function advanceRun(
   return { advance, pending };
 }
 
+/** A run's `steps` with `step` appended (`jsonb` concatenation). */
+function stepsWith(step: RunStepRecord) {
+  const json = JSON.stringify(step);
+  return sql<string>`steps || jsonb_build_array(${json}::jsonb)`;
+}
+
 function appendStep(
-  db: ReturnType<typeof createCrmDb>["query"],
+  db: CrmDb["query"],
   runId: string,
   step: RunStepRecord,
   writes: number,
@@ -299,7 +305,7 @@ function appendStep(
   return db
     .updateTable("core_automation_runs")
     .set((eb) => ({
-      steps: sql<string>`json_insert(steps, '$[#]', json(${JSON.stringify(step)}))`,
+      steps: stepsWith(step),
       writes: eb("writes", "+", writes),
       updated_at: now,
     }))
@@ -319,7 +325,7 @@ export async function markWaiting(
     reason?: string;
   },
 ): Promise<void> {
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const now = new Date().toISOString();
   await crm.batch([
     crm.query
@@ -331,7 +337,7 @@ export async function markWaiting(
         ...(input.changeSetId ? { change_set_id: input.changeSetId } : {}),
         ...(input.step
           ? {
-              steps: sql<string>`json_insert(steps, '$[#]', json(${JSON.stringify({
+              steps: stepsWith({
                 name: input.step.name,
                 kind: input.step.kind,
                 status: "waiting",
@@ -339,7 +345,7 @@ export async function markWaiting(
                 until: input.until,
                 operations: [],
                 logs: [],
-              } satisfies RunStepRecord)}))`,
+              } satisfies RunStepRecord),
             }
           : {}),
         updated_at: eb.val(now),
@@ -351,7 +357,7 @@ export async function markWaiting(
 
 /** Marks a wait over: the run continues (one batch: the status, and a held step's reason). */
 export async function markRunning(env: RunEnv, runId: string): Promise<void> {
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   await crm.batch([
     crm.query
       .updateTable("core_automation_runs")
@@ -379,7 +385,7 @@ export async function notifyHeld(
   params: { automationId: string; runId: string },
   kind: "held" | "gave_up",
 ): Promise<void> {
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const now = new Date().toISOString();
   const row = await crm.query
     .selectFrom("core_automations")
@@ -421,7 +427,7 @@ export async function finishRun(
   status: Extract<RunStatus, "completed" | "failed" | "cancelled" | "expired">,
   detail: { reason?: string; error?: { code: string; message: string } } = {},
 ): Promise<void> {
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const now = new Date().toISOString();
   const updated = await crm.query
     .updateTable("core_automation_runs")
@@ -498,7 +504,7 @@ export async function notifyRejected(
 ): Promise<void> {
   const rule = automation.spec.onRejected;
   if (!rule || typeof rule !== "object") return;
-  const crm = createCrmDb(env.DB);
+  const crm = env.DB;
   const to =
     rule.notify === "admins" || rule.notify === "actor"
       ? [{ role: "admin" as const }]

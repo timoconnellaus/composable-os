@@ -40,6 +40,7 @@ const USE_WORDS: Record<string, string> = {
   signing: "Desk signing",
   role: "Device role",
   till: "Till",
+  screen: "Screen",
 };
 
 const STATE_WORDS: Record<string, string> = {
@@ -114,7 +115,11 @@ function DeviceCard({ device }: { device: Device }) {
   const setUse = useOpMutation("device.setUse", { invalidates: ["device."] });
   const [confirming, setConfirming] = useState(false);
   const [changing, setChanging] = useState(false);
-  const [use, setUseValue] = useState<"signing" | "role" | "till">(device.use);
+  // A screen stays a screen (stage 83 step 4): its use is not changed here, only revoked.
+  const isScreen = device.use === "screen";
+  const [use, setUseValue] = useState<"signing" | "role" | "till">(
+    device.use === "screen" ? "signing" : device.use,
+  );
   const [role, setRole] = useState(device.role ?? "");
   const revoked = device.state === "revoked";
   return (
@@ -169,15 +174,17 @@ function DeviceCard({ device }: { device: Device }) {
         )}
         {!revoked && (
           <div className="flex flex-wrap gap-2 pt-1">
-            <Button variant="outline" size="sm" onClick={() => setChanging((v) => !v)}>
-              Change use
-            </Button>
+            {!isScreen && (
+              <Button variant="outline" size="sm" onClick={() => setChanging((v) => !v)}>
+                Change use
+              </Button>
+            )}
             <Button variant="destructive" size="sm" onClick={() => setConfirming(true)}>
               Revoke
             </Button>
           </div>
         )}
-        {changing && !revoked && (
+        {changing && !revoked && !isScreen && (
           <form
             className="flex flex-wrap items-end gap-2"
             onSubmit={(event: FormEvent) => {

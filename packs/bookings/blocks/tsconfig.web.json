@@ -19,6 +19,7 @@
     "bookings-desk/*.tsx",
     "bookings-class-list/*.tsx",
     "bookings-drop-in/*.tsx",
-    "bookings-parts/*.tsx"
+    "bookings-parts/*.tsx",
+    "bookings-screen-classes/*.tsx"
   ]
 }

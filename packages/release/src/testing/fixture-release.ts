@@ -1,8 +1,14 @@
 // Small but complete release bundles for tests: the same shape as a real release (an app Worker
 // with assets, crons and secrets, a runner with Durable Object migrations, an optional gatekeeper,
-// D1/R2/KV resources and core migrations), with tiny module bodies.
+// R2/KV resources and core migrations), with tiny module bodies.
 import type { HostDefinition } from "@composable-os/product";
-import { clientKitEntry, formatSums, releaseAssetNames, writeBundle } from "../bundle.ts";
+import {
+  clientKitEntry,
+  formatSums,
+  postgresEntry,
+  releaseAssetNames,
+  writeBundle,
+} from "../bundle.ts";
 import { assetHash, sha256Hex } from "../hash.ts";
 import {
   MANIFEST_VERSION,
@@ -63,8 +69,26 @@ export const BASE_MIGRATIONS: [string, string][] = [
   ],
 ];
 
+/**
+ * A tiny Postgres file set (stage 67 step 12), for a fixture release that can be installed on
+ * Postgres: what the engine needs to see is that the files are there, not a real schema.
+ */
+export const FIXTURE_POSTGRES: Readonly<Record<string, string>> = Object.freeze({
+  "baseline.sql":
+    "-- (schema version 1870)\nCREATE TABLE core_meta (key text PRIMARY KEY, value text NOT NULL);\n",
+  "seeds.sql": "",
+  "search.sql": "",
+  "views.sql": "",
+  "registry.sql": "CREATE TABLE registry_meta (key text PRIMARY KEY);\n",
+});
+
 export interface FixtureOptions {
   version: string;
+  /**
+   * The Postgres files the release carries (by path inside packages/db/postgres), e.g.
+   * `FIXTURE_POSTGRES` and a `migrations/<name>.sql`. Absent: `FIXTURE_POSTGRES`.
+   */
+  postgres?: Readonly<Record<string, string>>;
   /** Extra migrations after the base ones (e.g. a failing one). */
   migrations?: [string, string][];
   contract?: { version: number; supported: number[] };
@@ -77,14 +101,14 @@ export interface FixtureOptions {
   repository?: string;
   /** false: a release older than ADR 0180, with no AI Gateway set-up. */
   aiGateway?: false;
-  /** The client kit (stage 24): path inside `client/` → text. */
-  client?: Record<string, string>;
+  /** The client kit (stage 24): path inside `client/` → text, or bytes for a binary file. */
+  client?: Record<string, string | Uint8Array>;
   /**
    * Also carry gatekeepers shaped like the real email-send and payments ones (ADR 0452): plain
    * settings, a send_email binding, optional secrets.
    */
   clientGatekeepers?: boolean;
-  /** Also carry the fleet Workers (cos-client-db and cos-operator, stage 66 step 7). */
+  /** Also carry the fleet Workers (cos-operator and cos-front, stage 66 steps 7 and 8). */
   fleet?: boolean;
   /**
    * With `fleet`, also carry cos-checks, the checks sandbox's Worker and its container (stage 87
@@ -94,12 +118,6 @@ export interface FixtureOptions {
   checks?: boolean;
   checksImageTag?: string;
   checksImagePushed?: boolean;
-  /**
-   * Also declare these D1 databases, each bound by the app and the runner: as stage 87 step 2
-   * added the preview copy's (`{ binding: "DRAFT_DB", name: "demo-draft" }`) to releases already
-   * installed.
-   */
-  databases?: { binding: string; name: string }[];
   /**
    * The product the release is of, in place of the fixture's `demo`: its id and label, and every
    * Worker and resource named from its names, as a real release build names them.
@@ -200,12 +218,6 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
     compatibilityFlags: ["nodejs_compat"],
     durableObjectMigrations: [],
     bindings: [
-      { type: "d1", name: "DB", database_id: "$D1_ID(demo)" },
-      ...(options.databases ?? []).map((d) => ({
-        type: "d1",
-        name: d.binding,
-        database_id: `$D1_ID(${d.name})`,
-      })),
       { type: "r2_bucket", name: "BLOBS", bucket_name: "$R2_NAME(demo-blobs)" },
       { type: "kv_namespace", name: "OAUTH_KV", namespace_id: "$KV_ID(demo-app-oauth-kv)" },
       { type: "service", name: "RUNNER", service: "$WORKER_NAME(demo-runner)" },
@@ -254,12 +266,6 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
       ...(options.runnerMigrations ?? []),
     ],
     bindings: [
-      { type: "d1", name: "DB", database_id: "$D1_ID(demo)" },
-      ...(options.databases ?? []).map((d) => ({
-        type: "d1",
-        name: d.binding,
-        database_id: `$D1_ID(${d.name})`,
-      })),
       { type: "durable_object_namespace", name: "WORKSPACE", class_name: "Workspace" },
       // Stage 5 shapes: a Workflow, the automation events queue (consumed with a DLQ) and a
       // rate limit; stage 7a's shape: Workers AI and a Vectorize index, both behind the `ai`
@@ -383,25 +389,6 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
     ? []
     : [
         await finish({
-          name: "demo-client-db",
-          package: "apps/client-db",
-          role: "fleet",
-          optional: true,
-          mainModule: "client-db.js",
-          modules: [await add("client-db.js", "export default {}; export class ClientDb {}")],
-          compatibilityDate: "2026-09-04",
-          compatibilityFlags: ["nodejs_compat"],
-          durableObjectMigrations: [{ tag: "v1", new_sqlite_classes: ["ClientDb"] }],
-          bindings: [
-            { type: "durable_object_namespace", name: "CLIENT_DB", class_name: "ClientDb" },
-          ],
-          secrets: [],
-          crons: [],
-          public: false,
-          queueConsumers: [],
-          dependsOn: [],
-        }),
-        await finish({
           name: "demo-operator",
           package: "apps/operator",
           role: "fleet",
@@ -411,14 +398,7 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
           compatibilityDate: "2026-09-04",
           compatibilityFlags: ["nodejs_compat"],
           durableObjectMigrations: [],
-          bindings: [
-            {
-              type: "durable_object_namespace",
-              name: "CLIENT_DB",
-              class_name: "ClientDb",
-              script_name: "$WORKER_NAME(demo-client-db)",
-            },
-          ],
+          bindings: [],
           secrets: [],
           crons: [],
           public: true,
@@ -496,28 +476,14 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
     channel: channelOf(version),
     commit: "0".repeat(40),
     repository: options.repository ?? "example/demo",
+    // The host's names (stage 92 step 3): the database's is the Hyperdrive configuration's.
+    host: { names: { database: "demo" } },
     wranglerVersion: "4.157.0",
     extensionContract: contract,
     coreSchemaVersion: Number(migrations.at(-1)?.name.slice(0, 4) ?? 0),
     migrations,
     workers: [app, runner, gatekeeper, ...extra],
     resources: [
-      {
-        type: "d1",
-        name: "demo",
-        placeholder: "$D1_ID(demo)",
-        implicit: false,
-        usedBy: ["demo-app", "demo-runner"],
-        optional: false,
-      },
-      ...(options.databases ?? []).map((d) => ({
-        type: "d1" as const,
-        name: d.name,
-        placeholder: `$D1_ID(${d.name})`,
-        implicit: false,
-        usedBy: ["demo-app", "demo-runner"],
-        optional: false,
-      })),
       {
         type: "r2",
         name: "demo-blobs",
@@ -615,8 +581,15 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
     assets: Object.fromEntries([...assets].map(([hash, bytes]) => [hash, { size: bytes.length }])),
     ...(options.aiGateway === false ? {} : { aiGateway: FIXTURE_AI_GATEWAY }),
   };
-  const client = new Map(Object.entries(options.client ?? {}).map(([p, t]) => [p, enc.encode(t)]));
+  const client = new Map(
+    Object.entries(options.client ?? {}).map(([p, t]) => [
+      p,
+      typeof t === "string" ? enc.encode(t) : t,
+    ]),
+  );
   if (client.size) fixture.client = await clientKitEntry(client);
+  const postgres = new Map(Object.entries(options.postgres ?? FIXTURE_POSTGRES));
+  if (postgres.size) fixture.postgres = await postgresEntry(postgres);
   const manifest = options.product ? renameManifest(fixture, options.product) : fixture;
   const { bytes, manifestText } = await writeBundle({
     manifest,
@@ -624,6 +597,7 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
     assets,
     migrations: migrationSql,
     client,
+    postgres,
   });
   const digest = await sha256Hex(bytes);
   const names = releaseAssetNames(manifest.product, version);
